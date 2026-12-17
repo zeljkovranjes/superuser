@@ -1,0 +1,232 @@
+@import "/Code/UI/Controls/SuperuserPalette.scss";
+
+// The Area Manager: the areas as rows (a tick for picking several, the outline colour, the name, what it restricts at
+// a glance, off or every map), the bar for the picked ones, and one window per area with its texts and rules.
+// Separated by space and tone; nothing may run past the window's edge, so every row wraps or clips.
+
+.areas
+{
+	flex-direction: column;
+	gap: $s-3;
+	min-height: 0;
+	min-width: 0;
+
+	.hidden { display: none; }
+}
+
+.areas-bar
+{
+	flex-direction: row;
+	flex-wrap: wrap;
+	align-items: center;
+	flex-shrink: 0;
+	gap: $s-2;
+	min-width: 0;
+
+	.areas-search { flex-grow: 1; flex-basis: 0; min-width: 140px; }
+}
+
+.areas-count, .areas-note
+{
+	flex-shrink: 1;
+	min-width: 0;
+	font-family: $font-body;
+	font-size: $fs-label;
+	color: $text-2;
+}
+
+.areas-picked
+{
+	flex-direction: row;
+	flex-wrap: wrap;
+	align-items: center;
+	flex-shrink: 0;
+	gap: $s-2;
+	padding: $s-2;
+	background-color: $bg-well;
+
+	.areas-picked-count { font-family: $font-body; font-size: $fs-body; font-weight: 600; color: $text; margin-right: $s-2; }
+	.areas-copy { width: 170px; max-width: 100%; }
+}
+
+.areas-list
+{
+	flex-direction: column;
+	flex-grow: 1;
+	flex-shrink: 1;
+	min-height: 0;
+	overflow-y: scroll;
+}
+
+.areas-row
+{
+	flex-direction: row;
+	align-items: center;
+	flex-shrink: 0;
+	height: $row;
+	gap: $s-2;
+	padding-right: $s-2;
+	cursor: pointer;
+	min-width: 0;
+	transition: background-color $t-hover $ease-out;
+
+	&.alt { background-color: $tone-alt; }
+	&:hover { background-color: $tone-hover; }
+	&:active { background-color: $tone-press; }
+	&.picked { background-color: $tone-active; .areas-name { font-weight: 700; } }
+	&.off .areas-name, &.off .areas-rules { color: $text-3; }
+}
+
+.areas-tick
+{
+	flex-shrink: 0;
+	width: $row;
+	height: $row;
+	align-items: center;
+	justify-content: center;
+
+	.areas-box { width: 14px; height: 14px; border: 1px solid $text-3; align-items: center; justify-content: center; }
+	&.on .areas-box { background-color: $text; border-color: $text; }
+	.areas-check { font-family: $font-icons; font-size: 12px; color: $bg-window; }
+}
+
+.areas-chip { flex-shrink: 0; width: 12px; height: 12px; }
+
+.areas-name
+{
+	flex-shrink: 0;
+	width: 160px;
+	min-width: 0;
+	font-family: $font-ui;
+	font-size: $fs-body;
+	color: $text;
+}
+
+.areas-rules
+{
+	flex-grow: 1;
+	flex-shrink: 1;
+	min-width: 0;
+	font-family: $font-body;
+	font-size: $fs-label;
+	color: $text-2;
+}
+
+.areas-state { flex-shrink: 0; font-family: $font-body; font-size: $fs-label; color: $amber; }
+
+.areas-empty { padding: $s-4; font-family: $font-body; font-size: $fs-body; color: $text-2; }
+
+// One area's window
+.area-window
+{
+	.window-body { padding: 0; }
+}
+
+.area-scroll
+{
+	flex-direction: column;
+	flex-grow: 1;
+	min-height: 0;
+	min-width: 0;
+	gap: $s-3;
+	padding: $s-3;
+	overflow-y: scroll;
+}
+
+.area-head
+{
+	flex-direction: row;
+	flex-wrap: wrap;
+	align-items: center;
+	flex-shrink: 0;
+	gap: $s-2;
+
+	.area-facts { flex-grow: 1; flex-shrink: 1; min-width: 120px; font-family: $font-body; font-size: $fs-label; color: $text-2; }
+}
+
+.area-heading
+{
+	flex-shrink: 0;
+	font-family: $font-ui;
+	font-size: $fs-label;
+	letter-spacing: $track;
+	color: $text-2;
+	margin-top: $s-2;
+}
+
+.area-texts
+{
+	flex-direction: column;
+	flex-shrink: 0;
+	gap: $s-2;
+
+	.superuser-field { width: 100%; }
+}
+
+.area-line
+{
+	flex-direction: row;
+	flex-wrap: wrap;
+	align-items: center;
+	flex-shrink: 0;
+	gap: $s-2;
+	min-width: 0;
+
+	.area-grow { flex-grow: 1; flex-basis: 0; min-width: 120px; }
+}
+
+.area-rule
+{
+	flex-direction: column;
+	flex-shrink: 0;
+	gap: $s-2;
+	padding: $s-2 $s-3;
+	background-color: $bg-well;
+
+	&.off .area-rule-body { display: none; }
+}
+
+.area-rule-top
+{
+	flex-direction: row;
+	align-items: center;
+	gap: $s-2;
+	min-width: 0;
+
+	.area-rule-name { flex-shrink: 0; font-family: $font-body; font-size: $fs-body; font-weight: 600; color: $text; }
+	.area-rule-hint { flex-grow: 1; flex-shrink: 1; min-width: 0; font-family: $font-body; font-size: $fs-label; color: $text-2; }
+}
+
+.area-rule-body
+{
+	flex-direction: column;
+	gap: $s-2;
+	min-width: 0;
+}
+
+.area-label { flex-shrink: 0; width: 84px; font-family: $font-body; font-size: $fs-label; color: $text-2; }
+
+.area-chips
+{
+	flex-direction: row;
+	flex-wrap: wrap;
+	gap: $s-1;
+	min-width: 0;
+}
+
+.area-entry
+{
+	flex-direction: row;
+	align-items: center;
+	flex-shrink: 1;
+	min-width: 0;
+	max-width: 100%;
+	gap: 4px;
+	height: 24px;
+	padding: 0 4px 0 8px;
+	background-color: $bg-well-hover;
+
+	.area-entry-text { flex-shrink: 1; min-width: 0; font-family: $font-ui; font-size: $fs-label; color: $text; }
+}
+
+.area-dropdown { width: 170px; max-width: 100%; flex-shrink: 1; }

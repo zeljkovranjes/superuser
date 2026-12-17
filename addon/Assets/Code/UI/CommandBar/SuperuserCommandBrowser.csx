@@ -21,6 +21,8 @@ public sealed class SuperuserCommandBrowser : Sandbox.UI.Panel
 	// A saved-shape listing (/propzone list, or any command whose listing names it in "command"), with its own words
 	JsonObject _listing;
 	string _command = "propzone";
+	// A menu section that opens a row's own window ("areas"); "" when rows only prepare commands
+	string _section = "";
 
 	public static SuperuserModal Show( Sandbox.UI.Panel parent, SuperuserMenuData data, SuperuserMenuResult result )
 	{
@@ -68,6 +70,7 @@ public sealed class SuperuserCommandBrowser : Sandbox.UI.Panel
 		_areas = areas;
 		_listing = listing;
 		_command = ListedCommand( listing );
+		_section = SuperuserMenuHostRows.Text( listing, "section" );
 		AddClass( "directory" );
 		modal.SetClass( "areas", areas );
 		var bar = AddChild<Sandbox.UI.Panel>( "superuser-search-field" );
@@ -216,11 +219,27 @@ public sealed class SuperuserCommandBrowser : Sandbox.UI.Panel
 		var height = SuperuserMenuHostRows.Text( zone, "height" );
 		var detail = SuperuserMenuHostRows.Text( zone, "detail" );
 		Label( words, detail != "" ? detail : color + "    " + points + " points    " + height + " units high", "directory-meta" );
+		if ( _section != "" )
+		{
+			System.Action open = () => { OpenSection( name ); };
+			words.AddEventListener( "onclick", open );
+			words.Tooltip = SuperuserLocale.Text( "Open its window" );
+		}
 		var command = _command;
 		System.Action edit = () => { Prepare( command + " edit " + name ); };
 		System.Action remove = () => { Prepare( command + " remove " + name ); };
 		row.AddChild( new SuperuserButton( SuperuserLocale.Text( "Edit" ), "secondary", edit ) );
 		row.AddChild( new SuperuserIconButton( "delete", SuperuserLocale.Text( "Prepare removal" ), "", remove ) );
+	}
+
+	// The listing's own window for a row (an area's), in the admin menu, which opens for it
+	void OpenSection( string name )
+	{
+		_modal.Close();
+		var scene = Game.ActiveScene;
+		if ( scene is null || !SuperuserMenu.OpenIn( scene ) ) return;
+		foreach ( var menu in scene.GetAllComponents<SuperuserMenu>() )
+			if ( menu.IsValid() && menu.Root is not null ) menu.Root.Go( _section, name );
 	}
 
 	void Prepare( string line )

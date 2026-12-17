@@ -16,10 +16,13 @@ public sealed class SuperuserGameplayModule : SuperuserModule
 		SuperuserGameplaySettings.Declare();
 		SuperuserGameplayCommands.Register();
 		SuperuserGameplayNet.Create( Game.ActiveScene );
+		// Prop-free areas keep working with the Area Manager off: Gameplay keeps the areas running for them
+		SuperuserAreasNet.Ensure( Game.ActiveScene, false );
 	}
 
 	public override void Stop()
 	{
+		SuperuserAreasNet.Release( Game.ActiveScene, false );
 		SuperuserGameplayNet.Remove( Game.ActiveScene );
 	}
 
@@ -27,6 +30,8 @@ public sealed class SuperuserGameplayModule : SuperuserModule
 
 	public override void OnLeave( Connection player )
 	{
+		var areas = SuperuserAreasNet.Find( Game.ActiveScene );
+		if ( areas is not null && player is not null ) areas.Leave( player );
 		var net = SuperuserGameplayNet.Find( Game.ActiveScene );
 		if ( net is null ) return;
 		var hooks = net.Components.Get<SuperuserGameplayHooks>();

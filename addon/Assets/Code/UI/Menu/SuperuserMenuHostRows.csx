@@ -346,6 +346,8 @@ public static class SuperuserMenuHostRows
 		// Names with a hint each (/acweapon's weapons and pack:<id>): kept as sent, hints beside them
 		if ( kind == "text" && json["hints"] is JsonArray hints && hints.Count > 0 )
 			argument.SuggestNames( Texts( json, "choices" ), Texts( json, "hints" ) );
+		if ( argument.IsRemainder && json["words"] is JsonArray words && words.Count > 0 )
+			argument.SuggestWords( Texts( json, "words" ) );
 		if ( Bool( json, "bounded" ) ) argument.Between( Number( json, "min" ), Number( json, "max" ) );
 		if ( Bool( json, "optional" ) ) argument.Optional();
 		return argument;

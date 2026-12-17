@@ -28,6 +28,26 @@ public sealed class SuperuserArgumentDescriptor
 	public List<string> Choices => _choices.ToList();
 
 	List<string> _choices = new List<string>();
+	List<string> _words = new List<string>();
+
+	/// <summary>Words offered for each word of a remainder (a copy); they never restrict what can be typed.</summary>
+	public List<string> Words => _words.ToList();
+
+	/// <summary>
+	/// Offer these words for each word typed into this remainder argument (rule names, mount:hl2, team:police): single
+	/// words of up to <see cref="SuperuserKey.MaximumLength"/> characters, at most <see cref="MaximumChoices"/>.
+	/// </summary>
+	public void SuggestWords( List<string> values )
+	{
+		if ( !IsRemainder ) throw new Exception( "Only the rest-of-the-line argument takes word suggestions." );
+		_words.Clear();
+		foreach ( var value in values )
+		{
+			if ( _words.Count >= MaximumChoices ) break;
+			if ( string.IsNullOrWhiteSpace( value ) || value.Length > SuperuserKey.MaximumLength || HasWhiteSpace( value ) || _words.Contains( value ) ) continue;
+			_words.Add( value );
+		}
+	}
 
 	/// <summary>A hint per suggestion (what the name is), when they came from <see cref="SuggestNames"/>; else empty (a copy).</summary>
 	public List<string> Hints => _hints.ToList();

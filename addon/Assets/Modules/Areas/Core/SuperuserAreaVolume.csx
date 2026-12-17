@@ -10,6 +10,8 @@ public sealed class SuperuserAreaVolume
 	public const int MaxMessage = 200;
 	public const int MaxHeight = 16384;
 	public const int MaxReach = 65536;
+	public const int MaxTitle = 64;
+	public const int MaxSubtitle = 128;
 	public const string DefaultColour = "#39DCAC";
 	// The prop-zone builder's outline colours, in its order
 	const string Colours = "#39DCAC,#50BFFF,#AC83FF,#FF6483,#FFAB48,#F3E55C,#FFFFFF";
@@ -22,10 +24,20 @@ public sealed class SuperuserAreaVolume
 	public int Height { get; set; } = 256;
 	/// <summary>Builder areas: units below the lowest corner.</summary>
 	public int Depth { get; set; } = 8;
+	/// <summary>A disabled area keeps its shape and rules but applies nothing.</summary>
+	public bool Enabled { get; set; } = true;
+	/// <summary>Shown in the middle of the screen on entering (with <see cref="Subtitle"/>) when the notify rule is on.</summary>
+	public string Title { get; set; } = "";
+	public string Subtitle { get; set; } = "";
+	/// <summary>Shown to a player leaving the area (notify rule on).</summary>
+	public string Exit { get; set; } = "";
+	public SuperuserAreaRules Rules { get; private set; } = new SuperuserAreaRules();
 	float _minX, _minY, _minZ, _maxX, _maxY, _maxZ;
 	List<float> _xs;
 	List<float> _ys;
 	List<float> _zs;
+	// The space it takes, for overlaps (smaller wins); worked out again after a change
+	float _size = -1f;
 
 	public bool IsBox => _xs is null;
 	public int Count => _xs is null ? 0 : _xs.Count;
@@ -34,6 +46,67 @@ public sealed class SuperuserAreaVolume
 	public float PointX( int index ) => _xs[index];
 	public float PointY( int index ) => _ys[index];
 	public float Ground( int index ) => _zs is null ? _minZ : _zs[index];
+	public float LowX => _minX;
+	public float LowY => _minY;
+	public float HighX => _maxX;
+	public float HighY => _maxY;
+
+	/// <summary>Whether it is on and has any rule on, or an entry message: the areas the server has to watch.</summary>
+	public bool Active => Enabled && (Message != "" || Rules.Any());
+
+	/// <summary>The space it takes (floor area times height), the overlap tiebreak: the smaller area wins.</summary>
+	public float Size()
+	{
+		if ( _size >= 0f ) return _size;
+		var floor = (double)(_maxX - _minX) * (_maxY - _minY);
+		if ( _xs is not null && _xs.Count >= 3 )
+		{
+			var area = 0.0;
+			var j = _xs.Count - 1;
+			for ( var i = 0; i < _xs.Count; i++ )
+			{
+				area += (double)_xs[j] * _ys[i] - (double)_xs[i] * _ys[j];
+				j = i;
+			}
+			floor = Math.Abs( area ) * 0.5;
+		}
+		_size = (float)(floor * Math.Max( 0.0, (double)(_maxZ - _minZ) ));
+		return _size;
+	}
+
+	/// <summary>Whether a box (an object's bounds) touches the area: the prop-free zones' test.</summary>
+	public bool Overlaps( float x0, float y0, float z0, float x1, float y1, float z1 )
+	{
+		if ( z0 > _maxZ || z1 < _minZ || x0 > _maxX || x1 < _minX || y0 > _maxY || y1 < _minY ) return false;
+		if ( _xs is null ) return true;
+		var n = _xs.Count;
+		if ( n < 3 ) return false;
+		var inside = false;
+		var a = n - 1;
+		for ( var b = 0; b < n; b++ )
+		{
+			var ax = _xs[a];
+			var ay = _ys[a];
+			var bx = _xs[b];
+			var by = _ys[b];
+			if ( (ay > y0) != (by > y0) && (Side( ax, ay, bx, by, x0, y0 ) > 0.0) == (by > ay) ) inside = !inside;
+			if ( MathF.Max( ax, bx ) >= x0 && MathF.Min( ax, bx ) <= x1 && MathF.Max( ay, by ) >= y0 && MathF.Min( ay, by ) <= y1 )
+			{
+				var side = Side( ax, ay, bx, by, (x0 + x1) * 0.5f, (y0 + y1) * 0.5f );
+				if ( Math.Abs( side ) <= MathF.Abs( bx - ax ) * (y1 - y0) * 0.5f + MathF.Abs( by - ay ) * (x1 - x0) * 0.5f ) return true;
+			}
+			a = b;
+		}
+		return inside;
+	}
+
+	/// <summary>Null when the texts fit (title, subtitle, exit message), else why not.</summary>
+	public static string TextProblem( string title, string subtitle, string exit )
+	{
+		if ( (title ?? "").Length > MaxTitle ) return $"Use up to {MaxTitle} characters for the title.";
+		if ( (subtitle ?? "").Length > MaxSubtitle ) return $"Use up to {MaxSubtitle} characters for the subtitle.";
+		return MessageProblem( exit );
+	}
 
 	public bool Contains( float x, float y, float z )
 	{
@@ -60,6 +133,7 @@ public sealed class SuperuserAreaVolume
 			_minX = _maxX = x;
 			_minY = _maxY = y;
 		}
+		_size = -1f;
 		_xs.Add( x );
 		_ys.Add( y );
 		_minX = MathF.Min( _minX, x );
@@ -154,6 +228,7 @@ public sealed class SuperuserAreaVolume
 		var copy = Draft( Name );
 		copy.Message = Message;
 		copy.Colour = Colour;
+		copy.CopyFrom( this );
 		copy.Height = _zs is null ? (int)Math.Clamp( MathF.Ceiling( _maxZ - _minZ ), 0f, (float)MaxReach ) : Height;
 		copy.Depth = _zs is null ? 0 : Depth;
 		if ( _xs is null )
@@ -209,6 +284,18 @@ public sealed class SuperuserAreaVolume
 		}
 		_minZ = low - Depth;
 		_maxZ = high + Height;
+		_size = -1f;
+	}
+
+	/// <summary>Takes <paramref name="other"/>'s switch, texts and rules (not its name, shape or colour).</summary>
+	public void CopyFrom( SuperuserAreaVolume other )
+	{
+		Enabled = other.Enabled;
+		Message = other.Message;
+		Title = other.Title;
+		Subtitle = other.Subtitle;
+		Exit = other.Exit;
+		Rules.CopyFrom( other.Rules );
 	}
 
 	/// <summary>Builder: the next outline colour.</summary>
@@ -310,6 +397,7 @@ public sealed class SuperuserAreaVolume
 		json["maxz"] = JsonValue.Create( _maxZ );
 		json["message"] = JsonValue.Create( Message );
 		json["colour"] = JsonValue.Create( Colour );
+		WriteRules( json );
 		if ( _xs is null ) return json;
 		var points = new JsonArray();
 		for ( var i = 0; i < _xs.Count; i++ )
@@ -325,6 +413,26 @@ public sealed class SuperuserAreaVolume
 		json["height"] = JsonValue.Create( Height );
 		json["depth"] = JsonValue.Create( Depth );
 		return json;
+	}
+
+	// Written only when set, so a file older versions read stays as they wrote it
+	void WriteRules( JsonObject json )
+	{
+		if ( !Enabled ) json["enabled"] = JsonValue.Create( false );
+		if ( Title != "" ) json["title"] = JsonValue.Create( Title );
+		if ( Subtitle != "" ) json["subtitle"] = JsonValue.Create( Subtitle );
+		if ( Exit != "" ) json["exit"] = JsonValue.Create( Exit );
+		var rules = Rules.Write();
+		if ( rules.Count > 0 ) json["rules"] = rules;
+	}
+
+	void ReadRules( JsonObject json )
+	{
+		if ( json["enabled"] is not null ) Enabled = json["enabled"].GetValue<bool>();
+		if ( json["title"] is not null ) Title = SuperuserJson.Text( json, "title", MaxTitle, "area" );
+		if ( json["subtitle"] is not null ) Subtitle = SuperuserJson.Text( json, "subtitle", MaxSubtitle, "area" );
+		if ( json["exit"] is not null ) Exit = SuperuserJson.Text( json, "exit", MaxMessage, "area" );
+		if ( json["rules"] is not null ) Rules = SuperuserAreaRules.Read( SuperuserJson.Object( json, "rules", "area" ) );
 	}
 
 	/// <summary>A saved area. Throws in plain words when it is damaged.</summary>
@@ -344,6 +452,7 @@ public sealed class SuperuserAreaVolume
 			if ( !IsColour( colour ) ) throw new Exception( "area: 'colour' must be a color like #39DCAC." );
 			volume.Colour = colour;
 		}
+		volume.ReadRules( json );
 		volume._minZ = json["minz"].GetValue<float>();
 		volume._maxZ = json["maxz"].GetValue<float>();
 		if ( json["box"] is not null && !json["box"].GetValue<bool>() )

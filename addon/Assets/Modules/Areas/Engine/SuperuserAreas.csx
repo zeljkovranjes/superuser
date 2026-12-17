@@ -1,24 +1,35 @@
 /// <summary>
-/// The host's areas: the saved ones (<see cref="SuperuserAreasSet"/>), the drafts being drawn (one per staff member,
-/// sent only to them) and who is in which area. Only saved areas show their message; a draft never does, and an area
-/// being edited keeps its saved shape until the draft is saved.
+/// The host's areas (<see cref="SuperuserAreasSet"/>): read when the map changes, the map's prop-free zones brought in
+/// once, saved through the module's files, and asked by every rule check. <see cref="Full"/> is false while only the
+/// Gameplay module keeps the areas running (the Area Manager is off): then only the props rules apply, so prop-free
+/// zones keep working. Drafts are the <see cref="Builder"/>'s, players' whereabouts the <see cref="Presence"/>'s.
 /// </summary>
 public sealed class SuperuserAreas
 {
 	const float MapCheckSeconds = 2f;
-	const float Reach = 16384f;
-	SuperuserAreasSet _set = new SuperuserAreasSet();
-	string _file;
+	public const string ListName = "areas.list";
+	public const string AreaList = "areas.area";
+	public const string TeamList = "areas.teams";
+
+	public SuperuserAreasSet Set { get; private set; } = new SuperuserAreasSet();
+	public SuperuserAreasBuilder Builder { get; private set; } = new SuperuserAreasBuilder();
+	public SuperuserAreasPresence Presence { get; private set; } = new SuperuserAreasPresence();
+	/// <summary>Whether the Area Manager runs (every rule) rather than only Gameplay's prop-free zones.</summary>
+	public bool Full { get; set; }
+	/// <summary>This map's file, null when there is no usable map or it couldn't be read.</summary>
+	public string File { get; private set; }
+	public bool LegacyFailed { get; private set; }
+	/// <summary>The game's support for rules that need it, or null; found once.</summary>
+	public SuperuserAreaGame GameSupport { get; private set; }
+	/// <summary>The game's teams, or null; found once.</summary>
+	public SuperuserAreaTeams Teams { get; private set; }
 	bool _mapRead;
 	bool _legacyRead;
-	bool _legacyFailed;
+	bool _found;
 	float _checkAt;
-	Dictionary<Guid, SuperuserAreaVolume> _drafts = new Dictionary<Guid, SuperuserAreaVolume>();
-	Dictionary<Guid, float> _next = new Dictionary<Guid, float>();
-	Dictionary<Guid, string> _inside = new Dictionary<Guid, string>();
 
-	/// <summary>Nothing to do this frame: no areas and no map check due. Read before anything else each frame.</summary>
-	public bool Idle() => _set.Count == 0 && RealTime.Now < _checkAt;
+	/// <summary>Nothing to do this frame: no area does anything and no map check is due.</summary>
+	public bool Idle() => Set.Watched == 0 && !Builder.Any && RealTime.Now < _checkAt;
 
 	/// <summary>The loaded map's name, as the map files are keyed.</summary>
 	public static string MapKey( Scene scene )
@@ -35,27 +46,36 @@ public sealed class SuperuserAreas
 		return (hash < 0 ? name : name.Substring( 0, hash )).Trim().ToLowerInvariant();
 	}
 
+	/// <summary>The game's support and teams, looked up once (scripts are all loaded by then).</summary>
+	public void Find()
+	{
+		if ( _found ) return;
+		_found = true;
+		GameSupport = SuperuserAreasExtensions.FindGame();
+		Teams = SuperuserAreasExtensions.FindTeams();
+	}
+
 	public void Load( Scene scene )
 	{
 		_checkAt = RealTime.Now + MapCheckSeconds;
 		if ( !_legacyRead ) ReadLegacy();
 		var map = MapKey( scene );
-		if ( _mapRead && map == _set.Map ) return;
+		if ( _mapRead && map == Set.Map ) return;
 		_mapRead = true;
-		foreach ( var player in Connection.All )
-			if ( _drafts.ContainsKey( player.Id ) ) Close( player );
-		_drafts.Clear();
-		_next.Clear();
-		_inside.Clear();
-		_file = null;
+		Builder.CloseAll();
+		Presence.Clear();
+		File = null;
 		var areas = new List<SuperuserAreaVolume>();
+		var imported = false;
 		if ( map != "" )
 		{
 			try
 			{
 				var key = SuperuserAreasSet.MapFile( map );
-				areas = SuperuserAreasSet.ReadMap( Superuser.ModuleRead( key ), map );
-				_file = key;
+				var text = Superuser.ModuleRead( key );
+				areas = SuperuserAreasSet.ReadMap( text, map );
+				imported = SuperuserAreasSet.WasImported( text );
+				File = key;
 			}
 			catch ( Exception e )
 			{
@@ -63,8 +83,9 @@ public sealed class SuperuserAreas
 				Log.Error( "Superuser: cannot load the areas of " + map + ": " + e.Message );
 			}
 		}
-		_set.UseMap( map, areas );
-		UpdateNames( scene );
+		Set.UseMap( map, areas, imported );
+		if ( File is not null && !imported ) Import( map );
+		Changed( scene );
 	}
 
 	void ReadLegacy()
@@ -72,414 +93,188 @@ public sealed class SuperuserAreas
 		_legacyRead = true;
 		try
 		{
-			_set.UseLegacy( SuperuserAreasSet.ReadLegacy( Superuser.ModuleRead( SuperuserAreasSet.LegacyFile ) ) );
+			Set.UseLegacy( SuperuserAreasSet.ReadLegacy( Superuser.ModuleRead( SuperuserAreasSet.LegacyFile ) ) );
 		}
 		catch ( Exception e )
 		{
-			_legacyFailed = true;
-			_set.UseLegacy( new List<SuperuserAreaVolume>() );
+			LegacyFailed = true;
+			Set.UseLegacy( new List<SuperuserAreaVolume>() );
 			Log.Warning( "Areas: couldn't read volumes: " + e.Message );
 		}
 	}
 
-	// Only players who can run /area get its catalog entry. Never send draft names or coordinates.
-	void UpdateNames( Scene scene )
+	// Once per map: its prop-free zones become areas. The zone file is only read; a failure leaves the zones for the
+	// next load and says so in the log (they aren't enforced until then)
+	void Import( string map )
 	{
-		var host = SuperuserHost.Find( scene );
-		if ( host is null || host.State is null ) return;
-		var command = host.State.Dispatcher.Find( "area" );
-		if ( command is null ) return;
-		command.Arguments[1].SuggestText( _set.Names() );
-		host.State.Menu.Changed();
+		string text;
+		List<SuperuserAreaVolume> zones;
+		try
+		{
+			text = Superuser.ModuleRead( SuperuserAreasImport.ZoneFile( map ) );
+			zones = SuperuserAreasImport.PropZones( text, map, Set.Local );
+		}
+		catch ( Exception e )
+		{
+			Log.Error( "Superuser: cannot bring in the prop-free zones of " + map + ": " + e.Message );
+			return;
+		}
+		if ( zones.Count == 0 )
+		{
+			Set.UseMap( map, Set.Local, true );
+			return;
+		}
+		var next = Set.Local.ToList();
+		next.AddRange( zones );
+		if ( next.Count > SuperuserAreasSet.MaxPerMap ) return;
+		var problem = Superuser.ModuleWrite( File, SuperuserAreasSet.PackMap( map, next, true ) );
+		if ( problem is not null )
+		{
+			Log.Error( "Superuser: cannot save the prop-free zones of " + map + " as areas: " + problem );
+			return;
+		}
+		Set.UseMap( map, next, true );
+		if ( zones.Count > 0 ) Log.Info( $"Superuser: brought {zones.Count} prop-free zones of {map} in as areas." );
 	}
 
-	/// <summary>The host, each frame unless <see cref="Idle"/>: follows map changes and shows enter messages.</summary>
-	public void Tick( Scene scene )
+	/// <summary>The areas changed: names for autocomplete, the menu's lists.</summary>
+	public void Changed( Scene scene )
+	{
+		Find();
+		var host = SuperuserHost.Find( scene );
+		if ( host is null || host.State is null ) return;
+		foreach ( var name in new[] { "area", "propzone" } )
+		{
+			var command = host.State.Dispatcher.Find( name );
+			if ( command is not null && command.Arguments.Count > 1 ) command.Arguments[1].SuggestText( Set.Names() );
+			if ( name == "area" && command is not null && command.Arguments.Count > 2 ) command.Arguments[2].SuggestWords( Words() );
+		}
+		host.State.Menu.Changed();
+		if ( Full ) Superuser.MenuChanged( ListName );
+		if ( Full ) Superuser.MenuChanged( AreaList );
+	}
+
+	// What /area's last words may be: rules and their settings, ranks, teams, game mounts and the areas
+	List<string> Words()
+	{
+		var words = SuperuserAreaRule.Kinds.Split( ',' ).ToList();
+		words.AddRange( SuperuserAreaRule.Fields.Split( ',' ) );
+		words.AddRange( "everyone,except,only,all,block,allow,pvp".Split( ',' ) );
+		words.AddRange( Superuser.Ranks() );
+		var titles = new List<string>();
+		SuperuserAreasPages.Mounts( words, titles );
+		if ( Teams is not null )
+		{
+			try
+			{
+				foreach ( var team in Teams.Teams() ?? new List<string>() )
+					if ( SuperuserKey.IsValid( (team ?? "").ToLowerInvariant() ) ) words.Add( "team:" + team.ToLowerInvariant() );
+			}
+			catch ( Exception ) { }
+		}
+		words.AddRange( Set.Names() );
+		return words;
+	}
+
+	/// <summary>The host, each frame unless <see cref="Idle"/>: follows map changes, players and drafts.</summary>
+	public void Tick( Scene scene, SuperuserAreasNet net )
 	{
 		if ( RealTime.Now >= _checkAt )
 		{
+			Find();
 			Load( scene );
-			Recheck();
+			Builder.Recheck();
 		}
-		if ( _set.Count > 0 ) Enter( scene );
+		if ( Full && Set.Watched > 0 ) Presence.Tick( scene, net, this );
+		else Presence.Rest( net );
 	}
 
-	void Recheck()
+	/// <summary>Saves the older file's areas; null when saved (and in use), else why not.</summary>
+	public string SaveLegacy( List<SuperuserAreaVolume> next )
 	{
-		if ( _drafts.Count == 0 ) return;
-		foreach ( var player in Connection.All )
-			if ( _drafts.ContainsKey( player.Id ) && !Superuser.Has( player, SuperuserAreasModule.Manage ) ) Close( player );
-	}
-
-	void Enter( Scene scene )
-	{
-		var host = SuperuserHost.Find( scene );
-		if ( host is null ) return;
-		var adapter = host.Adapter;
-		if ( adapter is null ) return;
-		foreach ( var connection in Connection.All )
-		{
-			var player = adapter.Body( connection );
-			if ( player is null || !player.IsValid() || !player.Enabled ) continue;
-			var id = connection.Id;
-			var at = player.WorldPosition;
-			var volume = _set.At( at.x, at.y, at.z );
-			var name = volume is null ? "" : volume.Name;
-			var previous = _inside.ContainsKey( id ) ? _inside[id] : "";
-			if ( name == previous ) continue;
-			if ( name == "" ) _inside.Remove( id );
-			else _inside[id] = name;
-			if ( volume is not null && volume.Message != "" ) Superuser.Notify( connection, volume.Message );
-		}
-	}
-
-	/// <summary>The module's /area command.</summary>
-	public static void Run( Connection caller )
-	{
-		var net = SuperuserAreasNet.Find( Game.ActiveScene );
-		if ( net is null )
-		{
-			Superuser.Refuse( "unavailable", "Areas is not running." );
-			return;
-		}
-		var areas = net.Areas;
-		areas.Load( net.Scene );
-		var action = Superuser.ArgText( "action" );
-		var name = Superuser.HasArg( "name" ) ? Superuser.ArgText( "name" ).Trim() : "";
-		var detail = Superuser.HasArg( "detail" ) ? Superuser.ArgText( "detail" ) : "";
-		if ( action != "add" ) name = areas.Resolve( name );
-		areas.Dispatch( caller, action, name, detail );
-	}
-
-	// Names are lowercase as /propzone's are; an older area typed with capitals still answers to its exact name
-	string Resolve( string name )
-	{
-		if ( _set.Named( name ) is not null || Drafted( name ) is not null ) return name;
-		return name.ToLowerInvariant();
-	}
-
-	// /propzone's colour words ("red", "39DCAC", "#39dcac") as #RRGGBB for the area's options; null when one isn't a colour
-	static string ColourWords( string detail )
-	{
-		var parts = (detail ?? "").Split( ' ', StringSplitOptions.RemoveEmptyEntries );
-		for ( var i = 0; i < parts.Length; i++ )
-		{
-			if ( SuperuserArgumentParser.IsNumber( parts[i] ) ) continue;
-			var colour = SuperuserColours.Parse( parts[i] );
-			if ( !colour.HasValue ) return null;
-			parts[i] = SuperuserColours.Hex( colour.Value );
-		}
-		return string.Join( " ", parts );
-	}
-
-	void Dispatch( Connection caller, string action, string name, string detail )
-	{
-		if ( action == "list" ) { Listing(); return; }
-		if ( action == "save" || action == "cancel" ) { Finish( caller, action == "save" ); return; }
-		if ( name == "" )
-		{
-			Superuser.Refuse( "invalid", "Give the area's name, for example /area " + action + " spawn." );
-			return;
-		}
-		if ( action == "add" ) Add( name, detail );
-		else if ( action == "remove" ) Remove( name );
-		else if ( action == "message" ) SetMessage( name, detail );
-		else if ( action == "edit" ) Edit( caller, name, detail );
-	}
-
-	void Add( string name, string detail )
-	{
-		SuperuserAreaVolume volume;
-		try { volume = SuperuserAreaVolume.Parse( name, detail ); }
-		catch ( Exception e )
-		{
-			Superuser.Refuse( "invalid", e.Message );
-			return;
-		}
-		if ( Busy( volume.Name ) ) return;
-		if ( _set.IsLocal( volume.Name ) )
-		{
-			Superuser.Refuse( "conflict", "An area drawn on this map already has that name. Pick another name." );
-			return;
-		}
-		if ( SaveLegacy( volume.Name, volume, false ) ) Superuser.Reply( $"Added area {volume.Name}." );
-	}
-
-	void Remove( string name )
-	{
-		if ( Busy( name ) ) return;
-		if ( _set.IsLocal( name ) )
-		{
-			if ( SaveMap( name, null, false ) ) Superuser.Reply( "Removed " + name + " from " + _set.Map + "." );
-			return;
-		}
-		if ( !_legacyFailed && SuperuserAreasSet.Index( _set.Legacy, name ) < 0 )
-		{
-			Superuser.Refuse( "notfound", "No such area on this map." );
-			return;
-		}
-		if ( SaveLegacy( name, null, false ) ) Superuser.Reply( $"Removed area {name}." );
-	}
-
-	// Refused while someone draws this area: their save would bring it back
-	bool Busy( string name )
-	{
-		if ( Drafted( name ) is null ) return false;
-		Superuser.Refuse( "conflict", "This area is being edited. Save or cancel first." );
-		return true;
-	}
-
-	SuperuserAreaVolume Drafted( string name )
-	{
-		foreach ( var draft in _drafts.Values ) if ( draft.Name == name ) return draft;
+		if ( LegacyFailed ) return "Repair the saved areas and reload the module before editing.";
+		if ( next.Count > SuperuserAreasSet.MaxLegacy ) return $"There are already {SuperuserAreasSet.MaxLegacy} areas.";
+		var problem = Superuser.ModuleWrite( SuperuserAreasSet.LegacyFile, SuperuserAreasSet.PackLegacy( next ) );
+		if ( problem is not null ) return problem;
+		Set.UseLegacy( next );
+		Changed( Game.ActiveScene );
 		return null;
 	}
 
-	void SetMessage( string name, string text )
+	/// <summary>Saves this map's areas; null when saved (and in use), else why not.</summary>
+	public string SaveMap( List<SuperuserAreaVolume> next )
 	{
-		var message = (text ?? "").Trim();
-		var problem = SuperuserAreaVolume.MessageProblem( message );
-		if ( problem is not null ) { Superuser.Refuse( "invalid", problem ); return; }
-		var existing = _set.Named( name );
-		var draft = Drafted( name );
-		if ( existing is null && draft is null ) { Superuser.Refuse( "notfound", "No such area on this map." ); return; }
-		if ( existing is not null )
+		if ( File is null ) return "No usable map or area file. Check the server log.";
+		if ( next.Count > SuperuserAreasSet.MaxPerMap ) return $"This map already has {SuperuserAreasSet.MaxPerMap} areas.";
+		var problem = Superuser.ModuleWrite( File, SuperuserAreasSet.PackMap( Set.Map, next, Set.Imported ) );
+		if ( problem is not null ) return problem;
+		Set.UseMap( Set.Map, next, Set.Imported );
+		Changed( Game.ActiveScene );
+		return null;
+	}
+
+	/// <summary>Saves one area in the file it belongs to (this map's unless it is an older one); null when saved.</summary>
+	public string Save( string name, SuperuserAreaVolume replacement, bool inPlace )
+	{
+		var legacy = !Set.IsLocal( name ) && SuperuserAreasSet.Index( Set.Legacy, name ) >= 0;
+		return legacy ? SaveLegacy( SuperuserAreasSet.Replace( Set.Legacy, name, replacement, inPlace ) )
+			: SaveMap( SuperuserAreasSet.Replace( Set.Local, name, replacement, inPlace ) );
+	}
+
+	/// <summary>A player's team ("" for none, or without a game that has teams).</summary>
+	public string TeamOf( Connection player )
+	{
+		if ( Teams is null || player is null ) return "";
+		try { return (Teams.TeamOf( player ) ?? "").ToLowerInvariant(); }
+		catch ( Exception ) { return ""; }
+	}
+
+	/// <summary>
+	/// The area whose rule <paramref name="kind"/> applies to <paramref name="player"/> at <paramref name="at"/>, or null.
+	/// Only props rules apply while the Area Manager is off.
+	/// </summary>
+	public SuperuserAreaVolume Ruling( int kind, Connection player, Vector3 at )
+	{
+		if ( player is null || (!Full && kind != SuperuserAreaRules.Props) || Set.Watched == 0 ) return null;
+		var volume = Set.Winner( kind, at.x, at.y, at.z );
+		if ( volume is null ) return null;
+		var rule = volume.Rules.Active( kind );
+		return rule.Applies( Superuser.RanksOf( player ), TeamOf( player ) ) ? volume : null;
+	}
+
+	/// <summary>Why a prop of this model, owned by <paramref name="owner"/>, with these bounds may not be here; null when it may.</summary>
+	public string PropRefusal( Connection owner, string model, Vector3 low, Vector3 high, bool clearing )
+	{
+		if ( Set.Watched == 0 ) return null;
+		var ranks = owner is null ? null : Superuser.RanksOf( owner );
+		var volume = Set.PropRefusal( low.x, low.y, low.z, high.x, high.y, high.z, ranks, TeamOf( owner ), model, clearing );
+		if ( volume is null ) return null;
+		return SuperuserAreasImport.IsPropFree( volume ) ? "This area is prop-free." : "You can't place that prop in " + volume.Name + ".";
+	}
+
+	/// <summary>
+	/// The smallest move that takes a prop's bounds out of every area that moves props out (sideways, 4 units past
+	/// the edge), or zero when none is found: the prop-free zones' way out.
+	/// </summary>
+	public Vector3 PropExit( Connection owner, string model, Vector3 low, Vector3 high )
+	{
+		var best = Vector3.Zero;
+		var total = Set.Count;
+		for ( var i = 0; i < total && i < SuperuserAreasSet.MaxPerMap + SuperuserAreasSet.MaxLegacy; i++ )
 		{
-			var copy = SuperuserAreaVolume.Read( SuperuserJson.Parse( existing.Write().ToJsonString() ) );
-			copy.Message = message;
-			var saved = _set.IsLocal( name ) ? SaveMap( name, copy, true ) : SaveLegacy( name, copy, true );
-			if ( !saved ) return;
+			var volume = i < Set.Local.Count ? Set.Local[i] : Set.Legacy[i - Set.Local.Count];
+			if ( !volume.Enabled || volume.Rules.Active( SuperuserAreaRules.Props ) is null ) continue;
+			best = Nearer( best, new Vector3( volume.HighX - low.x + 4f, 0f, 0f ), owner, model, low, high );
+			best = Nearer( best, new Vector3( volume.LowX - high.x - 4f, 0f, 0f ), owner, model, low, high );
+			best = Nearer( best, new Vector3( 0f, volume.HighY - low.y + 4f, 0f ), owner, model, low, high );
+			best = Nearer( best, new Vector3( 0f, volume.LowY - high.y - 4f, 0f ), owner, model, low, high );
 		}
-		if ( draft is not null )
-		{
-			draft.Message = message;
-			SendDraft( name );
-		}
-		var what = message == "" ? "Cleared the enter message of " : "Set the enter message of ";
-		Superuser.Reply( what + name + (existing is null ? ". It is kept when the draft is saved." : ".") );
+		return best;
 	}
 
-	void SendDraft( string name )
+	Vector3 Nearer( Vector3 best, Vector3 offset, Connection owner, string model, Vector3 low, Vector3 high )
 	{
-		foreach ( var player in Connection.All )
-			if ( _drafts.ContainsKey( player.Id ) && _drafts[player.Id].Name == name ) Send( player, _drafts[player.Id] );
-	}
-
-	bool SaveLegacy( string name, SuperuserAreaVolume replacement, bool inPlace )
-	{
-		if ( _legacyFailed )
-		{
-			Superuser.Refuse( "conflict", "Repair the saved areas and reload the module before editing." );
-			return false;
-		}
-		var next = SuperuserAreasSet.Replace( _set.Legacy, name, replacement, inPlace );
-		if ( next.Count > SuperuserAreasSet.MaxLegacy )
-		{
-			Superuser.Refuse( "conflict", $"There are already {SuperuserAreasSet.MaxLegacy} areas." );
-			return false;
-		}
-		var problem = Superuser.ModuleWrite( SuperuserAreasSet.LegacyFile, SuperuserAreasSet.PackLegacy( next ) );
-		if ( problem is not null )
-		{
-			Superuser.Refuse( "conflict", problem );
-			return false;
-		}
-		_set.UseLegacy( next );
-		Saved();
-		return true;
-	}
-
-	bool SaveMap( string name, SuperuserAreaVolume replacement, bool inPlace )
-	{
-		if ( _file is null )
-		{
-			Superuser.Refuse( "conflict", "No usable map or area file. Check the server log." );
-			return false;
-		}
-		var next = SuperuserAreasSet.Replace( _set.Local, name, replacement, inPlace );
-		if ( next.Count > SuperuserAreasSet.MaxPerMap )
-		{
-			Superuser.Refuse( "conflict", $"This map already has {SuperuserAreasSet.MaxPerMap} areas." );
-			return false;
-		}
-		var problem = Superuser.ModuleWrite( _file, SuperuserAreasSet.PackMap( _set.Map, next ) );
-		if ( problem is not null )
-		{
-			Superuser.Refuse( "conflict", problem );
-			return false;
-		}
-		_set.UseMap( _set.Map, next );
-		Saved();
-		return true;
-	}
-
-	void Saved()
-	{
-		if ( _set.Count == 0 ) _inside.Clear();
-		UpdateNames( Game.ActiveScene );
-	}
-
-	void Listing()
-	{
-		var listing = new JsonObject();
-		listing["command"] = JsonValue.Create( "area" );
-		listing["title"] = JsonValue.Create( "Areas" );
-		listing["search"] = JsonValue.Create( "Search areas" );
-		listing["create"] = JsonValue.Create( "New area" );
-		listing["empty"] = JsonValue.Create( "No areas on this map. Choose New area to draw one." );
-		listing["nomatch"] = JsonValue.Create( "No matching areas." );
-		listing["map"] = JsonValue.Create( _set.Map );
-		var items = new JsonArray();
-		var names = new List<string>();
-		for ( var i = 0; i < _set.Local.Count + _set.Legacy.Count; i++ )
-		{
-			var local = i < _set.Local.Count;
-			SuperuserAreaVolume volume = local ? _set.Local[i] : _set.Legacy[i - _set.Local.Count];
-			names.Add( volume.Name );
-			if ( items.Count < SuperuserCompletion.MaximumZones ) items.Add( Row( volume, local ) );
-		}
-		listing["zones"] = items;
-		SuperuserHost.Find( Game.ActiveScene ).State.Invocation.Listing = listing;
-		var shown = names.Count > 64 ? string.Join( ", ", names.Take( 64 ) ) + $" and {names.Count - 64} more" : string.Join( ", ", names );
-		Superuser.Reply( (_set.Map == "" ? "No map" : _set.Map) + ": " + (names.Count == 0 ? "No areas." : shown) );
-	}
-
-	// The prop-zone row's words (colour, points, height), then what is only an area's: every map, and the message
-	static JsonObject Row( SuperuserAreaVolume volume, bool local )
-	{
-		var points = volume.IsBox ? 4 : volume.Count;
-		var height = (int)MathF.Round( volume.Ceiling - volume.Floor );
-		var item = new JsonObject();
-		item["name"] = JsonValue.Create( volume.Name );
-		item["color"] = JsonValue.Create( volume.Colour );
-		item["detail"] = JsonValue.Create( volume.Colour + "    " + points + " points    " + height + " units high" + (local ? "" : "    every map")
-			+ (volume.Message == "" ? "" : "    " + volume.Message) );
-		return item;
-	}
-
-	void Edit( Connection caller, string name, string detail )
-	{
-		if ( caller is null ) { Superuser.Refuse( "invalid", "Enter the editor in game." ); return; }
-		if ( _drafts.ContainsKey( caller.Id ) )
-		{
-			Adjust( caller, name, detail );
-			return;
-		}
-		if ( Busy( name ) ) return;
-		var existing = _set.Named( name );
-		string problem = null;
-		SuperuserAreaVolume draft;
-		if ( existing is not null ) draft = existing.Editable();
-		else
-		{
-			problem = SuperuserAreaVolume.NameProblem( name );
-			if ( problem is null && _file is null ) problem = "No usable map or area file. Check the server log.";
-			draft = SuperuserAreaVolume.Draft( name );
-		}
-		var options = ColourWords( detail );
-		if ( problem is null && options is null ) problem = "Choose a color, e.g. #39DCAC.";
-		if ( problem is null ) problem = draft.Options( options );
-		if ( problem is not null ) { Superuser.Refuse( "invalid", problem ); return; }
-		_drafts[caller.Id] = draft;
-		Send( caller, draft );
-		Superuser.Reply( "Editing " + name + ". Left click: point. Right click: undo. Use: color. Reload: save. /area cancel discards." );
-	}
-
-	// /area edit again on the area being drawn changes its colour, height or depth
-	void Adjust( Connection caller, string name, string detail )
-	{
-		var draft = _drafts[caller.Id];
-		if ( draft.Name != name ) { Superuser.Refuse( "invalid", "Save or cancel your current area first." ); return; }
-		var options = ColourWords( detail );
-		var problem = options is null ? "Choose a color, e.g. #39DCAC." : draft.Options( options );
-		if ( problem is not null ) { Superuser.Refuse( "invalid", problem ); return; }
-		Send( caller, draft );
-		Superuser.Reply( "Updated the draft of " + name + "." );
-	}
-
-	void Finish( Connection caller, bool save )
-	{
-		if ( caller is null || !_drafts.ContainsKey( caller.Id ) ) { Superuser.Refuse( "invalid", "Start with /area edit spawn." ); return; }
-		var draft = _drafts[caller.Id];
-		if ( save )
-		{
-			var problem = draft.Problem();
-			if ( problem is not null ) { Superuser.Refuse( "invalid", problem ); return; }
-			// An area saved without a map stays on every map
-			var legacy = !_set.IsLocal( draft.Name ) && SuperuserAreasSet.Index( _set.Legacy, draft.Name ) >= 0;
-			var saved = legacy ? SaveLegacy( draft.Name, draft, false ) : SaveMap( draft.Name, draft, false );
-			if ( !saved ) return;
-			Superuser.Reply( "Saved " + draft.Name + (legacy ? " for every map." : " on " + _set.Map + ".") );
-		}
-		else Superuser.Reply( "Discarded the draft." );
-		Close( caller );
-	}
-
-	public void Left( Connection caller )
-	{
-		_drafts.Remove( caller.Id );
-		_next.Remove( caller.Id );
-		_inside.Remove( caller.Id );
-	}
-
-	void Close( Connection caller )
-	{
-		_drafts.Remove( caller.Id );
-		_next.Remove( caller.Id );
-		Send( caller, null );
-	}
-
-	static void Send( Connection caller, SuperuserAreaVolume draft )
-	{
-		var net = SuperuserAreasNet.Find( Game.ActiveScene );
-		if ( net is null ) return;
-		using ( Rpc.FilterInclude( caller ) ) net.AreaView( draft is null ? "" : draft.Write().ToJsonString() );
-	}
-
-	/// <summary>A key the editing player pressed in the builder (point, undo, color, save, cancel).</summary>
-	public void InputAction( Connection caller, string action, Vector3 point )
-	{
-		if ( caller is null || !_drafts.ContainsKey( caller.Id ) ) return;
-		// Escape must still close the draft immediately after a point, undo or color change.
-		if ( action != "cancel" && _next.ContainsKey( caller.Id ) && _next[caller.Id] > RealTime.Now ) return;
-		_next[caller.Id] = RealTime.Now + 0.06f;
-		if ( !Superuser.Has( caller, SuperuserAreasModule.Manage ) ) { Close( caller ); return; }
-		var draft = _drafts[caller.Id];
-		if ( action == "save" || action == "cancel" )
-		{
-			var result = SuperuserJson.Parse( Superuser.RunAnswer( caller, "area " + action ) );
-			Superuser.Notify( caller, result["text"].GetValue<string>() );
-			return;
-		}
-		if ( action == "undo" ) draft.Undo();
-		else if ( action == "color" ) draft.NextColour();
-		else if ( action == "point" )
-		{
-			if ( !Reaches( caller, point ) ) return;
-			var problem = draft.Add( MathF.Round( point.x ), MathF.Round( point.y ), MathF.Round( point.z ) );
-			if ( problem is not null ) { Superuser.Notify( caller, problem ); return; }
-		}
-		else return;
-		Send( caller, draft );
-	}
-
-	// A point the player could have aimed at: within the editor's trace length of their body
-	static bool Reaches( Connection caller, Vector3 point )
-	{
-		var host = SuperuserHost.Find( Game.ActiveScene );
-		var adapter = host is null ? null : host.Adapter;
-		var body = adapter is null ? null : adapter.Body( caller );
-		if ( body is null || !body.IsValid() ) return false;
-		return body.WorldPosition.Distance( point ) <= Reach + 256f;
-	}
-
-	/// <summary>The module stopped: drafts are dropped (the object goes, and with it each editor's view).</summary>
-	public void Halt()
-	{
-		_drafts.Clear();
-		_next.Clear();
-		_inside.Clear();
-		_set.UseLegacy( new List<SuperuserAreaVolume>() );
-		_set.UseMap( "", new List<SuperuserAreaVolume>() );
+		if ( best.Length > 0f && offset.Length >= best.Length ) return best;
+		return PropRefusal( owner, model, low + offset, high + offset, true ) is null ? offset : best;
 	}
 }

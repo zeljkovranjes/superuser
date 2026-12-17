@@ -48,6 +48,9 @@ public static class SuperuserCompletion
 			else help = "";
 		}
 		if ( TakesHintedName( command, argumentIndex ) ) suggestions = HintedNames( argument, typed );
+		// A remainder with suggested words (/area's rules, ranks, game mounts) offers them for each word typed
+		if ( argument.IsRemainder && argument.Words.Count > 0 )
+			suggestions = argument.Words.Where( word => Starts( word, typed ) ).Take( MaximumZones ).ToList();
 		return new SuperuserCompletionResult( start, end, suggestions, command.Syntax(), help, argumentIndex );
 	}
 
@@ -100,8 +103,8 @@ public static class SuperuserCompletion
 
 	/// <summary>
 	/// Whether the argument at <c>argumentIndex</c> names a saved shape, as in the builder commands (/propzone, /area):
-	/// the first argument is an action offering edit and remove, the second a name. After edit, remove or message the
-	/// saved names are offered (up to <see cref="MaximumZones"/>); after any other action the name has no help.
+	/// the first argument is an action offering edit and remove, the second a name. After any action but add, save,
+	/// cancel and list the saved names are offered (up to <see cref="MaximumZones"/>); after those the name has no help.
 	/// </summary>
 	public static bool TakesSavedName( SuperuserCommandDescriptor command, int argumentIndex )
 	{
@@ -112,13 +115,13 @@ public static class SuperuserCompletion
 		return actions.Contains( "edit" ) && actions.Contains( "remove" );
 	}
 
-	// The actions after which the name is a saved one: edit, remove, and message where the command has it
+	// The actions after which the name is a saved one: every action the command has but add, save, cancel and list
 	static bool NamesAfter( SuperuserCommandDescriptor command, string action )
 	{
-		if ( action == "edit" || action == "remove" ) return true;
+		if ( action == "add" || action == "save" || action == "cancel" || action == "list" ) return false;
 		var arguments = command.Arguments;
 		SuperuserArgumentDescriptor first = arguments[0];
-		return action == "message" && first.Choices.Contains( "message" );
+		return first.Choices.Contains( action );
 	}
 
 	static SuperuserCompletionResult CommandNames( List<SuperuserCommandDescriptor> catalog, string typed, int start, int end )

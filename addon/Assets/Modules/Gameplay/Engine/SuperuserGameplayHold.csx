@@ -24,7 +24,6 @@ public sealed class SuperuserGameplayHold : GameObjectSystem, Component.ISceneSt
 
 		if ( _net is null || !_net.IsValid() ) return;
 		_net.HoldNoclip();
-		_net.ZoneEditor.Capture( _net );
 	}
 
 	public void End()

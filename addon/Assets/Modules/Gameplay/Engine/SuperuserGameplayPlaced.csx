@@ -38,7 +38,7 @@ public sealed class SuperuserGameplayPlaced
 		}
 	}
 
-	public string Prepare( List<GameObject> roots, int max, SuperuserGameplayZones zones )
+	public string Prepare( List<GameObject> roots, int max )
 	{
 		_stack.Clear();
 		_seen.Clear();
@@ -64,7 +64,6 @@ public sealed class SuperuserGameplayPlaced
 			{
 				if ( _live.Count + _batch.Count >= Maximum ) return "The server placement limit has been reached.";
 				var entry = new SuperuserGameplayPlacement( go, kind );
-				if ( entry.IsProp && zones.Overlaps( go ) ) return "This area is prop-free.";
 				_batch.Add( entry );
 				Pending[kind]++;
 			}
@@ -100,7 +99,7 @@ public sealed class SuperuserGameplayPlaced
 		if ( player is not null ) _budgets.Remove( player.Id );
 	}
 
-	public void Tick( SuperuserGameplayZones zones )
+	public void Tick( SuperuserAreas areas )
 	{
 		if ( _live.Count == 0 || RealTime.Now < _next ) return;
 		_scales.Clear();
@@ -132,8 +131,32 @@ public sealed class SuperuserGameplayPlaced
 				if ( !_scales.ContainsKey( entry.Owner.Id ) ) _scales[entry.Owner.Id] = SuperuserGameplayLimits.Scale( entry.Owner, false );
 				SuperuserGameplayLimits.ClampScale( go, _scales[entry.Owner.Id] );
 			}
-			if ( entry.IsProp ) zones.Guard( entry );
+			if ( entry.IsProp && areas is not null && areas.Set.Watched > 0 ) Guard( areas, entry );
 		}
 		if ( _cursor >= _live.Count ) _next = RealTime.Now + 0.1f;
+	}
+
+	// A prop inside an area that moves props out goes back to where it last stood outside, or the nearest way out
+	static void Guard( SuperuserAreas areas, SuperuserGameplayPlacement entry )
+	{
+		var go = entry.Object;
+		var box = go.GetBounds();
+		var model = SuperuserAreasSandboxHooks.Model( go );
+		if ( areas.PropRefusal( entry.Owner, model, box.Mins, box.Maxs, true ) is null )
+		{
+			entry.LastOutside = go.WorldPosition;
+			entry.HasOutside = true;
+			return;
+		}
+		var delta = entry.LastOutside - go.WorldPosition;
+		if ( !entry.HasOutside || areas.PropRefusal( entry.Owner, model, box.Mins + delta, box.Maxs + delta, true ) is not null )
+		{
+			// A new area can cover an old build. Move it clear rather than deleting it.
+			delta = areas.PropExit( entry.Owner, model, box.Mins, box.Maxs );
+		}
+		go.WorldPosition += delta;
+		go.Transform.ClearInterpolation();
+		var body = go.Components.Get<Rigidbody>();
+		if ( body is not null ) body.Velocity = Vector3.Zero;
 	}
 }

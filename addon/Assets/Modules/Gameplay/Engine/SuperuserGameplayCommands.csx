@@ -27,7 +27,7 @@ public static class SuperuserGameplayCommands
 		Toggle( "allowpvp", "pvp", "Allow or deny player-vs-player damage server-wide.", false );
 		Toggle( "allowgodmode", "godmode", "Allow or deny Sandbox's god mode command server-wide.", false );
 		Toggle( "allowphysgunplayers", "physgunplayers", "Allow or deny lifting players server-wide or for one rank. Leave Sandbox enabled for rank exceptions.", true );
-		SuperuserGameplayZones.Register();
+		PropZones();
 		Toggle( "chatalerts", "quietchat", "Turn Superuser staff chat notifications (CAnticheat, join alerts, save notices) on or off.", false );
 		Toggle( "acalerts", "canticheatalerts", "Turn CAnticheat staff chat alerts on or off.", false );
 		Superuser.Command( new SuperuserCommandDescriptor( "allowspawn", SuperuserPermissions.SettingsEdit,
@@ -40,6 +40,18 @@ public static class SuperuserGameplayCommands
 		Number( "gravity", "Show or set Sandbox gravity (0 to 2000; default 850).", 0, 2000 );
 		Number( "noclipspeed", "Show or set Sandbox noclip speed scale (0.1 to 10; default 1).", 0.1, 10 );
 		Number( "spawnprotection", "Show or set Sandbox spawn protection seconds (0 to 30; default 5).", 0, 30 );
+	}
+
+	// /propzone: prop-free areas, kept as an alias of the Area Manager's areas (SuperuserAreasCommands.RunAlias)
+	static void PropZones()
+	{
+		const string permission = "gameplay.zones";
+		Superuser.Permission( permission, "Edit prop-free areas", "Draw, change and remove prop-free areas on this map.", "admin" );
+		Superuser.Command( new SuperuserCommandDescriptor( "propzone", permission, "Edit a prop-free area on this map. Example: /propzone edit spawn #39DCAC 256", SuperuserExecutionPolicy.ChangesState )
+			.Argument( SuperuserArgumentDescriptor.Choice( "action", "Edit a new or existing area, save, cancel, list or remove.", new List<string> { "edit", "save", "cancel", "list", "remove" } ) )
+			.Argument( SuperuserArgumentDescriptor.Text( "name", "Area name for edit or remove, e.g. spawn." ).Optional() )
+			.Argument( SuperuserArgumentDescriptor.Text( "color", "Outline color, e.g. #39DCAC." ).Optional() )
+			.Argument( SuperuserArgumentDescriptor.Integer( "height", "Units above the highest corner (default 256)." ).Between( 16, 16384 ).Optional() ) );
 	}
 
 	static void Toggle( string name, string alias, string description, bool withRank )
@@ -64,7 +76,7 @@ public static class SuperuserGameplayCommands
 		{
 			case "allownoclip": RunToggle( caller, "sandbox.allow.noclip", SuperuserGameplaySettings.AllowNoclip ); return;
 			case "allowbuild": RunToggle( caller, "sandbox.allow.builder", SuperuserGameplayLimits.Build ); return;
-			case "propzone": SuperuserGameplayZones.Run( caller ); return;
+			case "propzone": SuperuserAreasCommands.RunAlias( caller ); return;
 			case "allowcarry": RunToggle( caller, "sandbox.carry", SuperuserGameplaySettings.AllowCarry ); return;
 			case "allowdrive": RunToggle( caller, "sandbox.allow.drive", null ); return;
 			case "allowpvp": RunToggle( caller, "sandbox.allow.pvp", null ); return;

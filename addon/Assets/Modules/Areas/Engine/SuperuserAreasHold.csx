@@ -1,6 +1,7 @@
 /// <summary>
 /// At the start of each scene tick, on every machine, before the player's controller reads input: the area builder
-/// takes its keys (left and right click, use, reload, Esc) so they don't also fire the player's weapon.
+/// takes its keys (left and right click, use, reload, Esc) so they don't also fire the player's weapon, and noclip is held
+/// in areas that keep players out of it.
 /// </summary>
 public sealed class SuperuserAreasHold : GameObjectSystem, Component.ISceneStage
 {
@@ -23,7 +24,7 @@ public sealed class SuperuserAreasHold : GameObjectSystem, Component.ISceneStage
 		}
 
 		if ( _net is null || !_net.IsValid() ) return;
-		_net.Editor.Capture( _net );
+		_net.Hold();
 	}
 
 	public void End()

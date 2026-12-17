@@ -53,7 +53,7 @@ public static class SuperuserAreasBuilderTests
 	{
 		var square = Square( "spawn" );
 		square.Message = "Welcome to spawn";
-		var text = SuperuserAreasSet.PackMap( "maps/flatgrass", new List<SuperuserAreaVolume> { square } );
+		var text = SuperuserAreasSet.PackMap( "maps/flatgrass", new List<SuperuserAreaVolume> { square }, false );
 		var read = SuperuserAreasSet.ReadMap( text, "maps/flatgrass" );
 		var back = read.Count == 1 ? read[0] : null;
 		Check( failures, "a map file round-trips", back is not null && back.Name == "spawn" && back.Message == "Welcome to spawn"
@@ -77,16 +77,20 @@ public static class SuperuserAreasBuilderTests
 		set.UseLegacy( SuperuserAreasSet.ReadLegacy( old ) );
 		foreach ( var map in new[] { "maps/flatgrass", "maps/construct", "" } )
 		{
-			set.UseMap( map, new List<SuperuserAreaVolume>() );
-			var lobby = set.At( 0f, 0f, 100f );
-			var court = set.At( 5f, 5f, 0f );
-			var beside = set.At( 35f, 35f, 0f );
+			set.UseMap( map, new List<SuperuserAreaVolume>(), false );
+			var lobby = set.Winner( -1, 0f, 0f, 100f );
+			var court = set.Winner( -1, 5f, 5f, 0f );
+			var beside = set.Winner( -1, 35f, 35f, 0f );
 			Check( failures, "the older file applies on " + map, lobby is not null && lobby.Name == "Lobby" && lobby.Message == "Please be nice"
-				&& court is not null && court.Name == "court" && beside is not null && beside.Name == "Lobby" && set.At( 0f, 0f, 300f ) is null );
+				&& court is not null && court.Name == "court" && beside is not null && beside.Name == "Lobby" && set.Winner( -1, 0f, 0f, 300f ) is null );
 		}
-		set.UseMap( "maps/flatgrass", new List<SuperuserAreaVolume> { Square( "spawn" ) } );
-		var over = set.At( 50f, 50f, 150f );
-		Check( failures, "a map's area wins over an older one", over is not null && over.Name == "spawn" );
+		// The smaller area wins where they overlap: the 200-unit lobby over the 400-unit square drawn on the map
+		var square = Square( "spawn" );
+		square.Message = "Spawn";
+		set.UseMap( "maps/flatgrass", new List<SuperuserAreaVolume> { square }, false );
+		var over = set.Winner( -1, 50f, 50f, 150f );
+		var outside = set.Winner( -1, 300f, 300f, 150f );
+		Check( failures, "the smaller area wins, the map's elsewhere", over is not null && over.Name == "Lobby" && outside is not null && outside.Name == "spawn" );
 		var again = SuperuserAreasSet.ReadLegacy( SuperuserAreasSet.PackLegacy( set.Legacy ) );
 		Check( failures, "the older file is written back in its format", again.Count == 2 && again[0].IsBox && again[0].Contains( 0f, 0f, 100f ) && !again[1].IsBox );
 		var lobbyEdit = set.Named( "Lobby" ).Editable();

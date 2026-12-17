@@ -1,10 +1,14 @@
 /// <summary>
 /// The area builder on the editing player's machine: draws the draft's outline for them alone (debug lines, nothing
-/// networked or kept), the help HUD, and sends their keys to the host. No world objects.
+/// networked or kept), the help HUD, and sends their keys to the host. No world objects. Starting a draft with the admin
+/// menu open (the Area Manager's Edit shape) puts the menu aside; saving or cancelling brings it back.
 /// </summary>
 public sealed class SuperuserAreasEditor
 {
 	const float Reach = 16384f;
+	SuperuserAreaGame _game;
+	bool _gameFound;
+	bool _reopen;
 	SuperuserAreaVolume _draft;
 	List<Vector3> _corners = new List<Vector3>();
 	Color _colour;
@@ -17,6 +21,7 @@ public sealed class SuperuserAreasEditor
 	/// <summary>The host sent this player's draft (JSON), or "" when they stopped editing.</summary>
 	public void Show( string json )
 	{
+		var had = _draft is not null;
 		_draft = null;
 		_hit = false;
 		_close = false;
@@ -30,19 +35,42 @@ public sealed class SuperuserAreasEditor
 			if ( _hud is not null && _hud.IsValid ) _hud.Delete( true );
 			_hud = null;
 			_corners.Clear();
+			if ( had && _reopen ) SuperuserMenu.OpenIn( Game.ActiveScene );
+			_reopen = false;
 			return;
 		}
+		if ( !had ) StepAside();
 		_corners.Clear();
 		for ( var i = 0; i < _draft.Count; i++ ) _corners.Add( new Vector3( _draft.PointX( i ), _draft.PointY( i ), _draft.Ground( i ) ) );
 		_colour = Color.Parse( _draft.Colour ) ?? Color.White;
 		_changed = true;
 	}
 
+	// The menu goes while the shape is drawn (the builder needs the mouse), to come back after
+	void StepAside()
+	{
+		var scene = Game.ActiveScene;
+		if ( scene is null ) return;
+		foreach ( var menu in scene.GetAllComponents<SuperuserMenu>() )
+		{
+			if ( !menu.IsValid() || !menu.IsOpen || menu.Root is null ) continue;
+			menu.Root.SetOpen( false );
+			_reopen = true;
+		}
+	}
+
 	void UpdateHud( Scene scene, CameraComponent camera )
 	{
 		if ( _hud is null || !_hud.IsValid )
 		{
-			var parent = SuperuserAreasHudLayer.Parent( scene );
+			if ( !_gameFound )
+			{
+				_gameFound = true;
+				_game = SuperuserAreasExtensions.FindGame();
+			}
+			// Beside the game's own HUD (its scale), else on the areas' own screen
+			var parent = _game is null ? null : _game.HudParent( scene );
+			if ( parent is null ) parent = SuperuserAreasScreen.Root( scene );
 			if ( parent is null ) return;
 			_hud = parent.AddChild( new SuperuserAreasHud() );
 			_changed = true;

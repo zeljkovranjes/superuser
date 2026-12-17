@@ -1,25 +1,63 @@
 /// <summary>
-/// The Areas module on the network: an object the host spawns while the module runs. The host keeps the areas and
-/// shows their enter messages (<see cref="Areas"/>); a staff member drawing an area gets their draft through
-/// <see cref="AreaView"/> (only them) and sends their builder keys with <see cref="AreaAction"/>.
+/// The areas on the network: one object the host spawns while the Area Manager runs, or while the Gameplay module runs
+/// (then only prop-free areas apply, so prop-free zones keep working with the Area Manager off). The host keeps the
+/// areas (<see cref="Areas"/>); a staff member drawing an area gets their draft through <see cref="AreaView"/> (only
+/// them) and sends their builder keys with <see cref="AreaAction"/>. A player kept out of an area is moved back on
+/// their own machine (<see cref="MoveBack"/>), a welcome title shows there (<see cref="Welcome"/>), and players in a
+/// no-noclip area are listed in <see cref="NoNoclip"/> for their machines to hold.
 /// </summary>
 public sealed class SuperuserAreasNet : Component
 {
+	/// <summary>Steam IDs of players in an area that keeps them out of noclip, comma separated.</summary>
+	[Sync( SyncFlags.FromHost )] public string NoNoclip { get; set; } = "";
+
 	public SuperuserAreas Areas { get; private set; } = new SuperuserAreas();
 	public SuperuserAreasEditor Editor { get; private set; } = new SuperuserAreasEditor();
+	/// <summary>Who keeps the areas running on the host: the Area Manager, the Gameplay module, or both.</summary>
+	public bool FromAreas { get; private set; }
+	public bool FromGameplay { get; private set; }
+	bool _attached;
+	SuperuserAreaGame _localGame;
+	bool _localFound;
+	string _noclipText = "";
+	bool _noclipLocal;
 
 	protected override void OnUpdate()
 	{
 		if ( GameObject.IsDestroyed || !SuperuserHost.IsHostMachine() ) return;
 		if ( Networking.IsActive && !GameObject.Network.Active ) GameObject.NetworkSpawn( true, null );
-		// Cheap while there are no areas: a map check every two seconds
+		// Cheap while no area does anything: a map check every two seconds
 		if ( Areas.Idle() || !Superuser.IsReady() ) return;
-		Areas.Tick( Scene );
+		if ( !_attached )
+		{
+			_attached = true;
+			Areas.Find();
+			if ( Areas.GameSupport is not null ) Areas.GameSupport.Attach( GameObject );
+		}
+		Areas.Tick( Scene, this );
 	}
 
 	protected override void OnPreRender()
 	{
 		Editor.Draw( Scene );
+	}
+
+	/// <summary>Every machine, at the start of each tick (before the player's controller reads input): builder keys, noclip.</summary>
+	public void Hold()
+	{
+		Editor.Capture( this );
+		if ( NoNoclip != _noclipText )
+		{
+			_noclipText = NoNoclip ?? "";
+			var local = Connection.Local is null ? "" : Connection.Local.SteamId.ToString();
+			_noclipLocal = local != "" && _noclipText != "" && ("," + _noclipText + ",").Contains( "," + local + "," );
+		}
+		if ( !_localFound )
+		{
+			_localFound = true;
+			_localGame = SuperuserAreasExtensions.FindGame();
+		}
+		if ( _localGame is not null ) _localGame.HoldNoclip( _noclipLocal );
 	}
 
 	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
@@ -33,22 +71,56 @@ public sealed class SuperuserAreasNet : Component
 	public void AreaAction( string action, Vector3 point )
 	{
 		if ( !SuperuserHost.IsHostMachine() || !Superuser.IsReady() ) return;
-		Areas.InputAction( Rpc.Caller ?? Connection.Local, action, point );
+		Areas.Builder.InputAction( Rpc.Caller ?? Connection.Local, action, point );
+	}
+
+	/// <summary>Puts this machine's own player back where they last stood outside (only the player it is sent to receives it).</summary>
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void MoveBack( Vector3 position )
+	{
+		if ( Rpc.Caller is not null && !Rpc.Caller.IsHost ) return;
+		var host = SuperuserHost.Find( Scene );
+		var adapter = host is null ? null : host.Adapter;
+		var body = adapter is null || Connection.Local is null ? null : adapter.Body( Connection.Local );
+		if ( body is null || !body.IsValid() ) return;
+		body.WorldPosition = position;
+		body.Transform.ClearInterpolation();
+		var physics = body.Components.Get<Rigidbody>( FindMode.EnabledInSelfAndDescendants );
+		if ( physics is not null ) physics.Velocity = Vector3.Zero;
+	}
+
+	/// <summary>An area's welcome title on this machine's screen.</summary>
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void Welcome( string title, string subtitle )
+	{
+		if ( Rpc.Caller is not null && !Rpc.Caller.IsHost ) return;
+		if ( title is null || title.Length > SuperuserAreaVolume.MaxTitle || (subtitle ?? "").Length > SuperuserAreaVolume.MaxSubtitle ) return;
+		SuperuserAreasTitle.Show( Scene, title, subtitle ?? "" );
+	}
+
+	public void SendMove( Connection to, Vector3 position )
+	{
+		if ( to is null ) return;
+		using ( Rpc.FilterInclude( to ) ) MoveBack( position );
+		Superuser.Moved( to );
+	}
+
+	public void SendWelcome( Connection to, string title, string subtitle )
+	{
+		if ( to is null ) return;
+		using ( Rpc.FilterInclude( to ) ) Welcome( title, subtitle );
 	}
 
 	protected override void OnDestroy()
 	{
 		Editor.Show( "" );
+		if ( _localGame is not null ) _localGame.HoldNoclip( false );
 	}
 
 	public void Leave( Connection player )
 	{
-		Areas.Left( player );
-	}
-
-	public void Halt()
-	{
-		Areas.Halt();
+		Areas.Builder.Left( player );
+		Areas.Presence.Left( player );
 	}
 
 	public static SuperuserAreasNet Find( Scene scene )
@@ -59,19 +131,52 @@ public sealed class SuperuserAreasNet : Component
 		return null;
 	}
 
-	/// <summary>The host, in the module's Start: makes the object (once), unowned so it outlives a host change.</summary>
-	public static void Ensure( Scene scene )
+	/// <summary>
+	/// The host, in a module's Start: makes the object (once), unowned so it outlives a host change. The Area Manager
+	/// (<paramref name="manager"/> true) turns every rule on; the Gameplay module alone keeps prop-free areas working.
+	/// </summary>
+	public static void Ensure( Scene scene, bool manager )
 	{
-		var existing = Find( scene );
-		if ( existing is not null && existing.GameObject.NetworkMode != NetworkMode.Never ) return;
-		// Made by an older version (host only): the builder needs an object every machine has
-		if ( existing is not null ) existing.GameObject.Destroy();
+		var net = Find( scene );
+		if ( net is not null && net.GameObject.NetworkMode == NetworkMode.Never )
+		{
+			// Made by an older version (host only): the builder needs an object every machine has
+			net.GameObject.Destroy();
+			net = null;
+		}
+		if ( net is null ) net = Create( scene );
+		if ( manager ) net.FromAreas = true;
+		else net.FromGameplay = true;
+		net.Areas.Full = net.FromAreas;
+		net.Areas.Changed( scene );
+	}
+
+	static SuperuserAreasNet Create( Scene scene )
+	{
 		var holder = scene.CreateObject( true );
 		holder.Name = "Superuser areas";
 		holder.Flags = holder.Flags | GameObjectFlags.NotSaved;
 		// Superuser's own: Sandbox's map cleanup leaves it
 		Superuser.Own( holder );
-		holder.Components.Create<SuperuserAreasNet>();
+		var net = holder.Components.Create<SuperuserAreasNet>();
 		if ( Networking.IsActive ) holder.NetworkSpawn( true, null );
+		return net;
+	}
+
+	/// <summary>The host, in a module's Stop: the object goes when neither the Area Manager nor Gameplay needs it.</summary>
+	public static void Release( Scene scene, bool manager )
+	{
+		var net = Find( scene );
+		if ( net is null ) return;
+		if ( manager ) net.FromAreas = false;
+		else net.FromGameplay = false;
+		net.Areas.Full = net.FromAreas;
+		if ( net.FromAreas || net.FromGameplay )
+		{
+			net.Areas.Presence.Rest( net );
+			return;
+		}
+		net.Areas.Builder.CloseAll();
+		net.GameObject.Destroy();
 	}
 }
