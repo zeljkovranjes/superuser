@@ -197,6 +197,9 @@ public sealed class SuperuserScreenshots
 	/// <summary>A kept screenshot's record, or null.</summary>
 	public SuperuserScreenshotRecord Record( string id ) => _shelf.Find( id ?? "" );
 
+	/// <summary>Removes a kept screenshot a module no longer needs. False when it isn't kept or couldn't be removed.</summary>
+	public bool Discard( SuperuserHostState state, string id ) => _shelf.Find( id ?? "" ) is not null && Remove( state, id );
+
 	/// <summary>"waiting", a record's status, or "" for an id the host doesn't know (never asked, or removed).</summary>
 	public string Status( string id )
 	{

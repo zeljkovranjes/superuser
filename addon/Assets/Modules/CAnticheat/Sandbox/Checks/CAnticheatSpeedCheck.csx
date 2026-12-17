@@ -17,6 +17,8 @@ public sealed class CAnticheatSpeedCheck : CAnticheatMotionCheck
 	public override string Title() => "Speed";
 	public override string Description() => "Moving faster than running (or noclip, where allowed) allows, steadily or over a long run: speedhacks and sped-up game clocks.";
 	public override string DefaultAction() => "log";
+	// Strafe jumps, slopes and late updates also beat the running speed for a moment: a hint
+	public override string Strength() => "hint";
 
 	public override void Define()
 	{
@@ -25,7 +27,9 @@ public sealed class CAnticheatSpeedCheck : CAnticheatMotionCheck
 		// caught up 527-609 units at once, 145 units over a 1 s bank; a 1.8x speedhack held for 8 s overdrew a 2 s bank by
 		// only 2 units, so Standard sits between at 1.5 s
 		Setting( "bank", "number", "Banked catch-up (s)", "Seconds of allowed movement a late update may spend at once.", 0.2, 5, "2.5", "1.5", "1", true );
-		Setting( "drift", "number", "Clock drift (%)", "Over 20 s of running flat out, ground covered beyond full speed by more than this flags a fast game clock (0 off).", 0, 50, "8", "4", "2.5", false );
+		// Live server, 2026-12-16: honest players read 4.5 to 16 % over (median 7.8 %, strafe jumping gains speed), so
+		// the 4 % Standard had flagged 54 of 165 players; a sped-up clock runs 20 % or more over
+		Setting( "drift", "number", "Clock drift (%)", "Over 20 s of running flat out, ground covered beyond full speed by more than this flags a fast game clock (0 off). Values under 10 are from older versions and are read as the new ones.", 0, 100, "30", "20", "14", false );
 	}
 
 	public override void Look( Connection player, GameObject body, double now, bool excused, bool fresh )
@@ -59,7 +63,7 @@ public sealed class CAnticheatSpeedCheck : CAnticheatMotionCheck
 			return;
 		}
 
-		var drift = Number( "drift" );
+		var drift = Drift( Number( "drift" ) );
 		if ( drift <= 0 || budget.Drift <= 1.0 + drift / 100.0 ) return;
 		var ratio = budget.Drift;
 		var seconds = budget.DriftSeconds;
@@ -69,6 +73,14 @@ public sealed class CAnticheatSpeedCheck : CAnticheatMotionCheck
 			.Add( "seconds running", Math.Round( seconds ) )
 			.Add( "full speed (units/s)", Math.Round( full ) );
 		FlagWith( player, $"covered {Math.Round( (ratio - 1.0) * 100.0, 1 )} % more ground than full speed over {Math.Round( seconds )} s of running: their game clock runs fast", clock.Json() );
+	}
+
+	// A server that loaded a preset before 2026-12 still holds its old value (8, 4 or 2.5 %), which honest strafe
+	// jumping beats: those read as the preset's value now, anything else under 10 as Standard's
+	static double Drift( double set )
+	{
+		if ( set <= 0 || set >= 10 ) return set;
+		return set == 8 ? 30.0 : set == 2.5 ? 14.0 : 20.0;
 	}
 
 	// Standing on something that moves (a prop being carried along, a platform, a train or lift the map moves): its

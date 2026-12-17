@@ -6,6 +6,12 @@
 /// </summary>
 public sealed class CAnticheatAirJump
 {
+	/// <summary>
+	/// After the kick the player must be going up at least this share of it: uneven updates of someone falling read as
+	/// a kick while they keep falling (27 of 101 honest flags), a jump in mid-air goes up.
+	/// </summary>
+	public const double RiseShare = 0.3;
+
 	/// <summary>The host time of the strongest kick found.</summary>
 	public double At { get; private set; }
 
@@ -24,6 +30,14 @@ public sealed class CAnticheatAirJump
 	public float FromX { get; private set; }
 	public float FromY { get; private set; }
 	public float FromZ { get; private set; }
+
+	/// <summary>
+	/// Where the kick began (its lowest point): a landing between two of the host's looks has ground right there
+	/// (live server, 2026-12-16: 13 of 101 honest flags had touched down a moment earlier), a jump in mid-air hasn't.
+	/// </summary>
+	public float KickX { get; private set; }
+	public float KickY { get; private set; }
+	public float KickZ { get; private set; }
 
 	/// <summary>
 	/// Looks at the ticks after <paramref name="since"/> up to <paramref name="latest"/> (each needs
@@ -51,11 +65,17 @@ public sealed class CAnticheatAirJump
 			var y0 = history.SeekY;
 			if ( !history.Seek( t - span ) ) continue;
 			var z1 = history.SeekZ;
+			var x1 = history.SeekX;
+			var y1 = history.SeekY;
 			var kick = ((history.TickZ( back ) - z1) - (z1 - z0)) / span + gravity * span;
 			if ( kick < least || kick <= Kick ) continue;
+			if ( (history.TickZ( back ) - z1) / span < least * RiseShare ) continue;
 			var footing = LastFooting( history, t + after );
 			if ( footing >= 0 && history.TickTime( footing ) >= t - span - grace ) continue;
 			Keep( history, footing, t, kick, x0, y0, z0 );
+			KickX = x1;
+			KickY = y1;
+			KickZ = z1;
 		}
 
 		return Kick > 0;

@@ -50,37 +50,67 @@ public class CAnticheatCheck
 	public virtual bool StartsOn() => true;
 
 	/// <summary>
+	/// How much one flag says. "rule" (the default): a server rule was broken (a flood, a name, a spawn); handled on
+	/// its own and never part of the suspicion score. "proof": something only a cheat does was measured (shots without
+	/// ammunition, hits away from the view); handled on its own and adds a lot to the player's suspicion score.
+	/// "hint": something cheats do but lag, addons and odd play also cause (a mid-air kick, a burst of speed); it is
+	/// recorded quietly, never alerts staff or acts alone, and only adds to the score, unless the owner gave the check
+	/// an action stronger than log.
+	/// </summary>
+	public virtual string Strength() => "rule";
+
+	/// <summary>
+	/// The family the check scores in (its own id out of the box). Checks that one cause trips together share one: a
+	/// bad connection reads as fake lag, a teleport and a lag spike at once, and that must count once, not three times.
+	/// </summary>
+	public virtual string Family() => Id();
+
+	/// <summary>Suspicion points one flag adds: 1 for a hint, 4 for a proof, none for a rule.</summary>
+	public virtual double Points() => Strength() == "hint" ? 1.0 : Strength() == "proof" ? 4.0 : 0.0;
+
+	/// <summary>
+	/// Whether the host itself hitched in the last <paramref name="seconds"/>: every player's recorded movement froze
+	/// and jumped ahead with it, so a movement check leaves everyone alone for that long.
+	/// </summary>
+	public virtual bool HostHitched( double seconds )
+	{
+		var module = Runtime as CAnticheatModule;
+		return module is not null && module.Host.HitchedWithin( RealTime.Now, seconds );
+	}
+
+	/// <summary>
 	/// A weapon's name in CAnticheat's weapon lists: its prefab's file name ("mp5" for weapons/mp5/mp5.prefab), else
 	/// its object's name, lower case.
 	/// </summary>
 	public virtual string WeaponKey( GameObject weapon )
 	{
 		if ( weapon is null || !weapon.IsValid() ) return "";
-		var source = weapon.PrefabInstanceSource ?? "";
-		if ( source == "" ) return (weapon.Name ?? "").ToLowerInvariant();
-		var slash = source.LastIndexOf( '/' );
-		var name = slash < 0 ? source : source.Substring( slash + 1 );
-		var dot = name.LastIndexOf( '.' );
-		return (dot < 0 ? name : name.Substring( 0, dot )).ToLowerInvariant();
+		return CAnticheatWeapons.KeyOf( weapon.PrefabInstanceSource, weapon.Name );
 	}
 
-	/// <summary>Whether no shot check may look at this weapon (CAnticheat's exempt weapons).</summary>
+	/// <summary>
+	/// Whether no shot check may look at this weapon: CAnticheat's exempt weapons, or Ignored in its Weapons window
+	/// (the weapon's own choice, else its pack's).
+	/// </summary>
 	public virtual bool WeaponExempt( GameObject weapon )
 	{
 		var module = Runtime as CAnticheatModule;
-		return module is null || module.Config.ExemptWeapons.Contains( WeaponKey( weapon ) );
+		if ( module is null ) return true;
+		var source = weapon is null || !weapon.IsValid() ? "" : weapon.PrefabInstanceSource ?? "";
+		return module.Config.Weapons.Exempt( WeaponKey( weapon ), source, module.Config );
 	}
 
 	/// <summary>
 	/// Whether a statistical shot check may judge this weapon: not exempt, and among the weapons statistics judge
-	/// (Sandbox's own guns out of the box; addon guns may aim, home or skip spread by design).
+	/// (Sandbox's own guns out of the box; addon guns may aim, home or skip spread by design) or set to Full checks in
+	/// CAnticheat's Weapons window.
 	/// </summary>
 	public virtual bool WeaponJudged( GameObject weapon )
 	{
 		var module = Runtime as CAnticheatModule;
 		if ( module is null ) return false;
-		var key = WeaponKey( weapon );
-		return !module.Config.ExemptWeapons.Contains( key ) && module.Config.JudgedWeapons.Contains( key );
+		var source = weapon is null || !weapon.IsValid() ? "" : weapon.PrefabInstanceSource ?? "";
+		return module.Config.Weapons.Judged( WeaponKey( weapon ), source, module.Config );
 	}
 
 	/// <summary>
@@ -205,6 +235,17 @@ public class CAnticheatCheck
 	}
 
 	/// <summary>
+	/// <see cref="FlagWith"/> for one flag that says more or less than the check's others (<see cref="Strength"/>):
+	/// "hint" for something lag also causes (a shot a little off where the shooter was), "proof" for something only a
+	/// cheat does (a forged reply).
+	/// </summary>
+	public virtual bool FlagAs( Connection player, string reason, string facts, string strength )
+	{
+		var module = Runtime as CAnticheatModule;
+		return module is not null && module.RaiseAs( this, player, reason, facts, false, strength );
+	}
+
+	/// <summary>
 	/// <see cref="FlagWith"/> that only records and alerts, whatever the check's action: no strike, nothing done to
 	/// the player. For flags the check isn't sure enough to act on (e.g. right after a spawn).
 	/// </summary>
@@ -212,6 +253,13 @@ public class CAnticheatCheck
 	{
 		var module = Runtime as CAnticheatModule;
 		if ( module is not null ) module.Raise( this, player, reason, facts, true );
+	}
+
+	/// <summary><see cref="Note"/> for one note whose strength isn't the check's (see <see cref="FlagAs"/>).</summary>
+	public virtual void NoteAs( Connection player, string reason, string facts, string strength )
+	{
+		var module = Runtime as CAnticheatModule;
+		if ( module is not null ) module.RaiseAs( this, player, reason, facts, true, strength );
 	}
 
 	/// <summary>

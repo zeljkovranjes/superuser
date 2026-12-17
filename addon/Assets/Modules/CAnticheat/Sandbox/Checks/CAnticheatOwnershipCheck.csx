@@ -37,6 +37,8 @@ public sealed class CAnticheatOwnershipCheck : CAnticheatPropCheck
 
 	public override string Id() => "ownership";
 	public override string Title() => "Ownership";
+	// The host itself knows whose prop it is, and blocking only refuses the act: stopped out of the box
+	public override string DefaultAction() => "block";
 	public override string Description() => "Acting on props the player can't reach or may not touch: physgun launches, freezes and unfreezes of something they neither hold nor aim at (out of reach, behind a wall, or refused by the server's rules); welds, ropes, no-collides and other tool results on props they may not select; the remover deleting such a prop. Blocking refuses the physgun act and removes what the tool made.";
 
 	public override void Define()

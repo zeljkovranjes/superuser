@@ -25,6 +25,8 @@ public sealed class CAnticheatSpreadCheck : CAnticheatCheck
 	public override string Description() => "Hits that show the gun's scatter was removed: every shotgun pellet on one player from far away, or sprays that never wander.";
 	public override string Actions() => "log,kick,ban";
 	public override string DefaultAction() => "log";
+	public override string Strength() => "hint";
+	public override string Family() => "aim";
 	public override bool StartsOn() => false;
 
 	public override void Define()

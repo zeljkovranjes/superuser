@@ -33,8 +33,26 @@ public sealed class CAnticheatOptionsPanel : Sandbox.UI.Panel
 		Group( scroll, "Screenshots", true, "Ask the flagged player's machine for a screenshot when a flag is raised (off in dry run).", "canticheat.screenshot" );
 		Group( scroll, "Exemptions", true, "No check looks at anyone listed here. Owners and holders of canticheat.exempt are always exempt.",
 			"canticheat.exempt.groups,canticheat.exempt.players" );
+		Weapons( scroll );
 		Group( scroll, "Advanced", false, "", "canticheat.alerts.seconds,canticheat.cooldown,canticheat.screenshot.seconds" );
 		BuildCopies( scroll );
+	}
+
+	// Weapons: a row opening CAnticheat's weapons window (packs and single weapons, Full, Basic or Ignored)
+	void Weapons( Sandbox.UI.Panel parent )
+	{
+		var section = parent.AddChild( new SuperuserPropertySection( SuperuserLocale.Text( "Weapons" ), true ) );
+		section.SetTip( SuperuserLocale.Text( "How the shot checks treat each pack of weapons and each weapon: full checks, basic checks or ignored." ) );
+		var row = section.Add( new SuperuserPropertyRow( SuperuserLocale.Text( "Weapons" ), "setting-list" ) );
+		row.SetTip( SuperuserLocale.Text( "Packs and weapons this server has, with what the shot checks do with each." ) );
+		var holder = new Sandbox.UI.Panel();
+		holder.AddClass( "setting-keeper" );
+		holder.AddClass( "with-list" );
+		System.Action open = () => { CAnticheatWeaponsPanel.Open( this ); };
+		var button = holder.AddChild( new SuperuserButton( SuperuserLocale.Text( "Open" ), "secondary", open ) );
+		button.Tooltip = SuperuserLocale.Text( "Weapons" );
+		SuperuserIcons.Add( button, "pop-out" ).Style.MarginLeft = 6;
+		row.AddControl( holder );
 	}
 
 	void Group( Sandbox.UI.Panel parent, string title, bool open, string tip, string keys )

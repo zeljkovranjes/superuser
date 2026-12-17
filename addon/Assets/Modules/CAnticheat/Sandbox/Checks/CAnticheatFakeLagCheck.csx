@@ -16,6 +16,9 @@ public sealed class CAnticheatFakeLagCheck : CAnticheatMotionCheck
 	public override string Description() => "Movement that arrives in bursts: a moving player stalls, then jumps ahead, again and again, so others can't hit them where they are.";
 	public override string Actions() => "log,kick,ban";
 	public override string DefaultAction() => "log";
+	// A bad connection stalls the same way: a hint, scored once with teleports and lag spikes
+	public override string Strength() => "hint";
+	public override string Family() => "lag";
 
 	public override void Define()
 	{

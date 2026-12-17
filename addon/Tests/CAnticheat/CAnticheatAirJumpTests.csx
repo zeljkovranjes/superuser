@@ -67,6 +67,28 @@ public static class CAnticheatAirJumpTests
 		var found = find.Find( cheat, -1, 2 - 0.12, 0.1, 0.25, 0.12, Gravity, 0.65 * Jump );
 		Check( failures, "a second jump at the top of the first is an air jump", found && find.Kick > 0.8 * Jump && find.Kick < 1.2 * Jump && find.At >= 0.84 && find.At <= 0.96 );
 		Check( failures, "an air jump is put back where the player last stood", found && find.BackZ < 1 && find.BackX == 5 && find.BackY == 6 );
+		Check( failures, "the kick's lowest point is kept for the footing test there", found && find.KickZ > find.BackZ + 20 && find.KickX == 5 );
+
+		// Walks off a high ledge at 0.3 s and falls; the updates hang for 0.08 s a second in, then carry on. The pause
+		// reads as upward speed gained, but the player never goes up
+		var falling = new CAnticheatHistory();
+		z = 2000;
+		v = 0;
+		var shown = z;
+		for ( int i = 0; i <= 200; i++ )
+		{
+			var t = i * 0.01;
+			if ( i > 30 )
+			{
+				v -= Gravity * 0.01;
+				z += v * 0.01;
+			}
+
+			if ( i < 100 || i > 108 ) shown = z;
+			falling.Tick( t, 0, 0, (float)shown, 0, 0, i <= 30 );
+		}
+
+		Check( failures, "uneven updates of someone falling aren't an air jump", !find.Find( falling, -1, 2 - 0.12, 0.1, 0.25, 0.12, Gravity, 0.65 * Jump ) );
 		return failures;
 	}
 

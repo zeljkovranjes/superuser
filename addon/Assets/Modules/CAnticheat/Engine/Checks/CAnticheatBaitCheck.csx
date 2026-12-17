@@ -39,6 +39,7 @@ public sealed class CAnticheatBaitCheck : CAnticheatCheck
 	public override string Description() => "An invisible model under the floor in front of a player that only ESP and aimbots can see: following it with the view, or shooting at it, gives them away.";
 	public override string Actions() => "log,kick,ban";
 	public override string DefaultAction() => "log";
+	public override string Strength() => "hint";
 	public override bool StartsOn() => false;
 
 	public override void Define()

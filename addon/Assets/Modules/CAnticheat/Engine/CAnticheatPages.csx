@@ -141,6 +141,8 @@ public static class CAnticheatPages
 		var lines = new List<string>();
 		var state = settings.On ? "on" : "off";
 		lines.Add( $"CAnticheat is {state} ({(preset == "" ? "custom" : preset)}{(settings.DryRun ? ", dry run" : "")}{(settings.Silent ? ", silent" : "")}); {module.Flags.CountSince( "", "", since )} flags in the last 24 h." );
+		var top = module.Judge.Top( module, RealTime.Now, 5 );
+		if ( top != "" ) lines.Add( "Highest suspicion scores now: " + top + "." );
 		foreach ( var check in module.Checks )
 		{
 			var id = check.Id();

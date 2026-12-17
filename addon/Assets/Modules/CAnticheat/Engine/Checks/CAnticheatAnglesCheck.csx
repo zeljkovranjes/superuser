@@ -13,6 +13,7 @@ public sealed class CAnticheatAnglesCheck : CAnticheatCheck
 	public override string Title() => "Impossible angles";
 	public override string Description() => "View angles a player's game can't produce: not a number, or looking further up or down than the controller allows.";
 	public override string Actions() => "log,kick,ban";
+	public override string Strength() => "proof";
 
 	public override void Define()
 	{

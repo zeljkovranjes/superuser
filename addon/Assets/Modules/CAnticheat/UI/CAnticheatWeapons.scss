@@ -1,0 +1,135 @@
+@import "/Code/UI/Controls/SuperuserPalette.scss";
+
+// CAnticheat's weapons window: packs and their weapons in pooled rows, each with the three states; separation by
+// space and tone, status as words.
+
+.ac-weapons
+{
+	flex-direction: column;
+	flex-grow: 1;
+	min-height: 0;
+	gap: $s-2;
+
+	.hidden { display: none; }
+
+	.ac-weapons-intro
+	{
+		flex-shrink: 0;
+		font-family: $font-body;
+		font-size: $fs-body;
+		color: $text-2;
+	}
+
+	.ac-weapons-bar, .ac-weapons-footer
+	{
+		flex-direction: row;
+		flex-shrink: 0;
+		align-items: center;
+		gap: $s-2;
+		.superuser-search-field { flex-grow: 1; flex-basis: 0; min-width: 0; }
+		.superuser-search { min-width: 0; flex-basis: 0; }
+	}
+
+	.ac-weapons-heading
+	{
+		flex-shrink: 0;
+		font-family: $font-body;
+		font-size: $fs-body;
+		font-weight: 600;
+		color: $text;
+	}
+
+	.ac-weapons-list
+	{
+		flex-direction: column;
+		flex-grow: 1;
+		flex-basis: 0;
+		min-height: 0;
+		overflow-y: scroll;
+		gap: 2px;
+		padding-right: $s-1;
+	}
+
+	.ac-weapons-status
+	{
+		flex-grow: 1;
+		min-width: 0;
+		font-family: $font-body;
+		font-size: $fs-label;
+		color: $text-2;
+	}
+
+	.ac-weapon-row
+	{
+		flex-direction: row;
+		flex-shrink: 0;
+		align-items: center;
+		height: 44px;
+		gap: $s-3;
+		padding: $s-1 $s-2;
+
+		&:hover { background-color: $tone-hover; }
+		&.pack { background-color: $tone-alt; }
+		&.pack:hover { background-color: $tone-hover; }
+		&.weapon { padding-left: $s-5; }
+		&.gap { pointer-events: none; }
+		&.gap > * { display: none; }
+		&.hidden { display: none; }
+	}
+
+	.ac-weapon-thumb
+	{
+		flex-shrink: 0;
+		width: 34px;
+		height: 34px;
+		align-items: center;
+		justify-content: center;
+		background-color: $bg-well;
+		background-size: contain;
+		background-position: center;
+		background-repeat: no-repeat;
+
+		IconPanel { font-family: "Material Symbols Outlined"; color: $text-2; font-size: 20px; }
+	}
+
+	.ac-weapon-words
+	{
+		flex-direction: column;
+		flex-grow: 1;
+		flex-basis: 0;
+		min-width: 0;
+		gap: 2px;
+
+		&.link { cursor: pointer; }
+		&.link:hover .ac-weapon-title { color: #ffffff; }
+	}
+
+	.ac-weapon-title { font-family: $font-body; font-size: $fs-body; font-weight: 600; color: $text; }
+	.ac-weapon-detail { font-family: $font-body; font-size: $fs-label; color: $text-2; }
+
+	.ac-weapon-mark
+	{
+		flex-shrink: 0;
+		width: 120px;
+		font-family: $font-body;
+		font-size: $fs-label;
+		color: $text-2;
+
+		// A weapon set apart from its pack (its own choice, or a setting names it) reads in full text
+		&.own { color: $text; font-weight: 600; }
+	}
+
+	.ac-weapon-states
+	{
+		width: 240px;
+		flex-shrink: 0;
+
+		// Its tooltip still says why
+		&.locked { opacity: 0.4; .cell { pointer-events: none; } }
+	}
+
+	.ac-weapon-reset, .ac-weapon-open { flex-shrink: 0; }
+
+	// The reset and open icons keep their place when hidden, so the states line up from row to row
+	.ac-weapon-row .superuser-icon-button.hidden { display: flex; opacity: 0; pointer-events: none; }
+}

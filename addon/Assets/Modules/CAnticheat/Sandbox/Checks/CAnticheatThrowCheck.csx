@@ -20,6 +20,8 @@ public sealed class CAnticheatThrowCheck : CAnticheatPropCheck
 
 	public override string Id() => "throw";
 	public override string Title() => "Throw speed";
+	// The host measures the throw itself, and blocking only takes the excess speed off: stopped out of the box
+	public override string DefaultAction() => "block";
 	public override string Description() => "Objects thrown by hand or launched with the physgun much faster than the hand or the physgun throws: the player's game names the speed and the server applies it. Blocking takes the excess off the throw.";
 
 	public override void Define()

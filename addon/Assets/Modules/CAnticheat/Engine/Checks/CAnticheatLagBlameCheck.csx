@@ -23,6 +23,8 @@ public sealed class CAnticheatLagBlameCheck : CAnticheatCheck
 	public override string Description() => "Players whose flags keep coming while their own ping spikes: a bad connection tripping checks, or lag used on purpose. For review only.";
 	public override string Actions() => "log";
 	public override string DefaultAction() => "log";
+	public override string Strength() => "hint";
+	public override string Family() => "lag";
 
 	public override void Define()
 	{

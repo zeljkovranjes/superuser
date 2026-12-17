@@ -14,6 +14,9 @@ public sealed class CAnticheatSilentAimCheck : CAnticheatCheck
 	const double Before = 0.25;
 	const double After = 0.2;
 	const int MostFiresATick = 64;
+	// Every counted hit this much further off than allowed is beyond any lag or late view: proof, not a hint
+	// (live server, 2026-12-16: the cheater's hits were 83° off his view on average, 93 % of them over 30°)
+	const double Far = 20;
 
 	CAnticheatAimCursor _cursor = new CAnticheatAimCursor();
 	CAnticheatAimPath _path = new CAnticheatAimPath();
@@ -24,8 +27,10 @@ public sealed class CAnticheatSilentAimCheck : CAnticheatCheck
 	public override string Title() => "Silent aim";
 	public override string Description() => "Hits whose direction, as the player's game reported it, points where their view never was: the bullet is aimed, the camera isn't.";
 	public override string Actions() => "log,kick,ban";
-	public override bool StartsOn() => false;
+	public override bool StartsOn() => true;
 	public override string DefaultAction() => "log";
+	public override string Strength() => "hint";
+	public override string Family() => "silent";
 
 	public override void Define()
 	{
@@ -88,7 +93,8 @@ public sealed class CAnticheatSilentAimCheck : CAnticheatCheck
 		facts.Add( "allowed (degrees)", Math.Round( allowed, 1 ) );
 		facts.Text( "weapon", weapon );
 		facts.Text( "victim", history.FireVictim( back ) );
-		FlagWith( player, reason, facts.Json() );
+		var sure = tally.CountAtLeast( since, allowed + Far ) >= hits;
+		FlagAs( player, reason, facts.Json(), sure ? "proof" : "hint" );
 		tally.Clear();
 	}
 

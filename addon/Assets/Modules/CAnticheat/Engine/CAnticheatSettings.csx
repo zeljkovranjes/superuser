@@ -33,11 +33,17 @@ public sealed class CAnticheatSettings
 	public double Cooldown { get; private set; }
 	public bool Screenshot { get; private set; }
 	public double ScreenshotSeconds { get; private set; }
+	/// <summary>Minutes between a player's routine screenshots (0: none).</summary>
+	public double RoutineMinutes { get; private set; }
+	/// <summary>The longest a cheat kick or ban waits (s; 0: at once).</summary>
+	public double Delay { get; private set; }
 	public bool HeldFloor { get; private set; }
 	public HashSet<string> ExemptGroups { get; private set; } = new HashSet<string>();
 	public HashSet<string> ExemptPlayers { get; private set; } = new HashSet<string>();
 	public HashSet<string> ExemptWeapons { get; private set; } = new HashSet<string>();
 	public HashSet<string> JudgedWeapons { get; private set; } = new HashSet<string>();
+	/// <summary>The choices of CAnticheat's Weapons window (by pack and weapon), combined with the two weapon lists above.</summary>
+	public CAnticheatWeaponBook Weapons { get; private set; } = new CAnticheatWeaponBook();
 	public HashSet<string> AllowedComponents { get; private set; } = new HashSet<string>();
 
 	/// <summary>Sandbox's own guns: the weapons statistical checks judge out of the box (addon guns may aim, home or skip spread on purpose).</summary>
@@ -50,7 +56,11 @@ public sealed class CAnticheatSettings
 		Superuser.SettingPreset( "off", "canticheat.on", "false" );
 		foreach ( var preset in new List<string> { "lenient", "standard", "strict" } ) Superuser.SettingPreset( preset, "canticheat.on", "true" );
 		Overall( "dryrun", "bool", "false", 0, 0, "", "Dry run", "Flags are recorded and staff alerted, but nothing is done to anyone and no strikes are added.", false );
-		Overall( "silent", "bool", "false", 0, 0, "", "Silent", "Players aren't told why: no notices, and kicks and bans only say the server removed them.", false );
+		// On out of the box: a cheater who reads why they were removed learns which check to avoid
+		Overall( "silent", "bool", "true", 0, 0, "", "Silent", "Players aren't told why: no notices, and kicks and bans only say the server removed them. Staff still see the reason.", false );
+		Overall( "delay", "integer", "60", 0, 900, "", "Delay before a cheat kick or ban (s, 0 none)",
+			"A kick or ban for cheating waits a random time up to this long, so the cheater can't tell what gave them away. What a check blocks is still blocked at once; kicks for floods and spawns never wait.", false );
+		Presets( "canticheat.delay", "0", "60", "120" );
 		Overall( "action", "choice", "log", 0, 0, Actions, "Default action", "What a flag does when its check has no action of its own.", false );
 		Overall( "ban.minutes", "integer", "1440", 0, 525600, "", "Ban length (minutes, 0 forever)", "How long a ban by CAnticheat lasts.", false );
 		Overall( "strikes.kick", "integer", "5", 0, 100, "", "Strikes to kick (0 off)", "A player who reaches this many strikes is kicked. Only flags whose action is block or stronger add strikes or are raised.", false );
@@ -66,10 +76,13 @@ public sealed class CAnticheatSettings
 		Presets( "canticheat.screenshot", "false", "true", "true" );
 		Overall( "screenshot.seconds", "integer", "60", 15, 600, "", "Seconds between flag screenshots (per player)", "CAnticheat asks the same player for a screenshot at most once in this time.", true );
 		Presets( "canticheat.screenshot.seconds", "120", "60", "30" );
+		Overall( "screenshot.routine", "integer", "30", 0, 720, "", "Routine screenshots (minutes, 0 off)",
+			"Every player is asked for a screenshot at a random moment about this often, so being asked for one says nothing. They are thrown away unless the player is under watch.", false );
+		Presets( "canticheat.screenshot.routine", "0", "30", "15" );
 		Overall( "exempt.groups", "list", "", 0, 0, "", "Exempt ranks", "Rank ids no check looks at (comma separated).", false );
 		Overall( "exempt.players", "list", "", 0, 0, "", "Exempt players", "Steam IDs no check looks at (comma separated).", false );
-		Overall( "weapons.exempt", "list", "", 0, 0, "", "Exempt weapons", "Weapons no shot check looks at: the name of the weapon's prefab file (mp5 for weapons/mp5/mp5.prefab) or of its object.", false );
-		Overall( "weapons.judged", "list", StockWeapons, 0, 0, "", "Weapons statistics judge", "Statistical shot checks (spread, aim) judge only these weapons; any other gun may aim, home or skip spread by design.", true );
+		Overall( "weapons.exempt", "list", "", 0, 0, "", "Exempt weapons", "Weapons no shot check looks at: the name of the weapon's prefab file (mp5 for weapons/mp5/mp5.prefab) or of its object. Packs and single weapons can also be set in CAnticheat's Options, Weapons.", false );
+		Overall( "weapons.judged", "list", StockWeapons, 0, 0, "", "Weapons statistics judge", "Statistical shot checks (spread, aim) judge only these weapons; any other gun may aim, home or skip spread by design. Packs and single weapons can also be set in CAnticheat's Options, Weapons.", true );
 		Overall( "components.allowed", "list", "", 0, 0, "", "Allowed components",
 			"Component types (class names, e.g. HighlightOutline) the spawn guard and visual tampering never remove from what players bring in. What the game, installed addons and modules add on the server is never touched, whatever this says.", false );
 		Overall( "heldfloor", "bool", "true", 0, 0, "", "Held props aren't floors", "A prop a player holds with the physgun is let go while it is under their own feet, so nobody climbs on what they hold.", false );
@@ -145,6 +158,8 @@ public sealed class CAnticheatSettings
 		Cooldown = Superuser.SettingNumber( "canticheat.cooldown" );
 		Screenshot = Superuser.SettingBool( "canticheat.screenshot" );
 		ScreenshotSeconds = Superuser.SettingNumber( "canticheat.screenshot.seconds" );
+		RoutineMinutes = Superuser.SettingNumber( "canticheat.screenshot.routine" );
+		Delay = Superuser.SettingNumber( "canticheat.delay" );
 		HeldFloor = Superuser.SettingBool( "canticheat.heldfloor" );
 		ExemptGroups = Words( Superuser.SettingValue( "canticheat.exempt.groups" ) );
 		ExemptPlayers = Words( Superuser.SettingValue( "canticheat.exempt.players" ) );

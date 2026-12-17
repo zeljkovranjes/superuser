@@ -25,7 +25,10 @@ public sealed class CAnticheatPsilentCheck : CAnticheatCheck
 	public override string Title() => "pSilent";
 	public override string Description() => "The view jumps onto the target just for the shot and straight back: the cheat aims for one moment the player never sees.";
 	public override string Actions() => "log,kick,ban";
-	public override bool StartsOn() => false;
+	public override bool StartsOn() => true;
+	// Measured on another game's recordings, not yet on a live s&box server: a hint, scored with silent aim
+	public override string Strength() => "hint";
+	public override string Family() => "silent";
 	public override string DefaultAction() => "log";
 
 	public override void Define()

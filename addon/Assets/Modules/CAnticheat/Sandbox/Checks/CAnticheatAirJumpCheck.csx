@@ -18,7 +18,8 @@ public sealed class CAnticheatAirJumpCheck : CAnticheatMotionCheck
 	const float SupportRadius = 20f;
 	// Every movement check leaves a player alone this long after being put back
 	const double PutBackSeconds = 1.5;
-	const double StallSeconds = 0.3;
+	// Live server, 2026-12-16: 60 of 101 honest flags followed a pause in the player's updates of 0.12 s or more
+	const double StallSeconds = 0.12;
 	// The engine's jump speed, when a controller reads none
 	const double EngineJump = 268.3281572999747;
 
@@ -32,10 +33,13 @@ public sealed class CAnticheatAirJumpCheck : CAnticheatMotionCheck
 	// Log only out of the box: map jump pads and addon movement (jetpacks, double-jump items) push players up in the
 	// air on their own machine and read as air jumps (owners who want the put-back choose block)
 	public override string DefaultAction() => "log";
+	// Uneven updates, a landing between two looks and props under the feet read the same: a hint, scored with flying
+	public override string Strength() => "hint";
+	public override string Family() => "airborne";
 
 	public override void Define()
 	{
-		Setting( "kick", "number", "Least upward kick (share of a jump)", "A gain in upward speed in the air at least this share of the player's jump speed is a jump.", 0.2, 2, "0.8", "0.65", "0.5", false );
+		Setting( "kick", "number", "Least upward kick (share of a jump)", "A gain in upward speed in the air at least this share of the player's jump speed is a jump.", 0.2, 2, "0.9", "0.8", "0.65", false );
 		Setting( "grace", "number", "Grace past the late-jump time (s)", "The engine lets a player jump for a moment after walking off an edge (the controller's coyote time: 0.19 s in Sandbox); a jump within that time and this much more isn't an air jump.", 0, 1, "0.1", "0.06", "0.04", true );
 		Setting( "spawn", "integer", "Log only after spawning (s)", "Flags this soon after a player spawns are logged, never acted on.", 0, 120, "10", "5", "5", false );
 		Setting( "staff", "number", "Staff move grace (s)", "A player's kicks this soon after a staff command moved or pushed them (bring, goto, send, slap) are forgiven.", 0, 30, "5", "3", "2", true );
@@ -64,7 +68,7 @@ public sealed class CAnticheatAirJumpCheck : CAnticheatMotionCheck
 		// A stall of the player's updates in the air makes the catch-up look like a kick (see CAnticheatHistory.AirStill)
 		if ( history.AirStill( since - 2 * Span - grace, latest + After ) >= StallSeconds ) return;
 		if ( !_find.Find( history, since, latest, Span, grace, After, gravity, Number( "kick" ) * jump ) ) return;
-		if ( Supported( body ) ) return;
+		if ( Supported( body, new Vector3( _find.FromX, _find.FromY, _find.FromZ ) ) || Supported( body, new Vector3( _find.KickX, _find.KickY, _find.KickZ ) ) ) return;
 		Report( player, history, now, jump, id );
 		_doneTo[id] = now;
 	}
@@ -88,7 +92,7 @@ public sealed class CAnticheatAirJumpCheck : CAnticheatMotionCheck
 		}
 
 		if ( !FlagWith( player, reason, facts.Json() ) ) return;
-		var net = CAnticheatNet.Ensure( Game.ActiveScene );
+		var net = SuperuserBodySync.Ensure( Game.ActiveScene );
 		if ( net is null ) return;
 		net.SendPutBack( player, new Vector3( _find.BackX, _find.BackY, _find.BackZ ) );
 		history.Excuse( now + PutBackSeconds );
@@ -96,9 +100,8 @@ public sealed class CAnticheatAirJumpCheck : CAnticheatMotionCheck
 
 	// Something under or right around the feet just before the kick that the host's per-frame footing missed: a ragdoll,
 	// or a prop a little off where the player's machine had it
-	bool Supported( GameObject body )
+	bool Supported( GameObject body, Vector3 from )
 	{
-		var from = new Vector3( _find.FromX, _find.FromY, _find.FromZ );
 		var feet = new BBox( new Vector3( -SupportRadius, -SupportRadius, 0f ), new Vector3( SupportRadius, SupportRadius, 4f ) );
 		var trace = Game.ActiveScene.Trace.Box( feet, from + Vector3.Up * 4f, from + Vector3.Down * SupportDepth )
 			.IgnoreGameObjectHierarchy( body.Root )
@@ -116,7 +119,7 @@ public sealed class CAnticheatAirJumpCheck : CAnticheatMotionCheck
 
 	public override void OnStop()
 	{
-		CAnticheatNet.Remove( Game.ActiveScene );
+		SuperuserBodySync.Remove( Game.ActiveScene );
 	}
 
 	public override void Forget( Connection player )

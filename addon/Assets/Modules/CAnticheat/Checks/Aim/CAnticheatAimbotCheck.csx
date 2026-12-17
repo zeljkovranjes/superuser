@@ -46,7 +46,10 @@ public sealed class CAnticheatAimbotCheck : CAnticheatCheck
 	public override string Title() => "Aimbot";
 	public override string Description() => "Flicks onto targets no hand makes (a big turn in no time, one steady speed, or closing the gap by a fixed share each step) and too many hits on the head. For review: it never acts alone.";
 	public override string Actions() => "log";
-	public override bool StartsOn() => false;
+	// On out of the box: it only judges the guns statistics judge and only adds to the suspicion score
+	public override bool StartsOn() => true;
+	public override string Strength() => "hint";
+	public override string Family() => "aim";
 	public override string DefaultAction() => "log";
 
 	public override void Define()

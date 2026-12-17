@@ -1,5 +1,5 @@
 /// <summary>
-/// Cameras: where each player's game draws its view from (reported on <see cref="CAnticheatBeat"/>) against their
+/// Cameras: where each player's game draws its view from (reported on <see cref="SuperuserViewSync"/>) against their
 /// recent eye trajectory on the host. A view far from the eyes is Sandbox's own in a seat or vehicle, while driving a
 /// prop (plus its post-destroy hold), noclipping when allowed, thrown by a blast, dead, through a camera entity, or in
 /// Sandbox's free camera (which takes the controls, so the player stands still). A view that stays far away across
@@ -31,6 +31,7 @@ public sealed class CAnticheatCameraCheck : CAnticheatCheck
 	public override string Title() => "Cameras";
 	public override string Description() => "A player's view drawn far from their eyes while they keep playing (turning, shooting), without a seat, vehicle, driven prop or camera entity: a free camera or third-person cheat to see around walls.";
 	public override string Actions() => "log,kick,ban";
+	public override string Strength() => "hint";
 
 	public override void Define()
 	{
@@ -42,7 +43,7 @@ public sealed class CAnticheatCameraCheck : CAnticheatCheck
 	public override void OnTick( int budget )
 	{
 		var scene = Game.ActiveScene;
-		var beat = CAnticheatBeat.Ensure( scene );
+		var beat = SuperuserViewSync.Ensure( scene );
 		var module = Runtime as CAnticheatModule;
 		if ( beat is null || module is null ) return;
 		beat.KeepView();
@@ -61,7 +62,7 @@ public sealed class CAnticheatCameraCheck : CAnticheatCheck
 		_next = (_next + looked) % _players.Count;
 	}
 
-	void Look( CAnticheatBeat beat, Player player, double now )
+	void Look( SuperuserViewSync beat, Player player, double now )
 	{
 		var owner = player.Network.Owner;
 		var id = owner.Id;
@@ -267,7 +268,7 @@ public sealed class CAnticheatCameraCheck : CAnticheatCheck
 
 	public override void OnStop()
 	{
-		CAnticheatBeat.Remove( Game.ActiveScene );
+		SuperuserViewSync.Remove( Game.ActiveScene );
 		_streak.Clear();
 		_active.Clear();
 		_turned.Clear();

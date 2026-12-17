@@ -19,10 +19,16 @@ public sealed class CAnticheatAmmoCheck : CAnticheatCheck
 	public override string Id() => "ammo";
 	public override string Title() => "Ammo";
 	public override string Description() => "Shots without the rounds for them: firing more than the magazine or reserve held, or with an empty gun. Judges the guns statistics judge (Sandbox's own); blocking refuses that gun's hits until it is reloaded.";
+	// The host holds the magazine itself, so many shots without rounds are beyond doubt: refused out of the box
+	public override string DefaultAction() => "block";
+	public override string Strength() => "proof";
 
 	public override void Define()
 	{
-		Setting( "slack", "integer", "Shot slack", "Shots a gun may fire beyond the rounds its magazine gave up before a flag.", 0, 30, "4", "2", "1", false );
+		Setting( "slack", "integer", "Shot slack", "Shots a gun may fire beyond the rounds its magazine gave up before it counts as a hint.", 0, 30, "4", "2", "1", false );
+		// Live server, 2026-12-16: honest players were at most 3 shots ahead of their rounds (a round's count arriving
+		// late); the cheater fired 82 to 344 shots from magazines that gave up none
+		Setting( "sure", "integer", "Shots beyond doubt", "This many shots beyond the rounds given up are proof: the flag acts (blocks that gun's hits) and counts as proof towards the suspicion score. Fewer only add a hint.", 3, 200, "16", "10", "6", false );
 	}
 
 	/// <summary>Whether CAnticheat and this check are both turned on right now.</summary>
@@ -70,7 +76,9 @@ public sealed class CAnticheatAmmoCheck : CAnticheatCheck
 			.Add( "rounds given up", ledger.Spent )
 			.Add( kind + " now", ledger.Clip );
 		if ( weapon.UsesPrimaryClip ) facts.Add( "magazine size", weapon.ClipMaxSize );
-		if ( FlagWith( player, $"fired {ledger.Shots} shots from the {name} while its {kind} gave up {ledger.Spent} rounds", facts.Json() ) ) _blocked[i] = true;
+		var reason = $"fired {ledger.Shots} shots from the {name} while its {kind} gave up {ledger.Spent} rounds";
+		if ( !ledger.Owes( (int)Math.Max( Number( "sure" ), Number( "slack" ) + 1 ) - 1 ) ) FlagAs( player, reason, facts.Json(), "hint" );
+		else if ( FlagWith( player, reason, facts.Json() ) ) _blocked[i] = true;
 	}
 
 	/// <summary>Once a frame (<see cref="CAnticheatAmmoHook"/>): every followed magazine looked at while the check is on.</summary>

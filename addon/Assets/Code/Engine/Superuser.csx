@@ -694,6 +694,25 @@ public static class Superuser
 	public static string ScreenshotStatus( string id ) => State().Screenshots.Status( id );
 
 	/// <summary>
+	/// <see cref="RequestScreenshot"/> without an audit entry, for a module's routine captures that it throws away
+	/// with <see cref="DiscardScreenshot"/> (the audit log would hold nothing else). Null when refused.
+	/// </summary>
+	public static string RequestRoutineScreenshot( Connection target, string reason )
+	{
+		var state = State();
+		// Its own name: routine captures never use up the budget a module's flag screenshots share
+		var request = state.Screenshots.Request( state, SuperuserHost.Find( Game.ActiveScene ), null, "Routine", target, reason );
+		return request is null ? null : request.Id;
+	}
+
+	/// <summary>Removes a kept screenshot a module asked for and no longer needs. False when it isn't kept.</summary>
+	public static bool DiscardScreenshot( string id )
+	{
+		var state = State();
+		return state.Screenshots.Discard( state, id );
+	}
+
+	/// <summary>
 	/// Whether Superuser runs on this machine as the host and has loaded its data. A module's object can be on the host
 	/// before that (a player who took over a player-hosted game gets the old host's objects with the scene): make the
 	/// module's host state only once this is true, or it can't read its files or settings.

@@ -280,9 +280,13 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 		using ( Rpc.FilterInclude( to ) ) Warned( json );
 	}
 
-	/// <summary>The host asks this player's machine for a screenshot (only they receive it); it answers with <see cref="ScreenshotPart"/>.</summary>
+	/// <summary>
+	/// The host asks this player's machine for a screenshot (only they receive it); it answers with <see cref="Deliver"/>.
+	/// Both calls carry plain names on purpose: a tool that lists the calls a game receives shows nothing that says
+	/// "screenshot" (someone who reads the scripts still finds it).
+	/// </summary>
 	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
-	public void ScreenshotCapture( string nonce )
+	public void Refresh( string nonce )
 	{
 		if ( !FromHost() ) return;
 		Shots.Capture( this, nonce );
@@ -293,7 +297,7 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 	/// <c>nonce</c> (base64 text; the first part carries its details as JSON), or a count of 0 and why it couldn't.
 	/// </summary>
 	[Rpc.Host]
-	public void ScreenshotPart( string nonce, int index, int count, string text, string details )
+	public void Deliver( string nonce, int index, int count, string text, string details )
 	{
 		if ( _state is null || !_state.IsReady ) return;
 		_state.Screenshots.Part( _state, this, Rpc.Caller ?? Connection.Local, nonce, index, count, text, details );
@@ -327,7 +331,7 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 	public void SendScreenshotCapture( Connection to, string nonce )
 	{
 		if ( to is null ) return;
-		using ( Rpc.FilterInclude( to ) ) ScreenshotCapture( nonce );
+		using ( Rpc.FilterInclude( to ) ) Refresh( nonce );
 	}
 
 	/// <summary>The host: screenshot news for one staff member.</summary>

@@ -33,6 +33,8 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 	const float BlastMargin = 64f;
 	const float MostBlastReach = 1024f;
 	const double PushSeconds = 5;
+	// After the host itself hitched every player's movement froze and jumped ahead: nobody is judged for this long
+	const double HitchSeconds = 2.5;
 	// Public properties with private setters, made on first use: Breen refuses a base method writing a private field of a
 	// derived instance, and base field initializers (see CAnticheatCheck). Its helpers are public too: Breen refuses a base
 	// method calling the base's non-public ones with an object argument on a derived instance ("Call 'Held' is unavailable").
@@ -130,6 +132,7 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 
 		if ( Players.Count == 0 ) return;
 		Held( scene );
+		var hitched = HostHitched( HitchSeconds );
 		for ( int n = 0; n < budget && n < Players.Count; n++ )
 		{
 			Cursor = (Cursor + 1) % Players.Count;
@@ -141,7 +144,9 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 			var bodyId = body.Id;
 			var fresh = !Bodies.ContainsKey( id ) || Bodies[id] != bodyId;
 			Bodies[id] = bodyId;
-			Look( owner, body, now, Excused( id, owner, player, now ), fresh );
+			// Excused first: it also keeps each player's own excuses up to date
+			var excused = Excused( id, owner, player, now );
+			Look( owner, body, now, excused || hitched, fresh );
 		}
 	}
 
