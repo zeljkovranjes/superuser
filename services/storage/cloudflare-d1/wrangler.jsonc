@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "superuser-storage",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-10",
+  "workers_dev": true,
+  // No preview addresses: an old version must not stay reachable, for example with an access key you replaced.
+  "preview_urls": false,
+  // Off: request logs would keep every address the game server asks for, and those carry pieces of the records.
+  // Turn it on while you look into a problem.
+  "observability": { "enabled": false },
+  // The Deploy to Cloudflare button creates the database and writes its real id here in your copy.
+  // Deploying by hand: `npx wrangler d1 create superuser-storage`, then put the id it prints here.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "superuser-storage",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ]
+  // The access key is the secret ACCESS_KEY, at least 32 characters. The Deploy to Cloudflare page asks for it
+  // (see .dev.vars.example). Later: the Worker's Settings in the Cloudflare dashboard, or `npx wrangler secret put ACCESS_KEY`.
+}

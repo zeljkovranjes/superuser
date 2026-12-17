@@ -1,0 +1,36 @@
+{
+  "name": "superuser-storage",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Remote storage for Superuser: a Cloudflare Worker that keeps a copy of a game server's records in D1",
+  "type": "module",
+  "scripts": {
+    "predeploy": "wrangler d1 migrations apply DB --remote",
+    "deploy": "wrangler deploy",
+    "dev": "wrangler d1 migrations apply DB --local && wrangler dev",
+    "dev:game": "wrangler d1 migrations apply DB --local && wrangler dev --port 8080 --var ACCESS_KEY:superuser-dev-access-key-000000000001",
+    "check": "tsc --noEmit",
+    "test": "vitest run",
+    "conformance": "node test/conformance.mjs"
+  },
+  "cloudflare": {
+    "bindings": {
+      "ACCESS_KEY": {
+        "description": "The access key Superuser signs with. Use the key the Storage page in Superuser's menu generates (Generate key), or any random text of 32 to 128 letters, digits and - . _ ~ + / =, for example from `openssl rand -hex 32`."
+      },
+      "DB": {
+        "description": "The database that holds the copy of your server's records. The default name is fine."
+      }
+    }
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.12.1",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2",
+    "wrangler": "4.175.0"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "workerd@1.20261210.1": true
+  }
+}
