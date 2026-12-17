@@ -28,10 +28,9 @@ What to know before you use it:
 
 1. Make an access key (the **Generate key** button on the Storage page, or any 32 or more random characters) and
    run a storage service with it (for Cloudflare D1: the deploy button in [`cloudflare-d1/`](cloudflare-d1/)).
-2. Give the service's address and the key to Superuser, one of three ways:
+2. Give the service's address and the key to Superuser, one of two ways:
    - In game: the Superuser menu, **Storage**. The key is hidden as you type.
-   - From the server console: `storage connect <address> <access key>`.
-   - Without typing it anywhere: create the text file `superuser/private/remote.txt` in the server's data folder,
+   - Without typing it in game: create the text file `superuser/private/remote.txt` in the server's data folder,
      the address on the first line and the access key on the second. Superuser reads it when the server starts,
      connects, and deletes the file.
 3. An empty database is filled from the server straight away. A database that already holds records asks whether

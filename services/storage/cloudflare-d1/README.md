@@ -16,11 +16,10 @@ database. A free Cloudflare account is enough.
 3. **Copy the address.** When the deploy is done, open the Worker in the Cloudflare dashboard (**Workers & Pages**,
    **superuser-storage**) and copy its address. It looks like `https://superuser-storage.<your-name>.workers.dev`.
    Opening it in a browser shows a short page that says whether an access key is set.
-4. **Connect.** Paste the address into the Storage page in game and press **Connect**. Other ways:
-   - From the server console: `storage connect <address> <access key>`.
-   - Without typing the key anywhere: create the file `superuser/private/remote.txt` in the server's data folder,
-     with the address on the first line and the key on the second. Superuser reads it when the server starts,
-     connects, and deletes the file.
+4. **Connect.** Paste the address into the Storage page in game and press **Connect**.
+   On a server nobody has joined yet, you can instead create the file `superuser/private/remote.txt` in the
+   server's data folder, with the address on the first line and the key on the second. Superuser reads it when
+   the server starts, connects, and deletes the file.
 
 ## What is stored
 
