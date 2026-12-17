@@ -20,6 +20,9 @@ public sealed class SuperuserRemoteFakeService
 	public List<string> Ops { get; set; } = new List<string>();
 	/// <summary>Batches applied.</summary>
 	public int Applied { get; set; }
+
+	/// <summary>How often a claim emptied the database.</summary>
+	public int Resets { get; set; }
 	/// <summary>The next this many batches lose their pieces when the last arrives (a <c>pieces</c> refusal).</summary>
 	public int LosePieces { get; set; }
 	/// <summary>When above 0: after this many more pulls, another writer changes the database (seq goes up).</summary>
@@ -83,6 +86,7 @@ public sealed class SuperuserRemoteFakeService
 		Seq = u;
 		if ( mode == "reset" )
 		{
+			Resets++;
 			Records.Clear();
 			_pieces.Clear();
 			Complete = false;

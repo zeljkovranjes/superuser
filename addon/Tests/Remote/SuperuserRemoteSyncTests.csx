@@ -195,8 +195,13 @@ public static class SuperuserRemoteSyncTests
 		service.ChangeAfterPulls = 2;
 		if ( sync.Restore( Ms( clock ) ) is not null ) failures.Add( "restore refused" );
 		Pump( sync, service, local, clock, 10 );
-		if ( sync.State != "failed" || sync.Error != "The database changed while it was being read. Try Restore again." || store.Read( SuperuserRemotePaths.Restore ) is not null )
+		if ( sync.State != "failed" || !sync.Error.StartsWith( "The database changed while it was being read. Try Restore again." ) || store.Read( SuperuserRemotePaths.Restore ) is not null )
 			failures.Add( $"a database changed during the restore stops it: {sync.State} {sync.Error}" );
+		// Stopped part way, this server is the writer already: nothing goes out again until the owner chooses
+		if ( sync.Retry() is null ) failures.Add( "retry after a stopped restore must be refused" );
+		clock[0] += 400.0;
+		Pump( sync, service, local, clock, 5 );
+		if ( sync.State != "failed" ) failures.Add( $"a stopped restore doesn't start sending by itself: {sync.State}" );
 		if ( sync.Restore( Ms( clock ) ) is not null ) failures.Add( "restore refused again" );
 		Pump( sync, service, local, clock, 60 );
 		if ( sync.State != "restart" || service.Writer != Other || !sync.Config.On ) failures.Add( $"restore staged: {sync.State} {sync.Error}" );

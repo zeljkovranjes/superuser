@@ -78,10 +78,13 @@ public sealed class SuperuserStorageHost
 			Log.Info( "Superuser: conversion complete. Sharded storage active." );
 		}
 		if ( _remote is not null ) _remote.Update( state, host, now );
-		if ( Buffered is null || (now < _due && !_budget.IsDue( now )) ) return;
-		var started = _remote is null ? 0L : DateTime.UtcNow.Ticks;
+		// An early checkpoint only while remote storage is in use; every checkpoint clears it, so one left due by a
+		// disconnect can never make the server save each frame
+		var early = _remote is not null && _remote.InUse && _budget.IsDue( now );
+		if ( Buffered is null || (now < _due && !early) ) return;
+		var started = DateTime.UtcNow.Ticks;
 		var problem = state.Checkpoint();
-		if ( _remote is not null ) _budget.Checkpointed( now, (DateTime.UtcNow.Ticks - started) / 10000000.0 );
+		_budget.Checkpointed( now, (DateTime.UtcNow.Ticks - started) / 10000000.0 );
 		_due = now + (problem is null ? Interval : 5f);
 		if ( problem is not null && problem != _lastWarning ) state.NotifyStaff( host, "Storage flush failed; retrying: " + problem );
 		_lastWarning = problem;

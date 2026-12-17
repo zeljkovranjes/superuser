@@ -372,11 +372,21 @@ public static class SuperuserRemoteHardeningTests
 		var table = Table( 4 );
 		var clock = new double[] { 0.0 };
 		Synced( store, service, table, clock );
-		service.Records["superuser/records/stale.a.json"] = "{}";
 		SuperuserRemoteCopies.Write( store, SuperuserRemotePaths.Pending, "SURP1\nall\n" );
 		var sync = Restarted( store );
 		Pump( sync, service, table, clock, 10 );
 		if ( sync.State != "synced" || !Same( service, table ) ) failures.Add( "everything again is a full upload at start: " + sync.State );
+
+		// A record the service still holds that this server deleted meanwhile: sent over, never wiped, and the owner is told
+		service.Records["superuser/records/stale.a.json"] = "{}";
+		SuperuserRemoteCopies.Write( store, SuperuserRemotePaths.Pending, "SURP1\nall\n" );
+		var resets = service.Resets;
+		sync = Restarted( store );
+		Pump( sync, service, table, clock, 10 );
+		if ( service.Resets != resets || !service.Records.ContainsKey( "superuser/records/stale.a.json" ) )
+			failures.Add( "everything again never resets the remote copy by itself" );
+		if ( sync.State != "failed" || !sync.Error.StartsWith( "After the upload the remote copy holds" ) )
+			failures.Add( "a remote record this server no longer has is reported: " + sync.State + " " + sync.Error );
 	}
 
 	// M3: a restored table the loader couldn't hold is refused before it replaces store.db

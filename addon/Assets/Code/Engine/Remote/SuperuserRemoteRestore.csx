@@ -18,6 +18,12 @@ public static class SuperuserRemoteRestore
 		if ( !FileSystem.Data.FileExists( SuperuserRemotePaths.Restore ) ) return null;
 		var disk = new SuperuserRemoteDisk();
 		var staged = disk.Read( SuperuserRemotePaths.Restore );
+		// Emptied by Drop when it couldn't be deleted: nothing is staged
+		if ( staged == "" )
+		{
+			disk.Delete( SuperuserRemotePaths.Restore );
+			return null;
+		}
 		var stagedKeys = new List<string>();
 		var stagedValues = new List<string>();
 		try
@@ -46,27 +52,38 @@ public static class SuperuserRemoteRestore
 			Log.Warning( "Superuser: the staged remote restore waits for the next start: " + held );
 			return null;
 		}
-		disk.Delete( SuperuserRemotePaths.Restore );
 		if ( problem is not null )
 		{
+			Drop( disk );
 			Log.Warning( "Superuser: the staged remote restore was refused: " + problem + " It was kept as " + Rejected + "; this server starts from its local data." );
 			return problem;
 		}
 		return Replace( disk, current, keys, values, stagedKeys.Count, removed );
 	}
 
+	// The staged table is done with (applied, or kept as rejected). One that can't be deleted is emptied instead, so it
+	// is never applied again over what the server saved since
+	static void Drop( SuperuserRemoteDisk disk )
+	{
+		if ( !disk.Delete( SuperuserRemotePaths.Restore ) ) disk.Write( SuperuserRemotePaths.Restore, "" );
+	}
+
 	static string Replace( SuperuserRemoteDisk disk, string current, List<string> keys, List<string> values, int staged, int removed )
 	{
-		var saved = current == "" ? null : disk.Write( SuperuserRemotePaths.BeforeRestore, current );
+		// With no table before it, an older restore's copy must not be what an undo puts back
+		var saved = current == "" ? (disk.Delete( SuperuserRemotePaths.BeforeRestore ) ? null : "couldn't remove an old " + SuperuserRemotePaths.BeforeRestore)
+			: disk.Write( SuperuserRemotePaths.BeforeRestore, current );
 		if ( saved is not null )
 		{
-			disk.Write( SuperuserRemotePaths.Restore, disk.Read( Rejected ) ?? "" );
+			// The staged table is still in place: it is tried again at the next start
 			Log.Warning( "Superuser: the staged remote restore waits for the next start: " + saved );
 			return null;
 		}
 		var text = SuperuserDatabase.Write( keys, values );
 		var failed = disk.Write( SuperuserRecordFile.Temporary, text ) ?? disk.Write( SuperuserRecordFile.Path, text );
 		if ( failed is not null ) throw new Exception( "The remote restore stopped part way (" + failed + "). superuser/store.db.before-restore holds the table from before it." );
+		// Only now that store.db holds it: a crash before this line applies the restore again at the next start
+		Drop( disk );
 		disk.Delete( SuperuserRecordFile.Temporary );
 		SuperuserRemoteCopies.Remove( disk, SuperuserRemotePaths.Pending );
 		Log.Info( $"Superuser: applied the remote restore: {staged} records replaced {removed} local ones. The previous table is kept in superuser/store.db.before-restore." );

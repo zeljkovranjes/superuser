@@ -47,6 +47,8 @@ public sealed class SuperuserRemoteSync
 	double _clock;
 	double _active;
 	double _failedAt = -1.0;
+	// A restore stopped part way: nothing is sent again until the owner chooses (Restore, Upload, Retry or Connect)
+	bool _restoreStopped;
 	long _claimBytes;
 	SuperuserRemoteBatch _batch;
 	int _mostRecords = SuperuserRemoteBatch.MostRecords;
@@ -145,6 +147,7 @@ public sealed class SuperuserRemoteSync
 		config.Seq = Config is not null ? Config.Seq : 0;
 		var failed = SuperuserRemoteCopies.Write( _files, SuperuserRemotePaths.Config, config.Text() );
 		if ( failed is not null ) return "Couldn't save superuser/private/remote.cfg: " + failed;
+		_restoreStopped = false;
 		Config = config;
 		Pending = new SuperuserRemotePending();
 		_broken = "";
@@ -184,6 +187,7 @@ public sealed class SuperuserRemoteSync
 	{
 		var refused = Ready( "upload" );
 		if ( refused is not null ) return refused;
+		_restoreStopped = false;
 		_upload = false;
 		_verify = false;
 		_differs = false;
@@ -198,6 +202,7 @@ public sealed class SuperuserRemoteSync
 		var refused = Ready( "restore" );
 		if ( refused is not null ) return refused;
 		if ( !RemoteComplete ) return "The remote copy isn't complete, so it can't be restored. Upload to it from a server that has the data.";
+		_restoreStopped = false;
 		_upload = false;
 		_verify = false;
 		Done = 0;
@@ -222,6 +227,7 @@ public sealed class SuperuserRemoteSync
 	{
 		if ( Config is null ) return "Remote storage isn't connected.";
 		if ( State != "failed" && State != "paused" && State != "pending" ) return "Remote storage has nothing to retry.";
+		if ( _restoreStopped ) return "The restore didn't finish. Use Restore to try again, or Upload to keep this server's records.";
 		Begin( Config.On ? "boot" : "connect" );
 		return null;
 	}
@@ -229,8 +235,11 @@ public sealed class SuperuserRemoteSync
 	/// <summary>Forgets the address, key and change list (deletes the cfg, pending and staged files and their copies). Remote and local data stay.</summary>
 	public string Disconnect()
 	{
-		var failed = SuperuserRemoteCopies.Remove( _files, SuperuserRemotePaths.Config ) ?? SuperuserRemoteCopies.Remove( _files, SuperuserRemotePaths.Pending )
-			?? (_files.Delete( SuperuserRemotePaths.Restore ) ? null : "Couldn't delete " + SuperuserRemotePaths.Restore + ".");
+		// Every file is tried, whatever an earlier one did; the first problem is the one reported
+		var config = SuperuserRemoteCopies.Remove( _files, SuperuserRemotePaths.Config );
+		var pending = SuperuserRemoteCopies.Remove( _files, SuperuserRemotePaths.Pending );
+		var staged = _files.Delete( SuperuserRemotePaths.Restore ) ? null : "Couldn't delete " + SuperuserRemotePaths.Restore + ".";
+		var failed = config ?? pending ?? staged;
 		Config = null;
 		Pending = new SuperuserRemotePending();
 		_open.Clear();
@@ -260,7 +269,9 @@ public sealed class SuperuserRemoteSync
 	{
 		_clock = clock;
 		if ( Config is null ) return;
-		if ( State == "failed" && Config.On && _failedAt >= 0.0 && clock - _failedAt >= FailedRetrySeconds )
+		// Never after a restore that stopped: this server is the writer by then, and going on would send its records
+		// over the copy the owner meant to bring here
+		if ( State == "failed" && Config.On && !_restoreStopped && _failedAt >= 0.0 && clock - _failedAt >= FailedRetrySeconds )
 		{
 			Begin( "boot" );
 			return;
@@ -712,13 +723,16 @@ public sealed class SuperuserRemoteSync
 			SendClaim( "reset", nowMs );
 			return;
 		}
-		if ( Writer == "mine" && !RemoteComplete )
+		if ( Writer == "mine" && !RemoteComplete && !Thin( table.Mirrored() ) )
 		{
 			FullUpload( table );
 			return;
 		}
 		SetState( "choose", "", "" );
 	}
+
+	// Whether this server holds nothing, or under half the records the remote copy does
+	bool Thin( long[] local ) => RemoteRecords > 0 && (local[0] == 0 || local[0] * 2 < RemoteRecords);
 
 	void Booted( SuperuserRemoteTable table, long nowMs )
 	{
@@ -727,19 +741,23 @@ public sealed class SuperuserRemoteSync
 			Pause( "Another server now writes to the remote database. This server keeps its changes here and stops sending them.", "writer" );
 			return;
 		}
-		if ( Pending.All && Writer == "mine" )
+		var local = table.Mirrored();
+		// Nothing is sent by itself from a server that holds far less than the remote copy (a lost or new disk with the
+		// old settings): the owner chooses which side is right
+		if ( Thin( local ) )
 		{
-			// Too many changes waited to list them: everything again, as storage upload does
-			_step = "reset";
-			SendClaim( "reset", nowMs );
+			_differs = true;
+			SetState( "pending", "This server holds far fewer records than the remote copy. Use Restore to bring them here, or Upload to replace the remote copy.", "" );
 			return;
 		}
-		if ( Writer == "mine" && !RemoteComplete )
+		if ( (Pending.All || !RemoteComplete) && Writer == "mine" )
 		{
+			// Too many changes waited to list them, or an upload of ours stopped: everything is sent again over what is
+			// there. Never a reset by itself: the copy stays restorable while it runs, and the count check afterwards
+			// tells the owner when records deleted here are still there
 			FullUpload( table );
 			return;
 		}
-		var local = table.Mirrored();
 		if ( Writer == "none" || _pendingLost || (Pending.Count == 0 && (local[0] != RemoteRecords || local[1] != RemoteBytes)) )
 		{
 			_differs = true;
@@ -757,9 +775,19 @@ public sealed class SuperuserRemoteSync
 		var paths = new List<string>();
 		table.Paths( paths );
 		var mirrored = new List<string>();
+		var held = new HashSet<string>();
 		for ( var i = 0; i < paths.Count; i++ )
-			if ( SuperuserRemotePaths.IsMirrored( paths[i] ) ) mirrored.Add( paths[i] );
+		{
+			if ( !SuperuserRemotePaths.IsMirrored( paths[i] ) ) continue;
+			mirrored.Add( paths[i] );
+			held.Add( paths[i] );
+		}
+		// Records deleted here since they were sent still wait as deletes: they are kept, after everything else
+		var gone = new List<string>();
+		for ( var i = 0; i < Pending.Count; i++ )
+			if ( !held.Contains( Pending.At( i ) ) ) gone.Add( Pending.At( i ) );
 		Pending.MarkAll( mirrored );
+		for ( var i = 0; i < gone.Count; i++ ) Pending.Mark( gone[i] );
 		SavePending();
 		_upload = true;
 		_needComplete = true;
@@ -907,7 +935,12 @@ public sealed class SuperuserRemoteSync
 
 	void Fail( string sentence, string code )
 	{
-		if ( State == "restoring" ) _files.Delete( SuperuserRemotePaths.Restore );
+		if ( State == "restoring" )
+		{
+			_files.Delete( SuperuserRemotePaths.Restore );
+			_restoreStopped = true;
+			sentence += " The restore didn't finish: use Restore to try again, or Upload to keep this server's records.";
+		}
 		_open.Clear();
 		_outbox.Clear();
 		_batch = null;

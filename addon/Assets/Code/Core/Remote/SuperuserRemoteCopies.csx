@@ -25,7 +25,9 @@ public static class SuperuserRemoteCopies
 	/// <summary>Removes both copies. Null on success, else why not.</summary>
 	public static string Remove( SuperuserStore files, string path )
 	{
-		var removed = files.Delete( path + ".bak" ) && files.Delete( path );
+		// Both are tried, whatever the first did
+		var backup = files.Delete( path + ".bak" );
+		var removed = files.Delete( path ) && backup;
 		return removed ? null : "Couldn't delete " + path + ".";
 	}
 
