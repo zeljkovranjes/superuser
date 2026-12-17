@@ -26,7 +26,6 @@ public static class SuperuserAreasPages
 		var root = new JsonObject();
 		root["count"] = JsonValue.Create( count );
 		root["items"] = items;
-		root["map"] = JsonValue.Create( "" );
 		return root.ToJsonString();
 	}
 
@@ -44,12 +43,7 @@ public static class SuperuserAreasPages
 			if ( matched >= page * PageSize && items.Count < PageSize ) items.Add( Row( areas, volume, local, summary ) );
 			matched++;
 		}
-		var root = new JsonObject();
-		root["count"] = JsonValue.Create( matched );
-		root["items"] = items;
-		root["map"] = JsonValue.Create( set.Map );
-		root["total"] = JsonValue.Create( set.Count );
-		return root.ToJsonString();
+		return Wrap( items, matched );
 	}
 
 	static JsonObject Row( SuperuserAreas areas, SuperuserAreaVolume volume, bool local, string summary )
