@@ -30,7 +30,9 @@ public sealed class CAnticheatJudge
 	List<string> _online = new List<string>();
 	double _prunedAt = -1000;
 	double _routineTickedAt = -1000;
-	// This server's own trim of the kick and ban scores (0.85 to 1), so no cheat can be tuned to sit just under them
+	// This server's own trim of the kick and ban scores (0.92 to 1), so no cheat can be tuned to sit just under them.
+	// No lower: Strict's kick score of 12 must stay above the 11 the highest honest player reached (live server,
+	// 2026-12-16, replayed with the trim at 0.85, 0.93 and 1: nobody honest was removed at any of them)
 	double _trim = 1.0;
 
 	/// <summary>Reads this server's trim, making it on the first start (kept in the module's data, never in the scripts).</summary>
@@ -41,7 +43,7 @@ public sealed class CAnticheatJudge
 			var text = Superuser.ModuleRead( TuningFile );
 			var root = string.IsNullOrEmpty( text ) ? null : JsonNode.Parse( text ) as JsonObject;
 			var trim = root is null || root["trim"] is null ? 0.0 : root["trim"].GetValue<double>();
-			if ( trim >= 0.85 && trim <= 1.0 )
+			if ( trim >= 0.92 && trim <= 1.0 )
 			{
 				_trim = trim;
 				return;
@@ -51,7 +53,7 @@ public sealed class CAnticheatJudge
 		{
 		}
 
-		_trim = Math.Round( (0.85 + (double)Game.Random.Float( 0f, 0.15f )) * 1000.0 ) / 1000.0;
+		_trim = Math.Round( (0.92 + (double)Game.Random.Float( 0f, 0.08f )) * 1000.0 ) / 1000.0;
 		var made = new JsonObject();
 		made["trim"] = JsonValue.Create( _trim );
 		var problem = Superuser.ModuleWrite( TuningFile, made.ToJsonString() );
