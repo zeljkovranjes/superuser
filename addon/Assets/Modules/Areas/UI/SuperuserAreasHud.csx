@@ -31,6 +31,7 @@ public sealed class SuperuserAreasHud : Sandbox.UI.Panel
 	Sandbox.UI.Label _depth;
 	Sandbox.UI.Label _hex;
 	Sandbox.UI.Label _message;
+	Sandbox.UI.Label _kind;
 	Sandbox.UI.Label _hint;
 	Sandbox.UI.Label _first;
 	Sandbox.UI.Panel _aim;
@@ -55,7 +56,7 @@ public sealed class SuperuserAreasHud : Sandbox.UI.Panel
 		var card = AddChild<Sandbox.UI.Panel>( "area-card" );
 		var header = card.AddChild<Sandbox.UI.Panel>( "area-row" );
 		header.AddChild( new Sandbox.UI.Label( SuperuserIcons.Glyph( "frame" ), "area-icon" ) );
-		header.AddChild( new Sandbox.UI.Label( "AREA", "area-kind" ) );
+		_kind = header.AddChild( new Sandbox.UI.Label( "AREA", "area-kind" ) );
 		var privacy = header.AddChild<Sandbox.UI.Panel>( "area-private" );
 		privacy.AddChild( new Sandbox.UI.Label( SuperuserIcons.Glyph( "eye-off" ), "area-icon" ) );
 		privacy.AddChild( new Sandbox.UI.Label( "Only you" ) );
@@ -106,7 +107,11 @@ public sealed class SuperuserAreasHud : Sandbox.UI.Panel
 		_depth.Text = draft.Depth + " u";
 		_hex.Text = draft.Colour.Substring( 1 );
 		_chip.Style.BackgroundColor = colour;
+		// A prop-free zone (/propzone) keeps the prop-zone builder's heading and has no message line, as before
+		var propFree = SuperuserAreasImport.IsPropFree( draft );
+		_kind.Text = propFree ? "PROP-FREE AREA" : "AREA";
 		_message.Text = draft.Message == "" ? "No message yet: /area message " + draft.Name + " <text>" : "Message: " + draft.Message;
+		_message.Style.Display = propFree && draft.Message == "" ? Sandbox.UI.DisplayMode.None : Sandbox.UI.DisplayMode.Flex;
 		_undo.Style.Opacity = count == 0 ? 0.4f : 1f;
 		_valid = draft.Problem() is null;
 		_save.Style.Opacity = _valid ? 1f : 0.4f;

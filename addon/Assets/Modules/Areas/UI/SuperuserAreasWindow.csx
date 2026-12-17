@@ -80,7 +80,11 @@ public sealed class SuperuserAreasWindow : Sandbox.UI.Panel
 		scroll.Fields.Add( _exit );
 		Heading( scroll, "Rules" );
 		foreach ( var kind in SuperuserAreaRule.Kinds.Split( ',' ) )
-			_rules.Add( scroll.AddChild( new SuperuserAreasRuleBlock( this, kind ) ) );
+		{
+			var block = scroll.AddChild( new SuperuserAreasRuleBlock( this, kind ) );
+			_rules.Add( block );
+			if ( block.Entry is not null ) scroll.Fields.Add( block.Entry );
+		}
 		BuildCopy( scroll );
 		System.Action remove = Remove;
 		window.Footer.AddChild( new SuperuserButton( SuperuserLocale.Text( "Remove area" ), "destructive", remove ) );

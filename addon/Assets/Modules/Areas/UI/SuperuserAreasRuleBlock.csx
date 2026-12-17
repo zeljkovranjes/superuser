@@ -16,6 +16,9 @@ public sealed class SuperuserAreasRuleBlock : Sandbox.UI.Panel
 	Sandbox.UI.Panel _listLine;
 	Sandbox.UI.Panel _items;
 	SuperuserTextField _item;
+
+	/// <summary>Its add-entry field (props, tools, weapons), or null: typing there may scroll the window.</summary>
+	public SuperuserTextField Entry { get; private set; }
 	SuperuserDropdown _mounts;
 	SuperuserSegmented _mode;
 	SuperuserStepper _amount;
@@ -73,6 +76,7 @@ public sealed class SuperuserAreasRuleBlock : Sandbox.UI.Panel
 		_items = body.AddChild<Sandbox.UI.Panel>( "area-chips" );
 		var add = body.AddChild<Sandbox.UI.Panel>( "area-line" );
 		_item = add.AddChild( new SuperuserTextField() );
+		Entry = _item;
 		_item.AddClass( "superuser-field" );
 		_item.AddClass( "area-grow" );
 		_item.MaxLength = SuperuserAreaRule.MaxItem;
