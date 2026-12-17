@@ -17,20 +17,26 @@
 	gap: $s-4;
 }
 
+// A narrow window takes room from the list and the details alike, each down to its least
 .ranks-side
 {
 	flex-direction: column;
-	flex-shrink: 0;
+	flex-shrink: 1;
 	width: 256px;
+	min-width: 200px;
 	min-height: 0;
 	gap: $s-2;
 
-	&.wide { width: 380px; }
+	&.wide { width: 380px; min-width: 240px; }
+
+	// Its tables are narrow by design: their growing column counts as less (SuperuserTable.scss)
+	.superuser-table .header-cell.grow, .superuser-table .table-cell.grow { flex-basis: 80px; }
 }
 
 .ranks-bar, .ranks-toolbar
 {
 	flex-direction: row;
+	flex-wrap: wrap;
 	align-items: center;
 	flex-shrink: 0;
 	gap: $s-2;
@@ -81,7 +87,9 @@
 {
 	flex-direction: column;
 	flex-grow: 1;
-	min-width: 0;
+	flex-shrink: 1;
+	flex-basis: 360px;
+	min-width: 240px;
 	min-height: 0;
 	gap: $s-2;
 }
@@ -210,14 +218,16 @@
 	.player-name { font-family: $font-body; font-size: $fs-body; font-weight: 600; color: $text; }
 }
 
+// Too narrow for one line: the button goes under the player
 .ranks-person
 {
 	flex-direction: row;
+	flex-wrap: wrap;
 	align-items: center;
 	flex-shrink: 0;
 	gap: $s-3;
 
-	.ranks-person-words { flex-direction: column; flex-grow: 1; min-width: 0; gap: 2px; }
+	.ranks-person-words { flex-direction: column; flex-grow: 1; min-width: 120px; gap: 2px; }
 }
 
 .ranks-grant

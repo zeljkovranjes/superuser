@@ -6,6 +6,8 @@
 .players
 {
 	> .players-list, > .player-profile { flex-direction: column; flex-grow: 1; min-height: 0; gap: $s-2; }
+	// The player's name counts as wide when the window is narrow (SuperuserTable.scss)
+	> .players-list .superuser-table .grow { flex-basis: 140px; }
 }
 
 .players-bar

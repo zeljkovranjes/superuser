@@ -26,12 +26,14 @@
 	min-height: 0;
 }
 
+// A narrow window takes room from the list and the editor alike, each down to its least
 .prefixes-main
 {
 	flex-direction: column;
 	gap: $s-2;
 	width: 320px;
-	flex-shrink: 0;
+	flex-shrink: 1;
+	min-width: 200px;
 	min-height: 0;
 
 	.prefixes-new { align-self: flex-start; }
@@ -62,7 +64,9 @@
 {
 	flex-direction: column;
 	flex-grow: 1;
-	min-width: 0;
+	flex-shrink: 1;
+	flex-basis: 280px;
+	min-width: 220px;
 	gap: $s-3;
 	overflow-y: scroll;
 }
@@ -90,7 +94,7 @@
 
 .prefixes-problem { flex-shrink: 0; font-family: $font-body; font-size: $fs-body; color: $red-text; }
 
-.prefixes-buttons { flex-direction: row; flex-shrink: 0; gap: $s-2; }
+.prefixes-buttons { flex-direction: row; flex-wrap: wrap; flex-shrink: 0; gap: $s-2; }
 
 .prefixes-assignments
 {

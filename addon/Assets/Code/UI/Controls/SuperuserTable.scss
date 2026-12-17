@@ -1,6 +1,13 @@
 // SuperuserTable: headers in mono capitals over the one line under a table header, rows of 28px on alternating tones,
 // hover a tone lighter, the selected row lighter still at full text. Imported by SuperuserControls.scss.
 
+// A growing column counts as this wide when the table is too narrow for its columns: then every column gives way in
+// proportion to its width (the sized ones down to half, SuperuserTable.SizeCell; a growing one down to 48px). With room
+// to spare it changes nothing: growing columns split evenly what the sized ones leave. A page may count its growing
+// column wider (Players, Modules) or narrower (the Ranks list, narrow by design). A min-width alone isn't enough: the
+// engine's layout then left the other columns shrinking too little and the last ones ran past the table.
+$table-grow-share: 160px;
+
 .superuser-table
 {
 	flex-direction: column;
@@ -8,11 +15,13 @@
 	flex-shrink: 1;
 	min-height: 0;
 
+	// Columns that can't give way any further are cut at the table's edge, never drawn past it
 	.table-header
 	{
 		flex-direction: row;
 		flex-shrink: 0;
 		height: $row;
+		overflow: hidden;
 		border-bottom: 1px solid $line-header;
 	}
 
@@ -25,16 +34,21 @@
 		padding: 0 8px;
 		overflow: hidden;
 
-		&.grow { flex-grow: 1; flex-basis: 0; }
-		&.right { justify-content: flex-end; }
+		&.grow { flex-grow: 1; flex-shrink: 1; flex-basis: $table-grow-share; min-width: 48px; }
+		&.right { justify-content: flex-end; .header-title { text-align: right; } }
 		&.sortable { cursor: pointer; }
 		&.sortable:hover { background-color: $tone-hover; .header-title { color: $text; } }
 
-		// Never shrunk: a title label shrunk once (a narrow window) kept that width after the window grew again
-		// ("N…"). A column narrower than its title clips it instead.
+		// As wide as its column (never measured from its words: a title label shrunk once, in a narrow window, kept that
+		// width after the window grew again, "N…"), cut with an ellipsis when the column is narrower than the words
 		.header-title
 		{
-			flex-shrink: 0;
+			flex-grow: 1;
+			flex-shrink: 1;
+			flex-basis: 0;
+			min-width: 0;
+			overflow: hidden;
+			text-overflow: ellipsis;
 			font-family: $font-body;
 			font-size: $fs-label;
 			font-weight: 600;
@@ -80,7 +94,7 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 
-		&.grow { flex-grow: 1; flex-basis: 0; }
+		&.grow { flex-grow: 1; flex-shrink: 1; flex-basis: $table-grow-share; min-width: 48px; }
 		&.right { text-align: right; font-family: $font-ui; font-size: $fs-label; font-variant-numeric: tabular-nums; }
 	}
 

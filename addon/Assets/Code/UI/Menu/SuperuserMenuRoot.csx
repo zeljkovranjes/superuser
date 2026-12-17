@@ -175,8 +175,9 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		}
 		if ( step == 1 )
 		{
-			// The window alone: its type's first use is the longest part (some 80 ms cold)
-			_main = AddChild( new SuperuserWindow( "Superuser", MainPlace, 640f, 420f, 980f, 620f, true ) );
+			// The window alone: its type's first use is the longest part (some 80 ms cold). Its least size leaves a
+			// section room for a list beside its details (the rail takes 176)
+			_main = AddChild( new SuperuserWindow( "Superuser", MainPlace, 720f, 480f, 980f, 620f, true ) );
 			_main.SetMenuOpen( IsOpen );
 			return;
 		}

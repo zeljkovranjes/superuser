@@ -34,16 +34,18 @@
 	&.error { color: $red-text; }
 }
 
-// Column widths, shared by the header and the rows
-.modules-table
+// Column widths, shared by the header and the rows; a narrow window takes up to half of each (as SuperuserTable.SizeCell).
+// Doubled class: it outranks the table's own min-width on its cells
+.superuser-table.modules-table
 {
-	.modules-switch { width: 56px; flex-shrink: 0; align-items: center; }
-	.modules-author { width: 128px; flex-shrink: 0; }
-	.modules-version { width: 72px; flex-shrink: 0; }
-	.modules-source { width: 88px; flex-shrink: 0; }
-	.modules-state { width: 120px; flex-shrink: 0; }
-	.modules-added { width: 110px; flex-shrink: 0; }
-	.header-cell.grow { flex-grow: 1; flex-basis: 0; }
+	.modules-switch { width: 56px; min-width: 48px; flex-shrink: 1; align-items: center; }
+	.modules-author { width: 128px; min-width: 64px; flex-shrink: 1; }
+	.modules-version { width: 72px; min-width: 48px; flex-shrink: 1; }
+	.modules-source { width: 88px; min-width: 48px; flex-shrink: 1; }
+	.modules-state { width: 120px; min-width: 60px; flex-shrink: 1; }
+	.modules-added { width: 110px; min-width: 55px; flex-shrink: 1; }
+	// The module's name and what it does count as wide when the window is narrow (SuperuserTable.scss)
+	.header-cell.grow, .table-cell.grow { flex-basis: 150px; }
 
 	.modules-version, .modules-source, .modules-added { color: $text-2; }
 	.modules-version { font-family: $font-ui; font-size: $fs-label; }

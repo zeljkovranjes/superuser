@@ -72,16 +72,18 @@
 	}
 }
 
+// Too narrow for one line: the sort goes onto the next
 .maps-tools
 {
 	flex-direction: row;
+	flex-wrap: wrap;
 	align-items: center;
 	flex-shrink: 0;
 	gap: $s-2;
 
 	.maps-tabs { width: auto; .cell { flex-grow: 0; flex-basis: auto; padding: 0 12px; } }
-	.maps-search { flex-grow: 1; min-width: 0; }
-	.maps-sort { width: 270px; }
+	.maps-search { flex-grow: 1; flex-basis: 0; min-width: 160px; }
+	.maps-sort { width: 270px; max-width: 100%; }
 }
 
 .maps-columns
@@ -92,11 +94,14 @@
 	gap: $s-4;
 }
 
+// A narrow window takes room from the list and the details alike, each down to its least
 .maps-main
 {
 	flex-direction: column;
 	flex-grow: 1;
-	min-width: 0;
+	flex-shrink: 1;
+	flex-basis: 320px;
+	min-width: 220px;
 	min-height: 0;
 }
 
@@ -135,7 +140,7 @@
 	}
 
 	.maps-row-title { flex-grow: 1; font-family: $font-body; font-size: $fs-body; color: $text; }
-	.maps-row-org { flex-shrink: 0; max-width: 180px; font-family: $font-body; font-size: $fs-body; color: $text-2; }
+	.maps-row-org { flex-shrink: 1; max-width: 180px; font-family: $font-body; font-size: $fs-body; color: $text-2; }
 }
 
 .maps-state
@@ -150,15 +155,16 @@
 .maps-detail
 {
 	flex-direction: column;
-	flex-shrink: 0;
+	flex-shrink: 1;
 	width: 280px;
+	min-width: 200px;
 
 	.maps-quiet { padding: $s-3 0; }
 	.maps-detail-card { flex-direction: column; gap: $s-1; }
 
 	.maps-detail-thumb
 	{
-		width: 280px;
+		width: 100%;
 		height: 158px;
 		margin-bottom: $s-2;
 		background-color: $bg-well;
@@ -170,7 +176,7 @@
 	.maps-detail-org, .maps-detail-summary { font-family: $font-body; font-size: $fs-body; color: $text-2; }
 	.maps-detail-summary { line-height: 18px; }
 	.maps-detail-ident { font-family: $font-ui; font-size: $fs-label; color: $text-2; }
-	.maps-detail-actions { flex-direction: row; gap: $s-2; margin-top: $s-3; }
+	.maps-detail-actions { flex-direction: row; flex-wrap: wrap; gap: $s-2; margin-top: $s-3; }
 }
 
 // The change dialog lives on the menu's layer, outside the page: SuperuserMapsConfirm loads this sheet on it

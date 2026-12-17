@@ -78,11 +78,14 @@ public sealed class SuperuserMotdSection : SuperuserMenuSection
 		main.Style.Set( "gap", "12px" );
 		System.Action<int> picked = Picked;
 		_canvas = main.AddChild( new SuperuserMotdCanvas( picked ) );
+		// A narrow window takes room from the preview and the side alike (the side down to its least)
+		_canvas.Style.FlexBasis = Sandbox.UI.Length.Pixels( 240f );
 		System.Action<float, float, bool> sized = Sized;
 		_canvas.Sized = sized;
 		_side = main.AddChild<Sandbox.UI.Panel>();
 		_side.Style.Width = Sandbox.UI.Length.Pixels( 360f );
-		_side.Style.FlexShrink = 0;
+		_side.Style.MinWidth = Sandbox.UI.Length.Pixels( 240f );
+		_side.Style.FlexShrink = 1;
 		_side.Style.FlexDirection = Sandbox.UI.FlexDirection.Column;
 		_side.Style.Set( "overflow-y", "scroll" );
 		_inspector = _side.AddChild( new SuperuserMotdInspector() );
@@ -199,15 +202,19 @@ public sealed class SuperuserMotdSection : SuperuserMenuSection
 
 	void BuildBar( Sandbox.UI.Panel bar )
 	{
+		// Too narrow for one line: the rest goes onto the next
 		bar.Style.FlexDirection = Sandbox.UI.FlexDirection.Row;
 		bar.Style.AlignItems = Sandbox.UI.Align.Center;
 		bar.Style.FlexShrink = 0;
+		bar.Style.Set( "flex-wrap", "wrap" );
 		bar.Style.Set( "gap", "6px" );
 		_tools = bar.AddChild<Sandbox.UI.Panel>();
 		_tools.Style.FlexDirection = Sandbox.UI.FlexDirection.Row;
 		_tools.Style.AlignItems = Sandbox.UI.Align.Center;
+		_tools.Style.Set( "flex-wrap", "wrap" );
 		_tools.Style.Set( "gap", "6px" );
-		_tools.Style.FlexShrink = 0;
+		_tools.Style.MinWidth = Sandbox.UI.Length.Pixels( 0f );
+		_tools.Style.FlexShrink = 1;
 		AddButton( _tools, SuperuserMotdBlock.Heading, "Heading" );
 		AddButton( _tools, SuperuserMotdBlock.Text, "Text" );
 		AddButton( _tools, SuperuserMotdBlock.List, "List" );

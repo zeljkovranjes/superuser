@@ -20,6 +20,8 @@ public sealed class SuperuserMotdInspector : Sandbox.UI.Panel
 	public SuperuserMotdInspector()
 	{
 		Style.FlexDirection = Sandbox.UI.FlexDirection.Column;
+		// Its full height inside the scrolling side, so the side scrolls to the last rows instead of squeezing them
+		Style.FlexShrink = 0;
 		Style.Set( "gap", "12px" );
 	}
 
