@@ -39,6 +39,31 @@ public sealed class CAnticheatWeaponList
 
 	public CAnticheatWeaponPack Pack( string id ) => id is not null && _packs.ContainsKey( id ) ? _packs[id] : null;
 
+	/// <summary>Every pack's id (a copy).</summary>
+	public List<string> PackIds() => _packs.Keys.ToList();
+
+	/// <summary>
+	/// Moves every weapon of pack <paramref name="from"/> (a name group) into <paramref name="to"/> (the game mount it
+	/// turned out to be). How many moved.
+	/// </summary>
+	public int Regroup( string from, string to, string title )
+	{
+		if ( from == to || !_packs.ContainsKey( from ) ) return 0;
+		var moving = new List<CAnticheatWeaponEntry>();
+		foreach ( var key in _entries.Keys )
+		{
+			var entry = _entries[key];
+			if ( entry.Pack == from ) moving.Add( entry );
+		}
+
+		if ( moving.Count == 0 ) return 0;
+		var where = Place( to, title );
+		for ( int i = 0; i < moving.Count; i++ ) moving[i].Pack = where;
+		Version++;
+		SeenVersion++;
+		return moving.Count;
+	}
+
 	/// <summary>The pack the weapon is listed in, or null when it isn't known.</summary>
 	public string PackOf( string key )
 	{
@@ -323,6 +348,44 @@ public sealed class CAnticheatWeaponList
 		return root.ToJsonString();
 	}
 
+	/// <summary>
+	/// What /acweapon's target offers as you type (<paramref name="values"/>, cleared first, with a hint each): the
+	/// packs as pack:&lt;id&gt; (at most a quarter of <paramref name="most"/>) in the window's order, then their weapons
+	/// by key, at most <paramref name="most"/> in all. A pack's hint is its title and count, a weapon's its title and
+	/// pack; either says its own choice. Keys with spaces are left out (they can't be typed as one word).
+	/// </summary>
+	public void Suggestions( CAnticheatWeapons choices, int most, List<string> values, List<string> hints )
+	{
+		values.Clear();
+		hints.Clear();
+		var byPack = KeysByPack();
+		var order = Order( choices );
+		for ( int p = 0; p < order.Count && values.Count < most / 4; p++ )
+		{
+			var count = byPack.ContainsKey( order[p] ) ? byPack[order[p]].Count : 0;
+			var choice = choices.PackChoice( order[p] );
+			if ( count == 0 && choice == "" ) continue;
+			var pack = Pack( order[p] );
+			values.Add( "pack:" + order[p] );
+			hints.Add( Hint( (pack is null ? CAnticheatWeaponPack.TitleOf( order[p] ) : pack.Title) + " · " + (count == 1 ? "1 weapon" : count + " weapons"), choice ) );
+		}
+
+		for ( int p = 0; p < order.Count && values.Count < most; p++ )
+		{
+			if ( !byPack.ContainsKey( order[p] ) ) continue;
+			var keys = byPack[order[p]];
+			var pack = Pack( order[p] );
+			for ( int i = 0; i < keys.Count && values.Count < most; i++ )
+			{
+				if ( keys[i].Contains( ' ' ) ) continue;
+				values.Add( keys[i] );
+				hints.Add( Hint( Find( keys[i] ).Title + " · " + (pack is null ? order[p] : pack.Title), choices.WeaponChoice( keys[i] ) ) );
+			}
+		}
+	}
+
+	static string Hint( string text, string choice ) => Clip( choice == "" ? text : text + " · " + choice, MostTitle );
+
 	// Each pack's weapon keys, sorted
 	Dictionary<string, List<string>> KeysByPack()
 	{
@@ -406,12 +469,14 @@ public sealed class CAnticheatWeaponList
 		var keys = byPack.ContainsKey( id ) ? byPack[id] : new List<string>();
 		var full = 0;
 		var ignored = 0;
+		var banned = 0;
 		var own = 0;
 		for ( int i = 0; i < keys.Count && i < MostEntries; i++ )
 		{
 			var state = choices.State( keys[i], id, exempt, judged );
 			if ( state == CAnticheatWeapons.Full ) full++;
 			else if ( state == CAnticheatWeapons.Ignored ) ignored++;
+			else if ( state == CAnticheatWeapons.Banned ) banned++;
 			if ( choices.WeaponChoice( keys[i] ) != "" || (exempt is not null && exempt.Contains( keys[i] )) || (judged is not null && judged.Contains( keys[i] )) ) own++;
 		}
 
@@ -424,7 +489,8 @@ public sealed class CAnticheatWeaponList
 		row["count"] = JsonValue.Create( keys.Count );
 		row["full"] = JsonValue.Create( full );
 		row["ignored"] = JsonValue.Create( ignored );
-		row["basic"] = JsonValue.Create( keys.Count - full - ignored );
+		row["banned"] = JsonValue.Create( banned );
+		row["basic"] = JsonValue.Create( keys.Count - full - ignored - banned );
 		row["own"] = JsonValue.Create( own );
 		return row;
 	}

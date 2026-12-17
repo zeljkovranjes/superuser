@@ -52,6 +52,7 @@ public sealed class CAnticheatWeaponRow : Sandbox.UI.Panel
 		_states.Add( CAnticheatWeapons.Full, SuperuserLocale.Text( "Full" ), "", SuperuserLocale.Text( "Full checks: every shot check looks at it, statistics too." ) );
 		_states.Add( CAnticheatWeapons.Basic, SuperuserLocale.Text( "Basic" ), "", SuperuserLocale.Text( "Basic checks: rule checks only, no statistics." ) );
 		_states.Add( CAnticheatWeapons.Ignored, SuperuserLocale.Text( "Ignored" ), "", SuperuserLocale.Text( "No shot check looks at it." ) );
+		_states.Add( CAnticheatWeapons.Banned, SuperuserLocale.Text( "Banned" ), "", SuperuserLocale.Text( "Not allowed on this server: it can't be spawned or given, is taken from players' hands, and its hits do nothing (players exempt from CAnticheat keep it)." ) );
 		System.Action<string> picked = state => { _panel.Choose( RowType == "pack", RowKey, RowName, state ); };
 		_states.Changed = picked;
 		System.Action reset = () => { _panel.Choose( RowType == "pack", RowKey, RowName, "default" ); };
@@ -77,10 +78,8 @@ public sealed class CAnticheatWeaponRow : Sandbox.UI.Panel
 
 		if ( RowType == "pack" ) ShowPack( item, opened );
 		else ShowWeapon( item );
-		var locked = !canChange || (RowType == "weapon" && CAnticheatUi.Text( item, "why" ) == "exempt");
-		_states.SetClass( "locked", locked );
-		_states.Tooltip = !canChange ? SuperuserLocale.Text( "Changing weapons needs admin.settings.edit." )
-			: locked ? SuperuserLocale.Text( "The Exempt weapons setting names this weapon: remove it there to change it here." ) : "";
+		_states.SetClass( "locked", !canChange );
+		_states.Tooltip = !canChange ? SuperuserLocale.Text( "Changing weapons needs admin.settings.edit." ) : "";
 		_reset.SetClass( "hidden", RowChoice == "" || !canChange );
 	}
 
@@ -96,6 +95,7 @@ public sealed class CAnticheatWeaponRow : Sandbox.UI.Panel
 		_mark.Text = SuperuserLocale.Text( KindWords( kind ) );
 		_mark.Tooltip = kind == "name" ? SuperuserLocale.Text( "The game doesn't say where these come from: they are grouped by the first word of their names." ) : "";
 		_mark.SetClass( "own", false );
+		_mark.SetClass( "banned", RowChoice == CAnticheatWeapons.Banned );
 		_icon.Text = kind == "stock" ? "home" : kind == "mount" ? "extension" : kind == "addon" ? "inventory_2" : kind == "name" ? "label" : "category";
 		Picture( "" );
 		_states.Set( RowChoice, false );
@@ -109,8 +109,9 @@ public sealed class CAnticheatWeaponRow : Sandbox.UI.Panel
 		var full = (int)CAnticheatUi.Number( item, "full" );
 		var basic = (int)CAnticheatUi.Number( item, "basic" );
 		var ignored = (int)CAnticheatUi.Number( item, "ignored" );
+		var banned = (int)CAnticheatUi.Number( item, "banned" );
 		var own = (int)CAnticheatUi.Number( item, "own" );
-		var text = (count == 1 ? "1 weapon" : count + " weapons") + $": {full} full, {basic} basic, {ignored} ignored";
+		var text = (count == 1 ? "1 weapon" : count + " weapons") + $": {full} full, {basic} basic, {ignored} ignored" + (banned > 0 ? $", {banned} banned" : "");
 		return own > 0 ? text + $"; {own} set apart" : text;
 	}
 
@@ -137,7 +138,8 @@ public sealed class CAnticheatWeaponRow : Sandbox.UI.Panel
 		_detail.Text = RowKey + "  ·  " + when;
 		_detail.Tooltip = (seen > 0L ? "Last held " + CAnticheatUi.Exact( seen ) : "") + (fired > 0L ? "\nLast fired " + CAnticheatUi.Exact( fired ) : "");
 		_mark.Text = SuperuserLocale.Text( WhyWords( why, RowChoice, CAnticheatUi.Text( item, "packChoice" ) ) );
-		_mark.Tooltip = WhyTip( why );
+		_mark.Tooltip = CAnticheatUi.Text( item, "state" ) == CAnticheatWeapons.Banned ? SuperuserLocale.Text( "Banned: not allowed on this server. A weapon's own choice wins over its pack's." ) : WhyTip( why );
+		_mark.SetClass( "banned", CAnticheatUi.Text( item, "state" ) == CAnticheatWeapons.Banned );
 		_mark.SetClass( "own", why == "weapon" || why == "exempt" || why == "judged" );
 		_icon.Text = "target";
 		var icon = CAnticheatUi.Text( item, "icon" );
@@ -149,7 +151,9 @@ public sealed class CAnticheatWeaponRow : Sandbox.UI.Panel
 
 	static string WhyWords( string why, string choice, string packChoice )
 	{
+		if ( why == "weapon" && choice == CAnticheatWeapons.Banned ) return packChoice != "" && packChoice != choice ? "Banned, overrides pack" : "Banned";
 		if ( why == "weapon" ) return packChoice != "" && packChoice != choice ? "Overrides pack" : "Own choice";
+		if ( why == "pack" && packChoice == CAnticheatWeapons.Banned ) return "Pack banned";
 		if ( why == "pack" ) return "From pack";
 		if ( why == "exempt" ) return "Exempt setting";
 		return why == "judged" ? "Statistics setting" : "Default";
@@ -157,7 +161,7 @@ public sealed class CAnticheatWeaponRow : Sandbox.UI.Panel
 
 	static string WhyTip( string why )
 	{
-		if ( why == "exempt" ) return SuperuserLocale.Text( "The Exempt weapons setting names it, so no shot check looks at it." );
+		if ( why == "exempt" ) return SuperuserLocale.Text( "The Exempt weapons setting names it, so no shot check looks at it (Banned still bans it)." );
 		if ( why == "judged" ) return SuperuserLocale.Text( "The Weapons statistics judge setting names it, so it gets full checks unless it is ignored." );
 		if ( why == "weapon" ) return SuperuserLocale.Text( "Its own choice wins over its pack's." );
 		if ( why == "pack" ) return SuperuserLocale.Text( "It follows its pack's choice." );

@@ -25,6 +25,10 @@ public sealed class CAnticheatWeaponBook
 	const int MostFound = 4096;
 	const int MostGuesses = 512;
 	const long SliceTicks = 10000L;
+	// /acweapon's suggestions: few enough to ride in every staff member's command list
+	const int MostNames = 128;
+	const int MostHint = 60;
+	const double NamesSeconds = 10.0;
 
 	CAnticheatWeapons _choices = new CAnticheatWeapons();
 	CAnticheatWeaponList _list = new CAnticheatWeaponList();
@@ -39,6 +43,10 @@ public sealed class CAnticheatWeaponBook
 	double _scannedAt = -100.0;
 	double _savedAt = -100.0;
 	double _foundAt = -1000.0;
+	// The first tick after a start: the game's weapons are looked for a moment later, so /acweapon suggests them and
+	// bans know their packs without anyone opening the window first
+	double _startedAt = -1.0;
+	const double FirstFindSeconds = 5.0;
 	double _pushedAt = -100.0;
 	bool _finding;
 	Sandbox.Mounting.MountInfo[] _mounts;
@@ -47,15 +55,18 @@ public sealed class CAnticheatWeaponBook
 	int _next;
 	string _mountIdent = "";
 	string _mountTitle = "";
+	double _namedAt = -100.0;
+	int _namedList = -1;
+	int _namedChoices = -1;
 
 	/// <summary>/acweapon: changes a weapon's or a pack's choice (admin.settings.edit, like CAnticheat's settings).</summary>
 	public static SuperuserCommandDescriptor Descriptor()
 	{
 		return new SuperuserCommandDescriptor( CommandName, SuperuserPermissions.SettingsEdit,
-				"Set how CAnticheat's shot checks treat a weapon or a pack of weapons: full checks, basic checks, ignored, or back to default.", SuperuserExecutionPolicy.ChangesState )
+				"Set how CAnticheat treats a weapon or a pack of weapons (a whole game mount): full checks, basic checks, ignored, banned, or back to default.", SuperuserExecutionPolicy.ChangesState )
 			.Argument( SuperuserArgumentDescriptor.Text( "target", "A weapon's name in CAnticheat's weapon lists (mp5), pack:<pack> (pack:mount.hl2), or all (with default) to forget every choice." ) )
-			.Argument( SuperuserArgumentDescriptor.Choice( "state", "full (every shot check), basic (rule checks only, no statistics), ignored (no shot check) or default.",
-				new List<string> { "full", "basic", "ignored", "default" } ) );
+			.Argument( SuperuserArgumentDescriptor.Choice( "state", "full (every shot check), basic (rule checks only, no statistics), ignored (no shot check), banned (not allowed on the server) or default.",
+				new List<string> { "full", "basic", "ignored", "banned", "default" } ) );
 	}
 
 	/// <summary>Reads the saved choices and the weapons players were seen with (at start).</summary>
@@ -66,8 +77,12 @@ public sealed class CAnticheatWeaponBook
 		_list = new CAnticheatWeaponList();
 		_guesses.Clear();
 		ReadSeen();
+		Regroup();
 		_savedSeen = _list.SeenVersion;
+		_namedList = -1;
+		_namedChoices = -1;
 		_foundAt = -1000.0;
+		_startedAt = -1.0;
 		_finding = false;
 	}
 
@@ -178,9 +193,33 @@ public sealed class CAnticheatWeaponBook
 			Scan( scene );
 		}
 
+		if ( _startedAt < 0 ) _startedAt = now;
+		if ( !_finding && _foundAt < 0 && now - _startedAt >= FirstFindSeconds ) Begin( now );
 		if ( _finding ) Step();
 		Save( now, false );
 		Push( now );
+		Name( now );
+	}
+
+	// /acweapon's target suggests the packs and weapons the list knows, with what each is, to staff who may run it (the
+	// command list goes only to them). Sent again when they changed, at most every 10 s
+	void Name( double now )
+	{
+		if ( now - _namedAt < NamesSeconds || (_namedList == _list.Version && _namedChoices == _choices.Version) ) return;
+		_namedAt = now;
+		var host = SuperuserHost.Find( Game.ActiveScene );
+		if ( host is null || host.State is null ) return;
+		var command = host.State.Dispatcher.Find( CommandName );
+		if ( command is null ) return;
+		_namedList = _list.Version;
+		_namedChoices = _choices.Version;
+		var values = new List<string>();
+		var hints = new List<string>();
+		_list.Suggestions( _choices, MostNames, values, hints );
+		for ( int i = 0; i < hints.Count; i++ )
+			if ( hints[i].Length > MostHint ) hints[i] = hints[i].Substring( 0, MostHint );
+		command.Arguments[0].SuggestNames( values, hints );
+		host.State.Menu.Changed();
 	}
 
 	// Each weapon a player carries (its root has a network owner) is noted as held now
@@ -216,7 +255,55 @@ public sealed class CAnticheatWeaponBook
 			return;
 		}
 
-		_list.Saw( key, source, CAnticheatWeapons.GuessPack( key, source ), MountTitle( source ), now, fired );
+		var pack = Mounted( CAnticheatWeapons.GuessPack( key, source ) );
+		_list.Saw( key, source, pack, pack.StartsWith( "mount." ) ? MountTitle( source == "" ? "mount://" + pack.Substring( 6 ) : source ) : "", now, fired );
+	}
+
+	// A name group whose word is a game mount's ident ("dnf_flamethrower" while a mount "dnf" is installed) is that
+	// mount: the weapon is said to come from it. Otherwise the group stays (the game doesn't say where it comes from)
+	static string Mounted( string pack )
+	{
+		if ( !pack.StartsWith( "name." ) ) return pack;
+		var word = pack.Substring( 5 );
+		try
+		{
+			return Sandbox.Mounting.Directory.Get( word ) is null ? pack : CAnticheatWeapons.PackId( "mount", word );
+		}
+		catch ( Exception )
+		{
+			return pack;
+		}
+	}
+
+	// Weapons remembered in a name group that turned out to be a mount's go under the mount
+	void Regroup()
+	{
+		var packs = _list.PackIds();
+		for ( int i = 0; i < packs.Count && i < CAnticheatWeaponList.MostPacks; i++ )
+		{
+			var mount = Mounted( packs[i] );
+			if ( mount == packs[i] ) continue;
+			_list.Regroup( packs[i], mount, MountTitle( "mount://" + mount.Substring( 6 ) ) );
+			Carry( packs[i], mount );
+		}
+
+		var chosen = _choices.Packs();
+		for ( int i = 0; i < chosen.Count && i < CAnticheatWeapons.MostPacks; i++ )
+		{
+			var mount = Mounted( chosen[i] );
+			if ( mount != chosen[i] ) Carry( chosen[i], mount );
+		}
+	}
+
+	// The group's choice (a ban of "dnf_* weapons") goes with its weapons to the mount, unless the mount has its own
+	void Carry( string from, string to )
+	{
+		var choice = _choices.PackChoice( from );
+		if ( _locked != "" || choice == "" || _choices.PackChoice( to ) != "" ) return;
+		_choices.SetPack( to, choice );
+		_choices.SetPack( from, "" );
+		var problem = Superuser.ModuleWrite( ChoicesFile, _choices.Write() );
+		if ( problem is not null ) Log.Warning( "CAnticheat: the weapon choices weren't saved after a pack moved to its mount: " + problem );
 	}
 
 	// The title of the game a mount:// path comes from ("" when it isn't one, or the game isn't there)
@@ -261,6 +348,16 @@ public sealed class CAnticheatWeaponBook
 		return _choices.Exempt( key, PackOf( key, source ), settings.ExemptWeapons, settings.JudgedWeapons );
 	}
 
+	/// <summary>Whether any pack or weapon is banned (the ban check has nothing to do otherwise).</summary>
+	public bool AnyBanned() => _choices.AnyBanned();
+
+	/// <summary>Whether the weapon is banned on this server (its own choice, else its pack's).</summary>
+	public bool Banned( string key, string source )
+	{
+		if ( !_choices.AnyBanned() ) return false;
+		return _choices.IsBanned( key, PackOf( key, source ) );
+	}
+
 	/// <summary>Whether statistical shot checks may judge the weapon.</summary>
 	public bool Judged( string key, string source, CAnticheatSettings settings )
 	{
@@ -274,7 +371,7 @@ public sealed class CAnticheatWeaponBook
 		var pack = _list.PackOf( key );
 		if ( pack is not null ) return pack;
 		if ( _guesses.ContainsKey( key ) ) return _guesses[key];
-		pack = CAnticheatWeapons.GuessPack( key, source );
+		pack = Mounted( CAnticheatWeapons.GuessPack( key, source ) );
 		if ( _guesses.Count < MostGuesses ) _guesses[key] = pack;
 		return pack;
 	}
@@ -331,7 +428,10 @@ public sealed class CAnticheatWeaponBook
 		for ( int i = 0; i < found.Count && i < MostFound; i++ )
 		{
 			var row = found[i] as JsonObject;
-			if ( row is not null ) _list.Found( Word( row, "key" ), Word( row, "title" ), Word( row, "path" ), Word( row, "icon" ), Word( row, "pack" ), Word( row, "packTitle" ) );
+			if ( row is null ) continue;
+			var pack = Mounted( Word( row, "pack" ) );
+			var title = pack == Word( row, "pack" ) ? Word( row, "packTitle" ) : MountTitle( "mount://" + pack.Substring( 6 ) );
+			_list.Found( Word( row, "key" ), Word( row, "title" ), Word( row, "path" ), Word( row, "icon" ), pack, title );
 		}
 	}
 
@@ -532,12 +632,14 @@ public sealed class CAnticheatWeaponBook
 	{
 		if ( state == CAnticheatWeapons.Full ) return "full checks";
 		if ( state == CAnticheatWeapons.Basic ) return "basic checks";
+		if ( state == CAnticheatWeapons.Banned ) return "banned";
 		return state == CAnticheatWeapons.Ignored ? "ignored" : "default";
 	}
 
 	// A list setting that names the weapon keeps deciding: say so
 	static string Note( string key, CAnticheatSettings settings )
 	{
+		if ( settings.Weapons.Banned( key, "" ) ) return " It is banned: nobody but players exempt from CAnticheat may use it.";
 		if ( settings.ExemptWeapons.Contains( key ) ) return " The Exempt weapons setting names it, so it stays ignored.";
 		return settings.JudgedWeapons.Contains( key ) ? " The Weapons statistics judge setting names it, so it keeps full checks unless it is ignored." : "";
 	}

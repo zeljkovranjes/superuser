@@ -29,6 +29,11 @@ public sealed class SuperuserArgumentDescriptor
 
 	List<string> _choices = new List<string>();
 
+	/// <summary>A hint per suggestion (what the name is), when they came from <see cref="SuggestNames"/>; else empty (a copy).</summary>
+	public List<string> Hints => _hints.ToList();
+
+	List<string> _hints = new List<string>();
+
 	SuperuserArgumentDescriptor( string name, string description, SuperuserArgumentKind kind, SuperuserTargetPolicy policy )
 	{
 		if ( !SuperuserKey.IsValid( name ) ) throw new Exception( $"Argument name '{name}' must be a lowercase key." );
@@ -92,11 +97,49 @@ public sealed class SuperuserArgumentDescriptor
 	{
 		if ( Kind != SuperuserArgumentKind.Text ) throw new Exception( "Only text arguments take suggestions." );
 		_choices.Clear();
+		_hints.Clear();
 		foreach ( var value in values )
 		{
 			if ( _choices.Count >= MaximumChoices ) break;
 			if ( SuperuserKey.IsValid( value ) ) _choices.Add( value );
 		}
+	}
+
+	/// <summary>Longest name <see cref="SuggestNames"/> keeps.</summary>
+	public const int MaximumNameLength = 96;
+
+	/// <summary>
+	/// Offer these names, each with a hint saying what it is ("Flamethrower · Duke Nukem Forever"), without restricting
+	/// what the player can type; completion matches the name or the hint. A name is one word (no spaces, quotes,
+	/// backslashes, commas or semicolons), so it may hold ':' ("pack:mount.hl2"). Bad names are left out.
+	/// </summary>
+	public void SuggestNames( List<string> values, List<string> hints )
+	{
+		if ( Kind != SuperuserArgumentKind.Text ) throw new Exception( "Only text arguments take suggestions." );
+		_choices.Clear();
+		_hints.Clear();
+		for ( int i = 0; values is not null && i < values.Count && _choices.Count < MaximumChoices; i++ )
+		{
+			if ( !IsName( values[i] ) || _choices.Contains( values[i] ) ) continue;
+			_choices.Add( values[i] );
+			var hint = hints is not null && i < hints.Count ? hints[i] ?? "" : "";
+			_hints.Add( hint.Length > MaximumNameLength ? hint.Substring( 0, MaximumNameLength ) : hint );
+		}
+	}
+
+	/// <summary>The hint <see cref="SuggestNames"/> gave <paramref name="value"/>, "" for none.</summary>
+	public string HintOf( string value )
+	{
+		var index = _choices.IndexOf( value ?? "" );
+		return index >= 0 && index < _hints.Count ? _hints[index] : "";
+	}
+
+	static bool IsName( string value )
+	{
+		if ( string.IsNullOrEmpty( value ) || value.Length > MaximumNameLength ) return false;
+		foreach ( var character in value )
+			if ( char.IsWhiteSpace( character ) || char.IsControl( character ) || character == '"' || character == '\'' || character == '\\' || character == ',' || character == ';' ) return false;
+		return true;
 	}
 
 	/// <summary>Marks the argument as optional.</summary>

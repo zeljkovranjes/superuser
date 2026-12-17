@@ -15,7 +15,33 @@ public static class CAnticheatWeaponsTests
 		Settings( failures );
 		Files( failures );
 		Bounds( failures );
+		Bans( failures );
 		return failures;
+	}
+
+	static void Bans( List<string> failures )
+	{
+		var choices = new CAnticheatWeapons();
+		var judged = Set( Stock + ",dnf_sniper" );
+		var exempt = Set( "dnf_freezer" );
+		Check( failures, "nothing is banned out of the box", !choices.AnyBanned() && !choices.IsBanned( "mp5", "sandbox" ) );
+		Check( failures, "a whole mount can be banned", choices.SetPack( "mount.dnf", CAnticheatWeapons.Banned ) is null && choices.AnyBanned() );
+		Check( failures, "a banned pack bans its weapons, whatever the lists say", choices.IsBanned( "dnf_freezer", "mount.dnf" ) && choices.State( "dnf_freezer", "mount.dnf", exempt, judged ) == CAnticheatWeapons.Banned
+			&& choices.State( "dnf_sniper", "mount.dnf", exempt, judged ) == CAnticheatWeapons.Banned && choices.Why( "dnf_sniper", "mount.dnf", exempt, judged ) == "pack" );
+		Check( failures, "no shot check looks at a banned weapon", choices.Exempt( "dnf_m16", "mount.dnf", exempt, judged ) && !choices.Judged( "dnf_sniper", "mount.dnf", exempt, judged ) );
+		choices.SetWeapon( "dnf_m16", CAnticheatWeapons.Full );
+		Check( failures, "one gun of a banned mount can be allowed", !choices.IsBanned( "dnf_m16", "mount.dnf" ) && choices.State( "dnf_m16", "mount.dnf", exempt, judged ) == CAnticheatWeapons.Full );
+		choices.SetWeapon( "dnf_freezer", CAnticheatWeapons.Basic );
+		Check( failures, "an allowed gun the exempt list names is still ignored", choices.State( "dnf_freezer", "mount.dnf", exempt, judged ) == CAnticheatWeapons.Ignored );
+		choices.SetWeapon( "mp5", CAnticheatWeapons.Banned );
+		Check( failures, "a single weapon can be banned in an allowed pack", choices.IsBanned( "mp5", "sandbox" ) && choices.Why( "mp5", "sandbox", exempt, judged ) == "weapon" && !choices.IsBanned( "usp", "sandbox" ) );
+		var copy = CAnticheatWeapons.Read( choices.Write() );
+		Check( failures, "bans are saved and read back", copy.IsBanned( "mp5", "sandbox" ) && copy.IsBanned( "dnf_pistol", "mount.dnf" ) && !copy.IsBanned( "dnf_m16", "mount.dnf" ) && copy.Skipped == 0 );
+		copy.SetWeapon( "mp5", "" );
+		copy.SetPack( "mount.dnf", "" );
+		Check( failures, "reset, nothing is banned", !copy.AnyBanned() && !copy.IsBanned( "dnf_pistol", "mount.dnf" ) );
+		var old = CAnticheatWeapons.Read( "{\"kind\":\"canticheat-weapons\",\"schema\":1,\"packs\":[{\"id\":\"mount.dnf\",\"state\":\"ignored\"}],\"weapons\":[]}" );
+		Check( failures, "a file from before bans still reads", old.Count == 1 && !old.AnyBanned() );
 	}
 
 	static void Defaults( List<string> failures )

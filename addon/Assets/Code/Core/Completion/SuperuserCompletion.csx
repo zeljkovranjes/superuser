@@ -47,7 +47,55 @@ public static class SuperuserCompletion
 				suggestions = argument.Choices.Where( name => Starts( name, typed ) ).Take( MaximumZones ).ToList();
 			else help = "";
 		}
+		if ( TakesHintedName( command, argumentIndex ) ) suggestions = HintedNames( argument, typed );
 		return new SuperuserCompletionResult( start, end, suggestions, command.Syntax(), help, argumentIndex );
+	}
+
+	/// <summary>
+	/// Whether the argument at <c>argumentIndex</c> offers names with a hint each (<see cref="SuperuserArgumentDescriptor.SuggestNames"/>,
+	/// e.g. /acweapon's weapons and packs).
+	/// </summary>
+	public static bool TakesHintedName( SuperuserCommandDescriptor command, int argumentIndex )
+	{
+		if ( command is null || argumentIndex < 0 ) return false;
+		var arguments = command.Arguments;
+		if ( argumentIndex >= arguments.Count ) return false;
+		SuperuserArgumentDescriptor argument = arguments[argumentIndex];
+		return argument.Kind == SuperuserArgumentKind.Text && argument.Hints.Count > 0;
+	}
+
+	// Names starting with the text first, then names or hints containing it ("flame" finds dnf_flamethrower, "duke"
+	// its whole mount)
+	static List<string> HintedNames( SuperuserArgumentDescriptor argument, string typed )
+	{
+		var names = argument.Choices;
+		var hints = argument.Hints;
+		var values = new List<string>();
+		for ( int i = 0; i < names.Count && values.Count < MaximumSuggestions; i++ )
+			if ( Starts( names[i].ToLowerInvariant(), typed ) ) values.Add( names[i] );
+		for ( int i = 0; i < names.Count && values.Count < MaximumSuggestions && typed.Length > 0; i++ )
+		{
+			var name = names[i].ToLowerInvariant();
+			var hint = i < hints.Count ? hints[i].ToLowerInvariant() : "";
+			if ( !Starts( name, typed ) && (name.Contains( typed ) || hint.Contains( typed )) ) values.Add( names[i] );
+		}
+
+		return values;
+	}
+
+	/// <summary>
+	/// The hint of a suggested <paramref name="value"/> for the argument at <paramref name="argumentIndex"/> of the
+	/// command <paramref name="line"/> starts with ("" when it has none), for the row under it.
+	/// </summary>
+	public static string HintFor( string line, List<SuperuserCommandDescriptor> catalog, int argumentIndex, string value )
+	{
+		var text = (line ?? "").TrimStart();
+		if ( text.StartsWith( "/" ) || text.StartsWith( "!" ) ) text = text.Substring( 1 );
+		var space = text.IndexOf( ' ' );
+		var command = catalog is null ? null : Find( catalog, (space < 0 ? text : text.Substring( 0, space )).ToLowerInvariant() );
+		if ( !TakesHintedName( command, argumentIndex ) ) return "";
+		SuperuserArgumentDescriptor argument = command.Arguments[argumentIndex];
+		return argument.HintOf( value );
 	}
 
 	/// <summary>

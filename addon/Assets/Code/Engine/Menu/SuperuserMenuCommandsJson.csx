@@ -41,6 +41,7 @@ public static class SuperuserMenuCommandsJson
 		json["min"] = JsonValue.Create( argument.Minimum );
 		json["max"] = JsonValue.Create( argument.Maximum );
 		json["choices"] = SuperuserMenuJson.Texts( argument.Choices );
+		json["hints"] = SuperuserMenuJson.Texts( argument.Hints );
 		return json;
 	}
 

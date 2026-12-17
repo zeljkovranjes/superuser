@@ -4,7 +4,9 @@
 /// <see cref="Basic"/> (rule checks only, no statistics) and <see cref="Ignored"/> (no shot check looks at it). A
 /// weapon's own choice wins over its pack's. The settings keep working as before and add to the choices: a weapon
 /// canticheat.weapons.exempt names is ignored, and one canticheat.weapons.judged names gets full checks unless it is
-/// ignored. A weapon nothing chooses or names gets basic checks (CAnticheat's behaviour before choices existed). Saved
+/// ignored. A weapon nothing chooses or names gets basic checks (CAnticheat's behaviour before choices existed). A
+/// fourth choice, <see cref="Banned"/>, keeps the weapon off the server (no spawning, taken from hands, its hits do
+/// nothing); it wins over the list settings, and no shot check looks at a banned weapon. Saved
 /// as {"kind":"canticheat-weapons","schema":1,"packs":[{"id","state"}],"weapons":[{"key","state"}]}; an entry this
 /// version can't read is left out, so it decides nothing.
 /// </summary>
@@ -13,6 +15,7 @@ public sealed class CAnticheatWeapons
 	public const string Full = "full";
 	public const string Basic = "basic";
 	public const string Ignored = "ignored";
+	public const string Banned = "banned";
 	public const string Kind = "canticheat-weapons";
 	public const int Schema = 1;
 	/// <summary>Most packs with a choice of their own.</summary>
@@ -41,7 +44,19 @@ public sealed class CAnticheatWeapons
 
 	public int WeaponCount => _weapons.Count;
 
-	public static bool IsState( string state ) => state == Full || state == Basic || state == Ignored;
+	public static bool IsState( string state ) => state == Full || state == Basic || state == Ignored || state == Banned;
+
+	/// <summary>Whether any pack or weapon is banned (nothing to enforce otherwise); worked out again only after a change.</summary>
+	public bool AnyBanned()
+	{
+		if ( _bannedVersion == Version ) return _anyBanned;
+		_bannedVersion = Version;
+		_anyBanned = _packs.ContainsValue( Banned ) || _weapons.ContainsValue( Banned );
+		return _anyBanned;
+	}
+
+	int _bannedVersion = -1;
+	bool _anyBanned;
 
 	/// <summary>
 	/// A weapon key a choice can name: lower case, 1 to <see cref="MostName"/> characters, no control characters, commas,
@@ -154,7 +169,7 @@ public sealed class CAnticheatWeapons
 	string Put( Dictionary<string, string> choices, string id, string state, int most, string noun )
 	{
 		state = state ?? "";
-		if ( state != "" && !IsState( state ) ) return $"'{state}' isn't one of full, basic or ignored.";
+		if ( state != "" && !IsState( state ) ) return $"'{state}' isn't one of full, basic, ignored or banned.";
 		if ( state == "" )
 		{
 			if ( choices.Remove( id ) ) Version++;
@@ -184,21 +199,29 @@ public sealed class CAnticheatWeapons
 	public List<string> Weapons() => _weapons.Keys.ToList();
 
 	/// <summary>
-	/// What the shot checks do with the weapon: <see cref="Ignored"/>, <see cref="Full"/> or <see cref="Basic"/>, from
-	/// the weapon's or its pack's choice and the two list settings (<paramref name="exempt"/>, <paramref name="judged"/>;
-	/// null for empty).
+	/// What CAnticheat does with the weapon: <see cref="Banned"/>, <see cref="Ignored"/>, <see cref="Full"/> or
+	/// <see cref="Basic"/>, from the weapon's or its pack's choice and the two list settings (<paramref name="exempt"/>,
+	/// <paramref name="judged"/>; null for empty).
 	/// </summary>
 	public string State( string key, string pack, HashSet<string> exempt, HashSet<string> judged )
 	{
-		if ( exempt is not null && exempt.Contains( key ) ) return Ignored;
 		var chosen = Chosen( key, pack );
+		if ( chosen == Banned ) return Banned;
+		if ( exempt is not null && exempt.Contains( key ) ) return Ignored;
 		if ( chosen == Ignored ) return Ignored;
 		if ( judged is not null && judged.Contains( key ) ) return Full;
 		return chosen == Full ? Full : Basic;
 	}
 
-	/// <summary>Whether no shot check may look at the weapon.</summary>
-	public bool Exempt( string key, string pack, HashSet<string> exempt, HashSet<string> judged ) => State( key, pack, exempt, judged ) == Ignored;
+	/// <summary>Whether no shot check may look at the weapon (ignored, or banned: its hits are refused instead).</summary>
+	public bool Exempt( string key, string pack, HashSet<string> exempt, HashSet<string> judged )
+	{
+		var state = State( key, pack, exempt, judged );
+		return state == Ignored || state == Banned;
+	}
+
+	/// <summary>Whether the weapon is banned: its own choice, else its pack's (the list settings never ban).</summary>
+	public bool IsBanned( string key, string pack ) => Chosen( key, pack ) == Banned;
 
 	/// <summary>Whether statistical shot checks may judge the weapon.</summary>
 	public bool Judged( string key, string pack, HashSet<string> exempt, HashSet<string> judged ) => State( key, pack, exempt, judged ) == Full;
@@ -209,9 +232,10 @@ public sealed class CAnticheatWeapons
 	/// </summary>
 	public string Why( string key, string pack, HashSet<string> exempt, HashSet<string> judged )
 	{
-		if ( exempt is not null && exempt.Contains( key ) ) return "exempt";
 		var own = WeaponChoice( key );
 		var chosen = own != "" ? own : PackChoice( pack );
+		if ( chosen == Banned ) return own != "" ? "weapon" : "pack";
+		if ( exempt is not null && exempt.Contains( key ) ) return "exempt";
 		if ( chosen == Ignored ) return own != "" ? "weapon" : "pack";
 		if ( judged is not null && judged.Contains( key ) ) return "judged";
 		if ( own != "" ) return "weapon";

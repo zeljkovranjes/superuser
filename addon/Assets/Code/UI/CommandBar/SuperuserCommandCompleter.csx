@@ -47,6 +47,7 @@ public static class SuperuserCommandCompleter
 			row.Name = value;
 			row.Key = before + value + rest;
 			Describe( row, value, kind, data );
+			if ( row.Sub == "" && result.ArgumentIndex >= 0 ) row.Sub = SuperuserCompletion.HintFor( text, data.Commands(), result.ArgumentIndex, value );
 			rows.Add( row );
 		}
 		return rows;

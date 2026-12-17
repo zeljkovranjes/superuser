@@ -117,11 +117,13 @@
 
 		// A weapon set apart from its pack (its own choice, or a setting names it) reads in full text
 		&.own { color: $text; font-weight: 600; }
+		// Banned keeps the weapon off the server: the destructive red
+		&.banned { color: $red-text; }
 	}
 
 	.ac-weapon-states
 	{
-		width: 240px;
+		width: 300px;
 		flex-shrink: 0;
 
 		// Its tooltip still says why

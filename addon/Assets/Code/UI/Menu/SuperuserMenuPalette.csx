@@ -133,6 +133,7 @@ public sealed class SuperuserMenuPalette : Sandbox.UI.Panel
 			item.Sub = result.ArgumentIndex < 0 ? Description( data, result.Suggestions[i] )
 				: menuKey ? SuperuserMenuCommand.KeyHint( result.Suggestions[i] )
 				: language ? SuperuserLocalizationCommand.LanguageHint( result.Suggestions[i] ) : "";
+			if ( item.Sub == "" && result.ArgumentIndex >= 0 ) item.Sub = SuperuserCompletion.HintFor( line, Catalog( data ), result.ArgumentIndex, result.Suggestions[i] );
 			items.Add( item );
 		}
 	}

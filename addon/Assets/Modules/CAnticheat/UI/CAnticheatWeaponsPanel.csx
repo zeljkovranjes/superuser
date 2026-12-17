@@ -42,7 +42,7 @@ public sealed class CAnticheatWeaponsPanel : Sandbox.UI.Panel
 			return;
 		}
 
-		var window = new SuperuserWindow( SuperuserLocale.Text( "CAnticheat weapons" ), "superuser/windows/canticheat-weapons.json", 560, 360, 760, 580, true );
+		var window = new SuperuserWindow( SuperuserLocale.Text( "CAnticheat weapons" ), "superuser/windows/canticheat-weapons.json", 620, 360, 860, 580, true );
 		window.AddClass( "ac-weapons-window" );
 		window.StyleSheet.Load( StyleSheetPath );
 		var panel = window.Body.AddChild( new CAnticheatWeaponsPanel( window ) );
@@ -57,7 +57,7 @@ public sealed class CAnticheatWeaponsPanel : Sandbox.UI.Panel
 		_window = window;
 		AddClass( "ac-weapons" );
 		_query.List = "canticheat.weapons";
-		var intro = AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Full checks: every shot check, statistics too. Basic checks: rule checks only. Ignored: no shot check looks at it. A weapon's own choice wins over its pack's." ) ) );
+		var intro = AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Full checks: every shot check, statistics too. Basic checks: rule checks only. Ignored: no shot check looks at it. Banned: not allowed on this server. A weapon's own choice wins over its pack's." ) ) );
 		intro.AddClass( "ac-weapons-intro" );
 		Bar();
 		_heading = AddChild( new Sandbox.UI.Label( "" ) );
@@ -116,8 +116,23 @@ public sealed class CAnticheatWeaponsPanel : Sandbox.UI.Panel
 	{
 		if ( !_canChange || id == "" ) return;
 		var target = pack ? "pack:" + id : id;
-		var words = state == "default" ? "default" : state == CAnticheatWeapons.Ignored ? "ignored" : state + " checks";
-		SuperuserMenuSections.Change( this, "acweapon " + SuperuserMenuLines.Quote( target ) + " " + state, (pack ? "Pack " : "") + name + ": " + words, "" );
+		var words = state == "default" ? "default" : state == CAnticheatWeapons.Ignored || state == CAnticheatWeapons.Banned ? state : state + " checks";
+		var line = "acweapon " + SuperuserMenuLines.Quote( target ) + " " + state;
+		var done = (pack ? "Pack " : "") + name + ": " + words;
+		if ( !pack || id != "sandbox" || state != CAnticheatWeapons.Banned )
+		{
+			SuperuserMenuSections.Change( this, line, done, "" );
+			return;
+		}
+
+		// Sandbox's own pack holds the stock guns every player starts with: ask first (the rows show the host's state
+		// again meanwhile, so a cancel leaves nothing picked)
+		_stamp = -1;
+		_asked = true;
+		System.Action confirmed = () => { SuperuserMenuSections.Change( this, line, done, "" ); };
+		SuperuserModal.Confirm( this, SuperuserLocale.Text( "Ban Sandbox's own weapons?" ),
+			SuperuserLocale.Text( "Every stock weapon goes: players can't spawn or hold them and their hits do nothing, unless a weapon has its own choice. Players exempt from CAnticheat keep them." ),
+			SuperuserLocale.Text( "Ban them" ), confirmed );
 	}
 
 	void ResetAll()
