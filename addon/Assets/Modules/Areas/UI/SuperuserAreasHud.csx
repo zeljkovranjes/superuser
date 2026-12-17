@@ -23,6 +23,7 @@ public sealed class SuperuserAreasHud : Sandbox.UI.Panel
 		+ ".area-hint { color: #c7cad2; font-size: 15px; }"
 		+ ".area-aim { position: absolute; top: 50%; left: 50%; margin: -5px; width: 10px; height: 10px; border: 2px solid #121316; border-radius: 50%; background-color: white; }"
 		+ ".area-pin { position: absolute; width: 24px; height: 24px; border-radius: 50%; background-color: #121316; border: 2px solid white; align-items: center; justify-content: center; }"
+		+ ".area-pin.hover { transform: scale( 1.35 ); border-width: 3px; }"
 		+ ".area-number { font-family: Roboto Mono; font-size: 14px; font-weight: 700; color: white; }";
 
 	Sandbox.UI.Label _title;
@@ -43,6 +44,21 @@ public sealed class SuperuserAreasHud : Sandbox.UI.Panel
 	List<Sandbox.UI.Panel> _pins = new List<Sandbox.UI.Panel>();
 	string _instruction;
 	bool _closing;
+	// Point 1's pin while the crosshair is on it (a click there finishes the shape), and its own colours otherwise
+	bool _hovering;
+	Color _pinColour = Color.White;
+	Color _pinText = Color.Black;
+	// When the builder last drove it (every frame while a shape is drawn). Left alone longer than OrphanSeconds, its
+	// builder is gone (the scripts reloaded mid-draft, 2026-12-17: the help stayed on screen for good), so it goes too
+	const float OrphanSeconds = 1.5f;
+	float _drivenAt = -1f;
+
+	public override void Tick()
+	{
+		base.Tick();
+		if ( _drivenAt < 0f ) _drivenAt = RealTime.Now;
+		if ( RealTime.Now - _drivenAt > OrphanSeconds ) Delete( true );
+	}
 
 	public SuperuserAreasHud()
 	{
@@ -135,17 +151,36 @@ public sealed class SuperuserAreasHud : Sandbox.UI.Panel
 			_pins[i].Style.Set( "border-color", i == 0 ? "white" : hex );
 			if ( i == 0 )
 			{
-				_pins[i].Style.BackgroundColor = colour;
-				_first.Style.FontColor = colour.r * 0.299f + colour.g * 0.587f + colour.b * 0.114f > 0.55f ? Color.Black : Color.White;
+				_pinColour = colour;
+				_pinText = colour.r * 0.299f + colour.g * 0.587f + colour.b * 0.114f > 0.55f ? Color.Black : Color.White;
 			}
 		}
 		for ( int i = count; i < _pins.Count; i++ ) _pins[i].Style.Display = Sandbox.UI.DisplayMode.None;
+		Hover();
+	}
+
+	// Point 1 turns white and grows while the crosshair is on it, so it is plain that a click finishes the shape
+	void Hover()
+	{
+		if ( _pins.Count == 0 || _first is null ) return;
+		var pin = _pins[0];
+		pin.SetClass( "hover", _hovering );
+		pin.Style.BackgroundColor = _hovering ? Color.White : _pinColour;
+		pin.Style.Set( "border-color", _hovering ? "#121316" : "white" );
+		_first.Style.FontColor = _hovering ? Color.Black : _pinText;
 	}
 
 	/// <summary>Each frame while editing: the aim dot, the "click to save" hint and the pins over the corners.</summary>
 	public void Aim( CameraComponent camera, List<Vector3> points, bool close, bool hit )
 	{
+		_drivenAt = RealTime.Now;
 		_aim.Style.Display = hit && !close && points.Count < SuperuserAreaVolume.MaxPoints ? Sandbox.UI.DisplayMode.Flex : Sandbox.UI.DisplayMode.None;
+		if ( _hovering != close )
+		{
+			_hovering = close;
+			Hover();
+		}
+
 		close = close && _valid;
 		if ( _closing != close )
 		{

@@ -9,6 +9,8 @@ public sealed class SuperuserAreasEditor
 {
 	const float Reach = 16384f;
 	const int MostWindows = 64;
+	// The crosshair is on point 1 when it is this close to its pin on screen (pixels at 1080 high; the pin is 24 wide)
+	const float PinReach = 16f;
 	List<SuperuserWindow> _aside = new List<SuperuserWindow>();
 	SuperuserAreaGame _game;
 	bool _gameFound;
@@ -148,12 +150,25 @@ public sealed class SuperuserAreasEditor
 		_hit = trace.Hit && !trace.StartedSolid;
 		_aim = trace.EndPosition;
 		var n = _corners.Count;
-		_close = _hit && n >= 3 && _aim.Distance( _corners[0] ) <= 12f;
+		_close = n >= 3 && ((_hit && _aim.Distance( _corners[0] ) <= 12f) || OnFirst( camera ));
 		UpdateHud( scene, camera );
 		Outline( scene );
 		if ( !_hit || _close || n == SuperuserAreaVolume.MaxPoints ) return;
 		if ( n > 0 ) scene.DebugOverlay.Line( _corners[n - 1], _aim, Color.White, overlay: true );
 		if ( n > 1 ) scene.DebugOverlay.Line( _corners[0], _aim, _colour.WithAlpha( 0.5f ), overlay: true );
+	}
+
+	// Whether the crosshair sits on point 1's pin. Judged on screen, as the player sees it: from far away or at a flat
+	// angle the spot aimed at on the ground is rarely within a few units of the corner, though the crosshair is on its pin
+	bool OnFirst( CameraComponent camera )
+	{
+		var first = _corners[0];
+		if ( Vector3.Dot( camera.WorldRotation.Forward, first - camera.WorldPosition ) <= 0f ) return false;
+		var at = camera.PointToScreenPixels( first );
+		var dx = at.x - Screen.Width * 0.5f;
+		var dy = at.y - Screen.Height * 0.5f;
+		var reach = PinReach * Screen.Height / 1080f;
+		return dx * dx + dy * dy <= reach * reach;
 	}
 
 	// The corners on the ground, the floor and ceiling outlines and an upright at each corner
