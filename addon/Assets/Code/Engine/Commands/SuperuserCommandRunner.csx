@@ -33,6 +33,8 @@ public static class SuperuserCommandRunner
 	static SuperuserCommandResult Finish( SuperuserHostState state, SuperuserHost host, Connection caller, string actor, string actorName,
 		SuperuserDispatch dispatch, string arguments )
 	{
+		// storage connect carries an access key: the audit and journal keep the action and the address's origin only
+		if ( dispatch.Command is not null && dispatch.Command.Name == "storage" ) arguments = SuperuserRemoteAddress.AuditArguments( arguments );
 		if ( !dispatch.IsReady )
 		{
 			if ( dispatch.Outcome == "denied" && dispatch.Command is not null )
@@ -50,7 +52,7 @@ public static class SuperuserCommandRunner
 		}
 
 		var audited = command.ExecutionPolicy == SuperuserExecutionPolicy.ChangesState;
-		if ( command.Name == "storage" && dispatch.Arguments.Text( "action" ) == "status" ) audited = false;
+		if ( command.Name == "storage" && (dispatch.Arguments.Text( "action" ) == "status" || dispatch.Arguments.Text( "action" ) == "remote") ) audited = false;
 		if ( dispatch.Owner == SuperuserDispatcher.SuperuserOwner ) SuperuserCommands.NameTargets( state, dispatch );
 		var id = Guid.NewGuid().ToString();
 		if ( audited ) state.Journal.Begin( state.Audit( id, SuperuserAuditStage.Intent, actor, actorName, command.Name, arguments, dispatch.Targets, "", "" ) );
@@ -69,6 +71,7 @@ public static class SuperuserCommandRunner
 		if ( audited && result.Outcome == "success" )
 		{
 			state.AwaitSave( caller );
+			state.Storage.SaveSoon();
 			SuperuserStaffEcho.After( state, host, actor, actorName, command.Name );
 		}
 		return result;

@@ -15,6 +15,7 @@ public sealed class SuperuserBufferedStore : SuperuserStore
 	bool _removeImport;
 
 	public SuperuserStorageService Players { get; private set; }
+	public SuperuserDataStore Disk => _disk;
 	public SuperuserDailyLog Logs { get; private set; }
 
 	public SuperuserBufferedStore( SuperuserDataStore disk )

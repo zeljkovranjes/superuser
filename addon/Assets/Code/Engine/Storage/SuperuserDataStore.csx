@@ -7,6 +7,9 @@ public sealed class SuperuserDataStore : SuperuserStore
 	SuperuserRecordFile _records = new SuperuserRecordFile();
 	List<string> _retire = new List<string>();
 
+	/// <summary>The record table (superuser/store.db), for remote storage.</summary>
+	public SuperuserRecordFile Records => _records;
+
 	public override string Read( string path )
 	{
 		if ( IsRecord( path ) ) return _records.Get( path ) ?? ReadText( path );
