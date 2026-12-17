@@ -32,6 +32,8 @@ public sealed class SuperuserBroadcastsModule : SuperuserModule
 
 	public override void OnJoin( Connection player )
 	{
+		// Modules restarting hear every online player join again: the welcome is for a real join only
+		if ( Superuser.JoinRepeats() ) return;
 		var welcome = Superuser.SettingValue( "broadcasts.welcome" );
 		if ( string.IsNullOrWhiteSpace( welcome ) || player is null ) return;
 		Superuser.Notify( player, SuperuserBroadcastsText.Fill( welcome, player.DisplayName, SuperuserPlayerCommandsServer.MapTitle(), Networking.ServerName ) );

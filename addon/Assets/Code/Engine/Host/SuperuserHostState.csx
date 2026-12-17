@@ -375,11 +375,19 @@ public sealed class SuperuserHostState
 		Modules.Join( this, connection );
 	}
 
+	/// <summary>
+	/// True while the modules hear OnJoin again for players who are already online (<see cref="RejoinModules"/>): the
+	/// player didn't join just now, so a module's welcome or join announcement leaves it out.
+	/// </summary>
+	public bool Rejoining { get; private set; }
+
 	/// <summary>After the modules (re)started: the new instances hear OnJoin for every player already online.</summary>
 	public void RejoinModules()
 	{
+		Rejoining = true;
 		foreach ( var connection in Connection.All )
 			if ( _joined.Contains( connection.Id.ToString() ) ) Modules.Join( this, connection );
+		Rejoining = false;
 	}
 
 	/// <summary>

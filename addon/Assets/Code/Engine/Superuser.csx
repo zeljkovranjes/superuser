@@ -386,6 +386,13 @@ public static class Superuser
 		return state.ReadModuleData( parts[0], parts[1] );
 	}
 
+	/// <summary>
+	/// Whether the OnJoin a module is hearing repeats an earlier one: the modules restarted (one was turned on or off,
+	/// scripts were republished) and hear every player who is already online again. What a player should get once per
+	/// visit (a welcome, a join announcement) skips these.
+	/// </summary>
+	public static bool JoinRepeats() => State().Rejoining;
+
 	/// <summary>Saves a module file (journaled, A/B copies, read back). Null when saved, else why not in plain words.</summary>
 	public static string ModuleWrite( string name, string json )
 	{
