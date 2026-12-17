@@ -16,6 +16,9 @@ public sealed class CAnticheatTeleportCheck : CAnticheatMotionCheck
 	public override string Title() => "Teleport";
 	public override string Description() => "A player jumping across the map at once, faster than any movement or lag catch-up explains, with no seat, physgun, explosion, respawn or staff command moving them behind it.";
 	public override string Actions() => "log,kick,ban";
+	// Lag catch-ups, map teleporters and addons jump players too: a hint, scored once with fake lag and lag spikes
+	public override string Strength() => "hint";
+	public override string Family() => "lag";
 
 	public override void Define()
 	{

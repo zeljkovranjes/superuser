@@ -18,7 +18,27 @@ public static class SuperuserBanNotice
 		var how = (appeal ?? "").Trim();
 		var custom = (template ?? "").Trim();
 		if ( custom != "" && !byAddress )
-			return custom.Replace( "{reason}", ban.Reason ?? "" ).Replace( "{until}", until ).Replace( "{id}", ban.ShortId ?? "" ).Replace( "{appeal}", how );
+		{
+			// Expand the template only. Braces inside a supplied reason or appeal are literal text.
+			var message = new StringBuilder();
+			for ( var i = 0; i < custom.Length; i++ )
+			{
+				var end = custom[i] == '{' ? custom.IndexOf( '}', i + 1 ) : -1;
+				var token = end < 0 ? "" : custom.Substring( i, end - i + 1 );
+				if ( token == "{reason}" ) message.Append( ban.Reason );
+				else if ( token == "{until}" ) message.Append( until );
+				else if ( token == "{id}" ) message.Append( ban.ShortId );
+				else if ( token == "{appeal}" ) message.Append( how );
+				else
+				{
+					message.Append( custom[i] );
+					continue;
+				}
+				i = end;
+			}
+			var expanded = message.ToString().Trim();
+			if ( expanded != "" ) return expanded;
+		}
 		var head = byAddress ? $"Your network address is banned {until}." : $"You are banned {until}: {ban.Reason}";
 		var tail = how == "" ? "Quote it if you contact staff." : $"Appeal: {how} (quote the ID).";
 		return $"{head}\nPunishment ID: {ban.ShortId}\n{tail}";

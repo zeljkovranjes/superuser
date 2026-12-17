@@ -9,11 +9,13 @@ public sealed class SuperuserPropProtectionNet : Component, Global.ISpawnEvents,
 	public const int GuardToolgun = 2;
 	public const int GuardCarry = 4;
 
-	/// <summary>"actor&gt;owner" Steam ID pairs: online players who may touch another online player's props.</summary>
+	/// <summary>"actor&gt;owner" pairs who may bypass protection independently of buddy access.</summary>
 	[Sync( SyncFlags.FromHost )] public string Allowed { get; set; } = "";
 
 	/// <summary>"owner&gt;buddy" Steam ID pairs of online players.</summary>
 	[Sync( SyncFlags.FromHost )] public string Buddies { get; set; } = "";
+
+	[Sync( SyncFlags.FromHost )] public string BuddyShare { get; set; } = "";
 
 	/// <summary>Which grabs every machine refuses itself (<see cref="GuardPhysgun"/>, …); 0 while the module is off.</summary>
 	[Sync( SyncFlags.FromHost )] public int Guards { get; set; }
@@ -56,6 +58,8 @@ public sealed class SuperuserPropProtectionNet : Component, Global.ISpawnEvents,
 		if ( Allowed != allowed ) Allowed = allowed;
 		if ( Buddies != buddies ) Buddies = buddies;
 		if ( Guards != guards ) Guards = guards;
+		var share = IsRunning && _state.Settings.BuddiesOn ? _state.Settings.BuddyShare : "";
+		if ( BuddyShare != share ) BuddyShare = share;
 	}
 
 	protected override void OnUpdate()
@@ -74,11 +78,11 @@ public sealed class SuperuserPropProtectionNet : Component, Global.ISpawnEvents,
 	{
 		if ( target is null ) return true;
 		var root = target.Root;
+		var part = guard == GuardPhysgun ? "physgun" : guard == GuardToolgun ? "tool" : "use";
 		if ( IsRunning )
 		{
 			var settings = _state.Settings;
 			var on = guard == GuardPhysgun ? settings.GuardPhysgun : guard == GuardToolgun ? settings.GuardToolgun : settings.GuardCarry;
-			var part = guard == GuardPhysgun ? "physgun" : guard == GuardToolgun ? "tool" : "use";
 			return !on || _state.MayTouch( actor, _state.Props.Get( root ), part );
 		}
 
@@ -86,7 +90,8 @@ public sealed class SuperuserPropProtectionNet : Component, Global.ISpawnEvents,
 		var ownerId = string.IsNullOrEmpty( owner ) ? OwnableOwner( root ) : owner;
 		if ( ownerId is null ) return true;
 		var actorId = actor.SteamId.ToString();
-		return actorId == ownerId || SuperuserPropProtectionRules.Holds( Allowed, actorId, ownerId );
+		return actorId == ownerId || SuperuserPropProtectionRules.Holds( Allowed, actorId, ownerId )
+			|| (SuperuserPropProtectionBuddies.Shares( BuddyShare, part ) && SuperuserPropProtectionRules.Holds( Buddies, ownerId, actorId ));
 	}
 
 	static string OwnableOwner( GameObject root )

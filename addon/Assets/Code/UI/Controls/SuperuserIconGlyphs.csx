@@ -64,6 +64,7 @@ public static class SuperuserIconGlyphs
 			case "window-minimize": return "\uE033";
 			case "window-pin": return "\uE034";
 			case "window-restore": return "\uE035";
+			case "wireless": return "\uE036";
 			default: return "";
 		}
 	}

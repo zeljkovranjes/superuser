@@ -3,11 +3,11 @@
 /// their body back (movement is simulated there). Only the host may send; the player it is sent to moves their own
 /// body, nobody else's. A cheat can ignore it, but then the movement checks see the player stay where they were.
 /// </summary>
-public sealed class CAnticheatNet : Component
+public sealed class SuperuserBodySync : Component
 {
 	/// <summary>Puts this machine's own player at <paramref name="position"/> and stops them (only the player it is sent to receives it).</summary>
 	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
-	public void PutBack( Vector3 position )
+	public void Place( Vector3 position )
 	{
 		if ( Rpc.Caller is not null && !Rpc.Caller.IsHost ) return;
 		if ( float.IsNaN( position.x ) || float.IsNaN( position.y ) || float.IsNaN( position.z ) ) return;
@@ -27,29 +27,29 @@ public sealed class CAnticheatNet : Component
 		if ( player is null ) return;
 		using ( Rpc.FilterInclude( player ) )
 		{
-			PutBack( position );
+			Place( position );
 		}
 	}
 
 	/// <summary>The object in the scene (not one being destroyed), or null.</summary>
-	public static CAnticheatNet Find( Scene scene )
+	public static SuperuserBodySync Find( Scene scene )
 	{
 		if ( scene is null ) return null;
-		foreach ( var net in scene.GetAllComponents<CAnticheatNet>() )
+		foreach ( var net in scene.GetAllComponents<SuperuserBodySync>() )
 			if ( !net.GameObject.IsDestroyed ) return net;
 		return null;
 	}
 
 	/// <summary>The host: the object, made and networked when it isn't there yet.</summary>
-	public static CAnticheatNet Ensure( Scene scene )
+	public static SuperuserBodySync Ensure( Scene scene )
 	{
 		var existing = Find( scene );
 		if ( existing is not null || scene is null ) return existing;
 		var holder = scene.CreateObject( true );
-		holder.Name = "CAnticheat net";
+		holder.Name = "Body Sync";
 		holder.Flags = holder.Flags | GameObjectFlags.NotSaved;
 		Superuser.Own( holder );
-		var net = holder.Components.Create<CAnticheatNet>();
+		var net = holder.Components.Create<SuperuserBodySync>();
 		if ( Networking.IsActive ) holder.NetworkSpawn();
 		return net;
 	}

@@ -9,8 +9,11 @@ public sealed class SuperuserDataStore : SuperuserStore
 
 	public override string Read( string path )
 	{
-		if ( IsRecord( path ) && _records.Contains( path ) ) return _records.Get( path );
-		return ReadText( path );
+		if ( IsRecord( path ) ) return _records.Get( path ) ?? ReadText( path );
+		// Early store.db versions moved daily backups into the table. Prefer the independent file.
+		var text = ReadText( path );
+		if ( text is null && path.StartsWith( "superuser/backups/" ) ) return _records.Get( path );
+		return text;
 	}
 
 	public override string Write( string path, string text )
@@ -24,69 +27,22 @@ public sealed class SuperuserDataStore : SuperuserStore
 	}
 
 	/// <summary>
-	/// Copies the previous table, leftover JSON documents, sidecars, and backup JSON into the row table,
-	/// writes that table and its backup in the new format, then deletes the old files. A record already in the
-	/// table is kept. The storage marker, menu layout, and append-only logs stay files.
+	/// Import loose documents and sidecars once. Daily backups remain independent files.
+	/// A valid primary table is authoritative: merging its previous snapshot would revive deleted rows.
 	/// </summary>
 	public string MigrateRecords()
 	{
 		_records.Open();
-		var imported = ImportFile( SuperuserRecordFile.Backup );
 		Absorb( "superuser" );
-		imported += AbsorbBackups( "superuser/backups" );
 		var problem = _records.Save();
 		if ( problem is not null ) return problem;
-		if ( _records.Legacy || imported > 0 || _retire.Count > 0 )
-		{
-			problem = _records.WriteSnapshot();
-			if ( problem is not null ) return problem;
-		}
+		if ( !_records.Legacy && _retire.Count == 0 ) return null;
+		problem = _records.WriteSnapshot();
+		if ( problem is not null ) return problem;
 		for ( var i = 0; i < _retire.Count; i++ ) DeleteFile( _retire[i] );
-		if ( imported > 0 || _retire.Count > 0 || _records.Legacy )
-			Log.Info( "Superuser: " + _records.Count + " records in superuser/store.db. Upgraded " + imported + " old records and retired " + _retire.Count + " JSON files." );
+		Log.Info( "Superuser: migration complete. " + _records.Count + " records in superuser/store.db." );
 		_retire.Clear();
 		return null;
-	}
-
-	int ImportFile( string path )
-	{
-		var text = ReadText( path );
-		if ( string.IsNullOrEmpty( text ) ) return 0;
-		try
-		{
-			return _records.ImportMissing( text );
-		}
-		catch ( Exception e )
-		{
-			Log.Warning( "Superuser: " + path + " was not a record table (" + e.Message + ")." );
-			return 0;
-		}
-	}
-
-	int AbsorbBackups( string folder )
-	{
-		if ( !FileSystem.Data.DirectoryExists( folder ) ) return 0;
-		var added = 0;
-		var files = DiskList( folder, false );
-		for ( var i = 0; i < files.Count; i++ )
-		{
-			var name = files[i];
-			if ( !name.EndsWith( ".json" ) && !name.EndsWith( ".json.bak" ) ) continue;
-			var path = folder + "/" + name;
-			if ( _records.Contains( path ) ) 
-			{
-				Remember( path );
-				continue;
-			}
-			var text = ReadText( path );
-			if ( text is null ) continue;
-			_records.Put( path, text );
-			Remember( path );
-			added++;
-		}
-		var folders = DiskList( folder, true );
-		for ( var i = 0; i < folders.Count; i++ ) added += AbsorbBackups( folder + "/" + folders[i] );
-		return added;
 	}
 
 	string ReadText( string path )
@@ -145,10 +101,10 @@ public sealed class SuperuserDataStore : SuperuserStore
 
 	public override long Size( string path )
 	{
-		if ( IsRecord( path ) && _records.Contains( path ) )
+		if ( IsRecord( path ) || (path.StartsWith( "superuser/backups/" ) && !FileSystem.Data.FileExists( path )) )
 		{
 			var text = _records.Get( path );
-			return text is null ? 0 : text.Length;
+			if ( text is not null ) return Encoding.UTF8.GetByteCount( text );
 		}
 		try
 		{
@@ -162,7 +118,7 @@ public sealed class SuperuserDataStore : SuperuserStore
 
 	public override bool Delete( string path )
 	{
-		if ( IsRecord( path ) && _records.Contains( path ) )
+		if ( IsRecord( path ) || path.StartsWith( "superuser/backups/" ) )
 		{
 			_records.Remove( path );
 			if ( _records.Save() is not null ) return false;

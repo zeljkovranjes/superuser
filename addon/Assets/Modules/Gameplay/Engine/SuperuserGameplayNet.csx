@@ -25,7 +25,6 @@ public sealed class SuperuserGameplayNet : Component, IToolActionEvents
 
 	SuperuserGameplayRanks _ranks = new SuperuserGameplayRanks();
 	SuperuserGameplayMover _mover = new SuperuserGameplayMover();
-	public SuperuserGameplayZoneEditor ZoneEditor { get; private set; } = new SuperuserGameplayZoneEditor();
 	float _publishedAt = -100f;
 	float _hookedAt = -100f;
 	bool _speedApplied;
@@ -124,29 +123,8 @@ public sealed class SuperuserGameplayNet : Component, IToolActionEvents
 		ApplySpeed();
 	}
 
-	protected override void OnPreRender()
-	{
-		ZoneEditor.Draw( Scene );
-	}
-
-	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
-	public void ZoneView( string json )
-	{
-		if ( Rpc.Caller is not null && !Rpc.Caller.IsHost ) return;
-		ZoneEditor.Show( json );
-	}
-
-	[Rpc.Host]
-	public void ZoneAction( string action, Vector3 point )
-	{
-		if ( !SuperuserHost.IsHostMachine() || !Superuser.IsReady() ) return;
-		var hooks = Components.Get<SuperuserGameplayHooks>();
-		if ( hooks is not null ) hooks.Limits.Zones.InputAction( Rpc.Caller ?? Connection.Local, action, point );
-	}
-
 	protected override void OnDestroy()
 	{
-		ZoneEditor.Show( "" );
 		_mover.Restore();
 		if ( _speedApplied && Scene is not null ) Scene.TimeScale = 1f;
 	}

@@ -1,39 +1,55 @@
-/// <summary>Named volumes with a short rule note. Shapes are boxes or polygons stored as JSON.</summary>
+/// <summary>
+/// The Area Manager: named areas drawn in game (/area edit, saved per map) or typed (/area add, saved for every map),
+/// each with its own rules for whom they apply to: entry, safe zone, damage over time, props, tools, the physgun,
+/// weapons, noclip, vehicles, and welcome titles and messages. It replaces prop-free zones: they are brought in as
+/// areas, and /propzone keeps working while the Gameplay module runs (also with the Area Manager off).
+/// </summary>
 public sealed class SuperuserAreasModule : SuperuserModule
 {
 	public const string Manage = "areas.manage";
-	public const string File = "areas.volumes";
 
 	public override string Id() => "areas";
-	public override string Title() => "Areas";
-	public override string Description() => "Box and polygon volumes with enter messages.";
+	public override string Title() => "Area Manager";
+	public override string Description() => "Areas with their own rules: entry, safe zones, building, tools, weapons, noclip, vehicles, damage and welcome titles.";
 	public override string Author() => "chomnr";
-	public override string Version() => "1.0";
-	public override bool EnabledByDefault() => false;
+	public override string Version() => "2.0";
 
 	public override void Start()
 	{
 		Superuser.Permission( Manage, "Manage areas", "Create and remove volumes.", "admin" );
-		Superuser.Command( new SuperuserCommandDescriptor( "area", Manage, "Add or remove a volume.", SuperuserExecutionPolicy.ChangesState )
-			.Argument( SuperuserArgumentDescriptor.Choice( "action", "add or remove.", new List<string> { "add", "remove" } ) )
-			.Argument( SuperuserArgumentDescriptor.Text( "name", "The volume's name." ) )
-			.Argument( SuperuserArgumentDescriptor.Remainder( "detail", "add: box minx miny minz maxx maxy maxz message" ).Optional() ) );
-		SuperuserAreasNet.Ensure( Game.ActiveScene );
+		SuperuserAreasCommands.Register();
+		Superuser.MenuList( SuperuserAreas.ListName, Manage );
+		Superuser.MenuList( SuperuserAreas.AreaList, Manage );
+		Superuser.MenuList( SuperuserAreasPages.ChoiceList, Manage );
+		SuperuserAreasNet.Ensure( Game.ActiveScene, true );
 	}
 
 	public override void Stop()
 	{
+		SuperuserAreasNet.Release( Game.ActiveScene, true );
+	}
+
+	public override void OnLeave( Connection player )
+	{
 		var net = SuperuserAreasNet.Find( Game.ActiveScene );
-		if ( net is null ) return;
-		net.Halt();
-		net.GameObject.Destroy();
+		if ( net is not null && player is not null ) net.Leave( player );
 	}
 
 	public override void OnCommand( string command, Connection caller )
 	{
-		var net = SuperuserAreasNet.Find( Game.ActiveScene );
-		if ( net is null ) return;
-		if ( Superuser.ArgText( "action" ) == "remove" ) net.Remove( Superuser.ArgText( "name" ) );
-		else net.Add( Superuser.ArgText( "name" ), Superuser.HasArg( "detail" ) ? Superuser.ArgText( "detail" ) : "" );
+		SuperuserAreasCommands.Run( caller );
 	}
+
+	public override void OnDamage( GameObject victim, GameObject attacker )
+	{
+		if ( SuperuserAreasEvents.Refuses( victim, attacker ) ) Superuser.Cancel();
+	}
+
+	public override void OnPhysgunGrab( Connection grabber, GameObject target )
+	{
+		if ( SuperuserAreasEvents.RefusesGrab( grabber, target ) ) Superuser.Cancel();
+	}
+
+	public override string MenuPage( Connection caller, string list, string key, string search, int page )
+		=> SuperuserAreasPages.Page( caller, list, key, search, page );
 }

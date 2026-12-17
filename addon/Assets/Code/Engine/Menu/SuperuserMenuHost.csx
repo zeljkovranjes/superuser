@@ -23,7 +23,7 @@ public sealed class SuperuserMenuHost
 	const int KeptModuleProblems = 16;
 
 	Dictionary<string, SuperuserMenuSubscriber> _subscribers = new Dictionary<string, SuperuserMenuSubscriber>();
-	Dictionary<string, int> _versions = new Dictionary<string, int>();
+	Dictionary<string, int> _versions = new Dictionary<string, int> { { "audit", 0 } };
 	Dictionary<string, long> _joined = new Dictionary<string, long>();
 	Dictionary<string, int> _pings = new Dictionary<string, int>();
 	List<SuperuserMenuDeparted> _departed = new List<SuperuserMenuDeparted>();
@@ -87,6 +87,7 @@ public sealed class SuperuserMenuHost
 		Bump( "profile" );
 		Bump( "history" );
 		Bump( "notes" );
+		Bump( "audit" );
 		Bump( "ranks" );
 		Bump( "rank" );
 		Bump( "members" );

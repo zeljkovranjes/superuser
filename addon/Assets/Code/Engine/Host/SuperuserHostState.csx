@@ -164,6 +164,8 @@ public sealed class SuperuserHostState
 	public SuperuserJoinWatch JoinWatch => _joinWatch ??= new SuperuserJoinWatch();
 
 	public SuperuserMenuHost Menu { get; private set; } = new SuperuserMenuHost();
+	SuperuserActivityLog _activity;
+	public SuperuserActivityLog Activity => _activity ??= new SuperuserActivityLog();
 
 	/// <summary>Ranks deleted since the host started, each as the edits that make it again (definition, then limits): /group restore.</summary>
 	public Dictionary<string, List<SuperuserRankEdit>> DeletedRanks { get; private set; } = new Dictionary<string, List<SuperuserRankEdit>>();
@@ -348,7 +350,6 @@ public sealed class SuperuserHostState
 		_catalogsDirty = true;
 		var id = PlayerId( connection );
 		if ( id is null ) return;
-		SuperuserActivityLog.Write( "connections", (connection.DisplayName ?? id) + " joined" );
 		Settings.Joined( connection, id );
 		var ban = BanFor( host.Adapter, connection, id );
 		if ( ban is not null && !connection.IsHost )
@@ -361,6 +362,7 @@ public sealed class SuperuserHostState
 		}
 
 		Evasion.Joined( this, connection, id );
+		Activity.ConnectionChanged( this, id, connection.DisplayName, "joined" );
 		Departures.Arrived( connection.Id.ToString(), id, connection.DisplayName );
 		JoinWatch.Joined( this, connection, id );
 		var gag = _data.Ledger.Active( id, SuperuserModerationKind.VoiceGag, Now() );
@@ -373,11 +375,19 @@ public sealed class SuperuserHostState
 		Modules.Join( this, connection );
 	}
 
+	/// <summary>
+	/// True while the modules hear OnJoin again for players who are already online (<see cref="RejoinModules"/>): the
+	/// player didn't join just now, so a module's welcome or join announcement leaves it out.
+	/// </summary>
+	public bool Rejoining { get; private set; }
+
 	/// <summary>After the modules (re)started: the new instances hear OnJoin for every player already online.</summary>
 	public void RejoinModules()
 	{
+		Rejoining = true;
 		foreach ( var connection in Connection.All )
 			if ( _joined.Contains( connection.Id.ToString() ) ) Modules.Join( this, connection );
+		Rejoining = false;
 	}
 
 	/// <summary>
@@ -402,7 +412,7 @@ public sealed class SuperuserHostState
 		Screenshots.Left( this, host, connection );
 		// Whether they leave vanished: then the recent list shows them only to those who may find vanished players
 		var steamId = Departures.Connected( key ) ?? PlayerId( connection );
-		SuperuserActivityLog.Write( "connections", (connection.DisplayName ?? steamId ?? "player") + " left" );
+		if ( _joined.Contains( key ) ) Activity.ConnectionChanged( this, steamId, connection.DisplayName, "left" );
 		var leftVanished = Vanish.IsVanished( steamId );
 		Vanish.Left( this, host, connection );
 		_catalogsDirty = true;
@@ -659,7 +669,6 @@ public sealed class SuperuserHostState
 
 		_permissionTitles[key] = label;
 		_permissionDescriptions[key] = help;
-		if ( !_permissionCategories.ContainsKey( key ) ) _permissionCategories[key] = SuperuserPermissionCategories.Of( key );
 		if ( !_data.Ranks.IsDefaulted( key ) ) GrantDefault( owner, key, rank );
 		return null;
 	}
@@ -673,8 +682,6 @@ public sealed class SuperuserHostState
 		if ( !_data.Ranks.IsDefaulted( SuperuserPermissions.Unwarn ) ) GrantDefault( "superuser", SuperuserPermissions.Unwarn, "moderator" );
 		if ( !_data.Ranks.IsDefaulted( SuperuserPermissions.PlayersView ) ) GrantDefault( "superuser", SuperuserPermissions.PlayersView, "moderator" );
 		if ( !_data.Ranks.IsDefaulted( SuperuserPermissions.ModulesView ) ) GrantDefault( "superuser", SuperuserPermissions.ModulesView, "admin" );
-		if ( !_data.Ranks.IsDefaulted( SuperuserPermissions.AuditRead ) ) GrantDefault( "superuser", SuperuserPermissions.AuditRead, "admin" );
-		if ( !_data.Ranks.IsDefaulted( SuperuserPermissions.Ip ) ) GrantDefault( "superuser", SuperuserPermissions.Ip, "admin" );
 	}
 
 	// Journaled and audited as the module's default grant; a failure is retried at the module's next start
@@ -704,7 +711,8 @@ public sealed class SuperuserHostState
 	public void SetPermissionCategory( string key, string category )
 	{
 		if ( string.IsNullOrEmpty( key ) ) return;
-		_permissionCategories[key] = string.IsNullOrWhiteSpace( category ) ? SuperuserPermissionCategories.Of( key ) : category.Trim();
+		_permissionCategories[key] = string.IsNullOrWhiteSpace( category ) ? SuperuserPermissionCategories.Of( key )
+			: SuperuserAuditEntry.Brief( category.Trim(), MaximumPermissionTitle );
 	}
 
 	/// <summary>A module permission's description, or "".</summary>
@@ -718,6 +726,7 @@ public sealed class SuperuserHostState
 		{
 			if ( _modulePermissionOwners[i] != owner ) continue;
 			_permissionTitles.Remove( _modulePermissions[i] );
+			_permissionCategories.Remove( _modulePermissions[i] );
 			_permissionDescriptions.Remove( _modulePermissions[i] );
 			_modulePermissions.RemoveAt( i );
 			_modulePermissionOwners.RemoveAt( i );

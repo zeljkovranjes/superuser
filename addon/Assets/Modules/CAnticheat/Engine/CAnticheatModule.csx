@@ -20,6 +20,7 @@ public sealed class CAnticheatModule : SuperuserModule
 	CAnticheatEvidence _evidence = new CAnticheatEvidence();
 	CAnticheatPlayers _players = new CAnticheatPlayers();
 	CAnticheatEnforcer _enforcer = new CAnticheatEnforcer();
+	CAnticheatJudge _judge = new CAnticheatJudge();
 	Dictionary<string, double> _flaggedAt = new Dictionary<string, double>();
 	Dictionary<string, bool> _enforced = new Dictionary<string, bool>();
 	CAnticheatScreenshotLimiter _screenshots = new CAnticheatScreenshotLimiter();
@@ -46,6 +47,11 @@ public sealed class CAnticheatModule : SuperuserModule
 	public CAnticheatSettings Config => _settings;
 	public CAnticheatAimHealth AimHealth { get; private set; } = new CAnticheatAimHealth();
 	public bool AimReady => _running && _settings.On && AimHealth.Ready( RealTime.NowDouble );
+	/// <summary>Whether the host itself hitched lately (every player's movement froze with it).</summary>
+	public CAnticheatHostHealth Host { get; private set; } = new CAnticheatHostHealth();
+	/// <summary>The suspicion score's own check (its switch, action and thresholds), or null when it isn't loaded.</summary>
+	public CAnticheatScoreCheck ScoreCheck { get; private set; }
+	public CAnticheatJudge Judge => _judge;
 	public CAnticheatFlagLog Flags => _log;
 	public CAnticheatFlagStore Store => _store;
 	public List<CAnticheatCheck> Checks => _checks;
@@ -59,7 +65,8 @@ public sealed class CAnticheatModule : SuperuserModule
 		Superuser.Command( new SuperuserCommandDescriptor( "ac", "canticheat.view", "CAnticheat's state and the last day's flags.", SuperuserExecutionPolicy.ReadOnly ) );
 		Superuser.Command( new SuperuserCommandDescriptor( "acforgive", "canticheat.manage", "Clear a player's CAnticheat strikes.", SuperuserExecutionPolicy.ChangesState )
 			.Argument( SuperuserArgumentDescriptor.Player( "target", "The player: their exact name, or a Steam ID.", SuperuserTargetPolicy.AnyPlayer ) ) );
-		foreach ( var list in new List<string> { "summary", "checks", "flags", "evidence" } ) Superuser.MenuList( "canticheat." + list, "canticheat.view" );
+		Superuser.Command( CAnticheatWeaponBook.Descriptor() );
+		foreach ( var list in new List<string> { "summary", "checks", "flags", "evidence", "weapons" } ) Superuser.MenuList( "canticheat." + list, "canticheat.view" );
 		_settings.DeclareOverall();
 		Find();
 		foreach ( var check in _checks )
@@ -72,6 +79,11 @@ public sealed class CAnticheatModule : SuperuserModule
 		_settingsDirty = false;
 		_log = _store.Load();
 		_strikes = _store.LoadStrikes();
+		_settings.Weapons.Load();
+		foreach ( var check in _checks )
+			if ( check.Id() == CAnticheatScoreCheck.Key ) ScoreCheck = check as CAnticheatScoreCheck;
+		_judge.Load();
+		Host.Reset();
 		_running = true;
 		EnsureTicker();
 		Log.Info( $"CAnticheat: {_checks.Count} checks, {_log.Count} flags kept, {_strikes.Count} players with strikes." );
@@ -83,6 +95,7 @@ public sealed class CAnticheatModule : SuperuserModule
 		_waitingShots.Clear();
 		_store.Save( _log, true );
 		_store.SaveStrikes( _strikes, UnixSeconds(), _settings.Decay, true );
+		_settings.Weapons.Save( RealTime.NowDouble, true );
 		for ( int i = 0; i < _checks.Count; i++ )
 		{
 			try
@@ -167,14 +180,17 @@ public sealed class CAnticheatModule : SuperuserModule
 		{
 			EnsureSettings();
 			var scene = Game.ActiveScene;
-			if ( _settings.On ) _players.Sample( scene, _evidence, this, _settings.HeldFloor );
 			var now = RealTime.Now;
+			Host.Frame( now );
+			_settings.Weapons.Tick( scene, _settings, now );
+			if ( _settings.On ) _players.Sample( scene, _evidence, this, _settings.HeldFloor );
 			if ( _settings.On && now - _tickedAt >= TickSeconds )
 			{
 				_tickedAt = now;
 				Each( Ticking, null, null, null );
 			}
 
+			if ( _settings.On ) _judge.Tick( this, now );
 			if ( _enforcer.Run( _settings, _log ) ) _changed = true;
 			if ( _problemAt >= 0 && now - _problemAt > ProblemSeconds )
 			{
@@ -330,6 +346,7 @@ public sealed class CAnticheatModule : SuperuserModule
 		var owner = OwnerOf( player );
 		if ( owner is null || weapon.Network.Owner != owner ) return;
 		_players.Attack( _evidence, owner, weapon.GameObject.Name, weapon.AimRay );
+		_settings.Weapons.Fired( weapon.GameObject );
 		for ( int i = 0; i < _checks.Count; i++ )
 		{
 			if ( !_settings.CheckOn( _checks[i].Id() ) ) continue;
@@ -384,6 +401,7 @@ public sealed class CAnticheatModule : SuperuserModule
 	public override void OnLeave( Connection player )
 	{
 		_evidence.Forget( player.Id );
+		_judge.Left( player );
 		var id = player.SteamId.ToString();
 		for ( int i = 0; i < _checks.Count; i++ )
 		{
@@ -421,13 +439,38 @@ public sealed class CAnticheatModule : SuperuserModule
 	/// </summary>
 	public bool Raise( CAnticheatCheck check, Connection player, string reason, string facts, bool logOnly )
 	{
+		return RaiseAs( check, player, reason, facts, logOnly, check.Strength() );
+	}
+
+	/// <summary>
+	/// <see cref="Raise"/> for one flag whose strength isn't its check's (<see cref="CAnticheatCheck.FlagAs"/>):
+	/// "rule", "proof" or "hint".
+	/// </summary>
+	public bool RaiseAs( CAnticheatCheck check, Connection player, string reason, string facts, bool logOnly, string strength )
+	{
 		if ( !Watching( check, player ) ) return false;
 		var steamId = player.SteamId.ToString();
-		var key = steamId + "|" + check.Id() + (logOnly ? "|note" : "");
+		// A note, and a flag of another strength than the check's, have their own cooldown: neither holds back a real flag
+		var key = steamId + "|" + check.Id() + (logOnly ? "|note" : "") + (strength == check.Strength() ? "" : "|" + strength);
 		var now = RealTime.Now;
 		if ( _flaggedAt.ContainsKey( key ) && now - _flaggedAt[key] < _settings.Cooldown ) return _enforced.ContainsKey( key ) && _enforced[key];
-		// Strikes come only from flags that act (block or stronger), never from notes, log-only checks or a dry run
 		var own = _settings.CheckAction( check.Id() );
+		// A hint is held, then recorded quietly and scored (or dropped when the server caused it). A hint check whose
+		// owner chose an action that acts keeps acting as before; a single hint of a stronger check (a few shots over
+		// the rounds, a shot a little off) never acts, whatever the check's action
+		if ( strength == "hint" && (check.Strength() != "hint" || !CAnticheatActions.Counts( own, _settings.Action, check.Actions(), false )) )
+		{
+			_flaggedAt[key] = now;
+			_enforced[key] = false;
+			var at = UnixNow();
+			var who = Cut( player.DisplayName ?? "", CAnticheatFlag.MostName );
+			var what = Cut( reason ?? "", CAnticheatFlag.MostReason );
+			var held = _evidence.Bundle( player.Id, now, at, check.Id(), $"{who}: {what}. A hint: it only adds to the suspicion score.", facts, "" );
+			_judge.Hold( check, player, what, held, now, at );
+			return false;
+		}
+
+		// Strikes come only from flags that act (block or stronger), never from notes, log-only checks or a dry run
 		var counts = !logOnly && CAnticheatActions.Counts( own, _settings.Action, check.Actions(), _settings.DryRun );
 		var strikes = counts ? _strikes.Add( steamId, _settings.CheckStrikes( check.Id() ), UnixSeconds(), _settings.Decay ) : _strikes.Current( steamId, UnixSeconds(), _settings.Decay );
 		var decision = logOnly
@@ -437,7 +480,79 @@ public sealed class CAnticheatModule : SuperuserModule
 		_flaggedAt[key] = now;
 		_enforced[key] = decision.Enforced;
 		Act( check, player, flag, decision );
+		if ( !logOnly ) _judge.Count( this, check, strength, player, now );
 		return decision.Enforced;
+	}
+
+	/// <summary>The action a check's flags start from: its own, else CAnticheat's default.</summary>
+	public string ActionOf( CAnticheatCheck check )
+	{
+		var own = _settings.CheckAction( check.Id() );
+		return CAnticheatActions.IsValid( own ) ? own : _settings.Action;
+	}
+
+	/// <summary>A check's title by its id (the id itself for one that isn't loaded).</summary>
+	public string TitleOf( string id )
+	{
+		foreach ( var check in _checks )
+			if ( check.Id() == id ) return check.Title();
+		return id;
+	}
+
+	/// <summary>What a score family is called in a reason: its check's title, or the family's own word ("lag", "aim").</summary>
+	public string FamilyName( string family )
+	{
+		var dot = (family ?? "").IndexOf( '.' );
+		var id = dot < 0 ? (family ?? "") : family.Substring( 0, dot );
+		if ( id == "lag" ) return "lag and teleports";
+		if ( id == "airborne" ) return "air jumps and flying";
+		if ( id == "aim" ) return "aim";
+		if ( id == "silent" ) return "silent aim";
+		return TitleOf( id ).ToLowerInvariant();
+	}
+
+	/// <summary>
+	/// Records a hint without telling anyone (<see cref="CAnticheatJudge"/>): a flag that only logs, with the evidence
+	/// taken when the check noticed it. No alert, no screenshot, no strike: it counts towards the suspicion score.
+	/// </summary>
+	public void Quiet( CAnticheatCheck check, Connection player, string reason, string bundle, long at )
+	{
+		var flag = new CAnticheatFlag();
+		flag.Id = "f" + Guid.NewGuid().ToString().Replace( "-", "" ).Substring( 0, 15 );
+		flag.Check = check.Id();
+		flag.SteamId = player.SteamId.ToString();
+		flag.Name = Cut( player.DisplayName ?? "", CAnticheatFlag.MostName );
+		flag.At = at;
+		flag.Reason = reason;
+		flag.Strikes = _strikes.Current( flag.SteamId, UnixSeconds(), _settings.Decay );
+		flag.Action = CAnticheatActions.Log;
+		flag.DryRun = _settings.DryRun;
+		flag.HasEvidence = bundle is not null && _store.WriteEvidence( flag.Id, bundle );
+		_store.DeleteEvidence( _log.Add( flag ) );
+		_changed = true;
+	}
+
+	/// <summary>
+	/// The suspicion score reached a stage (<see cref="CAnticheatJudge.Assess"/>): the score check's flag, told to
+	/// staff with a screenshot, and the kick or ban when <paramref name="action"/> is one (after the cheat delay).
+	/// </summary>
+	public void Staged( CAnticheatCheck check, Connection player, string action, string reason, string facts )
+	{
+		var steamId = player.SteamId.ToString();
+		var strikes = _strikes.Current( steamId, UnixSeconds(), _settings.Decay );
+		var why = action == CAnticheatActions.Log ? "the score reached the watch stage" : $"the score reached the {action} stage";
+		var decision = new CAnticheatDecision( action, why, _settings.DryRun );
+		var flag = Record( check, player, reason, facts, strikes, decision, false );
+		Act( check, player, flag, decision );
+	}
+
+	// When a kick or ban may run: cheat checks (proofs and the score) wait a random part of the delay; rules act at once
+	double Due( CAnticheatCheck check )
+	{
+		var now = RealTime.Now;
+		var cheat = check.Strength() == "proof" || check.Id() == CAnticheatScoreCheck.Key;
+		if ( !cheat || _settings.Delay <= 0 ) return now;
+		return now + _settings.Delay * (double)Game.Random.Float( 0.34f, 1f );
 	}
 
 	CAnticheatFlag Record( CAnticheatCheck check, Connection player, string reason, string facts, double strikes, CAnticheatDecision decision, bool logOnly )
@@ -479,6 +594,8 @@ public sealed class CAnticheatModule : SuperuserModule
 			return "";
 		}
 
+		// Refused because a routine screenshot of them is on its way: that one is kept as this flag's
+		if ( string.IsNullOrEmpty( id ) ) id = _judge.Adopt( steamId );
 		if ( string.IsNullOrEmpty( id ) || !SuperuserScreenshotRecord.IsId( id ) ) return "";
 		_screenshots.Record( steamId, now, _settings.ScreenshotSeconds );
 		if ( _waitingShots.Count < MostWaitingShots ) _waitingShots.Add( id );
@@ -499,7 +616,7 @@ public sealed class CAnticheatModule : SuperuserModule
 		if ( decision.Action == CAnticheatActions.Block ) _enforcer.Tell( _settings, player, $"CAnticheat stopped that: {flag.Reason}." );
 		else
 		{
-			var refused = _enforcer.Queue( flag.SteamId, decision.Action, $"CAnticheat ({check.Title()}): {flag.Reason}", flag.Id );
+			var refused = _enforcer.Queue( flag.SteamId, decision.Action, $"CAnticheat ({check.Title()}): {flag.Reason}", flag.Id, Due( check ) );
 			if ( refused is not null ) _enforcer.Failed( _settings, _log, flag.Id, flag.SteamId, decision.Action, refused );
 		}
 	}
@@ -507,17 +624,26 @@ public sealed class CAnticheatModule : SuperuserModule
 	public override void OnCommand( string command, Connection caller )
 	{
 		EnsureSettings();
+		if ( command == CAnticheatWeaponBook.CommandName )
+		{
+			_settings.Weapons.Run( _settings );
+			return;
+		}
+
 		if ( command == "acforgive" )
 		{
 			var target = Superuser.ArgPlayer( "target" );
-			if ( _strikes.Current( target, UnixSeconds(), _settings.Decay ) <= 0 )
+			var scored = _judge.Score.Value( target, RealTime.Now, 7200 ) > 0;
+			var waiting = _enforcer.Cancel( target );
+			if ( _strikes.Current( target, UnixSeconds(), _settings.Decay ) <= 0 && !scored && !waiting )
 			{
-				Superuser.Refuse( "nochange", "They have no CAnticheat strikes." );
+				Superuser.Refuse( "nochange", "They have no CAnticheat strikes or suspicion score." );
 				return;
 			}
 
 			_strikes.Forgive( target );
-			Superuser.Reply( "Their CAnticheat strikes are cleared." );
+			_judge.Forgive( target );
+			Superuser.Reply( waiting ? "Their CAnticheat strikes and score are cleared, and the kick or ban that was waiting is cancelled." : "Their CAnticheat strikes and score are cleared." );
 			return;
 		}
 
@@ -528,6 +654,7 @@ public sealed class CAnticheatModule : SuperuserModule
 	public override string MenuPage( Connection caller, string list, string key, string search, int page )
 	{
 		EnsureSettings();
+		if ( list == CAnticheatWeaponBook.ListName ) return _settings.Weapons.Page( _settings, key, search, page );
 		return CAnticheatPages.Page( this, caller, list, key, search, page );
 	}
 

@@ -99,6 +99,20 @@ public sealed class SuperuserMenuPalette : Sandbox.UI.Panel
 		return false;
 	}
 
+	// A builder command (/propzone, /area): Enter runs the typed line instead of picking a saved name
+	bool NamesSaved( string hint, SuperuserMenuData data )
+	{
+		var space = hint.IndexOf( ' ' );
+		var name = space < 0 ? hint : hint.Substring( 0, space );
+		var commands = Catalog( data );
+		for ( int i = 0; i < commands.Count && i < SuperuserCompletion.MaximumCommands; i++ )
+		{
+			SuperuserCommandDescriptor command = commands[i];
+			if ( command.Name == name ) return SuperuserCompletion.TakesSavedName( command, 1 );
+		}
+		return false;
+	}
+
 	void CompleteLine( string line, SuperuserMenuData data, List<SuperuserSuggestion> items )
 	{
 		var result = SuperuserCompletion.Suggest( line, line.Length, Catalog( data ), Candidates( data ) );
@@ -107,7 +121,7 @@ public sealed class SuperuserMenuPalette : Sandbox.UI.Panel
 		var before = line.Substring( 0, Math.Clamp( result.ReplaceStart, 0, line.Length ) );
 		var menuKey = result.ArgumentIndex == 1 && SuperuserMenuCommand.IsMenuLine( line );
 		var language = result.ArgumentIndex == 0 && SuperuserLocale.IsEnabled() && SuperuserLocalizationCommand.IsLanguageLine( line );
-		if ( result.Hint.StartsWith( "help " ) || (result.ArgumentIndex >= 0 && result.Hint.StartsWith( "propzone " )) )
+		if ( result.Hint.StartsWith( "help " ) || (result.ArgumentIndex >= 0 && NamesSaved( result.Hint, data )) )
 			_field.EnterPicks = false;
 		for ( int i = 0; i < result.Suggestions.Count; i++ )
 		{
@@ -119,6 +133,7 @@ public sealed class SuperuserMenuPalette : Sandbox.UI.Panel
 			item.Sub = result.ArgumentIndex < 0 ? Description( data, result.Suggestions[i] )
 				: menuKey ? SuperuserMenuCommand.KeyHint( result.Suggestions[i] )
 				: language ? SuperuserLocalizationCommand.LanguageHint( result.Suggestions[i] ) : "";
+			if ( item.Sub == "" && result.ArgumentIndex >= 0 ) item.Sub = SuperuserCompletion.HintFor( line, Catalog( data ), result.ArgumentIndex, result.Suggestions[i] );
 			items.Add( item );
 		}
 	}

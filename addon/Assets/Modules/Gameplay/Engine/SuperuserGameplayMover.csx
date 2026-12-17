@@ -1,7 +1,7 @@
 /// <summary>
 /// Applies the movement settings to the local player's controller, on their own machine (the one that moves them). The
-/// game's own values are remembered per controller (a respawn makes a new one) and come back when a setting returns to
-/// 0 or the module stops. Reads the host's text again only when it changes; otherwise a few comparisons a frame.
+/// original values come back when the player's entry is missing or the module stops. Reads the host's text again
+/// only when it changes; otherwise a few comparisons a frame.
 /// </summary>
 public sealed class SuperuserGameplayMover
 {
@@ -9,7 +9,7 @@ public sealed class SuperuserGameplayMover
 	SuperuserGameplayOriginals _originals;
 	int[] _values = new int[SuperuserGameplayMovement.Values];
 	string _text;
-	string _localId;
+	bool _hasEntry;
 
 	/// <summary>The host: one player's movement settings, as published (speeds in units, times in milliseconds).</summary>
 	public static void Values( Connection player, int[] values )
@@ -37,57 +37,39 @@ public sealed class SuperuserGameplayMover
 			_originals = SuperuserGameplayOriginals.Of( controller.GameObject );
 			_originals.RememberMovement( controller );
 			_text = null;
+			_hasEntry = false;
 		}
 
 		if ( text != _text )
 		{
 			_text = text;
-			_localId = SuperuserHostState.PlayerId( Connection.Local );
-			SuperuserGameplayMovement.Find( text, _localId, _values );
+			_hasEntry = SuperuserGameplayMovement.Find( text, SuperuserHostState.PlayerId( Connection.Local ), _values );
 		}
 
-		SuperuserGameplayLimits.ClampScale( player.GameObject, _values[SuperuserGameplayMovement.Scale] / 100f );
-		Set( controller );
+		if ( _hasEntry ) SuperuserGameplayLimits.ClampScale( player.GameObject, _values[SuperuserGameplayMovement.Scale] / 100f );
+		Set( controller, _hasEntry ? _values : null );
 	}
 
 	/// <summary>Puts the game's own values back on the controller this machine changed.</summary>
 	public void Restore()
 	{
 		if ( _controller is null || !_controller.IsValid() || _originals is null ) return;
-		for ( var i = 0; i < _values.Length; i++ ) _values[i] = 0;
-		Set( _controller );
+		Set( _controller, null );
 	}
 
-	void Set( PlayerController controller )
+	void Set( PlayerController controller, int[] values )
 	{
-		var walk = Pick( SuperuserGameplayMovement.Walk, 1f );
+		var walk = SuperuserGameplayMovement.Value( values, SuperuserGameplayMovement.Walk, _originals.Walk );
 		if ( controller.WalkSpeed != walk ) controller.WalkSpeed = walk;
-		var run = Pick( SuperuserGameplayMovement.Run, 1f );
+		var run = SuperuserGameplayMovement.Value( values, SuperuserGameplayMovement.Run, _originals.Run );
 		if ( controller.RunSpeed != run ) controller.RunSpeed = run;
-		var crouch = Pick( SuperuserGameplayMovement.Crouch, 1f );
+		var crouch = SuperuserGameplayMovement.Value( values, SuperuserGameplayMovement.Crouch, _originals.Crouch );
 		if ( controller.DuckedSpeed != crouch ) controller.DuckedSpeed = crouch;
-		var jump = Pick( SuperuserGameplayMovement.Jump, 1f );
+		var jump = SuperuserGameplayMovement.Value( values, SuperuserGameplayMovement.Jump, _originals.Jump );
 		if ( controller.JumpSpeed != jump ) controller.JumpSpeed = jump;
-		var accelerate = Pick( SuperuserGameplayMovement.Acceleration, 0.001f );
+		var accelerate = SuperuserGameplayMovement.Value( values, SuperuserGameplayMovement.Acceleration, _originals.Acceleration );
 		if ( controller.AccelerationTime != accelerate ) controller.AccelerationTime = accelerate;
-		var decelerate = Pick( SuperuserGameplayMovement.Deceleration, 0.001f );
+		var decelerate = SuperuserGameplayMovement.Value( values, SuperuserGameplayMovement.Deceleration, _originals.Deceleration );
 		if ( controller.DeaccelerationTime != decelerate ) controller.DeaccelerationTime = decelerate;
-	}
-
-	float Pick( int index, float unit )
-	{
-		if ( (index == SuperuserGameplayMovement.Acceleration || index == SuperuserGameplayMovement.Deceleration) && _values[index] <= 0 )
-			return Original( index );
-		return _values[index] * unit;
-	}
-
-	float Original( int index )
-	{
-		if ( index == SuperuserGameplayMovement.Walk ) return _originals.Walk;
-		if ( index == SuperuserGameplayMovement.Run ) return _originals.Run;
-		if ( index == SuperuserGameplayMovement.Crouch ) return _originals.Crouch;
-		if ( index == SuperuserGameplayMovement.Jump ) return _originals.Jump;
-		if ( index == SuperuserGameplayMovement.Acceleration ) return _originals.Acceleration;
-		return _originals.Deceleration;
 	}
 }

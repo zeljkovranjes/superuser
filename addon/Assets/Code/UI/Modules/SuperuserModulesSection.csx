@@ -6,7 +6,7 @@
 /// </summary>
 public sealed class SuperuserModulesSection : SuperuserMenuSection
 {
-	const string StyleSheetPath = "/Code/UI/Modules/SuperuserModules.scss";
+	const string StyleSheetPath = "Code/UI/Modules/SuperuserModules.scss";
 
 	Sandbox.UI.Panel _body;
 	Sandbox.UI.Panel _list;

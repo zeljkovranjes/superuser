@@ -8,7 +8,8 @@
 /// </summary>
 public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 {
-	const string StyleSheetPath = "/Code/UI/Menu/SuperuserMenu.scss";
+	// Rooted paths can reuse the installed Workshop copy's cached sheet instead of this project's rules.
+	const string StyleSheetPath = "Code/UI/Menu/SuperuserMenu.scss";
 	const string MainPlace = "superuser/windows/menu.json";
 	const string SectionKey = "menu/section";
 	const string PoppedKey = "menu/popped";
@@ -21,6 +22,10 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 	const int MostPanelsSearched = 4096;
 	const float StatusOkSeconds = 3.5f;
 	const float StatusErrorSeconds = 7f;
+	// A turn of the mouse wheel moves lists this share of the engine's own step (the owner found the full step too far)
+	const float WheelShare = 0.7f;
+	const int MostWheelDepth = 32;
+	const int MostWheelChildren = 512;
 
 	List<SuperuserMenuSlot> _slots = new List<SuperuserMenuSlot>();
 	List<int> _pending = new List<int>();
@@ -174,8 +179,9 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		}
 		if ( step == 1 )
 		{
-			// The window alone: its type's first use is the longest part (some 80 ms cold)
-			_main = AddChild( new SuperuserWindow( "Superuser", MainPlace, 640f, 420f, 980f, 620f, true ) );
+			// The window alone: its type's first use is the longest part (some 80 ms cold). Its least size leaves a
+			// section room for a list beside its details (the rail takes 176)
+			_main = AddChild( new SuperuserWindow( "Superuser", MainPlace, 720f, 480f, 980f, 620f, true ) );
 			_main.SetMenuOpen( IsOpen );
 			return;
 		}
@@ -408,7 +414,55 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		Answers();
 		TickStatus();
 		if ( IsOpen ) _tooltip.Follow();
+		SlowWheel();
 		SuperuserUiMemory.Flush( false );
+	}
+
+	// The list under the pointer that the wheel is moving, and how fast it moved a frame ago
+	Sandbox.UI.Panel _wheelPanel;
+	float _wheelSpeed;
+
+	// The engine's wheel step can't be set, and the lists are plain panels, so the push a turn of the wheel gives the
+	// list under the pointer is cut down right after it lands. Only the pointer's own branch of the tree is walked.
+	// A push shows as speed that grew or turned round: left alone, a list's speed only ever falls
+	void SlowWheel()
+	{
+		Sandbox.UI.Panel at = this;
+		Sandbox.UI.Panel moving = null;
+		for ( int depth = 0; depth < MostWheelDepth && at is not null; depth++ )
+		{
+			Sandbox.UI.Panel next = null;
+			var seen = 0;
+			foreach ( var child in at.Children )
+			{
+				if ( ++seen > MostWheelChildren ) break;
+				if ( !child.HasHovered ) continue;
+				next = child;
+				break;
+			}
+
+			if ( next is null ) break;
+			if ( next.ScrollVelocity.y != 0f || next == _wheelPanel ) moving = next;
+			at = next;
+		}
+
+		if ( moving is null )
+		{
+			_wheelPanel = null;
+			_wheelSpeed = 0f;
+			return;
+		}
+
+		var before = moving == _wheelPanel ? _wheelSpeed : 0f;
+		var speed = moving.ScrollVelocity.y;
+		if ( speed != 0f && (before == 0f || Math.Abs( speed ) > Math.Abs( before ) || speed * before < 0f) )
+		{
+			speed = before + (speed - before) * WheelShare;
+			moving.ScrollVelocity = new Vector2( moving.ScrollVelocity.x, speed );
+		}
+
+		_wheelPanel = moving;
+		_wheelSpeed = speed;
 	}
 
 	// A section is on screen while the menu is open and it is the main window's or popped out, and while it is

@@ -44,7 +44,7 @@ public sealed class SuperuserRanksGrant : Sandbox.UI.Panel
 	public SuperuserRanksGrant()
 	{
 		AddClass( "ranks-grant" );
-		StyleSheet.Load( "/Code/UI/Ranks/SuperuserRanks.scss" );
+		StyleSheet.Load( "Code/UI/Ranks/SuperuserRanks.scss" );
 	}
 
 	void Fill( SuperuserModal modal, SuperuserRanksContext context, string rankId, SuperuserMenuRankMember member )

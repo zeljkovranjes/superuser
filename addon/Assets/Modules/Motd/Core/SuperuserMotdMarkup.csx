@@ -7,9 +7,9 @@ public static class SuperuserMotdMarkup
 {
 	const int MostColours = 16;
 
-	public static string Rich( string text, string player, string players )
+	public static string Rich( string text, string player, string players, string hostname, string map )
 	{
-		var source = Fill( text ?? "", player, players );
+		var source = Tokens( text, player, players, hostname, map );
 		var output = new StringBuilder();
 		var run = new StringBuilder();
 		var bold = false;
@@ -58,9 +58,9 @@ public static class SuperuserMotdMarkup
 	}
 
 	/// <summary>The text with its placeholders filled in and its markers taken out (for a tooltip or a list).</summary>
-	public static string Plain( string text, string player, string players )
+	public static string Plain( string text, string player, string players, string hostname, string map )
 	{
-		return Fill( text ?? "", player, players ).Replace( "**", "" ).Replace( "[/]", "" );
+		return Tokens( text, player, players, hostname, map ).Replace( "**", "" ).Replace( "[/]", "" );
 	}
 
 	/// <summary>Fills {player}, {name}, {players}, {hostname} and {map}. The same tokens work in the visual message, a page address and HTML.</summary>
@@ -70,7 +70,62 @@ public static class SuperuserMotdMarkup
 			.Replace( "{hostname}", hostname ?? "" ).Replace( "{map}", map ?? "" );
 	}
 
-	static string Fill( string text, string player, string players ) => Tokens( text, player, players, "", "" );
+	// The module store accepts JSON objects, not raw HTML.
+	public static string PackPage( string html )
+	{
+		var json = new JsonObject();
+		json["html"] = JsonValue.Create( html );
+		return json.ToJsonString();
+	}
+
+	public static string ReadPage( string text )
+	{
+		if ( string.IsNullOrEmpty( text ) ) return "";
+		return SuperuserJson.Text( SuperuserJson.Parse( text ), "html", 24000, "MOTD" );
+	}
+
+	// Only the template supplies markup. Do not turn a player's name into HTML or part of the URL syntax.
+	public static string Page( string text, string player, string players, string hostname, string map, bool url )
+	{
+		if ( url ) return Tokens( text, Encode( player ), players, Encode( hostname ), Encode( map ) );
+		return Tokens( text, Escape( player ), players, Escape( hostname ), Escape( map ) );
+	}
+
+	static string Encode( string value ) => value.UrlEncode().Replace( "+", "%20" );
+
+	// The game web surface takes HTTPS addresses only. Render local HTML as inert formatted text.
+	public static string RichPage( string html )
+	{
+		var output = new StringBuilder();
+		var i = 0;
+		while ( i < html.Length )
+		{
+			var start = html.IndexOf( '<', i );
+			if ( start < 0 ) { output.Append( html.Substring( i ) ); break; }
+			output.Append( html.Substring( i, start - i ) );
+			var end = html.IndexOf( '>', start + 1 );
+			if ( end < 0 ) { output.Append( Escape( html.Substring( start ) ) ); break; }
+			var tag = html.Substring( start + 1, end - start - 1 ).Trim().ToLowerInvariant();
+			var space = tag.IndexOf( ' ' );
+			if ( space >= 0 ) tag = tag.Substring( 0, space );
+			i = end + 1;
+			if ( tag == "script" || tag == "style" || tag == "head" )
+			{
+				var close = "</" + tag + ">";
+				var stop = html.IndexOf( close, i, System.StringComparison.OrdinalIgnoreCase );
+				if ( stop < 0 ) break;
+				i = stop + close.Length;
+			}
+			else if ( tag == "h1" || tag == "h2" || tag == "h3" ) output.Append( "<span style=\"font-size: 22px; font-weight: bold;\">" );
+			else if ( tag == "/h1" || tag == "/h2" || tag == "/h3" ) output.Append( "</span>\n" );
+			else if ( tag == "strong" || tag == "b" ) output.Append( "<span style=\"font-weight: bold;\">" );
+			else if ( tag == "em" || tag == "i" ) output.Append( "<span style=\"font-style: italic;\">" );
+			else if ( tag == "/strong" || tag == "/b" || tag == "/em" || tag == "/i" ) output.Append( "</span>" );
+			else if ( tag == "li" ) output.Append( "• " );
+			else if ( tag == "/p" || tag == "/div" || tag == "/li" || tag == "br" || tag == "br/" ) output.Append( '\n' );
+		}
+		return output.ToString().Trim();
+	}
 
 	// The colour of a [#rrggbb] at <paramref name="at"/>, or ""
 	static string Colour( string text, int at )

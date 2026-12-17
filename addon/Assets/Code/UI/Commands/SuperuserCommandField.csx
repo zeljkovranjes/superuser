@@ -193,8 +193,8 @@ public sealed class SuperuserCommandField : Sandbox.UI.Panel
 		_seen = raw;
 		if ( _preview is not null && _text is not null )
 		{
-			var parsed = raw == "" ? null : SuperuserDuration.Parse( raw );
-			_preview.Text = parsed is null ? "" : parsed.Text();
+			var parsed = SuperuserDuration.Parse( raw.Trim() );
+			_preview.Text = parsed is null ? "" : parsed.IsPermanent ? SuperuserLocale.Text( "Permanent" ) : SuperuserLogsTime.Left( parsed.Seconds );
 			_preview.SetClass( "hidden", parsed is null );
 		}
 		MarkInvalid( false );

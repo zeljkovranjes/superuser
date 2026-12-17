@@ -54,12 +54,8 @@ public sealed class SuperuserPropProtectionRules
 			var actorId = _ids[actor];
 			var ownerId = _owners[owner];
 			if ( actorId == ownerId ) continue;
-			if ( state.Settings.BuddiesOn && state.Buddies.Has( ownerId, actorId ) )
-			{
-				_buddies[_pair - 1] = true;
-				_allowed[_pair - 1] = true;
-			}
-			else if ( state.MayBypass( _players[actor], ownerId ) ) _allowed[_pair - 1] = true;
+			_buddies[_pair - 1] = state.Settings.BuddiesOn && state.Buddies.Has( ownerId, actorId );
+			_allowed[_pair - 1] = state.MayBypass( _players[actor], ownerId );
 		}
 
 		if ( _pair < total ) return;

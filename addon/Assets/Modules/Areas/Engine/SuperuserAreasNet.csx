@@ -1,153 +1,140 @@
-/// <summary>Host store of area volumes and a simple enter notice.</summary>
+/// <summary>
+/// The areas on the network: one object the host spawns while the Area Manager runs, or while the Gameplay module runs
+/// (then only prop-free areas apply, so prop-free zones keep working with the Area Manager off). The host keeps the
+/// areas (<see cref="Areas"/>); a staff member drawing an area gets their draft through <see cref="AreaView"/> (only
+/// them) and sends their builder keys with <see cref="AreaAction"/>. A player kept out of an area is moved back on
+/// their own machine (<see cref="MoveBack"/>), a welcome title shows there (<see cref="Welcome"/>), and players in a
+/// no-noclip area are listed in <see cref="NoNoclip"/> for their machines to hold.
+/// </summary>
 public sealed class SuperuserAreasNet : Component
 {
-	class Volume
-	{
-		public string Name;
-		public bool Box;
-		public float MinX, MinY, MinZ, MaxX, MaxY, MaxZ;
-		public string Message;
-	}
+	/// <summary>Steam IDs of players in an area that keeps them out of noclip, comma separated.</summary>
+	[Sync( SyncFlags.FromHost )] public string NoNoclip { get; set; } = "";
+	/// <summary>Steam IDs of players holding a weapon that an area's weapons rule forbids using there, comma separated.</summary>
+	[Sync( SyncFlags.FromHost )] public string NoFire { get; set; } = "";
 
-	List<Volume> _volumes = new List<Volume>();
-	Dictionary<string, string> _inside = new Dictionary<string, string>();
-
-	protected override void OnStart() => Load();
+	public SuperuserAreas Areas { get; private set; } = new SuperuserAreas();
+	public SuperuserAreasEditor Editor { get; private set; } = new SuperuserAreasEditor();
+	/// <summary>Who keeps the areas running on the host: the Area Manager, the Gameplay module, or both.</summary>
+	public bool FromAreas { get; private set; }
+	public bool FromGameplay { get; private set; }
+	bool _attached;
+	SuperuserAreaGame _localGame;
+	bool _localFound;
+	string _noclipText = "";
+	bool _noclipLocal;
+	string _fireText = "";
+	bool _fireLocal;
 
 	protected override void OnUpdate()
 	{
+		if ( GameObject.IsDestroyed || !SuperuserHost.IsHostMachine() ) return;
+		if ( Networking.IsActive && !GameObject.Network.Active ) GameObject.NetworkSpawn( true, null );
+		// Cheap while no area does anything: a map check every two seconds
+		if ( Areas.Idle() || !Superuser.IsReady() ) return;
+		if ( !_attached )
+		{
+			_attached = true;
+			Areas.Find();
+			if ( Areas.GameSupport is not null ) Areas.GameSupport.Attach( GameObject );
+		}
+		Areas.Tick( Scene, this );
+	}
+
+	protected override void OnPreRender()
+	{
+		Editor.Draw( Scene );
+	}
+
+	/// <summary>Every machine, at the start of each tick (before the player's controller reads input): builder keys, noclip.</summary>
+	public void Hold()
+	{
+		Editor.Capture( this );
+		if ( NoNoclip != _noclipText )
+		{
+			_noclipText = NoNoclip ?? "";
+			var local = Connection.Local is null ? "" : Connection.Local.SteamId.ToString();
+			_noclipLocal = local != "" && _noclipText != "" && ("," + _noclipText + ",").Contains( "," + local + "," );
+		}
+		if ( !_localFound )
+		{
+			_localFound = true;
+			_localGame = SuperuserAreasExtensions.FindGame();
+		}
+		if ( NoFire != _fireText )
+		{
+			_fireText = NoFire ?? "";
+			var local = Connection.Local is null ? "" : Connection.Local.SteamId.ToString();
+			_fireLocal = local != "" && _fireText != "" && ("," + _fireText + ",").Contains( "," + local + "," );
+		}
+		if ( _localGame is null ) return;
+		_localGame.HoldNoclip( _noclipLocal );
+		_localGame.HoldFire( _fireLocal );
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void AreaView( string json )
+	{
+		if ( Rpc.Caller is not null && !Rpc.Caller.IsHost ) return;
+		Editor.Show( json );
+	}
+
+	[Rpc.Host]
+	public void AreaAction( string action, Vector3 point )
+	{
 		if ( !SuperuserHost.IsHostMachine() || !Superuser.IsReady() ) return;
-		foreach ( var player in Scene.GetAllComponents<Player>() )
-		{
-			if ( player is null || player.Network.Owner is null ) continue;
-			var id = player.Network.Owner.SteamId.ToString();
-			var at = player.WorldPosition;
-			var name = "";
-			foreach ( var volume in _volumes )
-			{
-				var hit = volume.Box && SuperuserAreasShape.Box( at.x, at.y, at.z, volume.MinX, volume.MinY, volume.MinZ, volume.MaxX, volume.MaxY, volume.MaxZ );
-				if ( hit ) name = volume.Name;
-			}
-			var previous = _inside.ContainsKey( id ) ? _inside[id] : "";
-			if ( name == previous ) continue;
-			_inside[id] = name;
-			if ( name == "" ) continue;
-			var message = "";
-			foreach ( var volume in _volumes )
-				if ( volume.Name == name ) message = volume.Message;
-			if ( message != "" ) Superuser.Notify( player.Network.Owner, message );
-		}
+		Areas.Builder.InputAction( Rpc.Caller ?? Connection.Local, action, point );
 	}
 
-	public void Add( string name, string detail )
+	/// <summary>Puts this machine's own player back where they last stood outside (only the player it is sent to receives it).</summary>
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void MoveBack( Vector3 position )
 	{
-		name = (name ?? "").Trim();
-		var parts = (detail ?? "").Split( ' ', StringSplitOptions.RemoveEmptyEntries );
-		if ( name == "" || parts.Length < 7 || parts[0] != "box" )
-		{
-			Superuser.Refuse( "invalid", "Usage: /area add <name> box minx miny minz maxx maxy maxz message" );
-			return;
-		}
-
-		var volume = new Volume { Name = name, Box = true, Message = string.Join( " ", parts.Skip( 7 ) ) };
-		if ( !float.TryParse( parts[1], out volume.MinX ) || !float.TryParse( parts[2], out volume.MinY ) || !float.TryParse( parts[3], out volume.MinZ )
-			|| !float.TryParse( parts[4], out volume.MaxX ) || !float.TryParse( parts[5], out volume.MaxY ) || !float.TryParse( parts[6], out volume.MaxZ ) )
-		{
-			Superuser.Refuse( "invalid", "The box needs six numbers." );
-			return;
-		}
-
-		RemoveSilent( name );
-		_volumes.Add( volume );
-		Save();
-		Superuser.Reply( $"Added area {name}." );
+		if ( Rpc.Caller is not null && !Rpc.Caller.IsHost ) return;
+		var host = SuperuserHost.Find( Scene );
+		var adapter = host is null ? null : host.Adapter;
+		var body = adapter is null || Connection.Local is null ? null : adapter.Body( Connection.Local );
+		if ( body is null || !body.IsValid() ) return;
+		body.WorldPosition = position;
+		body.Transform.ClearInterpolation();
+		var physics = body.Components.Get<Rigidbody>( FindMode.EnabledInSelfAndDescendants );
+		if ( physics is not null ) physics.Velocity = Vector3.Zero;
 	}
 
-	public void Remove( string name )
+	/// <summary>An area's welcome title on this machine's screen.</summary>
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void Welcome( string title, string subtitle )
 	{
-		if ( !RemoveSilent( name ) )
-		{
-			Superuser.Refuse( "notfound", "There is no area with that name." );
-			return;
-		}
-
-		Save();
-		Superuser.Reply( $"Removed area {name}." );
+		if ( Rpc.Caller is not null && !Rpc.Caller.IsHost ) return;
+		if ( title is null || title.Length > SuperuserAreaVolume.MaxTitle || (subtitle ?? "").Length > SuperuserAreaVolume.MaxSubtitle ) return;
+		SuperuserAreasTitle.Show( Scene, title, subtitle ?? "" );
 	}
 
-	bool RemoveSilent( string name )
+	public void SendMove( Connection to, Vector3 position )
 	{
-		for ( int i = 0; i < _volumes.Count; i++ )
-			if ( _volumes[i].Name == name )
-			{
-				_volumes.RemoveAt( i );
-				return true;
-			}
-		return false;
+		if ( to is null ) return;
+		using ( Rpc.FilterInclude( to ) ) MoveBack( position );
+		Superuser.Moved( to );
 	}
 
-	void Save()
+	public void SendWelcome( Connection to, string title, string subtitle )
 	{
-		var items = new JsonArray();
-		foreach ( var volume in _volumes )
-		{
-			var json = new JsonObject();
-			json["name"] = JsonValue.Create( volume.Name );
-			json["box"] = JsonValue.Create( true );
-			json["minx"] = JsonValue.Create( volume.MinX );
-			json["miny"] = JsonValue.Create( volume.MinY );
-			json["minz"] = JsonValue.Create( volume.MinZ );
-			json["maxx"] = JsonValue.Create( volume.MaxX );
-			json["maxy"] = JsonValue.Create( volume.MaxY );
-			json["maxz"] = JsonValue.Create( volume.MaxZ );
-			json["message"] = JsonValue.Create( volume.Message ?? "" );
-			items.Add( json );
-		}
-		var root = new JsonObject();
-		root["volumes"] = items;
-		Superuser.ModuleWrite( SuperuserAreasModule.File, root.ToJsonString() );
+		if ( to is null ) return;
+		using ( Rpc.FilterInclude( to ) ) Welcome( title, subtitle );
 	}
 
-	void Load()
+	protected override void OnDestroy()
 	{
-		_volumes.Clear();
-		try
-		{
-			var text = Superuser.ModuleRead( SuperuserAreasModule.File );
-			if ( text is null ) return;
-			var root = SuperuserJson.Parse( text );
-			if ( root["volumes"] is not JsonArray volumes ) return;
-			foreach ( var item in volumes )
-			{
-				if ( item is not JsonObject json ) continue;
-				_volumes.Add( new Volume
-				{
-					Name = SuperuserJson.Text( json, "name", 64, "area" ),
-					Box = true,
-					MinX = Num( json, "minx" ),
-					MinY = Num( json, "miny" ),
-					MinZ = Num( json, "minz" ),
-					MaxX = Num( json, "maxx" ),
-					MaxY = Num( json, "maxy" ),
-					MaxZ = Num( json, "maxz" ),
-					Message = SuperuserJson.Text( json, "message", 200, "area" ),
-				} );
-			}
-		}
-		catch ( Exception e )
-		{
-			Log.Warning( "Areas: couldn't read volumes: " + e.Message );
-		}
+		Editor.Show( "" );
+		if ( _localGame is not null ) _localGame.HoldNoclip( false );
+		if ( _localGame is not null ) _localGame.HoldFire( false );
 	}
 
-	static float Num( JsonObject json, string name )
+	public void Leave( Connection player )
 	{
-		var value = json[name];
-		if ( value is null ) return 0f;
-		return float.TryParse( value.ToString(), out var number ) ? number : 0f;
+		Areas.Builder.Left( player );
+		Areas.Presence.Left( player );
 	}
-
-	public void Halt() => _volumes.Clear();
 
 	public static SuperuserAreasNet Find( Scene scene )
 	{
@@ -157,14 +144,52 @@ public sealed class SuperuserAreasNet : Component
 		return null;
 	}
 
-	public static void Ensure( Scene scene )
+	/// <summary>
+	/// The host, in a module's Start: makes the object (once), unowned so it outlives a host change. The Area Manager
+	/// (<paramref name="manager"/> true) turns every rule on; the Gameplay module alone keeps prop-free areas working.
+	/// </summary>
+	public static void Ensure( Scene scene, bool manager )
 	{
-		if ( Find( scene ) is not null ) return;
+		var net = Find( scene );
+		if ( net is not null && net.GameObject.NetworkMode == NetworkMode.Never )
+		{
+			// Made by an older version (host only): the builder needs an object every machine has
+			net.GameObject.Destroy();
+			net = null;
+		}
+		if ( net is null ) net = Create( scene );
+		if ( manager ) net.FromAreas = true;
+		else net.FromGameplay = true;
+		net.Areas.Full = net.FromAreas;
+		net.Areas.Changed( scene );
+	}
+
+	static SuperuserAreasNet Create( Scene scene )
+	{
 		var holder = scene.CreateObject( true );
 		holder.Name = "Superuser areas";
 		holder.Flags = holder.Flags | GameObjectFlags.NotSaved;
-		holder.NetworkMode = NetworkMode.Never;
+		// Superuser's own: Sandbox's map cleanup leaves it
 		Superuser.Own( holder );
-		holder.Components.Create<SuperuserAreasNet>();
+		var net = holder.Components.Create<SuperuserAreasNet>();
+		if ( Networking.IsActive ) holder.NetworkSpawn( true, null );
+		return net;
+	}
+
+	/// <summary>The host, in a module's Stop: the object goes when neither the Area Manager nor Gameplay needs it.</summary>
+	public static void Release( Scene scene, bool manager )
+	{
+		var net = Find( scene );
+		if ( net is null ) return;
+		if ( manager ) net.FromAreas = false;
+		else net.FromGameplay = false;
+		net.Areas.Full = net.FromAreas;
+		if ( net.FromAreas || net.FromGameplay )
+		{
+			net.Areas.Presence.Rest( net );
+			return;
+		}
+		net.Areas.Builder.CloseAll();
+		net.GameObject.Destroy();
 	}
 }

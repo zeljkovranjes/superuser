@@ -7,6 +7,8 @@ public static class SuperuserCompletion
 {
 	public const int MaximumSuggestions = 12;
 	public const int MaximumZones = 32;
+	/// <summary>Rows a saved-shape listing (/area list, /propzone list) may carry; its popup shows them in pages.</summary>
+	public const int MaximumListed = 256;
 	public const int MaximumCommands = 512;
 
 	/// <summary>Suggestions for the token at <c>caret</c>. Never throws; bad input gives an empty result.</summary>
@@ -40,14 +42,88 @@ public static class SuperuserCompletion
 		var suggestions = Values( argument, typed, safePlayers );
 		if ( command.Name == "help" && argumentIndex == 0 )
 			suggestions = CommandNames( catalog, typed.TrimStart( '/', '!' ), start, end ).Suggestions;
-		if ( command.Name == "propzone" && argumentIndex == 1 )
+		if ( TakesSavedName( command, argumentIndex ) )
 		{
 			var action = Unquote( text.Substring( starts[1], TokenEnd( text, starts[1] ) - starts[1] ) ).ToLowerInvariant();
-			if ( action == "edit" || action == "remove" )
+			if ( NamesAfter( command, action ) )
 				suggestions = argument.Choices.Where( name => Starts( name, typed ) ).Take( MaximumZones ).ToList();
 			else help = "";
 		}
+		if ( TakesHintedName( command, argumentIndex ) ) suggestions = HintedNames( argument, typed );
+		// A remainder with suggested words (/area's rules, ranks, game mounts) offers them for each word typed
+		if ( argument.IsRemainder && argument.Words.Count > 0 )
+			suggestions = argument.Words.Where( word => Starts( word, typed ) ).Take( MaximumZones ).ToList();
 		return new SuperuserCompletionResult( start, end, suggestions, command.Syntax(), help, argumentIndex );
+	}
+
+	/// <summary>
+	/// Whether the argument at <c>argumentIndex</c> offers names with a hint each (<see cref="SuperuserArgumentDescriptor.SuggestNames"/>,
+	/// e.g. /acweapon's weapons and packs).
+	/// </summary>
+	public static bool TakesHintedName( SuperuserCommandDescriptor command, int argumentIndex )
+	{
+		if ( command is null || argumentIndex < 0 ) return false;
+		var arguments = command.Arguments;
+		if ( argumentIndex >= arguments.Count ) return false;
+		SuperuserArgumentDescriptor argument = arguments[argumentIndex];
+		return argument.Kind == SuperuserArgumentKind.Text && argument.Hints.Count > 0;
+	}
+
+	// Names starting with the text first, then names or hints containing it ("flame" finds dnf_flamethrower, "duke"
+	// its whole mount)
+	static List<string> HintedNames( SuperuserArgumentDescriptor argument, string typed )
+	{
+		var names = argument.Choices;
+		var hints = argument.Hints;
+		var values = new List<string>();
+		for ( int i = 0; i < names.Count && values.Count < MaximumSuggestions; i++ )
+			if ( Starts( names[i].ToLowerInvariant(), typed ) ) values.Add( names[i] );
+		for ( int i = 0; i < names.Count && values.Count < MaximumSuggestions && typed.Length > 0; i++ )
+		{
+			var name = names[i].ToLowerInvariant();
+			var hint = i < hints.Count ? hints[i].ToLowerInvariant() : "";
+			if ( !Starts( name, typed ) && (name.Contains( typed ) || hint.Contains( typed )) ) values.Add( names[i] );
+		}
+
+		return values;
+	}
+
+	/// <summary>
+	/// The hint of a suggested <paramref name="value"/> for the argument at <paramref name="argumentIndex"/> of the
+	/// command <paramref name="line"/> starts with ("" when it has none), for the row under it.
+	/// </summary>
+	public static string HintFor( string line, List<SuperuserCommandDescriptor> catalog, int argumentIndex, string value )
+	{
+		var text = (line ?? "").TrimStart();
+		if ( text.StartsWith( "/" ) || text.StartsWith( "!" ) ) text = text.Substring( 1 );
+		var space = text.IndexOf( ' ' );
+		var command = catalog is null ? null : Find( catalog, (space < 0 ? text : text.Substring( 0, space )).ToLowerInvariant() );
+		if ( !TakesHintedName( command, argumentIndex ) ) return "";
+		SuperuserArgumentDescriptor argument = command.Arguments[argumentIndex];
+		return argument.HintOf( value );
+	}
+
+	/// <summary>
+	/// Whether the argument at <c>argumentIndex</c> names a saved shape, as in the builder commands (/propzone, /area):
+	/// the first argument is an action offering edit and remove, the second a name. After any action but add, save,
+	/// cancel and list the saved names are offered (up to <see cref="MaximumZones"/>); after those the name has no help.
+	/// </summary>
+	public static bool TakesSavedName( SuperuserCommandDescriptor command, int argumentIndex )
+	{
+		if ( command is null || argumentIndex != 1 ) return false;
+		var arguments = command.Arguments;
+		if ( arguments.Count < 2 || arguments[0].Kind != SuperuserArgumentKind.Choice || arguments[1].Kind != SuperuserArgumentKind.Text ) return false;
+		var actions = arguments[0].Choices;
+		return actions.Contains( "edit" ) && actions.Contains( "remove" );
+	}
+
+	// The actions after which the name is a saved one: every action the command has but add, save, cancel and list
+	static bool NamesAfter( SuperuserCommandDescriptor command, string action )
+	{
+		if ( action == "add" || action == "save" || action == "cancel" || action == "list" ) return false;
+		var arguments = command.Arguments;
+		SuperuserArgumentDescriptor first = arguments[0];
+		return first.Choices.Contains( action );
 	}
 
 	static SuperuserCompletionResult CommandNames( List<SuperuserCommandDescriptor> catalog, string typed, int start, int end )

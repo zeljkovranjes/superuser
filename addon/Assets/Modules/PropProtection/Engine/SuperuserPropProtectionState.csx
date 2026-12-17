@@ -107,16 +107,14 @@ public sealed class SuperuserPropProtectionState
 	// ---- Who may touch what
 
 	/// <summary>Whether the player may physgun, carry, tool or damage this object.</summary>
-	public bool MayTouch( Connection actor, SuperuserPropProtectionProp record ) => MayTouch( actor, record, "all" );
-
 	public bool MayTouch( Connection actor, SuperuserPropProtectionProp record, string part )
 	{
 		if ( record is null || !record.IsOwned ) return true;
 		if ( actor is null ) return false;
 		var id = actor.SteamId.ToString();
-		var share = Settings.BuddyShare ?? "all";
-		var buddy = Settings.BuddiesOn && Buddies.Has( record.Owner, id ) && (share == "all" || share == part || part == "all");
-		return id == record.Owner || buddy || MayBypass( actor, record.Owner );
+		if ( id == record.Owner ) return true;
+		if ( Settings.BuddiesOn && SuperuserPropProtectionBuddies.Shares( Settings.BuddyShare, part ) && Buddies.Has( record.Owner, id ) ) return true;
+		return MayBypass( actor, record.Owner );
 	}
 
 	/// <summary>Whether the player outranks the owner (per the immunity rules) and holds propprotection.bypass.</summary>
@@ -130,7 +128,7 @@ public sealed class SuperuserPropProtectionState
 	public bool MayDamage( GameObject attacker, SuperuserPropProtectionProp record )
 	{
 		var player = Blamed( attacker );
-		return player is not null && MayTouch( player.Network.Owner, record );
+		return player is not null && MayTouch( player.Network.Owner, record, "damage" );
 	}
 
 	/// <summary>The Steam ID of the player behind this attacker (see <see cref="MayDamage"/>); "" for nobody.</summary>
@@ -280,7 +278,7 @@ public sealed class SuperuserPropProtectionState
 			var trace = scene.Trace.Ray( eye.Position, eye.Position + eye.Rotation.Forward * AimDistance ).IgnoreGameObjectHierarchy( player.GameObject ).Run();
 			if ( !trace.Hit || trace.GameObject is null ) continue;
 			var record = Props.Get( trace.GameObject.Root );
-			if ( record is not null && record.Shielded && MayTouch( player.Network.Owner, record ) ) Props.Open( record );
+			if ( record is not null && record.Shielded && MayTouch( player.Network.Owner, record, "damage" ) ) Props.Open( record );
 		}
 	}
 

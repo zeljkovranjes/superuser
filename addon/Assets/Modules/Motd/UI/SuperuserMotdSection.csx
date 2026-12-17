@@ -78,11 +78,14 @@ public sealed class SuperuserMotdSection : SuperuserMenuSection
 		main.Style.Set( "gap", "12px" );
 		System.Action<int> picked = Picked;
 		_canvas = main.AddChild( new SuperuserMotdCanvas( picked ) );
+		// A narrow window takes room from the preview and the side alike (the side down to its least)
+		_canvas.Style.FlexBasis = Sandbox.UI.Length.Pixels( 240f );
 		System.Action<float, float, bool> sized = Sized;
 		_canvas.Sized = sized;
 		_side = main.AddChild<Sandbox.UI.Panel>();
 		_side.Style.Width = Sandbox.UI.Length.Pixels( 360f );
-		_side.Style.FlexShrink = 0;
+		_side.Style.MinWidth = Sandbox.UI.Length.Pixels( 240f );
+		_side.Style.FlexShrink = 1;
 		_side.Style.FlexDirection = Sandbox.UI.FlexDirection.Column;
 		_side.Style.Set( "overflow-y", "scroll" );
 		_inspector = _side.AddChild( new SuperuserMotdInspector() );
@@ -110,27 +113,28 @@ public sealed class SuperuserMotdSection : SuperuserMenuSection
 		_source.Changed = picked;
 		_sourceNote = section.Content.AddChild( new Sandbox.UI.Label( "" ) );
 		_sourceNote.AddClass( "menu-note" );
-		_urlPage = body.AddChild<Sandbox.UI.Panel>();
+		_urlPage = body.AddChild<Sandbox.UI.Panel>( "menu-source-page" );
 		_urlPage.Style.FlexDirection = Sandbox.UI.FlexDirection.Column;
 		_urlPage.Style.FlexGrow = 1;
 		_urlPage.Style.Set( "gap", "8px" );
 		_urlPage.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "The address must start with https://. Example: https://example.com/motd?who={player}" ) ) ).AddClass( "menu-note" );
 		_url = _urlPage.AddChild( new SuperuserTextField() );
+		_url.AddClass( "superuser-field" );
 		_url.Placeholder = "https://";
 		_url.MaxLength = 256;
 		System.Action saveUrl = SaveUrl;
 		_urlPage.AddChild( new SuperuserButton( SuperuserLocale.Text( "Save address" ), "primary", saveUrl ) );
-		_htmlPage = body.AddChild<Sandbox.UI.Panel>();
+		_htmlPage = body.AddChild<Sandbox.UI.Panel>( "menu-source-page" );
 		_htmlPage.Style.FlexDirection = Sandbox.UI.FlexDirection.Column;
 		_htmlPage.Style.FlexGrow = 1;
 		_htmlPage.Style.Set( "gap", "8px" );
-		_htmlPage.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Write the page as HTML. {player}, {players}, {hostname} and {map} are replaced on each player's machine, then the page is shown." ) ) ).AddClass( "menu-note" );
+		_htmlPage.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Use headings, paragraphs, lists, bold and italics. For a full website, choose Web page." ) ) ).AddClass( "menu-note" );
 		_html = _htmlPage.AddChild( new SuperuserTextField() );
 		_html.Multiline = true;
 		_html.MaxLength = 24000;
 		_html.Placeholder = "<h1>Welcome, {player}</h1>";
-		_html.Style.FlexGrow = 1;
-		_html.Style.MinHeight = Sandbox.UI.Length.Pixels( 280f );
+		_html.AddClass( "superuser-field" );
+		_html.AddClass( "menu-multiline" );
 		System.Action saveHtml = SaveHtml;
 		_htmlPage.AddChild( new SuperuserButton( SuperuserLocale.Text( "Save HTML" ), "primary", saveHtml ) );
 	}
@@ -166,7 +170,7 @@ public sealed class SuperuserMotdSection : SuperuserMenuSection
 	void SaveUrl()
 	{
 		var url = (_url.Text ?? "").Trim();
-		if ( url != "" && !url.StartsWith( "https://", StringComparison.OrdinalIgnoreCase ) )
+		if ( url != "" && !url.StartsWith( "https://", System.StringComparison.OrdinalIgnoreCase ) )
 		{
 			_status.Text = "The address has to start with https://";
 			return;
@@ -198,15 +202,19 @@ public sealed class SuperuserMotdSection : SuperuserMenuSection
 
 	void BuildBar( Sandbox.UI.Panel bar )
 	{
+		// Too narrow for one line: the rest goes onto the next
 		bar.Style.FlexDirection = Sandbox.UI.FlexDirection.Row;
 		bar.Style.AlignItems = Sandbox.UI.Align.Center;
 		bar.Style.FlexShrink = 0;
+		bar.Style.Set( "flex-wrap", "wrap" );
 		bar.Style.Set( "gap", "6px" );
 		_tools = bar.AddChild<Sandbox.UI.Panel>();
 		_tools.Style.FlexDirection = Sandbox.UI.FlexDirection.Row;
 		_tools.Style.AlignItems = Sandbox.UI.Align.Center;
+		_tools.Style.Set( "flex-wrap", "wrap" );
 		_tools.Style.Set( "gap", "6px" );
-		_tools.Style.FlexShrink = 0;
+		_tools.Style.MinWidth = Sandbox.UI.Length.Pixels( 0f );
+		_tools.Style.FlexShrink = 1;
 		AddButton( _tools, SuperuserMotdBlock.Heading, "Heading" );
 		AddButton( _tools, SuperuserMotdBlock.Text, "Text" );
 		AddButton( _tools, SuperuserMotdBlock.List, "List" );
@@ -272,9 +280,17 @@ public sealed class SuperuserMotdSection : SuperuserMenuSection
 		var source = net.Source ?? "blocks";
 		if ( source != _mode ) ApplySource( source );
 		var page = net.Page ?? "";
-		if ( page != _seenUrl && (_url.Text ?? "") == _seenUrl ) { _seenUrl = page; _url.Text = page; }
+		if ( page != _seenUrl )
+		{
+			if ( (_url.Text ?? "") == _seenUrl ) _url.Text = page;
+			_seenUrl = page;
+		}
 		var html = net.Html ?? "";
-		if ( html != _seenHtml && (_html.Text ?? "") == _seenHtml ) { _seenHtml = html; _html.Text = html; }
+		if ( html != _seenHtml )
+		{
+			if ( (_html.Text ?? "") == _seenHtml ) _html.Text = html;
+			_seenHtml = html;
+		}
 		var saved = net.Document ?? "";
 		if ( saved != "" && !_dirty && saved != _loaded ) Load( saved );
 		if ( _document is null ) return;
@@ -504,7 +520,7 @@ public sealed class SuperuserMotdSection : SuperuserMenuSection
 		if ( _mode == "url" )
 		{
 			var url = (_url.Text ?? "").Trim();
-			if ( !url.StartsWith( "https://", StringComparison.OrdinalIgnoreCase ) )
+			if ( !url.StartsWith( "https://", System.StringComparison.OrdinalIgnoreCase ) )
 			{
 				_status.Text = "The address has to start with https://";
 				return;
@@ -535,7 +551,8 @@ public sealed class SuperuserMotdSection : SuperuserMenuSection
 
 	void ShowEveryone()
 	{
-		if ( _dirty )
+		var unsaved = _mode == "url" ? (_url.Text ?? "") != _seenUrl : _mode == "html" ? (_html.Text ?? "") != _seenHtml : _dirty;
+		if ( unsaved )
 		{
 			_status.Text = "Save first: players get the saved message.";
 			return;

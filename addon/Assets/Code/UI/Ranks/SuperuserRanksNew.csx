@@ -22,7 +22,7 @@ public sealed class SuperuserRanksNew : Sandbox.UI.Panel
 	public SuperuserRanksNew()
 	{
 		AddClass( "ranks-grant" );
-		StyleSheet.Load( "/Code/UI/Ranks/SuperuserRanks.scss" );
+		StyleSheet.Load( "Code/UI/Ranks/SuperuserRanks.scss" );
 	}
 
 	void Fill( SuperuserModal modal, SuperuserRanksContext context )

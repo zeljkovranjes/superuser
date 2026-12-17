@@ -6,7 +6,7 @@
 /// </summary>
 public sealed class SuperuserRanksSection : SuperuserMenuSection
 {
-	const string StyleSheetPath = "/Code/UI/Ranks/SuperuserRanks.scss";
+	const string StyleSheetPath = "Code/UI/Ranks/SuperuserRanks.scss";
 
 	Sandbox.UI.Panel _body;
 	SuperuserSegmented _tabs;

@@ -19,6 +19,9 @@ public sealed class CAnticheatFlyCheck : CAnticheatMotionCheck
 	public override string Title() => "Fly and noclip";
 	public override string Description() => "Flying (rising beyond a jump, or hanging in the air), sitting inside the map's walls, or noclipping where Sandbox doesn't allow it.";
 	public override string DefaultAction() => "log";
+	// Props under the feet, map lifts and uneven updates hold players up too: a hint, scored with air jumps
+	public override string Strength() => "hint";
+	public override string Family() => "airborne";
 
 	public override void Define()
 	{

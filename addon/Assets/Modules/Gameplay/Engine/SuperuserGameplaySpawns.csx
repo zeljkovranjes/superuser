@@ -20,7 +20,9 @@ public static class SuperuserGameplaySpawns
 			var denied = Superuser.SettingFor( SuperuserGameplaySettings.WeaponsDenied, player );
 			if ( !SuperuserGameplayNames.Allows( name, allowed, denied ) ) return $"You can't use the {name} here.";
 		}
-		else if ( !Superuser.SettingBoolFor( Key( kind ), player ) ) return $"You can't spawn {Plural( kind )} here.";
+
+		if ( !Superuser.SettingBoolFor( SuperuserGameplaySettings.EnforceSpawns, player ) ) return null;
+		if ( kind != "weapon" && !Superuser.SettingBoolFor( Key( kind ), player ) ) return $"You can't spawn {Plural( kind )} here.";
 
 		if ( IsCloud( spawner ) && !Superuser.SettingBoolFor( SuperuserGameplaySettings.SpawnCloud, player ) )
 			return "You can't spawn Workshop content here.";
@@ -66,6 +68,7 @@ public static class SuperuserGameplaySpawns
 	public static string SpawnedRefusal( Connection player, List<GameObject> spawned )
 	{
 		if ( spawned is null || Superuser.SettingBoolFor( SuperuserGameplayLimits.BypassRules, player ) ) return null;
+		if ( !Superuser.SettingBoolFor( SuperuserGameplaySettings.EnforceSpawns, player ) ) return null;
 		var props = Superuser.SettingBoolFor( SuperuserGameplaySettings.SpawnProps, player );
 		var entities = Superuser.SettingBoolFor( SuperuserGameplaySettings.SpawnEntities, player );
 		var npcs = Superuser.SettingBoolFor( SuperuserGameplaySettings.SpawnNpcs, player );

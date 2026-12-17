@@ -18,34 +18,59 @@ public sealed class SuperuserCommandBrowser : Sandbox.UI.Panel
 	string _typed = "";
 	bool _areas;
 	bool _focusPending = true;
+	// A saved-shape listing (/propzone list, or any command whose listing names it in "command"), with its own words
+	JsonObject _listing;
+	string _command = "propzone";
+	// A menu section that opens a row's own window ("areas"); "" when rows only prepare commands
+	string _section = "";
 
 	public static SuperuserModal Show( Sandbox.UI.Panel parent, SuperuserMenuData data, SuperuserMenuResult result )
 	{
 		if ( result.State != "ok" ) return null;
 		var line = result.Command.TrimStart( '/', '!' ).ToLowerInvariant();
-		if ( !line.StartsWith( "help" ) && !line.StartsWith( "propzone" ) ) return null;
+		if ( !line.StartsWith( "help" ) && !line.StartsWith( "propzone" ) && result.Listing is null ) return null;
 		var words = SuperuserTokenizer.Tokenize( line ).Tokens;
 		if ( words.Count == 0 ) return null;
-		var areas = words[0] == "propzone" && words.Count >= 2 && words[1] == "list";
+		var command = ListedCommand( result.Listing );
+		var areas = words[0] == command && words.Count >= 2 && words[1] == "list";
 		if ( !areas && words[0] != "help" ) return null;
 		if ( areas && (result.Listing is null || result.Listing["zones"] is not JsonArray) ) return null;
-		var title = areas ? "Prop-free zones" : "Command guide";
+		var title = areas ? SuperuserMenuHostRows.Text( result.Listing, "title" ) : "Command guide";
+		if ( title == "" ) title = "Prop-free zones";
 		var subtitle = areas ? SuperuserMenuHostRows.Text( result.Listing, "map" ) : SuperuserLocale.Text( "Commands you can run on this server" );
 		var modal = SuperuserModal.Open( parent, "l", SuperuserLocale.Text( title ), subtitle );
 		modal.AddClass( "command-directory" );
 		modal.StyleSheet.Load( "/Code/UI/CommandBar/SuperuserCommandBrowser.scss" );
 		modal.Body.RemoveClass( "superuser-scroll" );
 		var browser = modal.Body.AddChild( new SuperuserCommandBrowser() );
-		browser.Build( modal, areas );
+		browser.Build( modal, areas ? result.Listing : null );
 		if ( areas ) browser.Zones( result.Listing["zones"] as JsonArray );
 		else browser.Help( data, words.Count > 1 ? words[1].TrimStart( '/', '!' ) : "" );
 		return modal;
 	}
 
-	void Build( SuperuserModal modal, bool areas )
+	// The command a listing belongs to: its "command", else /propzone (whose listing predates the field)
+	static string ListedCommand( JsonObject listing )
 	{
+		var command = SuperuserMenuHostRows.Text( listing, "command" );
+		return SuperuserKey.IsValid( command ) ? command : "propzone";
+	}
+
+	// A listing's own wording for a text, else the prop-free zone wording
+	static string Word( JsonObject listing, string key, string fallback )
+	{
+		var text = SuperuserMenuHostRows.Text( listing, key );
+		return SuperuserLocale.Text( text == "" ? fallback : text );
+	}
+
+	void Build( SuperuserModal modal, JsonObject listing )
+	{
+		var areas = listing is not null;
 		_modal = modal;
 		_areas = areas;
+		_listing = listing;
+		_command = ListedCommand( listing );
+		_section = SuperuserMenuHostRows.Text( listing, "section" );
 		AddClass( "directory" );
 		modal.SetClass( "areas", areas );
 		var bar = AddChild<Sandbox.UI.Panel>( "superuser-search-field" );
@@ -53,7 +78,7 @@ public sealed class SuperuserCommandBrowser : Sandbox.UI.Panel
 		_search = bar.AddChild( new SuperuserUserPickerField() );
 		_search.AddClass( "superuser-search" );
 		_search.MaxLength = 96;
-		_search.Placeholder = SuperuserLocale.Text( areas ? "Search zones" : "Search commands, aliases or descriptions" );
+		_search.Placeholder = areas ? Word( listing, "search", "Search zones" ) : SuperuserLocale.Text( "Search commands, aliases or descriptions" );
 		System.Func<string, bool> key = Key;
 		_search.Keys = key;
 		_count = Label( bar, "", "directory-count" );
@@ -157,29 +182,44 @@ public sealed class SuperuserCommandBrowser : Sandbox.UI.Panel
 
 	void Zones( JsonArray items )
 	{
-		for ( int i = 0; i < items.Count && i < SuperuserCompletion.MaximumZones; i++ )
+		for ( int i = 0; i < items.Count && i < SuperuserCompletion.MaximumListed; i++ )
 			if ( items[i] is JsonObject zone && SuperuserKey.IsValid( SuperuserMenuHostRows.Text( zone, "name" ) ) ) _zones.Add( zone );
 		_zones.Sort( ( a, b ) => string.CompareOrdinal( SuperuserMenuHostRows.Text( a, "name" ), SuperuserMenuHostRows.Text( b, "name" ) ) );
 		Label( _modal.Footer, SuperuserLocale.Text( "Review the command, then press Enter." ), "directory-note" );
-		System.Action create = () => { Prepare( "propzone edit " ); };
-		_modal.AddAction( SuperuserLocale.Text( "New zone" ), "primary", create );
+		var command = _command;
+		System.Action create = () => { Prepare( command + " edit " ); };
+		_modal.AddAction( Word( _listing, "create", "New zone" ), "primary", create );
+		_pager = _modal.Footer.AddChild( new SuperuserPager() );
+		System.Action<int> turn = ZonePage;
+		_pager.Changed = turn;
 		ZoneRows();
 	}
 
+	// The matching rows from the first page
 	void ZoneRows()
+	{
+		var matching = 0;
+		foreach ( var zone in _zones )
+			if ( SuperuserMenuHostRows.Text( zone, "name" ).Contains( _query ) ) matching++;
+		_pager.Set( 0, Math.Max( 1, (matching + PageSize - 1) / PageSize ) );
+		ZonePage( 0 );
+	}
+
+	void ZonePage( int page )
 	{
 		_list.DeleteChildren( true );
 		_list.ScrollOffset = Vector2.Zero;
 		var shown = 0;
+		var first = page * PageSize;
 		foreach ( var zone in _zones )
 		{
 			var name = SuperuserMenuHostRows.Text( zone, "name" );
 			if ( !name.Contains( _query ) ) continue;
-			ZoneRow( zone, name );
+			if ( shown >= first && shown < first + PageSize ) ZoneRow( zone, name );
 			shown++;
 		}
 		_count.Text = shown + " / " + _zones.Count;
-		if ( shown == 0 ) Label( _list, SuperuserLocale.Text( _zones.Count == 0 ? "No zones saved on this map. Choose New zone to draw one." : "No matching zones." ), "directory-empty" );
+		if ( shown == 0 ) Label( _list, _zones.Count == 0 ? Word( _listing, "empty", "No zones saved on this map. Choose New zone to draw one." ) : Word( _listing, "nomatch", "No matching zones." ), "directory-empty" );
 	}
 
 	void ZoneRow( JsonObject zone, string name )
@@ -191,11 +231,29 @@ public sealed class SuperuserCommandBrowser : Sandbox.UI.Panel
 		Label( words, name, "directory-name" );
 		var points = SuperuserMenuHostRows.Text( zone, "points" );
 		var height = SuperuserMenuHostRows.Text( zone, "height" );
-		Label( words, color + "    " + points + " points    " + height + " units high", "directory-meta" );
-		System.Action edit = () => { Prepare( "propzone edit " + name ); };
-		System.Action remove = () => { Prepare( "propzone remove " + name ); };
+		var detail = SuperuserMenuHostRows.Text( zone, "detail" );
+		Label( words, detail != "" ? detail : color + "    " + points + " points    " + height + " units high", "directory-meta" );
+		if ( _section != "" )
+		{
+			System.Action open = () => { OpenSection( name ); };
+			words.AddEventListener( "onclick", open );
+			words.Tooltip = SuperuserLocale.Text( "Open its window" );
+		}
+		var command = _command;
+		System.Action edit = () => { Prepare( command + " edit " + name ); };
+		System.Action remove = () => { Prepare( command + " remove " + name ); };
 		row.AddChild( new SuperuserButton( SuperuserLocale.Text( "Edit" ), "secondary", edit ) );
 		row.AddChild( new SuperuserIconButton( "delete", SuperuserLocale.Text( "Prepare removal" ), "", remove ) );
+	}
+
+	// The listing's own window for a row (an area's), in the admin menu, which opens for it
+	void OpenSection( string name )
+	{
+		_modal.Close();
+		var scene = Game.ActiveScene;
+		if ( scene is null || !SuperuserMenu.OpenIn( scene ) ) return;
+		foreach ( var menu in scene.GetAllComponents<SuperuserMenu>() )
+			if ( menu.IsValid() && menu.Root is not null ) menu.Root.Go( _section, name );
 	}
 
 	void Prepare( string line )

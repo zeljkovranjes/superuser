@@ -1,12 +1,15 @@
 /// <summary>
 /// CAnticheat's part on players' machines: an object the host spawns while the heartbeat or camera check runs. The
-/// host sends a player's machine a heartbeat challenge (<see cref="Ask"/>) or a view poll (<see cref="AskView"/>), only
+/// host sends a player's machine a heartbeat challenge (<see cref="Sync"/>) or a view poll (<see cref="Poll"/>), only
 /// to that player; the machine answers at once from the network callback (no frame of its own needed, so a stalled or
 /// unfocused game still answers when it catches up). Heartbeat answers go through a per-caller bounded queue and rate
 /// limit (<see cref="CAnticheatInbox"/>) so one spamming client never starves other players; camera view polls update
 /// each player's last view on a separate per-caller rate limit without touching the heartbeat queue.
+/// The class, its object and its calls carry plain names on purpose (as <see cref="SuperuserBodySync"/> does): a tool
+/// that lists a game's objects and the calls it receives shows nothing that says "anticheat" or "heartbeat". Someone
+/// who reads the scripts still finds it; the proof and the missed-answer rule are what hold then.
 /// </summary>
-public sealed class CAnticheatBeat : Component
+public sealed class SuperuserViewSync : Component
 {
 	public const int MostQueued = 512;
 	public const int MostPerCaller = 6;
@@ -57,28 +60,28 @@ public sealed class CAnticheatBeat : Component
 
 	/// <summary>A heartbeat challenge for this machine (only the player it is sent to receives it): answered at once.</summary>
 	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
-	public void Ask( string nonce )
+	public void Sync( string nonce )
 	{
 		if ( Networking.IsHost || (Rpc.Caller is not null && !Rpc.Caller.IsHost) ) return;
 		if ( Scene is null || nonce is null || nonce.Length > CAnticheatBeatBook.MostNonce ) return;
 		var camera = Scene.Camera;
 		var view = camera is null ? Vector3.Zero : camera.WorldPosition;
-		Answer( nonce, CAnticheatProof.Of( nonce, view.x, view.y, view.z ), view );
+		Synced( nonce, CAnticheatProof.Of( nonce, view.x, view.y, view.z ), view );
 	}
 
 	/// <summary>A view-only poll for the camera check: answered without hashing or touching the heartbeat queue.</summary>
 	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
-	public void AskView()
+	public void Poll()
 	{
 		if ( Networking.IsHost || (Rpc.Caller is not null && !Rpc.Caller.IsHost) ) return;
 		if ( Scene is null ) return;
 		var camera = Scene.Camera;
-		ReportView( camera is null ? Vector3.Zero : camera.WorldPosition );
+		Polled( camera is null ? Vector3.Zero : camera.WorldPosition );
 	}
 
 	/// <summary>A machine's heartbeat answer, rate-limited and queue-capped per caller on the host.</summary>
 	[Rpc.Host( NetFlags.Reliable )]
-	public void Answer( string nonce, string proof, Vector3 view )
+	public void Synced( string nonce, string proof, Vector3 view )
 	{
 		var caller = Rpc.Caller;
 		if ( !Networking.IsHost || !IsHostObject( GameObject ) || caller is null || caller.IsHost || _beatIdle >= AcceptIdle ) return;
@@ -97,7 +100,7 @@ public sealed class CAnticheatBeat : Component
 
 	/// <summary>A machine's camera view report, rate-limited per caller on the host.</summary>
 	[Rpc.Host( NetFlags.Reliable )]
-	public void ReportView( Vector3 view )
+	public void Polled( Vector3 view )
 	{
 		var caller = Rpc.Caller;
 		if ( !Networking.IsHost || !IsHostObject( GameObject ) || caller is null || caller.IsHost || _viewIdle >= AcceptIdle ) return;
@@ -120,7 +123,7 @@ public sealed class CAnticheatBeat : Component
 		if ( player is null || nonce is null ) return;
 		using ( Rpc.FilterInclude( player ) )
 		{
-			Ask( nonce );
+			Sync( nonce );
 		}
 	}
 
@@ -130,7 +133,7 @@ public sealed class CAnticheatBeat : Component
 		if ( player is null ) return;
 		using ( Rpc.FilterInclude( player ) )
 		{
-			AskView();
+			Poll();
 		}
 	}
 
@@ -189,11 +192,11 @@ public sealed class CAnticheatBeat : Component
 	}
 
 	/// <summary>The host-spawned object in the scene (never a client-spawned spoof), or null.</summary>
-	public static CAnticheatBeat Find( Scene scene )
+	public static SuperuserViewSync Find( Scene scene )
 	{
 		if ( scene is null ) return null;
 		var scanned = 0;
-		foreach ( var beat in scene.GetAllComponents<CAnticheatBeat>() )
+		foreach ( var beat in scene.GetAllComponents<SuperuserViewSync>() )
 		{
 			if ( ++scanned > MostScanned ) break;
 			if ( IsHostObject( beat.GameObject ) ) return beat;
@@ -203,15 +206,15 @@ public sealed class CAnticheatBeat : Component
 	}
 
 	/// <summary>The host: the object, made and networked when it isn't there yet.</summary>
-	public static CAnticheatBeat Ensure( Scene scene )
+	public static SuperuserViewSync Ensure( Scene scene )
 	{
 		var existing = Find( scene );
 		if ( existing is not null || scene is null || !Networking.IsActive ) return existing;
 		var holder = scene.CreateObject( true );
-		holder.Name = "CAnticheat client";
+		holder.Name = "View Sync";
 		holder.Flags = holder.Flags | GameObjectFlags.NotSaved;
 		Superuser.Own( holder );
-		var beat = holder.Components.Create<CAnticheatBeat>();
+		var beat = holder.Components.Create<SuperuserViewSync>();
 		holder.NetworkSpawn( true, null );
 		return beat;
 	}
@@ -221,7 +224,7 @@ public sealed class CAnticheatBeat : Component
 	{
 		if ( scene is null ) return;
 		var scanned = 0;
-		foreach ( var beat in scene.GetAllComponents<CAnticheatBeat>() )
+		foreach ( var beat in scene.GetAllComponents<SuperuserViewSync>() )
 		{
 			if ( ++scanned > MostScanned ) break;
 			if ( IsHostObject( beat.GameObject ) ) beat.GameObject.Destroy();

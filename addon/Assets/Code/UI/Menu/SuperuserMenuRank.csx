@@ -21,6 +21,9 @@ public sealed class SuperuserMenuRank
 	/// <summary>The ranks whose permissions it inherits.</summary>
 	public List<string> Parents { get; set; } = new List<string>();
 
+	/// <summary>This rank and its ancestors in override order, even if a parent is on another page.</summary>
+	public List<string> SettingRanks { get; set; } = new List<string>();
+
 	/// <summary>The keys it allows, and denies, itself.</summary>
 	public List<string> Allowed { get; set; } = new List<string>();
 	public List<string> Denied { get; set; } = new List<string>();

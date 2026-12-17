@@ -7,7 +7,8 @@
 {
 	min-width: 160px;
 	flex-direction: row;
-	.user-picker-field { flex-grow: 1; }
+	// Narrower than its placeholder (a narrow window): the field shrinks with the picker instead of running past it
+	.user-picker-field { flex-grow: 1; flex-shrink: 1; min-width: 0; }
 }
 
 .user-picker-popover

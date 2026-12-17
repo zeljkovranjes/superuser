@@ -13,6 +13,7 @@ public sealed class CAnticheatEnforcer
 	const double TellSeconds = 5;
 	const int MostKeys = 2048;
 	const string Actor = "CAnticheat";
+	const string Left = "they had already left.";
 
 	List<string> _ids = new List<string>();
 	List<string> _actions = new List<string>();
@@ -20,15 +21,17 @@ public sealed class CAnticheatEnforcer
 	// Each entry's flag ids, comma-separated (ids never hold a comma): the one that queued it, then those folded into it
 	List<string> _flags = new List<string>();
 	List<int> _folded = new List<int>();
+	// When each may run (host clock): a cheat kick or ban waits a random while, so its cause can't be told from its timing
+	List<double> _due = new List<double>();
 	Dictionary<string, double> _alertedAt = new Dictionary<string, double>();
 	Dictionary<string, double> _toldAt = new Dictionary<string, double>();
 
 	/// <summary>
 	/// Queues a kick or ban of the player (Steam ID) for flag <paramref name="flagId"/>. Null when queued (or folded into
 	/// the same or a stronger one already waiting for them: its outcome is then recorded on this flag too), else why it
-	/// can't be.
+	/// can't be. It runs once the host clock reaches <paramref name="dueAt"/> (now or earlier: at the next tick).
 	/// </summary>
-	public string Queue( string steamId, string action, string reason, string flagId )
+	public string Queue( string steamId, string action, string reason, string flagId, double dueAt )
 	{
 		if ( action != CAnticheatActions.Kick && action != CAnticheatActions.Ban ) return $"'{action}' isn't a kick or a ban.";
 		for ( int i = 0; i < _ids.Count; i++ )
@@ -49,7 +52,35 @@ public sealed class CAnticheatEnforcer
 		_reasons.Add( reason );
 		_flags.Add( flagId );
 		_folded.Add( 0 );
+		_due.Add( dueAt );
 		return null;
+	}
+
+	/// <summary>Whether a kick or ban of the player is waiting.</summary>
+	public bool Waiting( string steamId ) => _ids.Contains( steamId );
+
+	/// <summary>Drops what waits for a player (staff forgave them). True when something did.</summary>
+	public bool Cancel( string steamId )
+	{
+		var found = false;
+		for ( int i = _ids.Count - 1; i >= 0; i-- )
+		{
+			if ( _ids[i] != steamId ) continue;
+			RemoveAt( i );
+			found = true;
+		}
+
+		return found;
+	}
+
+	void RemoveAt( int i )
+	{
+		_ids.RemoveAt( i );
+		_actions.RemoveAt( i );
+		_reasons.RemoveAt( i );
+		_flags.RemoveAt( i );
+		_folded.RemoveAt( i );
+		_due.RemoveAt( i );
 	}
 
 	/// <summary>
@@ -59,17 +90,18 @@ public sealed class CAnticheatEnforcer
 	public bool Run( CAnticheatSettings settings, CAnticheatFlagLog log )
 	{
 		var changed = false;
-		for ( int i = 0; i < RunsPerTick && _ids.Count > 0; i++ )
+		var now = RealTime.Now;
+		var ran = 0;
+		for ( int i = 0; i < _ids.Count && i < MostQueued && ran < RunsPerTick; i++ )
 		{
-			var id = _ids[0];
-			var action = _actions[0];
-			var reason = settings.Silent ? "Removed by the server." : _reasons[0];
-			var flags = _flags[0];
-			_ids.RemoveAt( 0 );
-			_actions.RemoveAt( 0 );
-			_reasons.RemoveAt( 0 );
-			_flags.RemoveAt( 0 );
-			_folded.RemoveAt( 0 );
+			if ( _due[i] > now ) continue;
+			var id = _ids[i];
+			var action = _actions[i];
+			var reason = settings.Silent ? "Removed by the server." : _reasons[i];
+			var flags = _flags[i];
+			RemoveAt( i );
+			i--;
+			ran++;
 			string problem;
 			try
 			{
@@ -83,6 +115,14 @@ public sealed class CAnticheatEnforcer
 			if ( problem is null ) continue;
 			// Every folded flag reads the outcome; the warning and staff alert go once
 			var ids = flags.Split( ',' );
+			// Someone who left while their kick waited is no failure to tell staff about
+			if ( problem == Left )
+			{
+				for ( int f = 0; f < ids.Length && f <= MostFolded; f++ ) log.Fail( ids[f], "left before the kick" );
+				changed = true;
+				continue;
+			}
+
 			for ( int f = 1; f < ids.Length && f <= MostFolded; f++ ) log.Fail( ids[f], $"{action} failed: {problem}" );
 			Failed( settings, log, ids[0], id, action, problem );
 			changed = true;
@@ -95,7 +135,7 @@ public sealed class CAnticheatEnforcer
 	{
 		foreach ( var connection in Connection.All )
 			if ( connection.SteamId.ToString() == steamId ) return Superuser.Kick( connection, reason, Actor );
-		return "they had already left.";
+		return Left;
 	}
 
 	/// <summary>A kick or ban that didn't happen: on its flag, in the log, and to staff.</summary>

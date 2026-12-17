@@ -14,6 +14,24 @@ public static class SuperuserPlayerCommandsScheduleTests
 			SuperuserPlayerCommandsWhen.SecondsFrom( "24:00", Now ) == -1 && SuperuserPlayerCommandsWhen.SecondsFrom( "9:5", Now ) == -1
 			&& SuperuserPlayerCommandsWhen.SecondsFrom( "perm", Now ) == -1 && SuperuserPlayerCommandsWhen.SecondsFrom( "8d", Now ) == -1 );
 
+		Check( failures, "restart uses the unversioned map", SuperuserPlayerCommandsMapTarget.Current( "Facepunch.Construct#3" ) == "facepunch.construct" );
+		Check( failures, "restart accepts the active Workshop item only as a number", SuperuserPlayerCommandsMapTarget.Current( "workshop://3819030036" ) == "3819030036"
+			&& SuperuserPlayerCommandsMapTarget.CanRestart( "3819030036" ) && !SuperuserPlayerCommandsMapTarget.CanRestart( "18446744073709551616" )
+			&& !SuperuserPlayerCommandsMapTarget.CanRestart( "0" ) && !SuperuserPlayerCommandsMapTarget.CanRestart( "scenes/other.scene" ) );
+		var loader = SuperuserJson.Parse( "{\"Components\":[{\"__type\":\"Sandbox.MapInstance\",\"UseMapFromLaunch\":false,\"MapName\":\"decoration\"},{\"__type\":\"Sandbox.MapInstance\",\"UseMapFromLaunch\":true,\"MapName\":\"3819030036\"}]}" );
+		var objects = new[] { loader };
+		Check( failures, "invalid targets cannot select a scene", !SuperuserPlayerCommandsMapTarget.SetMap( objects, "../bad.scene" ) );
+		var flatgrass = "maps/flatgrass/flatgrass.scene";
+		Check( failures, "a loaded map scene can restart but cannot be requested as a map", SuperuserPlayerCommandsMapTarget.CanRestart( flatgrass )
+			&& SuperuserPlayerCommandsMapTarget.Title( flatgrass ) == "flatgrass" && !SuperuserPlayerCommandsMapTarget.SetMap( objects, flatgrass )
+			&& !SuperuserPlayerCommandsMapTarget.CanRestart( "maps/../other.scene" ) && !SuperuserPlayerCommandsMapTarget.CanRestart( "maps/.scene" ) );
+		var changed = SuperuserPlayerCommandsMapTarget.SetMap( objects, "facepunch.construct" );
+		var components = loader["Components"] as JsonArray;
+		Check( failures, "only the launch loader changes and won't reuse the previous launch argument", changed
+			&& components[0]["MapName"].GetValue<string>() == "decoration" && components[1]["MapName"].GetValue<string>() == "facepunch.construct"
+			&& !components[1]["UseMapFromLaunch"].GetValue<bool>() );
+		Check( failures, "a scene without the launch loader is refused", !SuperuserPlayerCommandsMapTarget.SetMap( objects, "facepunch.flatgrass" ) );
+
 		var schedule = new SuperuserPlayerCommandsSchedule();
 		var restart = schedule.Add( SuperuserPlayerCommandsTask.Restart, Now + 400, "", "console", "Console", Now );
 		schedule.Add( SuperuserPlayerCommandsTask.Announce, Now + 100, "Event soon", "console", "Console", Now );

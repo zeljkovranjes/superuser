@@ -11,8 +11,8 @@ public static class SuperuserPlayerCommandsServerCommands
 		{
 			case "cleanup": world.Cleanup.Start( net.Scene, caller ); return;
 			case "undospawns": UndoSpawns( world ); return;
-			case "map": Map( world, false ); return;
-			case "restart": Map( world, true ); return;
+			case "map": Map( server, caller, false ); return;
+			case "restart": Map( server, caller, true ); return;
 			case "lock": Lock( server, true ); return;
 			case "unlock": Lock( server, false ); return;
 			case "whitelist": Whitelist( server, caller ); return;
@@ -22,23 +22,12 @@ public static class SuperuserPlayerCommandsServerCommands
 		SuperuserPlayerCommandsScheduleCommands.Run( server, caller, command );
 	}
 
-	static void Map( SuperuserPlayerCommandsWorld world, bool restart )
+	static void Map( SuperuserPlayerCommandsServer server, Connection caller, bool restart )
 	{
-		var map = restart ? SuperuserPlayerCommandsServer.CurrentMap() : Superuser.ArgText( "map" ).Trim().ToLowerInvariant();
-		if ( map == "" )
-		{
-			Superuser.Refuse( "invalid", restart ? "The current map couldn't be told." : "Give the map's package ident, such as facepunch.flatgrass." );
-			return;
-		}
-
-		if ( !SuperuserMapsLists.IsIdent( map ) )
-		{
-			Superuser.Refuse( "invalid", $"'{map}' isn't a map's sbox.game ident, such as facepunch.construct." );
-			return;
-		}
-
-		Superuser.Reply( restart ? $"Restarting {map}: everyone reloads." : $"Changing map to {map}: everyone reloads." );
-		SuperuserPlayerCommandsMap.LoadNow( world.Server, map );
+		var map = restart ? "" : Superuser.ArgText( "map" ).Trim().ToLowerInvariant();
+		var problem = server.RequestMap( map, restart, caller, null );
+		if ( problem is not null ) Superuser.Refuse( "invalid", problem );
+		else Superuser.Reply( restart ? "Restart requested: everyone will reload." : $"Checking {map} before changing the map." );
 	}
 
 	static void UndoSpawns( SuperuserPlayerCommandsWorld world )

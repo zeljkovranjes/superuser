@@ -10,6 +10,10 @@ public sealed class SuperuserRecordFile
 
 	List<string> _keys = new List<string>();
 	List<string> _values = new List<string>();
+	Dictionary<string, int> _positions = new Dictionary<string, int>();
+	HashSet<string> _removed = new HashSet<string>();
+	string _verified;
+	bool _recovering;
 	bool _open;
 	bool _dirty;
 	bool _legacy;
@@ -22,33 +26,27 @@ public sealed class SuperuserRecordFile
 	public void Open()
 	{
 		if ( _open ) return;
+		if ( FileSystem.Data.FileExists( Path ) )
+		{
+			try { Load( Path ); }
+			catch ( Exception e )
+			{
+				Log.Warning( "Superuser: " + Path + " could not be read (" + e.Message + "). Trying the backup." );
+				Load( Backup );
+			}
+		}
+		else if ( FileSystem.Data.FileExists( Backup ) ) Load( Backup );
 		_open = true;
-		if ( !FileSystem.Data.FileExists( Path ) )
-		{
-			if ( FileSystem.Data.FileExists( Backup ) ) Load( Backup, true );
-			return;
-		}
-		try { Load( Path, false ); }
-		catch ( Exception e )
-		{
-			Log.Warning( "Superuser: " + Path + " could not be read (" + e.Message + "). Trying the backup." );
-			_keys.Clear();
-			_values.Clear();
-			Load( Backup, true );
-		}
 	}
 
-	void Load( string path, bool required )
+	void Load( string path )
 	{
-		if ( !FileSystem.Data.FileExists( path ) )
-		{
-			if ( required ) throw new Exception( path + " is missing." );
-			return;
-		}
 		var text = FileSystem.Data.ReadAllText( path ) ?? "";
-		if ( SuperuserDatabase.IsPrevious( text ) ) _legacy = true;
 		SuperuserDatabase.Read( text, _keys, _values );
-		if ( _legacy ) _dirty = true;
+		_legacy = SuperuserDatabase.IsPrevious( text );
+		_recovering = path == Backup;
+		_verified = text;
+		_dirty = _legacy || _recovering;
 	}
 
 	/// <summary>Copies records this table does not already have. Returns how many were added.</summary>
@@ -63,12 +61,10 @@ public sealed class SuperuserRecordFile
 		var added = 0;
 		for ( var i = 0; i < keys.Count; i++ )
 		{
-			if ( Index( keys[i] ) >= 0 ) continue;
-			_keys.Add( keys[i] );
-			_values.Add( values[i] ?? "" );
+			if ( _removed.Contains( keys[i] ) || Index( keys[i] ) >= 0 ) continue;
+			Put( keys[i], values[i] );
 			added++;
 		}
-		if ( added > 0 ) _dirty = true;
 		return added;
 	}
 
@@ -98,6 +94,8 @@ public sealed class SuperuserRecordFile
 		var at = Index( key );
 		if ( at < 0 )
 		{
+			_removed.Remove( key );
+			_positions[key] = _keys.Count;
 			_keys.Add( key );
 			_values.Add( value ?? "" );
 		}
@@ -110,6 +108,8 @@ public sealed class SuperuserRecordFile
 		Open();
 		var at = Index( key );
 		if ( at < 0 ) return;
+		_removed.Add( key );
+		_positions.Clear();
 		_keys.RemoveAt( at );
 		_values.RemoveAt( at );
 		_dirty = true;
@@ -121,6 +121,8 @@ public sealed class SuperuserRecordFile
 		for ( var i = _keys.Count - 1; i >= 0; i-- )
 		{
 			if ( !_keys[i].StartsWith( prefix ) ) continue;
+			_removed.Add( _keys[i] );
+			_positions.Clear();
 			_keys.RemoveAt( i );
 			_values.RemoveAt( i );
 			_dirty = true;
@@ -136,7 +138,7 @@ public sealed class SuperuserRecordFile
 		{
 			if ( !_keys[i].StartsWith( prefix ) ) continue;
 			var rest = _keys[i].Substring( prefix.Length );
-			if ( rest.IndexOf( '/' ) >= 0 || names.Contains( rest ) ) continue;
+			if ( rest.IndexOf( '/' ) >= 0 ) continue;
 			names.Add( rest );
 		}
 		return names;
@@ -163,48 +165,36 @@ public sealed class SuperuserRecordFile
 	{
 		Open();
 		if ( !_dirty ) return null;
-		KeepRowsOnDisk();
+		// Read once for backup. Only parse again when another session added rows.
+		string previous = null;
+		if ( !_recovering && FileSystem.Data.FileExists( Path ) )
+		{
+			try
+			{
+				previous = FileSystem.Data.ReadAllText( Path );
+				if ( previous != _verified ) ImportMissing( previous );
+			}
+			catch ( Exception e ) { return Path + ": " + e.Message; }
+		}
 		var text = SuperuserDatabase.Write( _keys, _values );
 		var problem = WriteChecked( Temporary, text );
 		if ( problem is not null ) return problem;
-		if ( FileSystem.Data.FileExists( Path ) )
+		if ( previous is not null )
 		{
-			var previous = FileSystem.Data.ReadAllText( Path );
-			if ( previous is not null )
-			{
-				problem = WriteChecked( Backup, previous );
-				if ( problem is not null ) return problem;
-			}
+			problem = WriteChecked( Backup, previous );
+			if ( problem is not null ) return problem;
 		}
+		// A failed primary write must not replace the known-good backup on retry.
+		_recovering = true;
 		problem = WriteChecked( Path, text );
 		if ( problem is not null ) return problem;
+		_recovering = false;
+		_verified = text;
+		_removed.Clear();
 		try { if ( FileSystem.Data.FileExists( Temporary ) ) FileSystem.Data.DeleteFile( Temporary ); }
 		catch ( Exception ) { }
 		_dirty = false;
 		return null;
-	}
-
-	// A session that opened an older copy must not write that copy over records added since.
-	void KeepRowsOnDisk()
-	{
-		if ( !FileSystem.Data.FileExists( Path ) ) return;
-		var text = FileSystem.Data.ReadAllText( Path );
-		if ( string.IsNullOrEmpty( text ) ) return;
-		try
-		{
-			var keys = new List<string>();
-			var values = new List<string>();
-			SuperuserDatabase.Read( text, keys, values );
-			for ( var i = 0; i < keys.Count; i++ )
-			{
-				if ( Index( keys[i] ) >= 0 ) continue;
-				_keys.Add( keys[i] );
-				_values.Add( values[i] ?? "" );
-			}
-		}
-		catch ( Exception )
-		{
-		}
 	}
 
 	static string WriteChecked( string path, string text )
@@ -223,8 +213,12 @@ public sealed class SuperuserRecordFile
 
 	int Index( string key )
 	{
-		for ( var i = 0; i < _keys.Count; i++ )
-			if ( _keys[i] == key ) return i;
-		return -1;
+		// Positions shift after deletion; rebuild once on the next lookup, not per removed row.
+		if ( _positions.Count != _keys.Count )
+		{
+			_positions.Clear();
+			for ( var i = 0; i < _keys.Count; i++ ) _positions[_keys[i]] = i;
+		}
+		return _positions.ContainsKey( key ) ? _positions[key] : -1;
 	}
 }

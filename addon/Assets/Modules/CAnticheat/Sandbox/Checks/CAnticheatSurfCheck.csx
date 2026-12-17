@@ -19,6 +19,7 @@ public sealed class CAnticheatSurfCheck : CAnticheatMotionCheck
 	public override string Title() => "Prop surf";
 	public override string Description() => "Riding something the player moves themselves: a prop their own hand carries, one their own physgun holds (or something welded to it), or an object their own game moves, lifting or carrying them; or a body fixed to something that isn't a seat. Log only out of the box.";
 	public override string DefaultAction() => "log";
+	public override string Strength() => "hint";
 	public override string Actions() => "log,kick,ban";
 
 	public override void Define()

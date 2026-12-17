@@ -1,12 +1,17 @@
 /// <summary>Optional chat line after a successful staff command.</summary>
 public static class SuperuserStaffEcho
 {
-	public static void After( SuperuserHostState state, SuperuserHost host, string actorName, string command, string message )
+	public static void After( SuperuserHostState state, SuperuserHost host, string actor, string actorName, string command )
 	{
-		if ( state is null || host is null ) return;
-		var mode = state.Settings.Registry.Definition( SuperuserCoreSettings.StaffEcho ) is null ? "off" : state.Settings.Registry.Value( SuperuserCoreSettings.StaffEcho );
+		var registry = state.Settings.Registry;
+		if ( registry.Definition( SuperuserCoreSettings.StaffEcho ) is null ) return;
+		var mode = registry.Value( SuperuserCoreSettings.StaffEcho );
 		if ( mode != "anonymous" && mode != "named" ) return;
-		var who = mode == "named" ? (string.IsNullOrEmpty( actorName ) ? "Staff" : actorName) : "Staff";
-		state.TellHolders( host, SuperuserPermissions.AuditRead, $"{who}: /{command} — {message}" );
+		if ( command == "claim" || command == "report" || command == "vanish" || command == "unvanish" ) return;
+		if ( actor != SuperuserRankResolver.Console && !state.IsStaff( actor ) ) return;
+		// Even a successful reply can identify the caller or contain private notes, settings or module data.
+		var who = mode == "named" && !string.IsNullOrWhiteSpace( actorName )
+			? SuperuserAuditEntry.Brief( actorName, SuperuserAuditEntry.MaximumNameLength ) : "Staff";
+		state.TellHoldersAbout( host, SuperuserPermissions.AuditRead, actor, $"{who}: /{command}" );
 	}
 }

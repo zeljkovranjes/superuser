@@ -31,7 +31,9 @@ public sealed class CAnticheatTriggerbotCheck : CAnticheatCheck
 	public override string Title() => "Triggerbot";
 	public override string Description() => "Shots fired the instant a player walks into a still crosshair, too fast and too evenly for a hand. For review: it never acts alone.";
 	public override string Actions() => "log";
-	public override bool StartsOn() => false;
+	public override bool StartsOn() => true;
+	public override string Strength() => "hint";
+	public override string Family() => "aim";
 	public override string DefaultAction() => "log";
 
 	public override void Define()

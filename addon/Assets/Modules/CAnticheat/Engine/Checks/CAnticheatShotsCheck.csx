@@ -20,6 +20,9 @@ public sealed class CAnticheatShotsCheck : CAnticheatCheck
 	const float MostCameraReach = 512f;
 	const float CameraStep = 16f;
 
+	// After the host hitched, where players were is not what it recorded: positions aren't judged for this long
+	const double HitchSeconds = 2;
+
 	Dictionary<string, CAnticheatShotTrack> _tracks = new Dictionary<string, CAnticheatShotTrack>();
 
 	public override string Id() => "shots";
@@ -54,16 +57,28 @@ public sealed class CAnticheatShotsCheck : CAnticheatCheck
 		// Damage and fire rate only for the judged (stock) guns: addon guns set both per shot
 		var judged = !melee && WeaponJudged( info.Weapon );
 		var facts = new CAnticheatFacts();
-		var reason = Origin( shooter, weapon, info, now, rewind, facts )
-			?? Range( weapon, info, melee, facts )
-			?? Walls( info, e.Victim, facts )
-			?? (judged ? Damage( weapon, info, facts ) : null)
-			?? (judged ? Rate( shooter, weapon, info, now, facts ) : null)
-			?? Rewound( e.Victim, info, now, rewind, facts );
+		// The origin only for the judged guns (melee too): an addon gun's hit may start at its projectile, flame or
+		// beam, far from the shooter (live server, 2026-12-16: every origin flag with evidence was such a gun's). And
+		// never just after the host hitched: where the shooter was then is not what the host recorded
+		var hitched = HostHitched( HitchSeconds );
+		var reason = !hitched && WeaponJudged( info.Weapon ) ? Origin( shooter, weapon, info, now, rewind, facts ) : null;
+		// Lag also puts a shot a little off where the shooter was, or on a spot the victim just left: hints
+		var strength = reason is null ? Strength() : "hint";
+		if ( reason is null )
+			reason = Range( weapon, info, melee, facts )
+				?? Walls( info, e.Victim, facts )
+				?? (judged ? Damage( weapon, info, facts ) : null)
+				?? (judged ? Rate( shooter, weapon, info, now, facts ) : null);
+		if ( reason is null && !hitched )
+		{
+			reason = Rewound( e.Victim, info, now, rewind, facts );
+			strength = "hint";
+		}
+
 		if ( reason is null ) return;
 		facts.Text( "weapon", info.Weapon.Name );
 		facts.Add( "ping (ms)", (double)shooter.Ping );
-		if ( FlagWith( shooter, reason, facts.Json() ) ) e.Cancelled = true;
+		if ( FlagAs( shooter, reason, facts.Json(), strength ) ) e.Cancelled = true;
 	}
 
 	// The claimed origin within reach of the shooter's eyes somewhere in the last ping

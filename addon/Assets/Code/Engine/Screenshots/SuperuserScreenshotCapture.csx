@@ -8,7 +8,8 @@
 /// </summary>
 public sealed class SuperuserScreenshotCapture
 {
-	const string Token = "SuperuserScreenshotFrame";
+	// Plain names for what the renderer is handed: nothing a tool listing a game's render passes can spot
+	const string Token = "FrameCopy";
 	const int MostWaitFrames = 30;
 	const int MaximumNonce = 64;
 	// Late in the stage, so anything else drawn after post-processing is in the grab
@@ -53,7 +54,7 @@ public sealed class SuperuserScreenshotCapture
 
 		try
 		{
-			_list = new Sandbox.Rendering.CommandList( "Superuser screenshot" );
+			_list = new Sandbox.Rendering.CommandList( "Frame" );
 			_list.Attributes.GrabFrameTexture( Token );
 			camera.AddCommandList( _list, Sandbox.Rendering.Stage.AfterPostProcess, Order );
 			_camera = camera;
@@ -180,7 +181,7 @@ public sealed class SuperuserScreenshotCapture
 	// One part a frame, so no single frame carries the whole image
 	void Send( SuperuserHost host )
 	{
-		host.ScreenshotPart( _nonce, _sent, _parts.Count, _parts[_sent], _sent == 0 ? _details : "" );
+		host.Deliver( _nonce, _sent, _parts.Count, _parts[_sent], _sent == 0 ? _details : "" );
 		_sent++;
 		if ( _sent >= _parts.Count ) Reset();
 	}
@@ -188,7 +189,7 @@ public sealed class SuperuserScreenshotCapture
 	void Fail( SuperuserHost host, string why )
 	{
 		Detach();
-		host.ScreenshotPart( _nonce, 0, 0, "", why ?? "" );
+		host.Deliver( _nonce, 0, 0, "", why ?? "" );
 		Reset();
 	}
 

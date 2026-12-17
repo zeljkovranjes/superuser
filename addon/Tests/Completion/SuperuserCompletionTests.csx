@@ -33,6 +33,7 @@ public static class SuperuserCompletionTests
 		var reason = SuperuserCompletion.Suggest( "/ban Bigby 1d being very rude", 29, catalog, players );
 		Check( failures, "the remainder keeps its help", reason.ArgumentIndex == 2 && reason.Suggestions.Count == 0 && reason.ArgumentHint.StartsWith( "reason: Why." ) );
 		Zones( failures, players );
+		Areas( failures, players );
 		return failures;
 	}
 
@@ -61,6 +62,28 @@ public static class SuperuserCompletionTests
 		Check( failures, "replacing the map drops old names", string.Join( ",", SuperuserCompletion.Suggest( "propzone remove ", 16, catalog, players ).Suggestions ) == "courtyard" );
 		catalog.Clear();
 		Check( failures, "no zone command means no names", SuperuserCompletion.Suggest( "propzone edit ", 14, catalog, players ).Suggestions.Count == 0 );
+	}
+
+	// Any command shaped like /propzone (an action with edit and remove, then a name) offers its saved names
+	static void Areas( List<string> failures, List<SuperuserPlayerCandidate> players )
+	{
+		var names = SuperuserArgumentDescriptor.Text( "name", "Area name." ).Optional();
+		names.SuggestText( new List<string> { "lobby", "spawn" } );
+		var area = new SuperuserCommandDescriptor( "area", "areas.manage", "Areas.", SuperuserExecutionPolicy.ChangesState )
+			.Argument( SuperuserArgumentDescriptor.Choice( "action", "What to do.", new List<string> { "add", "remove", "edit", "save", "cancel", "list", "message" } ) )
+			.Argument( names )
+			.Argument( SuperuserArgumentDescriptor.Remainder( "detail", "More." ).Optional() );
+		var catalog = new List<SuperuserCommandDescriptor> { area };
+		foreach ( var action in new[] { "edit", "remove", "message" } )
+			Check( failures, "area " + action + " offers saved names", string.Join( ",", SuperuserCompletion.Suggest( "/area " + action + " s", 8 + action.Length, catalog, players ).Suggestions ) == "spawn" );
+		foreach ( var action in new[] { "add", "list", "save" } )
+			Check( failures, "area " + action + " offers no names", SuperuserCompletion.Suggest( "area " + action + " ", 6 + action.Length, catalog, players ).Suggestions.Count == 0 );
+		var message = SuperuserCompletion.Suggest( "/area message spawn Welcome in", 30, catalog, players );
+		Check( failures, "the message text gets no names", message.ArgumentIndex == 2 && message.Suggestions.Count == 0 );
+		var ranks = new SuperuserCommandDescriptor( "rank", "x.y", "Ranks.", SuperuserExecutionPolicy.ChangesState )
+			.Argument( SuperuserArgumentDescriptor.Choice( "action", "What to do.", new List<string> { "create", "remove" } ) )
+			.Argument( names );
+		Check( failures, "a command without edit is not a builder", !SuperuserCompletion.TakesSavedName( ranks, 1 ) && SuperuserCompletion.TakesSavedName( area, 1 ) );
 	}
 
 	static void Check( List<string> failures, string what, bool ok )

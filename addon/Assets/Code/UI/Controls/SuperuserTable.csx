@@ -124,13 +124,18 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 		return index;
 	}
 
-	/// <summary>A cell's width (0: it grows) and alignment, shared by headers and rows.</summary>
+	/// <summary>
+	/// A cell's width (0: it grows) and alignment, shared by headers and rows. When the table is narrower than its
+	/// columns, every column gives way in proportion to its width, a sized one up to half of it (never under 48), and
+	/// its text ends in an ellipsis (SuperuserTable.scss for the growing ones).
+	/// </summary>
 	public static void SizeCell( Sandbox.UI.Panel cell, float width, bool alignRight )
 	{
 		if ( width > 0f )
 		{
 			cell.Style.Width = Sandbox.UI.Length.Pixels( width );
-			cell.Style.FlexShrink = 0f;
+			cell.Style.MinWidth = Sandbox.UI.Length.Pixels( MathF.Min( width, MathF.Max( 48f, width * 0.5f ) ) );
+			cell.Style.FlexShrink = 1f;
 		}
 		else cell.AddClass( "grow" );
 		cell.SetClass( "right", alignRight );

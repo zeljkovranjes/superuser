@@ -41,6 +41,8 @@ public static class SuperuserMenuCommandsJson
 		json["min"] = JsonValue.Create( argument.Minimum );
 		json["max"] = JsonValue.Create( argument.Maximum );
 		json["choices"] = SuperuserMenuJson.Texts( argument.Choices );
+		json["hints"] = SuperuserMenuJson.Texts( argument.Hints );
+		if ( argument.IsRemainder && argument.Words.Count > 0 ) json["words"] = SuperuserMenuJson.Texts( argument.Words );
 		return json;
 	}
 

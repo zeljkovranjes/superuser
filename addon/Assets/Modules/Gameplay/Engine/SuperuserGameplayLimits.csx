@@ -15,7 +15,6 @@ public sealed class SuperuserGameplayLimits
 	static readonly string[] Names = new[] { "props", "entities", "blocks", "buttons", "ropes", "npcs", "vehicles", "lights" };
 	static readonly string[] Keys = new[] { "gameplay.max_props", "gameplay.max_entities", "gameplay.max_blocks", "gameplay.max_buttons", "gameplay.max_ropes", "gameplay.max_npcs", "gameplay.max_vehicles", "gameplay.max_lights" };
 
-	public SuperuserGameplayZones Zones { get; private set; } = new SuperuserGameplayZones();
 	SuperuserGameplayPlaced _placed = new SuperuserGameplayPlaced();
 	int _nativeProps = -1;
 	float _readAt = -100f;
@@ -58,13 +57,13 @@ public sealed class SuperuserGameplayLimits
 
 	public static bool Allowed( string key, Connection player )
 	{
-		if ( key is not null && key.StartsWith( "gameplay.spawn_" ) && !Superuser.SettingBool( "gameplay.enforce_spawns" ) ) return true;
+		if ( (key == SuperuserGameplaySettings.SpawnProps || key == SuperuserGameplaySettings.SpawnEntities) && !Superuser.SettingBoolFor( SuperuserGameplaySettings.EnforceSpawns, player ) ) return true;
 		return Superuser.SettingBoolFor( key, player ) || Superuser.SettingBoolFor( BypassRules, player );
 	}
 
 	public static bool ToolAllowed( Connection player, string name )
 	{
-		if ( !Superuser.SettingBool( "gameplay.enforce_tools" ) ) return true;
+		if ( !Superuser.SettingBoolFor( SuperuserGameplaySettings.EnforceTools, player ) ) return true;
 		if ( Superuser.SettingBoolFor( BypassRules, player ) ) return true;
 		return SuperuserGameplayNames.Allows( name, Superuser.SettingFor( SuperuserGameplaySettings.ToolsAllowed, player ), Superuser.SettingFor( SuperuserGameplaySettings.ToolsDenied, player ) );
 	}
@@ -82,21 +81,21 @@ public sealed class SuperuserGameplayLimits
 
 	public void Begin( Scene scene )
 	{
-		Zones.Load( scene );
 		_placed.Restore( scene );
 	}
 
+	// Prop-free areas are the Area Manager's (its Sandbox hooks refuse spawns into them); props already inside are
+	// moved out here, where placements are tracked
 	public void Tick( Scene scene )
 	{
 		if ( !Superuser.IsReady() ) return;
-		Zones.Tick( scene );
-		_placed.Tick( Zones );
+		var areas = SuperuserAreasNet.Find( scene );
+		_placed.Tick( areas is null ? null : areas.Areas );
 	}
 
 	public void Left( Connection player )
 	{
 		_placed.Left( player );
-		Zones.Left( player );
 	}
 
 	// Sandbox charges buttons to constraints, not props. Respect its last known ceiling even without a rank cap.
@@ -155,18 +154,14 @@ public sealed class SuperuserGameplayLimits
 			return blocks > 0 ? Check( e.Player, SuperuserGameplayBudget.Blocks, blocks, true ) : null;
 		}
 		if ( e.Spawner is BuilderSpawner ) return Check( e.Player, SuperuserGameplayBudget.Blocks, 1, true );
-		if ( e.Spawner is PropSpawner || e.Spawner is MountSpawner )
-		{
-			if ( Zones.Contains( e.Transform.Position, e.Transform.Position ) ) return "This area is prop-free.";
-			return Check( e.Player, SuperuserGameplayBudget.Props, 1, false );
-		}
+		if ( e.Spawner is PropSpawner || e.Spawner is MountSpawner ) return Check( e.Player, SuperuserGameplayBudget.Props, 1, false );
 		return null;
 	}
 
 	public string Placed( Connection player, List<GameObject> roots, bool dupe )
 	{
 		var max = dupe ? MaxDupe( player ) : MaxBatch;
-		var refusal = _placed.Prepare( roots, max, Zones );
+		var refusal = _placed.Prepare( roots, max );
 		if ( refusal is not null ) return refusal;
 		for ( int i = 0; i < SuperuserGameplayBudget.Kinds; i++ )
 		{

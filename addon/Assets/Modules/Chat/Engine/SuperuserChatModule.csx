@@ -11,7 +11,7 @@ public sealed class SuperuserChatModule : SuperuserModule
 	public override string Id() => "chat";
 	public override string Title() => "Staff messages";
 	public override string Description() => "Adds /pm and /asay on the game's chat. Turn it off and those commands go away. The game's chat box stays.";
-	public override string Author() => "chomnr";
+	public override string Author() => "ZEROPOINTBRUH";
 	public override string Version() => "1.0";
 
 	public override void Start()

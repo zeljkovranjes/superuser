@@ -386,6 +386,13 @@ public static class Superuser
 		return state.ReadModuleData( parts[0], parts[1] );
 	}
 
+	/// <summary>
+	/// Whether the OnJoin a module is hearing repeats an earlier one: the modules restarted (one was turned on or off,
+	/// scripts were republished) and hear every player who is already online again. What a player should get once per
+	/// visit (a welcome, a join announcement) skips these.
+	/// </summary>
+	public static bool JoinRepeats() => State().Rejoining;
+
 	/// <summary>Saves a module file (journaled, A/B copies, read back). Null when saved, else why not in plain words.</summary>
 	public static string ModuleWrite( string name, string json )
 	{
@@ -692,6 +699,25 @@ public static class Superuser
 	/// player left first), "failed", or "" for an id the host doesn't keep (never asked, or removed since).
 	/// </summary>
 	public static string ScreenshotStatus( string id ) => State().Screenshots.Status( id );
+
+	/// <summary>
+	/// <see cref="RequestScreenshot"/> without an audit entry, for a module's routine captures that it throws away
+	/// with <see cref="DiscardScreenshot"/> (the audit log would hold nothing else). Null when refused.
+	/// </summary>
+	public static string RequestRoutineScreenshot( Connection target, string reason )
+	{
+		var state = State();
+		// Its own name: routine captures never use up the budget a module's flag screenshots share
+		var request = state.Screenshots.Request( state, SuperuserHost.Find( Game.ActiveScene ), null, "Routine", target, reason );
+		return request is null ? null : request.Id;
+	}
+
+	/// <summary>Removes a kept screenshot a module asked for and no longer needs. False when it isn't kept.</summary>
+	public static bool DiscardScreenshot( string id )
+	{
+		var state = State();
+		return state.Screenshots.Discard( state, id );
+	}
 
 	/// <summary>
 	/// Whether Superuser runs on this machine as the host and has loaded its data. A module's object can be on the host

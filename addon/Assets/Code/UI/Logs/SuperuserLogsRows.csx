@@ -63,7 +63,7 @@ public static class SuperuserLogsRows
 		var what = !player && entry.TargetName != "" ? entry.Text + ": " + entry.TargetName : entry.Text;
 		Set( row, 0, SuperuserLogsTime.Clock( entry.AtTicks, nowTicks ), "", "", SuperuserLogsTime.Exact( entry.AtTicks ) );
 		Set( row, 1, Actor( entry ), entry.ActorSteamId, "", entry.ActorSteamId );
-		Set( row, 2, what, "", "", "" );
+		Set( row, 2, what, "", "", what );
 		Set( row, 3, player ? Target( entry ) : "", entry.TargetSteamId, "", entry.TargetSteamId );
 		Set( row, 4, "", "", "", "" );
 		Set( row, 5, "", "", "", "" );
@@ -91,6 +91,7 @@ public static class SuperuserLogsRows
 		{
 			case "audit": return SuperuserLocale.Text( "Audit" );
 			case "connections": return SuperuserLocale.Text( "Connections" );
+			case "chat": return SuperuserLocale.Text( "Chat" );
 			case "kills": return SuperuserLocale.Text( "Kills" );
 			case "spawns": return SuperuserLocale.Text( "Spawns" );
 			case "tools": return SuperuserLocale.Text( "Tools" );

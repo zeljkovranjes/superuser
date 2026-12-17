@@ -152,12 +152,12 @@ public static class SuperuserCommands
 				.Argument( SuperuserArgumentDescriptor.Text( "template", "The template, e.g. harassment (see /punishments)." ) )
 				.Argument( SuperuserArgumentDescriptor.Remainder( "note", "Added to the template's reason." ).Optional() ),
 			Read( "punishments", SuperuserPermissions.Punish, "List the punishment templates and their ladders, rank limits and warning-points rules." ),
-			new SuperuserCommandDescriptor( "punishment", SuperuserPermissions.PunishmentManage, "Change a rank's limit, when warning points expire, or a warning-points escalation.",
+			new SuperuserCommandDescriptor( "punishment", SuperuserPermissions.PunishmentManage, "Change a rank's limit, warning-points expiry or escalation, or add or remove a punishment template.",
 					SuperuserExecutionPolicy.ChangesState )
 				.Argument( SuperuserArgumentDescriptor.Choice( "action", "limit, expiry, escalation or template.", new List<string> { "limit", "expiry", "escalation", "template" } ) )
-				.Argument( SuperuserArgumentDescriptor.Text( "first", "limit: the rank. expiry: days. escalation: points." ) )
-				.Argument( SuperuserArgumentDescriptor.Text( "second", "limit: ban or gag. escalation: kick, ban, gag or none." ).Optional() )
-				.Argument( SuperuserArgumentDescriptor.Text( "third", "limit: a length (30m, 7d, perm) or none. escalation: the ban or gag length." ).Optional() ),
+				.Argument( SuperuserArgumentDescriptor.Text( "first", "limit: the rank. expiry: days. escalation: points. template: add or remove." ) )
+				.Argument( SuperuserArgumentDescriptor.Text( "second", "limit: ban or gag. escalation: kick, ban, gag or none. template: the template ID." ).Optional() )
+				.Argument( SuperuserArgumentDescriptor.Remainder( "third", "limit: a length or none. escalation: the ban or gag length. template add: days|reason|steps (e.g. 30|Chat spam|warn 1|gag 1h|kick|ban 7d)." ).Optional() ),
 			new SuperuserCommandDescriptor( "evasion", SuperuserPermissions.EvasionReview, "Show a player's ban-evasion score and evidence, or link, unlink (dismiss) or reset a match.",
 					SuperuserExecutionPolicy.ChangesState )
 				.Argument( SuperuserArgumentDescriptor.Text( "what", "A player (name or Steam ID), or link, unlink or reset." ) )

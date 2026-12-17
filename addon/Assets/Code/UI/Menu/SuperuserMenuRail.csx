@@ -9,13 +9,13 @@ public sealed class SuperuserMenuRail : Sandbox.UI.Panel
 	Sandbox.UI.Panel _entries;
 	List<Sandbox.UI.Panel> _bands = new List<Sandbox.UI.Panel>();
 	List<int> _bandStart = new List<int>();
+	string _selected = "";
 
 	public SuperuserMenuRail( System.Action<string> pick )
 	{
 		_pick = pick;
 		AddClass( "menu-rail" );
-		_entries = AddChild<Sandbox.UI.Panel>( "rail-entries" );
-		AddChild<Sandbox.UI.Panel>( "rail-spacer" );
+		_entries = AddChild<Sandbox.UI.Panel>( "rail-entries superuser-scroll" );
 		if ( SuperuserLocale.IsEnabled() ) AddChild( new SuperuserLocaleSwitcher() );
 		var search = AddChild<Sandbox.UI.Panel>( "rail-entry rail-search" );
 		SuperuserIcons.Add( search, "search" ).AddClass( "rail-icon" );
@@ -35,28 +35,48 @@ public sealed class SuperuserMenuRail : Sandbox.UI.Panel
 		_entries.DeleteChildren( true );
 		_bands.Clear();
 		_bandStart.Clear();
+		_selected = "";
 		var group = "";
+		var parent = _entries;
 		for ( int i = 0; i < slots.Count; i++ )
 		{
 			var next = slots[i].Section.RailGroup() ?? "";
-			if ( next != "" && next != group )
+			if ( next != group )
 			{
 				group = next;
-				var label = _entries.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( group ) ) );
-				label.AddClass( "rail-group" );
-				_bands.Add( label );
-				_bandStart.Add( i );
+				parent = group == "" ? _entries : AddBand( group, i );
 			}
-			slots[i].RailEntry = AddEntry( slots[i] );
+			slots[i].RailEntry = AddEntry( parent, slots[i] );
 		}
 	}
 
-	Sandbox.UI.Panel AddEntry( SuperuserMenuSlot slot )
+	Sandbox.UI.Panel AddBand( string name, int first )
 	{
-		var entry = _entries.AddChild<Sandbox.UI.Panel>( "rail-entry hidden" );
+		var band = _entries.AddChild<Sandbox.UI.Panel>( "rail-band" );
+		_bands.Add( band );
+		_bandStart.Add( first );
+		var key = "rail/" + name;
+		band.SetClass( "folded", SuperuserUiMemory.GetFlag( key, false ) );
+		var header = band.AddChild<Sandbox.UI.Panel>( "rail-group" );
+		SuperuserText.Clip( header.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( name ) ) ) ).AddClass( "rail-caption" );
+		SuperuserIcons.Add( header, "chevron-down" ).AddClass( "rail-chevron" );
+		System.Action toggle = () =>
+		{
+			var folded = !band.HasClass( "folded" );
+			band.SetClass( "folded", folded );
+			SuperuserUiMemory.SetFlag( key, folded );
+		};
+		header.AddEventListener( "onclick", toggle );
+		return band.AddChild<Sandbox.UI.Panel>( "rail-items" );
+	}
+
+	Sandbox.UI.Panel AddEntry( Sandbox.UI.Panel parent, SuperuserMenuSlot slot )
+	{
+		var entry = parent.AddChild<Sandbox.UI.Panel>( "rail-entry hidden" );
 		var icon = slot.Section.Icon() ?? "";
 		SuperuserIcons.Add( entry, icon != "" ? icon : "frame" ).AddClass( "rail-icon" );
-		SuperuserText.Clip( entry.AddChild( new Sandbox.UI.Label( slot.Section.Title() ?? slot.Id ) ) ).AddClass( "rail-name" );
+		var title = slot.Id == "modules" ? SuperuserLocale.Text( "All modules" ) : slot.Section.Title() ?? slot.Id;
+		SuperuserText.Clip( entry.AddChild( new Sandbox.UI.Label( title ) ) ).AddClass( "rail-name" );
 		SuperuserIcons.Add( entry, "window-restore" ).AddClass( "rail-popped" );
 		var id = slot.Id;
 		System.Action click = () => { Pick( id ); };
@@ -88,9 +108,18 @@ public sealed class SuperuserMenuRail : Sandbox.UI.Panel
 			var from = _bandStart[band];
 			var until = band + 1 < _bandStart.Count ? _bandStart[band + 1] : slots.Count;
 			var shown = false;
+			var selected = false;
 			for ( int i = from; i < until; i++ )
-				if ( slots[i].Allowed ) { shown = true; break; }
+			{
+				if ( !slots[i].Allowed || slots[i].RailEntry.Parent == _entries ) continue;
+				shown = true;
+				if ( slots[i].Id == current ) selected = true;
+			}
 			_bands[band].SetClass( "hidden", !shown );
+			_bands[band].SetClass( "selected", selected );
+			// Palette navigation can select a page inside a collapsed group.
+			if ( selected && current != _selected ) _bands[band].RemoveClass( "folded" );
 		}
+		_selected = current;
 	}
 }

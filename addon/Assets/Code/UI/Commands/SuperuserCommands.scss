@@ -125,10 +125,12 @@
 	.command-duration-preview
 	{
 		flex-basis: 100%;
+		min-width: 0;
 		font-family: $font-body;
-		font-size: $fs-kbd;
+		font-size: $fs-label;
+		line-height: 16px;
 		color: $text-2;
-		white-space: nowrap;
+		white-space: normal;
 
 		&.hidden { display: none; }
 	}

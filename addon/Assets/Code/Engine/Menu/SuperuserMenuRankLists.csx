@@ -71,6 +71,8 @@ public static class SuperuserMenuRankLists
 		json["immunity"] = JsonValue.Create( group is null ? SuperuserOwners.OwnerImmunity : group.Immunity );
 		json["effectiveImmunity"] = JsonValue.Create( group is null ? SuperuserOwners.OwnerImmunity : state.Resolver.GroupLevel( id ) );
 		json["parents"] = SuperuserMenuJson.Texts( group is null ? new List<string>() : group.Parents() );
+		// The client may have only one page of ranks. Supply the host's complete breadth-first override order.
+		if ( group is not null ) json["settingRanks"] = SuperuserMenuJson.Texts( state.Data.Ranks.Ancestors( id ) );
 		json["members"] = JsonValue.Create( id == SuperuserRanks.PlayerGroup ? 0 : counts.ContainsKey( id ) ? counts[id] : 0 );
 		if ( !full ) return json;
 		json["allowed"] = SuperuserMenuJson.Texts( Entries( group is null ? null : group.Permissions, SuperuserPermissionEffect.Allow ) );
@@ -163,7 +165,8 @@ public static class SuperuserMenuRankLists
 			json["key"] = JsonValue.Create( matches[i] );
 			json["title"] = JsonValue.Create( state.PermissionTitle( matches[i] ) );
 			json["category"] = JsonValue.Create( state.PermissionCategory( matches[i] ) );
-			json["description"] = JsonValue.Create( SuperuserMenuPermissionText.Describe( matches[i] ) );
+			var description = state.PermissionDescription( matches[i] );
+			json["description"] = JsonValue.Create( description == "" ? SuperuserMenuPermissionText.Describe( matches[i] ) : description );
 			json["module"] = JsonValue.Create( state.PermissionOwner( matches[i] ) );
 			json["effect"] = JsonValue.Create( effects[i] );
 			items.Add( json );

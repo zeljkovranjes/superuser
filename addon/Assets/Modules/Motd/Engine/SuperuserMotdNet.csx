@@ -82,7 +82,7 @@ public sealed class SuperuserMotdNet : Component
 		Document = document.Write();
 		try
 		{
-			Html = Superuser.ModuleRead( SuperuserMotdModule.HtmlFile ) ?? "";
+			Html = SuperuserMotdMarkup.ReadPage( Superuser.ModuleRead( SuperuserMotdModule.HtmlFile ) );
 		}
 		catch ( Exception e )
 		{
@@ -142,7 +142,7 @@ public sealed class SuperuserMotdNet : Component
 		if ( Mode == "command" ) return;
 		// Per server: having seen one server's message says nothing about another's, even when both say the same
 		var seenKey = "motd/seen/" + Server;
-		var hash = (Source ?? "") == "url" ? (Page ?? "") : (Source ?? "") == "html" ? (Html ?? "") : document.Md5();
+		var hash = Source == "url" ? ("url:" + Page).Md5() : Source == "html" ? ("html:" + Html).Md5() : document.Md5();
 		if ( Mode == "changed" && SuperuserUiMemory.Get( seenKey, "" ) == hash ) return;
 		SuperuserUiMemory.Set( seenKey, hash );
 		Open();
@@ -196,7 +196,7 @@ public sealed class SuperuserMotdNet : Component
 			return;
 		}
 
-		var problem = Superuser.ModuleWrite( SuperuserMotdModule.HtmlFile, html );
+		var problem = Superuser.ModuleWrite( SuperuserMotdModule.HtmlFile, SuperuserMotdMarkup.PackPage( html ) );
 		if ( problem is not null )
 		{
 			Answer( caller, false, "Not saved: " + problem );

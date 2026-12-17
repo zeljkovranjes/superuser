@@ -17,6 +17,19 @@ public sealed class SuperuserPlayerCommandsServer
 	public SuperuserPlayerCommandsGate Gate { get; private set; } = new SuperuserPlayerCommandsGate();
 	public SuperuserPlayerCommandsSchedule Schedule { get; private set; } = new SuperuserPlayerCommandsSchedule();
 	public SuperuserPlayerCommandsReload Reload { get; private set; } = new SuperuserPlayerCommandsReload();
+	public SuperuserPlayerCommandsMap Change { get; private set; }
+
+	/// <summary>Queue one change, leaving the command time to reply and finish its audit before the scene goes.</summary>
+	public string RequestMap( string map, bool restart, Connection caller, SuperuserPlayerCommandsTask scheduled )
+	{
+		if ( !SuperuserHost.IsHostMachine() || !Superuser.IsReady() ) return NoMapLoads;
+		if ( Change is not null ) return "A map change is already under way.";
+		map = restart ? SuperuserPlayerCommandsMapTarget.Current( CurrentMap() ) : (map ?? "").Trim().ToLowerInvariant();
+		if ( restart && !SuperuserPlayerCommandsMapTarget.CanRestart( map ) ) return "The current map couldn't be told.";
+		if ( !restart && !SuperuserMapsLists.IsIdent( map ) ) return "Give the map's package ident, such as facepunch.construct.";
+		Change = new SuperuserPlayerCommandsMap( map, restart, caller, scheduled );
+		return null;
+	}
 
 	/// <summary>Reads the saved gate and schedule; a file that can't be read keeps the defaults and is reported.</summary>
 	public void Load( long now )
@@ -92,7 +105,7 @@ public sealed class SuperuserPlayerCommandsServer
 	}
 
 	// A scheduled action runs only while its author (the console always) still holds /schedule and the action's own permission
-	static bool MayStillRun( SuperuserPlayerCommandsTask task )
+	public static bool MayStillRun( SuperuserPlayerCommandsTask task )
 	{
 		if ( task.Actor == "console" ) return true;
 		return Superuser.HasPlayer( task.Actor, SuperuserPlayerCommandsCatalog.Prefix + "schedule" ) && Superuser.HasPlayer( task.Actor, ActionPermission( task.Kind ) );
@@ -105,10 +118,18 @@ public sealed class SuperuserPlayerCommandsServer
 	/// <summary>Once a second: a map load that was asked for, warnings before scheduled restarts and map changes, then whatever is due.</summary>
 	public void Tick( SuperuserPlayerCommandsNet net )
 	{
+		if ( net.GameObject.IsDestroyed || !SuperuserHost.IsHostMachine() ) return;
+		if ( Change is not null )
+		{
+			if ( Change.Step( this ) ) Change = null;
+			else if ( Change.Loading ) return;
+		}
 		if ( Reload.Pending != "" && SuperuserUtc.Seconds( DateTime.UtcNow ) >= Reload.PendingAt )
 		{
-			Leave( Reload.Pending );
-			return;
+			var pending = Reload.Pending;
+			var problem = Reload.Drop();
+			if ( problem is null ) SuperuserPlayerCommandsMap.LoadNow( this, pending );
+			else Log.Warning( "Superuser player commands: skipped pending map load; couldn't clear it: " + problem );
 		}
 
 		if ( Schedule.Count == 0 ) return;
@@ -129,14 +150,16 @@ public sealed class SuperuserPlayerCommandsServer
 			if ( unsaved is not null && task.Kind != SuperuserPlayerCommandsTask.Announce ) continue;
 			Log.Info( $"Superuser player commands: running the {task.Describe()} {task.ActorName} scheduled." );
 			if ( task.Kind == SuperuserPlayerCommandsTask.Announce ) net.Announce( task.Argument );
-			else if ( task.Kind == SuperuserPlayerCommandsTask.Map ) Leave( task.Argument );
-			else Leave( CurrentMap() );
+			else
+			{
+				var problem = RequestMap( task.Argument, task.Kind == SuperuserPlayerCommandsTask.Restart, null, task );
+				if ( problem is not null ) Log.Warning( "Superuser player commands: scheduled map load skipped: " + problem );
+			}
 		}
 	}
 
 	/// <summary>
-	/// The map being played (what a restart loads again), or "" when it can't be told: the scene's map instance that
-	/// loads the launch map (as Sandbox's saves read it), else any map instance.
+	/// The launch map, or the active map scene when Sandbox loaded a scene directly without a MapInstance.
 	/// </summary>
 	public static string CurrentMap()
 	{
@@ -144,12 +167,15 @@ public sealed class SuperuserPlayerCommandsServer
 		MapInstance any = null;
 		foreach ( var instance in Game.ActiveScene.GetAllComponents<MapInstance>() )
 		{
-			if ( instance.UseMapFromLaunch && !string.IsNullOrEmpty( instance.MapName ) ) return instance.MapName;
+			if ( string.IsNullOrEmpty( instance.MapName ) ) continue;
+			if ( instance.UseMapFromLaunch ) return instance.MapName;
 			if ( any is null ) any = instance;
 		}
 
-		return any is null ? "" : any.MapName ?? "";
+		if ( any is not null ) return any.MapName;
+		var path = Game.ActiveScene.Source is SceneFile scene ? scene.ResourcePath : "";
+		return SuperuserPlayerCommandsMapTarget.MapScene( path ) ? path : "";
 	}
 
-	void Leave( string map ) => SuperuserPlayerCommandsMap.LoadNow( this, map );
+	public static string MapTitle() => SuperuserPlayerCommandsMapTarget.Title( CurrentMap() );
 }

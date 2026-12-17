@@ -1,7 +1,7 @@
 /// <summary>
 /// Each online player's movement settings as the host publishes them to every machine (the owner moves their own
 /// player): "steamid:walk,run,crouch,jump,accel,decel,scale;…", speeds in units per second, times in milliseconds
-/// and maximum scale in hundredths. 0 keeps the game's own value.
+/// and maximum scale in hundredths. A zero speed stops that movement. Missing entries restore the controller.
 /// </summary>
 public static class SuperuserGameplayMovement
 {
@@ -48,6 +48,14 @@ public static class SuperuserGameplayMovement
 		}
 
 		return true;
+	}
+
+	/// <summary>Only timing values use zero to keep the controller's own value.</summary>
+	public static float Value( int[] values, int index, float original )
+	{
+		if ( values is null ) return original;
+		if ( index == Acceleration || index == Deceleration ) return values[index] == 0 ? original : values[index] * 0.001f;
+		return values[index];
 	}
 
 	// A whole number from 0 to MaximumValue, or -1

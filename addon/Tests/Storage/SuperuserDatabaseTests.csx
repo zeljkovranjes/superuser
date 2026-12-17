@@ -31,6 +31,14 @@ public static class SuperuserDatabaseTests
 		catch ( Exception )
 		{
 		}
+		try
+		{
+			SuperuserDatabase.Read( "SUDB1\n2\n1\na\n1\n1\n1\na\n1\n2\n", backKeys, backValues );
+			failures.Add( "conflicting rows for the same path were accepted" );
+		}
+		catch ( Exception )
+		{
+		}
 		return failures;
 	}
 }

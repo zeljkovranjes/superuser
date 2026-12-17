@@ -5,7 +5,39 @@
 /// </summary>
 public static class SuperuserPunishmentEdit
 {
-	/// <summary>The rules with <c>group</c>'s longest <c>kind</c> set to <c>longest</c>, or cleared (no limit) when null.</summary>
+	/// <summary>A template's forget window, reason and one or more ladder steps, separated by pipes.</summary>
+	public static SuperuserPunishmentTemplate ParseTemplate( string id, string detail )
+	{
+		var parts = (detail ?? "").Split( '|' );
+		if ( parts.Length < 3 ) throw new Exception( "Add a template as days|reason|step, e.g. 30|Chat spam|warn 1|gag 1h." );
+		var window = parts[0].Trim();
+		var days = SuperuserArgumentParser.IsInteger( window ) ? SuperuserArgumentParser.ReadInteger( window ) : -1;
+		if ( days < 0 || days > SuperuserPunishmentTemplate.MaximumForgetDays )
+			throw new Exception( $"Forget offences after 0-{SuperuserPunishmentTemplate.MaximumForgetDays} days (0 keeps them forever)." );
+		var template = new SuperuserPunishmentTemplate( id, parts[1].Trim(), (int)days );
+		for ( var i = 2; i < parts.Length; i++ )
+		{
+			var step = parts[i].Trim().ToLowerInvariant();
+			var space = step.IndexOf( ' ' );
+			var kind = space < 0 ? step : step.Substring( 0, space );
+			var value = space < 0 ? "" : step.Substring( space + 1 ).Trim();
+			if ( kind == "warn" )
+			{
+				var points = SuperuserArgumentParser.IsInteger( value ) ? SuperuserArgumentParser.ReadInteger( value ) : -1;
+				if ( points < 1 || points > SuperuserModerationRecord.MaximumPoints )
+					throw new Exception( $"Use warn followed by 1-{SuperuserModerationRecord.MaximumPoints} points." );
+				template.Then( SuperuserPunishmentStep.Warn( (int)points ) );
+			}
+			else
+			{
+				if ( kind == "kick" && value != "" ) throw new Exception( "A kick takes no length." );
+				template.Then( ParseStep( kind, value ) );
+			}
+		}
+		return template;
+	}
+
+	/// <summary>The rules with the given template added or removed.</summary>
 	public static SuperuserPunishmentSettings WithTemplate( SuperuserPunishmentSettings settings, SuperuserPunishmentTemplate template, bool add )
 	{
 		var copy = Copy( settings );
@@ -14,6 +46,7 @@ public static class SuperuserPunishmentEdit
 		return copy;
 	}
 
+	/// <summary>The rules with <c>group</c>'s longest <c>kind</c> set to <c>longest</c>, or cleared (no limit) when null.</summary>
 	public static SuperuserPunishmentSettings WithLimit( SuperuserPunishmentSettings settings, string group, SuperuserModerationKind kind, SuperuserDuration longest )
 	{
 		var copy = Copy( settings );

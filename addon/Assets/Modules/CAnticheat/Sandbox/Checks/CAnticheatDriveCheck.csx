@@ -20,6 +20,8 @@ public sealed class CAnticheatDriveCheck : CAnticheatMotionCheck
 	public override string Title() => "Prop driving";
 	public override string Description() => "Flying a driven prop faster than the server's drive speed (with sprint) allows. Drives of props the server's rules don't let the player touch are stopped cleanly without a flag. Blocking stops the drive.";
 	public override string Actions() => "log,block,kick,ban";
+	// The host measures the prop itself and blocking only ends the drive: stopped out of the box
+	public override string DefaultAction() => "block";
 
 	public override void Define()
 	{
