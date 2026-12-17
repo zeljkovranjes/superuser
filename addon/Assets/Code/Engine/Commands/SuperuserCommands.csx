@@ -80,7 +80,9 @@ public static class SuperuserCommands
 			case "user": return SuperuserRankDefinitionActions.User( state, host, actor, arguments );
 			case "explain": return SuperuserRankDefinitionActions.Explain( state, arguments );
 			case "audit": return Audit( state, host, caller, actor, arguments );
-			case "storage": return state.Storage.Run( state, actor, arguments.Text( "action" ) );
+			case "storage":
+				return state.Storage.Run( state, actor, arguments.Text( "action" ), arguments.Has( "address" ) ? arguments.Text( "address" ) : "",
+					arguments.Has( "key" ) ? arguments.Text( "key" ) : "" );
 		}
 
 		return SuperuserCommandResult.Refused( "unsupported", $"/{name} has no handler." );
@@ -187,8 +189,11 @@ public static class SuperuserCommands
 			Read( "explain", SuperuserPermissions.PermissionsExplain, "Why a player has a permission, or doesn't." )
 				.Argument( SuperuserArgumentDescriptor.Player( "target", "The player: their exact name, or a Steam ID.", SuperuserTargetPolicy.AnyPlayer ) )
 				.Argument( SuperuserArgumentDescriptor.Text( "key", "The permission key." ) ),
-			new SuperuserCommandDescriptor( "storage", SuperuserPermissions.StorageManage, "Check storage, convert legacy files or save pending changes (owners).", SuperuserExecutionPolicy.ChangesState )
-				.Argument( SuperuserArgumentDescriptor.Choice( "action", "status, convert or flush.", new List<string> { "status", "convert", "flush" } ) ),
+			new SuperuserCommandDescriptor( "storage", SuperuserPermissions.StorageManage, "Check storage, convert legacy files, save pending changes or set up remote storage (owners).", SuperuserExecutionPolicy.ChangesState )
+				.Argument( SuperuserArgumentDescriptor.Choice( "action", "status, convert, flush, remote, connect, upload, restore, disconnect or retry.",
+					new List<string> { "status", "convert", "flush", "remote", "connect", "upload", "restore", "disconnect", "retry" } ) )
+				.Argument( SuperuserArgumentDescriptor.Text( "address", "For connect: the storage service's address (https://…)." ).Optional() )
+				.Argument( SuperuserArgumentDescriptor.Text( "key", "For connect: the service's access key." ).Optional() ),
 			new SuperuserCommandDescriptor( "audit", SuperuserPermissions.AuditManage, "Export the audit log to the server's data folder (owners).", SuperuserExecutionPolicy.ChangesState )
 				.Argument( SuperuserArgumentDescriptor.Choice( "action", "export.", new List<string> { "export" } ) )
 				.Argument( SuperuserArgumentDescriptor.Text( "value", "24h, 7d, 30d or all." ) ),

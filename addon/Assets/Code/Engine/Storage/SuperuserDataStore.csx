@@ -7,6 +7,9 @@ public sealed class SuperuserDataStore : SuperuserStore
 	SuperuserRecordFile _records = new SuperuserRecordFile();
 	List<string> _retire = new List<string>();
 
+	/// <summary>The record table (superuser/store.db), for remote storage.</summary>
+	public SuperuserRecordFile Records => _records;
+
 	public override string Read( string path )
 	{
 		if ( IsRecord( path ) ) return _records.Get( path ) ?? ReadText( path );
@@ -175,16 +178,7 @@ public sealed class SuperuserDataStore : SuperuserStore
 		}
 	}
 
-	static bool IsRecord( string path )
-	{
-		if ( string.IsNullOrEmpty( path ) || !path.StartsWith( "superuser/" ) ) return false;
-		if ( path == "superuser/storage.json" || path == "superuser/owners.json" || path == "superuser/ui.json" ) return false;
-		if ( path.StartsWith( "superuser/windows/" ) || path.StartsWith( "superuser/logs/" ) || path.StartsWith( "superuser/audit/" ) ) return false;
-		if ( path.StartsWith( "superuser/chat/" ) || path.StartsWith( "superuser/backups/" ) || path.StartsWith( "superuser/damaged/" ) ) return false;
-		if ( path.StartsWith( "superuser/screenshots/" ) ) return false;
-		if ( path.EndsWith( ".corrupt" ) || path.EndsWith( ".ndjson" ) || path.EndsWith( ".rec" ) ) return false;
-		return path.EndsWith( ".json" ) || path.EndsWith( ".json.bak" ) || path.EndsWith( ".row" );
-	}
+	static bool IsRecord( string path ) => SuperuserRemotePaths.IsRecord( path );
 
 	void Absorb( string folder )
 	{

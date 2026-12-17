@@ -93,7 +93,12 @@ public static class SuperuserPermissions
 
 	/// <summary>Set how long the audit log is kept and export it; owners only (no group has it by default).</summary>
 	public const string AuditManage = "admin.audit.manage";
+
+	/// <summary>Check storage, convert legacy files and save pending changes; owners only (no group has it by default).</summary>
 	public const string StorageManage = "admin.storage.manage";
+
+	/// <summary>Connect, change or disconnect the remote database, upload to it and restore from it; owners only (no group has it by default).</summary>
+	public const string StorageRemote = "admin.storage.remote";
 
 	/// <summary>All of the above, for registering them with the resolver.</summary>
 	public static List<string> All() => new List<string>
@@ -101,7 +106,7 @@ public static class SuperuserPermissions
 		Help, ResultsOwn, Kick, Warn, Unwarn, Note, Gag, Ungag, Ban, Unban, UnbanOwn, BanIp, Amend, AmendOwn, History, Screenshot, Ip, PlayersView, Punish, PunishmentManage,
 		Rollback, Report, ReportsRead, ReportsHandle,
 		LimitsBypass, EvasionReview, EvasionBypass, ChatRead, AuditRead, PermissionsExplain, SecurityManage, SettingsEdit, SettingsPresets,
-		RanksManage, ModulesManage, ModulesView, Vanish, RanksDefine, AuditManage, StorageManage,
+		RanksManage, ModulesManage, ModulesView, Vanish, RanksDefine, AuditManage, StorageManage, StorageRemote,
 	};
 
 	/// <summary>
@@ -114,7 +119,7 @@ public static class SuperuserPermissions
 		Kick, Warn, Unwarn, Note, Gag, Ungag, Ban, Unban, UnbanOwn, BanIp, Amend, AmendOwn, History, Screenshot, Ip, PlayersView,
 		Punish, PunishmentManage, Rollback, ReportsRead, ReportsHandle, LimitsBypass, EvasionReview, ChatRead, AuditRead,
 		PermissionsExplain, SecurityManage, SettingsEdit, SettingsPresets, RanksManage, ModulesManage, ModulesView, Vanish,
-		RanksDefine, AuditManage, StorageManage,
+		RanksDefine, AuditManage, StorageManage, StorageRemote,
 	};
 
 	/// <summary>The keys that open the players lists and profiles: viewing, or any player action.</summary>

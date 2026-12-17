@@ -7,7 +7,13 @@ public sealed class SuperuserStorageHost
 	string _failure;
 	string _lastWarning;
 	float _due;
+	SuperuserRemoteHost _remote;
+	// While remote storage is in use: early checkpoints after staff actions
+	SuperuserRemoteSaveBudget _budget = new SuperuserRemoteSaveBudget();
 	public SuperuserBufferedStore Buffered { get; private set; }
+
+	/// <summary>Why owners should look at remote storage now, "" when all is well (or it isn't used).</summary>
+	public string RemoteProblem => _remote is null ? "" : _remote.Problem;
 
 	public void Begin( SuperuserHostState state, SuperuserStore store )
 	{
@@ -20,11 +26,14 @@ public sealed class SuperuserStorageHost
 		Buffered = store;
 		_due = RealTime.Now + Interval;
 		state.Data.Audit.Daily = entry => store.Logs.Append( entry );
+		if ( !state.IsMigrated ) _remote = SuperuserRemoteHost.Open( store );
 	}
 
-	public SuperuserCommandResult Run( SuperuserHostState state, string actor, string action )
+	public SuperuserCommandResult Run( SuperuserHostState state, string actor, string action, string address, string key )
 	{
-		if ( !state.Resolver.MayEditRanks( actor ).IsAllowed ) return SuperuserCommandResult.Refused( "denied", "Only owners manage storage." );
+		var denied = SuperuserRemoteAccess.Refusal( state.Resolver, actor, action );
+		if ( denied is not null ) return SuperuserCommandResult.Refused( "denied", denied );
+		if ( SuperuserRemoteAccess.IsRemote( action ) ) return Remote( state, action, address, key );
 		if ( action == "status" )
 		{
 			if ( _failure is not null ) return SuperuserCommandResult.Refused( "failed", _failure );
@@ -68,10 +77,62 @@ public sealed class SuperuserStorageHost
 			state.Menu.Changed();
 			Log.Info( "Superuser: conversion complete. Sharded storage active." );
 		}
-		if ( Buffered is null || now < _due ) return;
+		if ( _remote is not null ) _remote.Update( state, host, now );
+		// An early checkpoint only while remote storage is in use; every checkpoint clears it, so one left due by a
+		// disconnect can never make the server save each frame
+		var early = _remote is not null && _remote.InUse && _budget.IsDue( now );
+		if ( Buffered is null || (now < _due && !early) ) return;
+		var started = DateTime.UtcNow.Ticks;
 		var problem = state.Checkpoint();
+		_budget.Checkpointed( now, (DateTime.UtcNow.Ticks - started) / 10000000.0 );
 		_due = now + (problem is null ? Interval : 5f);
 		if ( problem is not null && problem != _lastWarning ) state.NotifyStaff( host, "Storage flush failed; retrying: " + problem );
 		_lastWarning = problem;
+	}
+
+	/// <summary>
+	/// After a staff or console action, while remote storage is in use: an early checkpoint, so the change reaches the
+	/// remote copy at once (<see cref="SuperuserRemoteSaveBudget"/>: 1 s later, spaced by max( 2 s, 20 times the last
+	/// checkpoint's length ), none while a checkpoint takes over half a second, at most 20 in 10 minutes; the 45 s one
+	/// still runs). A checkpoint of the owner's 1 MB of records took 94 to 101 ms (2026-12-17).
+	/// </summary>
+	public void SaveSoon()
+	{
+		if ( _remote is null || !_remote.InUse || Buffered is null ) return;
+		_budget.Ask( RealTime.Now );
+	}
+
+	// Remote storage (storage remote|connect|upload|restore|disconnect|retry): only the original host, only database storage
+	SuperuserCommandResult Remote( SuperuserHostState state, string action, string address, string key )
+	{
+		string why = null;
+		if ( state.IsMigrated ) why = "Only the server that keeps the data can use remote storage. This server took over the game from its host.";
+		else if ( Buffered is null ) why = "Remote storage needs database storage. Run storage convert first.";
+		if ( action == "remote" ) return SuperuserCommandResult.Success( SuperuserRemoteHost.Status( _remote, Buffered, why ) );
+		if ( why is not null ) return SuperuserCommandResult.Refused( "unsupported", why );
+		if ( action == "connect" )
+		{
+			if ( address == "" || key == "" ) return SuperuserCommandResult.Refused( "invalid", "Give the address and the access key: storage connect <address> <key>." );
+			_remote ??= new SuperuserRemoteHost( Buffered );
+			var problem = _remote.Connect( address, key );
+			return problem is null ? SuperuserCommandResult.Success( "connecting" ) : SuperuserCommandResult.Refused( "invalid", problem );
+		}
+		// A cfg this start couldn't read is still removed by disconnect
+		var saved = FileSystem.Data.FileExists( SuperuserRemotePaths.Config ) || FileSystem.Data.FileExists( SuperuserRemotePaths.Config + ".bak" );
+		if ( action == "disconnect" && (saved || (_remote is not null && _remote.Sync.Config is not null)) )
+		{
+			_remote ??= new SuperuserRemoteHost( Buffered );
+			var failed = _remote.Disconnect();
+			_remote = null;
+			return failed is null ? SuperuserCommandResult.Success( "Remote storage is off. The address and key were removed; the remote and local data are unchanged." )
+				: SuperuserCommandResult.Refused( "storage", failed );
+		}
+		if ( _remote is null || _remote.Sync.Config is null )
+			return SuperuserCommandResult.Refused( "nochange", _remote is not null && _remote.Sync.Error != "" ? _remote.Sync.Error : "Remote storage isn't connected." );
+		var refused = _remote.Act( action );
+		if ( refused is not null ) return SuperuserCommandResult.Refused( "nochange", refused );
+		if ( action == "upload" ) return SuperuserCommandResult.Success( "Uploading this server's records to the remote database." );
+		if ( action == "restore" ) return SuperuserCommandResult.Success( "Fetching the remote records. Restart the server when it says the restore is ready." );
+		return SuperuserCommandResult.Success( "Trying again." );
 	}
 }

@@ -15,6 +15,9 @@ public sealed class SuperuserBufferedStore : SuperuserStore
 	bool _removeImport;
 
 	public SuperuserStorageService Players { get; private set; }
+	public SuperuserDataStore Disk => _disk;
+	/// <summary>Why a staged remote restore was refused at this start (null when none was).</summary>
+	public string RestoreRefused { get; set; }
 	public SuperuserDailyLog Logs { get; private set; }
 
 	public SuperuserBufferedStore( SuperuserDataStore disk )

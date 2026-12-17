@@ -20,6 +20,19 @@ public sealed class SuperuserRecordFile
 
 	public int Count => _keys.Count;
 
+	/// <summary>While remote storage tracks changes: the list each changed mirrored path joins. Written before the table is saved.</summary>
+	public SuperuserRemotePending Remote { get; set; }
+
+	/// <summary>Goes up with every put or removal (remote storage caches its totals until it changes).</summary>
+	public int Version { get; private set; }
+
+	/// <summary>Adds every record name, in table order.</summary>
+	public void CopyKeys( List<string> into )
+	{
+		Open();
+		into.AddRange( _keys );
+	}
+
 	/// <summary>The file that was opened was the previous table. The next save writes the current one.</summary>
 	public bool Legacy => _legacy;
 
@@ -98,9 +111,15 @@ public sealed class SuperuserRecordFile
 			_positions[key] = _keys.Count;
 			_keys.Add( key );
 			_values.Add( value ?? "" );
+			if ( Remote is not null && SuperuserRemotePaths.IsMirrored( key ) ) Remote.Mark( key );
 		}
-		else _values[at] = value ?? "";
+		else
+		{
+			if ( Remote is not null && _values[at] != (value ?? "") && SuperuserRemotePaths.IsMirrored( key ) ) Remote.Mark( key );
+			_values[at] = value ?? "";
+		}
 		_dirty = true;
+		Version++;
 	}
 
 	public void Remove( string key )
@@ -113,6 +132,8 @@ public sealed class SuperuserRecordFile
 		_keys.RemoveAt( at );
 		_values.RemoveAt( at );
 		_dirty = true;
+		Version++;
+		if ( Remote is not null && SuperuserRemotePaths.IsMirrored( key ) ) Remote.Mark( key );
 	}
 
 	public void RemovePrefix( string prefix )
@@ -122,6 +143,8 @@ public sealed class SuperuserRecordFile
 		{
 			if ( !_keys[i].StartsWith( prefix ) ) continue;
 			_removed.Add( _keys[i] );
+			if ( Remote is not null && SuperuserRemotePaths.IsMirrored( _keys[i] ) ) Remote.Mark( _keys[i] );
+			Version++;
 			_positions.Clear();
 			_keys.RemoveAt( i );
 			_values.RemoveAt( i );
@@ -177,6 +200,13 @@ public sealed class SuperuserRecordFile
 			catch ( Exception e ) { return Path + ": " + e.Message; }
 		}
 		var text = SuperuserDatabase.Write( _keys, _values );
+		// Remote storage's change list first (once a save, both copies): a crash may send a record again, never lose one
+		if ( Remote is not null && Remote.IsDirty )
+		{
+			var unsaved = SuperuserRemoteCopies.Write( new SuperuserRemoteDisk(), SuperuserRemotePaths.Pending, Remote.Text() );
+			if ( unsaved is not null ) return unsaved;
+			Remote.Saved();
+		}
 		var problem = WriteChecked( Temporary, text );
 		if ( problem is not null ) return problem;
 		if ( previous is not null )

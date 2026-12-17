@@ -94,6 +94,10 @@ public static class SuperuserMenuParts
 			if ( state.BackupError != "" ) problems.Add( Problem( "storage.backup", "amber", "Today's backup failed", state.BackupError, "", "" ) );
 		}
 
+		var remote = state.Storage.RemoteProblem;
+		if ( remote != "" && problems.Count < MostProblems && state.Has( id, SuperuserPermissions.StorageRemote ) )
+			problems.Add( Problem( "storage.remote", "amber", "Remote storage needs a look", remote, "storage", "" ) );
+
 		if ( state.Has( id, SuperuserPermissions.ReportsRead ) && problems.Count < MostProblems )
 		{
 			var waiting = state.Data.Reports.OpenCount();
