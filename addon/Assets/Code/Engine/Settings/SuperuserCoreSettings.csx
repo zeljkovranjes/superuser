@@ -68,7 +68,7 @@ public static class SuperuserCoreSettings
 			"Ban join message", "Shown when a banned player is refused. Tokens: {reason} {until} {id} {appeal}. Empty uses the built-in sentences.", false ).ForOwners();
 		state.Settings.Registry.Declare( join, state.Data.Settings );
 		var echo = new SuperuserSettingDefinition( ModerationModule, StaffEcho, "choice", "off", 0, 0, "off,anonymous,named", "Moderation", SuperuserSettingDefinition.SharedSection,
-			"Staff action echo", "After a successful staff command: off, a line that hides who did it, or a line that names them.", false ).ForOwners();
+			"Staff action echo", "Show successful staff actions to audit readers in staff chat. Anonymous shows the command only; named adds who ran it. Arguments and replies stay out of chat.", false ).ForOwners();
 		state.Settings.Registry.Declare( echo, state.Data.Settings );
 		var chat = new SuperuserSettingDefinition( AlertsModule, AlertsChat, "bool", "true", 0, 0, "", "Alerts", SuperuserSettingDefinition.SharedSection,
 			"Staff chat alerts", "Send Superuser alerts and status notices (CAnticheat alerts, join alerts, save confirmations) to staff chat. Turn off to keep chat quiet and check them in the menu and logs instead.", false );

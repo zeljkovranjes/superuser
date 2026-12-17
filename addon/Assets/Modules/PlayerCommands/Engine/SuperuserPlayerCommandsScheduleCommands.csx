@@ -20,11 +20,13 @@ public static class SuperuserPlayerCommandsScheduleCommands
 		var seconds = SuperuserPlayerCommandsWhen.SecondsFrom( when, now );
 		string problem = null;
 		if ( seconds < 0 ) problem = $"'{when}' isn't a time: give a length such as 10m or 2h, or a time of day in UTC such as 21:40 (at most a week ahead).";
-		else if ( kind == SuperuserPlayerCommandsTask.Announce && (detail == "" || detail.Length > SuperuserPlayerCommandsWorld.MaximumAnnouncement) )
-			problem = $"Give the announcement after the time, 1 to {SuperuserPlayerCommandsWorld.MaximumAnnouncement} characters.";
-		else if ( kind == SuperuserPlayerCommandsTask.Map && !SuperuserMapsLists.IsIdent( detail.ToLowerInvariant() ) )
-			problem = "A scheduled map change needs a package ident, such as facepunch.construct.";
-		if ( kind == SuperuserPlayerCommandsTask.Map ) detail = detail.ToLowerInvariant();
+		else if ( kind == SuperuserPlayerCommandsTask.Announce && (detail == "" || detail.Length > SuperuserPlayerCommandsTask.MaximumArgumentLength) )
+			problem = $"Give the announcement after the time, 1 to {SuperuserPlayerCommandsTask.MaximumArgumentLength} characters.";
+		else if ( kind == SuperuserPlayerCommandsTask.Map )
+		{
+			detail = detail.ToLowerInvariant();
+			if ( !SuperuserMapsLists.IsIdent( detail ) ) problem = "A scheduled map change needs a package ident, such as facepunch.construct.";
+		}
 		else if ( kind == SuperuserPlayerCommandsTask.Restart && detail != "" )
 			problem = "A scheduled restart doesn't take a map.";
 		if ( problem is not null )

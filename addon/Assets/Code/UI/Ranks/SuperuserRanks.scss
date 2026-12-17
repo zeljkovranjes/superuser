@@ -155,6 +155,9 @@
 .ranks-note
 {
 	padding: $s-2 0;
+	flex-shrink: 0;
+	white-space: normal;
+	line-height: 19px;
 	font-family: $font-body;
 	font-size: $fs-body;
 	color: $text-2;

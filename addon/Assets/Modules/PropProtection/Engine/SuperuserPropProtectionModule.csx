@@ -154,7 +154,10 @@ public sealed class SuperuserPropProtectionModule : SuperuserModule
 	public override void OnSettingChanged( string key )
 	{
 		var net = SuperuserPropProtectionNet.Find( Game.ActiveScene );
-		if ( net is not null && net.IsRunning ) net.State.Settings.Read();
+		if ( net is null || !net.IsRunning ) return;
+		var settings = net.State.Settings;
+		settings.Read();
+		net.Publish( net.Allowed, net.Buddies, SuperuserPropProtectionRules.Guards( settings ) );
 	}
 
 	public override void OnJoin( Connection player )

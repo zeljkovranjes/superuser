@@ -20,30 +20,30 @@ public sealed class SuperuserMotdScreen : PanelComponent
 	public static void OpenUrl( Scene scene, string url )
 	{
 		var screen = Ensure( scene );
-		if ( screen is not null ) screen.OpenPage( Filled( url ), true );
+		if ( screen is not null ) screen.OpenPage( Filled( url, true ), true );
 	}
 
 	public static void OpenHtml( Scene scene, string html )
 	{
 		var screen = Ensure( scene );
-		if ( screen is not null ) screen.OpenPage( Filled( html ), false );
+		if ( screen is not null ) screen.OpenPage( Filled( html, false ), false );
 	}
 
-	static string Filled( string text )
+	static string Filled( string text, bool url )
 	{
 		var local = Connection.Local;
 		var name = local is null ? "" : local.DisplayName;
 		var map = "";
 		try
 		{
-			map = SuperuserPlayerCommandsServer.CurrentMap();
+			map = SuperuserPlayerCommandsServer.MapTitle();
 		}
 		catch ( Exception )
 		{
 			map = "";
 		}
 
-		return SuperuserMotdMarkup.Tokens( text, name, Connection.All.Count.ToString(), Networking.ServerName ?? "", map );
+		return SuperuserMotdMarkup.Page( text, name ?? "", Connection.All.Count.ToString(), Networking.ServerName ?? "", map, url );
 	}
 
 	public static void OpenIn( Scene scene, SuperuserMotdDocument document )
@@ -76,7 +76,7 @@ public sealed class SuperuserMotdScreen : PanelComponent
 	public void OpenPage( string url, bool requireHttps )
 	{
 		url = (url ?? "").Trim();
-		if ( requireHttps && !url.StartsWith( "https://", StringComparison.OrdinalIgnoreCase ) ) return;
+		if ( requireHttps && !url.StartsWith( "https://", System.StringComparison.OrdinalIgnoreCase ) ) return;
 		if ( !requireHttps && url == "" ) return;
 		_document = null;
 		_pendingUrl = url;
@@ -149,7 +149,10 @@ public sealed class SuperuserMotdScreen : PanelComponent
 		scroll.Style.FlexShrink = 0;
 		scroll.Style.Padding = Sandbox.UI.Length.Pixels( 16f );
 		scroll.Style.Set( "overflow-y", "scroll" );
-		var body = scroll.AddChild( new Sandbox.UI.Label( _pendingUrl ) );
+		var body = scroll.AddChild<Sandbox.UI.Label>( "motd-html" );
+		body.IsRich = true;
+		body.Text = SuperuserMotdMarkup.RichPage( _pendingUrl );
+		body.Style.Width = Sandbox.UI.Length.Percent( 100f );
 		body.Style.FontSize = Sandbox.UI.Length.Pixels( 15f );
 		body.Style.FontColor = new Color( 0.925f, 0.925f, 0.933f );
 		body.Style.WhiteSpace = Sandbox.UI.WhiteSpace.Normal;

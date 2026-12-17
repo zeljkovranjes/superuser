@@ -43,22 +43,24 @@ public sealed class SuperuserMapsChange
 		Restart = restart;
 		Seconds = seconds;
 		By = by.Id;
-		ByName = by.DisplayName ?? "";
+		ByName = Clip( by.DisplayName ?? "" );
 		StartedAt = RealTime.Now;
 		Warned = false;
 		Approved = false;
 	}
 
+	static string Clip( string text ) => text.Length > SuperuserMapsSeen.MostTitle ? text.Substring( 0, SuperuserMapsSeen.MostTitle ) : text;
+
 	public void Approve( string title )
 	{
-		Title = title;
+		Title = Clip( title );
 		Approved = true;
 	}
 
 	public void Count( string title, float now )
 	{
 		Stage = "counting";
-		Title = title;
+		Title = Clip( title );
 		StartedAt = now;
 		At = now + Seconds;
 	}

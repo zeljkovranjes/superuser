@@ -307,20 +307,19 @@ public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IE
 		var owner = player.Network.Owner;
 		if ( owner is null ) return;
 		var maxHealth = SuperuserGameplaySettings.Whole( SuperuserGameplaySettings.MaxHealth, owner, 100000 );
-		if ( maxHealth > 0 || SuperuserGameplaySettings.Whole( SuperuserGameplaySettings.MaxArmour, owner, 100000 ) > 0 )
-			SuperuserGameplayOriginals.Of( player.GameObject ).RememberMaxima( player );
+		SuperuserGameplayOriginals.Of( player.GameObject ).RememberMaxima( player );
 		var spawnHealth = SuperuserGameplaySettings.Whole( SuperuserGameplaySettings.SpawnHealth, owner, 100000 );
 		if ( maxHealth > 0 ) player.MaxHealth = maxHealth;
-		if ( maxHealth > 0 || spawnHealth > 0 ) player.Health = spawnHealth > 0 ? Math.Min( spawnHealth, player.MaxHealth ) : player.MaxHealth;
+		player.Health = spawnHealth > 0 ? Math.Min( spawnHealth, player.MaxHealth ) : player.MaxHealth;
 		var maxArmour = SuperuserGameplaySettings.Whole( SuperuserGameplaySettings.MaxArmour, owner, 100000 );
 		var spawnArmour = SuperuserGameplaySettings.Whole( SuperuserGameplaySettings.SpawnArmour, owner, 100000 );
-		if ( maxArmour > 0 ) player.MaxArmour = maxArmour;
-		if ( spawnArmour > 0 ) player.Armour = Math.Min( spawnArmour, player.MaxArmour );
+		player.MaxArmour = maxArmour;
+		player.Armour = Math.Min( spawnArmour, player.MaxArmour );
 	}
 
 	/// <summary>
 	/// The host, once a second and after max health or armour changed: each player's maximums follow their rank's
-	/// settings, back to the game's own at 0 (also after a rank change), with health and armour kept within them.
+	/// settings (also after a rank change), with health and armour kept within them.
 	/// </summary>
 	public static void Cap( Scene scene )
 	{
@@ -331,11 +330,9 @@ public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IE
 			if ( owner is null ) continue;
 			var maxHealth = SuperuserGameplaySettings.Whole( SuperuserGameplaySettings.MaxHealth, owner, 100000 );
 			var maxArmour = SuperuserGameplaySettings.Whole( SuperuserGameplaySettings.MaxArmour, owner, 100000 );
-			var originals = player.Components.Get<SuperuserGameplayOriginals>();
-			if ( originals is null && maxHealth == 0 && maxArmour == 0 ) continue;
-			originals ??= SuperuserGameplayOriginals.Of( player.GameObject );
+			var originals = SuperuserGameplayOriginals.Of( player.GameObject );
 			originals.RememberMaxima( player );
-			Limit( player, maxHealth > 0 ? maxHealth : originals.MaxHealth, maxArmour > 0 ? maxArmour : originals.MaxArmour );
+			Limit( player, maxHealth > 0 ? maxHealth : originals.MaxHealth, maxArmour );
 		}
 	}
 

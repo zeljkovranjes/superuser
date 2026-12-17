@@ -29,6 +29,8 @@ public static class SuperuserGameplaySettings
 	public const string Loadout = "gameplay.loadout";
 	public const string WeaponsAllowed = "gameplay.weapons_allowed";
 	public const string WeaponsDenied = "gameplay.weapons_denied";
+	public const string EnforceTools = "gameplay.enforce_tools";
+	public const string EnforceSpawns = "gameplay.enforce_spawns";
 	public const string ToolsAllowed = "gameplay.tools_allowed";
 	public const string ToolsDenied = "gameplay.tools_denied";
 
@@ -93,16 +95,16 @@ public static class SuperuserGameplaySettings
 		Superuser.Setting( RunSpeed, "integer", "475", 0, 4000, "", group, Section, "Run speed", "Units per second while holding the run key. 475 is Sandbox's own. 0 stops running.", false );
 		Superuser.Setting( CrouchSpeed, "integer", "110", 0, 2000, "", group, Section, "Crouch speed", "Units per second while crouched. 110 is Sandbox's own. 0 stops crouched movement.", false );
 		Superuser.Setting( JumpSpeed, "integer", "300", 0, 3000, "", group, Section, "Jump strength", "Upward speed of a jump. 300 is Sandbox's own. 0 stops jumping.", false );
-		Superuser.Setting( Acceleration, "number", "0", 0, 5, "", group, Section, "Acceleration time", "Seconds to reach full speed. 0 is instant, which is what Sandbox uses.", true );
-		Superuser.Setting( Deceleration, "number", "0", 0, 5, "", group, Section, "Deceleration time", "Seconds to come to a stop. 0 is instant, which is what Sandbox uses.", true );
+		Superuser.Setting( Acceleration, "number", "0", 0, 5, "", group, Section, "Acceleration time", "Seconds to reach full speed. 0 keeps the game's own timing.", true );
+		Superuser.Setting( Deceleration, "number", "0", 0, 5, "", group, Section, "Deceleration time", "Seconds to come to a stop. 0 keeps the game's own timing.", true );
 		Superuser.Setting( AllowNoclip, "bool", "true", 0, 0, "", group, Section, "Noclip", "Players can toggle noclip (while the server's Allow Noclip is on).", false );
 		Superuser.Setting( AllowCarry, "bool", "true", 0, 0, "", group, Section, "Carry props", "Players can pick up and carry props with their hands (while the server's Carry Props is on).", false );
 	}
 	static void DeclareHealth()
 	{
 		const string group = "Health";
-		Superuser.Setting( MaxHealth, "integer", "100", 0, 100000, "", group, Section, "Max health", "The most health a player can have. 100 is Sandbox's own.", false );
-		Superuser.Setting( SpawnHealth, "integer", "100", 0, 100000, "", group, Section, "Spawn health", "Health when they spawn, up to the max. 100 is Sandbox's own.", false );
+		Superuser.Setting( MaxHealth, "integer", "100", 0, 100000, "", group, Section, "Max health", "The most health a player can have. 0 keeps the game's own maximum.", false );
+		Superuser.Setting( SpawnHealth, "integer", "100", 0, 100000, "", group, Section, "Spawn health", "Health when they spawn, up to the max. 0 starts at the maximum.", false );
 		Superuser.Setting( MaxArmour, "integer", "100", 0, 100000, "", group, Section, "Max armour", "The most armour a player can have. 100 is Sandbox's own.", true );
 		Superuser.Setting( SpawnArmour, "integer", "0", 0, 100000, "", group, Section, "Spawn armour", "Armour when they spawn, up to the max. Sandbox starts at 0.", false );
 	}
@@ -125,10 +127,8 @@ public static class SuperuserGameplaySettings
 			"When set, players can only hold these weapons; others are taken away. Empty allows every weapon.", true );
 		Superuser.Setting( WeaponsDenied, "list", "", 0, 0, "", "Weapons", Section, "Blocked weapons",
 			"Weapons players can't hold: taken away, and refused on pickup, spawn and start.", false );
-		Superuser.Setting( "gameplay.enforce_tools", "bool", "true", 0, 0, "", "Tools", "settings", "Enforce tool lists",
+		Superuser.Setting( EnforceTools, "bool", "true", 0, 0, "", "Tools", Section, "Enforce tool lists",
 			"When on, the allow and deny lists below stop tool actions. Off leaves those lists saved but unused.", false );
-		Superuser.Setting( "gameplay.enforce_spawns", "bool", "true", 0, 0, "", "Spawning", "settings", "Enforce spawn lists",
-			"When on, spawn allow and deny rules apply. Off leaves them saved but unused.", false );
 		Superuser.Setting( ToolsAllowed, "list", "", 0, 0, "", "Tools", Section, "Only these tools",
 			"When set, players can only use these toolgun modes (remover, weld, balloon). Empty allows every tool.", true );
 		Superuser.Setting( ToolsDenied, "list", "", 0, 0, "", "Tools", Section, "Blocked tools", "Toolgun modes this rank can't use, e.g. inflator, rope, button. Denies win over the allow list.", false );
@@ -137,6 +137,8 @@ public static class SuperuserGameplaySettings
 	static void DeclareSpawning()
 	{
 		const string group = "Spawning";
+		Superuser.Setting( EnforceSpawns, "bool", "true", 0, 0, "", group, Section, "Enforce spawn lists",
+			"Off skips the spawn switches below, including Workshop content. Building, weapon restrictions and limits still apply.", false );
 		Superuser.Setting( SpawnProps, "bool", "true", 0, 0, "", group, Section, "Props", "Players can spawn props.", false );
 		Superuser.Setting( SpawnEntities, "bool", "true", 0, 0, "", group, Section, "Entities", "Players can spawn entities (lights, dynamite, buttons, ...).", false );
 		Superuser.Setting( SpawnNpcs, "bool", "true", 0, 0, "", group, Section, "NPCs", "Players can spawn NPCs.", false );

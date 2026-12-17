@@ -58,13 +58,13 @@ public sealed class SuperuserGameplayLimits
 
 	public static bool Allowed( string key, Connection player )
 	{
-		if ( key is not null && key.StartsWith( "gameplay.spawn_" ) && !Superuser.SettingBool( "gameplay.enforce_spawns" ) ) return true;
+		if ( (key == SuperuserGameplaySettings.SpawnProps || key == SuperuserGameplaySettings.SpawnEntities) && !Superuser.SettingBoolFor( SuperuserGameplaySettings.EnforceSpawns, player ) ) return true;
 		return Superuser.SettingBoolFor( key, player ) || Superuser.SettingBoolFor( BypassRules, player );
 	}
 
 	public static bool ToolAllowed( Connection player, string name )
 	{
-		if ( !Superuser.SettingBool( "gameplay.enforce_tools" ) ) return true;
+		if ( !Superuser.SettingBoolFor( SuperuserGameplaySettings.EnforceTools, player ) ) return true;
 		if ( Superuser.SettingBoolFor( BypassRules, player ) ) return true;
 		return SuperuserGameplayNames.Allows( name, Superuser.SettingFor( SuperuserGameplaySettings.ToolsAllowed, player ), Superuser.SettingFor( SuperuserGameplaySettings.ToolsDenied, player ) );
 	}

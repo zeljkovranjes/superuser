@@ -44,11 +44,12 @@ public static class SuperuserDatabase
 		}
 		else if ( magic != Previous ) throw new Exception( "This record table is from another version." );
 		var count = Number( Line( text, at ) );
+		var seen = new HashSet<string>();
 		for ( var i = 0; i < count; i++ )
 		{
 			var key = Take( text, at );
 			var value = Take( text, at );
-			if ( key.Length == 0 || keys.Contains( key ) ) throw new Exception( "The record table is damaged." );
+			if ( key.Length == 0 || !seen.Add( key ) ) throw new Exception( "The record table is damaged." );
 			keys.Add( key );
 			values.Add( value );
 		}

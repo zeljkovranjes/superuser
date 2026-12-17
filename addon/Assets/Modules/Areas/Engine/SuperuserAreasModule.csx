@@ -7,7 +7,7 @@ public sealed class SuperuserAreasModule : SuperuserModule
 	public override string Id() => "areas";
 	public override string Title() => "Areas";
 	public override string Description() => "Box and polygon volumes with enter messages.";
-	public override string Author() => "chomnr";
+	public override string Author() => "ZEROPOINTBRUH";
 	public override string Version() => "1.0";
 	public override bool EnabledByDefault() => false;
 
@@ -17,7 +17,7 @@ public sealed class SuperuserAreasModule : SuperuserModule
 		Superuser.Command( new SuperuserCommandDescriptor( "area", Manage, "Add or remove a volume.", SuperuserExecutionPolicy.ChangesState )
 			.Argument( SuperuserArgumentDescriptor.Choice( "action", "add or remove.", new List<string> { "add", "remove" } ) )
 			.Argument( SuperuserArgumentDescriptor.Text( "name", "The volume's name." ) )
-			.Argument( SuperuserArgumentDescriptor.Remainder( "detail", "add: box minx miny minz maxx maxy maxz message" ).Optional() ) );
+			.Argument( SuperuserArgumentDescriptor.Remainder( "detail", "box minx miny minz maxx maxy maxz message, or polygon minz maxz x,y x,y x,y ... message" ).Optional() ) );
 		SuperuserAreasNet.Ensure( Game.ActiveScene );
 	}
 
@@ -27,6 +27,12 @@ public sealed class SuperuserAreasModule : SuperuserModule
 		if ( net is null ) return;
 		net.Halt();
 		net.GameObject.Destroy();
+	}
+
+	public override void OnLeave( Connection player )
+	{
+		var net = SuperuserAreasNet.Find( Game.ActiveScene );
+		if ( net is not null && player is not null ) net.Leave( player );
 	}
 
 	public override void OnCommand( string command, Connection caller )

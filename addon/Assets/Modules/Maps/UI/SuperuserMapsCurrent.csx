@@ -66,7 +66,8 @@ public sealed class SuperuserMapsCurrent : Sandbox.UI.Panel
 		else _status.Tooltip = "";
 		_cancel.SetClass( "hidden", (stage != "checking" && stage != "counting") || !seen.Countdown );
 		var busy = stage != "";
-		_restart.SetEnabled( !busy, busy ? SuperuserLocale.Text( "A map change is already under way." ) : "" );
+		var ready = seen is not null && SuperuserPlayerCommandsMapTarget.CanRestart( seen.Map );
+		_restart.SetEnabled( !busy && ready, busy ? SuperuserLocale.Text( "A map change is already under way." ) : ready ? "" : SuperuserLocale.Text( "The current map couldn't be told." ) );
 	}
 
 	/// <summary>Lets go of the thumbnail (the page closed).</summary>

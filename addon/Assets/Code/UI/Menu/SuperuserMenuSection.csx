@@ -25,11 +25,11 @@ public class SuperuserMenuSection
 	/// </summary>
 	public virtual int Order() => 100;
 
-	/// <summary>Rail heading. Built-in bands: Play, Moderation, Server, Modules.</summary>
+	/// <summary>Rail heading. Built-in bands: Overview, Moderation, Server, Modules.</summary>
 	public virtual string RailGroup()
 	{
 		var order = Order();
-		if ( order < 20 ) return "Play";
+		if ( order < 18 ) return "Overview";
 		if ( order < 40 ) return "Moderation";
 		if ( order < 60 ) return "Server";
 		return "Modules";

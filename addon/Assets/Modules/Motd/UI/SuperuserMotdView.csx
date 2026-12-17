@@ -15,6 +15,8 @@ public sealed class SuperuserMotdView : Sandbox.UI.Panel
 	Sandbox.UI.Panel _close;
 	Sandbox.UI.Label _closeText;
 	SuperuserMotdDocument _document;
+	string _hostname;
+	string _map;
 	List<Sandbox.UI.Panel> _blocks = new List<Sandbox.UI.Panel>();
 	float _openedAt;
 	int _picked = -1;
@@ -40,6 +42,8 @@ public sealed class SuperuserMotdView : Sandbox.UI.Panel
 	public void Show( SuperuserMotdDocument document, string player, string players )
 	{
 		_document = document;
+		_hostname = Networking.ServerName ?? "";
+		_map = SuperuserPlayerCommandsServer.MapTitle();
 		_openedAt = RealTime.Now;
 		Editor = null;
 		Style.Width = Sandbox.UI.Length.Pixels( (float)document.Width );
@@ -52,7 +56,7 @@ public sealed class SuperuserMotdView : Sandbox.UI.Panel
 		var bar = _skin.AddChild<Sandbox.UI.Panel>( "motd-bar" );
 		System.Action window = () => { if ( Editing && Picked is not null ) Picked.Invoke( -1 ); };
 		bar.AddEventListener( "onclick", window );
-		bar.AddChild( new Sandbox.UI.Label( SuperuserMotdMarkup.Plain( document.Title, player, players ), "motd-title" ) );
+		bar.AddChild( new Sandbox.UI.Label( SuperuserMotdMarkup.Plain( document.Title, player, players, _hostname, _map ), "motd-title" ) );
 		_body = _skin.AddChild<Sandbox.UI.Panel>( "motd-body" );
 		_blocks.Clear();
 		for ( var i = 0; i < document.Blocks.Count && i < SuperuserMotdDocument.MostBlocks; i++ )
@@ -113,7 +117,7 @@ public sealed class SuperuserMotdView : Sandbox.UI.Panel
 
 			var label = row.AddChild( new Sandbox.UI.Label( "", "motd-words" ) );
 			label.IsRich = true;
-			label.Text = SuperuserMotdMarkup.Rich( lines[i] == "" ? " " : lines[i], player, players );
+			label.Text = SuperuserMotdMarkup.Rich( lines[i] == "" ? " " : lines[i], player, players, _hostname, _map );
 		}
 	}
 

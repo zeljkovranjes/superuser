@@ -41,6 +41,7 @@ public static class SuperuserCommandRunner
 		}
 
 		var command = dispatch.Command;
+		if ( dispatch.Owner == SuperuserClaim.Owner ) arguments = "";
 		var gated = SuperuserSettingActions.Gate( state, actor, dispatch );
 		if ( gated is not null )
 		{
@@ -68,7 +69,7 @@ public static class SuperuserCommandRunner
 		if ( audited && result.Outcome == "success" )
 		{
 			state.AwaitSave( caller );
-			SuperuserStaffEcho.After( state, host, actorName, command.Name, result.Message );
+			SuperuserStaffEcho.After( state, host, actor, actorName, command.Name );
 		}
 		return result;
 	}

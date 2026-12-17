@@ -25,6 +25,7 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 	[Sync( SyncFlags.FromHost )] public string VanishSeers { get; set; } = "";
 
 	SuperuserHostState _state;
+	List<ChatMessageEvent> _pendingChat = new List<ChatMessageEvent>();
 	bool _storageFailed;
 	SuperuserClientState _client = new SuperuserClientState();
 	SuperuserScreenshotClient _shots;
@@ -60,6 +61,7 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 			if ( _state is null && !_storageFailed ) Begin();
 			if ( _state is null ) return;
 			if ( Networking.IsActive && !GameObject.Network.Active ) GameObject.NetworkSpawn( true, null );
+			if ( _pendingChat.Count > 0 ) RecordPublicChat();
 			_state.Update( this );
 			if ( Networking.IsActive && _state.Handoff.IsCarrying ) _handoff = SuperuserHandoff.Keep( Scene, _handoff, _state );
 		}
@@ -73,6 +75,7 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 	// (only that: never this machine's own data, which stays as it was)
 	void Begin()
 	{
+		_pendingChat.Clear();
 		if ( !_tookOver )
 		{
 			SuperuserStore store;
@@ -118,29 +121,17 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 		Begin();
 	}
 
-	/// <summary>
-	/// The host left and this machine is the new host; the scene, this object with it, came from the previous host's
-	/// snapshot. Superuser starts over on what that host handed over (a state already begun here, on this machine's
-	/// own data while the snapshot loaded, is stopped first).
-	/// </summary>
+	/// <summary>Refuse active bans; player capacity stays with the game and engine.</summary>
 	public bool AcceptConnection( Connection channel, ref string reason )
 	{
 		if ( _state is null || !_state.IsReady || channel is null ) return true;
 		var banned = _state.Refusal( Adapter, channel );
-		if ( banned is not null )
-		{
-			reason = banned;
-			return false;
-		}
-
-		var cap = Networking.MaxPlayers;
-		if ( cap <= 0 || Connection.All.Count < cap ) return true;
-		var id = channel.SteamId.ToString();
-		if ( _state.Has( id, "playercommands.map" ) ) return true;
-		reason = "The server is full.";
+		if ( banned is null ) return true;
+		reason = banned;
 		return false;
 	}
 
+	/// <summary>Start over on the previous host's handoff, not this machine's own data.</summary>
 	public void OnBecameHost( Connection previousHost )
 	{
 		_tookOver = true;
@@ -373,31 +364,37 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 		if ( _state is not null ) _state.Disconnected( this, channel );
 	}
 
-	/// <summary>
-	/// Public chat stays the game's box. A gagged player's line is dropped here, and every other line is kept for Logs.
-	/// </summary>
+	/// <summary>Handle the staff shortcut and gags before the game relays public chat.</summary>
 	public void OnChatMessage( ChatMessageEvent e )
 	{
-		if ( !IsHostMachine() || e is null || e.Suppress || _state is null ) return;
+		if ( !IsHostMachine() || e is null || e.Suppress || _state is null || !_state.IsReady ) return;
 		var sender = e.Sender;
-		var who = sender is null ? "Server" : (sender.DisplayName ?? "Player");
-		var text = e.Message ?? "";
-		if ( sender is not null && OpensMenu( text ) && _state.IsStaff( sender.SteamId.ToString() ) )
+		var id = SuperuserHostState.PlayerId( sender );
+		if ( id is null || e.RecipientFilter is not null ) return;
+		var text = (e.Message ?? "").Trim();
+		if ( OpensMenu( text ) && _state.IsStaff( id ) )
 		{
 			e.Suppress = true;
 			if ( Connection.Local is not null && Connection.Local.Id == sender.Id ) SuperuserMenu.OpenIn( Scene );
 			else using ( Rpc.FilterInclude( sender ) ) ShowMenu();
 			return;
 		}
-		if ( sender is not null && _state.Data.Ledger.Active( sender.SteamId.ToString(), SuperuserModerationKind.VoiceGag, SuperuserHostState.Now() ) is not null )
+		if ( _state.Data.Ledger.Active( id, SuperuserModerationKind.VoiceGag, SuperuserHostState.Now() ) is not null )
 		{
 			e.Suppress = true;
-			SuperuserActivityLog.Write( "chat", who + " (gagged, hidden): " + text );
 			_state.Notify( this, sender, "You are gagged. That message was not sent." );
 			return;
 		}
 
-		SuperuserActivityLog.Write( "chat", who + ": " + text );
+		// Other listeners may still suppress the message or make it private. Never retain command lines.
+		if ( text != "" && text[0] != '/' && text[0] != '!' && text[0] != '@' && _pendingChat.Count < 200 ) _pendingChat.Add( e );
+	}
+
+	void RecordPublicChat()
+	{
+		foreach ( var e in _pendingChat )
+			if ( !e.Suppress && e.RecipientFilter is null ) _state.Activity.Write( _state, "chat", e.Sender, e.Message, null, "" );
+		_pendingChat.Clear();
 	}
 
 	/// <summary>Staff typed !menu or /menu in chat. Opens the admin menu on their machine and keeps the line out of chat.</summary>

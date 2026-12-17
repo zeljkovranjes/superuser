@@ -124,29 +124,51 @@
 	padding: $s-2 0;
 	background-color: $tone-alt;
 
-	.rail-entries { flex-direction: column; }
-	.rail-spacer { flex-grow: 1; }
-}
+	// Only the navigation scrolls; language and search stay within reach.
+	.rail-entries
+	{
+		flex-direction: column;
+		flex-grow: 1;
+		flex-basis: 0;
+		min-height: 0;
+		gap: $s-1;
+		margin-bottom: $s-1;
+	}
 
-// A band name, same capitals as the entries, quieter and not a row
-.rail-group
-{
-	flex-shrink: 0;
-	align-items: center;
-	height: 22px;
-	margin-top: $s-3;
-	padding: 0 $s-3;
-	font-family: $font-ui;
-	font-size: $fs-kbd;
-	font-weight: 600;
-	letter-spacing: $track;
-	text-transform: uppercase;
-	color: $text-2;
-	white-space: nowrap;
-	overflow: hidden;
+	.rail-band, .rail-items
+	{
+		flex-direction: column;
+		flex-shrink: 0;
+	}
 
-	&:first-child { margin-top: 0; }
-	&.hidden { display: none; }
+	.rail-band.hidden, .rail-band.folded .rail-items { display: none; }
+	.rail-band.folded .rail-chevron { transform: rotate( -90deg ); }
+	.rail-band.folded.selected .rail-group { color: $text; background-color: $tone-active; }
+
+	.rail-group
+	{
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 0;
+		height: 24px;
+		padding: 0 $s-3;
+		gap: $s-2;
+		cursor: pointer;
+		color: $text-2;
+		&:hover { background-color: $tone-hover; color: $text; }
+	}
+
+	.rail-caption
+	{
+		flex-grow: 1;
+		font-family: $font-ui;
+		font-size: $fs-kbd;
+		font-weight: 600;
+		letter-spacing: $track-title;
+		text-transform: uppercase;
+	}
+
+	.rail-chevron { width: 12px; height: 12px; font-size: 12px; }
 }
 
 .rail-entry
@@ -163,7 +185,7 @@
 
 	&:hover { background-color: $tone-hover; color: $text; }
 	&:active { background-color: $tone-press; }
-	&.current { background-color: $tone-active; color: $text; .rail-name { font-weight: 600; } }
+	&.current { background-color: $tone-active; color: $text; }
 	&.hidden { display: none; }
 
 	.rail-icon { width: $icon; height: $icon; font-size: $icon; flex-shrink: 0; color: $text-2; }
@@ -176,6 +198,7 @@
 		min-width: 0;
 		font-family: $font-ui;
 		font-size: $fs-label;
+		line-height: 16px;
 		letter-spacing: $track;
 		text-transform: uppercase;
 	}
@@ -281,10 +304,32 @@
 	width: 100%;
 	font-family: $font-body;
 	font-size: $fs-body;
+	line-height: 19px;
 	color: $text-2;
 	white-space: normal;
 
 	&.hidden { display: none; }
+}
+
+.menu-section .superuser-field.menu-multiline
+{
+	flex-grow: 1;
+	flex-shrink: 1;
+	flex-basis: 0;
+	min-height: 96px;
+	align-items: flex-start;
+	padding: $s-3;
+	overflow-y: scroll;
+	font-family: $font-ui;
+	font-size: $fs-body;
+	line-height: 20px;
+}
+
+.section-motd .menu-source-page
+{
+	min-height: 0;
+	overflow-y: scroll;
+	> .superuser-button { align-self: flex-end; }
 }
 
 // A section in its own window, said in the main window

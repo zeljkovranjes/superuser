@@ -1,4 +1,4 @@
-/// <summary>A draft for one rule. Only Save or Use server sends a command; the host's next snapshot updates the table.</summary>
+/// <summary>A draft for one rule. Only Save or Inherit sends a command; the host's next snapshot updates the table.</summary>
 public sealed class SuperuserRanksRule : Sandbox.UI.Panel
 {
 	SuperuserModal _modal;
@@ -25,14 +25,15 @@ public sealed class SuperuserRanksRule : Sandbox.UI.Panel
 		_context = context;
 		_rank = rank;
 		_setting = setting;
-		StyleSheet.Load( "/Code/UI/Ranks/SuperuserRanks.scss" );
+		StyleSheet.Load( "Code/UI/Ranks/SuperuserRanks.scss" );
 		AddClass( "ranks-rule" );
 		var own = setting.Override( rank );
-		var rankRow = context.Find( rank );
-		var value = rankRow is null ? (own ?? setting.Value) : SuperuserRanksGameplay.Effective( context, rankRow, setting );
+		var sourceRank = SuperuserRanksGameplay.SourceRank( context.Find( rank ), setting );
+		var value = sourceRank == "" ? setting.Value : setting.Override( sourceRank );
 		AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( setting.Description ) ) ).AddClass( "modal-text" );
-		var source = SuperuserLocale.Text( rankRow is null ? "Server" : SuperuserRanksGameplay.Source( context, rankRow, setting ) );
-		AddChild( new Sandbox.UI.Label( source + " · " + SuperuserLocale.Text( "Server" ) + ": " + SuperuserRanksGameplay.Display( setting.Value ) ) ).AddClass( "ranks-note" );
+		var source = SuperuserRanksGameplay.SourceLabel( context, rank, sourceRank );
+		if ( sourceRank != "" ) source += " · " + SuperuserLocale.Text( "Server" );
+		AddChild( new Sandbox.UI.Label( source + ": " + SuperuserRanksGameplay.Display( setting.Value ) ) ).AddClass( "ranks-note" );
 		if ( setting.Kind == "bool" )
 		{
 			_boolean = AddChild( new SuperuserSegmented() );
@@ -73,7 +74,7 @@ public sealed class SuperuserRanksRule : Sandbox.UI.Panel
 		System.Action cancel = modal.Close;
 		modal.AddAction( SuperuserLocale.Text( "Cancel" ), "ghost", cancel );
 		System.Action reset = () => { Send( null ); };
-		var inherit = modal.AddAction( SuperuserLocale.Text( "Use server" ), "secondary", reset );
+		var inherit = modal.AddAction( SuperuserLocale.Text( "Inherit" ), "secondary", reset );
 		inherit.SetEnabled( own is not null, SuperuserLocale.Text( "Already inherited." ) );
 		if ( own is not null ) inherit.Tooltip = "/reset " + setting.Key + " --rank " + rank;
 		System.Action save = Save;

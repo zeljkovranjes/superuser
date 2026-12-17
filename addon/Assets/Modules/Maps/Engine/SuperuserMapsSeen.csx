@@ -5,7 +5,7 @@
 /// </summary>
 public sealed class SuperuserMapsSeen
 {
-	const int MostTitle = 256;
+	public const int MostTitle = 256;
 
 	List<string> _favourites = new List<string>();
 	List<string> _recent = new List<string>();

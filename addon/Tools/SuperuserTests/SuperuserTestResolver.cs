@@ -56,8 +56,9 @@ sealed class SuperuserTestResolver : IResolver
 		foreach ( var type in SystemTypes ) _catalog.Add( type );
 		foreach ( var name in SandboxTypes )
 		{
-			var type = sandboxSystem.GetType( name ) ?? sandboxSystem.GetType( "Sandbox." + name );
-			if ( type is not null ) _catalog.Add( type );
+			// SandboxSystemExtensions exists in both namespaces. The engine exposes methods from both.
+			if ( sandboxSystem.GetType( name ) is { } global ) _catalog.Add( global );
+			if ( sandboxSystem.GetType( "Sandbox." + name ) is { } scoped ) _catalog.Add( scoped );
 		}
 
 		// Full names first, then simple names, as TypeLibraryScriptResolver's name index

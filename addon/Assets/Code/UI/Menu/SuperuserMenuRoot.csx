@@ -8,7 +8,8 @@
 /// </summary>
 public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 {
-	const string StyleSheetPath = "/Code/UI/Menu/SuperuserMenu.scss";
+	// Rooted paths can reuse the installed Workshop copy's cached sheet instead of this project's rules.
+	const string StyleSheetPath = "Code/UI/Menu/SuperuserMenu.scss";
 	const string MainPlace = "superuser/windows/menu.json";
 	const string SectionKey = "menu/section";
 	const string PoppedKey = "menu/popped";

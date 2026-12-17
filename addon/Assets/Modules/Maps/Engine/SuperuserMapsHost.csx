@@ -12,7 +12,6 @@ public sealed class SuperuserMapsHost
 	public const string RecentFile = "maps.recent";
 	const int MostWatchers = 64;
 	const float CheckSeconds = 20f;
-	const float LoadingSeconds = 6f;
 	const float SlowNoticeSeconds = 5f;
 	const int MostNoticed = 256;
 	const float WarnSeconds = 10f;
@@ -63,7 +62,7 @@ public sealed class SuperuserMapsHost
 	{
 		if ( !Allowed( net, caller, true ) ) return;
 		Watch( caller );
-		if ( _change.Stage != "" )
+		if ( _change.Stage != "" || Loading() )
 		{
 			net.SendRefusal( caller, "A map change is already under way." );
 			return;
@@ -75,11 +74,17 @@ public sealed class SuperuserMapsHost
 			return;
 		}
 
-		var restart = string.IsNullOrWhiteSpace( map );
-		map = restart ? CurrentMap() : map.Trim().ToLowerInvariant();
-		if ( !SuperuserMapsLists.IsIdent( map ) )
+		if ( seconds != 0 && !Counts( caller ) )
 		{
-			net.SendRefusal( caller, restart ? "The current map couldn't be told." : $"'{map}' isn't a map's sbox.game ident." );
+			net.SendRefusal( caller, "Starting a countdown also needs maps.change." );
+			return;
+		}
+
+		var restart = map == "";
+		map = restart ? CurrentMap() : (map ?? "").Trim().ToLowerInvariant();
+		if ( restart ? !SuperuserPlayerCommandsMapTarget.CanRestart( map ) : !SuperuserMapsLists.IsIdent( map ) )
+		{
+			net.SendRefusal( caller, restart ? "The current map couldn't be told." : "Give the map's package ident, such as facepunch.construct." );
 			return;
 		}
 
@@ -253,8 +258,14 @@ public sealed class SuperuserMapsHost
 		if ( stage == "" ) return;
 		var now = RealTime.Now;
 		if ( stage == "checking" && now - _change.StartedAt > CheckSeconds ) Gave( net, "sbox.game didn't answer in time. Nothing changed." );
-		else if ( stage == "loading" && now - _change.StartedAt > LoadingSeconds ) Gave( net, "" );
+		else if ( stage == "loading" && !Loading() ) Gave( net, "" );
 		else if ( stage == "counting" ) Count( net, now );
+	}
+
+	static bool Loading()
+	{
+		var commands = SuperuserPlayerCommandsNet.Find( Game.ActiveScene );
+		return commands is not null && commands.World is not null && commands.World.Server.Change is not null;
 	}
 
 	void Count( SuperuserMapsNet net, float now )
@@ -288,7 +299,7 @@ public sealed class SuperuserMapsHost
 		var caller = Online( _change.By );
 		var title = _change.Title;
 		var told = _change.Seconds > 0;
-		if ( caller is null || !Superuser.Has( caller, SuperuserMapsModule.ChangePermission ) )
+		if ( caller is null || !Superuser.Has( caller, SuperuserMapsModule.ChangePermission ) || (told && !Counts( caller )) )
 		{
 			_change.Clear();
 			if ( told ) Announce( $"The map change to {title} is cancelled: the admin who asked for it left or lost the permission." );
@@ -445,17 +456,6 @@ public sealed class SuperuserMapsHost
 	/// </summary>
 	public static string CurrentMap()
 	{
-		var scene = Game.ActiveScene;
-		if ( scene is null ) return "";
-		var name = "";
-		foreach ( var instance in scene.GetAllComponents<MapInstance>() )
-		{
-			if ( string.IsNullOrEmpty( instance.MapName ) ) continue;
-			if ( name == "" || instance.UseMapFromLaunch ) name = instance.MapName;
-			if ( instance.UseMapFromLaunch ) break;
-		}
-
-		var hash = name.IndexOf( '#' );
-		return hash < 0 ? name : name.Substring( 0, hash );
+		return SuperuserPlayerCommandsMapTarget.Current( SuperuserPlayerCommandsServer.CurrentMap() );
 	}
 }

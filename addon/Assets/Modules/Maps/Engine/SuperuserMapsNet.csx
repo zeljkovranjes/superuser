@@ -116,7 +116,7 @@ public sealed class SuperuserMapsNet : Component
 
 	async Task Fetch( int token, string map )
 	{
-		var package = await Package.Fetch( map, false );
+		var package = await Package.FetchAsync( map, false );
 		var host = _host;
 		if ( host is not null ) host.Checked( this, token, package );
 	}

@@ -46,10 +46,11 @@ public sealed class SuperuserPlayerCommandsReload
 		}
 	}
 
-	/// <summary>Forgets a pending map load (maps can't be loaded on this Sandbox version); null when saved, else why not.</summary>
+	/// <summary>Clear a legacy pending load or restore this scene's return list after a failed load.</summary>
 	public string Drop()
 	{
 		Pending = "";
+		PendingAt = 0;
 		return Save();
 	}
 
@@ -59,12 +60,12 @@ public sealed class SuperuserPlayerCommandsReload
 	/// </summary>
 	public string Leaving( long now )
 	{
-		Pending = "";
-		_returning = new List<string>();
+		// The current gate must not grant exceptions for a load that might fail. Only the next scene reads these.
+		var next = new SuperuserPlayerCommandsReload();
 		foreach ( var connection in Connection.All )
-			if ( !connection.IsHost && _returning.Count < MaximumPlayers ) _returning.Add( connection.SteamId.ToString() );
-		_until = now + ReturnSeconds;
-		return Save();
+			if ( !connection.IsHost && next._returning.Count < MaximumPlayers ) next._returning.Add( connection.SteamId.ToString() );
+		next._until = now + ReturnSeconds;
+		return next.Save();
 	}
 
 	string Save()

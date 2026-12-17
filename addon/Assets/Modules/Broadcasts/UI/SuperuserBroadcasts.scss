@@ -1,0 +1,33 @@
+@import "/Code/UI/Controls/SuperuserPalette.scss";
+
+.section-broadcasts
+{
+	.broadcast-bar
+	{
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 0;
+		gap: $s-2;
+		min-height: $row;
+	}
+
+	.broadcast-title, .broadcast-status, .broadcast-timing
+	{
+		flex-grow: 1;
+		flex-basis: 0;
+		min-width: 0;
+		font-family: $font-body;
+		font-size: $fs-body;
+		line-height: 18px;
+		white-space: normal;
+	}
+
+	.broadcast-title { font-weight: 600; color: $text; }
+	.broadcast-count { font-family: $font-ui; font-size: $fs-label; color: $text-2; }
+	.broadcast-tokens { flex-wrap: wrap; row-gap: $s-1; }
+	.broadcast-hint { font-size: $fs-label; color: $text-2; }
+	.broadcast-schedule { padding: $s-2 $s-3; background-color: $bg-raised; }
+	.broadcast-status { color: $text-2; }
+	.broadcast-status.error { color: $red-text; }
+	.hidden { display: none; }
+}

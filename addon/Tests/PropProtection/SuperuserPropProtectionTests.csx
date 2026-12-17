@@ -39,6 +39,13 @@ public static class SuperuserPropProtectionTests
 		var buddies = new SuperuserPropProtectionBuddies();
 		Check( failures, "a buddy is added once", buddies.Add( Owner, Friend ) is null && buddies.Add( Owner, Friend ) is not null );
 		Check( failures, "buddies are one way", buddies.Has( Owner, Friend ) && !buddies.Has( Friend, Owner ) );
+		foreach ( var action in new[] { "physgun", "tool", "use", "damage" } )
+		{
+			Check( failures, "all shares " + action, SuperuserPropProtectionBuddies.Shares( "all", action ) );
+			Check( failures, "no access while buddies are off", !SuperuserPropProtectionBuddies.Shares( "", action ) );
+			foreach ( var share in new[] { "physgun", "tool", "use" } )
+				Check( failures, share + " buddy access for " + action, SuperuserPropProtectionBuddies.Shares( share, action ) == (share == action) );
+		}
 		Check( failures, "not yourself", buddies.Add( Owner, Owner ) is not null );
 		for ( var i = 0; i < SuperuserPropProtectionBuddies.MaximumBuddies; i++ ) buddies.Add( Owner, "7656119810000" + (1000 + i) );
 		Check( failures, "a list is capped", buddies.Of( Owner ).Count == SuperuserPropProtectionBuddies.MaximumBuddies );

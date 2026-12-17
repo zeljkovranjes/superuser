@@ -7,7 +7,7 @@ public sealed class SuperuserBroadcastsModule : SuperuserModule
 	public override string Id() => "broadcasts";
 	public override string Title() => "Broadcasts";
 	public override string Description() => "Rotating chat lines, a join welcome, and optional center-screen time.";
-	public override string Author() => "chomnr";
+	public override string Author() => "ZEROPOINTBRUH";
 	public override string Version() => "1.0";
 
 	public override void Start()
@@ -34,6 +34,6 @@ public sealed class SuperuserBroadcastsModule : SuperuserModule
 	{
 		var welcome = Superuser.SettingValue( "broadcasts.welcome" );
 		if ( string.IsNullOrWhiteSpace( welcome ) || player is null ) return;
-		Superuser.Notify( player, SuperuserBroadcastsText.Fill( welcome, player.DisplayName, SuperuserPlayerCommandsServer.CurrentMap(), Networking.ServerName ) );
+		Superuser.Notify( player, SuperuserBroadcastsText.Fill( welcome, player.DisplayName, SuperuserPlayerCommandsServer.MapTitle(), Networking.ServerName ) );
 	}
 }

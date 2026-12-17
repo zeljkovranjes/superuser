@@ -37,6 +37,15 @@ public static class SuperuserAddressBanTests
 		const string ip = "0123456789abcdef0123456789abcdef";
 		var ban = data.Ledger.DraftRestriction( "b1", SuperuserModerationKind.Ban, Player, Admin, "Alt farm", "", SuperuserDuration.Parse( "1d" ), Now );
 		ban.BanAddress( ip, 50 );
+		var custom = "Reason: {reason} · {until} · {id} · {appeal}";
+		var addressNotice = SuperuserBanNotice.Text( ban, "contact staff", true, custom );
+		Check( failures, "an address match doesn't reveal another player's reason through a custom ban message",
+			!addressNotice.Contains( ban.Reason ) && addressNotice.Contains( ban.ShortId ) && addressNotice.Contains( "contact staff" ) );
+		var literal = new SuperuserModerationRecord( "123456789", SuperuserModerationKind.Ban, Player, Admin, "Posted {appeal}", Now, 0 );
+		Check( failures, "tokens in supplied text are not substituted a second time",
+			SuperuserBanNotice.Text( literal, "contact staff", false, custom ) == "Reason: Posted {appeal} · permanently · 12345678 · contact staff" );
+		Check( failures, "an empty appeal-only template falls back to a meaningful refusal",
+			SuperuserBanNotice.Text( literal, "", false, "{appeal}" ) == SuperuserBanNotice.Text( literal, "", false ) );
 		data.Ledger.Admit( ban, Now );
 		Check( failures, "a game-admin owner skips the address check at join, while a regular player on that address is still turned away",
 			data.Ledger.BanFor( resolver, GameAdmin, ip, true, Now + 30 ) is null

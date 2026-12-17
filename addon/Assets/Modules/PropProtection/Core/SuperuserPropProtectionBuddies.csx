@@ -13,6 +13,9 @@ public sealed class SuperuserPropProtectionBuddies
 
 	public bool Has( string owner, string buddy ) => owner is not null && _lists.ContainsKey( owner ) && _lists[owner].Contains( buddy );
 
+	/// <summary>Both host and clients check the action. Only unrestricted buddies can damage a prop.</summary>
+	public static bool Shares( string share, string action ) => share == "all" || share == action;
+
 	/// <summary>A copy of the owner's buddies, in the order they were added.</summary>
 	public List<string> Of( string owner ) => owner is not null && _lists.ContainsKey( owner ) ? _lists[owner].ToList() : new List<string>();
 

@@ -1,36 +1,62 @@
-/// <summary>Edit the rotating lines kept in the module file, and say what they do.</summary>
+/// <summary>One message per line. The synced rotation is also the last confirmed draft.</summary>
 public sealed class SuperuserBroadcastsSection : SuperuserMenuSection
 {
 	SuperuserTextField _lines;
 	Sandbox.UI.Label _timing;
 	Sandbox.UI.Label _status;
-	string _seen = "";
+	Sandbox.UI.Label _count;
+	SuperuserButton _save;
+	SuperuserButton _revert;
+	SuperuserButton _settings;
+	SuperuserBroadcastsNet _net;
 	int _settingsVersion = -1;
+	string _seen = "";
+	string _draft;
+	string _pending;
+	float _sentAt;
 
 	public override string Id() => "broadcasts";
 	public override string Title() => SuperuserLocale.Text( "Broadcasts" );
-	public override string Icon() => "megaphone";
+	public override string Icon() => "wireless";
 	public override int Order() => 74;
 	public override string Permission() => SuperuserBroadcastsModule.Manage;
 	public override string Module() => "broadcasts";
 
 	public override void Build( Sandbox.UI.Panel body )
 	{
-		var section = body.AddChild( new SuperuserPropertySection( "Rotating lines", true ) );
-		section.SetTip( SuperuserLocale.Text( "A line from this list is sent in chat on a timer. The join welcome is a separate line in Settings." ) );
-		section.Content.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Each row is one message. The server sends the next row to everyone, then starts again at the top. An empty list sends nothing." ) ) ).AddClass( "menu-note" );
-		section.Content.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "In a line, {player} or {name} is that player's name, {map} is the map, and {hostname} is the server name. The join welcome in Settings uses the same tokens." ) ) ).AddClass( "menu-note" );
-		_timing = section.Content.AddChild( new Sandbox.UI.Label( "" ) );
-		_timing.AddClass( "menu-note" );
-		_lines = section.Content.AddChild( new SuperuserTextField() );
+		body.StyleSheet.Load( "Modules/Broadcasts/UI/SuperuserBroadcasts.scss" );
+		body.AddClass( "superuser-scroll" );
+		var header = body.AddChild<Sandbox.UI.Panel>( "broadcast-bar" );
+		Label( header, "Rotating messages", "broadcast-title" );
+		_count = Label( header, "", "broadcast-count" );
+		Label( body, "Write one message per line. Clear the list to stop the rotation.", "menu-note" );
+		_lines = body.AddChild( new SuperuserTextField() );
+		_lines.AddClass( "superuser-field" );
+		_lines.AddClass( "menu-multiline" );
 		_lines.Multiline = true;
-		_lines.MaxLength = 4000;
-		_lines.Placeholder = SuperuserLocale.Text( "Welcome to {hostname}.\nYou are on {map}." );
-		_lines.Style.MinHeight = Sandbox.UI.Length.Pixels( 160f );
+		_lines.MaxLength = 8000;
+		_lines.Placeholder = SuperuserLocale.Text( "Welcome to {hostname}, {player}.\nYou are playing on {map}." );
+		var tokens = body.AddChild<Sandbox.UI.Panel>( "broadcast-bar broadcast-tokens" );
+		Label( tokens, "Placeholders", "broadcast-hint" );
+		foreach ( var token in new[] { "{player}", "{name}", "{map}", "{hostname}" } )
+			tokens.AddChild( new Sandbox.UI.Label( token ) ).AddClass( "superuser-kbd" );
+		var schedule = body.AddChild<Sandbox.UI.Panel>( "broadcast-bar broadcast-schedule" );
+		_timing = Label( schedule, "", "broadcast-timing" );
+		System.Action settings = () => { SuperuserMenuSections.Go( body, "settings", "broadcasts.interval" ); };
+		_settings = schedule.AddChild( new SuperuserButton( SuperuserLocale.Text( "Settings" ), "ghost", settings ) );
+		var footer = body.AddChild<Sandbox.UI.Panel>( "broadcast-bar" );
+		_status = Label( footer, "", "broadcast-status" );
+		System.Action revert = () => { _lines.Text = _seen; _draft = null; };
+		_revert = footer.AddChild( new SuperuserButton( SuperuserLocale.Text( "Revert" ), "ghost", revert ) );
 		System.Action save = Save;
-		section.Content.AddChild( new SuperuserButton( SuperuserLocale.Text( "Save lines" ), "primary", save ) );
-		_status = section.Content.AddChild( new Sandbox.UI.Label( "" ) );
-		_status.AddClass( "row-hint" );
+		_save = footer.AddChild( new SuperuserButton( SuperuserLocale.Text( "Save messages" ), "primary", save ) );
+	}
+
+	static Sandbox.UI.Label Label( Sandbox.UI.Panel parent, string text, string style )
+	{
+		var label = parent.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( text ) ) );
+		label.AddClass( style );
+		return label;
 	}
 
 	public override void Update()
@@ -39,47 +65,104 @@ public sealed class SuperuserBroadcastsSection : SuperuserMenuSection
 		if ( data.SettingsVersion != _settingsVersion )
 		{
 			_settingsVersion = data.SettingsVersion;
-			var interval = Setting( data, "broadcasts.interval" );
-			var center = Setting( data, "broadcasts.center" );
-			_timing.Text = SuperuserLocale.Text( "Seconds between lines" ) + ": " + (interval == "" ? "120" : interval)
-				+ ". " + SuperuserLocale.Text( "Center-screen seconds" ) + ": " + (center == "" ? "0" : center)
-				+ ". " + SuperuserLocale.Text( "0 keeps the line in chat only. Change both under Settings, group Broadcasts." );
+			var interval = "";
+			var center = "";
+			foreach ( var setting in data.Settings() )
+			{
+				if ( setting.Key == "broadcasts.interval" ) interval = setting.Value;
+				if ( setting.Key == "broadcasts.center" ) center = setting.Value;
+			}
+			_settings.SetClass( "hidden", string.IsNullOrEmpty( interval ) );
+			_timing.Text = string.IsNullOrEmpty( interval ) ? SuperuserLocale.Text( "Messages rotate in chat." )
+				: SuperuserLocale.Format( "Every {0} seconds in chat", interval, null, null )
+				+ (string.IsNullOrEmpty( center ) || center == "0" ? "" : SuperuserLocale.Format( ", also on screen for {0} seconds", center, null, null ));
 		}
 
-		var net = SuperuserBroadcastsNet.Find( Game.ActiveScene );
-		if ( net is null ) return;
-		var body = net.Body ?? "";
-		if ( body != _seen && (_lines.Text ?? "") == _seen )
+		if ( _net is null || !_net.IsValid() ) _net = SuperuserBroadcastsNet.Find( Game.ActiveScene );
+		if ( _net is null ) return;
+		var body = _net.Body ?? "";
+		var draft = _lines.Text ?? "";
+		if ( body != _seen )
 		{
+			if ( draft == _seen )
+			{
+				_lines.Text = body;
+				draft = body;
+			}
 			_seen = body;
-			_lines.Text = body;
+			_draft = null;
 		}
+		if ( _pending is not null )
+		{
+			if ( body != _pending && RealTime.Now - _sentAt < 10f ) return;
+			var saved = body == _pending;
+			_pending = null;
+			Refresh( draft );
+			if ( !saved ) Status( "Save not confirmed. Your draft is still here.", true );
+			else if ( draft == body ) Status( "Saved.", false );
+		}
+		else if ( _draft != draft ) Refresh( draft );
 	}
 
-	static string Setting( SuperuserMenuData data, string key )
+	void Status( string message, bool error )
 	{
-		foreach ( var setting in data.Settings() )
-			if ( setting.Key == key ) return setting.Value ?? "";
-		return "";
+		_status.Text = SuperuserLocale.Text( message );
+		_status.SetClass( "error", error );
+	}
+
+	void Refresh( string draft )
+	{
+		_draft = draft;
+		var count = 0;
+		var problem = "";
+		foreach ( var line in draft.Split( '\n' ) )
+		{
+			if ( string.IsNullOrWhiteSpace( line ) ) continue;
+			count++;
+			if ( line.Trim().Length > 240 ) problem = "Each message can have up to 240 characters.";
+		}
+		if ( count > 32 ) problem = "Use at most 32 messages.";
+		_count.Text = count + " / 32";
+		var dirty = draft != _seen;
+		_revert.SetEnabled( dirty, "" );
+		_save.SetEnabled( dirty && problem == "", SuperuserLocale.Text( problem ) );
+		Status( problem != "" ? problem : dirty ? "Unsaved changes" : "", problem != "" );
 	}
 
 	void Save()
 	{
-		var rows = (_lines.Text ?? "").Replace( "\r", "" ).Split( '\n' );
-		var items = new JsonArray();
-		for ( int i = 0; i < rows.Length && i < 32; i++ )
-			if ( rows[i].Trim() != "" ) items.Add( JsonValue.Create( rows[i].Trim() ) );
-		var root = new JsonObject();
-		root["lines"] = items;
-		var net = SuperuserBroadcastsNet.Find( Game.ActiveScene );
-		if ( net is null )
+		if ( _net is null || !_net.IsValid() )
 		{
-			_status.Text = SuperuserLocale.Text( "Broadcasts isn't running." );
+			Status( "Broadcasts isn't running.", true );
 			return;
 		}
-
-		net.AskSave( root.ToJsonString() );
-		_seen = _lines.Text ?? "";
-		_status.Text = SuperuserLocale.Text( "Saved. The next line goes out on the timer." );
+		var lines = new List<string>();
+		var items = new JsonArray();
+		foreach ( var line in (_lines.Text ?? "").Split( '\n' ) )
+		{
+			var text = line.Trim();
+			if ( text == "" ) continue;
+			if ( text.Length > 240 || lines.Count >= 32 ) return;
+			lines.Add( text );
+			items.Add( JsonValue.Create( text ) );
+		}
+		var root = new JsonObject();
+		root["lines"] = items;
+		var json = root.ToJsonString();
+		if ( json.Length > 8000 )
+		{
+			Status( "The encoded list is too long. Shorten the messages.", true );
+			return;
+		}
+		var normalized = string.Join( "\n", lines );
+		_lines.Text = normalized;
+		Refresh( normalized );
+		if ( normalized == _seen ) return;
+		_pending = normalized;
+		_sentAt = RealTime.Now;
+		_save.SetEnabled( false, "" );
+		_revert.SetEnabled( false, "" );
+		Status( "Saving...", false );
+		_net.AskSave( json );
 	}
 }

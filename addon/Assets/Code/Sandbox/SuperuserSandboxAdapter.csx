@@ -192,6 +192,32 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 		if ( state is not null && !e.Cancelled && state.Modules.Tooling( state, e.Player, tool ) ) e.Cancelled = true;
 	}
 
+	public void OnPostSpawn( Global.ISpawnEvents.PostSpawnData e )
+	{
+		var state = State();
+		if ( state is null || !state.IsReady || e.Objects is null || e.Objects.Count == 0 ) return;
+		var first = e.Objects[0];
+		var what = e.Objects.Count == 1 ? "spawned" : $"spawned {e.Objects.Count} objects";
+		state.Activity.Write( state, "spawns", e.Player, what, null, first is not null && first.IsValid() ? first.Name : "" );
+	}
+
+	public void OnPostToolAction( IToolActionEvents.PostActionData e )
+	{
+		var state = State();
+		if ( state is null || !state.IsReady || e.Tool is null ) return;
+		state.Activity.Write( state, "tools", e.Player, "used", null, e.Tool.Name );
+	}
+
+	public void OnPlayerDied( Player player, PlayerDiedParams args )
+	{
+		var state = State();
+		if ( state is null || !state.IsReady || player is null ) return;
+		var victim = player.Network.Owner;
+		var killer = PlayerOf( args.Instigator );
+		if ( killer is null || killer == victim ) state.Activity.Write( state, "kills", victim, "died", null, "" );
+		else state.Activity.Write( state, "kills", killer, "killed", victim, "" );
+	}
+
 	SuperuserHostState State()
 	{
 		var host = SuperuserHost.Find( Scene );

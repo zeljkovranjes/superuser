@@ -24,9 +24,39 @@ public static class SuperuserPunishmentEditTests
 		Check( failures, "a cleared limit is gone from the copy only", cleared.Limits.Limit( "moderator", SuperuserModerationKind.Ban ) is null
 			&& rules.Limits.Limit( "moderator", SuperuserModerationKind.Ban ) is not null );
 
+		var template = SuperuserPunishmentEdit.ParseTemplate( "spam", "30|Repeated Chat Spam|warn 2|Gag  1H|kick|ban 7d" );
+		var withSpam = SuperuserPunishmentEdit.WithTemplate( rules, template, true );
+		var data = new SuperuserData();
+		var change = SuperuserEvasionChanges.Punishment( withSpam );
+		Check( failures, "the template change applies", SuperuserEvasionChanges.Apply( change, data ) is null );
+		var loaded = data.Punishment;
+		var spam = loaded.Template( "spam" );
+		Check( failures, "the whole punishment ladder and mixed-case reason survive saving", spam.Reason == "Repeated Chat Spam"
+			&& spam.ForgetAfterDays == 30 && spam.StepFor( 1 ).Points == 2 && spam.StepFor( 2 ).Text() == "gag for 1h"
+			&& spam.StepFor( 3 ).Kind == SuperuserModerationKind.Kick && spam.StepFor( 4 ).Text() == "ban for 1w" );
+		var withoutSpam = SuperuserPunishmentEdit.WithTemplate( loaded, spam, false );
+		Check( failures, "template edits do not mutate the journal's source", rules.Template( "spam" ) is null
+			&& withoutSpam.Template( "spam" ) is null && loaded.Template( "spam" ) is not null );
+		Check( failures, "a wrapped window or points count and unexpected step data are refused",
+			InvalidTemplate( "4294967296|Spam|kick" ) && InvalidTemplate( "1|Spam|warn 4294967297" )
+			&& InvalidTemplate( "1|Spam|kick 1h" ) && InvalidTemplate( "1|Spam|ban 1d extra" ) && InvalidTemplate( "1|Spam|kick|bad" ) );
+
 		var step = SuperuserPunishmentEdit.ParseStep( "gag", "perm" );
 		Check( failures, "a typed step reads back as typed", SuperuserPunishmentEdit.StepWords( step ) == "gag perm" && Refused( "warn", "1d" ) && Refused( "ban", "soon" ) );
 		return failures;
+	}
+
+	static bool InvalidTemplate( string detail )
+	{
+		try
+		{
+			SuperuserPunishmentEdit.ParseTemplate( "spam", detail );
+			return false;
+		}
+		catch ( Exception )
+		{
+			return true;
+		}
 	}
 
 	static bool Refused( string kind, string length )

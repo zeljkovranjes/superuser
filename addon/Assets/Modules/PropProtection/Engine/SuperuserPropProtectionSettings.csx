@@ -76,7 +76,7 @@ public sealed class SuperuserPropProtectionSettings
 	public static void Declare()
 	{
 		Superuser.Setting( "propprotection.buddy_share", "choice", "all", 0, 0, "all,physgun,tool,use", "Protection", "settings", "Buddy share",
-			"all: a buddy may physgun, tool and use. Otherwise they only get that one action.", false );
+			"All lets buddies move, tool, carry and damage props. Otherwise only the selected action is shared (use means carry).", false );
 		Superuser.Setting( BuddiesKey, "bool", "true", 0, 0, "", "Protection", "", "Buddies",
 			"Players may let buddies touch their props (/buddy). Off: buddies get no access and nobody can add one; the lists are kept for when it is on again.", false );
 		Superuser.Setting( Physgun, "bool", "true", 0, 0, "", "Protection", "", "Physgun", "Only the owner, their buddies and higher ranks may move a prop with the physgun.", false );

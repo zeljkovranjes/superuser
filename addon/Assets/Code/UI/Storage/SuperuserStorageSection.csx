@@ -49,12 +49,12 @@ public sealed class SuperuserStorageSection : SuperuserMenuSection
 		_actionTitle = Label( actions, "", "storage-title" );
 		System.Action act = Act;
 		_action = actions.AddChild( new SuperuserButton( "", "primary", act ) );
-		Label( summary, "Sharded storage keeps changes in RAM. Every 45 seconds it saves only the files that changed, reducing disk writes on busy servers.", "storage-copy" );
+		Label( summary, "Changes are buffered in RAM and saved every 45 seconds. Flush saves pending changes immediately.", "storage-copy" );
 		Label( summary, CrashRisk, "storage-risk" );
 
 		_filesTitle = Label( _details, "", "storage-title" );
-		FileRow( "Server settings", "superuser/config.json" );
-		FileRow( "Player records", "superuser/players/" ).AddClass( "alt" );
+		FileRow( "Settings, players and modules", SuperuserRecordFile.Path );
+		FileRow( "Database backup", SuperuserRecordFile.Backup ).AddClass( "alt" );
 		FileRow( "Audit logs", "superuser/logs/" );
 	}
 
@@ -97,12 +97,12 @@ public sealed class SuperuserStorageSection : SuperuserMenuSection
 			return;
 		}
 		if ( _mode != "legacy" || _dialog is not null ) return;
-		var modal = SuperuserModal.Open( _body, "m", SuperuserLocale.Text( "Convert to sharded storage?" ), "" );
+		var modal = SuperuserModal.Open( _body, "m", SuperuserLocale.Text( "Convert to buffered database storage?" ), "" );
 		_dialog = modal;
 		System.Action closed = () => { _dialog = null; };
 		modal.Layer.Closed = closed;
 		Label( modal.Body, "The server switches to the new files without a restart. Large histories may take some time to copy.", "modal-text" );
-		Label( modal.Body, "The legacy files stay on disk for offline recovery. They won't include changes made after conversion.", "modal-text" );
+		Label( modal.Body, "Back up the entire superuser folder first. Converted JSON files may be removed. There is no automatic rollback.", "modal-text" );
 		Label( modal.Body, CrashRisk, "modal-text" );
 		System.Action cancel = modal.Close;
 		modal.AddAction( SuperuserLocale.Text( "Cancel" ), "secondary", cancel );
@@ -191,7 +191,7 @@ public sealed class SuperuserStorageSection : SuperuserMenuSection
 
 		var sharded = mode == "sharded";
 		_details.SetClass( "hidden", !sharded && mode != "legacy" && mode != "converting" );
-		_actionTitle.Text = SuperuserLocale.Text( sharded ? "Save pending changes now" : "Switch to sharded storage" );
+		_actionTitle.Text = SuperuserLocale.Text( sharded ? "Save pending changes now" : "Switch to buffered database storage" );
 		_action.Text = SuperuserLocale.Text( sharded ? "Flush" : "Convert" );
 		_action.SetEnabled( !busy, message );
 		if ( !busy ) _action.Tooltip = "/" + (sharded ? FlushCommand : ConvertCommand);
@@ -201,8 +201,8 @@ public sealed class SuperuserStorageSection : SuperuserMenuSection
 	static string ModeTitle( string mode )
 	{
 		if ( mode == "legacy" ) return "Legacy storage";
-		if ( mode == "sharded" ) return "Sharded storage";
-		if ( mode == "converting" ) return "Converting to sharded storage";
+		if ( mode == "sharded" ) return "Database storage";
+		if ( mode == "converting" ) return "Converting to database storage";
 		if ( mode == "custom" ) return "Custom storage";
 		if ( mode == "session" ) return "Session storage";
 		return "Server storage";
@@ -210,7 +210,8 @@ public sealed class SuperuserStorageSection : SuperuserMenuSection
 
 	static string Description( string mode )
 	{
-		if ( mode == "legacy" ) return "The server saves each change to disk immediately. You can keep using this format.";
+		if ( mode == "legacy" ) return "The server saves each change immediately. Convert to buffer changes in RAM and use store.db for player records and settings.";
+		if ( mode == "sharded" ) return "store.db is active. Sharded JSON records are imported automatically on startup. No conversion is needed.";
 		if ( mode == "custom" ) return "A custom provider manages this server's data. Conversion and manual saves are unavailable here.";
 		if ( mode == "session" ) return "Data stays in memory for this session only. The server won't write to the new host's disk.";
 		return "";

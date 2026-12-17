@@ -8,7 +8,7 @@
 /// </summary>
 public sealed class SuperuserCommandsSection : SuperuserMenuSection
 {
-	const string StyleSheetPath = "/Code/UI/Commands/SuperuserCommands.scss";
+	const string StyleSheetPath = "Code/UI/Commands/SuperuserCommands.scss";
 	const string LastKey = "commands/last";
 	const int MostCommands = 512;
 	const int PageSize = SuperuserMenuPage.PageSize;

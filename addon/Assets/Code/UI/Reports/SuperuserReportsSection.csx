@@ -15,10 +15,10 @@ public sealed class SuperuserReportsSection : SuperuserMenuSection
 	public override void Build( Sandbox.UI.Panel body )
 	{
 		_body = body;
-		var section = body.AddChild( new SuperuserPropertySection( "Open reports", true ) );
-		_empty = section.Content.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "No open reports." ) ) );
+		body.AddClass( "superuser-scroll" );
+		_empty = body.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "No open reports." ) ) );
 		_empty.AddClass( "menu-note" );
-		_queue = section.Content.AddChild( new SuperuserHomeReports() );
+		_queue = body.AddChild( new SuperuserHomeReports() );
 	}
 
 	public override void Update()

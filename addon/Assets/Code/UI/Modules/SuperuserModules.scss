@@ -38,7 +38,7 @@
 .modules-table
 {
 	.modules-switch { width: 56px; flex-shrink: 0; align-items: center; }
-	.modules-author { width: 90px; flex-shrink: 0; }
+	.modules-author { width: 128px; flex-shrink: 0; }
 	.modules-version { width: 72px; flex-shrink: 0; }
 	.modules-source { width: 88px; flex-shrink: 0; }
 	.modules-state { width: 120px; flex-shrink: 0; }
@@ -54,6 +54,9 @@
 {
 	height: auto;
 	min-height: 28px;
+	flex-shrink: 0;
+	font-size: $fs-label;
+	line-height: 18px;
 
 	.modules-named
 	{

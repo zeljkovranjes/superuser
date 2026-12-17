@@ -249,6 +249,7 @@ public static class SuperuserMenuHostRows
 		rank.Immunity = Int( json, "immunity" );
 		rank.EffectiveImmunity = Int( json, "effectiveImmunity" );
 		rank.Parents = Texts( json, "parents" );
+		rank.SettingRanks = Texts( json, "settingRanks" );
 		rank.Members = Int( json, "members" );
 		rank.Allowed = Texts( json, "allowed" );
 		rank.Denied = Texts( json, "denied" );
