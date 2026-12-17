@@ -38,12 +38,30 @@ public static class SuperuserRemotePaths
 	}
 
 	/// <summary>
-	/// <see cref="IsMirrored"/> and printable ASCII only: what a path that came from the service must be before it
-	/// may become a record here. (A character loop, so only for those paths, never the whole local table.)
+	/// True for a path superuser/store.db keeps as a record instead of a file of its own (the one rule: the engine's
+	/// data store asks this too). Documents (.json, .json.bak) and player rows (.row) under superuser/, except the
+	/// storage marker, the owners import, UI memory, windows, logs, audit and chat days, backups, damaged copies and
+	/// screenshots.
+	/// </summary>
+	public static bool IsRecord( string path )
+	{
+		if ( string.IsNullOrEmpty( path ) || !path.StartsWith( "superuser/" ) ) return false;
+		if ( path == "superuser/storage.json" || path == "superuser/owners.json" || path == "superuser/ui.json" ) return false;
+		if ( path.StartsWith( "superuser/windows/" ) || path.StartsWith( "superuser/logs/" ) || path.StartsWith( "superuser/audit/" ) ) return false;
+		if ( path.StartsWith( "superuser/chat/" ) || path.StartsWith( "superuser/backups/" ) || path.StartsWith( "superuser/damaged/" ) ) return false;
+		if ( path.StartsWith( "superuser/screenshots/" ) ) return false;
+		if ( path.EndsWith( ".corrupt" ) || path.EndsWith( ".ndjson" ) || path.EndsWith( ".rec" ) ) return false;
+		return path.EndsWith( ".json" ) || path.EndsWith( ".json.bak" ) || path.EndsWith( ".row" );
+	}
+
+	/// <summary>
+	/// <see cref="IsMirrored"/>, a path the record table holds (<see cref="IsRecord"/>), and printable ASCII only: what a
+	/// path that came from the service must be before it may become a record here. (A character loop, so only for those
+	/// paths, never the whole local table.)
 	/// </summary>
 	public static bool IsSafe( string path )
 	{
-		if ( !IsMirrored( path ) ) return false;
+		if ( !IsMirrored( path ) || !IsRecord( path ) ) return false;
 		for ( var i = 0; i < path.Length; i++ )
 			if ( path[i] < ' ' || path[i] > '~' ) return false;
 		return true;

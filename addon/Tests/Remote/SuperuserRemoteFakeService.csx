@@ -24,6 +24,10 @@ public sealed class SuperuserRemoteFakeService
 	public int LosePieces { get; set; }
 	/// <summary>When above 0: after this many more pulls, another writer changes the database (seq goes up).</summary>
 	public int ChangeAfterPulls { get; set; }
+	/// <summary>The next this many last pieces are answered "stored" without applying the batch (a broken service).</summary>
+	public int NotDoneLast { get; set; }
+	/// <summary>Every push is refused with <c>seq</c> (a service stuck on its change number).</summary>
+	public bool AlwaysSeq { get; set; }
 
 	public string Answer( SuperuserRemoteRequest request )
 	{
@@ -90,7 +94,7 @@ public sealed class SuperuserRemoteFakeService
 	{
 		if ( query["w"] != Writer ) return Refuse( "writer", "" );
 		var u = long.Parse( query["u"] );
-		if ( u <= Seq ) return Refuse( "seq", "" );
+		if ( u <= Seq || AlwaysSeq ) return Refuse( "seq", "" );
 		var index = int.Parse( query["i"] );
 		var count = int.Parse( query["c"] );
 		if ( count < 1 || count > 400 || index < 0 || index >= count ) return Refuse( "bad", "" );
@@ -106,6 +110,11 @@ public sealed class SuperuserRemoteFakeService
 			LosePieces--;
 			_pieces.Clear();
 			return Refuse( "pieces", "" );
+		}
+		if ( NotDoneLast > 0 )
+		{
+			NotDoneLast--;
+			return "{\"ok\":true,\"done\":false}";
 		}
 		var joined = new StringBuilder();
 		for ( var i = 0; i < count; i++ )

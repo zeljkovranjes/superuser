@@ -17,23 +17,34 @@ public class SuperuserRemoteTable
 	}
 
 	/// <summary>
-	/// Mirrored records and their UTF-8 bytes, as the service counts them: <c>[records, bytes]</c>. Records the protocol
-	/// can't carry (larger than it allows, or holding U+0000) stay local and aren't counted.
+	/// Mirrored records and their UTF-8 bytes, as the service counts them, and the mirrored records the protocol can't
+	/// carry (larger than it allows, or holding U+0000), which stay local: <c>[records, bytes, skipped]</c>.
 	/// </summary>
 	public long[] Mirrored()
 	{
 		var paths = new List<string>();
 		Paths( paths );
-		var totals = new long[2];
+		var totals = new long[3];
 		for ( var i = 0; i < paths.Count; i++ )
 		{
 			var path = paths[i];
 			if ( !SuperuserRemotePaths.IsMirrored( path ) ) continue;
 			var size = Size( path );
-			if ( size < 0 || size > SuperuserRemotePaths.MaximumBody || path.IndexOf( '\0' ) >= 0 || Body( path ).IndexOf( '\0' ) >= 0 ) continue;
+			if ( size < 0 ) continue;
+			if ( !Carried( path, Body( path ), size ) )
+			{
+				totals[2]++;
+				continue;
+			}
 			totals[0]++;
 			totals[1] += size;
 		}
 		return totals;
+	}
+
+	/// <summary>Whether the protocol can carry this record (at most 1,000,000 UTF-8 bytes, no U+0000 anywhere).</summary>
+	public static bool Carried( string path, string body, long size )
+	{
+		return size <= SuperuserRemotePaths.MaximumBody && path.IndexOf( '\0' ) < 0 && (body is null || body.IndexOf( '\0' ) < 0);
 	}
 }

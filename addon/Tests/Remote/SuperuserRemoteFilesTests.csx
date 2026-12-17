@@ -96,9 +96,9 @@ public static class SuperuserRemoteFilesTests
 
 	static void Status( List<string> failures )
 	{
-		var off = SuperuserRemoteReply.Parse( SuperuserRemoteStatus.Json( null, 343, 1331491, true, "" ) );
-		var expected = "mode,state,url,service,hasKey,local,remote,pending,done,total,lastOk,error,code,canUse,why";
-		if ( off is null || off.Count != 15 ) failures.Add( "status fields" );
+		var off = SuperuserRemoteReply.Parse( SuperuserRemoteStatus.Json( null, 343, 1331491, 2, true, "" ) );
+		var expected = "mode,state,url,service,hasKey,local,remote,pending,skipped,done,total,lastOk,error,code,canUse,why";
+		if ( off is null || off.Count != 16 || SuperuserRemoteReply.Number( off, "skipped" ) != 2 ) failures.Add( "status fields" );
 		else
 		{
 			foreach ( var name in expected.Split( ',' ) )
@@ -108,7 +108,7 @@ public static class SuperuserRemoteFilesTests
 		var store = new SuperuserMemoryStore();
 		var sync = new SuperuserRemoteSync( store, new SuperuserRemoteText() );
 		sync.Connect( "https://store.example.com", Key, "00112233445566778899aabbccddeeff", 1000 );
-		var json = SuperuserRemoteStatus.Json( sync, 1, 2, false, "Convert first." );
+		var json = SuperuserRemoteStatus.Json( sync, 1, 2, 0, false, "Convert first." );
 		if ( json.Contains( Key ) || !json.Contains( "\"hasKey\":true" ) || !json.Contains( "\"state\":\"connecting\"" ) || !json.Contains( "\"why\":\"Convert first.\"" ) )
 			failures.Add( "status while connecting: " + json );
 	}
@@ -121,7 +121,7 @@ public static class SuperuserRemoteFilesTests
 		var stagedKeys = new List<string>();
 		var stagedValues = new List<string>();
 		SuperuserRemoteMerge.ReadStaged( staged, stagedKeys, stagedValues );
-		var removed = SuperuserRemoteMerge.Apply( keys, values, stagedKeys, stagedValues );
+		var removed = SuperuserRemoteMerge.Apply( keys, values, stagedKeys, stagedValues, new SuperuserRemoteText() );
 		if ( removed != 2 || keys.Count != 4 || keys.Contains( "superuser/players/1/1.json" ) ) failures.Add( "local mirrored records go" );
 		if ( values[keys.IndexOf( "superuser/records/ranks.a.json" )] != "new ranks" || !keys.Contains( "superuser/config.json" ) ) failures.Add( "staged records come in" );
 		if ( !keys.Contains( "superuser/index_players.json.bak" ) || !keys.Contains( "superuser/backups/2026-12-01/ranks.json" ) ) failures.Add( "unmirrored records stay" );

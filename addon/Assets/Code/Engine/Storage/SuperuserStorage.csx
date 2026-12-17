@@ -15,10 +15,7 @@ public static class SuperuserStorage
 			return SuperuserStorageMigration.CreateFresh( disk );
 		}
 		if ( marker != SuperuserBufferedStore.Version ) throw new Exception( "Invalid or unsupported superuser/storage.json. Restore the storage marker before restarting." );
-		SuperuserRemoteRestore.Apply();
-		var buffered = new SuperuserBufferedStore( disk );
-		buffered.Load();
-		return buffered;
+		return SuperuserRemoteRestore.Load( disk, SuperuserRemoteRestore.Apply() );
 	}
 
 	// Client preferences and a first-start owners import are not server saves. Never infer a new

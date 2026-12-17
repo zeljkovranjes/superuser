@@ -100,7 +100,10 @@ public static class SuperuserRemoteWireTests
 			"https://example.com/#x", "ftp://example.com", "https://example", "https://example.com:99999", "https://exa mple.com", "https://" + new string( 'a', 200 ) + ".com", "" };
 		foreach ( var url in bad )
 			if ( SuperuserRemoteAddress.Tidy( url ) != "" || SuperuserRemoteAddress.Problem( url ) is null ) failures.Add( "address accepted: " + url );
-		if ( SuperuserRemoteAddress.KeyProblem( "superuser-dev-access-key-000000000001" ) is not null ) failures.Add( "a good key was refused" );
+		if ( SuperuserRemoteAddress.KeyProblem( "superuser-dev-access-key-000000000001" ) is not null || SuperuserRemoteAddress.KeyProblem( "AbC.def_~+/=0123456789-abcdefghijkl" ) is not null )
+			failures.Add( "a good key was refused" );
+		foreach ( var key in new List<string> { "superuser-dev-access-key-0000000001\"x", "superuser-dev-access-key-0000000001!x", "superuser-dev-access-key-0000000001'x" } )
+			if ( SuperuserRemoteAddress.KeyProblem( key ) != "The access key must be 32 to 128 letters, digits and - . _ ~ + / =" ) failures.Add( "a key with a quote or ! was accepted" );
 		foreach ( var key in new List<string> { "superuser-dev-access-key-0001", "has a space in the key 123 and then some more", new string( 'k', 129 ), "caf\u00E9-access-key-000000000000000001" } )
 		{
 			var problem = SuperuserRemoteAddress.KeyProblem( key );
@@ -116,6 +119,12 @@ public static class SuperuserRemoteWireTests
 			"superuser/damaged/1-x.a.json", "superuser/index_players.json.bak", "superuser/records/x.corrupt", "other/x.json", "superuser/a/../b.json" } )
 			if ( SuperuserRemotePaths.IsMirrored( path ) ) failures.Add( "mirrored: " + path );
 		if ( SuperuserRemotePaths.IsSafe( "superuser/records/caf\u00E9.json" ) ) failures.Add( "a non-ASCII path from the service is safe" );
+		// Only paths the record table holds (the data store's own rule)
+		foreach ( var path in new List<string> { "superuser/logs/2099-01-01.ndjson", "superuser/screenshots/x.json", "superuser/audit/2026-12-01.json", "superuser/storage.json", "superuser/records/x.txt" } )
+			if ( SuperuserRemotePaths.IsSafe( path ) || SuperuserRemotePaths.IsRecord( path ) ) failures.Add( "a path the record table never holds is safe: " + path );
+		if ( !SuperuserRemotePaths.IsSafe( "superuser/players/12/123.row" ) || !SuperuserRemotePaths.IsRecord( "superuser/index_players.json.bak" ) ) failures.Add( "record paths" );
+		foreach ( var url in new List<string> { "https://0x7f.0x1", "https://10.0xa0001", "https://example.1com", "https://1.2.3.4" } )
+			if ( SuperuserRemoteAddress.Tidy( url ) != "" ) failures.Add( "an address whose last label starts with a digit was accepted: " + url );
 	}
 
 	static void Replies( List<string> failures )

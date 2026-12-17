@@ -1,14 +1,15 @@
 /// <summary>
 /// The address and access key an owner gives for remote storage. An address is <c>https://&lt;host name&gt;[:port][/path]</c>
 /// or <c>http://localhost[:port][/path]</c>: no IP address, no user name, no query or fragment, at most 200 characters,
-/// the trailing <c>/</c> trimmed. A key is 32 to 128 printable ASCII characters without spaces. Nothing here ever
-/// repeats a key back.
+/// the trailing <c>/</c> trimmed. A key is 32 to 128 characters from <c>A-Z a-z 0-9 - . _ ~ + / =</c> (so the command
+/// tokenizer never splits or quotes one). Nothing here ever repeats a key back.
 /// </summary>
 public static class SuperuserRemoteAddress
 {
 	public static readonly int MaximumLength = 200;
 	public static readonly int ShortestKey = 32;
 	public static readonly int LongestKey = 128;
+	const string KeySentence = "The access key must be 32 to 128 letters, digits and - . _ ~ + / =";
 
 	/// <summary>The address as kept (scheme and host lower case, no trailing slash), or "" when it isn't one.</summary>
 	public static string Tidy( string url )
@@ -42,9 +43,14 @@ public static class SuperuserRemoteAddress
 	/// <summary>Why an access key can't be used, in a sentence; null when it can. Never names the key.</summary>
 	public static string KeyProblem( string key )
 	{
-		if ( key is null || key.Length < 32 || key.Length > 128 ) return "The access key must be 32 to 128 characters long.";
+		var sentence = KeySentence;
+		if ( key is null || key.Length < 32 || key.Length > 128 ) return sentence;
 		for ( var i = 0; i < key.Length; i++ )
-			if ( key[i] <= ' ' || key[i] > '~' ) return "The access key may only hold printable ASCII characters, with no spaces.";
+		{
+			var c = key[i];
+			var plain = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
+			if ( !plain && c != '-' && c != '.' && c != '_' && c != '~' && c != '+' && c != '/' && c != '=' ) return sentence;
+		}
 		return null;
 	}
 
@@ -88,7 +94,8 @@ public static class SuperuserRemoteAddress
 		return value >= 1 && value <= 65535;
 	}
 
-	// Labels of letters, digits and hyphens, at least two of them, the last not all digits (so never an IP address)
+	// Labels of letters, digits and hyphens, at least two of them, the last not starting with a digit (so never an IP
+	// address, also not a hex or octal form such as 0x7f.0x1)
 	static bool IsHostName( string host )
 	{
 		if ( host == "" || host.Length > 253 ) return false;
@@ -105,9 +112,7 @@ public static class SuperuserRemoteAddress
 			}
 		}
 		var last = labels[labels.Length - 1];
-		for ( var j = 0; j < last.Length; j++ )
-			if ( last[j] < '0' || last[j] > '9' ) return true;
-		return false;
+		return last[0] < '0' || last[0] > '9';
 	}
 
 	static bool IsPath( string path )

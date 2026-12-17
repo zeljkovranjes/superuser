@@ -15,6 +15,9 @@ public sealed class SuperuserRemoteHost
 	SuperuserRemoteNativeText _text = new SuperuserRemoteNativeText();
 	bool _seed;
 	string _problem = "";
+	// The local totals (records, bytes, skipped) and the record table version they were counted at
+	long[] _totals;
+	int _totalsVersion = -1;
 
 	public SuperuserRemoteHost( SuperuserBufferedStore store )
 	{
@@ -31,28 +34,46 @@ public sealed class SuperuserRemoteHost
 	/// <summary>Why owners should look at remote storage now, "" when all is well.</summary>
 	public string Problem => _problem;
 
-	/// <summary>At start: the remote host when the cfg or remote.txt exists, else null (and nothing more is done).</summary>
+	/// <summary>
+	/// At start, right after the store loaded: the remote host when remote.cfg (or its copy) or remote.txt exists, else
+	/// null (and nothing more is done). A cfg neither copy of which reads keeps a host that says so in the menu.
+	/// </summary>
 	public static SuperuserRemoteHost Open( SuperuserBufferedStore store )
 	{
 		var disk = new SuperuserRemoteDisk();
-		var config = disk.Read( SuperuserRemotePaths.Config );
+		var configs = SuperuserRemoteCopies.Read( disk, SuperuserRemotePaths.Config );
 		var seeded = FileSystem.Data.FileExists( SuperuserRemotePaths.Seed );
-		if ( config is null && !seeded ) return null;
+		if ( configs.Count == 0 && !seeded ) return null;
 		var remote = new SuperuserRemoteHost( store );
-		if ( config is null )
+		if ( configs.Count == 0 )
 		{
 			remote._seed = true;
 			return remote;
 		}
 		if ( seeded ) Log.Warning( "Superuser: superuser/private/remote.txt was ignored: remote storage is already set up in remote.cfg. Delete remote.txt, or disconnect first to use it." );
-		var problem = remote._sync.Load( config, disk.Read( SuperuserRemotePaths.Pending ) );
+		var problem = remote._sync.Load( configs, SuperuserRemoteCopies.Read( disk, SuperuserRemotePaths.Pending ) );
 		if ( problem is not null )
 		{
 			Log.Warning( "Superuser: remote storage is off: " + problem );
-			return null;
+			return remote;
 		}
+		if ( store.RestoreRefused is not null ) remote._sync.RestoreRefused( store.RestoreRefused );
 		remote.Link();
+		// Changes from here on are marked, before the first frame
+		remote._records.Remote = remote._sync.Tracking ? remote._sync.Pending : null;
 		return remote;
+	}
+
+	/// <summary>The local totals: mirrored records, their bytes, and records the protocol can't carry; counted again only after the table changed.</summary>
+	public long[] Totals()
+	{
+		var version = _records.Version;
+		if ( _totals is null || version != _totalsVersion )
+		{
+			_totals = _table.Mirrored();
+			_totalsVersion = version;
+		}
+		return _totals;
 	}
 
 	void Link()
@@ -99,9 +120,10 @@ public sealed class SuperuserRemoteHost
 	/// <summary>The status JSON of storage remote, for any host (<paramref name="remote"/> null when none).</summary>
 	public static string Status( SuperuserRemoteHost remote, SuperuserBufferedStore store, string why )
 	{
-		var local = new long[2];
-		if ( store is not null ) local = new SuperuserRemoteRecords( store.Disk.Records ).Mirrored();
-		return SuperuserRemoteStatus.Json( remote is null ? null : remote._sync, local[0], local[1], why is null, why ?? "" );
+		var local = new long[3];
+		if ( remote is not null ) local = remote.Totals();
+		else if ( store is not null ) local = new SuperuserRemoteRecords( store.Disk.Records ).Mirrored();
+		return SuperuserRemoteStatus.Json( remote is null ? null : remote._sync, local[0], local[1], local[2], why is null, why ?? "" );
 	}
 
 	public void Update( SuperuserHostState state, SuperuserHost host, double now )
@@ -111,7 +133,17 @@ public sealed class SuperuserRemoteHost
 			_seed = false;
 			Seed( state );
 		}
-		if ( _link is null ) return;
+		if ( _link is not null ) Talk( now );
+		_records.Remote = _sync.Tracking ? _sync.Pending : null;
+		Tell( state );
+		var problem = _sync.Problem( now, InUse ? Totals()[2] : 0 );
+		if ( problem == _problem ) return;
+		_problem = problem;
+		state.Menu.Changed();
+	}
+
+	void Talk( double now )
+	{
 		var nowMs = NowMs();
 		_sync.Tick( _table, now, nowMs );
 		for ( var i = 0; i < 64; i++ )
@@ -127,12 +159,6 @@ public sealed class SuperuserRemoteHost
 			if ( heard is null ) break;
 			_sync.Heard( heard, _table, now, nowMs );
 		}
-		_records.Remote = _sync.Tracking ? _sync.Pending : null;
-		Tell( state );
-		var problem = _sync.Problem( now );
-		if ( problem == _problem ) return;
-		_problem = problem;
-		state.Menu.Changed();
 	}
 
 	// One log line per state change; audit entries for an upload finished, a restore staged, a pause

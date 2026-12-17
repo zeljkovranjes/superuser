@@ -1,12 +1,13 @@
 /// <summary>
 /// The answer of <c>storage remote</c>, which the Storage page reads:
 /// <c>{"mode","state","url","service","hasKey","local":{"records","bytes"},"remote":{"records","bytes","writer","complete"},
-/// "pending","done","total","lastOk","error","code","canUse","why"}</c>. Never the key: only whether there is one.
+/// "pending","skipped","done","total","lastOk","error","code","canUse","why"}</c>. Never the key: only whether there is
+/// one. <c>skipped</c>: local records the protocol can't carry (too large, or holding U+0000), which stay local.
 /// </summary>
 public static class SuperuserRemoteStatus
 {
 	/// <summary>The status of <paramref name="sync"/> (null while remote storage was never set up on this run).</summary>
-	public static string Json( SuperuserRemoteSync sync, long localRecords, long localBytes, bool canUse, string why )
+	public static string Json( SuperuserRemoteSync sync, long localRecords, long localBytes, long skipped, bool canUse, string why )
 	{
 		var config = sync is null ? null : sync.Config;
 		var json = new JsonObject();
@@ -27,6 +28,7 @@ public static class SuperuserRemoteStatus
 		remote["complete"] = JsonValue.Create( !known || sync.RemoteComplete );
 		json["remote"] = remote;
 		json["pending"] = JsonValue.Create( known ? sync.Pending.Count : 0 );
+		json["skipped"] = JsonValue.Create( skipped );
 		json["done"] = JsonValue.Create( known ? sync.Done : 0 );
 		json["total"] = JsonValue.Create( known ? sync.Total : 0 );
 		json["lastOk"] = JsonValue.Create( sync is null ? 0L : sync.LastOk );

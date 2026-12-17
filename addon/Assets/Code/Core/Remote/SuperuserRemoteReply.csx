@@ -5,7 +5,8 @@
 /// </summary>
 public sealed class SuperuserRemoteReply
 {
-	public static readonly int MaximumRecords = 100000;
+	/// <summary>Records a pull page may hold (a page is about 200 KB; more is no answer).</summary>
+	public static readonly int MaximumRecords = 2000;
 
 	public bool Readable { get; private set; }
 	public bool Ok { get; private set; }
@@ -89,8 +90,8 @@ public sealed class SuperuserRemoteReply
 		var complete = Flag( json, "complete" );
 		var next = Words( json, "next" );
 		Seq = Number( json, "seq" );
-		if ( complete < 0 || Seq < 0 || next is null || next.Length > 2048 || !(json["records"] is JsonArray) ) return false;
-		var records = json["records"] as JsonArray;
+		var records = Field( json, "records" ) as JsonArray;
+		if ( complete < 0 || Seq < 0 || next is null || next.Length > 2048 || records is null ) return false;
 		if ( records.Count > MaximumRecords ) return false;
 		Complete = complete == 1;
 		Next = next;
@@ -113,7 +114,23 @@ public sealed class SuperuserRemoteReply
 		if ( string.IsNullOrEmpty( text ) || text.Length > SuperuserRemoteFrame.MaximumBytes ) return null;
 		try
 		{
-			return JsonNode.Parse( text ) as JsonObject;
+			var json = JsonNode.Parse( text ) as JsonObject;
+			// A repeated name throws when the object is first read: read it here, inside the try
+			if ( json is not null && json.Count < 0 ) return null;
+			return json;
+		}
+		catch ( Exception )
+		{
+			return null;
+		}
+	}
+
+	/// <summary>A field's node, or null when it is missing or can't be read (never an exception).</summary>
+	public static JsonNode Field( JsonObject json, string name )
+	{
+		try
+		{
+			return json[name];
 		}
 		catch ( Exception )
 		{
@@ -124,10 +141,10 @@ public sealed class SuperuserRemoteReply
 	/// <summary>A whole number field; -1 when it is missing, not a whole number or negative.</summary>
 	public static long Number( JsonObject json, string name )
 	{
-		var node = json[name];
-		if ( !(node is JsonValue) ) return -1;
 		try
 		{
+			var node = json[name];
+			if ( !(node is JsonValue) ) return -1;
 			var value = node.GetValue<long>();
 			return value < 0 ? -1 : value;
 		}
@@ -140,10 +157,10 @@ public sealed class SuperuserRemoteReply
 	/// <summary>A true/false field: 1, 0, or -1 when it is missing or not one.</summary>
 	public static int Flag( JsonObject json, string name )
 	{
-		var node = json[name];
-		if ( !(node is JsonValue) ) return -1;
 		try
 		{
+			var node = json[name];
+			if ( !(node is JsonValue) ) return -1;
 			return node.GetValue<bool>() ? 1 : 0;
 		}
 		catch ( Exception )
@@ -153,13 +170,13 @@ public sealed class SuperuserRemoteReply
 	}
 
 	/// <summary>A text field, or null when it is missing or not text.</summary>
-	public static string Words( JsonObject json, string name ) => WordsOf( json[name] );
+	public static string Words( JsonObject json, string name ) => WordsOf( Field( json, name ) );
 
 	static string WordsOf( JsonNode node )
 	{
-		if ( !(node is JsonValue) ) return null;
 		try
 		{
+			if ( !(node is JsonValue) ) return null;
 			return node.GetValue<string>();
 		}
 		catch ( Exception )

@@ -71,7 +71,8 @@ public static class SuperuserCommandRunner
 		if ( audited && result.Outcome == "success" )
 		{
 			state.AwaitSave( caller );
-			state.Storage.SaveSoon();
+			// Only staff and the console: players' own audited commands (report, vote, buddy) wait for the normal save
+			if ( actor == SuperuserRankResolver.Console || state.IsStaff( actor ) ) state.Storage.SaveSoon();
 			SuperuserStaffEcho.After( state, host, actor, actorName, command.Name );
 		}
 		return result;

@@ -128,7 +128,8 @@ public static class SuperuserRemoteSyncTests
 
 	static void SeqRefused( List<string> failures, SuperuserRemoteSync sync, SuperuserRemoteFakeService service, SuperuserRemoteFakeTable table, double[] clock )
 	{
-		var ahead = Ms( clock ) + 1000000000L;
+		// Ahead of this server's clock, but within the service's five minutes
+		var ahead = Ms( clock ) + 60000L;
 		service.Seq = ahead;
 		table.Put( "superuser/records/after.a.json", "{\"after\":1}" );
 		Pump( sync, service, table, clock, 8 );
@@ -158,7 +159,7 @@ public static class SuperuserRemoteSyncTests
 		service.Writer = Other;
 		table.Put( "superuser/records/paused.a.json", "{}" );
 		Pump( sync, service, table, clock, 5 );
-		if ( sync.State != "paused" || sync.Writer != "other" || sync.Problem( clock[0] ) == "" ) failures.Add( "a writer refusal pauses: " + sync.State );
+		if ( sync.State != "paused" || sync.Writer != "other" || sync.Problem( clock[0], 0 ) == "" ) failures.Add( "a writer refusal pauses: " + sync.State );
 		if ( service.Records.ContainsKey( "superuser/records/paused.a.json" ) || sync.Pending.Count != 1 ) failures.Add( "nothing more is sent while paused, the change is kept" );
 		service.Writer = Id;
 	}
@@ -205,11 +206,11 @@ public static class SuperuserRemoteSyncTests
 		SuperuserRemoteMerge.ReadStaged( store.Read( SuperuserRemotePaths.Restore ), stagedKeys, stagedValues );
 		var keys = local.Keys;
 		var values = local.Values;
-		SuperuserRemoteMerge.Apply( keys, values, stagedKeys, stagedValues );
+		SuperuserRemoteMerge.Apply( keys, values, stagedKeys, stagedValues, new SuperuserRemoteText() );
 		var same = Same( service, local );
 		if ( same is not null || !keys.Contains( "superuser/index_ranks.json.bak" ) || keys.Contains( "superuser/records/only-here.a.json" ) ) failures.Add( "restore merged: " + same );
 		var restarted = new SuperuserRemoteSync( store, new SuperuserRemoteText() );
-		var loaded = restarted.Load( store.Read( SuperuserRemotePaths.Config ), null );
+		var loaded = restarted.Load( SuperuserRemoteCopies.Read( store, SuperuserRemotePaths.Config ), SuperuserRemoteCopies.Read( store, SuperuserRemotePaths.Pending ) );
 		Pump( restarted, service, local, clock, 3 );
 		if ( loaded is not null || restarted.State != "synced" || restarted.Writer != "mine" ) failures.Add( $"after the restart: {restarted.State} {restarted.Error} {loaded}" );
 	}

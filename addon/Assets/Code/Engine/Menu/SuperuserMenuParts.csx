@@ -95,7 +95,7 @@ public static class SuperuserMenuParts
 		}
 
 		var remote = state.Storage.RemoteProblem;
-		if ( remote != "" && problems.Count < MostProblems && state.Has( id, SuperuserPermissions.StorageManage ) )
+		if ( remote != "" && problems.Count < MostProblems && state.Has( id, SuperuserPermissions.StorageRemote ) )
 			problems.Add( Problem( "storage.remote", "amber", "Remote storage needs a look", remote, "storage", "" ) );
 
 		if ( state.Has( id, SuperuserPermissions.ReportsRead ) && problems.Count < MostProblems )

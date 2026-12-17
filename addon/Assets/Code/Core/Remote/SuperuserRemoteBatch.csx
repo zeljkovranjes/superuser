@@ -41,7 +41,7 @@ public sealed class SuperuserRemoteBatch
 			var path = pending.At( i );
 			var size = table.Size( path );
 			var body = size < 0 || size > SuperuserRemotePaths.MaximumBody ? null : table.Body( path );
-			if ( size > SuperuserRemotePaths.MaximumBody || path.IndexOf( '\0' ) >= 0 || (body is not null && body.IndexOf( '\0' ) >= 0) )
+			if ( !SuperuserRemoteTable.Carried( path, body, size ) )
 			{
 				batch.Skipped.Add( path );
 				batch.Take( pending, path );
