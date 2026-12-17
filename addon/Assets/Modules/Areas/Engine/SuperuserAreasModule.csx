@@ -1,23 +1,25 @@
-/// <summary>Named volumes with a short rule note. Shapes are boxes or polygons stored as JSON.</summary>
+/// <summary>
+/// Named areas with a message shown to players who walk in. Staff draw them in game (/area edit, saved per map) or
+/// type their coordinates (/area add, saved for every map, as older versions did).
+/// </summary>
 public sealed class SuperuserAreasModule : SuperuserModule
 {
 	public const string Manage = "areas.manage";
-	public const string File = "areas.volumes";
 
 	public override string Id() => "areas";
 	public override string Title() => "Areas";
-	public override string Description() => "Box and polygon volumes with enter messages.";
-	public override string Author() => "ZEROPOINTBRUH";
-	public override string Version() => "1.0";
+	public override string Description() => "Areas with a message shown on entering. Draw them in game with /area edit.";
+	public override string Author() => "chomnr";
+	public override string Version() => "1.1";
 	public override bool EnabledByDefault() => false;
 
 	public override void Start()
 	{
 		Superuser.Permission( Manage, "Manage areas", "Create and remove volumes.", "admin" );
-		Superuser.Command( new SuperuserCommandDescriptor( "area", Manage, "Add or remove a volume.", SuperuserExecutionPolicy.ChangesState )
-			.Argument( SuperuserArgumentDescriptor.Choice( "action", "add or remove.", new List<string> { "add", "remove" } ) )
-			.Argument( SuperuserArgumentDescriptor.Text( "name", "The volume's name." ) )
-			.Argument( SuperuserArgumentDescriptor.Remainder( "detail", "box minx miny minz maxx maxy maxz message, or polygon minz maxz x,y x,y x,y ... message" ).Optional() ) );
+		Superuser.Command( new SuperuserCommandDescriptor( "area", Manage, "Draw, change, list or remove areas. Example: /area edit spawn", SuperuserExecutionPolicy.ChangesState )
+			.Argument( SuperuserArgumentDescriptor.Choice( "action", "edit, save, cancel, list, message or remove; add takes typed coordinates.", new List<string> { "add", "remove", "edit", "save", "cancel", "list", "message" } ) )
+			.Argument( SuperuserArgumentDescriptor.Text( "name", "The area's name, for example spawn." ).Optional() )
+			.Argument( SuperuserArgumentDescriptor.Remainder( "detail", "edit: [#color] [height] [depth]. message: the text shown on entering. add: box minx miny minz maxx maxy maxz message, or polygon minz maxz x,y x,y x,y ... message." ).Optional() ) );
 		SuperuserAreasNet.Ensure( Game.ActiveScene );
 	}
 
@@ -37,9 +39,6 @@ public sealed class SuperuserAreasModule : SuperuserModule
 
 	public override void OnCommand( string command, Connection caller )
 	{
-		var net = SuperuserAreasNet.Find( Game.ActiveScene );
-		if ( net is null ) return;
-		if ( Superuser.ArgText( "action" ) == "remove" ) net.Remove( Superuser.ArgText( "name" ) );
-		else net.Add( Superuser.ArgText( "name" ), Superuser.HasArg( "detail" ) ? Superuser.ArgText( "detail" ) : "" );
+		SuperuserAreas.Run( caller );
 	}
 }

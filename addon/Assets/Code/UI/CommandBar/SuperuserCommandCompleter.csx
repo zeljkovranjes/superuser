@@ -84,7 +84,7 @@ public static class SuperuserCommandCompleter
 		if ( result.ArgumentIndex < 0 ) return "command";
 		var command = Command( line, data );
 		if ( command is null ) return "";
-		if ( command.Name == "propzone" && result.ArgumentIndex == 1 ) return "zone";
+		if ( SuperuserCompletion.TakesSavedName( command, result.ArgumentIndex ) ) return "zone";
 		if ( command.Name == "help" && result.ArgumentIndex == 0 ) return "command";
 		if ( command.Name == SuperuserMenuCommand.Name && result.ArgumentIndex == 1 ) return "menukey";
 		if ( SuperuserLocale.IsEnabled() && command.Name == SuperuserLocalizationCommand.Name && result.ArgumentIndex == 0 ) return "language";
