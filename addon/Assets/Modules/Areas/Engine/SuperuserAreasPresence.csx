@@ -13,6 +13,8 @@ public sealed class SuperuserAreasPresence
 	Dictionary<Guid, SuperuserAreaPresence> _players = new Dictionary<Guid, SuperuserAreaPresence>();
 	List<Connection> _queue = new List<Connection>();
 	List<string> _noclip = new List<string>();
+	// Players whose weapon in hand may not be used where they stand: their machines hold its trigger
+	List<string> _nofire = new List<string>();
 	int _cursor;
 	bool _noclipChanged;
 
@@ -21,17 +23,19 @@ public sealed class SuperuserAreasPresence
 		_players.Clear();
 		_queue.Clear();
 		_cursor = 0;
-		_noclipChanged = _noclip.Count > 0;
+		_noclipChanged = _noclip.Count > 0 || _nofire.Count > 0;
 		_noclip.Clear();
+		_nofire.Clear();
 	}
 
-	/// <summary>Nothing is watched any more: noclip is given back to everyone it was kept from.</summary>
+	/// <summary>Nothing is watched any more: noclip and weapons are given back to everyone they were kept from.</summary>
 	public void Rest( SuperuserAreasNet net )
 	{
-		if ( _noclip.Count == 0 && !_noclipChanged ) return;
+		if ( _noclip.Count == 0 && _nofire.Count == 0 && !_noclipChanged ) return;
 		Clear();
 		_noclipChanged = false;
 		net.NoNoclip = "";
+		net.NoFire = "";
 	}
 
 	public void Left( Connection player )
@@ -40,6 +44,7 @@ public sealed class SuperuserAreasPresence
 		_players.Remove( player.Id );
 		var id = SuperuserHostState.PlayerId( player );
 		if ( id is not null && _noclip.Remove( id ) ) _noclipChanged = true;
+		if ( id is not null && _nofire.Remove( id ) ) _noclipChanged = true;
 	}
 
 	SuperuserAreaPresence Of( Connection player )
@@ -62,6 +67,7 @@ public sealed class SuperuserAreasPresence
 			{
 				_noclipChanged = false;
 				net.NoNoclip = string.Join( ",", _noclip );
+				net.NoFire = string.Join( ",", _nofire );
 			}
 		}
 		var host = SuperuserHost.Find( scene );
@@ -108,6 +114,32 @@ public sealed class SuperuserAreasPresence
 			areas.GameSupport.Hurt( body, damage.Rules.Active( SuperuserAreaRules.Damage ).Amount );
 		}
 		Noclip( player, Rule( areas, SuperuserAreaRules.Noclip, at, ranks, team ) is not null );
+		Fire( player, Firing( areas, body, at, ranks, team ) );
+	}
+
+	// The weapon in hand may not be used here: a weapons rule with "use" that lists it (or all weapons)
+	static bool Firing( SuperuserAreas areas, GameObject body, Vector3 at, List<string> ranks, string team )
+	{
+		var volume = Rule( areas, SuperuserAreaRules.Weapons, at, ranks, team );
+		if ( volume is null || areas.GameSupport is null ) return false;
+		var rule = volume.Rules.Active( SuperuserAreaRules.Weapons );
+		if ( !rule.Use ) return false;
+		var held = areas.GameSupport.Weapon( body );
+		if ( held == "" ) return false;
+		var bar = held.IndexOf( '|' );
+		return bar < 0 ? rule.Restricts( held, "" ) : rule.Restricts( held.Substring( 0, bar ), held.Substring( bar + 1 ) );
+	}
+
+	void Fire( Connection player, bool blocked )
+	{
+		var state = Of( player );
+		if ( state.NoFire == blocked ) return;
+		state.NoFire = blocked;
+		var id = SuperuserHostState.PlayerId( player );
+		if ( id is null ) return;
+		if ( blocked && !_nofire.Contains( id ) ) _nofire.Add( id );
+		else if ( !blocked ) _nofire.Remove( id );
+		_noclipChanged = true;
 	}
 
 	// True when the player was sent back out of an area they may not enter

@@ -7,6 +7,8 @@ public static class SuperuserCompletion
 {
 	public const int MaximumSuggestions = 12;
 	public const int MaximumZones = 32;
+	/// <summary>Rows a saved-shape listing (/area list, /propzone list) may carry; its popup shows them in pages.</summary>
+	public const int MaximumListed = 256;
 	public const int MaximumCommands = 512;
 
 	/// <summary>Suggestions for the token at <c>caret</c>. Never throws; bad input gives an empty result.</summary>

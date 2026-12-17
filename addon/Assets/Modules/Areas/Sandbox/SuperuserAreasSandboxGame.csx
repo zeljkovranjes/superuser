@@ -31,6 +31,27 @@ public sealed class SuperuserAreasSandboxGame : SuperuserAreaGame
 		return false;
 	}
 
+	public override string Weapon( GameObject body )
+	{
+		if ( body is null || !body.IsValid() ) return "";
+		var inventory = body.Components.Get<PlayerInventory>( FindMode.EverythingInSelfAndDescendants );
+		var weapon = inventory is null ? null : inventory.ActiveWeapon;
+		if ( weapon is null || !weapon.IsValid() ) return "";
+		var go = weapon.GameObject;
+		return SuperuserGameplayHooks.WeaponName( go ) + "|" + (go.PrefabInstanceSource ?? "");
+	}
+
+	// The trigger stays on cooldown while the weapon in hand is forbidden here (firing runs on the owner's machine)
+	public override void HoldFire( bool blocked )
+	{
+		if ( !blocked ) return;
+		var player = Player.FindLocalPlayer();
+		if ( player is null || !player.IsValid() ) return;
+		var inventory = player.Components.Get<PlayerInventory>( FindMode.EverythingInSelfAndDescendants );
+		var weapon = inventory is null ? null : inventory.ActiveWeapon;
+		if ( weapon is not null && weapon.IsValid() ) weapon.SetNextFire( 0.25f );
+	}
+
 	public override Sandbox.UI.Panel HudParent( Scene scene )
 	{
 		var layer = scene.Get<HudLayer>();

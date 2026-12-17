@@ -69,9 +69,15 @@ public sealed class SuperuserAreasWindow : Sandbox.UI.Panel
 		Choice( _teams, "teams" );
 		Choice( _mounts, "mounts" );
 		Choice( _areas, "areas" );
-		var scroll = AddChild<Sandbox.UI.Panel>( "area-scroll" );
+		// Its own column: only the wheel or typing scrolls it (see SuperuserAreasScroll)
+		var scroll = AddChild( new SuperuserAreasScroll() );
+		scroll.AddClass( "area-scroll" );
 		BuildHead( scroll );
 		BuildTexts( scroll );
+		scroll.Fields.Add( _message );
+		scroll.Fields.Add( _title );
+		scroll.Fields.Add( _subtitle );
+		scroll.Fields.Add( _exit );
 		Heading( scroll, "Rules" );
 		foreach ( var kind in SuperuserAreaRule.Kinds.Split( ',' ) )
 			_rules.Add( scroll.AddChild( new SuperuserAreasRuleBlock( this, kind ) ) );
@@ -209,13 +215,18 @@ public sealed class SuperuserAreasWindow : Sandbox.UI.Panel
 		Show( item );
 	}
 
-	static void Ids( SuperuserMenuPage page, List<string> into )
+	/// <summary>The ids of an areas.choices page (items of grouped "ids"), added to <paramref name="into"/>.</summary>
+	public static void Ids( SuperuserMenuPage page, List<string> into )
 	{
 		for ( int i = 0; page is not null && i < page.Items.Count; i++ )
 		{
 			var item = page.Items[i] as JsonObject;
-			var id = SuperuserMenuHostRows.Text( item, "id" );
-			if ( id != "" ) into.Add( id );
+			var ids = item is null ? null : item["ids"] as JsonArray;
+			for ( int j = 0; ids is not null && j < ids.Count && j < SuperuserAreasPages.ChoicesPerItem; j++ )
+			{
+				var id = ids[j] is null ? "" : ids[j].GetValue<string>();
+				if ( id != "" ) into.Add( id );
+			}
 		}
 	}
 

@@ -115,7 +115,7 @@ public sealed class SuperuserAreasRuleBlock : Sandbox.UI.Panel
 		}
 		if ( _kind == "entry" ) Flag( body, "carry", "Players held by a physgun may be brought in" );
 		if ( _kind == "props" ) Flag( body, "clear", "Move props already inside out" );
-		if ( _kind == "weapons" ) Flag( body, "use", "Shots and hits from or into the area don't count" );
+		if ( _kind == "weapons" ) Flag( body, "use", "No firing inside; hits from or into the area don't count" );
 		if ( _kind == "weapons" ) Flag( body, "spawn", "No spawning or picking up weapons" );
 		if ( _kind == "vehicles" ) Flag( body, "spawn", "No spawning vehicles" );
 		if ( _kind == "vehicles" ) Flag( body, "enter", "No coming in while in or on a vehicle" );

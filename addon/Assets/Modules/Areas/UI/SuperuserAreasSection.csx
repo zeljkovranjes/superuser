@@ -194,12 +194,9 @@ public sealed class SuperuserAreasSection : SuperuserMenuSection
 	{
 		_copy.ClearChoices();
 		_copy.Add( "", SuperuserLocale.Text( "Copy rules from..." ) );
-		for ( int i = 0; page is not null && i < page.Items.Count; i++ )
-		{
-			var item = page.Items[i] as JsonObject;
-			var id = SuperuserMenuHostRows.Text( item, "id" );
-			if ( id != "" ) _copy.Add( id, id );
-		}
+		var names = new List<string>();
+		SuperuserAreasWindow.Ids( page, names );
+		foreach ( var id in names ) _copy.Add( id, id );
 		_copy.Set( "", false );
 	}
 }

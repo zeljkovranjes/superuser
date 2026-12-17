@@ -24,4 +24,12 @@ public class SuperuserAreaGame
 	public virtual void HoldNoclip( bool blocked )
 	{
 	}
+
+	/// <summary>On the host: the weapon in this body's hands as "name|prefab path", or "" when none.</summary>
+	public virtual string Weapon( GameObject body ) => "";
+
+	/// <summary>On every machine, at the start of each tick: keeps this machine's player from firing the weapon in hand while <paramref name="blocked"/>.</summary>
+	public virtual void HoldFire( bool blocked )
+	{
+	}
 }

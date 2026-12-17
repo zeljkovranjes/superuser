@@ -277,7 +277,7 @@ public static class SuperuserAreasCommands
 			SuperuserAreaVolume volume = local ? areas.Set.Local[i] : areas.Set.Legacy[i - areas.Set.Local.Count];
 			if ( zones && !SuperuserAreasImport.IsPropFree( volume ) ) continue;
 			names.Add( volume.Name );
-			if ( items.Count < SuperuserCompletion.MaximumZones ) items.Add( Row( volume, local ) );
+			if ( items.Count < SuperuserCompletion.MaximumListed ) items.Add( Row( volume, local ) );
 		}
 		listing["zones"] = items;
 		SuperuserHost.Find( Game.ActiveScene ).State.Invocation.Listing = listing;

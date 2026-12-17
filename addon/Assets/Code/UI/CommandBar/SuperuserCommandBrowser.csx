@@ -182,26 +182,40 @@ public sealed class SuperuserCommandBrowser : Sandbox.UI.Panel
 
 	void Zones( JsonArray items )
 	{
-		for ( int i = 0; i < items.Count && i < SuperuserCompletion.MaximumZones; i++ )
+		for ( int i = 0; i < items.Count && i < SuperuserCompletion.MaximumListed; i++ )
 			if ( items[i] is JsonObject zone && SuperuserKey.IsValid( SuperuserMenuHostRows.Text( zone, "name" ) ) ) _zones.Add( zone );
 		_zones.Sort( ( a, b ) => string.CompareOrdinal( SuperuserMenuHostRows.Text( a, "name" ), SuperuserMenuHostRows.Text( b, "name" ) ) );
 		Label( _modal.Footer, SuperuserLocale.Text( "Review the command, then press Enter." ), "directory-note" );
 		var command = _command;
 		System.Action create = () => { Prepare( command + " edit " ); };
 		_modal.AddAction( Word( _listing, "create", "New zone" ), "primary", create );
+		_pager = _modal.Footer.AddChild( new SuperuserPager() );
+		System.Action<int> turn = ZonePage;
+		_pager.Changed = turn;
 		ZoneRows();
 	}
 
+	// The matching rows from the first page
 	void ZoneRows()
+	{
+		var matching = 0;
+		foreach ( var zone in _zones )
+			if ( SuperuserMenuHostRows.Text( zone, "name" ).Contains( _query ) ) matching++;
+		_pager.Set( 0, Math.Max( 1, (matching + PageSize - 1) / PageSize ) );
+		ZonePage( 0 );
+	}
+
+	void ZonePage( int page )
 	{
 		_list.DeleteChildren( true );
 		_list.ScrollOffset = Vector2.Zero;
 		var shown = 0;
+		var first = page * PageSize;
 		foreach ( var zone in _zones )
 		{
 			var name = SuperuserMenuHostRows.Text( zone, "name" );
 			if ( !name.Contains( _query ) ) continue;
-			ZoneRow( zone, name );
+			if ( shown >= first && shown < first + PageSize ) ZoneRow( zone, name );
 			shown++;
 		}
 		_count.Text = shown + " / " + _zones.Count;

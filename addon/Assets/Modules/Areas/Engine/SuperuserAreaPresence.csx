@@ -12,4 +12,5 @@ public sealed class SuperuserAreaPresence
 	public float ToldAt { get; set; } = -100f;
 	public string ToldWhat { get; set; } = "";
 	public bool NoNoclip { get; set; }
+	public bool NoFire { get; set; }
 }

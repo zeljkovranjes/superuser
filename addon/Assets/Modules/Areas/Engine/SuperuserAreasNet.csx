@@ -10,6 +10,8 @@ public sealed class SuperuserAreasNet : Component
 {
 	/// <summary>Steam IDs of players in an area that keeps them out of noclip, comma separated.</summary>
 	[Sync( SyncFlags.FromHost )] public string NoNoclip { get; set; } = "";
+	/// <summary>Steam IDs of players holding a weapon that an area's weapons rule forbids using there, comma separated.</summary>
+	[Sync( SyncFlags.FromHost )] public string NoFire { get; set; } = "";
 
 	public SuperuserAreas Areas { get; private set; } = new SuperuserAreas();
 	public SuperuserAreasEditor Editor { get; private set; } = new SuperuserAreasEditor();
@@ -21,6 +23,8 @@ public sealed class SuperuserAreasNet : Component
 	bool _localFound;
 	string _noclipText = "";
 	bool _noclipLocal;
+	string _fireText = "";
+	bool _fireLocal;
 
 	protected override void OnUpdate()
 	{
@@ -57,7 +61,15 @@ public sealed class SuperuserAreasNet : Component
 			_localFound = true;
 			_localGame = SuperuserAreasExtensions.FindGame();
 		}
-		if ( _localGame is not null ) _localGame.HoldNoclip( _noclipLocal );
+		if ( NoFire != _fireText )
+		{
+			_fireText = NoFire ?? "";
+			var local = Connection.Local is null ? "" : Connection.Local.SteamId.ToString();
+			_fireLocal = local != "" && _fireText != "" && ("," + _fireText + ",").Contains( "," + local + "," );
+		}
+		if ( _localGame is null ) return;
+		_localGame.HoldNoclip( _noclipLocal );
+		_localGame.HoldFire( _fireLocal );
 	}
 
 	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
@@ -115,6 +127,7 @@ public sealed class SuperuserAreasNet : Component
 	{
 		Editor.Show( "" );
 		if ( _localGame is not null ) _localGame.HoldNoclip( false );
+		if ( _localGame is not null ) _localGame.HoldFire( false );
 	}
 
 	public void Leave( Connection player )

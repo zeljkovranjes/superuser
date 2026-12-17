@@ -8,6 +8,8 @@ public static class SuperuserAreasPages
 	public const string ChoiceList = "areas.choices";
 	const int PageSize = 20;
 	const int MostMounts = 128;
+	public const int ChoicesPerItem = 64;
+	const int MostChoiceText = 40000;
 
 	public static string Page( Connection caller, string list, string key, string search, int page )
 	{
@@ -86,19 +88,27 @@ public static class SuperuserAreasPages
 		else if ( key == "mounts" ) Mounts( names, titles );
 		else if ( key == "areas" )
 			foreach ( var name in areas.Set.Names() ) { names.Add( name ); titles.Add( name ); }
+		// Every choice in one answer: up to ChoicesPerItem ids an item, as many items as a page holds, within the
+		// host's answer size (so hundreds of areas or mounts all reach the dropdowns, which search them)
 		var items = new JsonArray();
-		var count = 0;
+		JsonArray ids = null;
+		var size = 0;
 		for ( var i = 0; i < names.Count; i++ )
 		{
 			if ( query != "" && !names[i].Contains( query ) && !titles[i].ToLowerInvariant().Contains( query ) ) continue;
-			count++;
-			if ( items.Count >= PageSize ) continue;
-			var item = new JsonObject();
-			item["id"] = JsonValue.Create( names[i] );
-			item["title"] = JsonValue.Create( titles[i] );
-			items.Add( item );
+			if ( size + names[i].Length + 3 > MostChoiceText ) break;
+			if ( ids is null || ids.Count >= ChoicesPerItem )
+			{
+				if ( items.Count >= PageSize ) break;
+				ids = new JsonArray();
+				var item = new JsonObject();
+				item["ids"] = ids;
+				items.Add( item );
+			}
+			ids.Add( JsonValue.Create( names[i] ) );
+			size += names[i].Length + 3;
 		}
-		return Wrap( items, count );
+		return Wrap( items, items.Count );
 	}
 
 	static void Teams( SuperuserAreaTeams teams, List<string> names, List<string> titles )
