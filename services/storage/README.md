@@ -26,7 +26,7 @@ What to know before you use it:
 
 ## Setting it up in game
 
-1. Make an access key (the **Generate key** button on the Storage page, or any 32 or more random characters) and
+1. Make an access key (the **Generate key** button on the Storage page, or 32 to 128 random letters and digits) and
    run a storage service with it (for Cloudflare D1: the deploy button in [`cloudflare-d1/`](cloudflare-d1/)).
 2. Give the service's address and the key to Superuser, one of two ways:
    - In game: the Superuser menu, **Storage**. The key is hidden as you type.

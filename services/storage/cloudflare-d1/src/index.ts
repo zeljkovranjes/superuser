@@ -14,7 +14,7 @@ import { decodeText, encodeText, isPath } from "./text";
 
 export interface Bindings {
   DB: D1Database;
-  /** The access key (a secret), at least 32 characters. */
+  /** The access key (a secret): 32 to 128 letters, digits and - . _ ~ + / = */
   ACCESS_KEY?: string;
   /** Optional: the path the service is served under on your own domain, e.g. "/storage". */
   PREFIX?: string;

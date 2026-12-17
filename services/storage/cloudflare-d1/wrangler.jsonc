@@ -19,6 +19,6 @@
       "migrations_dir": "migrations"
     }
   ]
-  // The access key is the secret ACCESS_KEY, at least 32 characters. The Deploy to Cloudflare page asks for it
+  // The access key is the secret ACCESS_KEY: 32 to 128 letters, digits and - . _ ~ + / =. The Deploy to Cloudflare page asks for it
   // (see .dev.vars.example). Later: the Worker's Settings in the Cloudflare dashboard, or `npx wrangler secret put ACCESS_KEY`.
 }
