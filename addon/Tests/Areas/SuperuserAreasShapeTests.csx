@@ -10,6 +10,11 @@ public static class SuperuserAreasShapeTests
 		var ys = new List<float> { 0, 0, 4, 4 };
 		if ( !SuperuserAreasShape.Polygon( 2, 2, 1, 0, 2, xs, ys ) ) failures.Add( "inside polygon" );
 		if ( SuperuserAreasShape.Polygon( 8, 2, 1, 0, 2, xs, ys ) ) failures.Add( "outside polygon" );
+		var room = SuperuserAreaVolume.Parse( "room", "box 0 0 0 100 400 200 Hi" );
+		room.Out( 90, 200, 48 );
+		if ( !(room.OutX == 148 && room.OutY == 200 && !room.Contains( room.OutX, room.OutY, 10 )) ) failures.Add( "someone inside with nowhere to go back to leaves across the nearest side" );
+		room.Out( 50, 5, 48 );
+		if ( !(room.OutX == 50 && room.OutY == -48) ) failures.Add( "the nearest side may be the lower one" );
 		var box = SuperuserAreaVolume.Parse( "lobby", "box -1 -2 -3 4 5 6 Please be nice" );
 		var saved = SuperuserAreaVolume.Read( SuperuserJson.Parse( box.Write().ToJsonString() ) );
 		if ( !saved.Contains( -1, 0, 6 ) || saved.Contains( -2, 0, 0 ) || saved.Message != "Please be nice" ) failures.Add( "box after restart" );

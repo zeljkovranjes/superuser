@@ -38,6 +38,8 @@ public sealed class SuperuserAreasSandboxGame : SuperuserAreaGame
 		var weapon = inventory is null ? null : inventory.ActiveWeapon;
 		if ( weapon is null || !weapon.IsValid() ) return "";
 		var go = weapon.GameObject;
+		// The physgun and the toolgun have their own rules: "no weapons" leaves them alone
+		if ( go.Components.Get<ScreenWeapon>() is not null ) return "";
 		return SuperuserGameplayHooks.WeaponName( go ) + "|" + (go.PrefabInstanceSource ?? "");
 	}
 

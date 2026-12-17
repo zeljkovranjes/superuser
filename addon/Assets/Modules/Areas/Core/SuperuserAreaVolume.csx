@@ -108,6 +108,31 @@ public sealed class SuperuserAreaVolume
 		return MessageProblem( exit );
 	}
 
+	/// <summary>Where <see cref="Out"/> last pointed.</summary>
+	public float OutX { get; private set; }
+	public float OutY { get; private set; }
+
+	/// <summary>
+	/// The nearest spot outside the area for someone at x, y: straight across the closest side of its bounds and
+	/// <paramref name="margin"/> units past it (read it from <see cref="OutX"/> and <see cref="OutY"/>). For a player
+	/// who may not be inside and has no earlier spot outside to go back to (they spawned inside, or the rule was
+	/// switched on around them).
+	/// </summary>
+	public void Out( float x, float y, float margin )
+	{
+		var west = x - _minX;
+		var east = _maxX - x;
+		var south = y - _minY;
+		var north = _maxY - y;
+		var least = Math.Min( Math.Min( west, east ), Math.Min( south, north ) );
+		OutX = x;
+		OutY = y;
+		if ( least == west ) OutX = _minX - margin;
+		else if ( least == east ) OutX = _maxX + margin;
+		else if ( least == south ) OutY = _minY - margin;
+		else OutY = _maxY + margin;
+	}
+
 	public bool Contains( float x, float y, float z )
 	{
 		if ( !SuperuserAreasShape.Box( x, y, z, _minX, _minY, _minZ, _maxX, _maxY, _maxZ ) ) return false;

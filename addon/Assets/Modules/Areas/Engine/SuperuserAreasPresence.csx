@@ -9,6 +9,8 @@ public sealed class SuperuserAreasPresence
 	const int MostPlayers = 1024;
 	const float TellSeconds = 3f;
 	const float HurtSeconds = 1f;
+	// How far past an area's edge a player is put who has no earlier spot outside it
+	const float ExitMargin = 48f;
 
 	Dictionary<Guid, SuperuserAreaPresence> _players = new Dictionary<Guid, SuperuserAreaPresence>();
 	List<Connection> _queue = new List<Connection>();
@@ -158,7 +160,15 @@ public sealed class SuperuserAreasPresence
 			state.Brought = true;
 			return false;
 		}
-		if ( state.HasAllowed ) net.SendMove( player, state.Allowed );
+		// Back to where they last stood outside. Spawned inside, or the rule came on around them: out across the nearest edge
+		var back = state.Allowed;
+		if ( !state.HasAllowed || entry.Contains( back.x, back.y, back.z ) )
+		{
+			entry.Out( at.x, at.y, ExitMargin );
+			back = new Vector3( entry.OutX, entry.OutY, at.z );
+		}
+
+		net.SendMove( player, back );
 		Tell( player, state, "entry", "You can't go into " + entry.Name + "." );
 		return true;
 	}
