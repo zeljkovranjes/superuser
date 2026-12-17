@@ -13,7 +13,7 @@ public static class SuperuserRemoteHardeningTests
 	public static List<string> Run()
 	{
 		var failures = new List<string>();
-		foreach ( var name in "budget,resumed,empty,retried,copies,failed,seq,stored,pull,restore,carried,overflow,load,access".Split( ',' ) )
+		foreach ( var name in "budget,resumed,empty,retried,copies,failed,seq,stored,pull,restore,stopped,carried,overflow,load,access".Split( ',' ) )
 		{
 			// One case at a time: an exception fails it by name and the rest still run
 			try { Case( failures, name ); }
@@ -36,6 +36,7 @@ public static class SuperuserRemoteHardeningTests
 			case "stored": LastPieceStored( failures ); return;
 			case "pull": PullLimits( failures ); return;
 			case "restore": RestoreRules( failures ); return;
+			case "stopped": StoppedRestore( failures ); return;
 			case "carried": Carried( failures ); return;
 			case "overflow": Overflow( failures ); return;
 			case "load": LoadCheck( failures ); return;
@@ -127,6 +128,31 @@ public static class SuperuserRemoteHardeningTests
 		var sync = new SuperuserRemoteSync( store, new SuperuserRemoteText() );
 		sync.Load( SuperuserRemoteCopies.Read( store, SuperuserRemotePaths.Config ), SuperuserRemoteCopies.Read( store, SuperuserRemotePaths.Pending ) );
 		return sync;
+	}
+
+	// A restore that stops after this server became the writer, on a server already in use: no longer in use, on disk
+	// too, so neither a retry nor a restart sends its waiting changes over the copy the owner wanted
+	static void StoppedRestore( List<string> failures )
+	{
+		var store = new SuperuserMemoryStore();
+		var service = new SuperuserRemoteFakeService();
+		var table = Table( 6 );
+		var clock = new double[] { 0.0 };
+		var sync = Synced( store, service, table, clock );
+		if ( sync.State != "synced" || !sync.Config.On ) failures.Add( "in use before the restore: " + sync.State );
+		service.PageBytes = 10;
+		service.ChangeAfterPulls = 1;
+		if ( sync.Restore( Ms( clock ) ) is not null ) failures.Add( "restore refused" );
+		Pump( sync, service, table, clock, 20 );
+		if ( sync.State != "failed" || sync.Config.On ) failures.Add( "a stopped restore leaves the server not in use: " + sync.State );
+		var applied = service.Applied;
+		table.Put( "superuser/records/r0.a.json", "{\"changed\":true}" );
+		sync.Pending.Mark( "superuser/records/r0.a.json" );
+		sync.SavePending();
+		var again = Restarted( store );
+		if ( again.Config is null || again.Config.On ) failures.Add( "the stopped restore is remembered across a restart" );
+		Pump( again, service, table, clock, 10 );
+		if ( again.State != "choose" || service.Applied != applied ) failures.Add( $"after a restart nothing is sent, the owner chooses: {again.State} {service.Applied - applied} batches" );
 	}
 
 	// M1: 1 s after the action, spaced by the last checkpoint's length, none past half a second, at most 20 in 10 minutes

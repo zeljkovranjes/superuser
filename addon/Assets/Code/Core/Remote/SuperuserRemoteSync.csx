@@ -645,7 +645,7 @@ public sealed class SuperuserRemoteSync
 		switch ( code )
 		{
 			case "auth": return "The storage service refused the access key. Check the key and connect again.";
-			case "setup": return "The storage service has no access key set, or one shorter than 32 characters.";
+			case "setup": return "The storage service has no usable access key set (32 to 128 letters, digits and - . _ ~ + / =).";
 			case "clock": return "This server's clock is more than five minutes away from the storage service's.";
 			case "bad": return "The storage service refused a request as malformed.";
 		}
@@ -940,6 +940,13 @@ public sealed class SuperuserRemoteSync
 			_files.Delete( SuperuserRemotePaths.Restore );
 			_restoreStopped = true;
 			sentence += " The restore didn't finish: use Restore to try again, or Upload to keep this server's records.";
+			// Kept across a restart: this server is the writer by now, and one still marked in use would send its
+			// waiting changes over the copy the owner meant to bring here. Not in use, it asks again (choose)
+			if ( Config is not null && Config.On )
+			{
+				Config.On = false;
+				SuperuserRemoteCopies.Write( _files, SuperuserRemotePaths.Config, Config.Text() );
+			}
 		}
 		_open.Clear();
 		_outbox.Clear();

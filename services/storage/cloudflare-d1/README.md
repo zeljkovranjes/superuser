@@ -127,7 +127,7 @@ lets scripts reach `localhost` on ports 80, 443, 8080 and 8443. Nothing leaves y
 is needed.
 
 `npm run dev` serves on `http://localhost:8787` with the key from a `.dev.vars` file: copy `.dev.vars.example` to
-`.dev.vars` and fill in a key of at least 32 characters.
+`.dev.vars` and fill in a key of 32 to 128 letters, digits and `- . _ ~ + / =`.
 
 Checks:
 
