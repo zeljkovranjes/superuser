@@ -194,6 +194,19 @@ public sealed class SuperuserWindow : Sandbox.UI.Panel
 		ShowPin();
 	}
 
+	bool _aside;
+
+	/// <summary>
+	/// Puts the window away, pinned or not, until it is called again with false (then it is back where the menu's state
+	/// and its pin put it). For a mode that needs the whole view, like drawing an area's shape in the world.
+	/// </summary>
+	public void SetAside( bool aside )
+	{
+		if ( _aside == aside ) return;
+		_aside = aside;
+		ShowPin();
+	}
+
 	void ShowPin()
 	{
 		var pinned = _frame.Pinned;
@@ -201,7 +214,7 @@ public sealed class SuperuserWindow : Sandbox.UI.Panel
 		_pin.Rename( pinned ? SuperuserLocale.Text( "Unpin" ) : SuperuserLocale.Text( "Pin: keep it on screen while the menu is closed" ) );
 		SetClass( "pinned", pinned );
 		SetClass( "passive", !_menuOpen && pinned );
-		Place( _menuOpen || pinned );
+		Place( !_aside && (_menuOpen || pinned) );
 		if ( _restored ) UseFrame();
 	}
 

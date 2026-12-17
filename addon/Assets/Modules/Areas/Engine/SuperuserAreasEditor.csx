@@ -1,11 +1,15 @@
 /// <summary>
 /// The area builder on the editing player's machine: draws the draft's outline for them alone (debug lines, nothing
 /// networked or kept), the help HUD, and sends their keys to the host. No world objects. Starting a draft with the admin
-/// menu open (the Area Manager's Edit shape) puts the menu aside; saving or cancelling brings it back.
+/// menu open (the Area Manager's Edit shape) puts the menu aside; saving or cancelling brings it back. The areas' own
+/// windows go too, pinned ones as well (a pinned window would sit in the view the shape is drawn in), and come back
+/// with it.
 /// </summary>
 public sealed class SuperuserAreasEditor
 {
 	const float Reach = 16384f;
+	const int MostWindows = 64;
+	List<SuperuserWindow> _aside = new List<SuperuserWindow>();
 	SuperuserAreaGame _game;
 	bool _gameFound;
 	bool _reopen;
@@ -35,6 +39,9 @@ public sealed class SuperuserAreasEditor
 			if ( _hud is not null && _hud.IsValid ) _hud.Delete( true );
 			_hud = null;
 			_corners.Clear();
+			for ( var i = 0; i < _aside.Count; i++ )
+				if ( _aside[i] is not null && _aside[i].IsValid() ) _aside[i].SetAside( false );
+			_aside.Clear();
 			if ( had && _reopen ) SuperuserMenu.OpenIn( Game.ActiveScene );
 			_reopen = false;
 			return;
@@ -53,10 +60,21 @@ public sealed class SuperuserAreasEditor
 		if ( scene is null ) return;
 		foreach ( var menu in scene.GetAllComponents<SuperuserMenu>() )
 		{
-			if ( !menu.IsValid() || !menu.IsOpen || menu.Root is null ) continue;
+			if ( !menu.IsValid() || menu.Root is null ) continue;
+			// The areas' windows on screen now (with the menu open, or pinned while it is closed)
+			foreach ( var child in menu.Root.Children )
+			{
+				if ( _aside.Count >= MostWindows ) break;
+				if ( child is SuperuserWindow window && window.HasClass( "area-window" ) ) _aside.Add( window );
+			}
+
+			if ( !menu.IsOpen ) continue;
 			menu.Root.SetOpen( false );
 			_reopen = true;
 		}
+
+		// After the walk: putting a window aside takes it out of the menu's children
+		for ( var i = 0; i < _aside.Count; i++ ) _aside[i].SetAside( true );
 	}
 
 	void UpdateHud( Scene scene, CameraComponent camera )
