@@ -34,6 +34,7 @@ public sealed class SuperuserRankResolver
 	Dictionary<string, int> _immunity = new Dictionary<string, int>();
 	Dictionary<string, string> _rank = new Dictionary<string, string>();
 	Dictionary<string, List<string>> _settingRanks = new Dictionary<string, List<string>>();
+	Dictionary<string, List<string>> _directRanks = new Dictionary<string, List<string>>();
 	Dictionary<string, bool> _settingsAny = new Dictionary<string, bool>();
 	Dictionary<string, Dictionary<string, SuperuserRankDecision>> _decisions = new Dictionary<string, Dictionary<string, SuperuserRankDecision>>();
 
@@ -107,19 +108,7 @@ public sealed class SuperuserRankResolver
 		var ranks = new List<string>();
 		var owner = _owners.Contains( actor );
 		if ( owner ) ranks.Add( SuperuserGroup.OwnerId );
-		// Only the player's own groups at their highest level (inheritance counted), so a lower rank's value never reaches them
-		var groups = new List<string>();
-		var top = -1;
-		foreach ( var groupId in _userGroups.ContainsKey( actor ) ? _userGroups[actor] : new List<string>() )
-		{
-			var level = GroupLevel( groupId );
-			if ( level > top ) groups.Clear();
-			if ( level < top ) continue;
-			groups.Add( groupId );
-			top = level;
-		}
-
-		groups.Sort( ( a, b ) => string.CompareOrdinal( a, b ) );
+		var groups = TopGroups( actor );
 		ranks.AddRange( groups );
 		for ( var i = 0; i < groups.Count; i++ )
 		{
@@ -134,6 +123,35 @@ public sealed class SuperuserRankResolver
 		if ( !owner && groups.Count == 0 && actor != Console ) ranks.Add( SuperuserRanks.PlayerGroup );
 		_settingRanks[actor] = ranks;
 		return ranks;
+	}
+
+	/// <summary>Exact area membership, without inherited setting defaults. Shared until the next rank edit.</summary>
+	public List<string> DirectRanks( string actor )
+	{
+		if ( _directRanks.ContainsKey( actor ) ) return _directRanks[actor];
+		if ( _directRanks.Count >= MaximumCached ) _directRanks.Clear();
+		var ranks = _owners.Contains( actor ) ? new List<string> { SuperuserGroup.OwnerId } : TopGroups( actor );
+		if ( ranks.Count == 0 && actor != Console ) ranks.Add( SuperuserRanks.PlayerGroup );
+		_directRanks[actor] = ranks;
+		return ranks;
+	}
+
+	List<string> TopGroups( string actor )
+	{
+		var groups = new List<string>();
+		if ( !_userGroups.ContainsKey( actor ) ) return groups;
+		var top = -1;
+		foreach ( var groupId in _userGroups[actor] )
+		{
+			var level = GroupLevel( groupId );
+			if ( level > top ) groups.Clear();
+			if ( level < top ) continue;
+			groups.Add( groupId );
+			top = level;
+		}
+
+		groups.Sort( ( a, b ) => string.CompareOrdinal( a, b ) );
+		return groups;
 	}
 
 	/// <summary>

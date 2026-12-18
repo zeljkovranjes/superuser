@@ -27,46 +27,74 @@ public static class SuperuserAreasEvents
 		var part = target;
 		for ( var depth = 0; part is not null && depth < 32; depth++ )
 		{
-			if ( part == body ) return player;
+			if ( part.Id == body.Id ) return player;
 			part = part.Parent;
 		}
 		return null;
 	}
 
-	/// <summary>Whether a safe zone stops this damage: the victim is a player and the victim or the attacker stands in an area whose safe rule protects them.</summary>
+	/// <summary>Protection follows the person in the area. Only the acting player can exercise bypass.</summary>
 	public static bool Refuses( GameObject victim, GameObject attacker )
 	{
-		var areas = Areas();
-		var adapter = Adapter();
-		if ( areas is null || !areas.Full || adapter is null ) return false;
-		var hurt = BodyOwner( adapter, victim );
-		if ( hurt is null ) return false;
-		var by = attacker is null ? null : adapter.PlayerOf( attacker );
-		var pvp = by is not null && by != hurt;
-		var ranks = Superuser.RanksOf( hurt );
-		var team = areas.TeamOf( hurt );
-		if ( Safe( areas, adapter.Body( hurt ).WorldPosition, ranks, team, pvp ) ) return true;
-		var attackerBody = by is null ? null : adapter.Body( by );
-		return pvp && attackerBody is not null && Safe( areas, attackerBody.WorldPosition, ranks, team, true );
+		return Safe( victim, attacker, false, true );
 	}
 
-	static bool Safe( SuperuserAreas areas, Vector3 at, List<string> ranks, string team, bool pvp )
+	public static bool Safe( GameObject victim, GameObject attacker, bool forced, bool tell )
+	{
+		var areas = Areas();
+		if ( areas is null || !areas.Full || !areas.Set.GuardsPlayers ) return false;
+		var adapter = Adapter();
+		var hurt = BodyOwner( adapter, victim );
+		if ( hurt is null ) return false;
+		var by = attacker is null || !attacker.IsValid() ? null : adapter.PlayerOf( attacker );
+		var byRanks = by is null ? null : Superuser.DirectRanksOf( by );
+		if ( areas.Bypasses( by, byRanks ) ) return false;
+		var pvp = by is not null && by.Id != hurt.Id;
+		var refused = Protected( areas, hurt, adapter.Body( hurt ).WorldPosition, byRanks, areas.TeamOf( by ), pvp, forced );
+		if ( !refused && pvp && !forced )
+		{
+			var body = adapter.Body( by );
+			refused = body is not null && areas.Ruling( SuperuserAreaRules.Safe, by, body.WorldPosition ) is not null;
+		}
+		if ( refused && tell && by is not null )
+			SuperuserAreasPresence.Tell( by, areas.Presence.For( by ), "combat", "You can't damage players in or from a safe zone." );
+		return refused;
+	}
+
+	static bool Protected( SuperuserAreas areas, Connection hurt, Vector3 at, List<string> byRanks, string byTeam, bool pvp, bool forced )
 	{
 		var volume = areas.Set.Winner( SuperuserAreaRules.Safe, at.x, at.y, at.z );
 		if ( volume is null ) return false;
 		var rule = volume.Rules.Active( SuperuserAreaRules.Safe );
-		return rule.Applies( ranks, team ) && (pvp || rule.Mode == "all");
+		if ( rule.Who == "except" && !rule.Applies( byRanks, byTeam ) ) return false;
+		return rule.Protects( Superuser.DirectRanksOf( hurt ), areas.TeamOf( hurt ), pvp, forced );
 	}
 
-	/// <summary>Whether the physgun rule stops <paramref name="grabber"/> grabbing <paramref name="target"/>: they or it are in an area whose physgun rule applies to them. No side effects.</summary>
+	public static bool RefusesHold( Connection holder, GameObject target )
+	{
+		var areas = Areas();
+		if ( areas is null || holder is null || target is null || !target.IsValid() ) return false;
+		if ( areas.Set.GuardsProps && areas.Presence.GripBlocked( holder, target.Root.Id ) ) return true;
+		if ( !areas.Full || !areas.Set.GuardsPlayers ) return false;
+		var adapter = Adapter();
+		var hurt = BodyOwner( adapter, target );
+		if ( hurt is null ) return false;
+		var ranks = Superuser.DirectRanksOf( holder );
+		return !areas.Bypasses( holder, ranks ) && Protected( areas, hurt, adapter.Body( hurt ).WorldPosition, ranks, areas.TeamOf( holder ), true, true );
+	}
+
+	/// <summary>Also used to build the host's published grab pairs. Keep this free of notifications and other side effects.</summary>
 	public static bool RefusesGrab( Connection grabber, GameObject target )
 	{
 		var areas = Areas();
+		if ( areas is null || !areas.Full || grabber is null ) return false;
 		var adapter = Adapter();
-		if ( areas is null || !areas.Full || adapter is null || grabber is null ) return false;
+		if ( adapter is null ) return false;
 		var body = adapter.Body( grabber );
 		if ( body is not null && areas.Ruling( SuperuserAreaRules.Grabbing, grabber, body.WorldPosition ) is not null ) return true;
-		return target is not null && target.IsValid() && areas.Ruling( SuperuserAreaRules.Grabbing, grabber, target.WorldPosition ) is not null;
+		if ( target is null || !target.IsValid() ) return false;
+		if ( areas.Ruling( SuperuserAreaRules.Grabbing, grabber, target.WorldPosition ) is not null ) return true;
+		return RefusesHold( grabber, target );
 	}
 
 	/// <summary>
@@ -91,16 +119,16 @@ public static class SuperuserAreasEvents
 	}
 
 	/// <summary>Whether the weapons rule (spawning and picking up) or the vehicles rule (spawning) stops this at <paramref name="at"/>.</summary>
-	public static string SpawnRefusal( Connection player, int kind, Vector3 at, string name, string path )
+	public static string SpawnRefusal( Connection player, int kind, Vector3 at, string name, string path, bool inventoryGrant )
 	{
 		var areas = Areas();
 		if ( areas is null || player is null ) return null;
 		var volume = areas.Ruling( kind, player, at );
 		if ( volume is null ) return null;
 		var rule = volume.Rules.Active( kind );
-		if ( !rule.Spawn || (kind == SuperuserAreaRules.Weapons && !rule.Restricts( name, path )) ) return null;
-		var text = kind == SuperuserAreaRules.Vehicles ? "You can't spawn vehicles in " + volume.Name + "." : "You can't have the " + name + " in " + volume.Name + ".";
-		SuperuserAreasPresence.Tell( player, areas.Presence.For( player ), "spawn" + kind, text );
+		if ( !rule.RefusesSpawn( name, path, inventoryGrant ) ) return null;
+		var text = kind == SuperuserAreaRules.Vehicles ? "You can't spawn vehicles in " + volume.Name + "." : "You can't spawn or pick up the " + name + " in " + volume.Name + ".";
+		SuperuserAreasPresence.Tell( player, areas.Presence.For( player ), kind == SuperuserAreaRules.Weapons ? "combat" : "spawn", text );
 		return text;
 	}
 
@@ -114,10 +142,13 @@ public static class SuperuserAreasEvents
 		var adapter = Adapter();
 		if ( areas is null || !areas.Full || adapter is null || attacker is null ) return false;
 		var by = adapter.PlayerOf( attacker );
-		var body = by is null ? null : adapter.Body( by );
-		if ( body is null ) return false;
-		if ( Uses( areas, by, body.WorldPosition, name, path ) ) return true;
-		return victim is not null && victim.IsValid() && Uses( areas, by, victim.WorldPosition, name, path );
+		if ( by is null ) return false;
+		var body = adapter.Body( by );
+		var from = body is not null && Uses( areas, by, body.WorldPosition, name, path );
+		if ( !from && (victim is null || !victim.IsValid() || !Uses( areas, by, victim.WorldPosition, name, path )) ) return false;
+		var text = from ? "You can't use this weapon in this area." : "You can't damage that target in this area.";
+		SuperuserAreasPresence.Tell( by, areas.Presence.For( by ), "combat", text );
+		return true;
 	}
 
 	static bool Uses( SuperuserAreas areas, Connection by, Vector3 at, string name, string path )
@@ -125,7 +156,7 @@ public static class SuperuserAreasEvents
 		var volume = areas.Ruling( SuperuserAreaRules.Weapons, by, at );
 		if ( volume is null ) return false;
 		var rule = volume.Rules.Active( SuperuserAreaRules.Weapons );
-		return rule.Use && rule.Restricts( name, path );
+		return rule.RefusesUse( name, path );
 	}
 
 	/// <summary>The player's body position, or null when they have no body.</summary>

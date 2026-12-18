@@ -349,7 +349,7 @@ public sealed class SuperuserPrefixesSection : SuperuserMenuSection
 	public override bool Back()
 	{
 		if ( _code is null || !_code.IsValid() ) return false;
-		_code.Close();
+		_code.Back();
 		return true;
 	}
 }

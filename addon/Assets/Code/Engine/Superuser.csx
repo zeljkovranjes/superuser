@@ -559,6 +559,21 @@ public static class Superuser
 	/// <summary>Cancels the event being handled (damage, spawn, tool, physgun, carry).</summary>
 	public static void Cancel() => State().Cancel();
 
+	/// <summary>Host-side admin gate for cooperating addons. Never substitutes for a network host check.</summary>
+	public static bool IsAdmin( Connection player ) => HasGamePermission( player, "admin" );
+
+	/// <summary>Game permissions for addon code. Native grants stay valid; Superuser ranks may additionally
+	/// grant native.admin or native.&lt;permission&gt; while Sandbox permissions is enabled.</summary>
+	public static bool HasGamePermission( Connection player, string permission )
+	{
+		if ( !SuperuserHost.IsHostMachine() || player is null || !SuperuserKey.IsValid( "native." + permission ) || permission == "superuser.delegated" ) return false;
+		if ( player.IsHost || player.HasPermission( "admin" ) || player.HasPermission( permission ) ) return true;
+		var host = SuperuserHost.Find( Game.ActiveScene );
+		var state = host is null ? null : host.State;
+		var id = SuperuserHostState.PlayerId( player );
+		return id is not null && state is not null && state.IsReady && (state.Has( id, "native.admin" ) || state.Has( id, "native." + permission ));
+	}
+
 	/// <summary>Whether the player holds a permission (exact key).</summary>
 	public static bool Has( Connection player, string permission )
 	{
@@ -611,7 +626,7 @@ public static class Superuser
 
 	/// <summary>
 	/// The ranks whose per-rank values apply to the player, the one that wins first: "owner" for owners, then the groups
-	/// they are in themself at their highest level (inheritance counted for the level, not for the list), "player" for
+	/// they are in at their highest level, then their parents, "player" for
 	/// those in none. The same ranks <see cref="SettingFor"/> reads. Null when they aren't a player. The list is shared:
 	/// don't change it, and read it again after ranks change (a rank edit gives a new list) instead of keeping it.
 	/// </summary>
@@ -619,6 +634,15 @@ public static class Superuser
 	{
 		var state = State();
 		return state.Settings.Ranks( state, player );
+	}
+
+	/// <summary>Highest direct ranks only, without parent groups. Owners return only owner; unranked players only player.
+	/// Host only. Null for non-players; don't modify or retain the shared list.</summary>
+	public static List<string> DirectRanksOf( Connection player )
+	{
+		var state = State();
+		var id = state.Settings.PlayerId( player );
+		return id is null || state.Resolver is null ? null : state.Resolver.DirectRanks( id );
 	}
 
 	/// <summary>Whether a rank exists on this server: one of its groups (player included), or "owner".</summary>

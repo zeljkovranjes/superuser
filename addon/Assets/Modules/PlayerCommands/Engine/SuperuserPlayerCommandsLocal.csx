@@ -15,6 +15,15 @@ public sealed class SuperuserPlayerCommandsLocal
 	string _watching = "";
 	SuperuserPlayerCommandsIds _ids = new SuperuserPlayerCommandsIds();
 	Angles _watchAngles;
+	SuperuserSpectateHud _watchHud;
+	List<string> _watchActions;
+	CameraComponent _camera;
+	Vector3 _position;
+	Rotation _rotation;
+	bool _viewmodel;
+	bool _firstperson;
+	bool _ui;
+	bool _steering;
 	SuperuserPlayerCommandsBanner _banner;
 	List<string> _frozenActions = new List<string> { "jump", "duck", "run", "walk", "attack1", "attack2", "reload", "use", "noclip", "die", "drop", "undo", "flashlight" };
 	List<string> _jailedActions = new List<string> { "attack1", "attack2", "reload", "noclip", "die", "drop", "undo" };
@@ -36,21 +45,21 @@ public sealed class SuperuserPlayerCommandsLocal
 	/// </summary>
 	public void HoldInput( SuperuserPlayerCommandsNet net )
 	{
+		RestoreCamera();
 		if ( net.Held != _held ) Read( net.Held );
+		var frozen = _mode == "f" || _mode == "b";
 		if ( _watching != "" )
 		{
-			_watchAngles = _watchAngles + Input.AnalogLook;
-			_watchAngles = new Angles( _watchAngles.pitch.Clamp( -89f, 89f ), _watchAngles.yaw, 0f );
-			Input.AnalogLook = Angles.Zero;
+			OrbitInput();
+			if ( frozen ) Pin();
+			return;
 		}
-
-		var frozen = _mode == "f" || _mode == "b";
-		if ( !frozen && _mode != "j" && _watching == "" ) return;
-		var actions = frozen || _watching != "" ? _frozenActions : _jailedActions;
+		if ( !frozen && _mode != "j" ) return;
+		var actions = frozen ? _frozenActions : _jailedActions;
 		foreach ( var action in actions ) Input.Clear( action );
-		if ( !frozen && _watching == "" ) return;
+		if ( !frozen ) return;
 		Input.AnalogMove = Vector3.Zero;
-		if ( frozen ) Pin();
+		Pin();
 	}
 
 	// A frozen player: no velocity, no wish to move, and back on the spot if anything moved them
@@ -118,30 +127,93 @@ public sealed class SuperuserPlayerCommandsLocal
 
 	public void Watch( string steamId )
 	{
+		RestoreCamera();
+		_steering = false;
 		_watching = steamId;
-		var camera = Game.ActiveScene is null ? null : Game.ActiveScene.Camera;
+		if ( _watchHud is not null && _watchHud.IsValid() ) _watchHud.GameObject.Destroy();
+		_watchHud = null;
+		if ( steamId == "" ) return;
+		var scene = Game.ActiveScene;
+		var menu = scene.Get<SuperuserMenu>();
+		if ( menu is not null && menu.IsOpen ) menu.Root.SetOpen( false );
+		var target = _ids.Find( steamId );
+		_watchHud = SuperuserSpectateHud.Create( scene, steamId, target is null ? steamId : target.DisplayName );
+		var camera = scene.Camera;
 		_watchAngles = camera is null ? Angles.Zero : camera.WorldRotation.Angles();
+		var player = Player.FindLocalPlayer();
+		if ( player is null || !player.IsValid() ) return;
+		var hands = player.Components.Get<PlayerCarry>();
+		if ( hands is not null && hands.IsCarrying ) hands.Drop();
+		// A gravity hold, unlike a beam grab, survives releasing the button.
+		var gun = player.Components.Get<Physgun>( FindMode.EnabledInSelfAndDescendants );
+		if ( gun is not null )
+		{
+			gun._state = new Physgun.GrabState();
+			gun._stateHovered = new Physgun.GrabState();
+		}
 	}
 
-	/// <summary>After the game placed the camera: an orbit around the watched player (the camera stays where it was while they are dead).</summary>
+	void OrbitInput()
+	{
+		_steering = true;
+		_watchAngles = _watchAngles + Input.AnalogLook;
+		_watchAngles = new Angles( _watchAngles.pitch.Clamp( -89f, 89f ), _watchAngles.yaw, 0f );
+		var stop = Input.Pressed( "Jump" );
+		Input.AnalogLook = Angles.Zero;
+		Input.AnalogMove = Vector3.Zero;
+		Input.MouseWheel = Vector2.Zero;
+		if ( _watchActions is null )
+		{
+			_watchActions = new List<string>();
+			foreach ( var action in Input.ActionNames )
+			{
+				var key = action.ToLowerInvariant();
+				if ( key != "chat" && key != "voice" && key != "score" ) _watchActions.Add( action );
+			}
+		}
+		// Release across frame, physics and pending network inputs; no held shot on returning to play.
+		foreach ( var action in _watchActions ) Input.ReleaseAction( action );
+		if ( stop && Connection.Local is not null ) Superuser.Run( Connection.Local, "unspectate" );
+	}
+
+	// Override the composed camera only for drawing. Give back its exact pose and filters before Sandbox reads
+	// the next tick's input, even if the next camera is a death camera or belongs to another mode.
+	void RestoreCamera()
+	{
+		if ( _camera is null ) return;
+		if ( _camera.IsValid() )
+		{
+			_camera.WorldPosition = _position;
+			_camera.WorldRotation = _rotation;
+			if ( !_viewmodel ) _camera.RenderExcludeTags.Remove( "viewmodel" );
+			if ( !_firstperson ) _camera.RenderExcludeTags.Remove( "firstperson" );
+			if ( !_ui ) _camera.RenderExcludeTags.Remove( "ui" );
+		}
+		_camera = null;
+	}
+
 	public void Spectate( SuperuserPlayerCommandsNet net )
 	{
-		if ( _watching == "" ) return;
-		var connection = _ids.Find( _watching );
-		if ( connection is null )
-		{
-			_watching = "";
-			Sandbox.Platform.Chat.AddText( "The player you were spectating left; spectating ended." );
-			return;
-		}
-
-		var target = Player.FindForConnection( connection );
+		if ( !_steering || _watching == "" ) return;
+		_steering = false;
+		var host = SuperuserHost.Find( net.Scene );
+		if ( host is null || (!host.Vanish.CanSee && host.Vanish.IsVanished( _watching )) ) return;
+		var target = SuperuserPlayerCommandsBodies.Body( _ids.Find( _watching ) );
 		var camera = net.Scene.Camera;
-		if ( target is null || !target.IsValid() || camera is null ) return;
+		if ( target is null || camera is null ) return;
 		var centre = target.EyeTransform.Position;
 		var wanted = centre - _watchAngles.Forward * SpectateDistance;
 		var trace = net.Scene.Trace.Ray( centre, wanted ).Radius( 4f ).IgnoreGameObjectHierarchy( target.GameObject ).WithoutTags( "trigger", "ragdoll" ).Run();
-		camera.WorldPosition = trace.Hit ? trace.EndPosition : wanted;
+		_camera = camera;
+		_position = camera.WorldPosition;
+		_rotation = camera.WorldRotation;
+		_viewmodel = camera.RenderExcludeTags.Has( "viewmodel" );
+		_firstperson = camera.RenderExcludeTags.Has( "firstperson" );
+		_ui = camera.RenderExcludeTags.Has( "ui" );
+		if ( !_viewmodel ) camera.RenderExcludeTags.Add( "viewmodel" );
+		if ( !_firstperson ) camera.RenderExcludeTags.Add( "firstperson" );
+		if ( !_ui ) camera.RenderExcludeTags.Add( "ui" );
+		camera.WorldPosition = trace.StartedSolid ? centre : trace.Hit ? trace.EndPosition : wanted;
 		camera.WorldRotation = _watchAngles.ToRotation();
 	}
 
@@ -156,7 +228,7 @@ public sealed class SuperuserPlayerCommandsLocal
 
 	public void Clear()
 	{
-		_watching = "";
+		Watch( "" );
 		_mode = "";
 		if ( _banner is not null && _banner.IsValid() ) _banner.GameObject.Destroy();
 		_banner = null;

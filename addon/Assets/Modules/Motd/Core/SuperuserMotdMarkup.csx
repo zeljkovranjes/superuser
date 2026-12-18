@@ -6,10 +6,57 @@
 public static class SuperuserMotdMarkup
 {
 	const int MostColours = 16;
+	// Worst case 192 KiB in UTF-8 on the wire and 384 KiB escaped in JSON, below the RPC and module file limits.
+	public static readonly int MostHtml = SuperuserUiLimits.MostCodeLength;
+	const int MostTags = 4096;
+	const int MostLines = 4096;
+	const int MostUrl = 2048;
 
 	public static string Rich( string text, string player, string players, string hostname, string map )
 	{
-		var source = Tokens( text, player, players, hostname, map );
+		// Find links in the author's text, not in player names or other substitutions.
+		var source = text ?? "";
+		if ( !source.Contains( "://" ) ) return Formatted( Tokens( source, player, players, hostname, map ) );
+		var output = new StringBuilder();
+		var from = 0;
+		var i = 0;
+		while ( i < source.Length && i < SuperuserMotdBlock.MostText )
+		{
+			var colon = source.IndexOf( "://", i, System.StringComparison.Ordinal );
+			if ( colon < 0 ) break;
+			i = colon + 3;
+			var start = colon - 4;
+			if ( colon > 0 && (source[colon - 1] == 's' || source[colon - 1] == 'S') ) start--;
+			if ( start < from || (start > 0 && char.IsAsciiLetterOrDigit( source[start - 1] )) ) continue;
+			while ( i < source.Length && !char.IsWhiteSpace( source[i] ) && "<>\"'()[]".IndexOf( source[i] ) < 0 ) i++;
+			var end = i;
+			while ( end > colon + 3 && ".,!;:*".IndexOf( source[end - 1] ) >= 0 ) end--;
+			var url = source.Substring( start, end - start );
+			if ( !IsAddress( url, false ) ) continue;
+			var label = url;
+			if ( start >= from + 3 && source[start - 1] == '(' && source[start - 2] == ']' && end < source.Length && source[end] == ')' )
+			{
+				var left = source.LastIndexOf( '[', start - 3 );
+				if ( left >= from && left < start - 3 )
+				{
+					label = source.Substring( left + 1, start - left - 3 );
+					start = left;
+					end++;
+				}
+			}
+			output.Append( Formatted( Tokens( source.Substring( from, start - from ), player, players, hostname, map ) ) );
+			var filled = Page( url, player, players, hostname, map, true );
+			var link = LinkStart( filled );
+			output.Append( link ).Append( Page( label, player, players, hostname, map, false ) );
+			if ( link != "" ) output.Append( "</a>" );
+			from = end;
+		}
+		output.Append( Formatted( Tokens( source.Substring( from ), player, players, hostname, map ) ) );
+		return output.ToString();
+	}
+
+	static string Formatted( string source )
+	{
 		var output = new StringBuilder();
 		var run = new StringBuilder();
 		var bold = false;
@@ -70,9 +117,20 @@ public static class SuperuserMotdMarkup
 			.Replace( "{hostname}", hostname ?? "" ).Replace( "{map}", map ?? "" );
 	}
 
+	/// <summary>Bounds both the stored page and the number of tags a client has to interpret.</summary>
+	public static string PageProblem( string html )
+	{
+		if ( html.Length > MostHtml ) return $"HTML is limited to {MostHtml} characters.";
+		if ( html.Length - html.Replace( "<", "" ).Length > MostTags ) return $"Use at most {MostTags} HTML tags.";
+		if ( html.Length - html.Replace( "\n", "" ).Length >= MostLines ) return $"Use at most {MostLines} lines.";
+		return null;
+	}
+
 	// The module store accepts JSON objects, not raw HTML.
 	public static string PackPage( string html )
 	{
+		var problem = PageProblem( html );
+		if ( problem is not null ) throw new Exception( problem );
 		var json = new JsonObject();
 		json["html"] = JsonValue.Create( html );
 		return json.ToJsonString();
@@ -81,50 +139,56 @@ public static class SuperuserMotdMarkup
 	public static string ReadPage( string text )
 	{
 		if ( string.IsNullOrEmpty( text ) ) return "";
-		return SuperuserJson.Text( SuperuserJson.Parse( text ), "html", 24000, "MOTD" );
+		var html = SuperuserJson.Text( SuperuserJson.Parse( text ), "html", MostHtml, "MOTD" );
+		var problem = PageProblem( html );
+		if ( problem is not null ) throw new Exception( problem );
+		return html;
 	}
 
 	// Only the template supplies markup. Do not turn a player's name into HTML or part of the URL syntax.
 	public static string Page( string text, string player, string players, string hostname, string map, bool url )
 	{
+		if ( !text.Contains( '{' ) ) return text;
 		if ( url ) return Tokens( text, Encode( player ), players, Encode( hostname ), Encode( map ) );
-		return Tokens( text, Escape( player ), players, Escape( hostname ), Escape( map ) );
+		// Inserted names are terminal values, never additional placeholders.
+		return Tokens( text, Literal( player ), players, Literal( hostname ), Literal( map ) );
 	}
 
 	static string Encode( string value ) => value.UrlEncode().Replace( "+", "%20" );
+	static string Literal( string value ) => Escape( value ).Replace( "{", "&#123;" );
 
-	// The game web surface takes HTTPS addresses only. Render local HTML as inert formatted text.
-	public static string RichPage( string html )
+	/// <summary>Only absolute web links with a host and no credentials, whitespace or markup.</summary>
+	public static bool IsAddress( string url, bool httpsOnly )
 	{
-		var output = new StringBuilder();
-		var i = 0;
-		while ( i < html.Length )
+		if ( string.IsNullOrEmpty( url ) || url.Length > MostUrl ) return false;
+		var start = url.StartsWith( "https://", System.StringComparison.OrdinalIgnoreCase ) ? 8
+			: !httpsOnly && url.StartsWith( "http://", System.StringComparison.OrdinalIgnoreCase ) ? 7 : 0;
+		if ( start == 0 || start >= url.Length || !char.IsAsciiLetterOrDigit( url[start] ) ) return false;
+		var authority = true;
+		var port = -1;
+		for ( var i = start; i < url.Length; i++ )
 		{
-			var start = html.IndexOf( '<', i );
-			if ( start < 0 ) { output.Append( html.Substring( i ) ); break; }
-			output.Append( html.Substring( i, start - i ) );
-			var end = html.IndexOf( '>', start + 1 );
-			if ( end < 0 ) { output.Append( Escape( html.Substring( start ) ) ); break; }
-			var tag = html.Substring( start + 1, end - start - 1 ).Trim().ToLowerInvariant();
-			var space = tag.IndexOf( ' ' );
-			if ( space >= 0 ) tag = tag.Substring( 0, space );
-			i = end + 1;
-			if ( tag == "script" || tag == "style" || tag == "head" )
+			var c = url[i];
+			if ( char.IsWhiteSpace( c ) || char.IsControl( c ) || "<>\"'\\`".IndexOf( c ) >= 0 ) return false;
+			if ( c == '/' || c == '?' || c == '#' ) authority = false;
+			if ( !authority ) continue;
+			if ( port >= 0 )
 			{
-				var close = "</" + tag + ">";
-				var stop = html.IndexOf( close, i, System.StringComparison.OrdinalIgnoreCase );
-				if ( stop < 0 ) break;
-				i = stop + close.Length;
+				if ( c < '0' || c > '9' ) return false;
+				port = port * 10 + (c - '0');
+				if ( port > 65535 ) return false;
 			}
-			else if ( tag == "h1" || tag == "h2" || tag == "h3" ) output.Append( "<span style=\"font-size: 22px; font-weight: bold;\">" );
-			else if ( tag == "/h1" || tag == "/h2" || tag == "/h3" ) output.Append( "</span>\n" );
-			else if ( tag == "strong" || tag == "b" ) output.Append( "<span style=\"font-weight: bold;\">" );
-			else if ( tag == "em" || tag == "i" ) output.Append( "<span style=\"font-style: italic;\">" );
-			else if ( tag == "/strong" || tag == "/b" || tag == "/em" || tag == "/i" ) output.Append( "</span>" );
-			else if ( tag == "li" ) output.Append( "• " );
-			else if ( tag == "/p" || tag == "/div" || tag == "/li" || tag == "br" || tag == "br/" ) output.Append( '\n' );
+			else if ( c == ':' ) port = 0;
+			else if ( !char.IsAsciiLetterOrDigit( c ) && c != '-' && c != '.' ) return false;
 		}
-		return output.ToString().Trim();
+		return port != 0;
+	}
+
+	/// <summary>The native label asks before opening an anchor externally. Empty for invalid URLs.</summary>
+	public static string LinkStart( string url )
+	{
+		if ( !IsAddress( url, false ) ) return "";
+		return "<a style=\"color: #8cbcff; text-decoration: underline;\" href=\"" + Escape( url ) + "\">";
 	}
 
 	// The colour of a [#rrggbb] at <paramref name="at"/>, or ""

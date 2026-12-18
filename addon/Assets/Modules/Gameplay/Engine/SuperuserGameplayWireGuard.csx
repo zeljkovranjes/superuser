@@ -140,12 +140,12 @@ public sealed class SuperuserGameplayWireGuard : Component
 		var ranks = state.Settings.Ranks( state, owner ?? DeviceOwner( target.GameObject ) );
 		var registry = state.Settings.Registry;
 		string device = target.ToString();
-		if ( SuperuserGameplayWireRules.Listed( registry.ValueFor( SuperuserGameplayWire.Denied, ranks ), device, input ) ) return true;
-		if ( registry.ValueFor( SuperuserGameplayWire.Players, ranks ) == "false"
+		if ( SuperuserGameplayWireRules.Listed( SuperuserGameplayPolicy.Items( registry, ranks, SuperuserGameplayWire.Denied ), device, input ) ) return true;
+		if ( !SuperuserGameplayPolicy.Allows( registry, ranks, SuperuserGameplayWire.Players )
 			&& target.Components.Get<Player>( FindMode.Enabled | FindMode.Disabled | FindMode.InSelf | FindMode.InAncestors ) is not null ) return true;
-		if ( SuperuserGameplayWireRules.Explosive( device, input ) ) return registry.ValueFor( SuperuserGameplayWire.Explosives, ranks ) == "false";
-		if ( SuperuserGameplayWireRules.LightInput( device, input ) ) return registry.ValueFor( SuperuserGameplayWire.Lights, ranks ) == "false";
-		return device == "WireIgniter" && input == "A" && registry.ValueFor( SuperuserGameplayWire.Igniters, ranks ) == "false";
+		if ( SuperuserGameplayWireRules.Explosive( device, input ) ) return !SuperuserGameplayPolicy.Allows( registry, ranks, SuperuserGameplayWire.Explosives );
+		if ( SuperuserGameplayWireRules.LightInput( device, input ) ) return !SuperuserGameplayPolicy.Allows( registry, ranks, SuperuserGameplayWire.Lights );
+		return device == "WireIgniter" && input == "A" && !SuperuserGameplayPolicy.Allows( registry, ranks, SuperuserGameplayWire.Igniters );
 	}
 
 	// The game stamps both carrier children. Destroy just one, letting ManualLink.OnDestroy disconnect the
@@ -198,7 +198,7 @@ public sealed class SuperuserGameplayWireGuard : Component
 	{
 		if ( !camera.Tracking || camera.TrackingTarget == CameraTrackingTarget.Owner || camera.TrackingTarget == CameraTrackingTarget.NearestNpc ) return;
 		var owner = DeviceOwner( camera.GameObject );
-		if ( owner is null || state.Settings.Registry.ValueFor( SuperuserGameplayWire.Players, state.Settings.Ranks( state, owner ) ) != "false" ) return;
+		if ( owner is null || SuperuserGameplayPolicy.Allows( state.Settings.Registry, state.Settings.Ranks( state, owner ), SuperuserGameplayWire.Players ) ) return;
 		if ( camera.TrackingTarget == CameraTrackingTarget.NearestPlayer ) camera.Tracking = false;
 		else camera.TrackingTarget = CameraTrackingTarget.NearestNpc;
 		if ( camera.Network.Active ) camera.GameObject.Network.Refresh( camera );
@@ -211,7 +211,7 @@ public sealed class SuperuserGameplayWireGuard : Component
 			var owner = DeviceOwner( device.GameObject );
 			if ( owner is not null )
 			{
-				var cap = (float)state.Settings.Registry.NumberFor( SuperuserGameplayWire.Radius, state.Settings.Ranks( state, owner ) );
+				var cap = (float)SuperuserGameplayPolicy.Limit( state.Settings.Registry, state.Settings.Ranks( state, owner ), SuperuserGameplayWire.Radius );
 				if ( cap > 0 && device is PointLightEntity point && !(point.Radius <= cap) ) point.Radius = cap;
 				if ( cap > 0 && device is SpotLightEntity spot && !(spot.Radius <= cap) ) spot.Radius = cap;
 			}
@@ -246,7 +246,7 @@ public sealed class SuperuserGameplayWireGuard : Component
 			var prop = parent.Components.Get<Prop>( true );
 			if ( prop is not null && prop.LastAttacker.IsValid() ) continue;
 			var owner = DeviceOwner( parent );
-			var limit = state.Settings.Registry.NumberFor( SuperuserGameplayWire.Fires, state.Settings.Ranks( state, owner ) );
+			var limit = SuperuserGameplayPolicy.Limit( state.Settings.Registry, state.Settings.Ranks( state, owner ), SuperuserGameplayWire.Fires );
 			if ( limit < 0 ) continue;
 			var id = owner is null ? Guid.Empty : owner.Id;
 			var count = _counts.ContainsKey( id ) ? _counts[id] : 0;

@@ -48,14 +48,18 @@ public sealed class SuperuserAreasBuilder
 			draft = SuperuserAreaVolume.Draft( name );
 			if ( command == "propzone" ) SuperuserAreasImport.PropFree( draft );
 		}
-		var options = SuperuserAreasCommands.ColourWords( detail );
+		var top = detail == "top";
+		if ( top && existing is null ) problem = "Draw the floor first.";
+		var options = top ? "" : SuperuserAreasCommands.ColourWords( detail );
 		if ( problem is null && options is null ) problem = "Choose a color, e.g. #39DCAC.";
 		if ( problem is null ) problem = draft.Options( options );
 		if ( problem is not null ) { Superuser.Refuse( "invalid", problem ); return; }
 		_drafts[caller.Id] = draft;
 		_commands[caller.Id] = command;
-		Send( caller, draft );
-		Superuser.Reply( "Editing " + name + ". Left click: point. Right click: undo. Use: color. Reload: save. /" + command + " cancel discards." );
+		Send( caller, draft, top );
+		EditingChanged();
+		var help = top ? "Aim at the top and click to save. Right click: back to floor." : "Left click: point. Click point 1 to set height. Right click: undo.";
+		Superuser.Reply( "Editing " + name + ". " + help + " Use: color. Reload: save as is. Esc: cancel." );
 	}
 
 	// Edit again on the area being drawn changes its colour, height or depth
@@ -66,7 +70,7 @@ public sealed class SuperuserAreasBuilder
 		var options = SuperuserAreasCommands.ColourWords( detail );
 		var problem = options is null ? "Choose a color, e.g. #39DCAC." : draft.Options( options );
 		if ( problem is not null ) { Superuser.Refuse( "invalid", problem ); return; }
-		Send( caller, draft );
+		Send( caller, draft, false );
 		Superuser.Reply( "Updated the draft of " + name + "." );
 	}
 
@@ -74,6 +78,12 @@ public sealed class SuperuserAreasBuilder
 	{
 		if ( caller is null || !_drafts.ContainsKey( caller.Id ) ) { Superuser.Refuse( "invalid", "Start with /" + command + " edit spawn." ); return; }
 		var draft = _drafts[caller.Id];
+		if ( save && !Superuser.Has( caller, Permission( _commands[caller.Id] ) ) )
+		{
+			Close( caller );
+			Superuser.Refuse( "denied", "You no longer have permission to save this draft." );
+			return;
+		}
 		if ( save )
 		{
 			var problem = draft.Problem();
@@ -98,17 +108,25 @@ public sealed class SuperuserAreasBuilder
 			if ( _drafts.ContainsKey( player.Id ) && !Superuser.Has( player, Permission( _commands[player.Id] ) ) ) Close( player );
 	}
 
+	static void EditingChanged()
+	{
+		Superuser.MenuChanged( SuperuserAreas.ListName );
+		Superuser.MenuChanged( SuperuserAreas.AreaList );
+	}
+
 	public void Left( Connection caller )
 	{
+		if ( !_drafts.ContainsKey( caller.Id ) ) return;
 		_drafts.Remove( caller.Id );
 		_next.Remove( caller.Id );
 		_commands.Remove( caller.Id );
+		EditingChanged();
 	}
 
 	void Close( Connection caller )
 	{
 		Left( caller );
-		Send( caller, null );
+		Send( caller, null, false );
 	}
 
 	/// <summary>Every draft ends (the map changed or the areas stop).</summary>
@@ -128,15 +146,17 @@ public sealed class SuperuserAreasBuilder
 		{
 			if ( !_drafts.ContainsKey( player.Id ) ) continue;
 			var draft = _drafts[player.Id];
-			if ( draft.Name == name ) Send( player, draft );
+			if ( draft.Name == name ) Send( player, draft, false );
 		}
 	}
 
-	static void Send( Connection caller, SuperuserAreaVolume draft )
+	static void Send( Connection caller, SuperuserAreaVolume draft, bool top )
 	{
 		var net = SuperuserAreasNet.Find( Game.ActiveScene );
 		if ( net is null ) return;
-		using ( Rpc.FilterInclude( caller ) ) net.AreaView( draft is null ? "" : draft.Write().ToJsonString() );
+		var view = draft is null ? null : draft.Write();
+		if ( top ) view["aimTop"] = JsonValue.Create( true );
+		using ( Rpc.FilterInclude( caller ) ) net.AreaView( view is null ? "" : view.ToJsonString() );
 	}
 
 	/// <summary>A key the editing player pressed in the builder (point, undo, color, save, cancel).</summary>
@@ -149,6 +169,13 @@ public sealed class SuperuserAreasBuilder
 		var command = _commands[caller.Id];
 		if ( !Superuser.Has( caller, Permission( command ) ) ) { Close( caller ); return; }
 		var draft = _drafts[caller.Id];
+		if ( action == "top" )
+		{
+			if ( !Reaches( caller, point ) ) return;
+			var problem = draft.AimTop( point.z );
+			if ( problem is not null ) { Superuser.Notify( caller, problem ); return; }
+			action = "save";
+		}
 		if ( action == "save" || action == "cancel" )
 		{
 			var result = SuperuserJson.Parse( Superuser.RunAnswer( caller, command + " " + action ) );
@@ -164,7 +191,7 @@ public sealed class SuperuserAreasBuilder
 			if ( problem is not null ) { Superuser.Notify( caller, problem ); return; }
 		}
 		else return;
-		Send( caller, draft );
+		Send( caller, draft, false );
 	}
 
 	// A point the player could have aimed at: within the editor's trace length of their body

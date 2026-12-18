@@ -96,10 +96,16 @@ public sealed class SuperuserAreasPresence
 	{
 		var state = Of( player );
 		var at = body.WorldPosition;
-		var ranks = Superuser.RanksOf( player );
+		var ranks = Superuser.DirectRanksOf( player );
 		var team = areas.TeamOf( player );
-		if ( Entry( net, areas, player, body, state, at, ranks, team ) ) return;
-		if ( adapter.IsSeated( player ) ) Vehicle( areas, player, body, state, at, ranks, team );
+		var bypass = areas.Bypasses( player, ranks );
+		if ( bypass )
+		{
+			state.HasAllowed = false;
+			state.Brought = false;
+		}
+		else if ( Entry( net, areas, player, body, state, at, ranks, team ) ) return;
+		if ( !bypass && adapter.IsSeated( player ) ) Vehicle( areas, player, body, state, at, ranks, team );
 		else state.HasVehicle = false;
 		var current = areas.Set.Winner( -1, at.x, at.y, at.z );
 		var name = current is null ? "" : current.Name;
@@ -109,27 +115,33 @@ public sealed class SuperuserAreasPresence
 			state.Inside = name;
 			if ( current is not null ) Entering( net, player, current, ranks, team );
 		}
-		var damage = Rule( areas, SuperuserAreaRules.Damage, at, ranks, team );
+		var damage = bypass ? null : Rule( areas, SuperuserAreaRules.Damage, at, ranks, team );
 		if ( damage is not null && RealTime.Now >= state.HurtAt && areas.GameSupport is not null )
 		{
 			state.HurtAt = RealTime.Now + HurtSeconds;
 			areas.GameSupport.Hurt( body, damage.Rules.Active( SuperuserAreaRules.Damage ).Amount );
 		}
-		Noclip( player, Rule( areas, SuperuserAreaRules.Noclip, at, ranks, team ) is not null );
-		Fire( player, Firing( areas, body, at, ranks, team ) );
+		Noclip( player, !bypass && Rule( areas, SuperuserAreaRules.Noclip, at, ranks, team ) is not null );
+		Fire( player, !bypass && Firing( areas, state, body, at, ranks, team ) );
 	}
 
 	// The weapon in hand may not be used here: a weapons rule with "use" that lists it (or all weapons)
-	static bool Firing( SuperuserAreas areas, GameObject body, Vector3 at, List<string> ranks, string team )
+	static bool Firing( SuperuserAreas areas, SuperuserAreaPresence state, GameObject body, Vector3 at, List<string> ranks, string team )
 	{
 		var volume = Rule( areas, SuperuserAreaRules.Weapons, at, ranks, team );
 		if ( volume is null || areas.GameSupport is null ) return false;
 		var rule = volume.Rules.Active( SuperuserAreaRules.Weapons );
 		if ( !rule.Use ) return false;
 		var held = areas.GameSupport.Weapon( body );
-		if ( held == "" ) return false;
-		var bar = held.IndexOf( '|' );
-		return bar < 0 ? rule.Restricts( held, "" ) : rule.Restricts( held.Substring( 0, bar ), held.Substring( bar + 1 ) );
+		if ( held is null ) return false;
+		if ( rule.ListMode == "all" ) return true;
+		if ( state.WeaponId != held.Id )
+		{
+			state.WeaponId = held.Id;
+			state.WeaponName = areas.GameSupport.WeaponName( held );
+			state.WeaponPath = held.PrefabInstanceSource ?? "";
+		}
+		return rule.Restricts( state.WeaponName, state.WeaponPath );
 	}
 
 	void Fire( Connection player, bool blocked )
@@ -177,7 +189,7 @@ public sealed class SuperuserAreasPresence
 	void Vehicle( SuperuserAreas areas, Connection player, GameObject body, SuperuserAreaPresence state, Vector3 at, List<string> ranks, string team )
 	{
 		var vehicle = body.Root;
-		if ( vehicle is null || !vehicle.IsValid() || vehicle == body ) return;
+		if ( vehicle is null || !vehicle.IsValid() || vehicle.Id == body.Id ) return;
 		var rule = Rule( areas, SuperuserAreaRules.Vehicles, at, ranks, team );
 		if ( rule is null || !rule.Rules.Active( SuperuserAreaRules.Vehicles ).Enter )
 		{
@@ -225,13 +237,21 @@ public sealed class SuperuserAreasPresence
 		_noclipChanged = true;
 	}
 
-	/// <summary>Tells a player why, at most once every few seconds for the same reason.</summary>
+	/// <summary>Combat has a separate cooldown: a burst of denied hits can't drown out an entry warning.</summary>
 	public static void Tell( Connection player, SuperuserAreaPresence state, string what, string text )
 	{
-		if ( state.ToldWhat == what && RealTime.Now - state.ToldAt < TellSeconds ) return;
-		state.ToldWhat = what;
-		state.ToldAt = RealTime.Now;
+		var combat = what == "combat";
+		if ( RealTime.Now - (combat ? state.CombatAt : state.ToldAt) < TellSeconds ) return;
+		if ( combat ) state.CombatAt = RealTime.Now;
+		else state.ToldAt = RealTime.Now;
 		Superuser.Notify( player, text );
+	}
+
+	public bool GripBlocked( Connection holder, Guid root )
+	{
+		if ( !_players.ContainsKey( holder.Id ) ) return false;
+		var state = _players[holder.Id];
+		return state.ReleaseAt > RealTime.Now && state.BlockedGrip == root;
 	}
 
 	/// <summary>A player's state for an event elsewhere (for its notice timing).</summary>

@@ -86,6 +86,41 @@ public sealed class SuperuserAreasNet : Component
 		Areas.Builder.InputAction( Rpc.Caller ?? Connection.Local, action, point );
 	}
 
+	/// <summary>A refused hold: only the holder can release the game's synced grip.</summary>
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void LetGo( GameObject target )
+	{
+		if ( Rpc.Caller is not null && !Rpc.Caller.IsHost ) return;
+		if ( target is null || !target.IsValid() ) return;
+		var game = _localGame ?? SuperuserAreasExtensions.FindGame();
+		if ( game is not null ) game.Release( target );
+	}
+
+	List<Vector3> _velocities = new List<Vector3>();
+	float _blastAt;
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void BlastGuard( bool begin )
+	{
+		if ( Rpc.Caller is not null && !Rpc.Caller.IsHost ) return;
+		var host = SuperuserHost.Find( Scene );
+		var adapter = host is null ? null : host.Adapter;
+		var body = adapter is null || Connection.Local is null ? null : adapter.Body( Connection.Local );
+		if ( body is null || !body.IsValid() ) return;
+		var physics = body.Components.Get<Rigidbody>();
+		if ( physics is null ) return;
+		if ( RealTime.Now - _blastAt > 0.5f ) _velocities.Clear();
+		_blastAt = RealTime.Now;
+		if ( begin )
+		{
+			if ( _velocities.Count < 64 ) _velocities.Add( physics.Velocity );
+			return;
+		}
+		if ( _velocities.Count == 0 ) return;
+		physics.Velocity = _velocities[_velocities.Count - 1];
+		_velocities.RemoveAt( _velocities.Count - 1 );
+	}
+
 	/// <summary>Puts this machine's own player back where they last stood outside (only the player it is sent to receives it).</summary>
 	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
 	public void MoveBack( Vector3 position )

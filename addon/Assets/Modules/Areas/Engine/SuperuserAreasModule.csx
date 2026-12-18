@@ -7,6 +7,7 @@
 public sealed class SuperuserAreasModule : SuperuserModule
 {
 	public const string Manage = "areas.manage";
+	public const string Bypass = "areas.bypass";
 
 	public override string Id() => "areas";
 	public override string Title() => "Area Manager";
@@ -17,6 +18,7 @@ public sealed class SuperuserAreasModule : SuperuserModule
 	public override void Start()
 	{
 		Superuser.Permission( Manage, "Manage areas", "Create and remove volumes.", "admin" );
+		Superuser.Permission( Bypass, "Bypass area restrictions", "Ignore area restrictions, including safe-zone damage and grabbing. Does not override gameplay or prop protection.", "" );
 		SuperuserAreasCommands.Register();
 		Superuser.MenuList( SuperuserAreas.ListName, Manage );
 		Superuser.MenuList( SuperuserAreas.AreaList, Manage );

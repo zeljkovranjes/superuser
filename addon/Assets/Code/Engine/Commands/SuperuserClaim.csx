@@ -12,15 +12,17 @@ public sealed class SuperuserClaim
 
 	public bool IsOpen => _code is not null;
 
-	/// <summary>After loading: opens a claim when no owner is saved and this is a dedicated server (nobody hosts it as a player).</summary>
+	/// <summary>Older servers have no claimant marker. Only an existing saved owner with console access may confirm it.</summary>
 	public void Begin( SuperuserHostState state )
 	{
-		if ( state.Data.Owners.Count > 0 || Connection.Local is null || !Connection.Local.IsDedicatedServer ) return;
+		if ( state.Data.Owners.ClaimedBy != "" || Connection.Local is null || !Connection.Local.IsDedicatedServer ) return;
 		_code = Guid.NewGuid().ToString().Replace( "-", "" ).Substring( 0, 12 );
 		var claim = new SuperuserCommandDescriptor( "claim", "admin.claim", "Become this server's owner with the code from the server console.", SuperuserExecutionPolicy.ChangesState )
 			.Argument( SuperuserArgumentDescriptor.Text( "code", "The code the server printed." ) );
 		state.Dispatcher.Register( claim, Owner, true );
-		Log.Info( $"Superuser: this server has no owner yet. Join it and run /claim {_code} in Superuser's command bar to become its owner. The code works once." );
+		if ( state.Data.Owners.Count > 0 )
+			Log.Info( $"Superuser: to confirm the original owner on this older server, join as a saved owner and run /claim {_code} once. Only the confirmed owner can demote other saved owners." );
+		else Log.Info( $"Superuser: this server has no owner yet. Join it and run /claim {_code} in Superuser's command bar to become its owner. The code works once." );
 	}
 
 	/// <summary>The server has an owner now: the code is spent and /claim goes away.</summary>
@@ -34,9 +36,11 @@ public sealed class SuperuserClaim
 
 	public SuperuserCommandResult Run( SuperuserHostState state, SuperuserHost host, string actor, string code )
 	{
-		if ( _code is not null && state.Data.Owners.Count > 0 ) Close( state );
+		if ( _code is not null && state.Data.Owners.ClaimedBy != "" ) Close( state );
 		if ( _code is null ) return SuperuserCommandResult.Refused( "nochange", "This server already has an owner." );
 		if ( actor == SuperuserRankResolver.Console ) return SuperuserCommandResult.Refused( "invalid", "Only a player can claim the server." );
+		if ( state.Data.Owners.Count > 0 && !state.Data.Owners.Contains( actor ) )
+			return SuperuserCommandResult.Refused( "denied", "Only a saved owner can confirm this server's claim." );
 		var tries = _tries.ContainsKey( actor ) ? _tries[actor] : 0;
 		if ( tries >= MaximumTries ) return SuperuserCommandResult.Refused( "denied", "Too many wrong codes; ask whoever runs the server." );
 		if ( code != _code )
@@ -45,7 +49,7 @@ public sealed class SuperuserClaim
 			return SuperuserCommandResult.Refused( "denied", "That code isn't right." );
 		}
 
-		var refused = state.Commit( SuperuserJournalChange.Rank( actor, SuperuserGroup.OwnerId ) );
+		var refused = state.Commit( SuperuserJournalChange.Claim( actor ) );
 		if ( refused is not null ) return refused;
 		Close( state );
 		state.Rebuild( host );

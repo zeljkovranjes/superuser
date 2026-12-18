@@ -1,4 +1,4 @@
-/// <summary>One rank's complete list, edited locally. Picking an item never issues a server-wide --add or --remove.</summary>
+/// <summary>A complete server or rank list, edited locally. Picking an item never issues a server-wide --add or --remove.</summary>
 public sealed class SuperuserRanksList : Sandbox.UI.Panel
 {
 	string _key;
@@ -6,7 +6,9 @@ public sealed class SuperuserRanksList : Sandbox.UI.Panel
 	Sandbox.UI.Panel _chips;
 	SuperuserSuggestField _field;
 	SuperuserListPicker _picker;
-	List<string> _weapons;
+	SuperuserTable _installed;
+	SuperuserTextField _search;
+	string _filter = "";
 	List<string> _values = new List<string>();
 	List<string> _titles = new List<string>();
 	string _asked;
@@ -23,9 +25,7 @@ public sealed class SuperuserRanksList : Sandbox.UI.Panel
 			if ( part.Trim() != "" ) _items.Add( part.Trim() );
 		var tools = key == "gameplay.tools_allowed" || key == "gameplay.tools_denied" || key == "propprotection.blocked_tools";
 		var weapons = key == "gameplay.weapons_allowed" || key == "gameplay.weapons_denied" || key == "gameplay.loadout";
-		if ( tools || SuperuserSettingDefinition.IsBlocklist( key ) )
-			_picker = SuperuserListPicker.Find( tools ? "propprotection.blocked_tools" : key );
-		if ( weapons ) _weapons = Weapons( key == "gameplay.loadout" );
+		if ( tools || weapons || SuperuserSettingDefinition.IsBlocklist( key ) ) _picker = SuperuserListPicker.Find( key );
 		if ( tools || (weapons && key != "gameplay.loadout") )
 			AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "A non-empty allow list excludes everything else. A deny always wins." ) ) ).AddClass( "modal-text" );
 		_chips = AddChild<Sandbox.UI.Panel>( "ranks-parents" );
@@ -36,7 +36,8 @@ public sealed class SuperuserRanksList : Sandbox.UI.Panel
 		_field.Empty = SuperuserLocale.Text( "Enter adds the typed value" );
 		System.Action<string> entered = text => { FinishEntry(); };
 		_field.Entered = entered;
-		if ( _picker is not null || _weapons is not null )
+		var browse = _picker is not null && key.StartsWith( "gameplay." );
+		if ( _picker is not null && !browse )
 		{
 			System.Action<string> asked = Ask;
 			_field.Asked = asked;
@@ -44,27 +45,41 @@ public sealed class SuperuserRanksList : Sandbox.UI.Panel
 			_field.Picked = picked;
 		}
 		var bar = AddChild<Sandbox.UI.Panel>( "ranks-toolbar" );
-		var help = _field.Asked is null ? "Enter to add an item" : "Click or Tab to pick · Enter to add typed text";
+		var help = browse ? "Click a row to add it · Enter to add typed text" : _field.Asked is null ? "Enter to add an item" : "Click or Tab to pick · Enter to add typed text";
 		bar.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( help ) ) ).AddClass( "ranks-heading" );
 		System.Action clear = () => { _items.Clear(); _field.Text = ""; Rebuild(); };
 		bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Empty list" ), "secondary", clear ) );
 		_problem = AddChild( new Sandbox.UI.Label( "" ) );
 		_problem.AddClass( "ranks-problem" );
+		if ( browse ) Installed( tools );
 		Rebuild();
 	}
 
-	// The same paths used by Gameplay's loadout resolver, not view models or projectiles in the same folder.
-	static List<string> Weapons( bool loadout )
+	// The search is separate from the typed entry so saving while filtered never adds a partial name.
+	void Installed( bool tools )
 	{
-		var names = new List<string>();
-		if ( loadout ) names.Add( "none" );
-		foreach ( var folder in FileSystem.Mounted.FindDirectory( "weapons", "*", false ).Take( 512 ) )
+		if ( !_picker.RankChoices( _key, "", _values, _titles ) ) return;
+		var bar = AddChild<Sandbox.UI.Panel>( "ranks-toolbar" );
+		_search = SuperuserRanksUi.Search( bar, SuperuserLocale.Text( tools ? "Search installed tools" : "Search installed weapons" ) );
+		_installed = AddChild( new SuperuserTable() );
+		_installed.Style.Height = Length.Pixels( 220f );
+		_installed.Style.FlexShrink = 0f;
+		_installed.Empty = SuperuserLocale.Text( "No matches. Enter a name above to add it manually." );
+		_installed.AddColumn( SuperuserLocale.Text( tools ? "Tool" : "Weapon" ), 0f, true, false );
+		_installed.AddColumn( SuperuserLocale.Text( "Identifier" ), 0f, true, false );
+		_installed.ActivateOnClick = true;
+		System.Action<string> pick = id => { AppendItem( id ); };
+		_installed.RowActivated = pick;
+		var rows = new List<SuperuserTableRow>();
+		for ( int i = 0; i < _values.Count && i < SuperuserUiLimits.MostTableRows; i++ )
 		{
-			var name = folder.ToLowerInvariant();
-			var path = "weapons/" + name + "/" + name + ".prefab";
-			if ( FileSystem.Mounted.FileExists( path + "_c" ) || FileSystem.Mounted.FileExists( path ) ) names.Add( name );
+			var row = new SuperuserTableRow();
+			row.Key = _values[i];
+			row.Cells.Add( _titles[i] );
+			row.Cells.Add( row.Key );
+			rows.Add( row );
 		}
-		return names;
+		_installed.SetRows( rows );
 	}
 
 	void Ask( string typed )
@@ -73,19 +88,16 @@ public sealed class SuperuserRanksList : Sandbox.UI.Panel
 		_query = typed.Trim().ToLowerInvariant();
 		_values.Clear();
 		_titles.Clear();
-		if ( _weapons is null ) return;
-		foreach ( var name in _weapons )
-		{
-			if ( !name.Contains( _query ) ) continue;
-			_values.Add( name );
-			_titles.Add( name );
-		}
-		Present();
 	}
 
 	public override void Tick()
 	{
 		base.Tick();
+		if ( _installed is not null && _filter != _search.Text )
+		{
+			_filter = _search.Text;
+			_installed.Search( _filter );
+		}
 		if ( _asked is null ) return;
 		if ( !_field.HasFieldFocus || _field.Text.TrimStart() != _asked )
 		{

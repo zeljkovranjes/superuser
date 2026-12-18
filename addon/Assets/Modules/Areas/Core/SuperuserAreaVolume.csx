@@ -280,6 +280,19 @@ public sealed class SuperuserAreaVolume
 		return null;
 	}
 
+	/// <summary>The preview and the saved height both measure up from the highest floor pin.</summary>
+	public int AimedHeight( float z ) => (int)Math.Clamp( MathF.Round( z - (_maxZ - Height) ), 16f, (float)MaxHeight );
+
+	public string AimTop( float z )
+	{
+		if ( _zs is null || !float.IsFinite( z ) ) return "Aim at a height in the world.";
+		var problem = Problem();
+		if ( problem is not null ) return problem;
+		Height = AimedHeight( z );
+		Bounds();
+		return null;
+	}
+
 	/// <summary>Builder: removes the last corner.</summary>
 	public void Undo()
 	{

@@ -89,10 +89,12 @@ public sealed class SuperuserRanksMembers : Sandbox.UI.Panel
 		var picked = _list.Table.Selected != "";
 		var may = _refusal == "" && _rank is not null && _rank.Id != SuperuserRanksRules.Player;
 		_remove.SetClass( "hidden", !may );
-		_length.SetClass( "hidden", !may );
-		_remove.SetEnabled( picked, SuperuserLocale.Text( "Pick a member first." ) );
+		var owner = _rank is not null && _rank.Id == SuperuserRanksRules.Owner;
+		_length.SetClass( "hidden", !may || owner );
+		var protectedOwner = picked && owner && Member( _list.Table.Selected )?.ReleaseOwner != true;
+		_remove.SetEnabled( picked && !protectedOwner, SuperuserLocale.Text( protectedOwner ? "Only the confirmed claimant can remove another saved owner." : "Pick a member first." ) );
 		_length.SetEnabled( picked, SuperuserLocale.Text( "Pick a member first." ) );
-		if ( !picked ) return;
+		if ( !picked || protectedOwner ) return;
 		_remove.Tooltip = "Takes the rank away (they become a player).\n/rank <player> player";
 		_length.Tooltip = "How long they keep it: for good, or until a time.\n/rank <player> <rank> <length>";
 	}
@@ -107,9 +109,12 @@ public sealed class SuperuserRanksMembers : Sandbox.UI.Panel
 		System.Action open = () => { SuperuserMenuSections.Go( this, "players", steamId ); };
 		menu.Add( "person", SuperuserLocale.Text( "Open profile" ), "", true, "", open );
 		System.Action length = () => { ChangeLength( steamId ); };
-		menu.Add( "timer", SuperuserLocale.Text( "Change length" ), "/rank " + steamId + " " + _rank.Id + " <length>", may, _refusal, length );
+		if ( _rank.Id != SuperuserRanksRules.Owner )
+			menu.Add( "timer", SuperuserLocale.Text( "Change length" ), "/rank " + steamId + " " + _rank.Id + " <length>", may, _refusal, length );
 		System.Action remove = () => { Remove( steamId ); };
-		menu.Add( "remove", SuperuserLocale.Text( "Remove from rank" ), "/rank " + steamId + " player", may, _refusal, remove );
+		var protectedOwner = _rank.Id == SuperuserRanksRules.Owner && !member.ReleaseOwner;
+		menu.Add( "remove", SuperuserLocale.Text( "Remove from rank" ), "/rank " + steamId + " player", may && !protectedOwner,
+			protectedOwner ? "Only the confirmed claimant can remove another saved owner." : _refusal, remove );
 	}
 
 	void ChangeLength( string steamId )
@@ -121,7 +126,7 @@ public sealed class SuperuserRanksMembers : Sandbox.UI.Panel
 	void Remove( string steamId )
 	{
 		var member = Member( steamId );
-		if ( member is null || _refusal != "" ) return;
+		if ( member is null || _refusal != "" || (_rank.Id == SuperuserRanksRules.Owner && !member.ReleaseOwner) ) return;
 		var name = SuperuserRanksRules.Name( member );
 		var done = _rank.Id == SuperuserRanksRules.Owner ? name + " is no longer an owner" : name + " is no longer " + SuperuserRanksRules.Title( _rank );
 		SuperuserMenuSections.Change( this, "rank " + steamId + " " + SuperuserRanksRules.Player, done, "" );

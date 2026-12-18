@@ -25,7 +25,7 @@ public sealed class SuperuserRanksGameplay : Sandbox.UI.Panel
 		_scope.Set( "all", false );
 		System.Action<string> filter = value => { _version = -1; };
 		_scope.Changed = filter;
-		AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Select a rule to override it. A rank uses its own number, then its parent ranks, then the server's saved default." ) ) ).AddClass( "ranks-note" );
+		AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Specific overrides take priority over inherited rules and bypasses. Owners bypass restrictions and limits by default. For rank exceptions, leave Sandbox switches on and set limits high enough." ) ) ).AddClass( "ranks-note" );
 		_table = AddChild( new SuperuserTable() );
 		_table.AddColumn( SuperuserLocale.Text( "Rule" ), 0f, true, false );
 		_table.AddColumn( SuperuserLocale.Text( "Group" ), 126f, true, false );
@@ -103,7 +103,7 @@ public sealed class SuperuserRanksGameplay : Sandbox.UI.Panel
 			row.Key = setting.Key;
 			row.Cells.Add( SuperuserLocale.Text( setting.Title ) );
 			row.Cells.Add( SuperuserLocale.Text( setting.Key.StartsWith( "propprotection." ) ? "Prop Protection" : setting.Group ) );
-			row.Cells.Add( Display( source == "" ? setting.Value : setting.Override( source ) ) );
+			row.Cells.Add( Display( ValueAt( setting, source ) ) );
 			row.Cells.Add( SourceLabel( _context, rank.Id, source ) );
 			row.Tones.Add( "" );
 			row.Tones.Add( "muted" );
@@ -117,17 +117,27 @@ public sealed class SuperuserRanksGameplay : Sandbox.UI.Panel
 		}
 	}
 
-	/// <summary>The first rank with an override (including an empty list), or "" for the server value.</summary>
+	const string OwnerDefault = "@owner";
+
+	/// <summary>The first rank with an override (including an empty list), the implicit owner exemption, or "" for the server value.</summary>
 	public static string SourceRank( SuperuserMenuRank rank, SuperuserMenuSetting setting )
 	{
 		if ( setting.Override( rank.Id ) is not null ) return rank.Id;
+		if ( rank.Id == SuperuserRanksRules.Owner && (setting.Key == "gameplay.bypass_rules" || setting.Key == "gameplay.bypass_limits") ) return OwnerDefault;
 		foreach ( var id in rank.SettingRanks )
 			if ( id != rank.Id && setting.Override( id ) is not null ) return id;
 		return "";
 	}
 
+	public static string ValueAt( SuperuserMenuSetting setting, string source )
+	{
+		if ( source == OwnerDefault ) return "true";
+		return source == "" ? setting.Value : setting.Override( source );
+	}
+
 	public static string SourceLabel( SuperuserRanksContext context, string rank, string source )
 	{
+		if ( source == OwnerDefault ) return SuperuserLocale.Text( "Owner default" );
 		if ( source == "" ) return SuperuserLocale.Text( "Server" );
 		if ( source == rank ) return SuperuserLocale.Text( "Override" );
 		return SuperuserLocale.Format( "From {0}", context.Title( source ), null, null );

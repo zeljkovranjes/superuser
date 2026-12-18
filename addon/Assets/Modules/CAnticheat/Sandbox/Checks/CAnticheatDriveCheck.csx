@@ -14,6 +14,7 @@ public sealed class CAnticheatDriveCheck : CAnticheatMotionCheck
 	Dictionary<Guid, Vector3> _from = new Dictionary<Guid, Vector3>();
 	Dictionary<Guid, double> _fromAt = new Dictionary<Guid, double>();
 	Dictionary<Guid, bool> _hadNoclip = new Dictionary<Guid, bool>();
+	HashSet<Guid> _fast = new HashSet<Guid>();
 	CAnticheatDriveHook _stopper;
 
 	public override string Id() => "drive";
@@ -41,6 +42,7 @@ public sealed class CAnticheatDriveCheck : CAnticheatMotionCheck
 			return;
 		}
 
+		now = Time.Now;
 		var at = DriveCenter( driven );
 		var started = !_driven.ContainsKey( id ) || _driven[id] != driven.Id;
 		if ( started )
@@ -48,18 +50,20 @@ public sealed class CAnticheatDriveCheck : CAnticheatMotionCheck
 			if ( !_driven.ContainsKey( id ) && _driven.Count >= MostPlayers ) return;
 			_driven[id] = driven.Id;
 			_from[id] = at;
-			_fromAt[id] = now;
+			_fromAt[id] = prop.HasPhysics ? -1.0 : now;
+			_fast.Remove( id );
 			_hadNoclip[id] = prop.HasPhysics && driven.Tags.Has( "noclip" );
 			if ( !CAnticheatReach.MaySelect( driven.Root, player ) ) StopDrive( player, driven, prop );
 			return;
 		}
 
-		// With physics the server pushes it at the drive speed it allows
-		if ( prop.HasPhysics )
+		// Never mix a physics-driven stretch, a new body or a server stall into a flight window.
+		if ( prop.HasPhysics || fresh || _fromAt[id] < 0 || now < _fromAt[id] || HostHitched( Window ) )
 		{
-			_hadNoclip[id] = driven.Tags.Has( "noclip" );
+			if ( prop.HasPhysics ) _hadNoclip[id] = driven.Tags.Has( "noclip" );
 			_from[id] = at;
-			_fromAt[id] = now;
+			_fromAt[id] = prop.HasPhysics ? -1.0 : now;
+			_fast.Remove( id );
 			return;
 		}
 
@@ -70,7 +74,13 @@ public sealed class CAnticheatDriveCheck : CAnticheatMotionCheck
 		_fromAt[id] = now;
 		var top = Player.DriveSpeed * Player.DriveSprintMultiplier;
 		var allowed = top * time * (1.0 + Number( "slack" ) / 100.0) + Number( "margin" );
-		if ( moved <= allowed ) return;
+		if ( moved <= allowed )
+		{
+			_fast.Remove( id );
+			return;
+		}
+		// Network catch-up can move the prop too far once. Require consecutive windows except for a gross jump.
+		if ( _fast.Add( id ) && moved <= allowed * 3 ) return;
 		var name = CAnticheatReach.Name( driven );
 		var facts = new CAnticheatFacts()
 			.Text( "prop", name )
@@ -126,6 +136,7 @@ public sealed class CAnticheatDriveCheck : CAnticheatMotionCheck
 		_from.Remove( player.Id );
 		_fromAt.Remove( player.Id );
 		_hadNoclip.Remove( player.Id );
+		_fast.Remove( player.Id );
 	}
 
 	public override void OnStop()

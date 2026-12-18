@@ -18,10 +18,13 @@ public sealed class SuperuserMotdSection : SuperuserMenuSection
 	SuperuserSegmented _source;
 	Sandbox.UI.Label _sourceNote;
 	SuperuserTextField _url;
-	SuperuserTextField _html;
+	SuperuserCodeEntry _html;
+	Sandbox.UI.Label _htmlSize;
+	int _htmlLength = -1;
 	string _mode = "blocks";
 	string _seenUrl = "";
 	string _seenHtml = "";
+	string _htmlSource = "";
 	SuperuserMotdCanvas _canvas;
 	Sandbox.UI.Panel _side;
 	SuperuserMotdInspector _inspector;
@@ -124,19 +127,43 @@ public sealed class SuperuserMotdSection : SuperuserMenuSection
 		_url.MaxLength = 256;
 		System.Action saveUrl = SaveUrl;
 		_urlPage.AddChild( new SuperuserButton( SuperuserLocale.Text( "Save address" ), "primary", saveUrl ) );
+		BuildHtml( body );
+	}
+
+	void BuildHtml( Sandbox.UI.Panel body )
+	{
 		_htmlPage = body.AddChild<Sandbox.UI.Panel>( "menu-source-page" );
 		_htmlPage.Style.FlexDirection = Sandbox.UI.FlexDirection.Column;
 		_htmlPage.Style.FlexGrow = 1;
 		_htmlPage.Style.Set( "gap", "8px" );
-		_htmlPage.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Use headings, paragraphs, lists, bold and italics. For a full website, choose Web page." ) ) ).AddClass( "menu-note" );
-		_html = _htmlPage.AddChild( new SuperuserTextField() );
-		_html.Multiline = true;
-		_html.MaxLength = 24000;
+		_htmlPage.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Headings, paragraphs, lists, links, code, bold and italics. For CSS or scripts, use a hosted Web page." ) ) ).AddClass( "menu-note" );
+		_html = _htmlPage.AddChild( new SuperuserCodeEntry() );
+		_html.MakeCode();
+		_html.MostLength = SuperuserMotdMarkup.MostHtml;
 		_html.Placeholder = "<h1>Welcome, {player}</h1>";
 		_html.AddClass( "superuser-field" );
 		_html.AddClass( "menu-multiline" );
+		_html.Style.Set( "overflow", "scroll" );
+		_html.SetTextSize( 13f, 20f );
+		System.Func<string, bool> keys = HtmlKey;
+		_html.Keys = keys;
+		System.Action<string> refused = text => { _status.Text = $"Paste refused: at most {SuperuserMotdMarkup.MostHtml} characters."; };
+		_html.Refused = refused;
+		var row = _htmlPage.AddChild<Sandbox.UI.Panel>();
+		row.Style.FlexShrink = 0;
+		row.Style.AlignItems = Sandbox.UI.Align.Center;
+		_htmlSize = row.AddChild( new Sandbox.UI.Label( "" ) );
+		_htmlSize.AddClass( "row-hint" );
+		_htmlSize.Style.FlexGrow = 1;
 		System.Action saveHtml = SaveHtml;
-		_htmlPage.AddChild( new SuperuserButton( SuperuserLocale.Text( "Save HTML" ), "primary", saveHtml ) );
+		row.AddChild( new SuperuserButton( SuperuserLocale.Text( "Save HTML" ), "primary", saveHtml ) );
+	}
+
+	bool HtmlKey( string key )
+	{
+		if ( key != "ctrl+s" || _mode != "html" ) return false;
+		SaveHtml();
+		return true;
 	}
 
 	void SourcePicked( string mode )
@@ -161,18 +188,18 @@ public sealed class SuperuserMotdSection : SuperuserMenuSection
 		_urlPage.Style.Display = _mode == "url" ? Sandbox.UI.DisplayMode.Flex : Sandbox.UI.DisplayMode.None;
 		_htmlPage.Style.Display = _mode == "html" ? Sandbox.UI.DisplayMode.Flex : Sandbox.UI.DisplayMode.None;
 		_sourceNote.Text = _mode == "url"
-			? SuperuserLocale.Text( "Players get this page instead of the blocks. The address is filled in for each of them." )
+			? SuperuserLocale.Text( "Players can scroll the preview. Click to open the page in a browser and follow its links." )
 			: _mode == "html"
 				? SuperuserLocale.Text( "Players get this HTML instead of the blocks. Placeholders are filled in for each of them." )
-				: SuperuserLocale.Text( "Add blocks, click one to edit it, then Save. Preview shows it the way a player sees it, with the placeholders filled in." );
+				: SuperuserLocale.Text( "Click a block to edit. Add links as https://example.com or [Rules](https://example.com). Preview shows the result." );
 	}
 
 	void SaveUrl()
 	{
 		var url = (_url.Text ?? "").Trim();
-		if ( url != "" && !url.StartsWith( "https://", System.StringComparison.OrdinalIgnoreCase ) )
+		if ( url != "" && !SuperuserMotdMarkup.IsAddress( url, true ) )
 		{
-			_status.Text = "The address has to start with https://";
+			_status.Text = "Enter a valid https:// web address.";
 			return;
 		}
 
@@ -188,8 +215,15 @@ public sealed class SuperuserMotdSection : SuperuserMenuSection
 			return;
 		}
 
+		var html = _html.Text ?? "";
+		var problem = SuperuserMotdMarkup.PageProblem( html );
+		if ( problem is not null )
+		{
+			_status.Text = problem;
+			return;
+		}
 		_status.Text = "Saving...";
-		net.AskSaveHtml( _html.Text ?? "" );
+		net.AskSaveHtml( html );
 	}
 
 	SuperuserMotdCode MakeCode( Sandbox.UI.Panel parent )
@@ -285,12 +319,7 @@ public sealed class SuperuserMotdSection : SuperuserMenuSection
 			if ( (_url.Text ?? "") == _seenUrl ) _url.Text = page;
 			_seenUrl = page;
 		}
-		var html = net.Html ?? "";
-		if ( html != _seenHtml )
-		{
-			if ( (_html.Text ?? "") == _seenHtml ) _html.Text = html;
-			_seenHtml = html;
-		}
+		if ( _mode == "html" ) UpdateHtml( net.Html ?? "" );
 		var saved = net.Document ?? "";
 		if ( saved != "" && !_dirty && saved != _loaded ) Load( saved );
 		if ( _document is null ) return;
@@ -300,7 +329,22 @@ public sealed class SuperuserMotdSection : SuperuserMenuSection
 		_save.SetEnabled( _dirty, "Nothing changed." );
 		_revert.SetEnabled( _dirty, "Nothing changed." );
 		_undo.SetEnabled( _history.Count > 0, "Nothing to undo." );
-		if ( _dirty && saved != _loaded ) _status.Text = "Someone else saved the message: Revert to see theirs.";
+		if ( _mode == "blocks" && _dirty && saved != _loaded ) _status.Text = "Someone else saved the message: Revert to see theirs.";
+	}
+
+	void UpdateHtml( string html )
+	{
+		if ( html != _htmlSource )
+		{
+			_htmlSource = html;
+			var normalized = html.Replace( "\r\n", "\n" ).Replace( '\r', '\n' );
+			if ( (_html.Text ?? "") == _seenHtml ) _html.LoadText( normalized );
+			_seenHtml = normalized;
+		}
+		var length = (_html.Text ?? "").Length;
+		if ( length == _htmlLength ) return;
+		_htmlLength = length;
+		_htmlSize.Text = $"{length} / {SuperuserMotdMarkup.MostHtml} characters   Ctrl+S to save";
 	}
 
 	// A pop-out window closed by itself (the menu keeps only so many): its pane docks again
@@ -476,9 +520,10 @@ public sealed class SuperuserMotdSection : SuperuserMenuSection
 		if ( net.Answers == _answers ) return;
 		_answers = net.Answers;
 		_status.Text = net.AnswerText;
-		if ( !net.AnswerOk || _sending == "" ) return;
-		_loaded = _sending;
+		var sent = _sending;
 		_sending = "";
+		if ( !net.AnswerOk || sent == "" ) return;
+		_loaded = sent;
 		_dirty = _last != _loaded;
 	}
 
@@ -520,9 +565,9 @@ public sealed class SuperuserMotdSection : SuperuserMenuSection
 		if ( _mode == "url" )
 		{
 			var url = (_url.Text ?? "").Trim();
-			if ( !url.StartsWith( "https://", System.StringComparison.OrdinalIgnoreCase ) )
+			if ( !SuperuserMotdMarkup.IsAddress( url, true ) )
 			{
-				_status.Text = "The address has to start with https://";
+				_status.Text = "Enter a valid https:// web address.";
 				return;
 			}
 
@@ -540,6 +585,12 @@ public sealed class SuperuserMotdSection : SuperuserMenuSection
 				return;
 			}
 
+			var problem = SuperuserMotdMarkup.PageProblem( html );
+			if ( problem is not null )
+			{
+				_status.Text = problem;
+				return;
+			}
 			SuperuserMotdScreen.OpenHtml( scene, html );
 			_status.Text = "Showing the page. Close is at the top of it.";
 			return;

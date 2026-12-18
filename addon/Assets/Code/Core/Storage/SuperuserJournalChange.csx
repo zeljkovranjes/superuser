@@ -28,6 +28,7 @@ public sealed class SuperuserJournalChange
 	long _time;
 	string _value;
 	bool _enabled;
+	bool _claim;
 	JsonObject _moduleChange;
 	JsonObject _evasionChange;
 	// The groups a temporary rank goes back to (_time is when it ends)
@@ -69,6 +70,13 @@ public sealed class SuperuserJournalChange
 	/// <summary>The player's rank becomes <c>rank</c>: a group (theirs alone), "player" (no group), or "owner".</summary>
 	public static SuperuserJournalChange Rank( string target, string rank ) =>
 		new SuperuserJournalChange( RankType, null, target, SuperuserModerationKind.Note, "", "", "", 0, rank, false );
+
+	public static SuperuserJournalChange Claim( string target )
+	{
+		var change = Rank( target, SuperuserGroup.OwnerId );
+		change._claim = true;
+		return change;
+	}
 
 	/// <summary>The player's rank becomes <c>rank</c> (a group, or "player") until <c>until</c>, then the groups <c>restore</c> again.</summary>
 	public static SuperuserJournalChange TemporaryRank( string target, string rank, long until, List<string> restore )
@@ -308,6 +316,8 @@ public sealed class SuperuserJournalChange
 		if ( _value == SuperuserGroup.OwnerId )
 		{
 			if ( _time > 0 ) return "Owner can't be a temporary rank.";
+			if ( _claim && (data.Owners.ClaimedBy != "" || (data.Owners.Count > 0 && !data.Owners.Contains( _target ))) )
+				return "Only an existing owner can confirm an older server's claim.";
 			return data.Owners.Contains( _target ) || data.Owners.Count < SuperuserOwners.MaximumOwners ? null : $"At most {SuperuserOwners.MaximumOwners} owners.";
 		}
 
@@ -336,8 +346,9 @@ public sealed class SuperuserJournalChange
 				data.MarkRanks();
 			}
 
-			if ( data.Owners.Contains( _target ) ) return null;
+			if ( data.Owners.Contains( _target ) && !_claim ) return null;
 			data.Owners.Add( _target );
+			if ( _claim ) data.Owners.Claim( _target );
 			data.MarkOwners();
 			return null;
 		}
@@ -431,6 +442,7 @@ public sealed class SuperuserJournalChange
 		if ( _type == RankType || _type == ModuleType || _type == GrantType ) json["value"] = JsonValue.Create( _value );
 		if ( _type == RankEndType || (_type == RankType && _time > 0) ) json["until"] = JsonValue.Create( _time );
 		if ( _type == RankType && _time > 0 ) json["restore"] = SuperuserJson.TextArray( _restore );
+		if ( _claim ) json["claim"] = JsonValue.Create( 1L );
 		if ( _type == ModuleType ) json["enabled"] = JsonValue.Create( _enabled ? 1 : 0 );
 		if ( _type == EditType ) json["edit"] = _edit.Write();
 		return json;
@@ -474,6 +486,12 @@ public sealed class SuperuserJournalChange
 	{
 		var target = SuperuserJson.Text( json, "target", SuperuserModerationRecord.MaximumReasonLength, where );
 		var rank = SuperuserJson.Text( json, "value", SuperuserKey.MaximumLength, where );
+		if ( json.ContainsKey( "claim" ) )
+		{
+			if ( rank != SuperuserGroup.OwnerId || json.ContainsKey( "until" ) || SuperuserJson.Long( json, "claim", where ) != 1 )
+				throw new Exception( "A claim must grant permanent ownership." );
+			return Claim( target );
+		}
 		if ( !json.ContainsKey( "until" ) ) return Rank( target, rank );
 		return TemporaryRank( target, rank, Until( json, where ), SuperuserJson.Texts( json, "restore", SuperuserRankUser.MaximumGroups, SuperuserKey.MaximumLength, where ) );
 	}

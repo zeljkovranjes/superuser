@@ -20,6 +20,8 @@ public sealed class SuperuserAreasSet
 	public int Count => Legacy.Count + Local.Count;
 	/// <summary>Areas that are on and do something (a rule or an entry message): none means the server has nothing to check.</summary>
 	public int Watched { get; private set; }
+	public bool GuardsProps { get; private set; }
+	public bool GuardsPlayers { get; private set; }
 
 	/// <summary>The module file of one map's areas.</summary>
 	public static string MapFile( string map )
@@ -102,10 +104,17 @@ public sealed class SuperuserAreasSet
 
 	void Recount()
 	{
-		var watched = 0;
+		GuardsProps = false;
+		GuardsPlayers = false;
+		Watched = 0;
 		for ( var i = 0; i < Count; i++ )
-			if ( At( i ).Active ) watched++;
-		Watched = watched;
+		{
+			var area = At( i );
+			if ( !area.Active ) continue;
+			Watched++;
+			if ( area.Rules.Active( SuperuserAreaRules.Props ) is not null ) GuardsProps = true;
+			if ( area.Rules.Active( SuperuserAreaRules.Safe ) is not null ) GuardsPlayers = true;
+		}
 	}
 
 	// Areas by one index: this map's first, then the older ones

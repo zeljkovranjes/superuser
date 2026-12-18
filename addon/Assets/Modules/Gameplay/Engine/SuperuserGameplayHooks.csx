@@ -25,6 +25,8 @@ public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IE
 	/// and PvP, but not a deliberate throw (PropProtection's prop-kill rule leaves it alone).
 	/// </summary>
 	public const string FlungTag = "superuser_flung";
+	public const string DamageNoclip = "gameplay.damage_noclip";
+	SuperuserGameplayCatalog _loadout;
 
 	public SuperuserGameplayLimits Limits { get; private set; } = new SuperuserGameplayLimits();
 	Dictionary<string, float> _toldAt = new Dictionary<string, float>();
@@ -49,9 +51,19 @@ public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IE
 	public void OnDamaging( Component.IDamageable.DamageEvent e )
 	{
 		if ( e.Cancelled || !SuperuserHost.IsHostMachine() ) return;
-		var victim = Owner( e.Victim );
+		var sourcePlayer = PlayerOf( e.Instigator );
+		if ( sourcePlayer is null && e.DamageInfo is not null ) sourcePlayer = PlayerOf( e.DamageInfo.Attacker );
+		var attacker = sourcePlayer is null ? null : sourcePlayer.Network.Owner;
+		var target = PlayerOf( e.Victim );
+		var victim = target is null ? null : target.Network.Owner;
+		// Check the instigator before limiting the rest of this handler to player victims: NPCs and props count too.
+		if ( attacker is not null && attacker != victim && sourcePlayer.IsNoclipping && !Superuser.Has( attacker, DamageNoclip ) )
+		{
+			e.Cancelled = true;
+			Tell( attacker, "noclip-damage", "You can't deal damage while noclipping." );
+			return;
+		}
 		if ( victim is null ) return;
-		var attacker = Owner( e.Instigator );
 		var net = SuperuserGameplayNet.Find( Scene );
 		if ( attacker is not null && attacker != victim && net is not null && net.Refuses( attacker, e.Victim, SuperuserGameplaySettings.ProtectDamage ) )
 		{
@@ -457,11 +469,13 @@ public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IE
 		return type is null ? "" : type.ToString();
 	}
 
-	static bool WeaponAllowed( Connection owner, string name )
+	/// <summary>The same host rule for starter items, pickups, spawns and weapons already carried.</summary>
+	public static bool WeaponAllowed( Connection owner, string name )
 	{
-		if ( Superuser.SettingBoolFor( SuperuserGameplayLimits.BypassRules, owner ) ) return true;
-		var allowed = Superuser.SettingFor( SuperuserGameplaySettings.WeaponsAllowed, owner );
-		var denied = Superuser.SettingFor( SuperuserGameplaySettings.WeaponsDenied, owner );
+		var state = SuperuserHost.Find( Game.ActiveScene ).State;
+		var ranks = state.Settings.Ranks( state, owner );
+		var allowed = SuperuserGameplayPolicy.Items( state.Settings.Registry, ranks, SuperuserGameplaySettings.WeaponsAllowed );
+		var denied = SuperuserGameplayPolicy.Items( state.Settings.Registry, ranks, SuperuserGameplaySettings.WeaponsDenied );
 		return SuperuserGameplayNames.Allows( name, allowed, denied );
 	}
 
@@ -470,29 +484,42 @@ public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IE
 	{
 		if ( weapon is null ) return "";
 		var source = weapon.PrefabInstanceSource;
+		if ( string.IsNullOrEmpty( source ) && weapon is PrefabScene template && template.Source is not null ) source = template.Source.ResourcePath;
 		return SuperuserGameplayNames.Normal( string.IsNullOrEmpty( source ) ? weapon.Name : source );
 	}
 
-	// The prefabs a loadout names: a path as written, a short name as weapons/<name>/<name>.prefab; 'none' is no weapons
-	static List<GameObject> Prefabs( List<string> names )
+	/// <summary>Rebuild the installed paths on the next custom loadout, not once per player.</summary>
+	public void RefreshLoadout()
+	{
+		_loadout = null;
+	}
+
+	List<GameObject> Prefabs( List<string> names )
 	{
 		var prefabs = new List<GameObject>();
 		if ( names.Contains( "none" ) ) return prefabs;
 		foreach ( var name in names )
 		{
-			var prefab = Sandbox.GameObject.GetPrefab( $"weapons/{name}/{name}.prefab" );
-			if ( prefab is null ) Log.Warning( $"Superuser Gameplay: no weapon '{name}' (weapons/{name}/{name}.prefab) for the starting weapons." );
+			if ( prefabs.Count >= MaximumLoadout ) break;
+			var path = $"weapons/{name}/{name}.prefab";
+			if ( !FileSystem.Mounted.FileExists( path ) && !FileSystem.Mounted.FileExists( path + "_c" ) )
+			{
+				if ( _loadout is null ) _loadout = new SuperuserGameplayCatalog( false );
+				path = _loadout.PathFor( name );
+			}
+			var prefab = path is null ? null : Sandbox.GameObject.GetPrefab( path );
+			if ( prefab is null || prefab.GetComponent<BaseCombatWeapon>( true ) is null )
+				Log.Warning( $"Superuser Gameplay: no installed weapon '{name}' for the starting weapons." );
 			else prefabs.Add( prefab );
 		}
 
 		return prefabs;
 	}
 
-	static Connection Owner( GameObject target )
+	static Player PlayerOf( GameObject target )
 	{
 		if ( target is null || !target.IsValid() ) return null;
-		var player = target.Components.Get<Player>( FindMode.Enabled | FindMode.Disabled | FindMode.InSelf | FindMode.InAncestors );
-		return player is null ? null : player.Network.Owner;
+		return target.Components.Get<Player>( FindMode.Enabled | FindMode.Disabled | FindMode.InSelf | FindMode.InAncestors );
 	}
 
 	static bool IsNpc( GameObject target ) => target is not null && target.IsValid()

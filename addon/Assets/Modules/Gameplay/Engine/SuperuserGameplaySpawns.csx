@@ -10,21 +10,21 @@ public static class SuperuserGameplaySpawns
 	/// <summary>Why the player may not spawn this, or null when they may.</summary>
 	public static string Refusal( Connection player, ISpawner spawner )
 	{
-		if ( Superuser.SettingBoolFor( SuperuserGameplayLimits.BypassRules, player ) ) return null;
-		if ( spawner is BuilderSpawner && !Superuser.SettingBoolFor( SuperuserGameplayLimits.Build, player ) ) return "Building blocks are disabled for your rank.";
+		var state = SuperuserHost.Find( Game.ActiveScene ).State;
+		var registry = state.Settings.Registry;
+		var ranks = state.Settings.Ranks( state, player );
+		if ( spawner is BuilderSpawner && !SuperuserGameplayPolicy.Allows( registry, ranks, SuperuserGameplayLimits.Build ) ) return "Building blocks are disabled for your rank.";
 		var kind = Kind( spawner );
 		if ( kind == "weapon" )
 		{
 			var name = SuperuserGameplayHooks.WeaponName( spawner.Prefab );
-			var allowed = Superuser.SettingFor( SuperuserGameplaySettings.WeaponsAllowed, player );
-			var denied = Superuser.SettingFor( SuperuserGameplaySettings.WeaponsDenied, player );
-			if ( !SuperuserGameplayNames.Allows( name, allowed, denied ) ) return $"You can't use the {name} here.";
+			if ( !SuperuserGameplayHooks.WeaponAllowed( player, name ) ) return $"You can't use the {name} here.";
 		}
 
-		if ( !Superuser.SettingBoolFor( SuperuserGameplaySettings.EnforceSpawns, player ) ) return null;
-		if ( kind != "weapon" && !Superuser.SettingBoolFor( Key( kind ), player ) ) return $"You can't spawn {Plural( kind )} here.";
+		if ( registry.ValueFor( SuperuserGameplaySettings.EnforceSpawns, ranks ) == "false" ) return null;
+		if ( kind != "weapon" && !SuperuserGameplayPolicy.Allows( registry, ranks, Key( kind ) ) ) return $"You can't spawn {Plural( kind )} here.";
 
-		if ( IsCloud( spawner ) && !Superuser.SettingBoolFor( SuperuserGameplaySettings.SpawnCloud, player ) )
+		if ( IsCloud( spawner ) && !SuperuserGameplayPolicy.Allows( registry, ranks, SuperuserGameplaySettings.SpawnCloud ) )
 			return "You can't spawn Workshop content here.";
 		return null;
 	}
@@ -61,21 +61,28 @@ public static class SuperuserGameplaySpawns
 
 	/// <summary>
 	/// What a dupe brought, judged on the objects it spawned (decoded, so nothing in its file can hide them): each
-	/// component's kind (NPC, vehicle, prop, entity) is checked against its switch (read once; nothing is walked when all
-	/// four allow). Null when every kind is allowed, else the first refused kind, or "large" when there are more objects
+	/// component's kind is checked against its switch. Weapons also use the pickup lists, even when the spawn switches
+	/// are off. Null when every kind is allowed, else the first refused kind, or "large" when there are more objects
 	/// than the check goes through.
 	/// </summary>
 	public static string SpawnedRefusal( Connection player, List<GameObject> spawned )
 	{
-		if ( spawned is null || Superuser.SettingBoolFor( SuperuserGameplayLimits.BypassRules, player ) ) return null;
-		if ( !Superuser.SettingBoolFor( SuperuserGameplaySettings.EnforceSpawns, player ) ) return null;
-		var props = Superuser.SettingBoolFor( SuperuserGameplaySettings.SpawnProps, player );
-		var entities = Superuser.SettingBoolFor( SuperuserGameplaySettings.SpawnEntities, player );
-		var npcs = Superuser.SettingBoolFor( SuperuserGameplaySettings.SpawnNpcs, player );
-		var vehicles = Superuser.SettingBoolFor( SuperuserGameplaySettings.SpawnVehicles, player );
-		if ( props && entities && npcs && vehicles ) return null;
+		if ( spawned is null ) return null;
+		var state = SuperuserHost.Find( Game.ActiveScene ).State;
+		var registry = state.Settings.Registry;
+		var ranks = state.Settings.Ranks( state, player );
+		var skip = registry.ValueFor( SuperuserGameplaySettings.EnforceSpawns, ranks ) == "false";
+		var props = skip || SuperuserGameplayPolicy.Allows( registry, ranks, SuperuserGameplaySettings.SpawnProps );
+		var entities = skip || SuperuserGameplayPolicy.Allows( registry, ranks, SuperuserGameplaySettings.SpawnEntities );
+		var npcs = skip || SuperuserGameplayPolicy.Allows( registry, ranks, SuperuserGameplaySettings.SpawnNpcs );
+		var vehicles = skip || SuperuserGameplayPolicy.Allows( registry, ranks, SuperuserGameplaySettings.SpawnVehicles );
+		var allowed = SuperuserGameplayPolicy.Items( registry, ranks, SuperuserGameplaySettings.WeaponsAllowed );
+		var denied = SuperuserGameplayPolicy.Items( registry, ranks, SuperuserGameplaySettings.WeaponsDenied );
+		var weapons = allowed != "" || denied != "";
+		if ( props && entities && npcs && vehicles && !weapons ) return null;
 		var inSelf = FindMode.Enabled | FindMode.Disabled | FindMode.InSelf;
 		var stack = new List<GameObject>();
+		if ( spawned.Count > MaximumDupeObjects ) return "large";
 		foreach ( var go in spawned )
 			if ( go is not null && go.IsValid() ) stack.Add( go );
 		var visited = 0;
@@ -84,6 +91,8 @@ public static class SuperuserGameplaySpawns
 			if ( ++visited > MaximumDupeObjects ) return "large";
 			var go = stack[stack.Count - 1];
 			stack.RemoveAt( stack.Count - 1 );
+			if ( weapons && go.Components.Get<BaseCombatWeapon>( inSelf ) is not null
+				&& !SuperuserGameplayNames.Allows( SuperuserGameplayHooks.WeaponName( go ), allowed, denied ) ) return "weapon";
 			// an NPC or a vehicle is judged as one, not by the props and parts it is made of
 			var whole = go.Components.Get<BaseNpc>( inSelf ) is not null ? "npc" : go.Components.Get<FourWheelVehicle>( inSelf ) is not null ? "vehicle" : null;
 			if ( whole is not null )
@@ -99,7 +108,10 @@ public static class SuperuserGameplaySpawns
 			}
 
 			foreach ( var child in go.Children )
+			{
+				if ( visited + stack.Count >= MaximumDupeObjects ) return "large";
 				if ( child is not null && child.IsValid() ) stack.Add( child );
+			}
 		}
 
 		return null;

@@ -67,7 +67,13 @@ public sealed class CAnticheatAmmoCheck : CAnticheatCheck
 		if ( ledger.Seen( pool, SecondaryPool( weapon ) ) ) _blocked[i] = false;
 		if ( !fresh ) ledger.Shot();
 		_firedAt[i] = RealTime.Now;
-		if ( !ledger.Owes( (int)Number( "slack" ) ) ) return;
+		Decide( i, player, weapon, ledger );
+	}
+
+	void Decide( int i, Connection player, BaseCombatWeapon weapon, CAnticheatAmmoLedger ledger )
+	{
+		var strength = ledger.Signal( (int)Number( "slack" ), (int)Number( "sure" ), RealTime.Now );
+		if ( strength == "" ) return;
 		var name = WeaponKey( weapon.GameObject );
 		var kind = weapon.UsesPrimaryClip ? "magazine" : "reserve";
 		var facts = new CAnticheatFacts()
@@ -77,7 +83,7 @@ public sealed class CAnticheatAmmoCheck : CAnticheatCheck
 			.Add( kind + " now", ledger.Clip );
 		if ( weapon.UsesPrimaryClip ) facts.Add( "magazine size", weapon.ClipMaxSize );
 		var reason = $"fired {ledger.Shots} shots from the {name} while its {kind} gave up {ledger.Spent} rounds";
-		if ( !ledger.Owes( (int)Math.Max( Number( "sure" ), Number( "slack" ) + 1 ) - 1 ) ) FlagAs( player, reason, facts.Json(), "hint" );
+		if ( strength == "hint" ) FlagAs( player, reason, facts.Json(), "hint" );
 		else if ( FlagWith( player, reason, facts.Json() ) ) _blocked[i] = true;
 	}
 
@@ -93,7 +99,11 @@ public sealed class CAnticheatAmmoCheck : CAnticheatCheck
 		for ( int i = 0; i < _guns.Count; i++ )
 		{
 			var gun = _guns[i];
-			if ( gun is not null && gun.IsValid() && _ledgers[i].Seen( Pool( gun ), SecondaryPool( gun ) ) ) _blocked[i] = false;
+			if ( gun is null || !gun.IsValid() ) continue;
+			var ledger = _ledgers[i];
+			if ( ledger.Seen( Pool( gun ), SecondaryPool( gun ) ) ) _blocked[i] = false;
+			if ( ledger.Pending && gun.Network.Owner == _owners[i] && WeaponJudged( gun.GameObject ) )
+				Decide( i, _owners[i], gun, ledger );
 		}
 	}
 

@@ -19,7 +19,7 @@ public sealed class SuperuserPlayerCommandsWorld
 	HashSet<string> _god = new HashSet<string>();
 	Dictionary<string, Vector3> _returns = new Dictionary<string, Vector3>();
 	Dictionary<string, float> _slays = new Dictionary<string, float>();
-	Dictionary<string, string> _watching = new Dictionary<string, string>();
+	public SuperuserPlayerCommandsWatches Watches { get; private set; } = new SuperuserPlayerCommandsWatches();
 	Dictionary<string, float> _respawns = new Dictionary<string, float>();
 	string _slaying = "";
 	bool _heldChanged = true;
@@ -45,6 +45,7 @@ public sealed class SuperuserPlayerCommandsWorld
 		{
 			_enforcedAt = RealTime.Now;
 			Enforce( net );
+			CheckWatches( net, Guid.Empty );
 			Fires.Update();
 			Slays();
 			Respawns( net );
@@ -310,14 +311,32 @@ public sealed class SuperuserPlayerCommandsWorld
 
 	// ---- Spectating
 
-	/// <summary>Whom this admin is spectating, or "".</summary>
-	public string Watching( string adminId ) => _watching.ContainsKey( adminId ) ? _watching[adminId] : "";
-
-	/// <summary>Records whom an admin spectates ("" for nobody).</summary>
-	public void SetWatching( string adminId, string targetId )
+	// A seat can translate raw gamepad input into driving after the normal actions are cleared.
+	public static bool CanWatch( Connection viewer )
 	{
-		if ( targetId == "" ) _watching.Remove( adminId );
-		else if ( _watching.ContainsKey( adminId ) || _watching.Count < MaximumReturns ) _watching[adminId] = targetId;
+		var body = SuperuserPlayerCommandsBodies.Body( viewer );
+		return body is not null && body.GetComponentInParent<BaseChair>( false ) is null && (body.Driving is null || !body.Driving.IsValid());
+	}
+
+	// Access is a live decision, not a grant that lasts until the viewer types /unspectate.
+	public void CheckWatches( SuperuserPlayerCommandsNet net, Guid leaving )
+	{
+		for ( var i = Watches.Count - 1; i >= 0; i-- )
+		{
+			var id = Watches.Viewer( i );
+			var viewer = id == leaving ? null : Connection.Find( id );
+			var focus = Watches.Target( id );
+			var target = focus == leaving ? null : Connection.Find( focus );
+			if ( viewer is not null && target is not null && CanWatch( viewer ) && SuperuserPlayerCommandsBodies.Body( target ) is not null )
+			{
+				var subject = Ids.Id( target );
+				if ( !Superuser.IsHidden( subject, viewer ) && Superuser.MayAct( viewer, SuperuserPlayerCommandsCatalog.Prefix + "spectate", subject ) ) continue;
+			}
+			Watches.Stop( id );
+			if ( viewer is null ) continue;
+			net.SendWatch( viewer, "" );
+			Superuser.Notify( viewer, "Spectating ended: the player or view is no longer available." );
+		}
 	}
 
 	// ---- Joining and spawning

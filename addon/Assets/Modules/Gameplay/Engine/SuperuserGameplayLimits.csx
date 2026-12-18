@@ -3,8 +3,6 @@ public sealed class SuperuserGameplayLimits
 {
 	public const string Build = "gameplay.build";
 	public const string Lift = "gameplay.lift_players";
-	public const string BypassRules = "gameplay.bypass_rules";
-	const string Bypass = "gameplay.bypass_limits";
 	const string Dupe = "gameplay.max_dupe_objects";
 	const string PlayerScale = "gameplay.max_player_scale";
 	const string EntityScale = "gameplay.max_entity_scale";
@@ -24,8 +22,8 @@ public sealed class SuperuserGameplayLimits
 		const string group = "Rank limits";
 		Superuser.Setting( Build, "bool", "true", 0, 0, "", group, "settings", "Build blocks", "Allow the builder tool, block spawns and blocks in dupes. Leave Sandbox building enabled for rank exceptions.", false );
 		Superuser.Setting( Lift, "bool", "true", 0, 0, "", group, "settings", "Lift players", "Let this rank lift players with the physgun. Keep Sandbox’s Physgun Players on and restrict ranks here. Higher ranks remain protected.", false );
-		Superuser.Setting( BypassRules, "bool", "false", 0, 0, "", group, "settings", "Bypass gameplay restrictions", "For trusted ranks: ignore Gameplay tool, weapon, spawn, building, carrying, lifting and noclip restrictions. Does not override Sandbox, protection or limits.", false );
-		Superuser.Setting( Bypass, "bool", "false", 0, 0, "", group, "settings", "Bypass rank limits", "Ignore Gameplay counts, rates, dupe and scale caps. Sandbox server limits still apply. Set those at the highest allowance needed.", false );
+		Superuser.Setting( SuperuserGameplayPolicy.Rules, "bool", "false", 0, 0, "", group, "settings", "Bypass gameplay restrictions", "Ignore Gameplay tool, weapon, spawn, building, carrying, lifting, wiring and noclip restrictions. On by default for owners. Specific overrides still apply. Does not override Sandbox, protection or limits.", false );
+		Superuser.Setting( SuperuserGameplayPolicy.Limits, "bool", "false", 0, 0, "", group, "settings", "Bypass rank limits", "Ignore Gameplay counts, rates, dupe, scale, fire and light caps. On by default for owners. Specific caps on this rank still apply. Keep Sandbox limits at the highest allowance needed.", false );
 		for ( int i = 0; i < Keys.Length; i++ )
 		{
 			var initial = DefaultCount( i );
@@ -57,18 +55,31 @@ public sealed class SuperuserGameplayLimits
 
 	public static bool Allowed( string key, Connection player )
 	{
-		if ( (key == SuperuserGameplaySettings.SpawnProps || key == SuperuserGameplaySettings.SpawnEntities) && !Superuser.SettingBoolFor( SuperuserGameplaySettings.EnforceSpawns, player ) ) return true;
-		return Superuser.SettingBoolFor( key, player ) || Superuser.SettingBoolFor( BypassRules, player );
+		var state = SuperuserHost.Find( Game.ActiveScene ).State;
+		var ranks = state.Settings.Ranks( state, player );
+		var registry = state.Settings.Registry;
+		if ( (key == SuperuserGameplaySettings.SpawnProps || key == SuperuserGameplaySettings.SpawnEntities)
+			&& registry.ValueFor( SuperuserGameplaySettings.EnforceSpawns, ranks ) == "false" ) return true;
+		return SuperuserGameplayPolicy.Allows( registry, ranks, key );
 	}
 
 	public static bool ToolAllowed( Connection player, string name )
 	{
-		if ( !Superuser.SettingBoolFor( SuperuserGameplaySettings.EnforceTools, player ) ) return true;
-		if ( Superuser.SettingBoolFor( BypassRules, player ) ) return true;
-		return SuperuserGameplayNames.Allows( name, Superuser.SettingFor( SuperuserGameplaySettings.ToolsAllowed, player ), Superuser.SettingFor( SuperuserGameplaySettings.ToolsDenied, player ) );
+		var state = SuperuserHost.Find( Game.ActiveScene ).State;
+		var ranks = state.Settings.Ranks( state, player );
+		var registry = state.Settings.Registry;
+		if ( registry.ValueFor( SuperuserGameplaySettings.EnforceTools, ranks ) == "false" ) return true;
+		return SuperuserGameplayNames.Allows( name, SuperuserGameplayPolicy.Items( registry, ranks, SuperuserGameplaySettings.ToolsAllowed ),
+			SuperuserGameplayPolicy.Items( registry, ranks, SuperuserGameplaySettings.ToolsDenied ) );
 	}
 
-	public static float Scale( Connection player, bool body ) => Superuser.SettingBoolFor( Bypass, player ) ? 0f : SuperuserGameplaySettings.Number( body ? PlayerScale : EntityScale, player );
+	static double Limit( string key, Connection player )
+	{
+		var state = SuperuserHost.Find( Game.ActiveScene ).State;
+		return SuperuserGameplayPolicy.Limit( state.Settings.Registry, state.Settings.Ranks( state, player ), key );
+	}
+
+	public static float Scale( Connection player, bool body ) => Math.Max( 0f, (float)Limit( body ? PlayerScale : EntityScale, player ) );
 
 	public static void ClampScale( GameObject go, float max )
 	{
@@ -98,7 +109,7 @@ public sealed class SuperuserGameplayLimits
 		_placed.Left( player );
 	}
 
-	// Sandbox charges buttons to constraints, not props. Respect its last known ceiling even without a rank cap.
+	// Buttons share prop slots in Gameplay. Sandbox handles its own ordinary prop ceiling.
 	int NativeProps()
 	{
 		if ( RealTime.Now - _readAt < 1f ) return _nativeProps;
@@ -111,6 +122,16 @@ public sealed class SuperuserGameplayLimits
 		return _nativeProps;
 	}
 
+	string SharedProps( Connection player, SuperuserGameplayBudget budget, int count )
+	{
+		if ( !Allowed( SuperuserGameplaySettings.SpawnProps, player ) ) return "Buttons and props share prop slots.";
+		var max = (int)Limit( Keys[SuperuserGameplayBudget.Props], player );
+		if ( max < 0 ) return null;
+		if ( !budget.Fits( SuperuserGameplayBudget.Props, count, max ) ) return "Prop limit reached (including buttons).";
+		if ( !player.IsHost && !budget.Fits( SuperuserGameplayBudget.Props, count, NativeProps() ) ) return "Sandbox prop limit reached (including buttons).";
+		return null;
+	}
+
 	string Check( Connection player, int kind, int count, bool charge )
 	{
 		if ( kind == SuperuserGameplayBudget.Blocks && !Allowed( Build, player ) ) return "Building blocks are disabled for your rank.";
@@ -118,16 +139,14 @@ public sealed class SuperuserGameplayLimits
 		var budget = _placed.Budget( player );
 		if ( kind == SuperuserGameplayBudget.Buttons || (kind == SuperuserGameplayBudget.Props && budget.Live[SuperuserGameplayBudget.Buttons] > 0) )
 		{
-			if ( !Allowed( SuperuserGameplaySettings.SpawnProps, player ) ) return "Buttons and props share prop slots.";
-			if ( !budget.Fits( SuperuserGameplayBudget.Props, count, NativeProps() ) ) return "Sandbox prop limit reached (including buttons).";
+			var refusal = SharedProps( player, budget, count );
+			if ( refusal is not null ) return refusal;
 		}
-		if ( Superuser.SettingBoolFor( Bypass, player ) ) return null;
-		if ( kind == SuperuserGameplayBudget.Buttons && !budget.Fits( SuperuserGameplayBudget.Props, count, (int)Superuser.SettingNumberFor( Keys[0], player ) ) ) return "Prop limit reached (including buttons).";
-		var maximum = (int)Superuser.SettingNumberFor( Keys[kind], player );
+		var maximum = (int)Limit( Keys[kind], player );
 		if ( !budget.Fits( kind, count, maximum ) ) return "Your limit for " + Names[kind] + " is " + maximum + ".";
 		if ( !charge ) return null;
 		var rate = kind == SuperuserGameplayBudget.Blocks ? BlockRate : kind == SuperuserGameplayBudget.Buttons ? ButtonRate : kind == SuperuserGameplayBudget.Ropes ? RopeRate : null;
-		if ( rate is not null && !budget.Spend( kind, count, (int)Superuser.SettingNumberFor( rate, player ), RealTime.NowDouble ) ) return "Placement rate exceeded for " + Names[kind] + ".";
+		if ( rate is not null && !budget.Spend( kind, count, (int)Limit( rate, player ), RealTime.NowDouble ) ) return "Placement rate exceeded for " + Names[kind] + ".";
 		return null;
 	}
 
@@ -141,7 +160,11 @@ public sealed class SuperuserGameplayLimits
 		return null;
 	}
 
-	int MaxDupe( Connection player ) => Superuser.SettingBoolFor( Bypass, player ) ? MaxBatch : (int)Superuser.SettingNumberFor( Dupe, player );
+	int MaxDupe( Connection player )
+	{
+		var max = (int)Limit( Dupe, player );
+		return max < 0 ? MaxBatch : max;
+	}
 
 	public string Spawn( Global.ISpawnEvents.SpawnData e )
 	{
@@ -171,9 +194,8 @@ public sealed class SuperuserGameplayLimits
 			if ( i == SuperuserGameplayBudget.Buttons && _placed.Pending[SuperuserGameplayBudget.Props] > 0 )
 			{
 				var combined = count + _placed.Pending[SuperuserGameplayBudget.Props];
-				refusal = Check( player, SuperuserGameplayBudget.Props, combined, false );
+				refusal = SharedProps( player, _placed.Budget( player ), combined );
 				if ( refusal is not null ) return refusal;
-				if ( !_placed.Budget( player ).Fits( SuperuserGameplayBudget.Props, combined, NativeProps() ) ) return "Sandbox prop limit reached (including buttons).";
 			}
 			var charge = dupe && i != SuperuserGameplayBudget.Blocks;
 			refusal = Check( player, i, count, charge );

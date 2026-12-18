@@ -12,12 +12,13 @@ public static class SuperuserOwnersFormat
 	{
 		var data = new JsonObject();
 		data["owners"] = SuperuserJson.TextArray( owners.Ids() );
+		if ( owners.ClaimedBy != "" ) data["claimedBy"] = JsonValue.Create( owners.ClaimedBy );
 		return data;
 	}
 
 	public static SuperuserOwners Read( JsonObject data )
 	{
-		SuperuserJson.Fields( data, "owners", "owners" );
+		SuperuserJson.Fields( data, data.ContainsKey( "claimedBy" ) ? "owners,claimedBy" : "owners", "owners" );
 		var owners = new SuperuserOwners();
 		foreach ( var id in SuperuserJson.Texts( data, "owners", SuperuserOwners.MaximumOwners, SuperuserKey.MaximumLength, "owners" ) )
 		{
@@ -25,6 +26,7 @@ public static class SuperuserOwnersFormat
 			owners.Add( id );
 		}
 
+		if ( data.ContainsKey( "claimedBy" ) ) owners.Claim( SuperuserJson.Text( data, "claimedBy", SuperuserKey.MaximumLength, "owners" ) );
 		return owners;
 	}
 }

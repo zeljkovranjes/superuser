@@ -7,15 +7,19 @@
 /// </summary>
 public sealed class SuperuserAreasWindow : Sandbox.UI.Panel
 {
-	const string Colours = "#39DCAC,#50BFFF,#AC83FF,#FF6483,#FFAB48,#F3E55C,#FFFFFF";
+	SuperuserAreaVolume _outline;
+	Color _tint;
+	string _seenColour = "";
 	SuperuserWindow _window;
 	SuperuserMenuQuery _area = new SuperuserMenuQuery();
 	SuperuserMenuQuery _ranks = new SuperuserMenuQuery();
 	SuperuserMenuQuery _teams = new SuperuserMenuQuery();
 	SuperuserMenuQuery _mounts = new SuperuserMenuQuery();
+	SuperuserMenuQuery _tools = new SuperuserMenuQuery();
+	SuperuserMenuQuery _weapons = new SuperuserMenuQuery();
 	SuperuserMenuQuery _areas = new SuperuserMenuQuery();
 	SuperuserToggle _on;
-	SuperuserDropdown _colour;
+	SuperuserColourSwatch _colour;
 	Sandbox.UI.Label _facts;
 	SuperuserTextField _message;
 	SuperuserTextField _title;
@@ -25,6 +29,8 @@ public sealed class SuperuserAreasWindow : Sandbox.UI.Panel
 	List<SuperuserAreasRuleBlock> _rules = new List<SuperuserAreasRuleBlock>();
 	List<string> _whoChoices = new List<string>();
 	List<string> _mountChoices = new List<string>();
+	List<string> _toolChoices = new List<string>();
+	List<string> _weaponChoices = new List<string>();
 	int _version = -1;
 	string _seenTexts = "";
 	string _seenMessage = "";
@@ -68,6 +74,8 @@ public sealed class SuperuserAreasWindow : Sandbox.UI.Panel
 		Choice( _ranks, "ranks" );
 		Choice( _teams, "teams" );
 		Choice( _mounts, "mounts" );
+		Choice( _tools, "tools" );
+		Choice( _weapons, "weapons" );
 		Choice( _areas, "areas" );
 		// Its own column: only the wheel or typing scrolls it (see SuperuserAreasScroll)
 		var scroll = AddChild( new SuperuserAreasScroll() );
@@ -88,6 +96,9 @@ public sealed class SuperuserAreasWindow : Sandbox.UI.Panel
 		BuildCopy( scroll );
 		System.Action remove = Remove;
 		window.Footer.AddChild( new SuperuserButton( SuperuserLocale.Text( "Remove area" ), "destructive", remove ) );
+		System.Action top = () => { SuperuserMenuSections.Change( this, "area edit " + Area + " top", "", "" ); };
+		var height = window.Footer.AddChild( new SuperuserButton( SuperuserLocale.Text( "Set height" ), "secondary", top ) );
+		height.Tooltip = SuperuserLocale.Text( "Keep the floor and aim at a wall or ceiling to set the top." );
 		System.Action shape = EditShape;
 		var edit = window.Footer.AddChild( new SuperuserButton( SuperuserLocale.Text( "Edit shape" ), "primary", shape ) );
 		edit.Tooltip = SuperuserLocale.Text( "Draw the area again in the world with its points; save or cancel brings you back here." );
@@ -111,11 +122,9 @@ public sealed class SuperuserAreasWindow : Sandbox.UI.Panel
 		_on.Tooltip = SuperuserLocale.Text( "Off keeps the area and its rules but applies nothing." );
 		System.Action<bool> flip = on => { Run( on ? "enable" : "disable", "", on ? "disable" : "enable", (on ? "Turned on " : "Turned off ") + Area ); };
 		_on.Changed = flip;
-		_colour = head.AddChild( new SuperuserDropdown() );
-		_colour.AddClass( "area-dropdown" );
-		foreach ( var colour in Colours.Split( ',' ) ) _colour.Add( colour, colour );
-		System.Action<string> recolour = value => { Run( "color", value, "", "Colour of " + Area + ": " + value ); };
-		_colour.Changed = recolour;
+		_colour = head.AddChild( new SuperuserColourSwatch() );
+		System.Action pick = PickColour;
+		_colour.Clicked = pick;
 		_facts = SuperuserText.Clip( head.AddChild( new Sandbox.UI.Label( "" ) ) );
 		_facts.AddClass( "area-facts" );
 	}
@@ -152,6 +161,25 @@ public sealed class SuperuserAreasWindow : Sandbox.UI.Panel
 		_copy.AddClass( "area-dropdown" );
 		System.Action<string> copy = from => { if ( from != "" ) SuperuserMenuSections.Change( this, "area copy " + from + " " + Area, "Copied the rules of " + from, "" ); };
 		_copy.Changed = copy;
+	}
+
+	void PickColour()
+	{
+		if ( _seenColour == "" ) return;
+		System.Action<string> preview = Preview;
+		System.Action<string> commit = value =>
+		{
+			if ( value == _seenColour ) return;
+			var command = "area color " + Area + " ";
+			SuperuserMenuSections.Change( this, command + value, "Changed the colour of " + Area, command + _seenColour );
+		};
+		SuperuserColourPanel.OpenBelow( _colour, _seenColour, preview, commit );
+	}
+
+	void Preview( string colour )
+	{
+		_colour.Show( colour );
+		_tint = Color.Parse( colour ) ?? Color.White;
 	}
 
 	void Run( string action, string value, string undo, string done )
@@ -199,6 +227,9 @@ public sealed class SuperuserAreasWindow : Sandbox.UI.Panel
 	public override void Tick()
 	{
 		base.Tick();
+		if ( _window.IsMinimised || _window.HasClass( "passive" ) ) return;
+		var scene = Game.ActiveScene;
+		if ( _outline is not null && scene is not null ) SuperuserAreasEditor.Outline( scene, _outline, _tint, _outline.Ceiling );
 		var data = SuperuserMenuSections.Data( this );
 		if ( data.Version() == _version ) return;
 		_version = data.Version();
@@ -207,12 +238,19 @@ public sealed class SuperuserAreasWindow : Sandbox.UI.Panel
 		Ids( data.Page( _teams ), _whoChoices );
 		_mountChoices.Clear();
 		Ids( data.Page( _mounts ), _mountChoices );
+		_toolChoices.Clear();
+		_weaponChoices.Clear();
+		_toolChoices.AddRange( _mountChoices );
+		_weaponChoices.AddRange( _mountChoices );
+		Ids( data.Page( _tools ), _toolChoices );
+		Ids( data.Page( _weapons ), _weaponChoices );
 		Names( data.Page( _areas ) );
 		var page = data.Page( _area );
 		if ( page is null || page.State == "pending" ) return;
 		var item = page.Items.Count > 0 ? page.Items[0] as JsonObject : null;
 		if ( item is null )
 		{
+			_outline = null;
 			_facts.Text = SuperuserLocale.Text( "This area is gone." );
 			return;
 		}
@@ -249,7 +287,10 @@ public sealed class SuperuserAreasWindow : Sandbox.UI.Panel
 	{
 		var on = item["enabled"] is null || item["enabled"].GetValue<bool>();
 		_on.Set( on, false );
-		_colour.Set( SuperuserMenuHostRows.Text( item, "colour" ), false );
+		_seenColour = SuperuserMenuHostRows.Text( item, "colour" );
+		Preview( _seenColour );
+		_outline = SuperuserAreaVolume.Read( item );
+		if ( _outline.Count == 0 ) _outline = _outline.Editable();
 		_facts.Text = Facts( item );
 		var texts = Words( item, "message" ) + "\n" + Words( item, "title" ) + "\n" + Words( item, "subtitle" ) + "\n" + Words( item, "exit" );
 		if ( texts != _seenTexts )
@@ -266,7 +307,10 @@ public sealed class SuperuserAreasWindow : Sandbox.UI.Panel
 		var rules = item["rules"] as JsonObject;
 		var kinds = SuperuserAreaRule.Kinds.Split( ',' );
 		for ( int i = 0; i < _rules.Count && i < kinds.Length; i++ )
-			_rules[i].Take( rules is null ? null : rules[kinds[i]] as JsonObject, _whoChoices, _mountChoices );
+		{
+			var choices = kinds[i] == "tools" ? _toolChoices : kinds[i] == "weapons" ? _weaponChoices : _mountChoices;
+			_rules[i].Take( rules is null ? null : rules[kinds[i]] as JsonObject, _whoChoices, choices );
+		}
 	}
 
 	static string Words( JsonObject item, string name ) => SuperuserMenuHostRows.Text( item, name );

@@ -29,6 +29,31 @@ public sealed class CAnticheatAmmoLedger
 	/// <summary>Rounds the magazine gave up since it last grew.</summary>
 	public int Spent { get; private set; }
 
+	// Attack events and clip replication need not arrive in the same update.
+	double _debtSince = -1;
+	bool _hinted;
+	public bool Pending => _debtSince >= 0 && !_hinted;
+
+	/// <summary>Allow a short replication delay for small discrepancies. A large deficit still acts on that shot.</summary>
+	public string Signal( int slack, int sure, double now )
+	{
+		if ( !Owes( slack ) )
+		{
+			_debtSince = -1;
+			_hinted = false;
+			return "";
+		}
+		if ( Owes( sure - 1 ) )
+		{
+			_hinted = true;
+			return "proof";
+		}
+		if ( _debtSince < 0 ) _debtSince = now;
+		if ( _hinted || now - _debtSince < 0.35 ) return "";
+		_hinted = true;
+		return "hint";
+	}
+
 	/// <summary>
 	/// Primary and secondary pools as the host holds them now (pass -1 for secondary when the weapon has none); true when
 	/// the primary magazine grew (or was seen for the first time) and the primary count started again.
@@ -43,6 +68,8 @@ public sealed class CAnticheatAmmoLedger
 			Balance = 0;
 			Shots = 0;
 			Spent = 0;
+			_debtSince = -1;
+			_hinted = false;
 			return true;
 		}
 

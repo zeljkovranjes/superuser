@@ -7,6 +7,14 @@ public static class SuperuserCommandBarKey
 {
 	public const string Default = "/";
 	const string MemoryKey = "commandbar/key";
+	public const string EnabledKey = "commandbar/enabled";
+
+	public static bool Enabled( Scene scene )
+	{
+		if ( !SuperuserUiMemory.GetFlag( EnabledKey, true ) ) return false;
+		var host = SuperuserHost.Find( scene );
+		return host is not null && host.CommandBarEnabled;
+	}
 
 	/// <summary>The key's keyboard name ("/"; a key kept under a panel's name such as "slash" reads as the keyboard's).</summary>
 	public static string Key()

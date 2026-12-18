@@ -20,30 +20,14 @@ public sealed class SuperuserMotdScreen : PanelComponent
 	public static void OpenUrl( Scene scene, string url )
 	{
 		var screen = Ensure( scene );
-		if ( screen is not null ) screen.OpenPage( Filled( url, true ), true );
+		if ( screen is not null && SuperuserMotdMarkup.IsAddress( url, true ) ) screen.OpenPage( url, true );
 	}
 
 	public static void OpenHtml( Scene scene, string html )
 	{
 		var screen = Ensure( scene );
-		if ( screen is not null ) screen.OpenPage( Filled( html, false ), false );
-	}
-
-	static string Filled( string text, bool url )
-	{
-		var local = Connection.Local;
-		var name = local is null ? "" : local.DisplayName;
-		var map = "";
-		try
-		{
-			map = SuperuserPlayerCommandsServer.MapTitle();
-		}
-		catch ( Exception )
-		{
-			map = "";
-		}
-
-		return SuperuserMotdMarkup.Page( text, name ?? "", Connection.All.Count.ToString(), Networking.ServerName ?? "", map, url );
+		if ( screen is not null && !string.IsNullOrWhiteSpace( html ) && SuperuserMotdMarkup.PageProblem( html ) is null )
+			screen.OpenPage( html, false );
 	}
 
 	public static void OpenIn( Scene scene, SuperuserMotdDocument document )
@@ -73,11 +57,8 @@ public sealed class SuperuserMotdScreen : PanelComponent
 		return holder.Components.Create<SuperuserMotdScreen>();
 	}
 
-	public void OpenPage( string url, bool requireHttps )
+	void OpenPage( string url, bool requireHttps )
 	{
-		url = (url ?? "").Trim();
-		if ( requireHttps && !url.StartsWith( "https://", System.StringComparison.OrdinalIgnoreCase ) ) return;
-		if ( !requireHttps && url == "" ) return;
 		_document = null;
 		_pendingUrl = url;
 		_pendingHttps = requireHttps;
@@ -105,6 +86,8 @@ public sealed class SuperuserMotdScreen : PanelComponent
 		var frame = _backdrop.AddChild<Sandbox.UI.Panel>();
 		frame.Style.Width = Sandbox.UI.Length.Pixels( 960f );
 		frame.Style.Height = Sandbox.UI.Length.Pixels( 680f );
+		frame.Style.MaxWidth = Sandbox.UI.Length.Percent( 96f );
+		frame.Style.MaxHeight = Sandbox.UI.Length.Percent( 94f );
 		frame.Style.FlexDirection = Sandbox.UI.FlexDirection.Column;
 		frame.Style.Set( "background-color", "#121316" );
 		frame.Style.Set( "border", "1px solid #3a3c44" );
@@ -120,42 +103,69 @@ public sealed class SuperuserMotdScreen : PanelComponent
 		title.Style.FontColor = new Color( 0.925f, 0.925f, 0.933f );
 		var gap = bar.AddChild<Sandbox.UI.Panel>();
 		gap.Style.FlexGrow = 1;
-		var close = bar.AddChild<Sandbox.UI.Panel>();
-		close.Style.Height = Sandbox.UI.Length.Pixels( 28f );
-		close.Style.Padding = Sandbox.UI.Length.Pixels( 8f );
-		close.Style.FlexDirection = Sandbox.UI.FlexDirection.Row;
-		close.Style.AlignItems = Sandbox.UI.Align.Center;
-		close.Style.Set( "background-color", "#ececee" );
-		close.Style.Cursor = "pointer";
-		close.Style.PointerEvents = Sandbox.UI.PointerEvents.All;
-		var word = close.AddChild( new Sandbox.UI.Label( "Close" ) );
+		bar.Style.Set( "gap", "8px" );
+		System.Action shut = Close;
+		PageButton( bar, "Close", shut );
+		ShowContent( frame, bar );
+	}
+
+	static void PageButton( Sandbox.UI.Panel bar, string text, System.Action action )
+	{
+		var button = bar.AddChild<Sandbox.UI.Panel>();
+		button.Style.Height = Sandbox.UI.Length.Pixels( 28f );
+		button.Style.Padding = Sandbox.UI.Length.Pixels( 8f );
+		button.Style.AlignItems = Sandbox.UI.Align.Center;
+		button.Style.Set( "background-color", "#ececee" );
+		button.Style.Cursor = "pointer";
+		button.Style.PointerEvents = Sandbox.UI.PointerEvents.All;
+		var word = button.AddChild( new Sandbox.UI.Label( text ) );
 		word.Style.FontSize = Sandbox.UI.Length.Pixels( 13f );
 		word.Style.FontColor = new Color( 0.07f, 0.075f, 0.086f );
-		System.Action shut = Close;
-		close.AddEventListener( "onclick", shut );
+		word.Style.PointerEvents = Sandbox.UI.PointerEvents.None;
+		button.AddEventListener( "onclick", action );
+	}
+
+	void ShowContent( Sandbox.UI.Panel frame, Sandbox.UI.Panel bar )
+	{
+		var local = Connection.Local;
+		var player = local is null ? "" : local.DisplayName ?? "";
+		var players = Connection.All.Count.ToString();
+		var host = Networking.ServerName ?? "";
+		var map = SuperuserPlayerCommandsServer.MapTitle() ?? "";
 		if ( _pendingHttps )
 		{
-			var page = frame.AddChild( new Sandbox.UI.WebPanel() );
-			page.Style.Width = Sandbox.UI.Length.Percent( 100f );
-			page.Style.Height = Sandbox.UI.Length.Pixels( 640f );
-			page.Style.FlexShrink = 0;
-			page.Url = _pendingUrl;
+			var address = SuperuserMotdMarkup.Page( _pendingUrl, player, players, host, map, true );
+			if ( !SuperuserMotdMarkup.IsAddress( address, true ) )
+			{
+				frame.AddChild( new Sandbox.UI.Label( "Invalid web address." ) );
+				return;
+			}
+			var preview = frame.AddChild( new SuperuserMotdWebPreview( address ) );
+			System.Action open = preview.OpenBrowser;
+			PageButton( bar, "Open in browser", open );
 			return;
 		}
 
 		var scroll = frame.AddChild<Sandbox.UI.Panel>();
-		scroll.Style.Width = Sandbox.UI.Length.Percent( 100f );
-		scroll.Style.Height = Sandbox.UI.Length.Pixels( 640f );
-		scroll.Style.FlexShrink = 0;
+		scroll.Style.FlexDirection = Sandbox.UI.FlexDirection.Column;
+		scroll.Style.FlexGrow = 1;
+		scroll.Style.MinHeight = Sandbox.UI.Length.Pixels( 0f );
 		scroll.Style.Padding = Sandbox.UI.Length.Pixels( 16f );
 		scroll.Style.Set( "overflow-y", "scroll" );
-		var body = scroll.AddChild<Sandbox.UI.Label>( "motd-html" );
-		body.IsRich = true;
-		body.Text = SuperuserMotdMarkup.RichPage( _pendingUrl );
-		body.Style.Width = Sandbox.UI.Length.Percent( 100f );
-		body.Style.FontSize = Sandbox.UI.Length.Pixels( 15f );
-		body.Style.FontColor = new Color( 0.925f, 0.925f, 0.933f );
-		body.Style.WhiteSpace = Sandbox.UI.WhiteSpace.Normal;
+		foreach ( var part in SuperuserMotdHtml.Render( _pendingUrl, player, players, host, map ) )
+		{
+			var body = scroll.AddChild<Sandbox.UI.Label>( "motd-html" );
+			body.IsRich = true;
+			body.Tokenize = false;
+			body.Text = part;
+			body.Style.PointerEvents = Sandbox.UI.PointerEvents.All;
+			body.Style.FlexShrink = 0;
+			body.Style.Width = Sandbox.UI.Length.Percent( 100f );
+			body.Style.FontSize = Sandbox.UI.Length.Pixels( 15f );
+			body.Style.FontColor = new Color( 0.925f, 0.925f, 0.933f );
+			body.Style.WhiteSpace = Sandbox.UI.WhiteSpace.PreWrap;
+			body.Style.WordBreak = Sandbox.UI.WordBreak.BreakAll;
+		}
 	}
 
 	public void Open( SuperuserMotdDocument document )

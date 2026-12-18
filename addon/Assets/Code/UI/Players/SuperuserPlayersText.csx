@@ -103,6 +103,7 @@ public static class SuperuserPlayersText
 			case "bring": return "Bring them to you.";
 			case "goto": return "Go to them.";
 			case "return": return "Put them back where they were before their last teleport.";
+			case "spectate": return "Orbit this player with the mouse. Jump or /unspectate to stop.";
 		}
 		return "";
 	}
@@ -131,6 +132,7 @@ public static class SuperuserPlayersText
 			case "bring": return SuperuserLocale.Text( "Bring" );
 			case "goto": return SuperuserLocale.Text( "Go to" );
 			case "return": return SuperuserLocale.Text( "Return" );
+			case "spectate": return SuperuserLocale.Text( "Spectate" );
 		}
 		return action ?? "";
 	}
@@ -153,6 +155,7 @@ public static class SuperuserPlayersText
 			case "bring": return "download";
 			case "goto": return "upload";
 			case "return": return "undo";
+			case "spectate": return "eye";
 		}
 		return "";
 	}
@@ -167,7 +170,7 @@ public static class SuperuserPlayersText
 	public static string Command( string action, string steamId, string length, string reason )
 	{
 		var line = action + " " + steamId;
-		if ( IsTeleport( action ) ) return line;
+		if ( IsTeleport( action ) || action == "spectate" ) return line;
 		if ( TakesLength( action ) ) line += " " + (string.IsNullOrEmpty( length ) ? "perm" : length);
 		var why = action == "screenshots" ? "" : (reason ?? "").Trim();
 		return why == "" ? line : line + " " + why;

@@ -91,7 +91,8 @@ public sealed class SuperuserCommandBar : PanelComponent
 		if ( RealTime.Now - _readAt >= RereadSeconds )
 		{
 			_readAt = RealTime.Now;
-			_key = SuperuserCommandBarKey.Key();
+			_key = SuperuserCommandBarKey.Enabled( Scene ) ? SuperuserCommandBarKey.Key() : "";
+			if ( _key == "" && IsOpen ) CloseBar();
 		}
 		if ( _directory is not null )
 		{
@@ -110,7 +111,7 @@ public sealed class SuperuserCommandBar : PanelComponent
 			}
 		}
 		if ( !_open ) CheckReload();
-		if ( !_open && Input.Keyboard.Pressed( _key ) ) OpenBar( "" );
+		if ( !_open && _key != "" && Input.Keyboard.Pressed( _key ) ) OpenBar( "" );
 		if ( _open ) Frame();
 		else if ( _closing )
 		{
@@ -135,7 +136,7 @@ public sealed class SuperuserCommandBar : PanelComponent
 	bool OpenBar( string text )
 	{
 		var data = Data();
-		if ( data is null || _bar is null ) return false;
+		if ( data is null || _bar is null || !SuperuserCommandBarKey.Enabled( Scene ) ) return false;
 		if ( _directory is not null && _directory.IsValid() ) _directory.Close();
 		_directory = null;
 		_bar.Data = data;

@@ -412,6 +412,7 @@ public sealed class SuperuserHostState
 		Screenshots.Left( this, host, connection );
 		// Whether they leave vanished: then the recent list shows them only to those who may find vanished players
 		var steamId = Departures.Connected( key ) ?? PlayerId( connection );
+		Activity.Combat.Forget( steamId );
 		if ( _joined.Contains( key ) ) Activity.ConnectionChanged( this, steamId, connection.DisplayName, "left" );
 		var leftVanished = Vanish.IsVanished( steamId );
 		Vanish.Left( this, host, connection );
@@ -446,6 +447,9 @@ public sealed class SuperuserHostState
 
 		return owners;
 	}
+
+	public bool MayReleaseOwner( string actor, string target ) =>
+		!_migrated && !_runtimeOwners.Contains( target ) && _data.Owners.CanRelease( actor, target );
 
 	/// <summary>Whether a connection is an owner right now by hosting or by the game's admin list (never by either after taking over).</summary>
 	public bool IsRuntimeOwner( SuperuserGameAdapter adapter, Connection connection )
@@ -745,6 +749,8 @@ public sealed class SuperuserHostState
 	void Sync( SuperuserHost host )
 	{
 		var now = RealTime.Now;
+		var bar = Settings.Registry.Value( SuperuserCoreSettings.CommandBar ) != "false";
+		if ( host.CommandBarEnabled != bar ) host.CommandBarEnabled = bar;
 		if ( _catalogsDirty )
 		{
 			_catalogsDirty = false;
@@ -870,19 +876,30 @@ public sealed class SuperuserHostState
 	/// <summary>Spends one request of <c>caller</c>'s command budget (the one typed commands spend); false when it is used up.</summary>
 	public bool SpendRequest( Connection caller ) => caller is not null && _limiter.Allow( caller.Id.ToString(), RealTime.Now, 1 );
 
+	bool AcceptCommand( SuperuserHost host, Connection caller, string key )
+	{
+		Modules.Requested( caller );
+		if ( _limiter.Allow( key, RealTime.Now, 1 ) ) return true;
+		if ( _slowNoticed.ContainsKey( key ) && RealTime.Now - _slowNoticed[key] < SlowNoticeSeconds ) return false;
+		_slowNoticed[key] = RealTime.Now;
+		host.SendAnswer( caller, SuperuserCommandRunner.AnswerJson( "", "cancelled", "You're sending commands too fast; wait a moment." ) );
+		return false;
+	}
+
+	/// <summary>Native chat already identified its sender. Share the command bar's budget and host checks.</summary>
+	public void ChatCommand( SuperuserHost host, Connection caller, string line )
+	{
+		if ( caller is null || !AcceptCommand( host, caller, caller.Id.ToString() ) ) return;
+		var result = SuperuserCommandRunner.Run( this, host, caller, line );
+		host.SendAnswer( caller, SuperuserCommandRunner.AnswerJson( "", result.Outcome, result.Message ) );
+	}
+
 	/// <summary>A player's request from the network: rate limited, validated, run, answered privately.</summary>
 	public void Ask( SuperuserHost host, Connection caller, string json )
 	{
 		if ( caller is null ) return;
-		Modules.Requested( caller );
 		var key = caller.Id.ToString();
-		if ( !_limiter.Allow( key, RealTime.Now, 1 ) )
-		{
-			if ( _slowNoticed.ContainsKey( key ) && RealTime.Now - _slowNoticed[key] < SlowNoticeSeconds ) return;
-			_slowNoticed[key] = RealTime.Now;
-			host.SendAnswer( caller, SuperuserCommandRunner.AnswerJson( "", "cancelled", "You're sending commands too fast; wait a moment." ) );
-			return;
-		}
+		if ( !AcceptCommand( host, caller, key ) ) return;
 
 		var request = SuperuserRequest.Parse( json );
 		if ( request.Error is not null )

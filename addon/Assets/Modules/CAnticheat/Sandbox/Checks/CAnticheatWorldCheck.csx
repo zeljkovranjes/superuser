@@ -57,7 +57,7 @@ public sealed class CAnticheatWorldCheck : CAnticheatMotionCheck
 	{
 		var id = player.Id;
 		var beyond = _hasBounds ? Beyond( at, (float)Number( "sky" ) ) : 0f;
-		if ( beyond <= Number( "margin" ) )
+		if ( beyond <= Number( "margin" ) || SupportedByMap( at ) )
 		{
 			_outSince.Remove( id );
 			return;
@@ -71,13 +71,23 @@ public sealed class CAnticheatWorldCheck : CAnticheatMotionCheck
 
 		var time = now - _outSince[id];
 		if ( time < Number( "seconds" ) ) return;
-		_outSince[id] = now;
+		// One report per excursion. An incomplete map extent mustn't keep accumulating strikes.
+		_outSince[id] = double.MaxValue;
 		var facts = new CAnticheatFacts()
 			.Add( "outside by (units)", Math.Round( beyond ) )
 			.Add( "allowed (units)", Number( "margin" ) )
 			.Add( "for (s)", Math.Round( time, 1 ) )
 			.Text( "at", $"{Math.Round( at.x )}, {Math.Round( at.y )}, {Math.Round( at.z )}" );
 		FlagWith( player, $"stayed {Math.Round( beyond )} units outside the map for {Math.Round( time, 1 )} s", facts.Json() );
+	}
+
+	// Some maps report only a central structure. A host-traced map floor under the player (including
+	// a normal jump above it) is stronger evidence than those bounds. Frozen props don't qualify.
+	bool SupportedByMap( Vector3 at )
+	{
+		var hit = _boundsScene.Trace.Ray( at + Vector3.Up * 8f, at + Vector3.Down * 96f )
+			.IgnoreDynamic().WithoutTags( "player", "playercontroller", "trigger", "ragdoll", "noclip", "superuser_jail" ).Run();
+		return hit.Hit && !hit.StartedSolid && hit.Normal.z > 0f && CAnticheatReach.IsMapSolid( hit.GameObject );
 	}
 
 	// How far the point is beyond the bounds: past a side or under the floor, or more than the sky allowance over the top
@@ -152,6 +162,16 @@ public sealed class CAnticheatWorldCheck : CAnticheatMotionCheck
 				Grow( box );
 				_mapReady = true;
 			}
+		}
+
+		var tiles = 0;
+		foreach ( var terrain in scene.GetAllComponents<Terrain>() )
+		{
+			if ( ++tiles > MostMaps ) break;
+			var size = terrain.TerrainSize;
+			if ( size <= 0 || !CAnticheatReach.IsMapSolid( terrain.GameObject ) ) continue;
+			var tile = new BBox( Vector3.Zero, new Vector3( size, size, terrain.TerrainHeight ) );
+			Grow( tile.Transform( terrain.WorldTransform ) );
 		}
 
 		var seen = 0;

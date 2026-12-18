@@ -8,6 +8,7 @@ public sealed class SuperuserPrefixesCodeWindow
 {
 	SuperuserPrefixesEditor _editor;
 	SuperuserCodeEditor _code;
+	SuperuserWindow _guide;
 	string _part;
 
 	public SuperuserWindow Window { get; private set; }
@@ -17,18 +18,19 @@ public sealed class SuperuserPrefixesCodeWindow
 		_editor = editor;
 		_part = part;
 		Window = new SuperuserWindow( SuperuserLocale.Text( part == "tag" ? "Tag effect" : "Name effect" ), "prefixes/code", 420f, 320f, 640f, 460f, true );
+		Window.StyleSheet.Load( SuperuserPrefixesSection.StyleSheetPath );
 		System.Action close = Close;
 		Window.AddClose( close );
 		var start = Window.Tools.AddChild( new SuperuserDropdown() );
 		start.AddClass( "prefixes-code-start" );
 		start.Add( "", "Start from…" );
-		start.AddGroup( "Templates" );
-		foreach ( var template in SuperuserPrefixEffectPresets.Templates() ) start.AddWithHint( "t:" + template.Id, template.Title, template.Description );
-		start.AddGroup( "Copy a preset" );
-		foreach ( var preset in SuperuserPrefixEffectPresets.All() ) start.AddWithHint( "p:" + preset.Id, preset.Title, preset.Description );
+		SuperuserPrefixesCode.AddChoices( start, SuperuserPrefixEffectPresets.Templates(), "t:", "Animated templates", "Static templates" );
+		SuperuserPrefixesCode.AddChoices( start, SuperuserPrefixEffectPresets.All(), "p:", "Animated presets", "Static presets" );
 		start.Set( "", false );
 		System.Action<string> picked = value => { Start( start, value ); };
 		start.Changed = picked;
+		System.Action docs = ToggleGuide;
+		Window.Tools.AddChild( new SuperuserIconButton( "help", SuperuserLocale.Text( "Prefix effect docs: example, variables and functions" ), "", docs ) );
 		Window.Body.AddClass( "flush" );
 		_code = Window.Body.AddChild( new SuperuserCodeEditor( SuperuserPrefixEffectProgram.MaximumSourceLength ) );
 		System.Func<string, int[]> highlight = source => SuperuserPrefixesCode.Highlight( source );
@@ -78,8 +80,37 @@ public sealed class SuperuserPrefixesCodeWindow
 		_editor.SaveNow();
 	}
 
+	void ToggleGuide()
+	{
+		if ( _guide is not null && _guide.IsValid() )
+		{
+			CloseGuide();
+			return;
+		}
+
+		_guide = new SuperuserWindow( "Prefix effect docs", "superuser/windows/prefix-docs.json", 380f, 300f, 480f, 440f, true );
+		System.Action close = CloseGuide;
+		_guide.AddClose( close );
+		_guide.Body.AddChild( new SuperuserPrefixesGuide() );
+		SuperuserMenuSections.Adopt( Window, _guide );
+	}
+
+	void CloseGuide()
+	{
+		if ( _guide is not null && _guide.IsValid() ) _guide.Delete( true );
+		_guide = null;
+	}
+
+	/// <summary>Escape dismisses the guide before the editor.</summary>
+	public void Back()
+	{
+		if ( _guide is not null && _guide.IsValid() ) CloseGuide();
+		else Close();
+	}
+
 	public void Close()
 	{
+		CloseGuide();
 		if ( Window is not null && Window.IsValid() ) Window.Delete( true );
 		Window = null;
 	}

@@ -64,11 +64,18 @@ public static class CAnticheatReach
 		if ( go.Tags.Has( "camera_entity" ) || go.Tags.Has( "noclip" ) || go.Tags.Has( JailTag ) ) return false;
 		var root = go.Root;
 		if ( root.Tags.Has( "camera_entity" ) || root.Tags.Has( "noclip" ) || root.Tags.Has( JailTag ) ) return false;
-		if ( root.Tags.Has( "world" ) ) return true;
-		if ( root.Components.Get<Rigidbody>( FindMode.EverythingInSelfAndDescendants ) is not null ) return false;
-		if ( root.Components.Get<Prop>( FindMode.EverythingInSelfAndDescendants ) is not null ) return false;
-		if ( root.Components.Get<Ownable>( FindMode.EverythingInSelfAndDescendants ) is not null ) return false;
-		return true;
+		// A MapInstance parents both its world collision and unrelated props. A prop on another
+		// branch must not disqualify every floor and wall on the map.
+		if ( root.Components.Get<MapInstance>() is not null )
+			return !HasPropBody( go, FindMode.EverythingInSelfAndAncestors );
+		return root.Tags.Has( "world" ) || !HasPropBody( root, FindMode.EverythingInSelfAndDescendants );
+	}
+
+	static bool HasPropBody( GameObject go, FindMode mode )
+	{
+		return go.Components.Get<Rigidbody>( mode ) is not null
+			|| go.Components.Get<Prop>( mode ) is not null
+			|| go.Components.Get<Ownable>( mode ) is not null;
 	}
 
 	/// <summary>

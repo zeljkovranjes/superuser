@@ -12,6 +12,7 @@ public sealed class SuperuserMenuRankMember
 
 	/// <summary>Their rank's key ("player" for none).</summary>
 	public string Rank { get; set; } = "player";
+	public bool ReleaseOwner { get; set; }
 
 	/// <summary>When the rank ends (UTC ticks); 0 for a permanent one.</summary>
 	public long ExpiresTicks { get; set; }

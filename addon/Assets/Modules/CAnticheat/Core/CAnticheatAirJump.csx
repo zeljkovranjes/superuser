@@ -70,6 +70,9 @@ public sealed class CAnticheatAirJump
 			var kick = ((history.TickZ( back ) - z1) - (z1 - z0)) / span + gravity * span;
 			if ( kick < least || kick <= Kick ) continue;
 			if ( (history.TickZ( back ) - z1) / span < least * RiseShare ) continue;
+			// A one-update height correction can look like a powerful kick, then immediately resume falling.
+			// The history already covers the follow-through; require a rise there too.
+			if ( after > 0 && (!history.Seek( t + Math.Min( span, after ) ) || history.SeekZ <= history.TickZ( back )) ) continue;
 			var footing = LastFooting( history, t + after );
 			if ( footing >= 0 && history.TickTime( footing ) >= t - span - grace ) continue;
 			Keep( history, footing, t, kick, x0, y0, z0 );

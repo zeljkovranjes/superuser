@@ -30,7 +30,8 @@ public sealed class SuperuserAreasHud : Sandbox.UI.Panel
 	Sandbox.UI.Label _points;
 	Sandbox.UI.Label _height;
 	Sandbox.UI.Label _depth;
-	Sandbox.UI.Label _hex;
+	int _shownHeight;
+	bool _top;
 	Sandbox.UI.Label _message;
 	Sandbox.UI.Label _kind;
 	Sandbox.UI.Label _hint;
@@ -38,8 +39,9 @@ public sealed class SuperuserAreasHud : Sandbox.UI.Panel
 	Sandbox.UI.Panel _aim;
 	bool _valid;
 	Sandbox.UI.Panel _chip;
-	Sandbox.UI.Panel _save;
-	Sandbox.UI.Panel _undo;
+	Sandbox.UI.Label _place;
+	Sandbox.UI.Label _save;
+	Sandbox.UI.Label _undo;
 	Sandbox.UI.Panel _markers;
 	List<Sandbox.UI.Panel> _pins = new List<Sandbox.UI.Panel>();
 	string _instruction;
@@ -81,11 +83,11 @@ public sealed class SuperuserAreasHud : Sandbox.UI.Panel
 		_points = Metric( stats, "Points" );
 		_height = Metric( stats, "Height" );
 		_depth = Metric( stats, "Depth" );
-		_hex = Metric( stats, "Color" );
+		Metric( stats, "Color" );
 		_message = card.AddChild( new Sandbox.UI.Label( "", "area-hint" ) );
 		var controls = card.AddChild<Sandbox.UI.Panel>( "area-controls" );
 		var row = controls.AddChild<Sandbox.UI.Panel>( "area-row" );
-		Binding( row, "attack1", "Add point" );
+		_place = Binding( row, "attack1", "Add point" );
 		_undo = Binding( row, "attack2", "Undo" );
 		row = controls.AddChild<Sandbox.UI.Panel>( "area-row" );
 		Binding( row, "use", "Color" );
@@ -102,36 +104,37 @@ public sealed class SuperuserAreasHud : Sandbox.UI.Panel
 		return row.AddChild( new Sandbox.UI.Label( "", "area-value" ) );
 	}
 
-	static Sandbox.UI.Panel Binding( Sandbox.UI.Panel parent, string action, string caption )
+	static Sandbox.UI.Label Binding( Sandbox.UI.Panel parent, string action, string caption )
 	{
 		var key = Input.GetButtonOrigin( action, false );
 		if ( key == "MOUSE1" ) key = "LMB";
 		if ( key == "MOUSE2" ) key = "RMB";
 		var row = parent.AddChild<Sandbox.UI.Panel>( "area-action" );
 		row.AddChild( new Sandbox.UI.Label( key, "area-key" ) );
-		row.AddChild( new Sandbox.UI.Label( caption ) );
-		return row;
+		return row.AddChild( new Sandbox.UI.Label( caption ) );
 	}
 
 	/// <summary>The draft changed: its numbers, colour, message and a pin per corner.</summary>
-	public void Present( SuperuserAreaVolume draft, Color colour )
+	public void Present( SuperuserAreaVolume draft, Color colour, bool top )
 	{
 		var count = draft.Count;
 		_title.Text = draft.Name;
 		_points.Text = count + " / " + SuperuserAreaVolume.MaxPoints;
-		_height.Text = draft.Height + " u";
+		_top = top;
+		_shownHeight = -1;
 		_depth.Text = draft.Depth + " u";
-		_hex.Text = draft.Colour.Substring( 1 );
 		_chip.Style.BackgroundColor = colour;
-		// A prop-free zone (/propzone) keeps the prop-zone builder's heading and has no message line, as before
 		var propFree = SuperuserAreasImport.IsPropFree( draft );
-		_kind.Text = propFree ? "PROP-FREE AREA" : "AREA";
+		_kind.Text = top ? "EDITING HEIGHT" : propFree ? "EDITING PROP ZONE" : "EDITING AREA";
+		_place.Text = top ? "Set & save" : "Add point";
+		_undo.Text = top ? "Back to floor" : "Undo";
+		_save.Text = top ? "Keep height" : "Save";
 		_message.Text = draft.Message == "" ? "No message yet: /area message " + draft.Name + " <text>" : "Message: " + draft.Message;
 		_message.Style.Display = propFree && draft.Message == "" ? Sandbox.UI.DisplayMode.None : Sandbox.UI.DisplayMode.Flex;
 		_undo.Style.Opacity = count == 0 ? 0.4f : 1f;
 		_valid = draft.Problem() is null;
 		_save.Style.Opacity = _valid ? 1f : 0.4f;
-		_instruction = count < 3 ? "Place at least 3 points" : _valid ? "Click point 1 to finish" : "Fix the outline or undo";
+		_instruction = top ? "Aim up, down or at a wall or ceiling" : count < 3 ? "Place at least 3 points" : _valid ? "Click point 1 to set height" : "Fix the outline or undo";
 		_closing = false;
 		_hint.Text = _instruction + "   ·   Esc to cancel";
 		Pins( count, draft.Colour, colour );
@@ -170,11 +173,16 @@ public sealed class SuperuserAreasHud : Sandbox.UI.Panel
 		_first.Style.FontColor = _hovering ? Color.Black : _pinText;
 	}
 
-	/// <summary>Each frame while editing: the aim dot, the "click to save" hint and the pins over the corners.</summary>
-	public void Aim( CameraComponent camera, List<Vector3> points, bool close, bool hit )
+	/// <summary>Each frame while editing: the live height, aim dot, closing hint and pins over the corners.</summary>
+	public void Aim( CameraComponent camera, List<Vector3> points, bool close, bool hit, int height )
 	{
 		_drivenAt = RealTime.Now;
-		_aim.Style.Display = hit && !close && points.Count < SuperuserAreaVolume.MaxPoints ? Sandbox.UI.DisplayMode.Flex : Sandbox.UI.DisplayMode.None;
+		if ( _shownHeight != height )
+		{
+			_shownHeight = height;
+			_height.Text = height + " u";
+		}
+		_aim.Style.Display = hit && !close && (_top || points.Count < SuperuserAreaVolume.MaxPoints) ? Sandbox.UI.DisplayMode.Flex : Sandbox.UI.DisplayMode.None;
 		if ( _hovering != close )
 		{
 			_hovering = close;
@@ -185,7 +193,7 @@ public sealed class SuperuserAreasHud : Sandbox.UI.Panel
 		if ( _closing != close )
 		{
 			_closing = close;
-			_hint.Text = (close ? "Click to save" : _instruction) + "   ·   Esc to cancel";
+			_hint.Text = (close ? "Click to set height" : _instruction) + "   ·   Esc to cancel";
 		}
 		var forward = camera.WorldRotation.Forward;
 		var origin = camera.WorldPosition;

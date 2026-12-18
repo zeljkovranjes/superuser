@@ -48,6 +48,22 @@ public sealed class SuperuserDispatcher
 	/// <summary>A command by name or alias (lowercase), or null.</summary>
 	public SuperuserCommandDescriptor Find( string name ) => name is not null && _names.ContainsKey( name ) ? _commands[_names[name]] : null;
 
+	/// <summary>Route only our commands and aliases, leaving ordinary chat and other addons' shortcuts alone.
+	/// Recognize the name before parsing arguments so even a mistyped private message stays private.</summary>
+	public string ChatCommand( string text )
+	{
+		if ( string.IsNullOrEmpty( text ) || (text[0] != '/' && text[0] != '!') ) return "";
+		var start = 1;
+		while ( start < text.Length && start < SuperuserTokenizer.MaximumTextLength && char.IsWhiteSpace( text[start] ) ) start++;
+		var end = start;
+		while ( end < text.Length && end - start <= SuperuserTokenizer.MaximumTokenLength && !char.IsWhiteSpace( text[end] ) ) end++;
+		if ( end == start || end - start > SuperuserTokenizer.MaximumTokenLength ) return "";
+		var name = text.Substring( start, end - start ).ToLowerInvariant();
+		if ( name == "menu" || name == "claim" ) return name;
+		var command = Find( name );
+		return command is null ? "" : command.Name;
+	}
+
 	/// <summary>Who registered a command ("superuser", a module id); "" for an unknown name.</summary>
 	public string OwnerOf( string name ) => name is not null && _names.ContainsKey( name ) ? _owners[_names[name]] : "";
 

@@ -34,6 +34,10 @@ public static class SuperuserDispatcherTests
 		Check( failures, "commands register once", dispatcher.Register( kick, "superuser", false ) is null && dispatcher.Register( claim, "superuser", true ) is null
 			&& dispatcher.Register( note, "superuser", false ) is null && dispatcher.Register( kick, "other", false ) is not null );
 
+		Check( failures, "chat routes aliases and malformed private arguments, but not public text or other addons' commands",
+			dispatcher.ChatCommand( "!Boot Maggie" ) == "kick" && dispatcher.ChatCommand( "/KICK\tMaggie \"oops" ) == "kick"
+			&& dispatcher.ChatCommand( "/menu" ) == "menu" && dispatcher.ChatCommand( "kick Maggie" ) == ""
+			&& dispatcher.ChatCommand( "/kickstarter" ) == "" && dispatcher.ChatCommand( "/other" ) == "" );
 		Check( failures, "a moderator kicks a player by name, alias and prefix", Ready( dispatcher.Prepare( Mod, "!boot maggie spam", resolver, online ), Player ) );
 		Check( failures, "a player can't kick", Outcome( dispatcher.Prepare( Player, "/kick Ralph", resolver, online ) ) == "denied" );
 		Check( failures, "a moderator can't kick an admin", Outcome( dispatcher.Prepare( Mod, "/kick Anna", resolver, online ) ) == "denied" );

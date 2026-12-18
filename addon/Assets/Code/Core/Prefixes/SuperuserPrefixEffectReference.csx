@@ -40,7 +40,7 @@ public static class SuperuserPrefixEffectReference
 		var text = new StringBuilder();
 		text.AppendLine( "# Presets" );
 		text.AppendLine();
-		text.AppendLine( "Presets ship with Superuser and can't be edited; **Duplicate** in the effect editor makes an editable copy. The animated ones port the World at War clan-tag effects with the same timings, using the prefix palette (WaW's `^1` to `^5` unless you set one)." );
+		text.AppendLine( "Use **Start from…** in the effect editor to copy a preset into your script. Palette effects use World at War's `^1` to `^5` unless you set your own colors." );
 		foreach ( var preset in SuperuserPrefixEffectPresets.All() )
 		{
 			text.AppendLine();
