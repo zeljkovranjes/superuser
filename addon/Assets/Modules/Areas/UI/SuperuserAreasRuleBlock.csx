@@ -50,7 +50,7 @@ public sealed class SuperuserAreasRuleBlock : Sandbox.UI.Panel
 		var line = body.AddChild<Sandbox.UI.Panel>( "area-line" );
 		line.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Applies to" ) ) ).AddClass( "area-label" );
 		_who = line.AddChild( new SuperuserSegmented() );
-		_who.Add( "everyone", SuperuserLocale.Text( "Everyone" ), "", SuperuserLocale.Text( "Every player, staff too." ) );
+		_who.Add( "everyone", SuperuserLocale.Text( "Everyone" ), "", SuperuserLocale.Text( "All ranks. Owners and players with areas.bypass can ignore restrictions." ) );
 		_who.Add( "except", SuperuserLocale.Text( "All but" ), "", SuperuserLocale.Text( "Everyone except the ranks and teams listed." ) );
 		_who.Add( "only", SuperuserLocale.Text( "Only" ), "", SuperuserLocale.Text( "Only the ranks and teams listed." ) );
 		System.Action<string> who = value => { Send( "who", value, "" ); };
@@ -120,7 +120,7 @@ public sealed class SuperuserAreasRuleBlock : Sandbox.UI.Panel
 		if ( _kind == "entry" ) Flag( body, "carry", "Players held by a physgun may be brought in" );
 		if ( _kind == "props" ) Flag( body, "clear", "Move props already inside out" );
 		if ( _kind == "weapons" ) Flag( body, "use", "No firing inside; hits from or into the area don't count" );
-		if ( _kind == "weapons" ) Flag( body, "spawn", "No spawning or picking up weapons" );
+		if ( _kind == "weapons" ) Flag( body, "spawn", "No weapon spawns or pickups (keeps spawn loadouts)" );
 		if ( _kind == "vehicles" ) Flag( body, "spawn", "No spawning vehicles" );
 		if ( _kind == "vehicles" ) Flag( body, "enter", "No coming in while in or on a vehicle" );
 	}
@@ -148,7 +148,9 @@ public sealed class SuperuserAreasRuleBlock : Sandbox.UI.Panel
 		var on = rule is not null && rule["on"] is not null && rule["on"].GetValue<bool>();
 		_on.Set( on, false );
 		SetClass( "off", !on );
-		_who.Set( Text( rule, "who", "everyone" ), false );
+		var who = Text( rule, "who", "everyone" );
+		_who.Set( who, false );
+		_whoChips.Parent.Style.Display = who == "everyone" ? Sandbox.UI.DisplayMode.None : Sandbox.UI.DisplayMode.Flex;
 		var ranks = Texts( rule, "ranks" );
 		if ( string.Join( ",", ranks ) != _shownWho )
 		{
@@ -173,7 +175,8 @@ public sealed class SuperuserAreasRuleBlock : Sandbox.UI.Panel
 			Chips( _items, items, "item-remove", "item-add" );
 		}
 		_items.SetClass( "hidden", mode == "all" );
-		Fill( _mounts, "Add a game...", mounts, items );
+		_mounts.Parent.Style.Display = mode == "all" ? Sandbox.UI.DisplayMode.None : Sandbox.UI.DisplayMode.Flex;
+		Fill( _mounts, _kind == "tools" ? "Add a tool..." : _kind == "weapons" ? "Add a weapon..." : "Add a game...", mounts, items );
 	}
 
 	// "use" and "spawn" and "enter" are on unless saved off; "carry" and "clear" are off unless saved on

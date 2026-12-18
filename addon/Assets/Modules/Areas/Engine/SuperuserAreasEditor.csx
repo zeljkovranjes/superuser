@@ -23,6 +23,8 @@ public sealed class SuperuserAreasEditor
 	Vector3 _aim;
 	bool _hit;
 	bool _close;
+	bool _top;
+	int _height;
 
 	/// <summary>The host sent this player's draft (JSON), or "" when they stopped editing.</summary>
 	public void Show( string json )
@@ -33,7 +35,13 @@ public sealed class SuperuserAreasEditor
 		_close = false;
 		if ( !string.IsNullOrEmpty( json ) )
 		{
-			try { _draft = SuperuserAreaVolume.ReadDraft( SuperuserJson.Parse( json ) ); }
+			try
+			{
+				var view = SuperuserJson.Parse( json );
+				_draft = SuperuserAreaVolume.ReadDraft( view );
+				if ( !had ) _top = view["aimTop"] is not null;
+				if ( _draft.Count < 3 ) _top = false;
+			}
 			catch ( Exception e ) { Log.Warning( "Areas: couldn't show the draft: " + e.Message ); }
 		}
 		if ( _draft is null )
@@ -97,10 +105,10 @@ public sealed class SuperuserAreasEditor
 		}
 		if ( _changed )
 		{
-			_hud.Present( _draft, _colour );
+			_hud.Present( _draft, _colour, _top );
 			_changed = false;
 		}
-		_hud.Aim( camera, _corners, _close, _hit );
+		_hud.Aim( camera, _corners, _close, _hit, _height );
 	}
 
 	/// <summary>At the start of each tick, before the player's controller reads input: the builder's keys.</summary>
@@ -120,10 +128,26 @@ public sealed class SuperuserAreasEditor
 			Input.EscapePressed = false;
 			net.AreaAction( "cancel", Vector3.Zero );
 		}
-		else if ( save || (place && _close) ) net.AreaAction( "save", Vector3.Zero );
+		else if ( save ) net.AreaAction( "save", Vector3.Zero );
+		else if ( undo && _top )
+		{
+			_top = false;
+			_changed = true;
+		}
+		else if ( place && _close )
+		{
+			if ( _draft.Problem() is null )
+			{
+				_top = true;
+				_hit = false;
+				_close = false;
+				_changed = true;
+			}
+			else net.AreaAction( "save", Vector3.Zero );
+		}
 		else if ( undo ) net.AreaAction( "undo", Vector3.Zero );
 		else if ( colour ) net.AreaAction( "color", Vector3.Zero );
-		else if ( place && _hit ) net.AreaAction( "point", _aim );
+		else if ( place && _hit ) net.AreaAction( _top ? "top" : "point", _aim );
 	}
 
 	// This machine's own body (the game adapter's), left out of the aim trace; null while not spawned
@@ -150,10 +174,20 @@ public sealed class SuperuserAreasEditor
 		_hit = trace.Hit && !trace.StartedSolid;
 		_aim = trace.EndPosition;
 		var n = _corners.Count;
-		_close = n >= 3 && ((_hit && _aim.Distance( _corners[0] ) <= 12f) || OnFirst( camera ));
+		// With no wall or ceiling, project the aim onto a vertical plane ahead of the player.
+		if ( _top && !trace.Hit && !trace.StartedSolid )
+		{
+			var forward = camera.WorldRotation.Forward;
+			var distance = MathF.Min( Reach, 512f / MathF.Max( 0.01f, forward.WithZ( 0f ).Length ) );
+			_aim = start + forward * distance;
+			_hit = true;
+		}
+		_height = _top && _hit ? _draft.AimedHeight( _aim.z ) : _draft.Height;
+		_close = !_top && n >= 3 && ((_hit && _aim.Distance( _corners[0] ) <= 12f) || OnFirst( camera ));
 		UpdateHud( scene, camera );
-		Outline( scene );
-		if ( !_hit || _close || n == SuperuserAreaVolume.MaxPoints ) return;
+		var ceiling = _draft.Ceiling - _draft.Height + _height;
+		Outline( scene, _draft, _colour, ceiling );
+		if ( _top || !_hit || _close || n == SuperuserAreaVolume.MaxPoints ) return;
 		if ( n > 0 ) scene.DebugOverlay.Line( _corners[n - 1], _aim, Color.White, overlay: true );
 		if ( n > 1 ) scene.DebugOverlay.Line( _corners[0], _aim, _colour.WithAlpha( 0.5f ), overlay: true );
 	}
@@ -172,21 +206,23 @@ public sealed class SuperuserAreasEditor
 	}
 
 	// The corners on the ground, the floor and ceiling outlines and an upright at each corner
-	void Outline( Scene scene )
+	public static void Outline( Scene scene, SuperuserAreaVolume area, Color colour, float ceiling )
 	{
 		var draw = scene.DebugOverlay;
-		var n = _corners.Count;
-		var floor = _draft.Floor;
-		var ceiling = _draft.Ceiling;
+		var n = area.Count;
+		var floor = area.Floor;
+		if ( n == 0 ) return;
+		var a = new Vector3( area.PointX( 0 ), area.PointY( 0 ), area.Ground( 0 ) );
 		for ( var i = 0; i < n; i++ )
 		{
-			var a = _corners[i];
-			var b = _corners[(i + 1) % n];
-			draw.Line( a.WithZ( floor ), a.WithZ( ceiling ), _colour.WithAlpha( 0.5f ), overlay: true );
-			if ( i == n - 1 && n < 3 ) continue;
-			draw.Line( a, b, _colour, overlay: true );
-			draw.Line( a.WithZ( floor ), b.WithZ( floor ), _colour.WithAlpha( 0.45f ), overlay: true );
-			draw.Line( a.WithZ( ceiling ), b.WithZ( ceiling ), _colour.WithAlpha( 0.7f ), overlay: true );
+			draw.Line( a.WithZ( floor ), a.WithZ( ceiling ), colour.WithAlpha( 0.85f ), overlay: true );
+			if ( i == n - 1 && n < 3 ) break;
+			var next = (i + 1) % n;
+			var b = new Vector3( area.PointX( next ), area.PointY( next ), area.Ground( next ) );
+			draw.Line( a, b, colour, overlay: true );
+			draw.Line( a.WithZ( floor ), b.WithZ( floor ), colour.WithAlpha( 0.7f ), overlay: true );
+			draw.Line( a.WithZ( ceiling ), b.WithZ( ceiling ), colour, overlay: true );
+			a = b;
 		}
 	}
 }

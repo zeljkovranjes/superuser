@@ -10,6 +10,18 @@ public sealed class SuperuserOwners
 	HashSet<string> _ids = new HashSet<string>();
 
 	public int Count => _ids.Count;
+	public string ClaimedBy { get; private set; } = "";
+
+	/// <summary>Only a verified server claim distinguishes the original owner from peers.
+	/// Never infer it from the order of the saved Steam IDs.</summary>
+	public void Claim( string id )
+	{
+		if ( !Contains( id ) || (ClaimedBy != "" && ClaimedBy != id) ) throw new Exception( "Invalid server claimant." );
+		ClaimedBy = id;
+	}
+
+	public bool CanRelease( string actor, string target ) =>
+		ClaimedBy != "" && actor == ClaimedBy && actor != target && Contains( target ) && Count > 1;
 
 	public bool Contains( string steamId ) => steamId is not null && _ids.Contains( steamId );
 
@@ -25,6 +37,7 @@ public sealed class SuperuserOwners
 	{
 		if ( _ids.Contains( steamId ) && _ids.Count == 1 ) throw new Exception( "The last owner can't be removed." );
 		_ids.Remove( steamId );
+		if ( ClaimedBy == steamId ) ClaimedBy = "";
 	}
 
 	/// <summary>The owners in ordinal order (a copy).</summary>

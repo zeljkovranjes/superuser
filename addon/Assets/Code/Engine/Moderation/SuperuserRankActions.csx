@@ -12,7 +12,9 @@ public static class SuperuserRankActions
 		var rank = arguments.Text( "rank" ).ToLowerInvariant();
 		var data = state.Data;
 		var decision = state.Resolver.MayChangeRank( actor, target, rank );
-		if ( !decision.IsAllowed )
+		var release = rank != SuperuserGroup.OwnerId && data.Ranks.Group( rank ) is not null && state.MayReleaseOwner( actor, target )
+			&& !state.IsRuntimeOwner( host.Adapter, state.FindPlayer( target ) );
+		if ( !decision.IsAllowed && !release )
 		{
 			var unknown = rank != SuperuserGroup.OwnerId && data.Ranks.Group( rank ) is null;
 			return SuperuserCommandResult.Refused( unknown ? "invalid" : "denied", unknown ? $"There is no rank '{rank}'. Ranks: {RankList( data.Ranks )}." : decision.Reason );
@@ -95,10 +97,9 @@ public static class SuperuserRankActions
 		if ( state.Data.Owners.Contains( target ) ) return SuperuserCommandResult.Refused( "nochange", $"{state.Who( target )} is already an owner." );
 		var refused = state.Commit( SuperuserJournalChange.Rank( target, SuperuserGroup.OwnerId ) );
 		if ( refused is not null ) return refused;
-		state.Claim.Close( state );
 		state.Rebuild( host );
 		state.Notify( host, state.FindPlayer( target ), "You are now an owner of this server." );
-		// Only the console may act on an owner, so only its Undo can work
+		// An ordinary owner cannot undo an ownership grant.
 		var text = $"{state.Who( target )} is now an owner.";
 		return undo == "" ? SuperuserCommandResult.Success( text ) : SuperuserCommandResult.Undoable( text, undo );
 	}

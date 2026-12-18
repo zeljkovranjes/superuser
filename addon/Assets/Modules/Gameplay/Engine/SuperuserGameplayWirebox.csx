@@ -24,7 +24,7 @@ public static class SuperuserGameplayWirebox
 		var owner = SuperuserGameplayWireGuard.DeviceOwner( device.GameObject );
 		var ranks = state.Settings.Ranks( state, owner );
 		var registry = state.Settings.Registry;
-		if ( registry.ValueFor( SuperuserGameplayWire.Players, ranks ) == "false" )
+		if ( !SuperuserGameplayPolicy.Allows( registry, ranks, SuperuserGameplayWire.Players ) )
 		{
 			if ( kind == "WireTargetFinder" )
 			{
@@ -36,7 +36,7 @@ public static class SuperuserGameplayWirebox
 				TypeLibrary.SetProperty( device, "IgnorePlayers", true );
 		}
 		if ( owner is null || (kind != "WireLight" && kind != "WireLamp") ) return;
-		var cap = (float)registry.NumberFor( SuperuserGameplayWire.Radius, ranks );
+		var cap = (float)SuperuserGameplayPolicy.Limit( registry, ranks, SuperuserGameplayWire.Radius );
 		if ( cap <= 0 ) return;
 		var range = kind == "WireLight" ? "Radius" : "Distance";
 		if ( TypeLibrary.GetPropertyValue( device, range ) is float value && !(value <= cap) ) TypeLibrary.SetProperty( device, range, cap );

@@ -43,6 +43,14 @@ public static class SuperuserPlayerMenu
 		var steamId = player.SteamId;
 		var label = SuperuserPlayersText.ActionName( action );
 		var icon = SuperuserPlayersText.ActionIcon( action );
+		if ( action == "spectate" )
+		{
+			var stop = SuperuserSpectateHud.Watching( steamId );
+			System.Action watch = () => { Spectate( anyPanel, steamId ); };
+			menu.Add( stop ? "eye-off" : icon, stop ? SuperuserLocale.Text( "Stop spectating" ) : label,
+				stop ? "/unspectate" : "/spectate " + steamId, true, "", watch );
+			return;
+		}
 		// Screenshots open the viewer at once: a new one from their machine, or the kept ones
 		if ( action == "screenshot" || action == "screenshots" )
 		{
@@ -66,6 +74,13 @@ public static class SuperuserPlayerMenu
 		}
 		System.Action armed = () => { arm( action ); };
 		menu.Add( icon, label + "…", "/" + SuperuserPlayersText.Command( action, steamId, "<length>", "<reason>" ), true, "", armed );
+	}
+
+	// The host starts the camera and dismisses the menu only on success.
+	public static void Spectate( Sandbox.UI.Panel anyPanel, string steamId )
+	{
+		var line = SuperuserSpectateHud.Watching( steamId ) ? "unspectate" : "spectate " + steamId;
+		SuperuserMenuSections.Change( anyPanel, line, "", "" );
 	}
 
 	/// <summary>Bring, Go to or Return now, with Undo (Return puts back whoever moved).</summary>

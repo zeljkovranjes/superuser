@@ -95,7 +95,8 @@ public static class SuperuserCommands
 		return new List<SuperuserCommandDescriptor>
 		{
 			Read( "help", SuperuserPermissions.Help, "List your commands, or explain one." ).Argument( SuperuserArgumentDescriptor.Text( "command", "The command to explain." ).Optional() ),
-			Change( "rank", SuperuserPermissions.RanksManage, "Set a player's rank (player, a group, or owner), for good or for a length of time.", anyone )
+			// RankActions checks both the player and the requested rank. Only that path may release a saved owner.
+			Change( "rank", SuperuserPermissions.RanksManage, "Set a player's rank (player, a group, or owner), for good or for a length of time.", SuperuserTargetPolicy.AnyPlayer )
 				.Argument( SuperuserArgumentDescriptor.Text( "rank", "The rank to give." ) )
 				.Argument( SuperuserArgumentDescriptor.Duration( "length", "For how long: 30m, 2h, 7d; perm or left out for good. Then they go back to the rank they had." ).Optional() )
 				.Argument( SuperuserArgumentDescriptor.Text( "back", "After a length: the ranks to go back to instead, comma-separated (player for none)." ).Optional() )

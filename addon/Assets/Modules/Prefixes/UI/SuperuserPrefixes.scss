@@ -135,3 +135,26 @@
 }
 
 .prefixes-code-start { width: 200px; }
+
+.prefixes-guide
+{
+	flex-direction: column;
+	flex-grow: 1;
+	min-height: 0;
+	gap: $s-3;
+	font-family: $font-body;
+	font-size: $fs-body;
+	color: $text;
+
+	.guide-page { flex-direction: column; flex-grow: 1; min-height: 0; gap: $s-2; overflow-y: scroll; padding-right: $s-2; }
+	.guide-page > * { flex-shrink: 0; }
+	.guide-heading { font-weight: 700; margin-top: $s-1; }
+	.guide-prose { color: $text-2; white-space: normal; }
+	.guide-code { font-family: $font-ui; font-size: $fs-label; white-space: pre-line; }
+	.guide-copy { flex-direction: row; align-items: center; gap: $s-2; }
+	.guide-copy .guide-heading { flex-grow: 1; margin-top: 0; }
+	.guide-copy .guide-prose { font-size: $fs-label; }
+	.guide-example { align-items: flex-start; height: 76px; padding: $s-2; font-family: $font-ui; font-size: $fs-body; white-space: pre; }
+	.guide-item { flex-direction: column; background-color: $tone-alt; gap: $s-1; padding: $s-2; }
+	.guide-item > * { flex-shrink: 0; }
+}

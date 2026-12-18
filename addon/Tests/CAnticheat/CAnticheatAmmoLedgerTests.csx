@@ -37,7 +37,14 @@ public static class CAnticheatAmmoLedgerTests
 		}
 
 		Check( failures, "shots the magazine never paid for owe past the slack", free.Owes( 2 ) && !free.Owes( 3 ) );
-		Check( failures, "a reload starts the count again", free.Seen( 30, -1 ) == false && free.Seen( 31, -1 ) && !free.Owes( 0 ) && free.Shots == 0 );
+		Check( failures, "three delayed rounds do not immediately add suspicion", free.Signal( 2, 10, 1 ) == "" && free.Pending );
+		free.Seen( 27, -1 );
+		Check( failures, "clip replication settles the hint", free.Signal( 2, 10, 1.4 ) == "" && !free.Pending );
+		for ( int i = 0; i < 3; i++ ) free.Shot();
+		Check( failures, "a small lasting debt hints just once", free.Signal( 2, 10, 2 ) == "" && free.Signal( 2, 10, 2.4 ) == "hint" && free.Signal( 2, 10, 3 ) == "" );
+		for ( int i = 0; i < 7; i++ ) free.Shot();
+		Check( failures, "the proof threshold still acts immediately", free.Signal( 2, 10, 3 ) == "proof" );
+		Check( failures, "a reload starts the count again", free.Seen( 27, -1 ) == false && free.Seen( 30, -1 ) && !free.Owes( 0 ) && free.Shots == 0 );
 
 		var empty = new CAnticheatAmmoLedger();
 		empty.Seen( 0, -1 );

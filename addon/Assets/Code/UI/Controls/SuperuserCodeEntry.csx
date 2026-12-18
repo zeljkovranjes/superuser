@@ -164,10 +164,15 @@ public sealed class SuperuserCodeEntry : Sandbox.UI.TextEntry
 	// Pasted text (Ctrl+V): line breaks as \n; a whole line copied with nothing selected goes in above the caret's line,
 	// as an IDE does. A paste that would make the text longer than the most it may hold never reaches the engine's
 	// entry (laying out a huge paste hangs the game)
-	public override void OnPaste( string text )
+	public override void InsertText( string text )
 	{
+		if ( Disabled || ReadOnly || string.IsNullOrEmpty( text ) ) return;
 		text = Clean( text );
-		if ( Source.Length - (SelectionTo - SelectionFrom) + text.Length > Most )
+		// The engine indexes selections by text element, but the limit counts UTF-16 units.
+		var available = Most - Source.Length;
+		if ( text.Length > available && _label is not null && _label.HasSelection() )
+			available += _label.GetSelectedText().Length;
+		if ( text.Length > available )
 		{
 			var refused = Refused;
 			if ( refused is not null ) refused.Invoke( text );
@@ -182,7 +187,7 @@ public sealed class SuperuserCodeEntry : Sandbox.UI.TextEntry
 			return;
 		}
 
-		base.OnPaste( text );
+		base.InsertText( text );
 	}
 
 	/// <summary>Makes the text <paramref name="text"/> as one undoable step, changing only what differs and keeping the caret near where it was.</summary>

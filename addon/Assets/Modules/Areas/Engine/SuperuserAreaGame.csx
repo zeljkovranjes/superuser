@@ -11,6 +11,9 @@ public class SuperuserAreaGame
 	{
 	}
 
+	/// <summary>The game's installed tool or weapon ids for the host's rule picker.</summary>
+	public virtual List<string> Choices( bool tools ) => null;
+
 	/// <summary>On the host: hurts a player's body (damage over time); false when the game can't.</summary>
 	public virtual bool Hurt( GameObject body, int amount ) => false;
 
@@ -25,8 +28,15 @@ public class SuperuserAreaGame
 	{
 	}
 
-	/// <summary>On the host: the weapon in this body's hands as "name|prefab path", or "" when none.</summary>
-	public virtual string Weapon( GameObject body ) => "";
+	/// <summary>On the host: the weapon in this body's hands, or null when none.</summary>
+	public virtual GameObject Weapon( GameObject body ) => null;
+
+	public virtual string WeaponName( GameObject weapon ) => weapon.Name;
+
+	/// <summary>On the holder's machine: release this object if still held.</summary>
+	public virtual void Release( GameObject target )
+	{
+	}
 
 	/// <summary>On every machine, at the start of each tick: keeps this machine's player from firing the weapon in hand while <paramref name="blocked"/>.</summary>
 	public virtual void HoldFire( bool blocked )

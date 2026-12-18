@@ -11,11 +11,14 @@ public static class SuperuserGameplayNames
 	public static string Normal( string name )
 	{
 		var text = (name ?? "").Trim().ToLowerInvariant();
-		if ( text.Length > MaximumLength ) text = text.Substring( 0, MaximumLength );
 		var slash = text.LastIndexOf( '/' );
 		if ( slash >= 0 ) text = text.Substring( slash + 1 );
-		var dot = text.IndexOf( '.' );
-		if ( dot > 0 ) text = text.Substring( 0, dot );
+		// Prefabs can have dotted names, and an addon's tool type may be namespace-qualified.
+		var dot = text.LastIndexOf( '.' );
+		if ( dot > 0 && (text.EndsWith( ".prefab" ) || text.EndsWith( ".prefab_c" ) || text.EndsWith( ".sent" )) )
+			text = text.Substring( 0, dot );
+		else if ( dot > 0 && (text.EndsWith( "tool" ) || text.EndsWith( "weapon" )) ) text = text.Substring( dot + 1 );
+		if ( text.Length > MaximumLength ) text = text.Substring( 0, MaximumLength );
 		if ( text.Length > 4 && text.EndsWith( "tool" ) ) text = text.Substring( 0, text.Length - 4 );
 		else if ( text.Length > 6 && text.EndsWith( "weapon" ) ) text = text.Substring( 0, text.Length - 6 );
 		return text == "resizer" ? "inflator" : text;

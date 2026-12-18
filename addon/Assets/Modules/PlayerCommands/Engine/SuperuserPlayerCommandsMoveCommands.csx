@@ -250,23 +250,31 @@ public static class SuperuserPlayerCommandsMoveCommands
 			return;
 		}
 
-		var adminId = SuperuserPlayerCommandsBodies.Id( caller );
-		world.SetWatching( adminId, id );
+		if ( !SuperuserPlayerCommandsWorld.CanWatch( caller ) )
+		{
+			Superuser.Refuse( "unsupported", "Spawn and leave your seat or driven prop before spectating." );
+			return;
+		}
+		if ( SuperuserPlayerCommandsAsk.Body( target ) is null ) return;
+		if ( !world.Watches.Start( caller.Id, target.Id ) )
+		{
+			Superuser.Refuse( "nochange", "You are already watching this player. Use /unspectate to stop." );
+			return;
+		}
+
 		net.SendWatch( caller, id );
-		Superuser.Reply( $"Spectating {target.DisplayName}: move the mouse to look around, /unspectate to stop." );
+		Superuser.Reply( $"Spectating {target.DisplayName}: move the mouse to look around, Jump or /unspectate to stop." );
 		Superuser.Undo( "unspectate" );
 	}
 
 	static void Unspectate( SuperuserPlayerCommandsNet net, SuperuserPlayerCommandsWorld world, Connection caller )
 	{
-		var adminId = SuperuserPlayerCommandsBodies.Id( caller );
-		if ( caller is null || world.Watching( adminId ) == "" )
+		if ( caller is null || !world.Watches.Stop( caller.Id ) )
 		{
 			Superuser.Refuse( "nochange", "You aren't spectating anyone." );
 			return;
 		}
 
-		world.SetWatching( adminId, "" );
 		net.SendWatch( caller, "" );
 		Superuser.Reply( "Stopped spectating." );
 	}

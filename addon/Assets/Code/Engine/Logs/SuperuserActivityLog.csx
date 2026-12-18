@@ -4,6 +4,7 @@ public sealed class SuperuserActivityLog
 	const int Most = 200;
 	Dictionary<string, List<SuperuserMenuLogEntry>> _lines = new Dictionary<string, List<SuperuserMenuLogEntry>>();
 	long _sequence;
+	public SuperuserCombat Combat { get; private set; } = new SuperuserCombat();
 
 	public void Write( SuperuserHostState state, string kind, Connection actor, string text, Connection target, string item )
 	{

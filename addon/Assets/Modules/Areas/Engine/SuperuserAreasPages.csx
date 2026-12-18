@@ -1,14 +1,14 @@
 /// <summary>
 /// The Area Manager's menu lists, a page at a time (the host checked areas.manage): areas.list (every area with what it
 /// restricts), areas.area (one area whole: shape facts, texts and rules), areas.choices (ranks, teams, game mounts and
-/// other areas, for the pickers; key ranks|teams|mounts|areas).
+/// other areas, for the pickers; key ranks|teams|mounts|tools|weapons|areas).
 /// </summary>
 public static class SuperuserAreasPages
 {
 	public const string ChoiceList = "areas.choices";
 	const int PageSize = 20;
 	const int MostMounts = 128;
-	public const int ChoicesPerItem = 64;
+	public const int ChoicesPerItem = 128;
 	const int MostChoiceText = 40000;
 
 	public static string Page( Connection caller, string list, string key, string search, int page )
@@ -86,6 +86,11 @@ public static class SuperuserAreasPages
 			foreach ( var rank in Superuser.Ranks() ) { names.Add( rank ); titles.Add( rank ); }
 		else if ( key == "teams" && areas.Teams is not null ) Teams( areas.Teams, names, titles );
 		else if ( key == "mounts" ) Mounts( names, titles );
+		else if ( key == "tools" || key == "weapons" )
+		{
+			if ( areas.GameSupport is not null ) names = areas.GameSupport.Choices( key == "tools" ) ?? names;
+			titles = names;
+		}
 		else if ( key == "areas" )
 			foreach ( var name in areas.Set.Names() ) { names.Add( name ); titles.Add( name ); }
 		// Every choice in one answer: up to ChoicesPerItem ids an item, as many items as a page holds, within the

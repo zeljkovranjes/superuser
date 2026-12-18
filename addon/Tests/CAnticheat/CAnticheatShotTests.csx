@@ -12,6 +12,24 @@ public static class CAnticheatShotTests
 		var shotgun = CAnticheatShotTrack.AllowedPellets( 2, 0.8, 8, 3 );
 		Check( failures, "the fire rate allows every pull in the window plus the bunched ones", allowed == 24 && shotgun == 48 );
 
+		var normal = new CAnticheatShotTrack();
+		var misses = new CAnticheatShotTrack();
+		var bunched = new CAnticheatShotTrack();
+		var fast = new CAnticheatShotTrack();
+		var stalled = new CAnticheatShotTrack();
+		var alarms = 0;
+		var caught = false;
+		for ( int i = 0; i < 48; i++ )
+		{
+			if ( normal.Fired( i * 0.1, 2, 0.1, 3, false ) || fast.Fired( i * 0.02, 2, 0.02, 3, false )
+				|| bunched.Fired( 1, 2, 0.1, 3, false ) || stalled.Fired( i * 0.02, 2, 0.1, 3, i == 23 ) ) alarms++;
+			if ( misses.Fired( i * 0.02, 2, 0.1, 3, false ) ) caught = true;
+		}
+		Check( failures, "sustained rapid fire is detected even if every shot misses", caught && misses.Count == 0 );
+		Check( failures, "legitimate fast guns, one batched packet and separate runs across a stall aren't rapid fire", alarms == 0 );
+		Check( failures, "a pause, a changed fire delay or missing cadence starts a new baseline",
+			!misses.Fired( 5, 2, 0.1, 3, false ) && !misses.Fired( 5.1, 2, 0.9, 3, false ) && misses.Pulls == 1 && !misses.Fired( 5.2, 2, 0, 3, false ) );
+
 		var victim = new CAnticheatHistory();
 		// running along x at 470 u/s, 100 ticks a second
 		for ( int i = 0; i < 200; i++ ) victim.Tick( i * 0.01, i * 4.7f, 0, 0, 0, 0, true );

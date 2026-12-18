@@ -28,6 +28,8 @@ public sealed class SuperuserGameplayNet : Component, IToolActionEvents
 	float _publishedAt = -100f;
 	float _hookedAt = -100f;
 	bool _speedApplied;
+	long _weaponRevision = -1;
+	string _weaponRanks;
 	string _protectedText;
 	string _noNoclipText;
 	bool _noNoclipLocal;
@@ -171,6 +173,16 @@ public sealed class SuperuserGameplayNet : Component, IToolActionEvents
 		var speed = (float)Math.Clamp( Superuser.SettingNumber( SuperuserGameplaySettings.GameSpeed ), 0.1, 4.0 );
 		if ( GameSpeed != speed ) GameSpeed = speed;
 		SuperuserGameplayHooks.Cap( Scene );
+		// The rank snapshot also changes on runtime owner transitions. Parent edits can change a rule
+		// without changing a player's displayed rank, so watch the saved rank revision as well.
+		var host = SuperuserHost.Find( Scene );
+		var revision = host.State.Data.Ranks.Revision;
+		if ( revision != _weaponRevision || host.Ranks != _weaponRanks )
+		{
+			_weaponRevision = revision;
+			_weaponRanks = host.Ranks;
+			SuperuserGameplayHooks.StripWeapons( Scene );
+		}
 	}
 
 	// Inflator runs on the resized object's owning machine, including remote players.
@@ -255,6 +267,12 @@ public sealed class SuperuserGameplayNet : Component, IToolActionEvents
 	{
 		var host = SuperuserHost.Find( Scene );
 		if ( host is null ) return false;
+		if ( host.State is not null && host.State.Resolver is not null )
+		{
+			var resolver = host.State.Resolver;
+			var id = SteamIdText( actor );
+			return id is not null && SuperuserGameplayImmunity.Refuses( resolver.Immunity( id ), resolver.Immunity( targetId ), equalRankMayAct );
+		}
 		var problem = _ranks.Read( host.Ranks );
 		if ( problem is not null ) Log.Warning( "Superuser Gameplay: the ranks couldn't be read: " + problem );
 		var actorId = SteamIdText( actor );

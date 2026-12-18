@@ -23,7 +23,7 @@ public sealed class CAnticheatShotsCheck : CAnticheatCheck
 	// After the host hitched, where players were is not what it recorded: positions aren't judged for this long
 	const double HitchSeconds = 2;
 
-	Dictionary<string, CAnticheatShotTrack> _tracks = new Dictionary<string, CAnticheatShotTrack>();
+	Dictionary<Guid, CAnticheatShotTrack> _tracks = new Dictionary<Guid, CAnticheatShotTrack>();
 
 	public override string Id() => "shots";
 	public override string Title() => "Shot validation";
@@ -38,9 +38,31 @@ public sealed class CAnticheatShotsCheck : CAnticheatCheck
 		Setting( "rewind", "integer", "Rewind beyond ping (ms)", "How far back past the shooter's ping a hit may still match where the victim was.", 50, 1000, "350", "250", "150", false );
 		Setting( "walls.slack", "integer", "Wall slack (units)", "How deep into a wall a hit may land, for bullets grazing corners.", 0, 64, "24", "12", "6", true );
 		Setting( "rate.burst", "integer", "Extra trigger pulls", "Claims that queue up and arrive together; added to what the fire rate allows.", 0, 20, "4", "3", "2", true );
-		Setting( "rate.window", "number", "Fire rate window (s)", "The time over which hits are counted against the fire rate.", 0.5, 10, "2", "2", "2", true );
+		Setting( "rate.window", "number", "Fire rate window (s)", "Count trigger pulls (even misses) and landed hits separately against each full-check gun's firing delay.", 0.5, 10, "2", "2", "2", true );
 		Setting( "rewind.reach", "integer", "Body slack (units)", "How far from the victim's body a hit may land when matching where they were.", 0, 128, "32", "24", "16", true );
 		Setting( "melee", "integer", "Melee reach (units)", "The longest a melee hit may reach from its claimed origin.", 64, 512, "200", "160", "140", true );
+	}
+
+	// Count actual attack events separately from pellets. Only Full guns promise that PrimaryDelay describes
+	// their volleys. Use the simulation clock, like the weapon cooldown, not real seconds on a sped-up server.
+	public override void OnAttack( Connection player, BaseCombatWeapon weapon )
+	{
+		if ( player is null || player.IsHost || weapon is null || !weapon.UsesAmmo || !WeaponJudged( weapon.GameObject ) || !Watching( player ) ) return;
+		var track = Track( player, weapon );
+		var now = Time.Now;
+		var window = Number( "rate.window" );
+		var burst = (int)Number( "rate.burst" );
+		var delay = weapon.PrimaryDelay;
+		if ( !track.Fired( now, window, delay, burst, HostHitched( HitchSeconds ) ) || track.BlockUntil > now ) return;
+		var allowed = CAnticheatShotTrack.AllowedPellets( window, delay, 1, burst );
+		var facts = new CAnticheatFacts()
+			.Text( "weapon", WeaponKey( weapon.GameObject ) )
+			.Add( "trigger pulls", track.Pulls )
+			.Add( "allowed", allowed )
+			.Add( "window (s)", window )
+			.Add( "seconds between shots", delay );
+		if ( FlagWith( player, $"fired {track.Pulls} times in {window} s, the gun allows {allowed} including burst slack", facts.Json() ) )
+			track.BlockUntil = now + Math.Min( window, 0.5 );
 	}
 
 	public override void OnDamaging( Component.IDamageable.DamageEvent e )
@@ -54,22 +76,30 @@ public sealed class CAnticheatShotsCheck : CAnticheatCheck
 		var now = RealTime.Now;
 		var rewind = Math.Clamp( (double)shooter.Ping / 1000.0, 0.0, MostPing ) + Number( "rewind" ) / 1000.0;
 		var melee = info.Tags is not null && info.Tags.Has( "melee" );
-		// Damage and fire rate only for the judged (stock) guns: addon guns set both per shot
-		var judged = !melee && WeaponJudged( info.Weapon );
+		// Addon projectiles and beams can override range, damage and impact time on each shot.
+		var known = WeaponJudged( info.Weapon );
+		var judged = !melee && known;
 		var facts = new CAnticheatFacts();
 		// The origin only for the judged guns (melee too): an addon gun's hit may start at its projectile, flame or
 		// beam, far from the shooter (live server, 2026-12-16: every origin flag with evidence was such a gun's). And
 		// never just after the host hitched: where the shooter was then is not what the host recorded
 		var hitched = HostHitched( HitchSeconds );
-		var reason = !hitched && WeaponJudged( info.Weapon ) ? Origin( shooter, weapon, info, now, rewind, facts ) : null;
+		var track = judged && !hitched ? Track( shooter, weapon ) : null;
+		if ( track is not null && track.BlockUntil > Time.Now )
+		{
+			e.Cancelled = true;
+			return;
+		}
+
+		var reason = !hitched && known ? Origin( shooter, weapon, info, now, rewind, facts ) : null;
 		// Lag also puts a shot a little off where the shooter was, or on a spot the victim just left: hints
 		var strength = reason is null ? Strength() : "hint";
 		if ( reason is null )
-			reason = Range( weapon, info, melee, facts )
+			reason = (known ? Range( weapon, info, melee, facts ) : null)
 				?? Walls( info, e.Victim, facts )
 				?? (judged ? Damage( weapon, info, facts ) : null)
-				?? (judged ? Rate( shooter, weapon, info, now, facts ) : null);
-		if ( reason is null && !hitched )
+				?? (track is not null && weapon.PrimaryDelay > 0 ? Rate( track, weapon, info, Time.Now, facts ) : null);
+		if ( reason is null && !hitched && known )
 		{
 			reason = Rewound( e.Victim, info, now, rewind, facts );
 			strength = "hint";
@@ -153,10 +183,8 @@ public sealed class CAnticheatShotsCheck : CAnticheatCheck
 	}
 
 	// Pellets landed in the window against what the gun's fire rate allows
-	string Rate( Connection shooter, BaseCombatWeapon weapon, DamageInfo info, double now, CAnticheatFacts facts )
+	string Rate( CAnticheatShotTrack track, BaseCombatWeapon weapon, DamageInfo info, double now, CAnticheatFacts facts )
 	{
-		var track = Track( shooter, weapon );
-		if ( track is null ) return null;
 		var direction = (info.Position - info.Origin).Normal;
 		var angles = Rotation.LookAt( direction ).Angles();
 		track.Hit( now, angles.yaw, angles.pitch );
@@ -173,11 +201,27 @@ public sealed class CAnticheatShotsCheck : CAnticheatCheck
 
 	CAnticheatShotTrack Track( Connection shooter, BaseCombatWeapon weapon )
 	{
-		var key = shooter.Id.ToString() + "|" + weapon.GameObject.Id.ToString();
-		if ( _tracks.ContainsKey( key ) ) return _tracks[key];
-		if ( _tracks.Count >= MostTracks ) return null;
-		var track = new CAnticheatShotTrack();
-		_tracks[key] = track;
+		var key = weapon.GameObject.Id;
+		if ( !_tracks.ContainsKey( key ) || _tracks[key].ShooterId != shooter.Id )
+		{
+			if ( _tracks.Count >= MostTracks && !_tracks.ContainsKey( key ) )
+			{
+				var oldest = Guid.Empty;
+				var earliest = double.MaxValue;
+				foreach ( var candidate in _tracks.Keys )
+				{
+					if ( _tracks[candidate].UsedAt >= earliest ) continue;
+					earliest = _tracks[candidate].UsedAt;
+					oldest = candidate;
+				}
+				_tracks.Remove( oldest );
+			}
+			var fresh = new CAnticheatShotTrack();
+			fresh.ShooterId = shooter.Id;
+			_tracks[key] = fresh;
+		}
+		var track = _tracks[key];
+		track.UsedAt = RealTime.Now;
 		return track;
 	}
 
@@ -203,10 +247,9 @@ public sealed class CAnticheatShotsCheck : CAnticheatCheck
 
 	public override void OnLeave( Connection player )
 	{
-		var prefix = player.Id.ToString() + "|";
-		var gone = new List<string>();
+		var gone = new List<Guid>();
 		foreach ( var key in _tracks.Keys )
-			if ( key.StartsWith( prefix ) ) gone.Add( key );
+			if ( _tracks[key].ShooterId == player.Id ) gone.Add( key );
 		for ( int i = 0; i < gone.Count; i++ ) _tracks.Remove( gone[i] );
 	}
 }

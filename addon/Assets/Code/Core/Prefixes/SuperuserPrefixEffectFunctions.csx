@@ -39,9 +39,9 @@ public static class SuperuserPrefixEffectFunctions
 		{
 			case Floor: return "floor|n|1|1|n|Round down.|floor(t / 100)";
 			case Ceil: return "ceil|n|1|1|n|Round up.|ceil(L / 2)";
-			case Round: return "round|n|1|1|n|Round to the nearest whole number.|round(1.6)";
+			case Round: return "round|n|1|1|n|Round to the nearest integer, halves away from zero.|round(1.6)";
 			case Abs: return "abs|n|1|1|n|Remove the minus sign.|abs(sin(t))";
-			case Sqrt: return "sqrt|n|1|1|n|Square root.|sqrt(i)";
+			case Sqrt: return "sqrt|n|1|1|n|Square root, or 0 for negative numbers.|sqrt(i)";
 			case Pow: return "pow|nn|2|2|n|Raise to a power.|pow(2, i)";
 			case Sin: return "sin|n|1|1|n|Sine, in radians.|sin(t * 0.004)";
 			case Cos: return "cos|n|1|1|n|Cosine, in radians.|cos(t * 0.004)";
@@ -52,17 +52,17 @@ public static class SuperuserPrefixEffectFunctions
 			case Lerp: return "lerp|nnn|3|3|n|Blend two numbers; 0 gives the first, 1 the second.|lerp(0, 10, 0.5)";
 			case Mod: return "mod|nn|2|2|n|Remainder that never goes negative.|mod(i - 1, L)";
 			case Sign: return "sign|n|1|1|n|-1, 0 or 1 depending on the sign.|sign(sin(t))";
-			case Rgb: return "rgb|nnnn|3|4|c|A color from red, green and blue (0-255), with optional alpha.|rgb(255, 128, 0)";
+			case Rgb: return "rgb|nnnn|3|4|c|Red, green, blue and optional alpha, each 0 to 255.|rgb(255, 128, 0)";
 			case Hsv: return "hsv|nnn|3|3|c|A color from hue (degrees), saturation and value (0-1).|hsv(t / 10 + i * 30, 1, 1)";
 			case Mix: return "mix|ccn|3|3|c|Blend two colors; 0 gives the first, 1 the second.|mix(red, blue, i / L)";
-			case Fade: return "fade|cn|2|2|c|A color with a different opacity.|fade(red, 0.5)";
-			case Len: return "len|s|1|1|n|How long some text or a list is.|len(palette)";
+			case Fade: return "fade|cn|2|2|c|Replace a color's opacity (0 to 1).|fade(red, 0.5)";
+			case Len: return "len|s|1|1|n|Count list items or UTF-16 units of text.|len(palette)";
 			case Upper: return "upper|t|1|1|t|Text in capitals.|upper(ch)";
 			case Lower: return "lower|t|1|1|t|Text in small letters.|lower(ch)";
-			case At: return "at|tn|2|2|t|The letter at a position in some text; positions wrap around.|at(%name%, i + 1)";
-			case PingPong: return "pingpong|nn|2|2|n|Counts 0, 1 ... n-1 and back down, forever.|pingpong(t / 75, 4)";
-			case Wave: return "wave|nn|2|2|n|A smooth 0 to 1 to 0 wave lasting the given milliseconds.|wave(t, 1000)";
-			default: return "hash|nn|1|2|n|A fixed random-looking number from 0 to 1 for the inputs.|hash(i, seed)";
+			case At: return "at|tn|2|2|t|One UTF-16 unit at a wrapping index, starting at 0.|at(%name%, i + 1)";
+			case PingPong: return "pingpong|nn|2|2|n|Use a step and count to bounce from 0 to count - 1 and back, repeating each end.|pingpong(t / 75, 4)";
+			case Wave: return "wave|nn|2|2|n|Time and period in ms. Rises from 0 to 1, then falls back to 0.|wave(t, 1000)";
+			default: return "hash|nn|1|2|n|A repeatable number from 0 to below 1. Takes one or two numbers, rounded down.|hash(i, seed)";
 		}
 	}
 

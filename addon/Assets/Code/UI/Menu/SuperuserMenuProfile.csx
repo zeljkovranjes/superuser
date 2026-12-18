@@ -18,6 +18,7 @@ public sealed class SuperuserMenuProfile
 	public List<string> Names { get; set; } = new List<string>();
 
 	public string Rank { get; set; } = "";
+	public bool ReleaseOwner { get; set; }
 	public string RankTitle { get; set; } = "";
 
 	/// <summary>When a temporary rank ends (UTC ticks); 0 for a rank held for good.</summary>

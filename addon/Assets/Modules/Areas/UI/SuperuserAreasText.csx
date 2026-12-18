@@ -23,9 +23,9 @@ public static class SuperuserAreasText
 		switch ( kind )
 		{
 			case "entry": return "Keeps players out; they are put back where they stood.";
-			case "safe": return "Protects players inside from damage.";
+			case "safe": return "Stops damage, blasts and forced grabs.";
 			case "damage": return "Hurts players inside every second.";
-			case "props": return "Stops props being placed inside.";
+			case "props": return "Stops spawning or carrying props inside.";
 			case "tools": return "Stops toolgun modes inside.";
 			case "physgun": return "Stops grabbing with the physgun.";
 			case "weapons": return "Stops weapons inside.";

@@ -94,7 +94,7 @@ public sealed class SuperuserRanksDetail : Sandbox.UI.Panel
 	// "Immunity 10, inherits Player, 3 members", in words
 	string Facts( SuperuserMenuRank rank )
 	{
-		if ( rank.Id == SuperuserRanksRules.Owner ) return "Immunity 100, every permission; owners can't act on each other";
+		if ( rank.Id == SuperuserRanksRules.Owner ) return "Immunity 100, every permission. Only the confirmed claimant can remove another saved owner.";
 		var text = "Immunity " + rank.Immunity;
 		if ( rank.Parents.Count > 0 )
 		{

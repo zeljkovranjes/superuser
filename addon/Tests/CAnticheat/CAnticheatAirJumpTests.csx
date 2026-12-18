@@ -89,6 +89,14 @@ public static class CAnticheatAirJumpTests
 		}
 
 		Check( failures, "uneven updates of someone falling aren't an air jump", !find.Find( falling, -1, 2 - 0.12, 0.1, 0.25, 0.12, Gravity, 0.65 * Jump ) );
+		var corrected = new CAnticheatHistory();
+		for ( int i = 0; i <= 100; i++ )
+		{
+			var t = i * 0.01;
+			var height = 600.0 - 300.0 * t + (i >= 55 ? 64.0 : 0.0);
+			corrected.Tick( t, 0, 0, (float)height, 0, 0, false );
+		}
+		Check( failures, "a single 64-unit correction mid-fall isn't a second jump", !find.Find( corrected, -1, 0.88, 0.1, 0.25, 0.12, Gravity, 0.65 * Jump ) );
 		return failures;
 	}
 

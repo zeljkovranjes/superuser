@@ -13,6 +13,8 @@ public sealed class SuperuserGameplayModule : SuperuserModule
 
 	public override void Start()
 	{
+		Superuser.Permission( SuperuserGameplayHooks.DamageNoclip, "Damage while noclipping",
+			"Deal damage to others while noclipping. Remove the Player grant and allow trusted ranks to restrict it.", "player", "Gameplay" );
 		SuperuserGameplaySettings.Declare();
 		SuperuserGameplayCommands.Register();
 		SuperuserGameplayNet.Create( Game.ActiveScene );
@@ -44,7 +46,9 @@ public sealed class SuperuserGameplayModule : SuperuserModule
 		if ( net is null ) return;
 		net.Changed();
 		if ( key == SuperuserGameplaySettings.MaxHealth || key == SuperuserGameplaySettings.MaxArmour ) SuperuserGameplayHooks.Cap( Game.ActiveScene );
-		if ( key == SuperuserGameplaySettings.WeaponsAllowed || key == SuperuserGameplaySettings.WeaponsDenied ) SuperuserGameplayHooks.StripWeapons( Game.ActiveScene );
+		if ( key == SuperuserGameplaySettings.WeaponsAllowed || key == SuperuserGameplaySettings.WeaponsDenied || key == SuperuserGameplayPolicy.Rules )
+			SuperuserGameplayHooks.StripWeapons( Game.ActiveScene );
+		if ( key == SuperuserGameplaySettings.Loadout ) net.Components.Get<SuperuserGameplayHooks>().RefreshLoadout();
 	}
 
 	public override void OnPhysgunGrab( Connection grabber, GameObject target )

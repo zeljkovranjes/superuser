@@ -63,6 +63,12 @@ public sealed class SuperuserMotdModule : SuperuserModule
 			return;
 		}
 
+		if ( (net.Source == "url" && string.IsNullOrEmpty( net.Page )) || (net.Source == "html" && string.IsNullOrWhiteSpace( net.Html )) )
+		{
+			Superuser.Refuse( "invalid", net.Source == "url" ? "Set a valid https:// page address first." : "Save an HTML page first." );
+			return;
+		}
+
 		if ( command == "motd" )
 		{
 			if ( caller is null )

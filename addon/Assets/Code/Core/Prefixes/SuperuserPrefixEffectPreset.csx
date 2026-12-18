@@ -4,16 +4,18 @@ public sealed class SuperuserPrefixEffectPreset
 	public string Id { get; private set; }
 	public string Title { get; private set; }
 	public string Description { get; private set; }
+	public bool IsAnimated { get; private set; }
 	public string Source { get; private set; }
 
 	/// <summary>The WaW clan tag it was made for, or null.</summary>
 	public string SuggestedTag { get; private set; }
 
-	public SuperuserPrefixEffectPreset( string id, string title, string description, string source, string suggestedTag )
+	public SuperuserPrefixEffectPreset( string id, string title, string description, bool animated, string source, string suggestedTag )
 	{
 		Id = id;
 		Title = title;
 		Description = description;
+		IsAnimated = animated;
 		Source = source;
 		SuggestedTag = suggestedTag;
 	}

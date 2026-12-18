@@ -6,6 +6,7 @@
 public sealed class SuperuserAreasSandboxGame : SuperuserAreaGame
 {
 	bool _noclipCleared;
+	float _noticeAt;
 
 	public override void Attach( GameObject holder )
 	{
@@ -13,6 +14,8 @@ public sealed class SuperuserAreasSandboxGame : SuperuserAreaGame
 		var hooks = holder.Components.Create<SuperuserAreasSandboxHooks>();
 		hooks.Flags = hooks.Flags | ComponentFlags.NotNetworked | ComponentFlags.NotSaved;
 	}
+
+	public override List<string> Choices( bool tools ) => SuperuserGameplayCatalog.Names( tools );
 
 	public override bool Hurt( GameObject body, int amount )
 	{
@@ -31,16 +34,31 @@ public sealed class SuperuserAreasSandboxGame : SuperuserAreaGame
 		return false;
 	}
 
-	public override string Weapon( GameObject body )
+	public override GameObject Weapon( GameObject body )
 	{
-		if ( body is null || !body.IsValid() ) return "";
+		if ( body is null || !body.IsValid() ) return null;
 		var inventory = body.Components.Get<PlayerInventory>( FindMode.EverythingInSelfAndDescendants );
 		var weapon = inventory is null ? null : inventory.ActiveWeapon;
-		if ( weapon is null || !weapon.IsValid() ) return "";
-		var go = weapon.GameObject;
-		// The physgun and the toolgun have their own rules: "no weapons" leaves them alone
-		if ( go.Components.Get<ScreenWeapon>() is not null ) return "";
-		return SuperuserGameplayHooks.WeaponName( go ) + "|" + (go.PrefabInstanceSource ?? "");
+		// The physgun and the toolgun have their own rules.
+		return weapon is null || !weapon.IsValid() || weapon is ScreenWeapon ? null : weapon.GameObject;
+	}
+
+	public override string WeaponName( GameObject weapon ) => SuperuserGameplayHooks.WeaponName( weapon );
+
+	public override void Release( GameObject target )
+	{
+		var player = Player.FindLocalPlayer();
+		if ( player is null || !player.IsValid() ) return;
+		var gun = player.Components.Get<Physgun>( FindMode.EnabledInSelfAndDescendants );
+		if ( gun is not null && gun.IsGrabbing( target.Root ) )
+		{
+			gun._state = new Physgun.GrabState();
+			gun._stateHovered = new Physgun.GrabState();
+			Input.Clear( "attack1" );
+			Input.Clear( "attack2" );
+		}
+		var hands = player.Components.Get<PlayerCarry>();
+		if ( hands is not null && hands.IsCarrying && hands.Held.Id == target.Id ) hands.Drop();
 	}
 
 	// The trigger stays on cooldown while the weapon in hand is forbidden here (firing runs on the owner's machine)
@@ -51,7 +69,15 @@ public sealed class SuperuserAreasSandboxGame : SuperuserAreaGame
 		if ( player is null || !player.IsValid() ) return;
 		var inventory = player.Components.Get<PlayerInventory>( FindMode.EverythingInSelfAndDescendants );
 		var weapon = inventory is null ? null : inventory.ActiveWeapon;
-		if ( weapon is not null && weapon.IsValid() ) weapon.SetNextFire( 0.25f );
+		if ( weapon is null || !weapon.IsValid() || weapon is ScreenWeapon ) return;
+		if ( RealTime.Now >= _noticeAt && (Input.Down( "attack1" ) || Input.Down( "attack2" )) )
+		{
+			_noticeAt = RealTime.Now + 3f;
+			Sandbox.Platform.Chat.AddText( "You can't use this weapon in this area." );
+		}
+		Input.Clear( "attack1" );
+		Input.Clear( "attack2" );
+		weapon.SetNextFire( 0.25f );
 	}
 
 	public override Sandbox.UI.Panel HudParent( Scene scene )

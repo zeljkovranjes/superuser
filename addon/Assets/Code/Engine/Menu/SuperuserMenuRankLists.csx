@@ -15,7 +15,7 @@ public static class SuperuserMenuRankLists
 		{
 			case "ranks": return Ranks( state, request );
 			case "rank": return Rank( state, request.Key );
-			case "members": return Members( state, request );
+			case "members": return Members( state, actor, request );
 			case "user": return User( state, request.Key );
 			case "permissions": return Permissions( state, request, false );
 		}
@@ -96,7 +96,7 @@ public static class SuperuserMenuRankLists
 	}
 
 	// Players with rank data in a rank ("" every one, "owner" the owners), by name
-	static JsonObject Members( SuperuserHostState state, SuperuserMenuRequest request )
+	static JsonObject Members( SuperuserHostState state, string actor, SuperuserMenuRequest request )
 	{
 		var key = request.Key;
 		var ids = new List<string>();
@@ -113,7 +113,12 @@ public static class SuperuserMenuRankLists
 			if ( SuperuserMenuJson.Matches( request.Search, SuperuserMenuJson.Name( state, id ), id ) ) matches.Add( id );
 		var items = new JsonArray();
 		var first = SuperuserMenuJson.First( matches.Count, request.Page );
-		for ( var i = first; i < matches.Count && i < first + SuperuserMenuHost.PageSize; i++ ) items.Add( Member( state, matches[i], false ) );
+		for ( var i = first; i < matches.Count && i < first + SuperuserMenuHost.PageSize; i++ )
+		{
+			var member = Member( state, matches[i], false );
+			if ( key == SuperuserGroup.OwnerId ) member["releaseOwner"] = JsonValue.Create( state.MayReleaseOwner( actor, matches[i] ) );
+			items.Add( member );
+		}
 		return SuperuserMenuJson.Page( items, matches.Count );
 	}
 

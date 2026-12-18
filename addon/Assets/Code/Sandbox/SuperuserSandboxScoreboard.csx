@@ -12,6 +12,115 @@ public sealed class SuperuserSandboxScoreboard
 
 	Sandbox.UI.Panel _rows;
 	List<ScoreboardRow> _hidden = new List<ScoreboardRow>();
+	Sandbox.UI.Menu _quick;
+	ScoreboardRow _source;
+	Guid _connection;
+	bool _scoreDown;
+
+	// ScoreboardRow consumes right-click before listeners run. Extend its own popup instead: keep Steam profile,
+	// copy and the left-click player card, but send moderation through Superuser (including reasons and immunity).
+	public void QuickActions( SuperuserHost host )
+	{
+		var down = Input.Down( "Score" );
+		var scan = down || _scoreDown;
+		_scoreDown = down;
+		if ( _quick is not null )
+		{
+			if ( _quick.IsValid() && _quick.IsOpen )
+			{
+				var current = host.Scene.Get<SuperuserMenu>();
+				if ( current is not null && current.Data.IsAdmin() && _source.IsValid() && Id( _source ) == _connection
+					&& Visible( host, _source ) ) return;
+				_quick.Close();
+			}
+			_quick = null;
+			_source = null;
+		}
+		if ( !scan ) return;
+		var rows = Rows( host.Scene );
+		if ( rows is null ) return;
+		var root = rows.FindPopupPanel();
+		if ( root is null ) return;
+		foreach ( var child in root.Children )
+		{
+			var popup = child as Sandbox.UI.Popup;
+			if ( popup is null || popup.IsDeleting ) continue;
+			var row = popup.PopupSource as ScoreboardRow;
+			if ( row is null || !Visible( host, row ) ) continue;
+			var first = popup.Children.FirstOrDefault() as Sandbox.UI.Menu;
+			if ( first is null || first.ParentMenu is null ) continue;
+			var menu = host.Scene.Get<SuperuserMenu>();
+			var player = Online( menu, SuperuserHostState.PlayerId( row.Connection ) );
+			if ( player is null ) return;
+			_quick = first.ParentMenu;
+			_source = row;
+			_connection = Id( row );
+			Fill( _quick, menu, player );
+			return;
+		}
+	}
+
+	static bool Visible( SuperuserHost host, ScoreboardRow row )
+	{
+		return row.Connection is not null && row.Style.Display != DisplayMode.None
+			&& (host.Vanish.CanSee || !host.Vanish.IsOnlineVanished( row.Connection ));
+	}
+
+	// A bare staff name without Players access is not a profile.
+	static SuperuserMenuPlayer Online( SuperuserMenu menu, string id )
+	{
+		if ( id is null || menu is null || !menu.IsValid() || !menu.Data.IsAdmin() || menu.Root is null || !menu.Root.Built ) return null;
+		foreach ( var slot in menu.Root.Slots )
+		{
+			if ( slot.Id != "players" || !slot.Allowed || slot.Broken ) continue;
+			foreach ( var player in menu.Data.Players() )
+				if ( player.SteamId == id && player.Online ) return player;
+		}
+		return null;
+	}
+
+	static void Fill( Sandbox.UI.Menu popup, SuperuserMenu menu, SuperuserMenuPlayer player )
+	{
+		var kick = popup.FindOption( "#ui.scoreboard.kick" );
+		var ban = popup.FindOption( "#ui.scoreboard.ban" );
+		if ( kick is not null ) popup.Remove( kick );
+		if ( ban is not null ) popup.Remove( ban );
+		if ( kick is null && ban is null ) popup.AddSeparator();
+		Option( popup, menu, player, "", "manage_accounts" );
+		Option( popup, menu, player, "spectate", "visibility" );
+		Option( popup, menu, player, "bring", "download" );
+		Option( popup, menu, player, "goto", "upload" );
+		Option( popup, menu, player, "warn", "warning" );
+		Option( popup, menu, player, "gag", "mic_off" );
+		Option( popup, menu, player, "ungag", "mic" );
+		Option( popup, menu, player, "kick", "person_remove" );
+		Option( popup, menu, player, "ban", "gavel" );
+	}
+
+	static void Option( Sandbox.UI.Menu popup, SuperuserMenu menu, SuperuserMenuPlayer player, string action, string icon )
+	{
+		if ( action != "" && !player.Actions.Contains( action ) ) return;
+		var id = player.SteamId;
+		var label = action == "" ? SuperuserLocale.Text( "Open profile" ) : SuperuserPlayersText.ActionName( action );
+		if ( action == "spectate" && SuperuserSpectateHud.Watching( id ) ) label = SuperuserLocale.Text( "Stop spectating" );
+		else if ( action != "" && action != "spectate" && action != "ungag" && !SuperuserPlayersText.IsTeleport( action ) ) label += "…";
+		System.Action choose = () =>
+		{
+			var current = Online( menu, id );
+			if ( current is null || (action != "" && !current.Actions.Contains( action )) ) return;
+			if ( action == "spectate" )
+			{
+				SuperuserPlayerMenu.Spectate( menu.Root, id );
+				return;
+			}
+			if ( !menu.OpenNow() ) return;
+			menu.Root.Go( "players", action == "" ? id : "" );
+			if ( action == "" ) return;
+			foreach ( var slot in menu.Root.Slots )
+				if ( slot.Allowed && slot.Section is SuperuserPlayersSection players ) players.Arm( id, action );
+		};
+		popup.AddOption( label, icon, choose );
+	}
 
 	public void Show( Scene scene, HashSet<Guid> vanished, bool canSee )
 	{

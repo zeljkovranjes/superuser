@@ -5,6 +5,9 @@ public static class SuperuserAreasRulesTests
 	{
 		var failures = new List<string>();
 		Who( failures );
+		Protection( failures );
+		Loadout( failures );
+		Carrying( failures );
 		Lists( failures );
 		Overlaps( failures );
 		PropZones( failures );
@@ -17,6 +20,64 @@ public static class SuperuserAreasRulesTests
 	{
 		var area = SuperuserAreaVolume.Parse( name, "box 0 0 0 " + size + " " + size + " " + size );
 		return area;
+	}
+
+	static void Protection( List<string> failures )
+	{
+		var owner = new List<string> { "owner" };
+		var staff = new List<string> { "admin" };
+		var player = new List<string> { "player" };
+		Check( failures, "owners bypass and staff need a grant", SuperuserAreaRule.Bypasses( owner, false ) && !SuperuserAreaRule.Bypasses( staff, false )
+			&& SuperuserAreaRule.Bypasses( staff, true ) && !SuperuserAreaRule.Bypasses( null, false ) );
+		var rule = new SuperuserAreaRule( "safe" );
+		Check( failures, "PvP protection stops grabs and unattributed blasts, not ordinary world damage", rule.Protects( player, "", true, false )
+			&& rule.Protects( player, "", false, true ) && !rule.Protects( player, "", false, false ) );
+		Check( failures, "a bypass holder is still protected as a victim", rule.Protects( owner, "", true, true ) );
+		rule.Set( "who", "only" );
+		rule.AddWho( "player" );
+		rule.Set( "mode", "all" );
+		Check( failures, "a rank-specific safe zone does not protect a different rank", rule.Protects( player, "", false, false ) && !rule.Protects( staff, "", true, true ) );
+	}
+
+	static void Loadout( List<string> failures )
+	{
+		var rule = new SuperuserAreaRule( "weapons" );
+		rule.Set( "list", "block" );
+		rule.AddItem( "pistol" );
+		Check( failures, "a spawn-zone hotbar keeps its pistol but the trigger is blocked",
+			!rule.RefusesSpawn( "pistol", "", true ) && rule.RefusesUse( "pistol", "" ) );
+		Check( failures, "the same rule stops world pickups and menu grants without touching unlisted weapons",
+			rule.RefusesSpawn( "pistol", "", false ) && !rule.RefusesSpawn( "shotgun", "", false ) && !rule.RefusesUse( "shotgun", "" ) );
+		rule.Set( "spawn", "off" );
+		Check( failures, "an allowed pickup can still be forbidden to fire", !rule.RefusesSpawn( "pistol", "", false ) && rule.RefusesUse( "pistol", "" ) );
+		rule.Set( "spawn", "on" );
+		rule.Set( "use", "off" );
+		Check( failures, "a spawn-only restriction leaves the held gun usable", rule.RefusesSpawn( "pistol", "", false ) && !rule.RefusesUse( "pistol", "" ) );
+	}
+
+	static void Carrying( List<string> failures )
+	{
+		var area = Box( "plaza", 100f );
+		var rule = area.Rules.Get( "props" );
+		rule.On = true;
+		rule.Set( "who", "except" );
+		rule.AddWho( "admin" );
+		rule.Set( "list", "block" );
+		rule.AddItem( "models/crate*" );
+		var areas = new SuperuserAreasSet();
+		areas.UseMap( "maps/x", new List<SuperuserAreaVolume> { area }, false );
+		var player = new List<string> { "player" };
+		var admin = new List<string> { "admin" };
+		Check( failures, "a carried crate's edge is stopped even when existing props stay", areas.GuardsProps
+			&& areas.PropRefusal( 99f, 5f, 5f, 150f, 10f, 10f, player, "", "models/crate1.vmdl", false ) is not null
+			&& areas.PropRefusal( 99f, 5f, 5f, 150f, 10f, 10f, player, "", "models/crate1.vmdl", true ) is null );
+		Check( failures, "carrier rank and model exceptions still apply",
+			areas.PropRefusal( 99f, 5f, 5f, 150f, 10f, 10f, admin, "", "models/crate1.vmdl", false ) is null
+			&& areas.PropRefusal( 99f, 5f, 5f, 150f, 10f, 10f, player, "", "models/table.vmdl", false ) is null );
+		area.Enabled = false;
+		areas.UseMap( "maps/x", new List<SuperuserAreaVolume> { area }, false );
+		Check( failures, "disabled zones stop intercepting carries", !areas.GuardsProps &&
+			areas.PropRefusal( 99f, 5f, 5f, 150f, 10f, 10f, player, "", "models/crate1.vmdl", false ) is null );
 	}
 
 	static void Who( List<string> failures )
@@ -102,7 +163,7 @@ public static class SuperuserAreasRulesTests
 			&& !spawn.Overlaps( 100f, 100f, 400f, 110f, 110f, 420f ) );
 		var set = new SuperuserAreasSet();
 		set.UseMap( "maps/x", areas, true );
-		Check( failures, "props are refused in it for everyone", set.PropRefusal( 10f, 10f, 100f, 20f, 20f, 110f, new List<string> { "owner" }, "", "models/dev/box.vmdl", true ) is not null
+		Check( failures, "imported areas clear ordinary players' props", set.PropRefusal( 10f, 10f, 100f, 20f, 20f, 110f, new List<string> { "player" }, "", "models/dev/box.vmdl", true ) is not null
 			&& set.PropRefusal( 500f, 500f, 100f, 520f, 520f, 110f, null, "", "", true ) is null );
 		var text = SuperuserAreasSet.PackMap( "maps/x", areas, true );
 		Check( failures, "the import is marked so it happens once", SuperuserAreasSet.WasImported( text ) && !SuperuserAreasSet.WasImported( SuperuserAreasSet.PackMap( "maps/x", areas, false ) ) );

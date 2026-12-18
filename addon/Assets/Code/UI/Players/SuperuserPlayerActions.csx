@@ -16,6 +16,8 @@ public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
 	Sandbox.UI.Panel _icons;
 	Sandbox.UI.Panel _notesWrap;
 	SuperuserIconButton _notesButton;
+	SuperuserIconButton _watchButton;
+	float _watchCheck;
 	Sandbox.UI.Label _notesBadge;
 	List<string> _actions = new List<string>();
 	List<SuperuserMenuRecord> _restrictions = new List<SuperuserMenuRecord>();
@@ -86,6 +88,7 @@ public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
 		_actions = new List<string>();
 		_restrictions = new List<SuperuserMenuRecord>();
 		_icons.DeleteChildren( true );
+		_watchButton = null;
 		_notesWrap.AddClass( "hidden" );
 	}
 
@@ -130,6 +133,7 @@ public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
 	void RebuildIcons( List<string> actions )
 	{
 		_icons.DeleteChildren( true );
+		_watchButton = null;
 		for ( int i = 0; i < actions.Count && i < MostActions; i++ )
 		{
 			var action = actions[i];
@@ -149,8 +153,26 @@ public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
 		System.Action click = () => { Trigger( action ); };
 		var button = _icons.AddChild( new SuperuserIconButton( icon, tip, "", click ) );
 		button.AddClass( "player-action-icon" );
+		if ( action == "spectate" )
+		{
+			_watchButton = button;
+			_watchCheck = 0f;
+		}
 		if ( action == "ban" || action == "banip" || action == "kick" ) button.AddClass( "destructive" );
 		else if ( action == "gag" || action == "warn" ) button.AddClass( "warn" );
+	}
+
+	public override void Tick()
+	{
+		base.Tick();
+		if ( _watchButton is null || RealTime.Now < _watchCheck ) return;
+		_watchCheck = RealTime.Now + 0.25f;
+		var stop = SuperuserSpectateHud.Watching( _steamId );
+		if ( stop == _watchButton.Active ) return;
+		_watchButton.Active = stop;
+		_watchButton.SetIcon( stop ? "eye-off" : "eye" );
+		_watchButton.Rename( stop ? SuperuserLocale.Text( "Stop spectating" ) + "\n/unspectate"
+			: SuperuserPlayersText.ActionName( "spectate" ) + "\n" + SuperuserPlayersText.ActionHint( "spectate" ) + "\n/spectate " + _steamId );
 	}
 
 	void OpenNotes()
@@ -161,6 +183,11 @@ public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
 
 	void Trigger( string action )
 	{
+		if ( action == "spectate" )
+		{
+			SuperuserPlayerMenu.Spectate( this, _steamId );
+			return;
+		}
 		if ( action == "note" )
 		{
 			OpenNotes();

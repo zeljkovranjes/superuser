@@ -15,6 +15,38 @@ public sealed class CAnticheatShotTrack
 
 	public int Count => _count;
 
+	double _started = -1;
+	double _lastFire = -1;
+	double _delay;
+	int _frames;
+	public int Pulls { get; private set; }
+	public double UsedAt { get; set; }
+	public Guid ShooterId { get; set; }
+	public double BlockUntil { get; set; } = -1;
+
+	/// <summary>One attack event per volley, including misses. Never infer a rate from a single packet
+	/// burst. Count against a whole window even while the first magazine is still firing.</summary>
+	public bool Fired( double now, double window, double delay, int burst, bool hitched )
+	{
+		if ( delay <= 0 || hitched || now < _lastFire || delay != _delay || now - _started > window )
+		{
+			_started = -1;
+			BlockUntil = -1;
+			if ( hitched || delay <= 0 ) return false;
+		}
+		if ( _started < 0 )
+		{
+			_started = now;
+			_delay = delay;
+			_frames = 0;
+			Pulls = 0;
+		}
+		if ( now != _lastFire || Pulls == 0 ) _frames++;
+		_lastFire = now;
+		Pulls++;
+		return _frames >= 4 && now - _started >= 0.15 && Pulls > AllowedPellets( window, delay, 1, burst );
+	}
+
 	/// <summary>When the newest hit arrived (negative before the first).</summary>
 	public double LastAt => _count == 0 ? -1 : _time[Index( 0 )];
 

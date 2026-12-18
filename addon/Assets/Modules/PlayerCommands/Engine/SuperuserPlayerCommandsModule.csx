@@ -74,6 +74,17 @@ public sealed class SuperuserPlayerCommandsModule : SuperuserModule
 	public override void OnDamage( GameObject victim, GameObject attacker )
 	{
 		var world = World();
+		// Spectating grants no protection. Only outgoing damage to something else is blocked.
+		if ( world is not null && world.Watches.Count > 0 && attacker is not null && attacker.IsValid() )
+		{
+			var adapter = SuperuserHost.Find( Game.ActiveScene ).Adapter;
+			var source = adapter.PlayerOf( attacker );
+			if ( source is not null && world.Watches.Active( source.Id ) && adapter.Body( source ) != victim )
+			{
+				Superuser.Cancel();
+				return;
+			}
+		}
 		var owner = victim is null || victim.Network is null ? null : victim.Network.Owner;
 		if ( world is not null && owner is not null && victim.Components.Get<Player>() is not null && world.Shields( world.Ids.Id( owner ) ) )
 			Superuser.Cancel();
@@ -99,11 +110,11 @@ public sealed class SuperuserPlayerCommandsModule : SuperuserModule
 		RefuseGrab( player, target );
 	}
 
-	// Frozen and jailed players don't spawn, use tools or grab
+	// Frozen, jailed and spectating players don't spawn, use tools or grab.
 	void RefuseHeld( Connection player )
 	{
 		var world = World();
-		if ( world is not null && player is not null && world.Held( world.Ids.Id( player ) ) is not null ) Superuser.Cancel();
+		if ( world is not null && player is not null && (world.Watches.Active( player.Id ) || world.Held( world.Ids.Id( player ) ) is not null) ) Superuser.Cancel();
 	}
 
 	// ... and nobody moves them or their cell

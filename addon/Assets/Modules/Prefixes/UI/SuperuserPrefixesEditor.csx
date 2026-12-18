@@ -88,8 +88,7 @@ public sealed class SuperuserPrefixesEditor : Sandbox.UI.Panel
 	{
 		var row = section.Add( new SuperuserPropertyRow( title, "choice" ) );
 		var dropdown = row.AddDropdown();
-		dropdown.AddGroup( SuperuserLocale.Text( "Presets" ) );
-		foreach ( var preset in SuperuserPrefixEffectPresets.All() ) dropdown.AddWithHint( preset.Id, preset.Title, preset.Description );
+		SuperuserPrefixesCode.AddChoices( dropdown, SuperuserPrefixEffectPresets.All(), "", "Animated", "Static" );
 		dropdown.AddGroup( SuperuserLocale.Text( "Your own" ) );
 		dropdown.AddWithHint( Custom, SuperuserLocale.Text( "Custom code" ), SuperuserLocale.Text( "An effect script, written in the code editor." ) );
 		System.Action<string> changed = value => { Picked( part, value ); };
@@ -156,6 +155,8 @@ public sealed class SuperuserPrefixesEditor : Sandbox.UI.Panel
 	{
 		if ( value == Custom )
 		{
+			// Opening the editor doesn't replace a preset until the script is edited.
+			ShowStyle( part == "tag" ? _tagEffect : _nameEffect, StyleOf( part ) );
 			Code( part );
 			return;
 		}
@@ -195,12 +196,15 @@ public sealed class SuperuserPrefixesEditor : Sandbox.UI.Panel
 	}
 
 	/// <summary>The draft as a prefix; throws with what's wrong.</summary>
-	public SuperuserPrefix Draft()
+	public SuperuserPrefix Draft() => ReadDraft( DraftId() );
+
+	string DraftId() => _isNew ? (_id.Text ?? "").Trim().ToLowerInvariant() : _loaded.Id;
+
+	SuperuserPrefix ReadDraft( string id )
 	{
 		var palette = new List<string>();
 		foreach ( var item in (_palette.Text ?? "").Split( ',' ) )
 			if ( item.Trim() != "" ) palette.Add( item.Trim() );
-		var id = _isNew ? (_id.Text ?? "").Trim().ToLowerInvariant() : _loaded.Id;
 		return new SuperuserPrefix( id, _name.Text, _tag.Text, _template.Text, SuperuserPrefixStyle.Parse( _tagStyle ), SuperuserPrefixStyle.Parse( _nameStyle ), palette );
 	}
 
@@ -227,9 +231,11 @@ public sealed class SuperuserPrefixesEditor : Sandbox.UI.Panel
 	{
 		SuperuserPrefix draft = null;
 		var problem = "";
+		var id = DraftId();
 		try
 		{
-			draft = Draft();
+			// An unsaved prefix can preview effects before it has an id. Save always uses the actual Draft().
+			draft = ReadDraft( id == "" ? "preview" : id );
 			problem = Mistake( "Tag effect", draft.TagStyle ) ?? Mistake( "Name effect", draft.NameStyle ) ?? "";
 		}
 		catch ( Exception e )
@@ -237,8 +243,9 @@ public sealed class SuperuserPrefixesEditor : Sandbox.UI.Panel
 			problem = e.Message;
 		}
 
-		_problem.Text = problem != "" ? problem : _serverProblem;
-		_save.SetEnabled( _canManage && problem == "", !_canManage ? "Changing prefixes needs prefixes.manage." : problem );
+		var refusal = problem == "" && id == "" ? "Enter an ID to save this prefix." : problem;
+		_problem.Text = refusal != "" ? refusal : _serverProblem;
+		_save.SetEnabled( _canManage && refusal == "", !_canManage ? "Changing prefixes needs prefixes.manage." : refusal );
 		return problem == "" ? draft : null;
 	}
 

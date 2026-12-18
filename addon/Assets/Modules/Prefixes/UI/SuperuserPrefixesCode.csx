@@ -5,6 +5,17 @@
 /// </summary>
 public static class SuperuserPrefixesCode
 {
+	/// <summary>Group the shipped scripts without compiling them just to open a picker.</summary>
+	public static void AddChoices( SuperuserDropdown dropdown, List<SuperuserPrefixEffectPreset> choices, string key, string animated, string still )
+	{
+		dropdown.AddGroup( SuperuserLocale.Text( animated ) );
+		foreach ( var choice in choices )
+			if ( choice.IsAnimated ) dropdown.AddWithHint( key + choice.Id, choice.Title, choice.Description );
+		dropdown.AddGroup( SuperuserLocale.Text( still ) );
+		foreach ( var choice in choices )
+			if ( !choice.IsAnimated ) dropdown.AddWithHint( key + choice.Id, choice.Title, choice.Description );
+	}
+
 	public static int[] Highlight( string source )
 	{
 		source ??= "";

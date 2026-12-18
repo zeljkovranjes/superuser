@@ -14,7 +14,7 @@ public static class SuperuserAreasCommands
 		Superuser.Command( new SuperuserCommandDescriptor( "area", SuperuserAreasModule.Manage, "Draw, change, list or remove areas and their rules. Example: /area edit spawn", SuperuserExecutionPolicy.ChangesState )
 			.Argument( SuperuserArgumentDescriptor.Choice( "action", "What to do: edit, save, cancel, list, rule, copy, enable, disable, message, title, exit, remove; add takes typed coordinates.", Actions.Split( ',' ).ToList() ) )
 			.Argument( SuperuserArgumentDescriptor.Text( "name", "The area's name, for example spawn (several: spawn,lobby)." ).Optional() )
-			.Argument( SuperuserArgumentDescriptor.Remainder( "detail", "edit: [color] [height] [depth]. rule: <rule> <setting> [value]. copy: the areas to copy to. enable, disable, remove: more areas. message, exit: the text. title: title | subtitle. add: box or polygon coordinates and a message." ).Optional() ) );
+			.Argument( SuperuserArgumentDescriptor.Remainder( "detail", "edit: [color] [height] [depth], or top to aim a new height. rule: <rule> <setting> [value]. copy: the areas to copy to. enable, disable, remove: more areas. message, exit: the text. title: title | subtitle. add: box or polygon coordinates and a message." ).Optional() ) );
 	}
 
 	/// <summary>/area, run by the Area Manager.</summary>

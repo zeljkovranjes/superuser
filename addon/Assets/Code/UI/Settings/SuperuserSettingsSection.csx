@@ -49,6 +49,9 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 		key.ResetWith = reset;
 		key.SetTip( SuperuserLocale.Text( "Tap to open or close the menu. Function keys are reserved by the game." ) );
 		if ( SuperuserLocale.IsEnabled() ) AddLanguage();
+		System.Action<bool> commandBar = on => { SuperuserUiMemory.SetFlag( SuperuserCommandBarKey.EnabledKey, on ); };
+		AddToggle( SuperuserLocale.Text( "Command bar shortcut" ), SuperuserCommandBarKey.EnabledKey, true,
+			SuperuserLocale.Text( "Open the command bar with / or your custom key when the server allows it. Chat commands still work when off." ), commandBar );
 		System.Action<bool> peek = on => { SuperuserUiMemory.SetFlag( PeekKey, on ); };
 		AddToggle( SuperuserLocale.Text( "Hold key to peek" ), PeekKey, true, SuperuserLocale.Text( "Hold the menu key to keep the menu open until released." ), peek );
 		System.Action<bool> freeze = on => { SuperuserUiMemory.SetFlag( FreezeKey, on ); };

@@ -152,6 +152,11 @@ public sealed class SuperuserAreas
 		host.State.Menu.Changed();
 		if ( Full ) Superuser.MenuChanged( ListName );
 		if ( Full ) Superuser.MenuChanged( AreaList );
+		if ( Set.Watched == 0 )
+		{
+			var net = SuperuserAreasNet.Find( scene );
+			if ( net is not null ) Presence.Rest( net );
+		}
 	}
 
 	// What /area's last words may be: rules and their settings, ranks, teams, game mounts and the areas
@@ -229,6 +234,11 @@ public sealed class SuperuserAreas
 		catch ( Exception ) { return ""; }
 	}
 
+	public bool Bypasses( Connection player, List<string> ranks )
+	{
+		return player is not null && SuperuserAreaRule.Bypasses( ranks, Full && Superuser.Has( player, SuperuserAreasModule.Bypass ) );
+	}
+
 	/// <summary>
 	/// The area whose rule <paramref name="kind"/> applies to <paramref name="player"/> at <paramref name="at"/>, or null.
 	/// Only props rules apply while the Area Manager is off.
@@ -239,14 +249,16 @@ public sealed class SuperuserAreas
 		var volume = Set.Winner( kind, at.x, at.y, at.z );
 		if ( volume is null ) return null;
 		var rule = volume.Rules.Active( kind );
-		return rule.Applies( Superuser.RanksOf( player ), TeamOf( player ) ) ? volume : null;
+		var ranks = Superuser.DirectRanksOf( player );
+		return !Bypasses( player, ranks ) && rule.Applies( ranks, TeamOf( player ) ) ? volume : null;
 	}
 
 	/// <summary>Why a prop of this model, owned by <paramref name="owner"/>, with these bounds may not be here; null when it may.</summary>
 	public string PropRefusal( Connection owner, string model, Vector3 low, Vector3 high, bool clearing )
 	{
-		if ( Set.Watched == 0 ) return null;
-		var ranks = owner is null ? null : Superuser.RanksOf( owner );
+		if ( !Set.GuardsProps ) return null;
+		var ranks = owner is null ? null : Superuser.DirectRanksOf( owner );
+		if ( Bypasses( owner, ranks ) ) return null;
 		var volume = Set.PropRefusal( low.x, low.y, low.z, high.x, high.y, high.z, ranks, TeamOf( owner ), model, clearing );
 		if ( volume is null ) return null;
 		return SuperuserAreasImport.IsPropFree( volume ) ? "This area is prop-free." : "You can't place that prop in " + volume.Name + ".";

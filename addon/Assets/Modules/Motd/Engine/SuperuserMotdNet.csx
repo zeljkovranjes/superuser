@@ -9,11 +9,8 @@ public sealed class SuperuserMotdNet : Component
 {
 	public const string DocumentFile = "motd.document";
 	public const string ServerFile = "motd.server";
-	const float SaveSeconds = 2f;
 	const float ReadyAfter = 1f;
-	const int MostSavers = 64;
-
-	Dictionary<string, float> _savedAt = new Dictionary<string, float>();
+	SuperuserRateLimiter _saves = new SuperuserRateLimiter( 1.0, 0.5 );
 	bool _loaded;
 	bool _halted;
 	bool _shownThisSession;
@@ -125,7 +122,9 @@ public sealed class SuperuserMotdNet : Component
 		Mode = Superuser.SettingValue( SuperuserMotdModule.ShowSetting );
 		Delay = (float)Superuser.SettingNumber( SuperuserMotdModule.DelaySetting );
 		Source = Superuser.SettingValue( SuperuserMotdModule.SourceSetting );
-		Page = Superuser.SettingValue( SuperuserMotdModule.UrlSetting );
+		var address = (Superuser.SettingValue( SuperuserMotdModule.UrlSetting ) ?? "").Trim();
+		Page = SuperuserMotdMarkup.IsAddress( address, true ) ? address : "";
+		if ( address != "" && Page == "" ) Log.Warning( "MOTD: the page needs a valid https:// address." );
 	}
 
 	// On a player's machine: once the message is here (and the delay passed), it shows as the mode says
@@ -182,28 +181,24 @@ public sealed class SuperuserMotdNet : Component
 	public void AskSaveHtml( string html )
 	{
 		var caller = Rpc.Caller ?? Connection.Local;
-		if ( caller is null || !SuperuserHost.IsHostMachine() ) return;
-		html = html ?? "";
-		if ( !Superuser.Has( caller, SuperuserMotdModule.EditPermission ) )
+		if ( !MaySave( caller ) ) return;
+		if ( html is null ) { Answer( caller, false, "Missing HTML." ); return; }
+		try
 		{
-			Answer( caller, false, "You may not change the message of the day." );
+			var problem = Superuser.ModuleWrite( SuperuserMotdModule.HtmlFile, SuperuserMotdMarkup.PackPage( html ) );
+			if ( problem is not null )
+			{
+				Answer( caller, false, "Not saved: " + problem );
+				return;
+			}
+		}
+		catch ( Exception e )
+		{
+			Answer( caller, false, "Not saved: " + e.Message );
 			return;
 		}
-
-		if ( html.Length > 24000 )
-		{
-			Answer( caller, false, "The HTML is too long." );
-			return;
-		}
-
-		var problem = Superuser.ModuleWrite( SuperuserMotdModule.HtmlFile, SuperuserMotdMarkup.PackPage( html ) );
-		if ( problem is not null )
-		{
-			Answer( caller, false, "Not saved: " + problem );
-			return;
-		}
-
 		Html = html;
+		Log.Info( $"MOTD: {caller.DisplayName} ({caller.SteamId}) saved the HTML page." );
 		Answer( caller, true, "Saved the HTML page." );
 	}
 
@@ -212,17 +207,21 @@ public sealed class SuperuserMotdNet : Component
 	public void AskSave( string json )
 	{
 		var caller = Rpc.Caller ?? Connection.Local;
-		if ( caller is null || !SuperuserHost.IsHostMachine() ) return;
-		var key = caller.Id.ToString();
-		if ( _savedAt.ContainsKey( key ) && RealTime.Now - _savedAt[key] < SaveSeconds )
+		if ( !MaySave( caller ) ) return;
+		Answer( caller, Save( caller, json ), _problem );
+	}
+
+	bool MaySave( Connection caller )
+	{
+		if ( caller is null || !SuperuserHost.IsHostMachine() || _halted ) return false;
+		if ( !_saves.Allow( caller.Id.ToString(), RealTime.Now, 1.0 ) )
 		{
 			Answer( caller, false, "Saving too fast: wait a moment." );
-			return;
+			return false;
 		}
-
-		if ( _savedAt.Count >= MostSavers ) _savedAt.Clear();
-		_savedAt[key] = RealTime.Now;
-		Answer( caller, Save( caller, json ), _problem );
+		if ( Superuser.Has( caller, SuperuserMotdModule.EditPermission ) ) return true;
+		Answer( caller, false, "You may not change the message of the day." );
+		return false;
 	}
 
 	string _problem = "";
@@ -230,8 +229,7 @@ public sealed class SuperuserMotdNet : Component
 	bool Save( Connection caller, string json )
 	{
 		_problem = "";
-		if ( !Superuser.Has( caller, SuperuserMotdModule.EditPermission ) ) _problem = "You may not change the message of the day.";
-		else if ( (json ?? "").Length > SuperuserMotdDocument.MostSize ) _problem = "The message is too long.";
+		if ( (json ?? "").Length > SuperuserMotdDocument.MostSize ) _problem = "The message is too long.";
 		if ( _problem != "" ) return false;
 		try
 		{

@@ -5,6 +5,7 @@ public static class SuperuserAreasBuilderTests
 	{
 		var failures = new List<string>();
 		Clicked( failures );
+		Aiming( failures );
 		MapFiles( failures );
 		OlderFile( failures );
 		Limits( failures );
@@ -20,6 +21,27 @@ public static class SuperuserAreasBuilderTests
 		draft.Add( 400f, 400f, 100f );
 		draft.Add( 0f, 400f, 100f );
 		return draft;
+	}
+
+	static void Aiming( List<string> failures )
+	{
+		var saved = Square( "spawn" );
+		var draft = saved.Editable();
+		Check( failures, "preview a ceiling above the highest corner", draft.AimedHeight( 191.8f ) == 88 && draft.Ceiling == 360f );
+		Check( failures, "aim does not flatten a sloping floor", draft.AimTop( 191.8f ) is null && draft.Height == 88 && draft.Ceiling == 192f
+			&& draft.Floor == 92f && draft.Count == 4 && draft.Ground( 1 ) == 104f && draft.PointX( 1 ) == 400f );
+		Check( failures, "cancelling a height edit keeps the saved area", saved.Contains( 200f, 200f, 250f ) && !draft.Contains( 200f, 200f, 250f ) );
+		var again = SuperuserAreasSet.Clone( draft ).Editable();
+		Check( failures, "set the top again after saving", again.Ceiling == 192f && again.AimTop( 400f ) is null && again.Ceiling == 400f && again.Ground( 0 ) == 100f );
+		Check( failures, "floor and sky aim clamp to the supported heights", again.AimTop( -500f ) is null && again.Ceiling == 120f
+			&& again.AimTop( 40000f ) is null && again.Height == SuperuserAreaVolume.MaxHeight );
+		Check( failures, "invalid aim cannot poison a valid outline", again.AimTop( float.NaN ) is not null && again.Height == SuperuserAreaVolume.MaxHeight );
+		again.Undo();
+		again.Undo();
+		Check( failures, "a floor must close before setting height", again.AimTop( 200f ) is not null && again.Count == 2 );
+		var old = SuperuserAreaVolume.Parse( "old", "box -32 -64 -10 32 64 96" ).Editable();
+		Check( failures, "an older box can change height without redrawing", old.AimTop( 82f ) is null && old.Floor == -10f && old.Ceiling == 82f
+			&& old.Contains( 31f, 63f, 81f ) && !old.Contains( 33f, 63f, 81f ) );
 	}
 
 	static void Clicked( List<string> failures )

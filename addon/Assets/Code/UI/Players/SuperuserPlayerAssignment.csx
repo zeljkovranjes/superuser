@@ -21,7 +21,9 @@ public sealed class SuperuserPlayerAssignment : Sandbox.UI.Panel
 
 	public static bool Allowed( SuperuserMenuData data, SuperuserMenuProfile player, bool rank )
 	{
-		if ( player is null || player.SteamId == data.SteamId() || player.Rank == SuperuserRanksRules.Owner || player.Refused != "" ) return false;
+		if ( player is null || player.SteamId == data.SteamId() ) return false;
+		if ( player.Rank == SuperuserRanksRules.Owner ) return rank && player.ReleaseOwner;
+		if ( player.Refused != "" ) return false;
 		if ( rank ) return data.Has( SuperuserPermissions.RanksManage );
 		if ( !data.Has( "prefixes.assign" ) ) return false;
 		foreach ( var module in data.Modules() )
@@ -150,7 +152,7 @@ public sealed class SuperuserPlayerAssignment : Sandbox.UI.Panel
 			_save.SetEnabled( value != _own, SuperuserLocale.Text( "Choose a different prefix." ) );
 			return;
 		}
-		_length.SetClass( "hidden", value == SuperuserRanksRules.Player || value == SuperuserRanksRules.Owner );
+		_length.SetClass( "hidden", _player.ReleaseOwner || value == SuperuserRanksRules.Player || value == SuperuserRanksRules.Owner );
 		_problem.Text = value == SuperuserRanksRules.Owner ? SuperuserLocale.Text( "Owners have all permissions. This grant is permanent." ) : "";
 		_save.SetEnabled( true, "" );
 	}

@@ -5,7 +5,7 @@
 /// machine to move or push their body (movement is simulated there). Every machine holds its own player's input while
 /// they are held (<see cref="SuperuserPlayerCommandsHold"/>), shows announcements and runs an admin's spectating.
 /// </summary>
-public sealed class SuperuserPlayerCommandsNet : Component, Global.IConnectionEvents, Global.ISpawnEvents, IToolActionEvents, ICleanupEvents
+public sealed class SuperuserPlayerCommandsNet : Component, Global.IConnectionEvents, Global.ISpawnEvents, IToolActionEvents, ICleanupEvents, Global.IPlayerEvents, Component.INetworkListener
 {
 	/// <summary>Held players: "steamid mode x y z" entries joined by ';' (mode f frozen, j jailed, b both; tenths of a unit).</summary>
 	[Sync( SyncFlags.FromHost )] public string Held { get; set; } = "";
@@ -45,6 +45,30 @@ public sealed class SuperuserPlayerCommandsNet : Component, Global.IConnectionEv
 	{
 		if ( _world is not null ) _world.Release( this );
 		_local.Clear();
+	}
+
+	// Watches belong to the host that authorised them, not to the next host.
+	public void OnBecameHost( Connection previousHost )
+	{
+		_local.Watch( "" );
+	}
+
+	public void OnHostChanged( Connection previousHost, Connection newHost )
+	{
+		_local.Watch( "" );
+	}
+
+	public void OnDisconnected( Connection channel )
+	{
+		if ( _world is not null ) _world.CheckWatches( this, channel.Id );
+	}
+
+	// Sandbox asks this even for an object without a per-object grab hook.
+	public void OnPlayerCarry( PlayerCarryEvent e )
+	{
+		if ( _world is null || e.Cancelled || e.Player is null ) return;
+		var owner = e.Player.Network.Owner;
+		if ( owner is not null && _world.Watches.Active( owner.Id ) ) e.Cancelled = true;
 	}
 
 	// ---- Host to one player's machine

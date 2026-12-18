@@ -141,7 +141,7 @@ public static class SuperuserSettingActions
 		var registry = state.Settings.Registry;
 		var key = definition.Key;
 		var wanted = definition.Canonical( value );
-		var old = rank == "" ? registry.Value( key ) : Override( registry, key, rank );
+		var old = rank == "" ? registry.Value( key ) : registry.Override( key, rank );
 		if ( old == wanted ) return Refused( "nochange", $"{Label( definition )} is already {Show( wanted )}{For( rank )}." );
 		var failed = Commit( state, definition, rank, wanted );
 		if ( failed is not null ) return failed;
@@ -161,7 +161,7 @@ public static class SuperuserSettingActions
 		var stored = saved is null ? null : rank == "" ? saved.Value( key ) : saved.Override( key, rank );
 		if ( stored is null )
 			return Refused( "nochange", rank == "" ? $"{Label( definition )} is already at its default, {Show( definition.Default )}." : $"{rank} has no value of its own for {key}." );
-		var old = rank == "" ? state.Settings.Registry.Value( key ) : Override( state.Settings.Registry, key, rank ) ?? stored;
+		var old = rank == "" ? state.Settings.Registry.Value( key ) : state.Settings.Registry.Override( key, rank ) ?? stored;
 		var failed = Commit( state, definition, rank, null );
 		if ( failed is not null ) return failed;
 		var undo = $"set {key} {Quote( old )}{RankSuffix( rank )}";
@@ -353,12 +353,6 @@ public static class SuperuserSettingActions
 		if ( mine == SuperuserGroup.OwnerId || mine == SuperuserRankResolver.Console ) return null;
 		var level = group is null ? SuperuserOwners.OwnerImmunity : state.Resolver.GroupLevel( rank );
 		return level < state.Resolver.Immunity( actor ) ? null : Refused( "denied", $"Only ranks above {rank} (or an owner) can give it values of its own." );
-	}
-
-	static string Override( SuperuserSettingRegistry registry, string key, string rank )
-	{
-		var overrides = registry.Overrides( key );
-		return overrides.ContainsKey( rank ) ? overrides[rank] : null;
 	}
 
 	static string Label( SuperuserSettingDefinition definition ) => $"{definition.Title} ({definition.Key})";

@@ -117,6 +117,8 @@ public sealed class SuperuserMotdView : Sandbox.UI.Panel
 
 			var label = row.AddChild( new Sandbox.UI.Label( "", "motd-words" ) );
 			label.IsRich = true;
+			label.Tokenize = false;
+			label.Style.PointerEvents = Editing ? Sandbox.UI.PointerEvents.None : Sandbox.UI.PointerEvents.All;
 			label.Text = SuperuserMotdMarkup.Rich( lines[i] == "" ? " " : lines[i], player, players, _hostname, _map );
 		}
 	}

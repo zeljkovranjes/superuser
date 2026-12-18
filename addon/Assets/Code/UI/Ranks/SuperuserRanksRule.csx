@@ -29,7 +29,7 @@ public sealed class SuperuserRanksRule : Sandbox.UI.Panel
 		AddClass( "ranks-rule" );
 		var own = setting.Override( rank );
 		var sourceRank = SuperuserRanksGameplay.SourceRank( context.Find( rank ), setting );
-		var value = sourceRank == "" ? setting.Value : setting.Override( sourceRank );
+		var value = SuperuserRanksGameplay.ValueAt( setting, sourceRank );
 		AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( setting.Description ) ) ).AddClass( "modal-text" );
 		var source = SuperuserRanksGameplay.SourceLabel( context, rank, sourceRank );
 		if ( sourceRank != "" ) source += " · " + SuperuserLocale.Text( "Server" );

@@ -4,7 +4,7 @@
 /// modules, and vanished staff are hidden from Sandbox's scoreboard and kept from shooting, using, dropping, spraying
 /// or dying on their own machine. Lives on Superuser's object, so it exists on every machine.
 /// </summary>
-public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConnectionEvents, Global.ISpawnEvents, IToolActionEvents, Global.IAdminEvents, Global.IPlayerEvents
+public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConnectionEvents, Global.ISpawnEvents, IToolActionEvents, Global.IAdminEvents, Global.IPlayerEvents, Component.IDamageable.IEvents
 {
 	const float WatchSeconds = 1f;
 	const int MaximumGagged = 256;
@@ -16,7 +16,10 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 	List<string> _quietActions = new List<string> { "attack1", "attack2", "reload", "use", "drop", "die", "spray" };
 	float _watchedAt = -100f;
 
-	public override bool IsGameAdmin( Connection connection ) => Permissions.Has( connection, Permissions.Admin );
+	// A rank-derived Sandbox admin is not a Superuser owner. Only the operator can issue this marker;
+	// without it actual native administrators keep their existing authority.
+	public override bool IsGameAdmin( Connection connection ) =>
+		Permissions.Has( connection, Permissions.Admin ) && !connection.HasPermission( "superuser.delegated" );
 
 	public override bool CanGag() => true;
 
@@ -149,16 +152,34 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 	{
 		var host = SuperuserHost.Find( Scene );
 		if ( host is null ) return;
+		_scoreboard.QuickActions( host );
 		if ( RealTime.Now - _watchedAt >= WatchSeconds )
 		{
 			_watchedAt = RealTime.Now;
 			if ( _settings.Baseline is not null && host.State is not null && host.State.IsReady )
 				SuperuserSandboxSettings.CheckConsole( _settings, host.State );
+			if ( Networking.IsDedicatedServer && Networking.IsHost ) RefreshDelegates();
 			foreach ( var player in Scene.GetAllComponents<Player>() ) SuperuserSandboxGrabHook.Attach( player.GameObject );
 			if ( host.State is not null && host.State.Vanish.Count > 0 ) SuperuserSandboxVanishGrab.AttachAll( Scene );
 		}
 
 		if ( host.State is not null && host.State.IsReady ) _grabs.Sweep( host.State, host );
+	}
+
+	HashSet<Guid> _delegated = new HashSet<Guid>();
+
+	// Refresh the UI only from claims actually loaded by the engine. Refresh one last time on revocation,
+	// even if the operator has disabled or removed the bridge module.
+	void RefreshDelegates()
+	{
+		if ( _delegated.Count > 256 ) _delegated.Clear();
+		foreach ( var connection in Connection.All )
+		{
+			if ( connection.IsDedicatedServer ) continue;
+			if ( connection.HasPermission( "superuser.delegated" ) ) _delegated.Add( connection.Id );
+			else if ( !_delegated.Remove( connection.Id ) ) continue;
+			Permissions.Refresh( connection );
+		}
 	}
 
 	// The host re-asks for a player's carry (PlayerCarry.CanCarry), which raises this: a vanished player carries nothing
@@ -208,14 +229,40 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 		state.Activity.Write( state, "tools", e.Player, "used", null, e.Tool.Name );
 	}
 
+	// After every damage veto, before a lethal hit removes the body. Never infer an attack from a cancelled hit.
+	public void OnDamaged( Component.IDamageable.DamageEvent e )
+	{
+		if ( e.Cancelled || e.AcceptedDamage <= 0 || e.Victim is null || !e.Victim.IsValid() ) return;
+		var victim = e.Victim.Components.Get<Player>();
+		if ( victim is null ) return;
+		var state = State();
+		if ( state is null || !state.IsReady ) return;
+		var attacker = PlayerOf( e.Instigator );
+		var actor = SuperuserHostState.PlayerId( attacker );
+		var target = SuperuserHostState.PlayerId( victim.Network.Owner );
+		if ( actor is null || target is null || actor == target || state.Vanish.IsVanished( actor ) || state.Vanish.IsVanished( target ) ) return;
+		var body = Body( attacker );
+		var from = body is null ? e.Instigator.WorldPosition : body.WorldPosition;
+		state.Activity.Combat.Hit( actor, target, RealTime.Now, e.AcceptedDamage, from, victim.WorldPosition );
+	}
+
 	public void OnPlayerDied( Player player, PlayerDiedParams args )
 	{
 		var state = State();
 		if ( state is null || !state.IsReady || player is null ) return;
 		var victim = player.Network.Owner;
 		var killer = PlayerOf( args.Instigator );
-		if ( killer is null || killer == victim ) state.Activity.Write( state, "kills", victim, "died", null, "" );
-		else state.Activity.Write( state, "kills", killer, "killed", victim, "" );
+		var id = SuperuserHostState.PlayerId( victim );
+		if ( killer is null || killer == victim )
+		{
+			state.Activity.Combat.Forget( id );
+			state.Activity.Write( state, "kills", victim, "died", null, "" );
+			return;
+		}
+		var body = Body( killer );
+		var from = body is null ? args.Instigator.WorldPosition : body.WorldPosition;
+		var log = state.Activity.Combat.Finish( SuperuserHostState.PlayerId( killer ), id, RealTime.Now, from, player.WorldPosition );
+		state.Activity.Write( state, "kills", killer, log, victim, "" );
 	}
 
 	SuperuserHostState State()

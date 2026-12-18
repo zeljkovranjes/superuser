@@ -50,7 +50,24 @@ public sealed class SuperuserAreaRule
 
 	public static bool IsKind( string kind ) => kind is not null && kind != "" && kind.IndexOf( ',' ) < 0 && ("," + Kinds + ",").Contains( "," + kind + "," );
 
-	public bool HasList => ("," + Listed + ",").Contains( "," + Kind + "," );
+	public bool HasList => Kind == "props" || Kind == "tools" || Kind == "weapons";
+
+	/// <summary>Bypass is an actor privilege, not a loss of the safe zone's protection or welcome messages.</summary>
+	public static bool Bypasses( List<string> ranks, bool granted ) => granted || (ranks is not null && ranks.Count > 0 && ranks[0] == "owner");
+
+	/// <summary>Safe zones always stop forced movement, even a blast with no identified player attacker.</summary>
+	public bool Protects( List<string> ranks, string team, bool pvp, bool forced )
+	{
+		return (forced || pvp || Mode == "all") && Applies( ranks, team );
+	}
+
+	/// <summary>Inventory grants (loadout, restored hotbar) are not world pickups or menu spawns.</summary>
+	public bool RefusesSpawn( string name, string path, bool inventoryGrant )
+	{
+		return Spawn && !inventoryGrant && Restricts( name, path );
+	}
+
+	public bool RefusesUse( string name, string path ) => Use && Restricts( name, path );
 
 	/// <summary>Whether this rule, while on, applies to a player with these ranks (winner first) and team ("" for none).</summary>
 	public bool Applies( List<string> ranks, string team )
@@ -78,7 +95,7 @@ public sealed class SuperuserAreaRule
 	/// </summary>
 	public bool Restricts( string name, string path )
 	{
-		if ( !HasList || ListMode == "all" ) return true;
+		if ( ListMode == "all" || !HasList ) return true;
 		var listed = Holds( Normal( name ), Normal( path ) );
 		return ListMode == "block" ? listed : !listed;
 	}

@@ -12,6 +12,9 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 	/// <summary>Online players' ranks: {"players":[{"steamId","rank","immunity"}]}.</summary>
 	[Sync( SyncFlags.FromHost )] public string Ranks { get; set; } = "";
 
+	/// <summary>The server's command bar switch. This does not turn off commands in chat.</summary>
+	[Sync( SyncFlags.FromHost )] public bool CommandBarEnabled { get; set; } = true;
+
 	/// <summary>Online players who are gagged now, comma separated Steam IDs: every machine stops playing their voice.</summary>
 	[Sync( SyncFlags.FromHost )] public string Gagged { get; set; } = "";
 
@@ -376,9 +379,10 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 		var id = SuperuserHostState.PlayerId( sender );
 		if ( id is null || e.RecipientFilter is not null ) return;
 		var text = (e.Message ?? "").Trim();
-		if ( OpensMenu( text ) && _state.IsStaff( id ) )
+		var command = _state.Dispatcher.ChatCommand( text );
+		if ( command != "" ) e.Suppress = true;
+		if ( command == "menu" && _state.IsStaff( id ) )
 		{
-			e.Suppress = true;
 			if ( Connection.Local is not null && Connection.Local.Id == sender.Id ) SuperuserMenu.OpenIn( Scene );
 			else using ( Rpc.FilterInclude( sender ) ) ShowMenu();
 			return;
@@ -387,6 +391,12 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 		{
 			e.Suppress = true;
 			_state.Notify( this, sender, "You are gagged. That message was not sent." );
+			return;
+		}
+
+		if ( command != "" )
+		{
+			_state.ChatCommand( this, sender, text );
 			return;
 		}
 
@@ -407,16 +417,6 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 	{
 		if ( !FromHost() ) return;
 		SuperuserMenu.OpenIn( Scene );
-	}
-
-	static bool OpensMenu( string text )
-	{
-		var line = (text ?? "").Trim();
-		if ( line.Length < 2 || (line[0] != '!' && line[0] != '/') ) return false;
-		line = line.Substring( 1 ).TrimStart();
-		var space = line.IndexOf( ' ' );
-		var word = space < 0 ? line : line.Substring( 0, space );
-		return word.ToLowerInvariant() == "menu";
 	}
 
 	/// <summary>The Superuser object in a scene (not one being destroyed), or null.</summary>

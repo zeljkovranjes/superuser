@@ -37,9 +37,14 @@ public sealed class SuperuserSettings
 	/// <summary>The ranks whose overrides apply to this player, the winner first; null when they aren't a player.</summary>
 	public List<string> Ranks( SuperuserHostState state, Connection connection )
 	{
-		if ( connection is null || state.Resolver is null ) return null;
-		var id = _players.ContainsKey( connection.Id ) ? _players[connection.Id] : SuperuserHostState.PlayerId( connection );
-		return id is null ? null : state.Resolver.SettingRanks( id );
+		var id = PlayerId( connection );
+		return id is null || state.Resolver is null ? null : state.Resolver.SettingRanks( id );
+	}
+
+	public string PlayerId( Connection connection )
+	{
+		if ( connection is null ) return null;
+		return _players.ContainsKey( connection.Id ) ? _players[connection.Id] : SuperuserHostState.PlayerId( connection );
 	}
 
 	/// <summary>A module's settings were changed and saved in memory: the values in effect are worked out again and the module hears of each key.</summary>

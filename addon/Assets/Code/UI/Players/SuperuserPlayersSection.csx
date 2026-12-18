@@ -316,7 +316,7 @@ public sealed class SuperuserPlayersSection : SuperuserMenuSection
 	}
 
 	// A right-click action that needs a reason (or a confirm): the profile opens with it armed and the reason field focused
-	void Arm( string steamId, string action )
+	public void Arm( string steamId, string action )
 	{
 		Open( steamId );
 		_profile.Arm( action );

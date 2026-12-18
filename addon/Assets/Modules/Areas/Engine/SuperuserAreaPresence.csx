@@ -10,7 +10,17 @@ public sealed class SuperuserAreaPresence
 	public bool HasVehicle { get; set; }
 	public float HurtAt { get; set; }
 	public float ToldAt { get; set; } = -100f;
-	public string ToldWhat { get; set; } = "";
+	public float CombatAt { get; set; } = -100f;
+	public Guid WeaponId { get; set; }
+	public string WeaponName { get; set; } = "";
+	public string WeaponPath { get; set; } = "";
 	public bool NoNoclip { get; set; }
 	public bool NoFire { get; set; }
+	public Guid HeldId { get; set; }
+	public int HeldStep { get; set; }
+	public bool CanReturn { get; set; }
+	public Vector3 Outside { get; set; }
+	public Rotation Facing { get; set; }
+	public Guid BlockedGrip { get; set; }
+	public float ReleaseAt { get; set; }
 }

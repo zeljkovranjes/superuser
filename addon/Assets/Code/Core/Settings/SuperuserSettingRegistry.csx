@@ -176,6 +176,14 @@ public sealed class SuperuserSettingRegistry
 		return Number( key );
 	}
 
+	/// <summary>Only this rank's own validated override, not its effective value. Null inherits; "" overrides with an empty list.</summary>
+	public string Override( string key, string rank )
+	{
+		if ( !_overrides.ContainsKey( key ) ) return null;
+		var overrides = _overrides[key];
+		return overrides.ContainsKey( rank ) ? overrides[rank] : null;
+	}
+
 	/// <summary>The ranks overriding a setting now, with their values (a copy).</summary>
 	public Dictionary<string, string> Overrides( string key )
 		=> _overrides.ContainsKey( key ) ? new Dictionary<string, string>( _overrides[key] ) : new Dictionary<string, string>();

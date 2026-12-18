@@ -205,6 +205,7 @@ public static class SuperuserMenuHostRows
 		profile.EvasionThreshold = Int( json, "evasionThreshold" );
 		profile.Actions = Texts( json, "actions" );
 		profile.Refused = Text( json, "refused" );
+		profile.ReleaseOwner = Bool( json, "releaseOwner" );
 		return profile;
 	}
 
@@ -264,6 +265,7 @@ public static class SuperuserMenuHostRows
 		member.SteamId = Text( json, "steamId" );
 		member.Name = Text( json, "name" );
 		member.Rank = Text( json, "rank" );
+		member.ReleaseOwner = Bool( json, "releaseOwner" );
 		member.ExpiresTicks = Long( json, "expires" );
 		member.Direct = Int( json, "direct" );
 		member.Allowed = Texts( json, "allowed" );
