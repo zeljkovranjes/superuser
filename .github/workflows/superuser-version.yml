@@ -1,0 +1,55 @@
+name: Superuser version
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'addon/Assets/**'
+      - 'addon/*.sbproj'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: superuser-version-main
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Advance the addon patch version (manual runs preview only)
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const path = 'addon/Assets/Code/Engine/Menu/SuperuserMenuParts.csx';
+            const declaration = /\bconst string SuperuserVersion = "(\d+)\.(\d+)\.(\d+)";/g;
+            const read = async ref => {
+              const {data} = await github.rest.repos.getContent({...context.repo, path, ref});
+              const source = Buffer.from(data.content, 'base64').toString('utf8');
+              const matches = [...source.matchAll(declaration)];
+              if (matches.length !== 1) throw new Error('Expected one SuperuserVersion declaration');
+              return {source, sha: data.sha, version: matches[0].slice(1).map(Number)};
+            };
+            const live = await read('main');
+            const [major, minor, patch] = live.version;
+            const next = [major, minor, patch + 1].join('.');
+            if (context.eventName !== 'push') {
+              core.info(`Preview: ${live.version.join('.')} -> ${next}. No files changed.`);
+              return;
+            }
+            // Preserve an intentional release bump, and never bump the same push twice.
+            const before = await read(context.payload.before);
+            if (before.version.join('.') !== live.version.join('.')) {
+              core.info('SuperuserVersion already changed. Skipping.');
+              return;
+            }
+            if (patch >= 999999) throw new Error('Increase the minor version before releasing again');
+            const updated = live.source.replace(declaration, `const string SuperuserVersion = "${next}";`);
+            await github.rest.repos.createOrUpdateFileContents({
+              ...context.repo, path, branch: 'main', sha: live.sha,
+              message: `Bump Superuser to ${next}`,
+              content: Buffer.from(updated).toString('base64')
+            });
