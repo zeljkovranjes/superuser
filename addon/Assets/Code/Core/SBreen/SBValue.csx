@@ -1,7 +1,12 @@
 public sealed class SBValue
 {
-	public string Kind;
-	public string Text;
+	public readonly string Kind;
+	public readonly string Text;
+	public readonly bool IsPlayer;
+	// Derived only from immutable text; values never carry host objects.
+	public int PackedCount = -1;
+	public bool HasNumber;
+	public double ParsedNumber;
 	public List<SBValue> Items;
 	public Dictionary<string, SBValue> Fields;
 
@@ -9,5 +14,6 @@ public sealed class SBValue
 	{
 		Kind = kind;
 		Text = text ?? "";
+		IsPlayer = kind == "player" && SuperuserSteamId.IsValid( Text );
 	}
 }

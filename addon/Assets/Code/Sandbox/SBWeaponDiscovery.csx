@@ -28,6 +28,7 @@ public sealed class SBWeaponDiscovery
 		foreach ( var field in schema.Ammo )
 		{
 			field.Options = Ammo;
+			if ( field.Info.Choices.Count == Math.Min( Ammo.Count, 512 ) ) continue;
 			field.Info.Choices = Ammo.Keys.Take( 512 ).ToList();
 			if ( !field.Info.Choices.Contains( field.Info.Default ) ) field.Info.Choices[0] = field.Info.Default;
 		}
@@ -45,7 +46,7 @@ public sealed class SBWeaponDiscovery
 				schema.Fields[field.Info.Id] = field;
 				schema.Item.Fields.Add( field.Info );
 			}
-			field.Info.Choices = field.Options.Keys.ToList();
+			if ( field.Info.Choices.Count != field.Options.Count ) field.Info.Choices = field.Options.Keys.ToList();
 		}
 	}
 

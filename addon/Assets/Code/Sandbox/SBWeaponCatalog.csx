@@ -8,14 +8,27 @@ public sealed class SBWeaponCatalog
 	Dictionary<BaseCombatWeapon, string> _runtime = new Dictionary<BaseCombatWeapon, string>();
 	Dictionary<string, BaseCombatWeapon> _known = new Dictionary<string, BaseCombatWeapon>();
 	List<SBStatItem> _items;
+	SBWeaponScan _scan;
+	List<BaseCombatWeapon> _active;
+	int _weapon;
+	Dictionary<string, Dictionary<string, string>> _prepared;
+	bool _complete;
 	float _next;
+	float _prune;
+	bool _started;
 	bool _changed;
 	SBWeaponDiscovery _discovery = new SBWeaponDiscovery();
 
 	public static bool Path( string id )
 	{
 		if ( string.IsNullOrEmpty( id ) || id.Length > 512 || id.Contains( ".." ) || id.Contains( '\\' ) || SuperuserPrefixTemplate.HasControl( id ) ) return false;
-		if ( id.StartsWith( "mount://" ) ) return MountedPrefabs.HasTag( id, MountedPrefabs.WeaponTag );
+		if ( id.StartsWith( "mount://" ) )
+		{
+			var end = id.IndexOf( '/', 8 );
+			if ( end <= 8 ) return false;
+			var game = Sandbox.Mounting.Directory.Get( id.Substring( 8, end - 8 ) );
+			return game is not null && game.IsMounted && game.IsIndexed && MountedPrefabs.HasTag( id, MountedPrefabs.WeaponTag );
+		}
 		return !id.Contains( ':' ) && !id.StartsWith( "/" ) && id.EndsWith( ".prefab" );
 	}
 
@@ -34,6 +47,11 @@ public sealed class SBWeaponCatalog
 		var path = SBGameExports.Path( gun.GameObject );
 		if ( path != "" ) return path;
 		if ( _runtime.ContainsKey( gun ) ) return _runtime[gun];
+		if ( _runtime.Count > 0 && RealTime.Now >= _prune )
+		{
+			_prune = RealTime.Now + 15f;
+			foreach ( var previous in _runtime.Keys.ToList() ) if ( !previous.IsValid() ) _runtime.Remove( previous );
+		}
 		var type = ClassName( gun.Serialize() as JsonObject );
 		var id = string.IsNullOrEmpty( type ) ? "" : "class:" + type.ToLowerInvariant();
 		_runtime[gun] = id;
@@ -52,11 +70,11 @@ public sealed class SBWeaponCatalog
 		_changed = true;
 	}
 
-	void Resource( string source )
+	public bool Known( string id ) => _known.ContainsKey( id ) && _known[id].IsValid() && (!id.StartsWith( "mount://" ) || Path( id ));
+
+	public void Resource( string id )
 	{
-		if ( string.IsNullOrEmpty( source ) ) return;
-		var id = source.TrimStart( '/' ).ToLowerInvariant();
-		if ( _known.ContainsKey( id ) && _known[id].IsValid() ) return;
+		if ( Known( id ) ) return;
 		try
 		{
 			var gun = Load( id );
@@ -80,91 +98,108 @@ public sealed class SBWeaponCatalog
 		}
 	}
 
-	void Entity( ScriptedEntity entry )
+	// Catch weapons that predate the adapter (including disabled, holstered items). Thereafter pickup,
+	// switch and spawn events supply new guns. Don't serialize an entire starting inventory in one tick.
+	void Existing( Scene scene )
 	{
-		if ( entry is null || entry.Prefab is null || string.IsNullOrEmpty( entry.Prefab.ResourcePath ) ) return;
-		var id = entry.Prefab.ResourcePath.TrimStart( '/' ).ToLowerInvariant();
-		Resource( id );
-		Required[id] = entry.RequiredMount ?? "";
-		Entities[id] = entry.ResourcePath ?? "";
-	}
-
-	// A dedicated host need not have a UI. Resolve only local mounted .sent files through the game resource
-	// converter; never use an entity spawner (it may mount a game or download a package).
-	void MountedEntities()
-	{
-		foreach ( var file in FileSystem.Mounted.FindFile( "", "*.sent_c", true ) )
+		_started = true;
+		_active = scene.GetAllComponents<BaseCombatWeapon>().Take( SBStatWire.MaximumItems ).ToList();
+		_weapon = 0;
+		foreach ( var inventory in scene.GetAllComponents<BaseInventoryComponent>().Take( SBStatWire.MaximumItems ) )
 		{
-			if ( file.Length <= 2 || !file.EndsWith( ".sent_c" ) || file.Contains( ':' ) || file.Contains( ".." ) ) continue;
-			var path = file.Substring( 0, file.Length - 2 );
-			try
+			foreach ( var item in inventory.Items )
 			{
-				var entity = Json.FromNode<ScriptedEntity>( JsonValue.Create( path ) );
-				if ( entity is null || !entity.IsMountAvailable || entity.IsRemote || entity.Developer && !ServerSettings.ShowDeveloperEntities ) continue;
-				if ( entity.Category == "Weapon" || entity.Category is not null && entity.Category.StartsWith( "Weapon/" ) ) Entity( entity );
+				if ( _active.Count >= SBStatWire.MaximumItems ) return;
+				if ( item is BaseCombatWeapon gun ) _active.Add( gun );
 			}
-			catch ( Exception e ) { Log.Warning( "Superuser: cannot resolve entity " + path + ": " + e.Message ); }
 		}
-	}
-	void Registry()
-	{
-		// The public game filter includes Workshop entities in arbitrary folders, without fetching remote packages.
-		var source = new Sandbox.EntityListLocal();
-		try
-		{
-			source.Category = "Weapon";
-			System.Func<ScriptedEntity, bool> read = entry =>
-			{
-				Entity( entry );
-				return false;
-			};
-			source.Where = read;
-			source.LanguageChanged();
-		}
-		finally { source.Delete( true ); }
 	}
 
-	void Scan()
+	public void Observe( BaseCombatWeapon gun )
 	{
+		if ( gun is null || !gun.IsValid() ) return;
+		var id = SBGameExports.Path( gun.GameObject );
+		if ( id == "" ) { Active( gun ); return; }
+		if ( Entries.ContainsKey( id ) ) return;
+		_active ??= new List<BaseCombatWeapon>();
+		_active.Add( gun );
+	}
+
+	// A null selection requests the complete editor catalog. Idle ticks only read Snapshot.
+	public bool Discover( Scene scene, Dictionary<string, Dictionary<string, string>> selection, bool refresh )
+	{
+		if ( _scan is not null ) return false;
+		if ( (_complete || selection is not null && selection == _prepared) && (!refresh || RealTime.Now < _next) ) return true;
+		if ( selection is not null && Available( selection ) ) return true;
 		foreach ( var id in _known.Keys.ToList() )
 		{
-			if ( _known[id].IsValid() ) continue;
+			if ( Known( id ) ) continue;
 			_known.Remove( id );
 			Entries.Remove( id );
 			Entities.Remove( id );
 			Required.Remove( id );
 			_changed = true;
 		}
-		if ( Networking.IsDedicatedServer )
+		Existing( scene );
+		_scan = new SBWeaponScan( this, selection );
+		_prepared = selection;
+		return false;
+	}
+
+	// Prediction updates usually change a value on a weapon already in play. No search is necessary
+	// unless a schema or shared choice really is missing locally.
+	bool Available( Dictionary<string, Dictionary<string, string>> selection )
+	{
+		foreach ( var id in selection.Keys )
 		{
-			MountedEntities();
-			// Also include loaded script-only NPC weapon registrations with no mounted .sent file.
-			foreach ( var entry in NpcWeapons.LoadPickableWeapons() ) Resource( entry.PrefabPath );
+			if ( !Entries.ContainsKey( id ) ) return false;
+			var schema = Entries[id];
+			if ( schema.Template is not null && !Known( id ) ) return false;
+			foreach ( var key in selection[id].Keys )
+				if ( !schema.Fields.ContainsKey( key ) || !schema.Fields[key].Info.Valid( selection[id][key] ) ) return false;
 		}
-		else
+		return true;
+	}
+
+	public void Step()
+	{
+		if ( _active is not null )
 		{
-			try { Registry(); }
-			catch ( Exception e ) { Log.Warning( "Superuser: local weapon registry unavailable: " + e.Message ); MountedEntities(); }
+			var end = Math.Min( _active.Count, _weapon + 32 );
+			while ( _weapon < end )
+			{
+				var gun = _active[_weapon++];
+				if ( gun is null || !gun.IsValid() || Entries.ContainsKey( SBGameExports.Path( gun.GameObject ) ) ) continue;
+				Active( gun );
+				return;
+			}
+			if ( _weapon < _active.Count ) return;
+			_active = null;
+			_weapon = 0;
 		}
-		foreach ( var loader in MountedPrefabs.WithTag( MountedPrefabs.WeaponTag ) ) Resource( loader.Path );
-		foreach ( var folder in FileSystem.Mounted.FindDirectory( "weapons", "*", false ) )
-		{
-			var path = "weapons/" + folder + "/" + folder + ".prefab";
-			if ( FileSystem.Mounted.FileExists( path + "_c" ) || FileSystem.Mounted.FileExists( path ) ) Resource( path );
-		}
+		if ( _scan is null || !_scan.Step() ) return;
+		_complete = _scan.Full;
+		_scan = null;
+		_next = RealTime.Now + 15f;
+	}
+
+	public bool Busy => _scan is not null;
+
+	public void Cancel()
+	{
+		_scan = null;
+		_active = null;
+		_weapon = 0;
+		_prepared = null;
+		_complete = false;
+		_started = false;
 	}
 
 	public List<SBStatItem> Snapshot( Scene scene )
 	{
-		if ( _items is null || RealTime.Now >= _next )
-		{
-			_next = RealTime.Now + 15f;
-			foreach ( var gun in _runtime.Keys.ToList() ) if ( !gun.IsValid() ) _runtime.Remove( gun );
-			Scan();
-			foreach ( var gun in scene.GetAllComponents<BaseCombatWeapon>() ) Active( gun );
-			foreach ( var inventory in scene.GetAllComponents<BaseInventoryComponent>() )
-				foreach ( var item in inventory.Items ) if ( item is BaseCombatWeapon gun ) Active( gun );
-		}
+		if ( !_started ) Existing( scene );
+		// Keep one revision through a pass. Shared enum/ammo choices aren't complete until its last row.
+		if ( _items is not null && Busy ) return _items;
 		if ( _items is null || _changed )
 		{
 			_changed = false;

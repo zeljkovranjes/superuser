@@ -12,6 +12,7 @@ public sealed class SBStatService
 	SuperuserRateLimiter _edits = new SuperuserRateLimiter( 6, 1 );
 	float _next;
 	bool _leased;
+	bool _loading;
 	Connection _uploader;
 	JsonObject _upload;
 	string _request;
@@ -27,8 +28,9 @@ public sealed class SBStatService
 
 	public void Stop()
 	{
-		if ( !_leased ) return;
+		if ( !_leased && !_loading ) return;
 		_leased = false;
+		_loading = false;
 		_items = null;
 		_live = null;
 		SBWeaponHost.Clear();
@@ -39,7 +41,13 @@ public sealed class SBStatService
 		if ( _owner.State.IsMigrated || !SuperuserHost.IsHostMachine() ) { Stop(); return; }
 		if ( now < _next ) return;
 		_next = now + 1f;
-		Refresh();
+		// An empty profile needs only the live scene. Don't index unrelated installed games on idle.
+		if ( !_leased && _book.Current.Changes.Count != 0 )
+		{
+			_loading = true;
+			if ( !SBWeaponHost.Discover( _book.Current.Changes, false ) ) return;
+		}
+		if ( !SBWeaponHost.Loading() ) Refresh();
 	}
 
 	void Refresh()
@@ -61,6 +69,7 @@ public sealed class SBStatService
 		var problem = SBWeaponHost.Apply( live.Changes );
 		if ( problem != "" ) throw new Exception( problem );
 		_leased = true;
+		_loading = false;
 		_items = items;
 		_catalog = catalog;
 		_live = live;
@@ -92,6 +101,17 @@ public sealed class SBStatService
 		if ( args[0].Text != "weapons" || !module.IsCommand || module.Caller is null || !SuperuserHost.IsHostMachine() ) throw new Exception( "No stat catalog in this context." );
 		SBStatService owner = null;
 		foreach ( var active in module.State.Modules.Scripts.Active ) if ( !active.Failed && active.Stats is not null ) owner = active.Stats;
+		// A synchronous command must not mistake a partial scan for the whole list. Already known
+		// weapons remain readable without forcing a complete scan for each individual stat lookup.
+		if ( name == "stats.count" || name == "stats.id" || owner is null || !owner._catalog.ContainsKey( args[1].Text ) )
+		{
+			if ( !SBWeaponHost.Discover( null, false ) )
+			{
+				Superuser.Refuse( "cancelled", "The weapon catalog is loading. Try again shortly." );
+				return name == "stats.count" || name == "stats.fieldCount" ? SBDataValue.Int( 0 ) : SBDataValue.Text( "" );
+			}
+			if ( owner is not null ) owner.Refresh();
+		}
 		var items = owner?._items ?? SBWeaponHost.Catalog();
 		if ( name == "stats.count" ) return SBDataValue.Int( items.Count );
 		if ( name == "stats.id" )
@@ -146,10 +166,13 @@ public sealed class SBStatService
 			|| Allowed( state, caller, _owner.Program.Id ) != this ) throw new Exception( "Stat access denied." );
 		if ( !state.Journal.HasWrittenIntent ) throw new Exception( "Could not record this edit in the audit log. No changes were applied." );
 		if ( !_edits.Allow( SuperuserHostState.PlayerId( caller ), RealTime.Now, 1 ) ) throw new Exception( "Too many changes. Try again shortly." );
-		Refresh();
-		if ( _owner.Failed ) throw new Exception( "Catalog unavailable." );
 		var op = name.Substring( 6 );
 		var id = args[0].Text;
+		var complete = op == "scale" || op == "import" || op == "select" || !_catalog.ContainsKey( id ) && (op == "set" || op == "give" || op == "reset");
+		if ( SBWeaponHost.Loading() || complete && !SBWeaponHost.Discover( null, false ) )
+			throw new Exception( "The weapon catalog is loading. Try again shortly." );
+		Refresh();
+		if ( _owner.Failed ) throw new Exception( "Catalog unavailable." );
 		if ( _uploader is not null )
 		{
 			CheckRevision( _basis );
@@ -229,6 +252,21 @@ public sealed class SBStatService
 		var cursor = SuperuserJson.Long( request, "revision", "stats" );
 		var basis = SuperuserJson.Text( request, "binding", 32, "stats" );
 		var row = SuperuserJson.Object( request, "row", "stats" );
+		if ( operation == "list" && cursor == 0 && row.Count == 0 )
+		{
+			if ( !SBWeaponHost.Discover( null, true ) )
+			{
+				_loading = true;
+				var waiting = new JsonObject();
+				waiting["version"] = JsonValue.Create( 1 );
+				waiting["error"] = JsonValue.Create( "" );
+				waiting["binding"] = JsonValue.Create( "" );
+				waiting["rows"] = new JsonArray();
+				waiting["loading"] = JsonValue.Create( true );
+				return waiting;
+			}
+		}
+		else if ( SBWeaponHost.Loading() ) throw new Exception( "The weapon catalog is loading. Refresh before continuing." );
 		Refresh();
 		if ( _owner.Failed ) throw new Exception( "Catalog unavailable." );
 		if ( operation != "list" || cursor != 0 ) CheckRevision( basis );
@@ -269,7 +307,12 @@ public sealed class SBStatService
 			finally { _uploader = null; _upload = null; _request = null; _subject = null; _basis = null; }
 			if ( Allowed( _owner.State, caller, _owner.Program.Id ) != this ) throw new Exception( "Stat access changed." );
 		}
-		return Snapshot( (int)cursor, operation == "list" );
+		// The authorized listen host already owns this exact snapshot. Don't serialize thousands of fields
+		// only to immediately parse them back into the same scene through the local transport.
+		var local = operation == "list" && cursor == 0 && caller == Connection.Local;
+		var reply = Snapshot( (int)cursor, operation == "list" && !local );
+		if ( local ) reply["local"] = JsonValue.Create( true );
+		return reply;
 	}
 
 	JsonObject Snapshot( int cursor, bool includeCatalog )
@@ -287,7 +330,7 @@ public sealed class SBStatService
 		// An accepted mutation carried the exact catalog revision. Only send its new deltas.
 		var remaining = includeCatalog ? SBHub.MaxParts * SBHub.Chunk - 1024 - reply.ToJsonString().Length : 0;
 		var rows = new JsonArray();
-		while ( includeCatalog && cursor < _items.Count )
+		while ( includeCatalog && cursor < _items.Count && rows.Count < 24 )
 		{
 			var row = SBStatWire.Item( _items[cursor] );
 			remaining -= row.ToJsonString().Length + 1;

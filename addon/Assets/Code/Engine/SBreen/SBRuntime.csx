@@ -251,6 +251,31 @@ public sealed class SBRuntime
 		return false;
 	}
 
+	int _nextMotion;
+	bool _deferredMotion;
+
+	// RealTime is fixed within a frame. Measure actual work and yield between players.
+	// Avoid stacking expensive samples on top of a busy tick; always resume next frame.
+	void SampleMotion( long deadline )
+	{
+		if ( !_deferredMotion && DateTime.UtcNow.Ticks >= deadline ) { _deferredMotion = true; return; }
+		_deferredMotion = false;
+		var idle = 0;
+		while ( idle < Active.Count )
+		{
+			if ( _nextMotion >= Active.Count ) _nextMotion = 0;
+			var script = Active[_nextMotion++];
+			idle++;
+			if ( script.Failed || script.Motion is null || !script.Motion.Pending ) continue;
+			try
+			{
+				if ( script.Motion.Sample() ) idle = 0;
+			}
+			catch ( Exception error ) { script.Fail( "Motion sample: " + error.Message ); }
+			if ( DateTime.UtcNow.Ticks >= deadline ) return;
+		}
+	}
+
 	int _nextTimer;
 	int _settings = -1;
 	public void Tick( SuperuserHostState state, SuperuserHost host )
@@ -278,11 +303,14 @@ public sealed class SBRuntime
 		}
 		if ( Active.Count == 0 ) return;
 		if ( _signals is not null ) _signals.Flush( Active );
+		var deadline = DateTime.UtcNow.Ticks + 10000; // 1 ms soft budget; one player's handlers are atomic.
+		var pending = false;
 		var now = RealTime.Now;
 		for ( int i = 0; i < Active.Count; i++ )
 		{
 			var script = Active[i];
 			script.Tick( now );
+			if ( script.Motion is not null && script.Motion.Pending ) pending = true;
 			if ( script.Stats is not null && !script.Failed )
 			{
 				try { script.Stats.Tick( now ); }
@@ -296,6 +324,7 @@ public sealed class SBRuntime
 			}
 			catch ( Exception error ) { script.Fail( "Contact update: " + error.Message ); }
 		}
+		if ( pending ) SampleMotion( deadline );
 		// Leave excess work scheduled. Resume after the last serviced module, not at slot zero.
 		var clock = RealTime.NowDouble;
 		var remaining = 8;
