@@ -13,6 +13,7 @@ public sealed class SBLanguageHost : SBHost
 	public override SBValue Call( string name, List<SBValue> args, Dictionary<string, SBValue> named )
 	{
 		if ( name == "settings.step" ) return new SBValue( "int", "3" );
+		if ( name.StartsWith( "text." ) ) return SBDataText.Call( name, args );
 		if ( name == "player.name" ) return new SBValue( "string", args[0].Text == "42" ? "Lee" : "Jo" );
 		if ( name == "player.rank" ) return new SBValue( "string", args[0].Text == "42" ? "staff" : "player" );
 		if ( name == "hasPerm" )

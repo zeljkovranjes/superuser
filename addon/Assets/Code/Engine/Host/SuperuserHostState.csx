@@ -313,8 +313,11 @@ public sealed class SuperuserHostState
 		if ( _migrated ) TookOver( host );
 		// Temporary ranks that ran out while the server was down end before anyone can use them
 		RankExpiry.Check( this, host );
-		Track( host );
+		// A handoff replays existing connections. Fresh connections need the real join
+		// event, after module permissions and the delivery hub are ready.
+		if ( _migrated ) Track( host );
 		Modules.Initialize( this, host );
+		if ( !_migrated ) Track( host );
 		Log.Info( $"Superuser: ready ({_data.Ranks.Users().Count} ranked players, {_data.Ledger.Count} moderation records, {_data.Owners.Count} saved owners)." );
 		foreach ( var warning in _data.TakeWarnings() ) NotifyStaff( host, warning );
 		foreach ( var warning in _journal.TakeWarnings() ) NotifyStaff( host, warning );

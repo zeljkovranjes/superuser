@@ -26,6 +26,8 @@ public sealed class SBVm
 
 	public SBValue Execute( SBHandler handler, Dictionary<string, SBValue> locals, SBHost host )
 	{
+		// Multiple handlers for one timer share the execution counters, never their results or locals.
+		_result = null;
 		_host = host;
 		_locals = locals;
 		_site = handler.Site;
@@ -76,7 +78,13 @@ public sealed class SBVm
 	void Step( SBToken site )
 	{
 		_site = site;
-		if ( --_steps < 0 ) throw new Exception( "Instruction budget exceeded (5000 steps)." );
+		Work( 1 );
+	}
+
+	void Work( int steps )
+	{
+		_steps -= steps;
+		if ( _steps < 0 ) throw new Exception( "Instruction budget exceeded (5000 steps)." );
 	}
 
 	void Spend( int size )
@@ -220,6 +228,66 @@ public sealed class SBVm
 		return Binary( node, left, right );
 	}
 
+	// Count without splitting or decoding twice. A malformed draft stops at the same point cap as SBGeometry.
+	int GeometryCost( string text, bool polygon )
+	{
+		var n = 1;
+		foreach ( var c in text )
+			if ( c == ';' && ++n == SBGeometry.MaxPoints ) break;
+		Spend( 24 * n ); // decoded XYZ doubles
+		Work( 3 * n );
+		if ( polygon ) Work( n * (n - 1) / 2 ); // simple-polygon edge tests
+		return n;
+	}
+
+	void PointOutputCost( int count )
+	{
+		// Intermediate point strings (at most 29 characters) and their array, before joining.
+		Spend( 32 + count * (8 + 16 + 2 * 29) );
+		Work( 3 * count );
+	}
+
+	void SpatialCost( string name, List<SBValue> args )
+	{
+		if ( name.StartsWith( "path3." ) )
+		{
+			var polygon = name == "path3.area" || name == "path3.perimeter" || name == "path3.winding" || name == "path3.convex" || name == "path3.centroid";
+			var n = GeometryCost( args[0].Text, polygon );
+			if ( polygon || name == "path3.ascent" || name == "path3.catmull_rom" ) return;
+			if ( name == "path3.bezier" )
+			{
+				// De Casteljau copies every coordinate and interpolates a shrinking row per level.
+				Spend( 24 * n );
+				Work( 3 * n + 3 * n * (n - 1) / 2 );
+				return;
+			}
+			if ( name == "path3.reverse" ) { PointOutputCost( n ); return; }
+			Spend( 8 * n ); // cumulative arc lengths
+			Work( n );
+			if ( name == "path3.resample" )
+			{
+				var count = SuperuserArgumentParser.ReadInteger( args[1].Text );
+				if ( count >= 2 && count <= SBGeometry.MaxPoints ) PointOutputCost( (int)count );
+			}
+			return;
+		}
+		if ( !name.StartsWith( "bounds." ) ) return;
+		foreach ( var arg in args )
+		{
+			if ( arg.Kind != "string" ) continue;
+			var prism = arg.Text.StartsWith( "prism:" );
+			var n = GeometryCost( arg.Text, prism );
+			if ( prism && name == "bounds.translate" )
+			{
+				PointOutputCost( n );
+				// SBGeometry.Prism decodes and validates the translated footprint again.
+				Spend( 24 * n );
+				Work( 3 * n + n * (n - 1) / 2 );
+			}
+		}
+		if ( name == "bounds.corners" ) PointOutputCost( 8 );
+	}
+
 	SBValue Invoke( SBNode node, int depth )
 	{
 		if ( --_calls < 0 ) throw new Exception( "Host call budget exceeded." );
@@ -239,12 +307,81 @@ public sealed class SBVm
 		_site = node.Site;
 		// Charge the digest workspace and UTF-8 copy even when a loop reuses the same input local.
 		if ( node.Name == "text.hash" ) Spend( 1200 + args[0].Text.Length * 3 );
-		var result = _host.Call( node.Name, args, named );
+		SBValue result;
+		if ( node.Library == 0 ) result = _host.Call( node.Name, args, named );
+		else
+		{
+			var units = 0;
+			foreach ( var arg in args ) units += arg.Text.Length;
+			var scratch = node.Library == 7 || node.Library == 2 || node.Library == 6;
+			Spend( (scratch ? 1024 : 128) + units * (scratch || node.Library == 1 ? 6 : 3) );
+			Work( 2 + units / 16 );
+			if ( node.Library == 3 ) SpatialCost( node.Name, args );
+			if ( node.Name == "ease.bezier" ) Work( 48 ); // fixed bisection limit
+			switch ( node.Library )
+			{
+				case 1: result = SBWords.Call( node.Name, args ); break;
+				case 2: result = SBDatasets.Call( node.Name, args ); break;
+				case 3: result = SBSpatialKit.Call( node.Name, args ); break;
+				case 4: result = SBGameMath.Call( node.Name, args ); break;
+				case 5: result = SBCalendar.Call( node.Name, args ); break;
+				case 6: result = SBAnalytics.Call( node.Name, args ); break;
+				case 7: result = SBHtml.Call( node.Name, args ); break;
+				case 8: result = SBNoise.Call( node.Name, args ); break;
+				default: throw new Exception( "Unknown standard library operation." );
+			}
+		}
 		if ( node.Type == "void" ) return null;
 		var expected = node.Type == "segments" ? "array" : node.Type == "enum" ? "string" : node.Type;
 		if ( result is null || !SBChecker.Matches( expected, result.Kind ) ) throw new Exception( "Unexpected result from " + node.Name + "." );
 		Charge( result );
+		if ( result.Kind == "string" && (node.Library != 0 || node.Name == "text.replace") )
+			CheckComposition( result.Text, args );
 		return result;
+	}
+
+	// Check each identity separately: carrying one real player ID must not authorize constructing
+	// a second one. Formatting, packing and decoding may copy an intact ID from any input.
+	void RequireOrigin( string text, int start, int length, List<SBValue> args, SBValue left, SBValue right )
+	{
+		if ( length != text.Length ) Spend( 16 + length * 2 );
+		var id = text.Substring( start, length );
+		var count = args is null ? 2 : args.Count;
+		for ( var i = 0; i < count; i++ )
+		{
+			var source = args is null ? (i == 0 ? left.Text : right.Text) : args[i].Text;
+			if ( source.Length < length ) continue;
+			Work( 1 + source.Length / 16 );
+			if ( source.IndexOf( id, System.StringComparison.OrdinalIgnoreCase ) >= 0 ) return;
+		}
+		throw new Exception( "Constructed Steam IDs are not permitted." );
+	}
+
+	void CheckComposition( string text, List<SBValue> args, SBValue left = null, SBValue right = null )
+	{
+		if ( !SBLexer.HasIdentity( text ) ) return;
+		var digits = 0;
+		for ( var i = 0; i <= text.Length; i++ )
+		{
+			if ( i < text.Length && text[i] >= '0' && text[i] <= '9' ) { digits++; continue; }
+			if ( digits >= 17 ) RequireOrigin( text, i - digits, digits, args, left, right );
+			digits = 0;
+		}
+		if ( !text.Contains( ':' ) ) return;
+		// Steam2 and Steam3 identities can be shorter than 17 characters.
+		for ( var form = 0; form < 2; form++ )
+		{
+			var prefix = form == 0 ? "steam_" : "[u:1:";
+			var end = 0;
+			while ( end < text.Length )
+			{
+				var start = text.IndexOf( prefix, end, System.StringComparison.OrdinalIgnoreCase );
+				if ( start < 0 ) break;
+				end = start + prefix.Length;
+				while ( end < text.Length && (text[end] == ':' || text[end] >= '0' && text[end] <= '9') ) end++;
+				RequireOrigin( text, start, end - start, args, left, right );
+			}
+		}
 	}
 
 	static bool Truth( SBValue value ) => value.Kind == "bool" && value.Text == "true";
@@ -254,7 +391,7 @@ public sealed class SBVm
 	{
 		if ( !SBChecker.Number( value.Kind ) || !SuperuserArgumentParser.IsNumber( value.Text ) ) throw new Exception( "Expected a number." );
 		var n = SuperuserArgumentParser.ReadNumber( value.Text );
-		if ( Math.Abs( n ) > SuperuserArgumentParser.MaximumMagnitude ) throw new Exception( "Number out of range." );
+		if ( !double.IsFinite( n ) || Math.Abs( n ) > SuperuserArgumentParser.MaximumMagnitude ) throw new Exception( "Number out of range." );
 		return n;
 	}
 
@@ -281,10 +418,7 @@ public sealed class SBVm
 			if ( size > MaximumText ) throw new Exception( "A string cannot exceed 4096 characters." );
 			Spend( 16 + size * 2 );
 			var joined = left.Text + right.Text;
-			// An id supplied by a player handle may be embedded in a KV key. Don't allow
-			// a script to manufacture an identity by stitching together smaller values.
-			if ( size >= 17 && SBLexer.HasIdentity( joined ) && !SBLexer.HasIdentity( left.Text ) && !SBLexer.HasIdentity( right.Text ) )
-				throw new Exception( "Constructed Steam IDs are not permitted." );
+			CheckComposition( joined, null, left, right );
 			return new SBValue( "string", joined );
 		}
 		var a = Numeric( left );

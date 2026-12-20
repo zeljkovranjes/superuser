@@ -9,14 +9,18 @@ public static class SBRich
 		SuperuserIcons.Add( chip, "copy" );
 	}
 
-	public static void Render( Sandbox.UI.Panel parent, string source, bool preview )
+	public static void Render( Sandbox.UI.Panel parent, string source, bool preview, bool document = false, System.Action<string> link = null )
 	{
-		var left = 256;
-		var lines = source.Replace( "\r", "" ).Split( '\n' );
-		for ( int i = 0; i < lines.Length; i++ )
+		var left = document ? 2 * SBVm.MaximumItems : 256;
+		source = source.Replace( "\r\n", "\n" ).Replace( '\r', '\n' );
+		var next = 0;
+		while ( next <= source.Length )
 		{
 			if ( left < 2 ) { SBRegistryRow.Plain( parent, "sb-copy", "Formatting limit reached." ); break; }
-			var text = lines[i];
+			var newline = source.IndexOf( '\n', next );
+			if ( newline < 0 ) newline = source.Length;
+			var text = source.Substring( next, newline - next );
+			next = newline + 1;
 			left--;
 			if ( text == "---" ) { parent.AddChild<Sandbox.UI.Panel>( "sb-divider" ); continue; }
 			var row = parent.AddChild<Sandbox.UI.Panel>( "sb-paragraph" );
@@ -39,8 +43,8 @@ public static class SBRich
 				if ( end < 0 ) { at++; continue; }
 				var open = c == '[' && end + 1 < text.Length && text[end + 1] == '(';
 				var close = open ? text.IndexOf( ')', end + 2 ) : -1;
-				var color = c == '[' && end == at + 8 && text[at + 1] == '#';
-				var stop = c == '[' && end == at + 2 && text[at + 1] == '/';
+				var color = !document && c == '[' && end == at + 8 && text[at + 1] == '#';
+				var stop = !document && c == '[' && end == at + 2 && text[at + 1] == '/';
 				if ( c == '[' && close < 0 && !color && !stop ) { at++; continue; }
 				if ( at != start ) { Run( row, text.Substring( start, at - start ), bold, italic, tone ); left--; }
 				if ( c == '*' )
@@ -51,7 +55,14 @@ public static class SBRich
 				else if ( c == '`' ) { SBRegistryRow.Plain( row, "sb-code", text.Substring( at + 1, end - at - 1 ) ); left--; }
 				else if ( close >= 0 )
 				{
-					Copy( row, text.Substring( at + 1, end - at - 1 ), text.Substring( end + 2, close - end - 2 ), preview );
+					var caption = text.Substring( at + 1, end - at - 1 );
+					var url = text.Substring( end + 2, close - end - 2 );
+					if ( document )
+					{
+						var label = SBRegistryRow.Plain( row, "sb-copy", caption );
+						if ( at == 0 || text[at - 1] != '!' ) SBHtmlRender.Anchor( label, url, link );
+					}
+					else Copy( row, caption, url, preview );
 					left--;
 					end = close;
 				}

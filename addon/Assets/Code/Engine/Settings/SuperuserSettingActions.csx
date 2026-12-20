@@ -30,17 +30,14 @@ public static class SuperuserSettingActions
 	}
 
 	static bool IsOwner( SuperuserHostState state, string actor )
-	{
-		var rank = state.Resolver.RankGroup( actor );
-		return rank == SuperuserGroup.OwnerId || rank == SuperuserRankResolver.Console;
-	}
+		=> state.Resolver is not null && state.Resolver.MayEditRanks( actor ).IsAllowed;
 
 	/// <summary>A refusal when only owners may change this setting and the actor isn't one (or the console); else null.</summary>
 	public static SuperuserCommandResult OwnersRefusal( SuperuserHostState state, string actor, SuperuserSettingDefinition definition )
 	{
 		if ( definition is null || !definition.OwnersOnly ) return null;
-		var rank = state.Resolver.RankGroup( actor );
-		return rank == SuperuserGroup.OwnerId || rank == SuperuserRankResolver.Console ? null : Refused( "denied", $"Only owners can change {definition.Key}." );
+		var allowed = definition.Key == SBTrustedList.Key ? SBTrustedList.CanManage( state.Resolver, actor ) : IsOwner( state, actor );
+		return allowed ? null : Refused( "denied", $"Only owners can change {definition.Key}." );
 	}
 
 	/// <summary>Whether the player may change any setting (so <c>set</c> and <c>reset</c> belong in their catalog).</summary>
@@ -61,8 +58,14 @@ public static class SuperuserSettingActions
 		if ( rank is null ) return Refused( "invalid", $"Name the rank after {RankFlag}: set <key> <value> {RankFlag} <rank>." );
 		var definition = state.Settings.Registry.Definition( key );
 		var value = reset ? null : arguments.Text( "value" );
+		if ( !reset && definition is not null && definition.Document && value.StartsWith( "@document:" ) )
+		{
+			value = SBDocumentEdit.Take( state, caller, key, value );
+			if ( value is null ) return Refused( "invalid", "Expired document edit." );
+		}
 		if ( edit && definition is null ) return Refused( "invalid", $"{flag} requires a module list setting." );
 		if ( definition is null ) return Game( state, host, caller, actor, key, value, rank );
+		if ( key == SBTrustedList.Key && flag == RankFlag ) return Refused( "invalid", "Trusted Web Domains applies to everyone. Rank overrides are not allowed." );
 		var decision = state.Resolver.MayChangeSetting( actor, key );
 		if ( !decision.IsAllowed ) return Refused( "denied", decision.Reason );
 		var refused = OwnersRefusal( state, actor, definition ) ?? (rank == "" ? null : RankRefusal( state, actor, rank ));
@@ -157,7 +160,8 @@ public static class SuperuserSettingActions
 		if ( problem is not null ) return Refused( "invalid", problem );
 		var failed = Commit( state, definition, rank, wanted );
 		if ( failed is not null ) return failed;
-		var undo = old is null ? $"reset {key} {RankFlag} {rank}" : $"set {key} {Quote( old )}{RankSuffix( rank )}";
+		var undo = Restore( definition, rank, old );
+		if ( definition.Document ) return DocumentResult( $"Updated {Label( definition )}{For( rank )}.", undo );
 		var was = old is null ? "the server's value" : Show( old );
 		var lowered = key == SuperuserCoreSettings.AuditRetention && old is not null && SuperuserSettingDefinition.NumberOf( wanted ) < SuperuserSettingDefinition.NumberOf( old );
 		// Deleted days can't come back, so no Undo is offered for that
@@ -181,10 +185,23 @@ public static class SuperuserSettingActions
 		}
 		var failed = Commit( state, definition, rank, null );
 		if ( failed is not null ) return failed;
-		var undo = $"set {key} {Quote( old )}{RankSuffix( rank )}";
+		var undo = Restore( definition, rank, old );
+		if ( definition.Document ) return DocumentResult( $"Reset {Label( definition )}{For( rank )}.", undo );
 		if ( rank != "" ) return SuperuserCommandResult.Undoable( $"{rank} uses the server's value of {Label( definition )} again (its own was {Show( old )}).", undo );
 		return SuperuserCommandResult.Undoable( $"{Label( definition )} is back to its default, {Show( definition.Default )} (was {Show( old )}).", undo );
 	}
+
+	// Undo runs as an ordinary command. It cannot replay a transfer token or carry a multi-line body.
+	static string Restore( SuperuserSettingDefinition definition, string rank, string old )
+	{
+		if ( old is null ) return $"reset {definition.Key} {RankFlag} {rank}";
+		if ( definition.Document && (old.Length > SuperuserTokenizer.MaximumTokenLength || old.Contains( '\n' )
+			|| old.Contains( '\r' ) || old.StartsWith( "@document:" )) ) return null;
+		return $"set {definition.Key} {Quote( old )}{RankSuffix( rank )}";
+	}
+
+	static SuperuserCommandResult DocumentResult( string message, string undo )
+		=> undo is null ? SuperuserCommandResult.Success( message ) : SuperuserCommandResult.Undoable( message, undo );
 
 	static SuperuserCommandResult Commit( SuperuserHostState state, SuperuserSettingDefinition definition, string rank, string value )
 	{
@@ -302,6 +319,8 @@ public static class SuperuserSettingActions
 			if ( !preset.ContainsKey( definition.Key ) || definition.Refusal( preset[definition.Key] ) is not null ) continue;
 			var value = definition.Canonical( preset[definition.Key] );
 			if ( value == registry.Value( definition.Key ) ) continue;
+			var denied = OwnersRefusal( state, actor, definition );
+			if ( denied is not null ) return denied;
 			var refusal = state.Settings.Assets.Refusal( state, actor, definition, registry.Value( definition.Key ), value );
 			if ( refusal is not null ) return Refused( "invalid", refusal );
 			keys.Add( definition.Key );
@@ -368,8 +387,7 @@ public static class SuperuserSettingActions
 			return Refused( "invalid", $"There is no rank '{rank}'. Ranks: {string.Join( ", ", names )}." );
 		}
 
-		var mine = state.Resolver.RankGroup( actor );
-		if ( mine == SuperuserGroup.OwnerId || mine == SuperuserRankResolver.Console ) return null;
+		if ( IsOwner( state, actor ) ) return null;
 		var level = group is null ? SuperuserOwners.OwnerImmunity : state.Resolver.GroupLevel( rank );
 		return level < state.Resolver.Immunity( actor ) ? null : Refused( "denied", $"Only ranks above {rank} (or an owner) can give it values of its own." );
 	}

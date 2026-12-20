@@ -73,7 +73,7 @@ public sealed class SBViewWire
 			|| kind == "ui.callout" || kind == "ui.divider" || kind == "ui.badge" || kind == "ui.button" || kind == "ui.input"
 			|| kind == "ui.toggle" || kind == "ui.select" || kind == "ui.colorPicker" || kind == "ui.copyChip" || kind == "ui.richText"
 			|| Field( kind ) || Confirm( kind ) || kind == "ui.latticeLoader" || kind == "ui.statusMark" || kind == "ui.callChip" || kind == "ui.keyReveal"
-			|| kind == "ui.richTextEditor" || kind == "ui.webView" || kind == "ui.assetList" || ListSetting( kind );
+			|| kind == "ui.richTextEditor" || kind == "ui.html" || kind == "ui.domainStatus" || kind == "ui.webView" || kind == "ui.assetList" || ListSetting( kind );
 	}
 
 	// Settings are resolved only from this module's declared display bindings. Never rewrite permissions or callbacks.
@@ -85,7 +85,13 @@ public sealed class SBViewWire
 		{
 			var value = source.Args[key];
 			if ( value.StartsWith( "settings." ) && !ListSetting( source.Kind ) && settings.ContainsKey( value ) && key != "perm" && key != "command" && key != "onClick"
-				&& key != "bind" && key != "name" && key != "id" && key != "url" ) value = settings[value];
+				&& key != "bind" && key != "name" && key != "id" && key != "url" )
+			{
+				// Preserve only these display references so staged edits need not be sent to the host for preview.
+				if ( source.Kind == "ui.html" && (key == "0" || key == "content" || key == "format") )
+					view.Args[key == "format" ? "draftFormat" : "draftContent"] = value.Substring( 9 );
+				value = settings[value];
+			}
 			view.Args[key] = value.Length <= MaxText ? value : value.Substring( 0, MaxText );
 		}
 		return view;
@@ -168,6 +174,7 @@ public sealed class SBViewWire
 		if ( !Known( node.Kind ) || depth == 0 && (node.Kind == "ui.variant" || node.Kind == "ui.attribute") ) return null;
 		var pairs = SuperuserJson.Texts( json, "args", 50, MaxText, "view" );
 		for ( int i = 0; i < pairs.Count; i += 2 ) node.Spec.Args[pairs[i]] = pairs[i + 1];
+		if ( node.Kind == "ui.webView" && SBWebPolicy.Host( node.Arg( "url", 0, "" ) ) == "" ) return null;
 		node.BindCommand();
 		if ( node.Kind == "ui.slot" ) node.Slot = SuperuserJson.Text( json, "slot", 166, "view" );
 		if ( node.Kind == "ui.playerAction" || json.ContainsKey( "targets" ) ) node.Targets = SuperuserJson.Texts( json, "targets", SuperuserArgumentParser.MaximumOnlinePlayers, 20, "view" );

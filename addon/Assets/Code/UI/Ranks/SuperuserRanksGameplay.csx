@@ -38,6 +38,7 @@ public sealed class SuperuserRanksGameplay : Sandbox.UI.Panel
 	public static bool IsRule( SuperuserMenuSetting setting )
 	{
 		var key = setting.Key;
+		if ( key == SBTrustedList.Key ) return false;
 		if ( key.StartsWith( "gameplay." ) ) return key != "gameplay.game_speed" && key != "gameplay.equal_rank_may_act" && key != "gameplay.defaults_revision";
 		return setting.Kind == "list" && SuperuserSettingDefinition.RuleList( setting.ListUI );
 	}

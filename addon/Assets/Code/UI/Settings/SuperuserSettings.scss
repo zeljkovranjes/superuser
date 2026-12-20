@@ -335,6 +335,21 @@
 	}
 }
 
+.settings-workspace, .settings-groups .superuser-section
+{
+	.section-rows > .superuser-row.setting-document
+	{
+		height: auto;
+		flex-wrap: wrap;
+		row-gap: $s-2;
+		padding: $s-3;
+		> .setting-keeper { flex-direction: column; flex-basis: 100%; max-width: 100%; align-items: flex-start; gap: $s-2; }
+		.code-entry { width: 100%; height: 180px; padding: $s-2; align-items: flex-start; overflow: scroll; }
+		.code-entry .content-label { font-family: $font-ui; font-size: $fs-kbd; white-space: normal; }
+		.hidden { display: none; }
+	}
+}
+
 .compact .settings-groups .superuser-section
 {
 	.section-header { height: 36px; }

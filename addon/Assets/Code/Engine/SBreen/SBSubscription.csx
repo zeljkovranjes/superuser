@@ -88,6 +88,7 @@ public sealed class SBSubscription
 					if ( reason != "" ) throw new Exception( reason + " Review the diff and approve manually." );
 				}
 				SBModule.Validate( _host.State, _next.Program );
+				_host.State.Modules.Scripts.CheckPublisher( _id, reviewed.Hash );
 				foreach ( var project in _host.State.Modules.Scripts.Projects.Values )
 					if ( project.Program is not null && project.Program.Imports.ContainsKey( _id ) && project.Program.Imports[_id] != reviewed.Version )
 						throw new Exception( project.Id + " requires a different version. Update it before switching releases." );
@@ -119,9 +120,7 @@ public sealed class SBSubscription
 			var problem = SBAddons.LiveProblem( _old.Program );
 			if ( problem != "" ) throw new Exception( problem );
 			if ( _actor == "" ) { _old.UpdateError = ""; _done( "" ); return; }
-			_next = _old;
-			Send( "subscribe" );
-			return;
+			// An explicit subscription must pin the publisher even for a previously installed hash.
 		}
 		if ( SBRegistryWire.Newer( _selected.MinSuperuser, SuperuserMenuParts.SuperuserVersion ) ) throw new Exception( "Update Superuser to " + _selected.MinSuperuser + " first." );
 		Send( "get" );

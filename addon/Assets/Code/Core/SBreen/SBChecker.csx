@@ -393,6 +393,10 @@ public sealed class SBChecker
 	{
 		var context = spec.Context;
 		if ( _event == "permissions" ) return spec.Name == "permission.declare";
+		if ( context == "pure" ) return true;
+		if ( context == "page" ) return _event == "join" || _command is not null;
+		if ( context == "http" ) return _event == "start" || _command is not null;
+		if ( spec.Name == "pages.trusted" && _event == "ui.query" ) return true;
 		if ( _event.StartsWith( "preview." ) ) return SBPreviewCatalog.Allows( spec.Name )
 			&& (context != "preview.stream" && context != "preview.frame" || _event == context);
 		if ( _event == "ui.query" )
@@ -611,6 +615,18 @@ public sealed class SBChecker
 		}
 		for ( var i = 0; i < spec.Keys.Count; i++ )
 			if ( spec.Required[i] && (supplied & (1 << i)) == 0 ) throw new Exception( node.Site.At + "Missing " + spec.Keys[i] + " for " + name + "." );
+		node.Library = spec.Library;
+		if ( spec.Context == "http" || name == "ui.web_view" )
+		{
+			var grant = name == "ui.web_view" ? "ui.web_view" : "http.read";
+			if ( !Program.Grants.Contains( grant ) ) throw new Exception( node.Site.At + "Missing manifest permission: " + grant );
+			var url = node.Children[0];
+			var domain = url.Op == "literal" ? SBWebPolicy.DocumentHost( url.Name ) : "";
+			if ( domain != "" ) Capability( "domain:" + domain );
+			else if ( name == "ui.web_view" && url.Op == "host" && url.Name.StartsWith( "settings." ) ) Capability( "domain:configured" );
+			else throw new Exception( url.Site.At + "Use a literal public HTTPS URL of at most 512 bytes without a query or fragment, or a direct page URL setting." );
+			Capability( grant );
+		}
 		if ( name.StartsWith( "appearance." ) && Program.RequiredAddons.Count == 0 )
 			throw new Exception( node.Site.At + "Declare the appearance provider in required_addons." );
 		if ( name == "appearance.limit" && (node.Children[0].Op != "read" || node.Children[0].Name != _candidate) )
@@ -639,7 +655,7 @@ public sealed class SBChecker
 		{
 			var key = node.Children[name == "people.hasPerm" || name == "people.mayAct" ? 1 : 0];
 			if ( key.Site.Kind != "string" || key.Op != "literal" ) throw new Exception( key.Site.At + "A literal permission is required." );
-			if ( name != "hasPerm" && !key.Name.StartsWith( Program.Id + "." ) ) throw new Exception( key.Site.At + "Use this module's permission namespace." );
+			if ( !key.Name.StartsWith( Program.Id + "." ) ) throw new Exception( key.Site.At + "Use this module's permission namespace." );
 			Permission( key.Site, key.Name );
 		}
 		if ( name.StartsWith( "addons." ) || name == "game.require" )
@@ -699,7 +715,7 @@ public sealed class SBChecker
 		else if ( name == "hasPerm" ) Capability( "permissions.read" );
 		else if ( name.StartsWith( "kv." ) ) Capability( "storage.kv" );
 		else if ( name == "bans.ban" ) Capability( "bans.create" );
-		else Capability( name );
+		else if ( spec.Context != "pure" ) Capability( name );
 		node.Op = "host";
 		node.Name = name;
 		return spec.Result;

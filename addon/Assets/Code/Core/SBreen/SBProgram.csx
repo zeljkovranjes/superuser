@@ -29,6 +29,7 @@ public sealed class SBProgram
 	public List<SBHandler> Events = new List<SBHandler>();
 	public Dictionary<string, SBHandler> Pickers = new Dictionary<string, SBHandler>();
 	public List<string> Capabilities = new List<string>();
+	public HashSet<string> Grants = new HashSet<string>();
 	public List<string> Permissions = new List<string>();
 	public Dictionary<string, string> PermissionRanks;
 	public string DiagnosticsPermission = "";

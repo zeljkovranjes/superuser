@@ -101,7 +101,8 @@ public sealed class SBPage : Sandbox.UI.Panel
 			return;
 		}
 		var kind = node.Kind;
-		if ( kind == "ui.richText" || kind == "ui.richTextEditor" || kind == "ui.webView" ) SBContent.Add( parent, node.Spec, _values, _preview );
+		if ( kind == "ui.richText" || kind == "ui.richTextEditor" || kind == "ui.html" || kind == "ui.webView" ) SBContent.Add( parent, node, _values, _preview );
+		else if ( kind == "ui.domainStatus" ) DomainStatus( parent, node );
 		else if ( kind == "ui.tabs" || kind == "ui.pillNav" ) parent.AddChild( new SBPageTabs( this, node, _preview ) );
 		else if ( kind == "ui.dock" ) Fill( parent.AddChild( new SuperuserDock() ), node );
 		else if ( kind == "ui.latticeLoader" )
@@ -256,6 +257,23 @@ public sealed class SBPage : Sandbox.UI.Panel
 			var value = node.Arg( "value", 1, "" );
 			SBRich.Copy( parent, label, value, _preview );
 		}
+	}
+
+	void DomainStatus( Sandbox.UI.Panel parent, SBViewWire node )
+	{
+		var site = parent.AddChild<Sandbox.UI.Panel>( "sb-content" );
+		var host = SBWebPolicy.Host( node.Arg( "url", -1, "" ) );
+		var trusted = host != "" && node.Arg( "trusted", -1, "" ) == "true";
+		var bar = site.AddChild<Sandbox.UI.Panel>( "sb-site-actions" );
+		StatusBadge.Add( bar, _preview ? "Preview only" : trusted ? "Trusted domain" : host == "" ? "Enter a public HTTPS address" : "Domain not trusted", trusted ? "ok" : "warn" );
+		if ( host != "" ) SBRegistryRow.Plain( bar, "sb-code", host );
+		if ( _preview || node.Arg( "manage", -1, "" ) != "true" ) return;
+		System.Action manage = () =>
+		{
+			var root = SuperuserMenuSections.Root( this );
+			if ( root is not null && root.Allowed( "settings" ) ) root.Go( "settings", "moderation.trusted_web_domains" );
+		};
+		bar.AddChild( new SuperuserButton( "Manage trusted domains", "ghost", manage ) );
 	}
 
 	void Settings( Sandbox.UI.Panel parent, SBViewWire node )

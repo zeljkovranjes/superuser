@@ -16,7 +16,7 @@ public static class SBStudioTemplates
 		menu.Add( "pickdemo", SuperuserLocale.Text( "Custom Asset Pickers" ) );
 		menu.Add( "composer", SuperuserLocale.Text( "Split-Pane Rich Editor" ) );
 		menu.Add( "handbook", SuperuserLocale.Text( "Tabbed Overlay" ) );
-		menu.Add( "website", SuperuserLocale.Text( "Embedded Web Page" ) );
+		menu.Add( "website", SuperuserLocale.Text( "HTML and Web Pages" ) );
 	}
 
 	static string Header( string id, string title, string description )
@@ -106,9 +106,12 @@ public static class SBStudioTemplates
 					+ "\t\tui.richText(\"## Be respectful\\n- No griefing\\n- Ask before building on another plot\");\n"
 					+ "\t\tui.richText(\"## Need help?\\nOpen a report to reach **staff**.\");\n\tui.end();\nui.end();\n";
 			case "website":
-				return Header( id, "Embedded Web Page", "Show an HTTPS site with a native fallback." )
-					+ "ui.overlay(\"website\", \"Community site\", size: \"lg\");\n"
-					+ "\tui.webView(\"https://sbox.game\", fallbackTitle: \"Community site\",\n\t\tfallbackText: \"Copy the address to visit in a browser.\");\nui.end();\n";
+				return "module \"website\" {\n\ttitle: \"HTML and Web Pages\",\n\tauthor: \"Server staff\",\n\tpermissions: [\"ui.web_view\"]\n}\n\n"
+					+ "ui.page(\"Community\");\n"
+					+ "\tui.html(\"<h2>Community hub</h2><p>Find <strong>maps</strong> and <a href='https://sbox.game'>games</a>.</p>\");\n"
+					+ "\tui.webView(\"https://sbox.game\", fallbackTitle: \"Community site\",\n\t\tfallbackText: \"Copy the address if the site is unavailable.\");\nui.end();\n\n"
+					+ "command \"community\"() {\n\tperm: \"website.community\";\n\tpages.begin(\"Community\", 0);\n"
+					+ "\tui.web_view(\"https://sbox.game\", \"## Community hub\\nVisit sbox.game for maps and games.\");\n\tpages.show();\n}\n";
 		}
 		throw new Exception( "Unknown sBreen template." );
 	}
