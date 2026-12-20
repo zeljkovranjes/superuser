@@ -93,12 +93,23 @@ public sealed class SBRegistryWire
 		return reply.ToJsonString();
 	}
 
+	public static bool PublicRead( string op ) => op == "registry.list" || op == "registry.history" || op == "registry.get" || op == "registry.reviews";
+
 	public SBRegistryWire( string op, JsonObject input, SuperuserRemoteText text, string author, string viewer = "" )
 	{
-		if ( !Digest( author ) ) throw new Exception( "Invalid access selector." );
-		_author = author.Substring( 0, 16 );
-		if ( viewer != "" && !Identified( viewer ) ) throw new Exception( "Invalid registry viewer." );
-		_viewer = viewer;
+		if ( author == "" )
+		{
+			if ( !PublicRead( op ) ) throw new Exception( "This action requires a Registry account." );
+			_author = "";
+			_viewer = "";
+		}
+		else
+		{
+			if ( !Digest( author ) ) throw new Exception( "Invalid access selector." );
+			_author = author.Substring( 0, 16 );
+			if ( viewer != "" && !Identified( viewer ) ) throw new Exception( "Invalid registry viewer." );
+			_viewer = viewer;
+		}
 		if ( op == "registry.mod" )
 		{
 			// The host supplies the RPC caller. A client cannot select a different principal on the server's key.
@@ -118,7 +129,11 @@ public sealed class SBRegistryWire
 			Page = input["page"].GetValue<int>();
 			if ( Page < 0 || Page > MaxPage || category != "" && !Category( category ) ) throw new Exception( "Invalid registry filter." );
 			Query = "search=" + text.Base64Url( text.Utf8( search ) ) + "&category=" + category + "&verified=" + (verified ? "1" : "0") + "&page=" + Page;
-			if ( input.ContainsKey( "favorites" ) && input["favorites"].GetValue<bool>() ) Query += "&favorites=1";
+			if ( input.ContainsKey( "favorites" ) && input["favorites"].GetValue<bool>() )
+			{
+				if ( _author == "" ) throw new Exception( "Favorites require a Registry account." );
+				Query += "&favorites=1";
+			}
 			if ( input.ContainsKey( "publisher" ) )
 			{
 				var publisher = SuperuserJson.Text( input, "publisher", 48, op );
@@ -262,7 +277,7 @@ public sealed class SBRegistryWire
 		if ( _viewer != "" && Operation != "mod" ) request.Query += "&viewer=" + _viewer;
 		if ( Operation != "publish" )
 		{
-			request.Query += "&a=" + _author;
+			request.Query += _author == "" ? "&public=1" : "&a=" + _author;
 			return request;
 		}
 		var start = _piece * PieceSize;

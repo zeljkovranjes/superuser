@@ -5,7 +5,7 @@
 /// - At most <see cref="MostFlying"/> on their way, one started a frame, <see cref="MostIn10"/> started in any 10 s and
 ///   <see cref="MostIn60"/> in any minute (Picasso's proven limits); a request not answered in
 ///   <see cref="TimeoutSeconds"/> got nothing.
-/// - Starting one signs it (HMAC with the access key, which never goes into the address): that frame does nothing else
+/// - Authenticated requests use HMAC with the access key, which never goes into the address. That frame does nothing else
 ///   heavy. Taking a loaded answer's pixels is alone in its frame too, and its bytes are copied over the next frames
 ///   (<see cref="ReadAFrame"/> a frame). A picture that isn't 256 wide, or is taller than the largest answer needs, is
 ///   no answer and is never decoded. Every texture is disposed.
@@ -35,7 +35,7 @@ public sealed class SuperuserRemoteLink
 	List<SuperuserRemoteRequest> _heard = new List<SuperuserRemoteRequest>();
 	int _heardRead;
 
-	/// <summary>The link to <paramref name="url"/> (a kept address), signing with <paramref name="key"/>'s bytes.</summary>
+	/// <summary>All links sign requests except the public Registry catalog, which passes a null key.</summary>
 	public SuperuserRemoteLink( string url, byte[] key )
 	{
 		_url = url;
@@ -181,7 +181,8 @@ public sealed class SuperuserRemoteLink
 		var request = flight.Request;
 		var signing = DateTime.UtcNow.Ticks;
 		var time = (DateTime.UtcNow.Ticks - TicksAt1970) / 10000;
-		var query = _hash.Signed( _text, _key, request.Op, request.Query, Guid.NewGuid().ToString( "N" ), time );
+		var nonce = Guid.NewGuid().ToString( "N" );
+		var query = _key is null ? request.Query + "&n=" + nonce : _hash.Signed( _text, _key, request.Op, request.Query, nonce, time );
 		LastSignMs = (DateTime.UtcNow.Ticks - signing) / 10000.0;
 		flight.Started = now;
 		Texture texture = null;

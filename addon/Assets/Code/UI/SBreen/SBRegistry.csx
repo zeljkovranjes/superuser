@@ -18,6 +18,7 @@ public sealed class SBRegistry : Sandbox.UI.Panel
 	string _role = "";
 	public bool Staff => _role == "admin" || _role == "moderator";
 	public bool Admin => _role == "admin";
+	public bool PublicCatalog { get; private set; }
 	public bool DialogOpen => _form is not null;
 	public bool Pending => _op != "";
 	SuperuserTextField _search;
@@ -528,7 +529,7 @@ public sealed class SBRegistry : Sandbox.UI.Panel
 		if ( !_open || _drawer is not null || _ban is not null || _moderation is not null || !SBClient.Allowed( this ) ) return;
 		_search.Blur();
 		Listing = entry;
-		_visit = true;
+		_visit = !PublicCatalog;
 		_drawer = AddChild<Sandbox.UI.Panel>( "players-drawer" );
 		System.Action dismiss = Dismiss;
 		_drawer.AddChild<Sandbox.UI.Panel>( "drawer-shade" ).AddEventListener( "onclick", dismiss );
@@ -670,6 +671,9 @@ public sealed class SBRegistry : Sandbox.UI.Panel
 		if ( op == "registry.list" ) { Show( reply ); return; }
 		if ( op == "projects" && _detail is null )
 		{
+			PublicCatalog = SuperuserMenuHostRows.Bool( reply, "publicCatalog" );
+			_favorites.SetClass( "hidden", PublicCatalog );
+			if ( PublicCatalog ) { _onlyFavorites = false; _previousFavorites = false; }
 			_index.Clear();
 			_features = reply["features"] is JsonArray ? SuperuserJson.Texts( reply, "features", 512, 256, "projects" ) : null;
 			_pins = reply["pins"] is JsonArray ? SuperuserJson.Texts( reply, "pins", 512, 160, "projects" ) : null;

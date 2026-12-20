@@ -95,7 +95,7 @@ public sealed class SBRegistryFeed
 		System.Action<string> order = value => { _sort = value; Refresh( 0 ); };
 		sort.Changed = order;
 		var own = _page["own"] as JsonObject;
-		if ( !_listing.Mine )
+		if ( !_detail.PublicCatalog && !_listing.Mine )
 		{
 			System.Action compose = () =>
 			{
@@ -111,7 +111,7 @@ public sealed class SBRegistryFeed
 			write.SetEnabled( _detail.Idle, "" );
 			if ( _writing ) Compose( parent, own );
 		}
-		else SBRegistryRow.Plain( parent, "registry-secondary", "You can’t review your own module." );
+		else if ( _listing.Mine ) SBRegistryRow.Plain( parent, "registry-secondary", "You can’t review your own module." );
 		if ( _error != "" ) SBRegistryRow.Plain( parent, "registry-secondary error", _error );
 		var items = _page["items"] as JsonArray;
 		for ( var i = 0; i < items.Count; i++ ) Card( parent, items[i] as JsonObject );
@@ -188,6 +188,7 @@ public sealed class SBRegistryFeed
 		SBRegistryRow.Plain( header, "registry-date", SuperuserUtc.Text( item["at"].GetValue<long>() / 1000 ) );
 		SBRegistryRow.Plain( card, older ? "review-version older" : "review-version", "Reviewed on v" + version + (older ? "  ·  Older version" : "") );
 		SBRegistryRow.Plain( card, "registry-prose", item["text"].GetValue<string>() ).Selectable = true;
+		if ( _detail.PublicCatalog ) return;
 		System.Action toggle = () =>
 		{
 			if ( mine || !_detail.Idle || !SBClient.Allowed( _detail ) ) return;

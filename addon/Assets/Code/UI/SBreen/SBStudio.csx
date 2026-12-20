@@ -356,7 +356,7 @@ public sealed class SBStudio : Sandbox.UI.Panel
 		_projects.Set( _project.Id, false );
 		_remove.SetClass( "hidden", _project.Id == "" );
 		_save.SetClass( "hidden", _project.Registry );
-		_publish.SetClass( "hidden", _project.Registry || _project.Localizing );
+		_publish.SetClass( "hidden", _publicCatalog || _project.Registry || _project.Localizing );
 		_editLocal.SetClass( "hidden", !_project.Registry );
 	}
 
@@ -370,6 +370,7 @@ public sealed class SBStudio : Sandbox.UI.Panel
 			_service = SBHub.Find();
 			_generation = _service is null ? 0 : _service.CatalogVersion;
 			_completion.Inventory( reply );
+			_publicCatalog = SuperuserMenuHostRows.Bool( reply, "publicCatalog" );
 			_versions.Clear();
 			var projects = reply["projects"] as JsonArray;
 			for ( int i = 0; i < projects.Count && i < SuperuserUiLimits.MostChoices; i++ )
@@ -578,6 +579,7 @@ public sealed class SBStudio : Sandbox.UI.Panel
 	}
 
 	bool _registryOffline;
+	bool _publicCatalog = true;
 
 	void Busy( bool busy )
 	{
