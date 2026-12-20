@@ -144,7 +144,7 @@ public sealed class SBChat
 			_layout = "";
 			_options = null;
 			_channels.Clear();
-			_label = SBLabelBinding.Find( state, "" );
+			_label = null;
 			var names = new HashSet<string>();
 			foreach ( var module in state.Modules.Scripts.Active )
 			{
@@ -166,7 +166,7 @@ public sealed class SBChat
 						_layout = layout.ToJsonString();
 						_options = new SBChatLayout( SBChatLayout.Read( layout ) );
 						_provider = module;
-						if ( spec.Args.ContainsKey( "label" ) ) _label = SBLabelBinding.Find( state, spec.Args["label"] );
+						_label = SBLabelBinding.Find( state, spec.Args.ContainsKey( "label" ) ? spec.Args["label"] : "" );
 					}
 					if ( spec.Kind != "chat.channel" ) continue;
 					var view = new SBViewWire { Spec = spec };
@@ -185,7 +185,7 @@ public sealed class SBChat
 						Color = SBChatLayout.Color( color ) ? color : "accent" };
 				}
 			}
-			if ( _provider is not null && _provider.Failed ) { _layout = ""; _options = null; }
+			if ( _provider is not null && _provider.Failed ) { _layout = ""; _options = null; _label = null; }
 			if ( _provider != previous || _options is null || !_options.Media ) Stop();
 			host.ChatboxStyle = _layout;
 		}
@@ -231,7 +231,8 @@ public sealed class SBChat
 			if ( online.Mention( text, 0 ) == "" ) return null;
 		}
 		var interactions = state?.Modules.Scripts.Interactions;
-		var held = channel is not null || _hooks.Count != 0 || _layout != "" || _label is not null || interactions is not null && interactions.PrivateChat();
+		// A player tag alone must never intercept the game's own chat relay.
+		var held = channel is not null || _hooks.Count != 0 || _layout != "" || interactions is not null && interactions.PrivateChat();
 		if ( held ) e.Suppress = true;
 		return new SBChatPending { Event = e, Raw = _options?.Rich == true ? SBChatText.FromRelay( e.Message ) : e.Message, Channel = channel, Held = held, Group = interactions?.Channel( e.Sender ) };
 	}
