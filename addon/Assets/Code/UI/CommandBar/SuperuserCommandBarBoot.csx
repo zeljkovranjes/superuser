@@ -24,7 +24,7 @@ public sealed class SuperuserCommandBarBoot : GameObjectSystem, Component.IScene
 		if ( Scene == Game.ActiveScene && !Networking.IsDedicatedServer )
 		{
 			var chat = Scene.Get<SBChatScreen>();
-			if ( chat is not null && !chat.Passive && !chat.GameObject.IsDestroyed ) chat.HandleInput();
+			if ( chat is not null && !chat.GameObject.IsDestroyed ) chat.HandleInput();
 		}
 		// Scenes made for a moment (a dupe's icon render ticks 0.9 s) never get a bar: it boots when the menu does
 		if ( _holder.IsValid() || SuperuserHost.IsEditing( Scene ) || Time.Now < SuperuserMenuBoot.SettleSeconds ) return;
