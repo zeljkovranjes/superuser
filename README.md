@@ -6,6 +6,7 @@ Superuser is a server administration addon for s&box's [Sandbox](https://sbox.ga
 
 - [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3852182886)
 - [Documentation](https://sbox.chomnr.com/superuser/)
+- [Install a module or use GitHub source](docs/modules.md)
 - [sBreen module examples](https://sbox.chomnr.com/superuser/developers/examples/)
 - [Report an issue](https://github.com/zeljkovranjes/superuser/issues)
 
