@@ -1,0 +1,138 @@
+@import "/Code/UI/Controls/_tokens.scss";
+
+.log-replay
+{
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	background-color: $bg-window;
+	color: $text;
+	font-family: $font-body;
+	font-size: $fs-body;
+	pointer-events: all;
+
+	.replay-bar.hidden, .replay-id.hidden { display: none; }
+	.replay-stage, .replay-view, .replay-world, .replay-lines
+	{
+		position: absolute;
+		left: 0;
+		top: 0;
+		width: 100%;
+		height: 100%;
+		overflow: hidden;
+	}
+	.replay-view { pointer-events: all; cursor: grab; &:active { cursor: grabbing; } }
+	.replay-world, .replay-lines { pointer-events: none; background-size: 100% 100%; background-repeat: no-repeat; }
+
+	.replay-bar
+	{
+		position: absolute;
+		bottom: $s-5;
+		width: 960px;
+		max-width: 96%;
+		flex-direction: column;
+		padding: $s-3 $s-4;
+		gap: $s-2;
+		border-radius: $radius;
+		background-color: rgba( #101820, 0.96 );
+		box-shadow: 0 8px 32px rgba( #000000, 0.55 );
+		pointer-events: all;
+	}
+	.replay-tools, .replay-controls, .replay-legend
+	{
+		flex-direction: row;
+		align-items: center;
+		width: 100%;
+		gap: $s-3;
+	}
+	.replay-id
+	{
+		position: absolute;
+		transform: translate( -50%, -112% );
+		max-width: 220px;
+		background-color: rgba( #08111a, 0.92 );
+		padding: 3px $s-2;
+		border-radius: 4px;
+		font-family: $font-ui;
+		font-size: 12px;
+		font-weight: 600;
+		pointer-events: none;
+	}
+	.replay-heading
+	{
+		position: absolute;
+		top: $s-5;
+		left: $s-5;
+		max-width: 76%;
+		align-items: center;
+		gap: $s-3;
+		padding: $s-2 $s-3;
+		background-color: rgba( #101820, 0.94 );
+		border-radius: $radius;
+	}
+	.replay-tag
+	{
+		font-family: $font-ui;
+		font-size: $fs-kbd;
+		font-weight: 700;
+		letter-spacing: $track-title;
+		color: #ff8588;
+		padding: $s-1 $s-2;
+		background-color: rgba( #ff595f, 0.14 );
+		border-radius: 4px;
+	}
+	.replay-close { position: absolute; top: $s-5; right: $s-5; background-color: rgba( #101820, 0.94 ); }
+	.replay-tools { gap: $s-1; }
+	.replay-spacer { flex-grow: 1; }
+	.replay-tools .superuser-dropdown { width: 224px; max-width: 31%; }
+	.replay-tools .replay-incident
+	{
+		font-family: $font-ui;
+		background-color: rgba( #ff595f, 0.13 );
+		color: #ff9699;
+		&:hover { background-color: rgba( #ff595f, 0.25 ); }
+	}
+	.replay-name { flex-grow: 1; min-width: 0; font-size: $fs-title; font-weight: 700; }
+	.replay-weapon { max-width: 33%; font-family: $font-ui; font-size: $fs-label; color: $accent; }
+	.replay-pose, .replay-time { color: $text-2; font-size: $fs-label; flex-shrink: 0; }
+	.replay-time { font-family: $font-ui; }
+	.replay-play { min-width: 76px; }
+	.replay-controls { flex-wrap: wrap; }
+	.superuser-segmented { width: 172px; }
+	.superuser-slider { flex-grow: 1; flex-basis: 170px; }
+	.superuser-slider .fill { background-color: $accent; }
+	.replay-legend { flex-wrap: wrap; font-size: $fs-label; font-weight: 600; }
+	.trail { color: $accent; }
+	.aim { color: #7ac2ff; }
+	.snap { color: #dba8ff; }
+	.shot { color: #ffc457; }
+	.hit { color: $red-text; }
+	.grab { color: #56e0ef; }
+	.orbit { margin-left: auto; color: $text-2; font-weight: 400; }
+	.replay-mark
+	{
+		position: absolute;
+		top: -4px;
+		width: 2px;
+		height: 12px;
+		margin-left: -1px;
+		border-radius: 1px;
+		pointer-events: none;
+		&.snap { background-color: #dba8ff; top: -8px; height: 6px; }
+		&.shot { background-color: #ffc457; }
+		&.hit { background-color: $red-text; width: 3px; }
+		&.grab { background-color: #56e0ef; top: 7px; height: 5px; width: 3px; }
+		&.incident
+		{
+			top: -15px;
+			height: 27px;
+			background-color: #ff595f;
+			.flag-head { position: absolute; left: -1px; top: 0; width: 10px; height: 7px; background-color: #ff595f; }
+		}
+	}
+}

@@ -1,0 +1,75 @@
+on("contact.attempt")(actor, action, asset, kind) {
+    let deny = false;
+    if action == "damage.in" || action == "damage.out" {
+        let incoming = action == "damage.in";
+        if kind == "safe" && incoming && asset == "pvp" && contact.flag("push") && contact.tag("explosion") {
+            contact.deny();
+            let seconds = contact.number("freeze");
+            if seconds > 0 { contact.freeze(seconds); }
+            return;
+        }
+        if kind == "damage" {
+            if incoming { contact.scale(contact.number("incoming")); }
+            else { contact.scale(contact.number("outgoing")); }
+            return;
+        }
+        if kind == "fall" && incoming && asset == "fall" { contact.deny(); return; }
+        if kind != "pvp" && kind != "god" { return; }
+        if settings.purge && !records.enabled(contact.id(),"exempt") { return; }
+        if kind == "pvp" {
+            if asset != "pvp" { return; }
+            if contact.value("roles") != "" && !contact.member("roles") && !(incoming && contact.otherMember("roles")) { return; }
+        }
+        // Never give a combatant a shield in the frame before the entry check runs.
+        if incoming && (contact.age() < text.number(contact.lookup("cooldown","seconds"))
+            || contact.combat() < text.number(contact.lookup("combat","seconds"))) { return; }
+        if incoming || asset == "pvp" {
+            contact.deny();
+            if !incoming { contact.feedback("Combat is disabled in " + contact.name()); }
+        }
+        return;
+    }
+    if kind == "safe" {
+        if contact.admin() { return; }
+        let grab = (action == "physgun" || action == "carry") && asset == "player" && contact.flag("push");
+        if grab || (action == "command" && contact.matches("commands",asset)) {
+            contact.deny();
+            let seconds = contact.number("freeze");
+            if seconds > 0 { contact.freeze(seconds); }
+            contact.feedback("Protected area: " + contact.name());
+        }
+        return;
+    }
+    if kind == "toolgun" && action == "tool" { deny = !contact.member("roles"); }
+    if kind == "grabs" && (action == "physgun" || action == "carry") {
+        if contact.member("roles") { return; }
+        deny = contact.value("mode") == "Both" || text.lower(contact.value("mode")) == action;
+    }
+    if kind == "props" && action == "prop_spawn" {
+        deny = !(contact.flag("admins") && contact.admin()) && !contact.member("roles") && !contact.matches("exempt",asset);
+    }
+    if kind == "npc" && action == "npc.spawn" { deny = !contact.member("roles") && !contact.matches("exempt",asset); }
+    let weapon = kind == "weapons" && (action == "weapon.pickup" || action == "weapon.equip" || action == "weapon.fire");
+    if weapon {
+        let scope = contact.value("scope");
+        if scope == "Pickup" && action != "weapon.pickup" { return; }
+        if scope == "Equip and fire" && action == "weapon.pickup" { return; }
+    }
+    if weapon || (kind == "tools" && action == "tool") || (kind == "commands" && action == "command")
+        || (kind == "models" && action == "prop_spawn") || (kind == "entity" && action == "entity.spawn") {
+        if contact.member("roles") { return; }
+        let mode = contact.value("mode");
+        deny = mode == "Block all" || (contact.matches("items",asset) == (mode == "Block listed"));
+    }
+    if deny {
+        contact.deny();
+        let reason = "Action blocked";
+        if weapon { reason = "Weapon blocked"; }
+        if action == "command" { reason = "Command blocked"; }
+        if action == "prop_spawn" { reason = "Prop blocked"; }
+        if action == "npc.spawn" { reason = "NPC blocked"; }
+        if action == "entity.spawn" { reason = "Entity blocked"; }
+        if action == "tool" { reason = "Tool blocked"; }
+        contact.feedback(reason + " in " + contact.name());
+    }
+}

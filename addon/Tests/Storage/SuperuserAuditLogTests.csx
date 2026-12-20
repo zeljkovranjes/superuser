@@ -31,7 +31,37 @@ public static class SuperuserAuditLogTests
 		var store = new SuperuserMemoryStore();
 		Check( failures, "a part of long entries rolls over before it outgrows a shard", LongPartsFit( store ) );
 		Check( failures, "parts the folder listing missed are skipped, never started over", MissedPartsKept( store ) );
+		Retention( failures );
 		return failures;
+	}
+
+	static void Retention( List<string> failures )
+	{
+		var store = new SuperuserMemoryStore();
+		var data = new SuperuserData();
+		var oldest = Noon - 7 * SuperuserDuration.Day;
+		for ( var i = 0; i <= 8; i++ )
+		{
+			var day = SuperuserUtc.Day( Noon - i * SuperuserDuration.Day );
+			store.Write( "superuser/audit/" + day + ".a.json", "audit" );
+			store.Write( "superuser/logs/" + day + ".ndjson", "audit" );
+		}
+		var expired = SuperuserUtc.Day( oldest - SuperuserDuration.Day );
+		var cutoff = SuperuserUtc.Day( oldest );
+		store.Write( "superuser/audit/" + expired + ".1.b.json", "audit" );
+		Check( failures, "minimum retention keeps the cutoff day and drops every part of older days",
+			data.PruneAudit( store, Noon, 1 ) is null && store.Files( "superuser/audit" ).Count == 8
+			&& store.Read( "superuser/audit/" + cutoff + ".a.json" ) is not null
+			&& store.Read( "superuser/audit/" + expired + ".1.b.json" ) is null );
+		Check( failures, "the newest seven populated audit days survive a forward clock jump",
+			data.PruneAudit( store, Noon + 90 * SuperuserDuration.Day, 7 ) is null && store.Files( "superuser/audit" ).Count == 7
+			&& store.Read( "superuser/audit/" + cutoff + ".a.json" ) is null );
+		var path = "superuser/logs/" + expired + ".ndjson";
+		store.RefuseDelete = path;
+		Check( failures, "a failed daily log deletion reports the problem", SuperuserDayParts.Prune( store, "superuser/logs", cutoff, 7 ) is not null );
+		store.RefuseDelete = "";
+		Check( failures, "the next check retries and keeps the cutoff day", SuperuserDayParts.Prune( store, "superuser/logs", cutoff, 7 ) is null
+			&& store.Read( path ) is null && store.Read( "superuser/logs/" + cutoff + ".ndjson" ) is not null );
 	}
 
 	// 200 entries of the longest text: each part saved stays within the cap

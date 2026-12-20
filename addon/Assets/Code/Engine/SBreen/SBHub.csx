@@ -1,0 +1,426 @@
+/// <summary>Private request/response transport. Only the public scoreboard specification is synchronized.
+/// Source, editor results, publishing and diagnostics never use a broadcast without a recipient filter.</summary>
+public sealed class SBHub : Component, Component.INetworkListener
+{
+	[Sync( SyncFlags.FromHost )] public string Board { get; set; } = "";
+	public const int Chunk = 6000;
+	// A project response includes both the joined source and the individual files.
+	// Each UTF-16 unit can expand to a six-character JSON escape.
+	public const int MaxParts = (SBCompiler.MaximumBytes * 12 + 8192 + Chunk - 1) / Chunk;
+	public SBClient Client { get; private set; } = new SBClient();
+	public SBRecordClient Records { get; private set; } = new SBRecordClient();
+	SBEvidenceTransfer _evidence;
+	public Dictionary<Guid, SBAssetClient> Browsers = new Dictionary<Guid, SBAssetClient>();
+	[Sync( SyncFlags.FromHost )] public int CatalogVersion { get; set; }
+	public SBHud Hud { get; private set; } = new SBHud();
+	public SBSessionHud Session { get; private set; } = new SBSessionHud();
+	public Dictionary<Guid, SBPicker> Picks = new Dictionary<Guid, SBPicker>();
+	SBPickView _view;
+	float _expire;
+
+	void Clear()
+	{
+		Client.Cancel();
+		Records.Clear();
+		_pulses = null;
+		_evidence = null;
+		_archive = null;
+		SBPreview.Reset();
+		Browsers.Clear();
+		_request = null;
+		Picks.Clear();
+		if ( _view is not null ) _view.Clear();
+		_view = null;
+		Hud.Reset();
+		Session.Reset();
+	}
+
+	protected override void OnDestroy() => Clear();
+	public void OnHostChanged( Connection previousHost, Connection newHost ) => Clear();
+	protected override void OnPreRender()
+	{
+		if ( _view is not null ) _view.Draw();
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void ShowHud( string module, string kind, string title, string text, int seconds, int value, Guid subject )
+	{
+		if ( Rpc.Caller is null || Rpc.Caller.IsHost ) Hud.Receive( this, module, kind, title, text, seconds, value, subject );
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void EvidenceTable( string permission, string title, string columns, string rows ) => SBEvidencePanel.Show( Scene, permission, title, columns, rows );
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void ShowPlayerLogs( string target )
+	{
+		if ( Rpc.Caller is null || Rpc.Caller.IsHost ) SBLogLink.Show( Scene, target );
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void SessionInfo( string module, string title, string people, string actions, float elapsed )
+	{
+		if ( Rpc.Caller is null || Rpc.Caller.IsHost ) Session.Receive( this, module, title, people, actions, elapsed );
+	}
+
+	public void SetPicker( Guid key, int count, float height, string points )
+	{
+		_view ??= Scene.GetSystem<SBPickView>();
+		_view.Set( this, key, count, height, points );
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void PreviewPick( Guid key, int count, float height, string points )
+	{
+		if ( Rpc.Caller is null || Rpc.Caller.IsHost ) SetPicker( key, count, height, points );
+	}
+
+	SBPeerPulse _pulses;
+
+	public bool SendPulse( SBInstance script, Connection player, double timeout )
+	{
+		_pulses ??= new SBPeerPulse();
+		var ticket = _pulses.Begin( script, player, timeout );
+		if ( ticket == Guid.Empty ) return false;
+		using ( Rpc.FilterInclude( player ) ) PulseChallenge( ticket );
+		return true;
+	}
+
+	public void ForgetPulses( SBInstance script ) => _pulses?.ForgetListener( script );
+	public void OnDisconnected( Connection player ) => _pulses?.Disconnect( player );
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void PulseChallenge( Guid ticket )
+	{
+		if ( Networking.IsHost || Rpc.Caller is not null && !Rpc.Caller.IsHost || GameObject.Network.Owner is not null || ticket == Guid.Empty ) return;
+		PulseReply( ticket );
+	}
+
+	[Rpc.Host( NetFlags.Reliable )]
+	public void PulseReply( Guid ticket )
+	{
+		if ( _pulses is null || !Networking.IsHost || GameObject.Network.Owner is not null ) return;
+		_pulses.Receive( Rpc.Caller, ticket );
+	}
+
+	[Rpc.Host( NetFlags.Reliable )]
+	public void ModuleMessage( string module, string topic, int value )
+	{
+		if ( !SuperuserHost.IsHostMachine() || Rpc.Caller is null || !SBParser.IsId( module ) || !SBParser.IsId( topic )
+			|| value < -32768 || value > 32767 || GameObject.Network.Owner is not null ) return;
+		var host = SuperuserHost.Find( Scene );
+		if ( host is null || host.State is null || !host.State.IsReady || !host.State.SpendRequest( Rpc.Caller ) ) return;
+		foreach ( var script in host.State.Modules.Scripts.Active )
+		{
+			if ( script.Failed || script.Program.Id != module || script.Evidence is null ) continue;
+			script.Evidence.Post( Rpc.Caller, topic, value );
+			return;
+		}
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void EvidencePart( Guid ticket, int index, int count, string piece )
+	{
+		if ( Rpc.Caller is not null && !Rpc.Caller.IsHost ) return;
+		_evidence ??= new SBEvidenceTransfer();
+		_evidence.Receive( Scene, ticket, index, count, piece );
+	}
+
+	SBArchiveTransfer _archive;
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void ArchivePart( Guid ticket, int index, int count, string piece )
+	{
+		if ( Rpc.Caller is not null && !Rpc.Caller.IsHost ) return;
+		_archive ??= new SBArchiveTransfer();
+		_archive.Receive( Scene, ticket, index, count, piece );
+	}
+
+	[Rpc.Host( NetFlags.Reliable )]
+	public void PickPoint( Guid key, int action ) => ClickPoint( Rpc.Caller, key, action );
+
+	public void ClickPoint( Connection caller, Guid key, int action )
+	{
+		if ( !SuperuserHost.IsHostMachine() || caller is null || !Picks.ContainsKey( caller.Id ) ) return;
+		var host = SuperuserHost.Find( Scene );
+		if ( host is null || host.State is null || action != 0 && !host.State.SpendRequest( caller ) ) return;
+		Picks[caller.Id].Click( this, key, action );
+	}
+	string _sender;
+	string _operation;
+	int _serial;
+	int _next;
+	int _parts;
+	double _expires;
+	StringBuilder _request;
+
+	// Chunks cross RPC boundaries independently. Never split a UTF-16 surrogate pair between them.
+	public static List<string> Pieces( string json )
+	{
+		var parts = new List<string>();
+		var start = 0;
+		while ( start < json.Length )
+		{
+			var end = Math.Min( start + Chunk, json.Length );
+			if ( end < json.Length && char.IsHighSurrogate( json[end - 1] ) ) end--;
+			parts.Add( json.Substring( start, end - start ) );
+			start = end;
+		}
+		return parts;
+	}
+
+	public static SBHub Find()
+	{
+		if ( Game.ActiveScene is null ) return null;
+		foreach ( var hub in Game.ActiveScene.GetAllComponents<SBHub>() )
+			if ( !hub.GameObject.IsDestroyed && (!Networking.IsActive || hub.GameObject.Network.Owner is null) ) return hub;
+		return null;
+	}
+
+	public static SBHub Ensure( SuperuserHost host )
+	{
+		var net = Find();
+		if ( net is not null ) return net;
+		var go = host.Scene.CreateObject( true );
+		go.Name = "Superuser module service";
+		go.Flags = go.Flags | GameObjectFlags.NotSaved;
+		Superuser.Own( go );
+		net = go.Components.Create<SBHub>();
+		if ( Networking.IsActive ) go.NetworkSpawn( true, null );
+		return net;
+	}
+
+	public void Publish( SuperuserHostState state ) => Board = SBScoreboard.Specification( state );
+
+	protected override void OnUpdate()
+	{
+		if ( !Networking.IsDedicatedServer )
+		{
+			Client.Tick();
+			Session.Frame( this );
+		}
+		Records.Tick();
+		_pulses?.Tick( this );
+		_archive?.Tick();
+		if ( Picks.Count > 0 && RealTime.Now >= _expire )
+		{
+			_expire = RealTime.Now + 1f;
+			SBPicker.Expire( this, "" );
+		}
+		if ( _request is not null && RealTime.NowDouble > _expires ) _request = null;
+	}
+
+	static bool Allows( SuperuserHostState state, string actor, string op )
+	{
+		if ( actor is null || state is null || !state.IsReady || state.Resolver is null ) return false;
+		if ( state.Resolver.RankGroup( actor ) == SuperuserGroup.OwnerId ) return true;
+		return op == "inspect" && (state.Has( actor, SuperuserPermissions.ModulesView ) || state.Has( actor, SuperuserPermissions.ModulesManage ));
+	}
+
+	[Rpc.Host( NetFlags.Reliable )]
+	public void Ask( string op, int serial, int index, int count, string piece )
+	{
+		var host = SuperuserHost.Find( Scene );
+		var sender = Rpc.Caller;
+		if ( !SuperuserHost.IsHostMachine() || host is null || sender is null || op is null || op.Length > 32 || piece is null || piece.Length > Chunk || count < 1 || count > MaxParts || index < 0 || index >= count ) return;
+		var actor = SuperuserHostState.PlayerId( sender );
+		var state = host.State;
+		if ( !Allows( state, actor, op ) ) return;
+		if ( index == 0 )
+		{
+			if ( !state.SpendRequest( sender ) ) return;
+			if ( _request is not null && RealTime.NowDouble <= _expires ) { Respond( sender, serial, Failure( "Another transfer is in progress." ) ); return; }
+			_sender = actor;
+			_operation = op;
+			_serial = serial;
+			_next = 0;
+			_parts = count;
+			_expires = RealTime.NowDouble + 8.0;
+			_request = new StringBuilder();
+		}
+		if ( _request is null || _sender != actor || _serial != serial || _operation != op || _parts != count || index != _next ) return;
+		_request.Append( piece );
+		_next++;
+		if ( _next != count ) return;
+		var json = _request.ToString();
+		_request = null;
+		try
+		{
+			if ( op == "registry.list" || op == "registry.history" || op == "registry.get" || op == "registry.publish" || op == "registry.rate"
+ 				|| op == "registry.visit" || op == "registry.stats" || op == "registry.subscribe"
+ 				|| op == "registry.reviews" || op == "registry.review" || op == "registry.helpful" || op == "registry.mod" || op == "registry.install" )
+			{
+				if ( state.IsMigrated ) throw new Exception( "Registry access requires the original host." );
+				System.Action<string> answer = text =>
+				{
+					if ( GameObject.IsDestroyed || !Allows( host.State, actor, op ) || host.State.IsMigrated || host.State.FindPlayer( actor ) != sender ) return;
+					if ( op == "registry.install" )
+					{
+						try
+						{
+							if ( SuperuserJson.Parse( text )["ok"].GetValue<bool>() ) text = Handle( host, actor, op, json );
+						}
+						catch ( Exception e ) { text = Failure( e.Message ); }
+					}
+					Respond( sender, serial, text );
+				};
+				if ( op == "registry.subscribe" ) state.Modules.Scripts.Subscriptions.Change( host, actor, json, answer );
+				// Check the pinned version again before installing: access or listing state can change during review.
+				else SBRegistryHost.Request( op == "registry.install" ? "registry.get" : op, json, actor, answer );
+				return;
+			}
+			Respond( sender, serial, Handle( host, actor, op, json ) );
+		}
+		catch ( Exception e ) { Respond( sender, serial, Failure( e.Message ) ); }
+	}
+
+	// Separate from the owner-only Studio transfer. Each request is one bounded message, each reply private.
+	[Rpc.Host( NetFlags.Reliable )]
+	public void BrowseAssets( Guid ticket, string key, string query, string tab, string batch, bool manual )
+	{
+		var caller = Rpc.Caller;
+		if ( !SuperuserHost.IsHostMachine() || caller is null || !SuperuserKey.IsValid( key ) || !SBParser.IsId( tab )
+			|| query is null || query.Length > 256 || batch is null || batch.Length > Chunk ) return;
+		var host = SuperuserHost.Find( Scene );
+		if ( host is null || host.State is null || !host.State.IsReady || host.State.Resolver is null ) return;
+		string text;
+		try { text = host.State.Settings.Assets.Read( host.State, caller, key, query, tab, batch, manual ); }
+		catch ( Exception e ) { text = Failure( SBChatText.Clean( e.Message, 256 ) ); }
+		var parts = Pieces( text );
+		if ( parts.Count > MaxParts ) parts = Pieces( Failure( "Picker response exceeds the transfer limit." ) );
+		using ( Rpc.FilterInclude( caller ) )
+			for ( int i = 0; i < parts.Count; i++ ) AssetResults( ticket, i, parts.Count, parts[i] );
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void AssetResults( Guid ticket, int index, int count, string piece )
+	{
+		if ( (Rpc.Caller is null || Rpc.Caller.IsHost) && Browsers.ContainsKey( ticket ) )
+			Browsers[ticket].Receive( index, count, piece );
+	}
+
+	[Rpc.Host( NetFlags.Reliable )]
+	public void AskSnapshot( Guid ticket, string module, string table, string subject ) => Records.ReadSnapshot( this, Rpc.Caller, ticket, module, table, subject );
+
+	[Rpc.Host( NetFlags.Reliable )]
+	public void AskStats( Guid ticket, string module, int index, int count, string piece ) => Records.Ask( this, Rpc.Caller, ticket, module, index, count, piece, true );
+
+	[Rpc.Host( NetFlags.Reliable )]
+	public void AskLayouts( Guid ticket, string module, int index, int count, string piece ) => Records.Ask( this, Rpc.Caller, ticket, module, index, count, piece, false, true );
+
+	[Rpc.Host( NetFlags.Reliable )]
+	public void AskRecords( Guid ticket, string module, int index, int count, string piece )
+	{
+		Records.Ask( this, Rpc.Caller, ticket, module, index, count, piece );
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void RecordReply( Guid ticket, int index, int count, string piece )
+	{
+		if ( Rpc.Caller is null || Rpc.Caller.IsHost ) Records.Receive( ticket, index, count, piece );
+	}
+
+	public static string Failure( string error )
+	{
+		var row = new JsonObject();
+		row["ok"] = JsonValue.Create( false );
+		row["error"] = JsonValue.Create( error.Length > 512 ? error.Substring( 0, 512 ) : error );
+		return row.ToJsonString();
+	}
+
+	static string Get( JsonObject obj, string key, int limit ) => obj.ContainsKey( key ) ? SuperuserJson.Text( obj, key, limit, "sBreen" ) : "";
+
+	static JsonArray Projects( SuperuserHostState state, string id, bool index, bool viewer )
+	{
+		var rows = new JsonArray();
+		var catalog = state.Modules.Scripts.Projects;
+		foreach ( var key in catalog.Keys )
+		{
+			if ( id != "" && key != id || viewer && !catalog[key].Registry ) continue;
+			rows.Add( catalog[key].Export( index ) );
+		}
+		return rows;
+	}
+
+	static string Handle( SuperuserHost host, string actor, string op, string json )
+	{
+		var state = host.State;
+		if ( !Allows( state, actor, op ) ) throw new Exception( "Owner access required." );
+		var input = SuperuserJson.Parse( json );
+		var id = Get( input, "id", 48 );
+		var result = new JsonObject();
+		result["ok"] = JsonValue.Create( true );
+		var runtime = state.Modules.Scripts;
+		if ( op == "inspect" || op == "projects" )
+		{
+			if ( op == "inspect" && !SuperuserKey.IsValid( id ) ) throw new Exception( "Select a module first." );
+			var viewer = op == "inspect" && state.Resolver.RankGroup( actor ) != SuperuserGroup.OwnerId;
+			var index = id == "" || input.ContainsKey( "index" ) && input["index"].GetValue<bool>();
+			result["projects"] = Projects( state, id, index, viewer );
+			if ( op == "projects" && index )
+			{
+				var inventory = SBAddons.Get( host, true );
+				result["pins"] = SuperuserJson.TextArray( inventory.Pins );
+				result["features"] = SuperuserJson.TextArray( inventory.ActiveFeatures() );
+				var hooks = new List<string>();
+				var labels = new List<string>();
+				var slots = new List<string>();
+				foreach ( var project in runtime.Projects.Values )
+				{
+					var p = project.Program;
+					if ( p is null ) continue;
+					var prefix = p.Id + "@" + p.Version + "/";
+					foreach ( var name in p.Exports )
+						if ( !p.Labels.Contains( name ) ) hooks.Add( prefix + name );
+					foreach ( var name in p.Labels ) labels.Add( prefix + name );
+					foreach ( var slot in p.Slots ) slots.Add( prefix + slot );
+				}
+				result["hooks"] = SuperuserJson.TextArray( hooks );
+				result["labels"] = SuperuserJson.TextArray( labels );
+				result["slots"] = SuperuserJson.TextArray( slots );
+			}
+		}
+		else if ( op == "console" ) result["lines"] = runtime.Console( id );
+		else if ( op == "save" || op == "remove" || op == "registry.install" )
+		{
+			var registry = op == "registry.install";
+			var hash = Get( input, "hash", 64 );
+			var previous = registry ? Get( input, "previous", 64 ) : hash;
+			if ( registry && !input.ContainsKey( "files" ) )
+			{
+				var files = new JsonObject();
+				files["main.sbreen"] = JsonValue.Create( Get( input, "source", SBCompiler.MaximumBytes ) );
+				input["files"] = files;
+			}
+			var next = op == "remove" ? null : SBProject.Read( input, registry, registry ? hash : null );
+			if ( op == "save" && input.ContainsKey( "customize" ) ) next.Localizing = input["customize"].GetValue<bool>();
+			if ( registry )
+			{
+				var release = SBRegistryHost.Reviewed( id, hash );
+				next.ReleaseBuild = release.MinSuperuser;
+				next.Program.Version = release.Version;
+			}
+			runtime.Commit( state, host, id, previous, next );
+			result["id"] = JsonValue.Create( id );
+			result["version"] = JsonValue.Create( next is null ? "" : next.Program.Version );
+			result["hash"] = JsonValue.Create( next is null ? "" : next.Hash );
+			state.Audit( Guid.NewGuid().ToString(), SuperuserAuditStage.Outcome, actor, state.Who( actor ), "sbreen." + op, id, new List<string>(), "success", "[sBreen: " + id + "] " + op );
+		}
+		else throw new Exception( "Unknown Studio operation." );
+		return result.ToJsonString();
+	}
+
+	void Respond( Connection to, int serial, string text )
+	{
+		if ( string.IsNullOrEmpty( text ) || text.Length > Chunk * MaxParts ) text = Failure( "Response exceeds the transfer limit." );
+		var parts = Pieces( text );
+		if ( parts.Count > MaxParts ) parts = Pieces( Failure( "Response exceeds the transfer limit." ) );
+		using ( Rpc.FilterInclude( to ) )
+			for ( int i = 0; i < parts.Count; i++ ) Reply( serial, i, parts.Count, parts[i] );
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void Reply( int serial, int index, int count, string text )
+	{
+		if ( Rpc.Caller is null || Rpc.Caller.IsHost ) Client.Receive( serial, index, count, text );
+	}
+}

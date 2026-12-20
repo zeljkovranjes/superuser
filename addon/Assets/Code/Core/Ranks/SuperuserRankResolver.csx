@@ -20,6 +20,7 @@ public sealed class SuperuserRankResolver
 
 	HashSet<string> _known = new HashSet<string>();
 	HashSet<string> _owners = new HashSet<string>();
+	HashSet<string> _testers;
 	bool _equalRankMayAct;
 
 	// The copy of the ranks
@@ -73,6 +74,31 @@ public sealed class SuperuserRankResolver
 	}
 
 	public bool EqualRankMayAct => _equalRankMayAct;
+
+	// Apply to the freshly constructed snapshot only. Saved membership, grants and ownership stay intact.
+	public bool TestRank( string actor, string group )
+	{
+		if ( !_owners.Contains( actor ) || !_groupImmunity.ContainsKey( group ) ) return false;
+		_testers ??= new HashSet<string>();
+		_testers.Add( actor );
+		_owners.Remove( actor );
+		_userGroups[actor] = new List<string> { group };
+		_userEntries.Remove( actor );
+		_directRanks.Remove( actor );
+		_settingRanks.Remove( actor );
+		_settingsAny.Remove( actor );
+		_applicable.Remove( actor );
+		ClearDecisions();
+		return true;
+	}
+
+	public bool Testing( string actor ) => _testers is not null && _testers.Contains( actor );
+	public int TargetImmunity( string target ) => Testing( target ) ? SuperuserOwners.OwnerImmunity : Immunity( target );
+
+	/// <summary>Whether this player has only the shared player-group permissions, using the applied rank snapshot.</summary>
+	public bool UsesDefaultPermissions( string actor )
+		=> actor != Console && !_owners.Contains( actor ) && !_userEntries.ContainsKey( actor )
+			&& (!_userGroups.ContainsKey( actor ) || _userGroups[actor].Count == 0);
 
 	/// <summary>The highest immunity among a player's groups; owners 100, the console above all.</summary>
 	public int Immunity( string actor )
@@ -234,7 +260,7 @@ public sealed class SuperuserRankResolver
 	public bool KeptByAddressBan( string author, int rank, string player )
 	{
 		if ( player == author || !SuperuserSteamId.IsValid( player ) ) return false;
-		var level = Immunity( player );
+		var level = TargetImmunity( player );
 		if ( level >= SuperuserOwners.OwnerImmunity ) return false;
 		return level < rank || (level == rank && _equalRankMayAct);
 	}
@@ -249,7 +275,7 @@ public sealed class SuperuserRankResolver
 		if ( !decision.IsAllowed ) return decision;
 		if ( !SuperuserSteamId.IsValid( target ) ) return Denied( $"'{target}' isn't a valid Steam ID.", decision.ActorImmunity );
 
-		var level = actor == target ? -1 : Immunity( target );
+		var level = actor == target ? -1 : TargetImmunity( target );
 		var cached = _targetDecisions.ContainsKey( actor ) && _targetDecisions[actor].ContainsKey( permission ) ? _targetDecisions[actor][permission] : null;
 		if ( cached is not null && cached.ContainsKey( level ) ) return cached[level];
 
@@ -260,6 +286,15 @@ public sealed class SuperuserRankResolver
 		_targetDecisions[actor][permission][level] = answer;
 		_cachedDecisions++;
 		return answer;
+	}
+
+	/// <summary>Read-only rank comparison for Check Access. Not a replacement for MayAct's permission check.</summary>
+	public SuperuserRankDecision ExplainImmunity( string actor, string target )
+	{
+		if ( !SuperuserSteamId.IsValid( actor ) || !SuperuserSteamId.IsValid( target ) ) return Denied( "Select two valid players.", 0 );
+		var own = Immunity( actor );
+		var level = TargetImmunity( target );
+		return Judge( actor, Allowed( $"Immunity only: {own} vs {level}. No command permission checked.", own, level ), actor == target ? -1 : level );
 	}
 
 	// The rank rules against a target of this immunity (owners are exactly OwnerImmunity; -1 is the actor themself)
@@ -316,12 +351,28 @@ public sealed class SuperuserRankResolver
 		if ( decision.TargetImmunity >= actorLevel )
 			return Denied( $"You can only change the rank of players below your own (theirs has immunity {decision.TargetImmunity}).", actorLevel );
 		if ( groupId == SuperuserRanks.PlayerGroup ) return decision;
+		var problem = GrantProblem( actor, groupId );
+		return problem == "" ? decision : Denied( problem, actorLevel );
+	}
+
+	/// <summary>Owners in force, including host and runtime grants. Never change the saved owner list from this copy.</summary>
+	public HashSet<string> OwnerIds()
+	{
+		var owners = new HashSet<string>( _owners );
+		if ( _testers is not null ) owners.UnionWith( _testers );
+		return owners;
+	}
+
+	/// <summary>Rank-side restrictions for a manager choosing a group. MayChangeRank also checks the actual target.</summary>
+	public string GrantProblem( string actor, string groupId )
+	{
+		if ( actor == Console || _owners.Contains( actor ) || groupId == SuperuserRanks.PlayerGroup ) return "";
+		if ( groupId == SuperuserGroup.OwnerId ) return "Only owners can make or unmake owners.";
+		var actorLevel = Immunity( actor );
 		var level = GroupLevel( groupId );
-		if ( level >= actorLevel )
-			return Denied( $"You can only give or take ranks below your own ('{groupId}' has immunity {level}, yours {actorLevel}).", actorLevel );
+		if ( level >= actorLevel ) return $"You can only give or take ranks below your own ('{groupId}' has immunity {level}, yours {actorLevel}).";
 		var beyond = PowerBeyond( actor, groupId );
-		if ( beyond is not null ) return Denied( $"Rank '{groupId}' grants '{beyond}', which you don't have.", actorLevel );
-		return decision;
+		return beyond is null ? "" : $"Rank '{groupId}' grants '{beyond}', which you don't have.";
 	}
 
 	/// <summary>
@@ -409,6 +460,8 @@ public sealed class SuperuserRankResolver
 		var level = Immunity( actor );
 		if ( actor == Console ) return Allowed( "The server console has every permission.", level, 0 );
 		if ( _owners.Contains( actor ) ) return Allowed( "Owners have every permission.", level, 0 );
+		if ( permission == SuperuserPermissions.TestRank ) return Testing( actor )
+			? Allowed( "You can end your own rank test.", level, 0 ) : Denied( "Only owners can test ranks.", level );
 		if ( permission == SuperuserPermissions.StorageManage ) return Denied( "Only owners manage storage.", level );
 		if ( permission == SuperuserPermissions.StorageRemote ) return Denied( "Only owners manage remote storage.", level );
 

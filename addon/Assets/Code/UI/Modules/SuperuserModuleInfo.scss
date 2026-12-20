@@ -1,42 +1,129 @@
-@import "/Code/UI/Controls/SuperuserPalette.scss";
-
-// Reference rows sit below the interactive category headers, without chevrons or hover states.
-.modules-reference
+// Imported by SuperuserModules.scss. The Players drawer owns placement, surface and transitions.
+.modules-detail
 {
-	flex-direction: column;
-	flex-shrink: 0;
-	margin-top: $s-4;
-	padding: $s-3 $s-4;
-	gap: $s-3;
-	background-color: $bg-raised;
-
-	.modules-part
+	.module-header
 	{
-		flex-direction: row;
-		align-items: flex-start;
-		gap: $s-3;
+		padding-bottom: $s-3;
+		border-bottom: 1px solid $hairline;
+		align-items: center;
 	}
-
-	.modules-part > .modules-part-title
+	.module-identity, .module-name
 	{
-		width: 20%;
-		max-width: 132px;
-		flex-shrink: 0;
-		margin-bottom: 0;
-		padding-top: $s-1;
-		color: $text;
-		white-space: normal;
+		min-width: 0;
+		align-items: center;
+		gap: $s-2;
 	}
-
-	.modules-values
+	.module-identity { flex-grow: 1; flex-basis: 0; }
+	.module-name { flex-shrink: 1; max-width: 100%; }
+	.module-version { font-family: $font-ui; font-size: $fs-label; color: $text-time; max-width: 42%; flex-shrink: 0; }
+	.module-origin.tag-pill { flex-shrink: 0; max-width: 44%; cursor: default; pointer-events: none; }
+	.module-scroll
 	{
 		flex-direction: column;
 		flex-grow: 1;
-		flex-basis: 0;
-		min-width: 0;
-		gap: $s-1;
+		min-height: 0;
+		gap: $s-3;
+		overflow-x: hidden;
 	}
+	.module-overview, .module-problems, .module-panels, .module-panel, .module-preview, .modules-reference, .modules-part
+	{
+		flex-direction: column;
+		flex-shrink: 0;
+		min-width: 0;
+		gap: $s-2;
+	}
+	.module-purpose, .module-error, .module-website
+	{
+		white-space: normal;
+		word-break: break-all;
+		flex-shrink: 0;
+	}
+	.module-purpose { font-size: $fs-body; line-height: 20px; color: $text-strong; }
+	.module-facts, .module-package, .module-actions, .module-dependency, .module-signature
+	{
+		flex-shrink: 0;
+		align-items: center;
+		gap: $s-2;
+		min-width: 0;
+	}
+	.module-facts, .module-actions, .module-signature { flex-wrap: wrap; }
+	.module-key, .module-author { font-size: $fs-label; color: $text-time; }
+	.module-author { color: $text-soft; max-width: 75%; }
+	.module-package
+	{
+		margin-left: auto;
+		max-width: 100%;
+		.module-key { flex-shrink: 0; }
+		.module-copy { min-width: 0; flex-shrink: 1; font-family: $font-ui; font-size: $fs-kbd; }
+	}
+	.module-problems
+	{
+		background-color: $bg-recessed;
+		border-radius: $radius-sm;
+		padding: $s-3;
+		color: $text-2;
+		&.danger
+		{
+			background-color: rgba( $red, $tag-fill );
+			border: 1px solid rgba( $red-text, $tag-edge );
+			.ui-caption, .module-error { color: $red-text; }
+		}
+	}
+	.module-error, .module-website { font-family: $font-ui; font-size: $fs-kbd; line-height: 18px; }
+	.modules-reference { gap: $s-3; }
+	.modules-part, .module-preview, .module-panels
+	{
+		padding-top: $s-3;
+		border-top: 1px solid $hairline;
+	}
+	.modules-part
+	{
+		gap: $s-1;
+		> .ui-heading { margin-bottom: $s-1; }
+		> .module-link { align-self: flex-start; }
+	}
+	.module-dependency { min-height: $s-5; font-size: $fs-label; color: $text-soft; }
+	.module-signature
+	{
+		min-height: $s-5;
+		gap: $s-1;
+		.module-command
+		{
+			max-width: 100%;
+			margin-right: $s-1;
+			font-family: $font-ui;
+			font-size: $fs-label;
+			font-weight: 600;
+			color: $text-strong;
+		}
+		.superuser-button.module-command { height: $s-5; padding: 0; }
+		.commands-arg { max-width: 100%; }
+	}
+	.module-permission, .module-website { font-family: $font-ui; font-size: $fs-kbd; line-height: 18px; color: $text-2; }
+	.module-preview
+	{
+		.preview-heading { font-size: $fs-title; font-weight: 600; color: $text; }
+		.preview-note, .preview-description { font-size: $fs-label; line-height: 18px; color: $text-2; white-space: normal; }
+		.preview-rows { flex-direction: column; flex-shrink: 0; }
+		.preview-row
+		{
+			flex-shrink: 0;
+			align-items: center;
+			gap: $s-3;
+			padding: $s-2 $s-3;
+			border-radius: $radius-sm;
+			&:nth-child(odd) { background-color: $tone-alt; }
+		}
+		.preview-words { flex-direction: column; min-width: 0; flex-basis: 0; flex-grow: 1; gap: 2px; }
+		.preview-title { font-size: $fs-body; color: $text; white-space: normal; }
+		.preview-value { font-family: $font-ui; font-size: $fs-label; color: $text; max-width: 38%; }
+	}
+}
 
-	.modules-named-line { min-height: $row; }
-	.modules-key { background-color: $bg-window; }
+.modules.compact .modules-detail
+{
+	.module-header { gap: $s-2; }
+	.module-identity { flex-direction: column; align-items: flex-start; gap: $s-1; }
+	.module-origin.tag-pill { max-width: 100%; }
+	.module-package { margin-left: 0; }
 }

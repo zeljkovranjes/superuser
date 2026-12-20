@@ -1,0 +1,112 @@
+@import "/Code/UI/Controls/_tokens.scss";
+
+// Builder chrome only. The document under the canvas supplies its own stylesheet and dimensions.
+.section-motd
+{
+	> .motd-source
+	{
+		flex-direction: row;
+		gap: $s-3;
+		margin-bottom: 0;
+		> .section-header { max-width: 32%; }
+		> .section-rows { flex-grow: 1; flex-basis: 0; min-width: 0; padding: 0; gap: $s-1; }
+	}
+
+	> .menu-source-page, > .motd-editor, .motd-editor > .motd-workspace, .motd-workspace > .motd-side
+	{
+		flex-direction: column;
+		flex-grow: 1;
+		min-height: 0;
+		gap: $s-2;
+	}
+	.motd-editor > .motd-workspace { flex-direction: row; gap: $s-3; }
+	.motd-workspace > .motd-side
+	{
+		width: 42%;
+		min-width: 280px;
+		max-width: 400px;
+		flex-shrink: 0;
+		flex-grow: 0;
+		padding-right: $s-1;
+		&.editing-sass { width: 50%; max-width: 560px; }
+		&.full { width: 100%; max-width: 100%; }
+	}
+
+	.motd-editor > .motd-tools, > .motd-actions, .menu-source-page > .motd-actions
+	{
+		align-items: center;
+		flex-shrink: 0;
+		flex-wrap: wrap;
+		gap: $s-2;
+	}
+	.motd-editor > .motd-tools { gap: $s-1; }
+	.motd-tools .superuser-button { padding: 0 $s-2; }
+	.motd-tools > .superuser-icon { color: $text-2; margin: 0 $s-1; }
+	.motd-tools .motd-undo { margin-left: auto; }
+	> .motd-actions { justify-content: flex-end; }
+	.motd-actions > .motd-status { flex-grow: 1; flex-basis: 96px; color: $text-2; }
+	&.compact .motd-actions .superuser-button { padding: 0 $s-2; }
+	&.short { gap: $s-2; }
+}
+
+.motd-side > .motd-inspector
+{
+	flex-direction: column;
+	flex-shrink: 0;
+	.superuser-row { column-gap: $s-2; }
+	.superuser-row > .superuser-segmented .cell { padding: 0 $s-1; }
+	.motd-block-actions .row-label { width: 32%; }
+	.motd-block-actions .destructive { margin-left: auto; .superuser-icon { color: $red-text; } }
+	.motd-input { flex-grow: 1; flex-basis: 0; min-width: 0; gap: $s-2; align-items: center; }
+	.motd-input .superuser-field { flex-grow: 1; flex-basis: 0; min-width: 0; }
+}
+
+.motd-workspace > .motd-canvas, .window-body > .motd-canvas
+{
+	flex-grow: 1;
+	flex-basis: 0;
+	min-height: 0;
+	min-width: 0;
+	overflow: scroll;
+	justify-content: center;
+	align-items: flex-start;
+	padding: $s-4;
+	background-color: $bg-raised;
+	border-radius: $radius;
+}
+
+.motd-canvas > * > .motd-resize-grip
+{
+	position: absolute;
+	right: -8px;
+	bottom: -8px;
+	width: 16px;
+	height: 16px;
+	border-radius: $radius-sm;
+	background-color: $text;
+	border: 2px solid $bg-window;
+	cursor: nwse-resize;
+	&:hover, &:active { background-color: $accent; }
+}
+
+.motd-side > .motd-sass-editor, .window-body > .motd-sass-editor
+{
+	flex-direction: column;
+	flex-grow: 1;
+	flex-shrink: 0;
+	gap: $s-2;
+	.motd-sass-bar { align-items: center; flex-wrap: wrap; gap: $s-2; flex-shrink: 0; }
+	.motd-sass-title { font-size: $fs-title; font-weight: 700; }
+	.motd-sass-problem { flex-grow: 1; flex-basis: 0; color: $text-2; &.error { color: $red-text; } }
+	.motd-sass-hint { font-size: $fs-label; color: $text-2; flex-shrink: 0; }
+	.motd-sass-field, .motd-sass-output
+	{
+		font-family: $font-ui;
+		font-size: $fs-label;
+		align-items: flex-start;
+		padding: $s-2;
+		overflow: scroll;
+	}
+	.motd-sass-field { flex-grow: 1; min-height: 160px; font-size: $fs-body; }
+	.motd-sass-output { max-height: 240px; background-color: $bg-raised; border-radius: $radius; white-space: pre; }
+}

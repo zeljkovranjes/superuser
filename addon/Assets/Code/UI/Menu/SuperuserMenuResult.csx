@@ -3,6 +3,9 @@ public sealed class SuperuserMenuResult
 {
 	public int Request { get; set; }
 
+	/// <summary>Optional one-shot follow-up for a confirmed change. Never called for refusals or timeouts.</summary>
+	public System.Action OnSuccess { get; set; }
+
 	/// <summary>The command line asked for.</summary>
 	public string Command { get; set; } = "";
 

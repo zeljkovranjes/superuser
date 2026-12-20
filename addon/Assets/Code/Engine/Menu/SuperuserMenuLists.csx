@@ -13,9 +13,14 @@ public static class SuperuserMenuLists
 		string list = request.List;
 		switch ( list )
 		{
-			case "players": return !state.SeesPlayers( actor ) ? Failed( "You can't see the players." ) : SuperuserMenuPlayerLists.Online( state, actor, request );
-			case "recent": return !state.SeesPlayers( actor ) ? Failed( "You can't see the players." ) : SuperuserMenuPlayerLists.Recent( state, menu, actor, request );
-			case "seen": return !state.SeesPlayers( actor ) ? Failed( "You can't see the players." ) : SuperuserMenuPlayerLists.Seen( state, menu, actor, request );
+			case "players":
+			case "recent":
+			case "seen":
+				if ( !state.SeesPlayers( actor ) ) return Failed( "You can't see the players." );
+				if ( request.Key == "warned" && !state.Has( actor, SuperuserPermissions.History ) ) return Failed( "You can't see players' history." );
+				if ( list == "players" ) return SuperuserMenuPlayerLists.Online( state, actor, request );
+				if ( list == "recent" ) return SuperuserMenuPlayerLists.Recent( state, menu, actor, request );
+				return SuperuserMenuPlayerLists.Seen( state, menu, actor, request );
 			case "restrictions": return Restrictions( state, actor, request );
 			case "profile": return !state.SeesPlayers( actor ) ? Failed( "You can't see players' profiles." ) : SuperuserMenuPlayerLists.Profile( state, actor, request.Key );
 			case "history": return Records( state, actor, request, false );
@@ -24,6 +29,7 @@ public static class SuperuserMenuLists
 			case "linked": return Linked( state, actor, request );
 			case "evidence": return Evidence( state, actor, request );
 			case "reports": return Reports( state, actor, request );
+			case "rankaccess":
 			case "ranks":
 			case "rank":
 			case "members":
@@ -43,36 +49,89 @@ public static class SuperuserMenuLists
 	/// <summary>Whether the actor may see gags' reason, actor and end (that a player is gagged, every machine knows): gag, ungag or history.</summary>
 	public static bool SeesGags( SuperuserHostState state, string actor ) => SuperuserModerationMenu.SeesGags( state.Resolver, actor );
 
-	// Bans need ban, unban or history; gags need gag, ungag or history. Newest first.
+	// Apply visibility before counts and filters. Only history readers see a restriction once it is over.
 	static JsonObject Restrictions( SuperuserHostState state, string actor, SuperuserMenuRequest request )
 	{
 		var bans = SeesBans( state, actor );
 		var gags = SeesGags( state, actor );
-		if ( request.Key == "ban" ) gags = false;
-		else if ( request.Key == "gag" ) bans = false;
-		else if ( request.Key != "" ) return Failed( "Restrictions are \"ban\", \"gag\" or both." );
 		if ( !bans && !gags ) return Failed( "You can't see bans or gags." );
-
+		var history = state.Has( actor, SuperuserPermissions.History );
+		var audit = state.Has( actor, SuperuserPermissions.AuditRead );
+		var checks = audit && state.Has( actor, "canticheat.view" ) && state.Menu.ListOwner( "canticheat.flags" ) == "canticheat";
+		var evasion = audit && state.Has( actor, SuperuserPermissions.EvasionReview );
+		var detail = request.Key == "detail";
+		var parts = request.Key.Split( ':' );
+		var view = parts.Length == 4 ? parts[0] : "active";
+		var kind = parts.Length == 4 ? parts[1] : detail ? "" : request.Key;
+		var duration = parts.Length == 4 ? parts[2] : "";
+		var source = parts.Length == 4 ? parts[3] : "";
+		if ( view != "active" && (!history || (view != "expired" && view != "revoked")) ) return Failed( "You can't see that history." );
+		if ( (kind != "" && kind != "ban" && kind != "gag") || (duration != "" && duration != "permanent" && duration != "temporary")
+			|| (source != "" && !(source == "anticheat" && checks) && !(source == "evasion" && evasion)) ) return Failed( "Unavailable restriction filter." );
+		var flags = bans && checks ? state.Menu.Audit.BanFlags( state ) : null;
+		var blocks = bans && evasion ? state.Menu.Audit.BlockedJoins( state, actor ) : null;
 		var now = SuperuserHostState.Now();
+		var active = 0;
+		long next = 0;
 		var matches = new List<SuperuserModerationRecord>();
-		var records = state.Data.Ledger.All();
-		var limit = Math.Min( records.Count, SuperuserModerationLedger.MaximumRecords );
-		for ( var i = limit - 1; i >= 0; i-- )
+		var ledger = state.Data.Ledger;
+		var records = detail ? null : ledger.All();
+		for ( var i = detail ? 0 : records.Count - 1; i >= 0; i-- )
 		{
-			var record = records[i];
-			if ( !record.IsActive( now ) ) continue;
-			if ( record.Kind == SuperuserModerationKind.Ban ? !bans : !gags ) continue;
-			if ( request.Search != "" && !SuperuserModerationMenu.MatchesRestriction( request.Search, record, SuperuserMenuJson.Name( state, record.Target ), SuperuserMenuJson.Name( state, record.Actor ) ) ) continue;
+			var record = detail ? ledger.ById( request.Search ) : records[i];
+			if ( record is null || !record.IsRestriction ) continue;
+			var ban = record.Kind == SuperuserModerationKind.Ban;
+			if ( ban ? !bans : !gags ) continue;
+			if ( record.IsActive( now ) )
+			{
+				active++;
+				if ( record.Expires > 0 && (next == 0 || record.Expires < next) ) next = record.Expires;
+			}
+			else if ( !history ) continue;
+			if ( !detail )
+			{
+				if ( record.Status( now ) != view || (kind != "" && ban != (kind == "ban")) ) continue;
+				if ( duration != "" && record.IsPermanent != (duration == "permanent") ) continue;
+				if ( source == "anticheat" && (flags is null || !HasFlag( state, actor, record, flags )) ) continue;
+				if ( source == "evasion" && (blocks is null || !blocks.ContainsKey( record.Id )) ) continue;
+				if ( request.Search != "" && !SuperuserModerationMenu.MatchesRestriction( request.Search, record, SuperuserMenuJson.Name( state, record.Target ),
+					HasFlag( state, actor, record, flags ) ? "CAnticheat" : SuperuserMenuJson.Name( state, record.Actor ) ) ) continue;
+			}
 			matches.Add( record );
 		}
 
 		var items = new JsonArray();
 		var first = SuperuserMenuJson.First( matches.Count, request.Page );
-		for ( var i = first; i < matches.Count && i < first + SuperuserMenuHost.PageSize; i++ ) items.Add( Restriction( state, matches[i] ) );
-		return SuperuserMenuJson.Page( items, matches.Count );
+		for ( var i = first; i < matches.Count && i < first + SuperuserMenuHost.PageSize; i++ )
+		{
+			var record = matches[i];
+			var json = Restriction( state, actor, record, now, detail );
+			if ( HasFlag( state, actor, record, flags ) )
+			{
+				json["anticheat"] = JsonValue.Create( true );
+				json["actorName"] = JsonValue.Create( "CAnticheat" );
+				if ( detail ) json["clip"] = JsonValue.Create( flags[record.Id].ClipId );
+			}
+			if ( blocks is not null && blocks.ContainsKey( record.Id ) )
+			{
+				var blocked = blocks[record.Id];
+				json["blockedAt"] = JsonValue.Create( blocked.AtTicks );
+				if ( detail ) json["blockedId"] = JsonValue.Create( blocked.TargetSteamId );
+			}
+			items.Add( json );
+		}
+		var page = SuperuserMenuJson.Page( items, matches.Count );
+		page["active"] = JsonValue.Create( active );
+		page["now"] = JsonValue.Create( SuperuserMenuJson.Ticks( now ) );
+		page["next"] = JsonValue.Create( SuperuserMenuJson.Ticks( next ) );
+		return page;
 	}
 
-	static JsonObject Restriction( SuperuserHostState state, SuperuserModerationRecord record )
+	static bool HasFlag( SuperuserHostState state, string actor, SuperuserModerationRecord record, Dictionary<string, SuperuserMenuLogEntry> flags )
+		=> flags is not null && record.Actor == SuperuserRankResolver.Console && flags.ContainsKey( record.Id )
+			&& flags[record.Id].TargetSteamId == record.Target && !SuperuserMenuPlayerLists.Hidden( state, actor, record.Target );
+
+	static JsonObject Restriction( SuperuserHostState state, string actor, SuperuserModerationRecord record, long now, bool detail )
 	{
 		var json = new JsonObject();
 		json["id"] = JsonValue.Create( record.Id );
@@ -84,7 +143,25 @@ public static class SuperuserMenuLists
 		json["actorName"] = JsonValue.Create( SuperuserMenuJson.Name( state, record.Actor ) );
 		json["created"] = JsonValue.Create( SuperuserMenuJson.Ticks( record.Created ) );
 		json["expires"] = JsonValue.Create( SuperuserMenuJson.Ticks( record.Expires ) );
-		SuperuserModerationMenu.WritePunishmentMeta( json, record, SuperuserMenuJson.Edits( state, record ) );
+		json["state"] = JsonValue.Create( record.Status( now ) );
+		SuperuserModerationMenu.WritePunishmentMeta( json, record, detail ? SuperuserMenuJson.Edits( state, record ) : null );
+		if ( record.IsActive( now ) )
+		{
+			var ban = record.Kind == SuperuserModerationKind.Ban;
+			var lift = ban ? SuperuserModerationMenu.CanUnban( state.Resolver, actor, record ) : SuperuserPermissions.Ungag;
+			var any = state.Has( actor, SuperuserPermissions.Amend );
+			var amend = SuperuserModerationMenu.AmendRefusal( ban, any, state.Has( actor, SuperuserPermissions.AmendOwn ),
+				state.Has( actor, ban ? SuperuserPermissions.Ban : SuperuserPermissions.Gag ), record.Policy, record.Actor, actor, record.EditCount );
+			json["lift"] = JsonValue.Create( lift != "" && state.Resolver.MayAct( actor, lift, record.Target ).IsAllowed );
+			json["edit"] = JsonValue.Create( amend == "" && state.Resolver.MayAct( actor, any ? SuperuserPermissions.Amend : SuperuserPermissions.AmendOwn, record.Target ).IsAllowed );
+		}
+		else if ( detail && record.IsRevoked )
+		{
+			json["revoked"] = JsonValue.Create( SuperuserMenuJson.Ticks( record.Revoked ) );
+			var name = SuperuserMenuJson.Name( state, record.RevokedBy );
+			json["revokedBy"] = JsonValue.Create( name == "" ? record.RevokedBy : name );
+			json["revokeReason"] = JsonValue.Create( record.RevokeReason );
+		}
 		return json;
 	}
 
@@ -173,24 +250,28 @@ public static class SuperuserMenuLists
 		return SuperuserMenuJson.Page( items, rows.Count );
 	}
 
-	// Open player reports, newest first: only for staff with admin.reports.read; vanished players never leak online names
+	// The default query is still Home's outstanding queue. Inspectors follow one exact id even after a tab change.
 	static JsonObject Reports( SuperuserHostState state, string actor, SuperuserMenuRequest request )
 	{
-		if ( !state.Has( actor, SuperuserPermissions.ReportsRead ) ) return Failed( "You can't read player reports." );
-		var all = state.Data.Reports.All();
-		var matches = new List<SuperuserReport>();
-		for ( var i = all.Count - 1; i >= 0 && matches.Count < SuperuserReportBook.MaximumReports; i-- )
-		{
-			var report = all[i];
-			if ( !report.IsOpen ) continue;
-			if ( request.Search != "" && !MatchesReport( state, actor, report, request.Search ) ) continue;
-			matches.Add( report );
-		}
-
+		var access = state.ReportAccess( actor );
+		if ( !access.CanRead ) return Failed( "You can't read player reports." );
+		var book = state.Data.Reports;
 		var items = new JsonArray();
-		var first = SuperuserMenuJson.First( matches.Count, request.Page );
-		for ( var i = first; i < matches.Count && i < first + SuperuserMenuHost.PageSize; i++ ) items.Add( ReportRow( state, actor, matches[i] ) );
-		return SuperuserMenuJson.Page( items, matches.Count );
+		if ( request.Key == "detail" )
+		{
+			var one = book.ById( request.Search );
+			if ( access.Visible( one ) ) items.Add( ReportRow( state, actor, one, access ) );
+			return SuperuserMenuJson.Page( items, items.Count );
+		}
+		var scope = request.Key.Split( ':' );
+		var category = scope.Length > 1 ? scope[1] : "";
+		Func<SuperuserReport, bool> search = null;
+		if ( request.Search != "" ) search = report => MatchesReport( state, actor, report, request.Search );
+		var page = book.Page( access, request.Page, scope[0], category, search );
+		foreach ( var report in page.Items ) items.Add( ReportRow( state, actor, report, access ) );
+		var answer = SuperuserMenuJson.Page( items, page.Total );
+		answer["openReports"] = JsonValue.Create( page.Open );
+		return answer;
 	}
 
 	static bool MatchesReport( SuperuserHostState state, string actor, SuperuserReport report, string search )
@@ -201,7 +282,7 @@ public static class SuperuserMenuLists
 		return report.Text.ToLowerInvariant().Contains( lower ) || report.Id.StartsWith( lower );
 	}
 
-	static JsonObject ReportRow( SuperuserHostState state, string actor, SuperuserReport report )
+	static JsonObject ReportRow( SuperuserHostState state, string actor, SuperuserReport report, SuperuserReportAccess access )
 	{
 		var row = new JsonObject();
 		row["id"] = JsonValue.Create( report.Id );
@@ -210,9 +291,31 @@ public static class SuperuserMenuLists
 		row["reporterName"] = JsonValue.Create( VisibleName( state, actor, report.Reporter ) );
 		row["targetSteamId"] = JsonValue.Create( report.Target );
 		row["targetName"] = JsonValue.Create( VisibleName( state, actor, report.Target ) );
+		row["staffTarget"] = JsonValue.Create( access.Staff( report.Target ) );
+		row["canHandle"] = JsonValue.Create( report.IsOpen && access.CanHandle( report ) );
 		row["text"] = JsonValue.Create( report.Text );
 		row["created"] = JsonValue.Create( SuperuserMenuJson.Ticks( report.Created ) );
+		row["category"] = JsonValue.Create( report.Category );
+		if ( report.ClaimedBy != "" )
+		{
+			row["claimedBy"] = JsonValue.Create( StaffName( state, actor, report.ClaimedBy ) );
+			row["claimed"] = JsonValue.Create( SuperuserMenuJson.Ticks( report.Claimed ) );
+		}
+		if ( !report.IsOpen )
+		{
+			row["dismissed"] = JsonValue.Create( report.State == SuperuserReportState.Dismissed );
+			row["closedBy"] = JsonValue.Create( StaffName( state, actor, report.ClosedBy ) );
+			row["closed"] = JsonValue.Create( SuperuserMenuJson.Ticks( report.Closed ) );
+			row["note"] = JsonValue.Create( report.Resolution );
+		}
 		return row;
+	}
+
+	static string StaffName( SuperuserHostState state, string actor, string id )
+	{
+		if ( id == SuperuserRankResolver.Console ) return "Console";
+		var name = VisibleName( state, actor, id );
+		return string.IsNullOrEmpty( name ) ? id : name;
 	}
 
 	static string VisibleName( SuperuserHostState state, string actor, string steamId )

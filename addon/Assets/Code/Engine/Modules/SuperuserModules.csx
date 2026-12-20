@@ -1,80 +1,156 @@
 /// <summary>
-/// The modules on the host: found in the loaded scripts (and again whenever scripts publish a different set), started
+/// The owner-installed sBreen catalog on the host. Modules start
 /// in dependency order with all-or-nothing starts, switched on and off by owners, and handed the game's events (from
 /// the host and the game's adapter), which any of them may cancel. A module that throws in an event is logged and the others still run.
 /// </summary>
 public sealed class SuperuserModules
 {
-	const float ScanSeconds = 2f;
 	const float FaultLogSeconds = 10f;
-	const string BaseType = "SuperuserModule";
+	SBRuntime _scripts;
+	public SBRuntime Scripts => _scripts ??= new SBRuntime();
+	bool _initialized;
+	List<string> _pending;
+	HashSet<string> _waitingAddons;
+	float _nextAddons;
 
 	List<SuperuserModuleEntry> _entries = new List<SuperuserModuleEntry>();
 	List<SuperuserModule> _instances = new List<SuperuserModule>();
 	List<float> _faultedAt = new List<float>();
-	string _signature;
-	float _scannedAt = -100f;
+	SuperuserModuleTimings _timings;
 
 	/// <summary>The id of the module whose Start is running (the owner of what it registers); "" otherwise.</summary>
 	public string Registering { get; private set; } = "";
 
-	/// <summary>Finds the modules again when the scripts changed; restarts them all when the set did.</summary>
-	public void Scan( SuperuserHostState state, SuperuserHost host )
+	/// <summary>Only explicit, pinned installs can run. Loaded Breen types are not a module registry.</summary>
+	public void Initialize( SuperuserHostState state, SuperuserHost host )
 	{
-		if ( RealTime.Now - _scannedAt < ScanSeconds ) return;
-		_scannedAt = RealTime.Now;
-		var names = new List<string>();
-		foreach ( var type in TypeLibrary.GetTypes<SuperuserModule>() )
-		{
-			var name = type.ToString();
-			if ( name != BaseType && names.Count < SuperuserModulePlan.MaximumModules ) names.Add( name );
-		}
-
-		names.Sort( ( a, b ) => string.CompareOrdinal( a, b ) );
-		var signature = string.Join( ",", names );
-		if ( signature == _signature ) return;
-		_signature = signature;
-		Restart( state, host, names );
-	}
-
-	void Restart( SuperuserHostState state, SuperuserHost host, List<string> names )
-	{
+		if ( _initialized || !Scripts.Prepare() ) return;
 		StopAll( state );
-		_entries = new List<SuperuserModuleEntry>();
-		_instances = new List<SuperuserModule>();
-		_faultedAt = new List<float>();
-		foreach ( var name in names ) Create( name );
+		_entries.Clear();
+		_instances.Clear();
+		_faultedAt.Clear();
+		foreach ( var id in Scripts.Projects.Keys ) Create( state, id );
 		Introduce( state, host );
 
-		foreach ( var entry in SuperuserModulePlan.Order( _entries, state.Data.Modules ) )
-		{
-			var missing = NotRunning( entry.Requires );
-			if ( missing is not null ) entry.Mark( "skipped", $"It requires '{missing}', which didn't start." );
-			else Start( state, entry );
-		}
+		foreach ( var entry in SuperuserModulePlan.Order( _entries, state.Data.Modules ) ) Start( state, entry );
+		_initialized = true;
 
 		// Fresh instances never heard who is already online: each gets OnJoin for them, so every OnLeave has its OnJoin
 		state.RejoinModules();
 
-		state.Rebuild( host );
-		state.CatalogsChanged();
+		Refresh( state, host );
 		foreach ( var entry in _entries )
 			if ( entry.State == "skipped" || entry.State == "failed" ) state.NotifyStaff( host, $"The module {Label( entry )} isn't running: {entry.Reason}" );
 		Log.Info( $"Superuser: modules: {Summary()}" );
 	}
 
-	void Create( string name )
+	void Refresh( SuperuserHostState state, SuperuserHost host )
+	{
+		state.Rebuild( host );
+		state.CatalogsChanged();
+		Scripts.Bind( state );
+		SBHub.Ensure( host ).Publish( state );
+	}
+
+	public void Tick( SuperuserHostState state, SuperuserHost host )
+	{
+		// Breen preserves existing instances on a live code update. Never continue dispatching
+		// the old catalog if the host has switched to a different installation manifest.
+		if ( _initialized && (_scripts is null || _entries.Count != _scripts.Projects.Count) ) _initialized = false;
+		if ( !_initialized ) { Initialize( state, host ); return; }
+		if ( _timings is not null && RealTime.NowDouble >= _timings.Until ) _timings = null;
+		if ( _pending is not null && _pending.Count > 0 )
+		{
+			var id = _pending[0];
+			_pending.RemoveAt( 0 );
+			Reload( state, host, id );
+		}
+		if ( _waitingAddons is not null && _waitingAddons.Count > 0 && RealTime.Now >= _nextAddons ) ResumeAddons( state, host );
+		_scripts.Tick( state, host );
+		if ( !_scripts.Changed ) return;
+		_scripts.Changed = false;
+		for ( int i = 0; i < _entries.Count; i++ )
+		{
+			var script = _instances[i] as SBModule;
+			if ( script is null || script.Instance is null || !script.Instance.Failed ) continue;
+			var problem = script.Instance.Problem;
+			Stop( state, i );
+			_entries[i].Mark( "failed", problem );
+		}
+		// Quarantine dependent scripts, too. Do not reactivate a faulted program on an unrelated edit.
+		for ( int pass = 0; pass < _entries.Count; pass++ )
+		{
+			var stopped = false;
+			for ( int i = 0; i < _entries.Count; i++ )
+			{
+				if ( !_entries[i].IsRunning || NotRunning( _entries[i].Requires ) is null ) continue;
+				Stop( state, i );
+				_entries[i].Mark( "skipped", "A required module stopped." );
+				stopped = true;
+			}
+			if ( !stopped ) break;
+		}
+		Refresh( state, host );
+	}
+
+	// Some providers register after host initialization. Retry only entries that have never reached
+	// module.Start, not failed programs or entries quarantined after losing a running dependency.
+	void ResumeAddons( SuperuserHostState state, SuperuserHost host )
+	{
+		_nextAddons = RealTime.Now + 1f;
+		List<string> changed = null;
+		foreach ( var entry in _entries )
+		{
+			if ( !_waitingAddons.Contains( entry.Id ) || !state.Data.Modules.IsEnabled( entry.Id ) ) continue;
+			Start( state, entry );
+			if ( _waitingAddons.Contains( entry.Id ) ) continue;
+			changed ??= new List<string>();
+			changed.Add( entry.Id );
+		}
+		if ( changed is null ) return;
+		state.RejoinChanged( changed );
+		Refresh( state, host );
+	}
+
+	// Stop only the affected dependency closure. Unrelated hooks, timers and engine state remain intact.
+	public void Reload( SuperuserHostState state, SuperuserHost host, string id )
+	{
+		_timings = null;
+		var changed = new List<string> { id };
+		for ( int n = 0; n < changed.Count; n++ )
+			foreach ( var existing in _entries )
+				if ( existing.Requires.Contains( changed[n] ) && !changed.Contains( existing.Id ) ) changed.Add( existing.Id );
+		for ( int n = changed.Count - 1; n >= 0; n-- )
+		{
+			_waitingAddons?.Remove( changed[n] );
+			var index = Index( changed[n] );
+			if ( index < 0 ) continue;
+			Stop( state, index );
+			_entries.RemoveAt( index );
+			_instances.RemoveAt( index );
+			_faultedAt.RemoveAt( index );
+		}
+		foreach ( var key in changed )
+			if ( Scripts.Projects.ContainsKey( key ) ) Create( state, key );
+		Introduce( state, host );
+		foreach ( var entry in SuperuserModulePlan.Order( _entries, state.Data.Modules ) )
+			if ( changed.Contains( entry.Id ) ) Start( state, entry );
+		state.RejoinChanged( changed );
+		Refresh( state, host );
+	}
+
+	void Create( SuperuserHostState state, string name )
 	{
 		SuperuserModule module = null;
 		SuperuserModuleEntry entry;
 		try
 		{
-			module = TypeLibrary.Create<SuperuserModule>( name );
+			module = new SBModule( state, Scripts.Projects[name] );
 			entry = new SuperuserModuleEntry( name, module.Id(), module.Title(), module.Version(), module.Author(), module.ApiVersion(), module.Requires() );
 		}
 		catch ( Exception e )
 		{
-			entry = new SuperuserModuleEntry( name, "", name, "", "", 0, "" );
+			entry = new SuperuserModuleEntry( name, name, name, "", "", 0, "" );
 			entry.Mark( "skipped", "It couldn't be created: " + e.Message );
 			module = null;
 		}
@@ -84,7 +160,7 @@ public sealed class SuperuserModules
 		_faultedAt.Add( -100f );
 	}
 
-	// Both the server and the module must allow automatic activation on first discovery.
+	// Both the server and the module must allow activation on first installation.
 	void Introduce( SuperuserHostState state, SuperuserHost host )
 	{
 		var switches = state.Data.Modules;
@@ -104,21 +180,47 @@ public sealed class SuperuserModules
 
 			state.Data.MarkModules();
 			var now = switches.IsEnabled( entry.Id ) ? "it is on" : "turn it on with /module " + entry.Id + " on";
-			state.InformStaff( host, $"New module found: {Label( entry )}; {now}." );
+			state.InformStaff( host, $"Module installed: {Label( entry )}; {now}." );
 		}
 	}
 
 	void Start( SuperuserHostState state, SuperuserModuleEntry entry )
 	{
+		var missing = NotRunning( entry.Requires );
+		if ( missing is not null )
+		{
+			entry.Mark( "skipped", $"It requires '{missing}', which didn't start." );
+			if ( _waitingAddons is not null && _waitingAddons.Contains( missing ) ) _waitingAddons.Add( entry.Id );
+			else _waitingAddons?.Remove( entry.Id );
+			return;
+		}
 		var module = _instances[Index( entry.Id )];
-		Registering = entry.Id;
+		_waitingAddons?.Remove( entry.Id );
 		try
 		{
+			// A broken external provider must not abort the rest of the startup plan.
+			if ( module is SBModule script && Scripts.Projects[entry.Id].Program is not null )
+			{
+				var problem = script.ActivationProblem();
+				if ( problem != "" )
+				{
+					entry.Mark( "skipped", problem );
+					_waitingAddons ??= new HashSet<string>();
+					_waitingAddons.Add( entry.Id );
+					return;
+				}
+			}
+			Registering = entry.Id;
 			module.Start();
 			entry.Mark( "running", "" );
 		}
 		catch ( Exception e )
 		{
+			if ( Registering == "" )
+			{
+				entry.Mark( "failed", "Addon check failed: " + e.Message );
+				return;
+			}
 			Undo( state, entry.Id );
 			try
 			{
@@ -137,21 +239,24 @@ public sealed class SuperuserModules
 	/// <summary>Stops every running module (a restart, or the host's state giving way to another).</summary>
 	public void StopAll( SuperuserHostState state )
 	{
-		for ( var i = _entries.Count - 1; i >= 0; i-- )
-		{
-			if ( !_entries[i].IsRunning ) continue;
-			try
-			{
-				_instances[i].Stop();
-			}
-			catch ( Exception e )
-			{
-				Log.Warning( $"Superuser: the module {_entries[i].Id} threw while stopping: {e.Message}" );
-			}
+		_waitingAddons?.Clear();
+		_timings = null;
+		for ( var i = _entries.Count - 1; i >= 0; i-- ) Stop( state, i );
+	}
 
-			Undo( state, _entries[i].Id );
-			_entries[i].Mark( "stopped", "" );
+	void Stop( SuperuserHostState state, int index )
+	{
+		var entry = _entries[index];
+		if ( !entry.IsRunning ) return;
+		try
+		{
+			var host = SuperuserHost.Find( Game.ActiveScene );
+			if ( host is not null && host.Adapter is not null ) host.Adapter.ScriptStop( entry.Id );
+			_instances[index].Stop();
 		}
+		catch ( Exception e ) { Log.Warning( $"Superuser: the module {entry.Id} threw while stopping: {e.Message}" ); }
+		Undo( state, entry.Id );
+		entry.Mark( "stopped", "" );
 	}
 
 	static void Undo( SuperuserHostState state, string id )
@@ -164,16 +269,21 @@ public sealed class SuperuserModules
 		state.StaffKeysChanged();
 	}
 
-	/// <summary>An owner switched a module: saved, and the modules restart on the next scan.</summary>
+	/// <summary>Commit first. Rebind this module and its dependents outside the command invocation.</summary>
 	public SuperuserCommandResult Toggle( SuperuserHostState state, SuperuserHost host, string id, bool enabled )
 	{
 		var index = Index( id );
 		if ( index < 0 ) return SuperuserCommandResult.Refused( "notfound", $"There is no module '{id}'. Type /modules for the list." );
 		if ( state.Data.Modules.IsEnabled( id ) == enabled ) return SuperuserCommandResult.Refused( "nochange", $"{Label( _entries[index] )} is already {(enabled ? "on" : "off")}." );
+		if ( enabled && _instances[index] is SBModule script )
+		{
+			var problem = script.ActivationProblem();
+			if ( problem != "" ) return SuperuserCommandResult.Refused( "unsupported", problem );
+		}
 		var refused = state.Commit( SuperuserJournalChange.Module( id, enabled ) );
 		if ( refused is not null ) return refused;
-		_signature = null;
-		_scannedAt = -100f;
+		_pending ??= new List<string>();
+		if ( !_pending.Contains( id ) ) _pending.Add( id );
 		return SuperuserCommandResult.Success( $"Turned {Label( _entries[index] )} {(enabled ? "on" : "off")}." );
 	}
 
@@ -193,12 +303,14 @@ public sealed class SuperuserModules
 		if ( index < 0 || !_entries[index].IsRunning ) return SuperuserCommandResult.Refused( "unsupported", $"The module behind /{dispatch.Command.Name} isn't running." );
 		var invocation = new SuperuserInvocation( caller, dispatch.Arguments, dispatch.Targets );
 		state.BeginInvocation( invocation );
+		var started = _timings is null ? -1.0 : RealTime.NowDouble;
 		try
 		{
 			_instances[index].OnCommand( dispatch.Command.Name, caller );
 		}
 		finally
 		{
+			if ( started >= 0.0 ) _timings.Record( index, started, RealTime.NowDouble );
 			state.EndInvocation();
 		}
 
@@ -217,57 +329,36 @@ public sealed class SuperuserModules
 		{
 			if ( !_entries[i].IsRunning ) continue;
 			state.BeginEvent();
+			var started = _timings is null ? -1.0 : RealTime.NowDouble;
 			try
 			{
 				_instances[i].OnDamage( e.Victim, e.Instigator );
+				if ( started >= 0.0 ) _timings.Record( i, started, RealTime.NowDouble );
 			}
 			catch ( Exception ex )
 			{
-				Fault( i, "OnDamage", ex );
+				Fault( i, "OnDamage", ex, started );
 			}
 
 			if ( state.Cancelled ) e.Cancelled = true;
 		}
 	}
 
-	/// <summary>A player is about to spawn something; true when it is refused (a vanished player) or a module cancelled it.</summary>
-	public bool Spawning( SuperuserHostState state, Connection player )
+	public bool SandboxEvent( SuperuserHostState state, string name, Connection player, GameObject subject, string tool, string asset, string point )
 	{
-		if ( state.Vanish.Quiets( player ) ) return true;
 		for ( var i = 0; i < _entries.Count; i++ )
 		{
 			if ( !_entries[i].IsRunning ) continue;
 			state.BeginEvent();
+			var started = _timings is null ? -1.0 : RealTime.NowDouble;
 			try
 			{
-				_instances[i].OnSpawn( player );
+				_instances[i].PlayerEvent( name, player, subject, tool, asset, point );
+				if ( started >= 0.0 ) _timings.Record( i, started, RealTime.NowDouble );
 			}
 			catch ( Exception ex )
 			{
-				Fault( i, "OnSpawn", ex );
-			}
-
-			if ( state.Cancelled ) return true;
-		}
-
-		return false;
-	}
-
-	/// <summary>A player's tool is about to act; true when it is refused (a vanished player) or a module cancelled it.</summary>
-	public bool Tooling( SuperuserHostState state, Connection player, GameObject tool )
-	{
-		if ( state.Vanish.Quiets( player ) ) return true;
-		for ( var i = 0; i < _entries.Count; i++ )
-		{
-			if ( !_entries[i].IsRunning ) continue;
-			state.BeginEvent();
-			try
-			{
-				_instances[i].OnTool( player, tool );
-			}
-			catch ( Exception ex )
-			{
-				Fault( i, "OnTool", ex );
+				Fault( i, name, ex, started );
 			}
 
 			if ( state.Cancelled ) return true;
@@ -287,14 +378,16 @@ public sealed class SuperuserModules
 		{
 			if ( !_entries[i].IsRunning ) continue;
 			state.BeginEvent();
+			var started = _timings is null ? -1.0 : RealTime.NowDouble;
 			try
 			{
 				if ( carry ) _instances[i].OnCarry( player, target );
 				else _instances[i].OnPhysgunGrab( player, target );
+				if ( started >= 0.0 ) _timings.Record( i, started, RealTime.NowDouble );
 			}
 			catch ( Exception ex )
 			{
-				Fault( i, carry ? "OnCarry" : "OnPhysgunGrab", ex );
+				Fault( i, carry ? "OnCarry" : "OnPhysgunGrab", ex, started );
 			}
 
 			if ( state.Cancelled ) return true;
@@ -309,13 +402,15 @@ public sealed class SuperuserModules
 		for ( var i = 0; i < _entries.Count; i++ )
 		{
 			if ( !_entries[i].IsRunning ) continue;
+			var started = _timings is null ? -1.0 : RealTime.NowDouble;
 			try
 			{
 				_instances[i].OnRequest( player );
+				if ( started >= 0.0 ) _timings.Record( i, started, RealTime.NowDouble );
 			}
 			catch ( Exception ex )
 			{
-				Fault( i, "OnRequest", ex );
+				Fault( i, "OnRequest", ex, started );
 			}
 		}
 	}
@@ -325,29 +420,35 @@ public sealed class SuperuserModules
 		for ( var i = 0; i < _entries.Count; i++ )
 		{
 			if ( !_entries[i].IsRunning ) continue;
+			var started = _timings is null ? -1.0 : RealTime.NowDouble;
 			try
 			{
 				_instances[i].OnMoved( player );
+				if ( started >= 0.0 ) _timings.Record( i, started, RealTime.NowDouble );
 			}
 			catch ( Exception ex )
 			{
-				Fault( i, "OnMoved", ex );
+				Fault( i, "OnMoved", ex, started );
 			}
 		}
 	}
 
-	public void Join( SuperuserHostState state, Connection player )
+	public void Join( SuperuserHostState state, Connection player ) => JoinSelected( state, player, null );
+
+	public void JoinSelected( SuperuserHostState state, Connection player, List<string> selected )
 	{
 		for ( var i = 0; i < _entries.Count; i++ )
 		{
-			if ( !_entries[i].IsRunning ) continue;
+			if ( !_entries[i].IsRunning || selected is not null && !selected.Contains( _entries[i].Id ) ) continue;
+			var started = _timings is null ? -1.0 : RealTime.NowDouble;
 			try
 			{
 				_instances[i].OnJoin( player );
+				if ( started >= 0.0 ) _timings.Record( i, started, RealTime.NowDouble );
 			}
 			catch ( Exception ex )
 			{
-				Fault( i, "OnJoin", ex );
+				Fault( i, "OnJoin", ex, started );
 			}
 		}
 	}
@@ -357,13 +458,15 @@ public sealed class SuperuserModules
 		for ( var i = 0; i < _entries.Count; i++ )
 		{
 			if ( !_entries[i].IsRunning ) continue;
+			var started = _timings is null ? -1.0 : RealTime.NowDouble;
 			try
 			{
 				_instances[i].OnLeave( player );
+				if ( started >= 0.0 ) _timings.Record( i, started, RealTime.NowDouble );
 			}
 			catch ( Exception ex )
 			{
-				Fault( i, "OnLeave", ex );
+				Fault( i, "OnLeave", ex, started );
 			}
 		}
 	}
@@ -373,13 +476,15 @@ public sealed class SuperuserModules
 	{
 		var index = Index( id );
 		if ( index < 0 || !_entries[index].IsRunning ) return;
+		var started = _timings is null ? -1.0 : RealTime.NowDouble;
 		try
 		{
 			_instances[index].OnSettingChanged( key );
+			if ( started >= 0.0 ) _timings.Record( index, started, RealTime.NowDouble );
 		}
 		catch ( Exception ex )
 		{
-			Fault( index, "OnSettingChanged", ex );
+			Fault( index, "OnSettingChanged", ex, started );
 		}
 	}
 
@@ -413,6 +518,22 @@ public sealed class SuperuserModules
 		}
 	}
 
+	// Script types do not expose their owning package. Never infer a Workshop id from a class name.
+	public string PackageIdent( string id )
+	{
+		var index = Index( id );
+		if ( index < 0 || _instances[index] is null ) return "";
+		try
+		{
+			var ident = (_instances[index].PackageIdent() ?? "").Trim();
+			return ident.Length <= SuperuserModuleEntry.MaximumTextLength ? ident : "";
+		}
+		catch ( Exception )
+		{
+			return "";
+		}
+	}
+
 	/// <summary>Why a module isn't running, as its errors list (empty when it runs).</summary>
 	public List<string> Errors( string id )
 	{
@@ -427,19 +548,77 @@ public sealed class SuperuserModules
 	{
 		var index = Index( id );
 		if ( index < 0 || !_entries[index].IsRunning ) return null;
+		// Don't charge the profiler's own snapshot to the module serving it.
+		var started = _timings is null || list == SuperuserModuleTimings.ListName ? -1.0 : RealTime.NowDouble;
 		try
 		{
-			return _instances[index].MenuPage( caller, list, key, search, page );
+			var answer = _instances[index].MenuPage( caller, list, key, search, page );
+			if ( started >= 0.0 ) _timings.Record( index, started, RealTime.NowDouble );
+			return answer;
 		}
 		catch ( Exception e )
 		{
-			Fault( index, "MenuPage", e );
+			Fault( index, "MenuPage", e, started );
 			return null;
 		}
 	}
 
-	void Fault( int index, string where, Exception e )
+	/// <summary>Each running module owns just its badge. A failed provider contributes neither text nor state.</summary>
+	public Dictionary<string, SuperuserProfileBadge> PlayerProfile( Connection caller, string steamId, bool online, List<string> ranks )
 	{
+		var badges = new Dictionary<string, SuperuserProfileBadge>();
+		if ( caller is null ) return badges;
+		for ( var i = 0; i < _entries.Count; i++ )
+		{
+			if ( !_entries[i].IsRunning ) continue;
+			var badge = new SuperuserProfileBadge( ranks );
+			var started = _timings is null ? -1.0 : RealTime.NowDouble;
+			try
+			{
+				var text = _instances[i].PlayerProfile( caller, steamId, online, badge );
+				if ( started >= 0.0 ) _timings.Record( i, started, RealTime.NowDouble );
+				started = -1.0;
+				if ( text is null ) continue;
+				badge.Text = SuperuserMenuProfile.BadgeText( text );
+				badges[_entries[i].Id] = badge;
+			}
+			catch ( Exception e )
+			{
+				Fault( i, "PlayerProfile", e, started );
+			}
+		}
+		return badges;
+	}
+
+	/// <summary>Only the active CAnticheat may contribute investigation rows, never clip contents.</summary>
+	public void InvestigationLogs( List<SuperuserMenuLogEntry> rows )
+	{
+		var index = Index( "canticheat" );
+		if ( index < 0 || !_entries[index].IsRunning ) return;
+		var started = _timings is null ? -1.0 : RealTime.NowDouble;
+		try
+		{
+			_instances[index].InvestigationLogs( rows );
+			if ( started >= 0.0 ) _timings.Record( index, started, RealTime.NowDouble );
+		}
+		catch ( Exception e )
+		{
+			rows.Clear();
+			Fault( index, "InvestigationLogs", e, started );
+		}
+	}
+
+	/// <summary>Reading renews the host sampler. Never keep timings across a restart or a gap in demand.</summary>
+	public JsonObject TimingReport()
+	{
+		var now = RealTime.NowDouble;
+		if ( _timings is null || now >= _timings.Until ) _timings = new SuperuserModuleTimings( _entries, now );
+		return _timings.Read( _entries, now );
+	}
+
+	void Fault( int index, string where, Exception e, double started )
+	{
+		if ( started >= 0.0 ) _timings.Record( index, started, RealTime.NowDouble );
 		if ( RealTime.Now - _faultedAt[index] < FaultLogSeconds ) return;
 		_faultedAt[index] = RealTime.Now;
 		Log.Warning( $"Superuser: the module {_entries[index].Id} threw in {where}: {e.Message}" );
@@ -474,4 +653,101 @@ public sealed class SuperuserModules
 	}
 
 	static string Label( SuperuserModuleEntry entry ) => entry.Title == "" || entry.Title == entry.Id ? entry.Id : $"{entry.Title} ({entry.Id})";
+}
+
+/// <summary>
+/// Inclusive host callback time, not frame or component update time. On live hosts RealTime.NowDouble reads
+/// FastTimer.ElapsedSeconds (Stopwatch.GetTimestamp) on each access. Only network simulation steps that clock.
+/// Keep the current second plus ten complete ones per module. Each call belongs to the second when it returned.
+/// </summary>
+public sealed class SuperuserModuleTimings
+{
+	public const string ListName = "performance.timings";
+	const int Window = 10;
+	const int Slots = Window + 1;
+	double _origin;
+	int[] _seconds;
+	int[] _calls;
+	double[] _totals;
+	double[] _peaks;
+	List<int> _order = new List<int>();
+	double[] _averages;
+	int[] _counts;
+	double[] _highs;
+
+	public double Until { get; private set; }
+
+	public SuperuserModuleTimings( List<SuperuserModuleEntry> entries, double now )
+	{
+		_origin = now;
+		var count = entries.Count;
+		_seconds = new int[count * Slots];
+		_calls = new int[count * Slots];
+		_totals = new double[count * Slots];
+		_peaks = new double[count * Slots];
+		_averages = new double[count];
+		_counts = new int[count];
+		_highs = new double[count];
+		// Disabled modules have zero calls. A rejected duplicate or invalid key can't own callbacks.
+		var ids = new HashSet<string>();
+		for ( int i = 0; i < count; i++ )
+			if ( SuperuserKey.IsValid( entries[i].Id ) && ids.Add( entries[i].Id ) ) _order.Add( i );
+	}
+
+	public void Record( int index, double started, double now )
+	{
+		var second = (int)(now - _origin);
+		var slot = index * Slots + second % Slots;
+		if ( _seconds[slot] != second )
+		{
+			_seconds[slot] = second;
+			_calls[slot] = 0;
+			_totals[slot] = 0.0;
+			_peaks[slot] = 0.0;
+		}
+		var ms = (now - started) * 1000.0;
+		_calls[slot]++;
+		_totals[slot] += ms;
+		if ( ms > _peaks[slot] ) _peaks[slot] = ms;
+	}
+
+	public JsonObject Read( List<SuperuserModuleEntry> entries, double now )
+	{
+		Until = now + 8.0;
+		var end = (int)(now - _origin);
+		var seconds = Math.Min( end, Window );
+		foreach ( var i in _order )
+		{
+			var calls = 0;
+			var total = 0.0;
+			var peak = 0.0;
+			for ( int second = end - seconds; second < end; second++ )
+			{
+				var slot = i * Slots + second % Slots;
+				if ( _seconds[slot] != second ) continue;
+				calls += _calls[slot];
+				total += _totals[slot];
+				peak = Math.Max( peak, _peaks[slot] );
+			}
+			_averages[i] = calls > 0 ? total / calls : 0.0;
+			_highs[i] = peak;
+			_counts[i] = calls;
+		}
+
+		_order.Sort( ( a, b ) => _averages[a] == _averages[b] ? a - b : _averages[a] > _averages[b] ? -1 : 1 );
+		var modules = new JsonArray();
+		foreach ( var index in _order )
+		{
+			var row = new JsonObject();
+			row["id"] = JsonValue.Create( entries[index].Id );
+			row["avg"] = JsonValue.Create( _averages[index] );
+			row["peak"] = JsonValue.Create( _highs[index] );
+			row["calls"] = JsonValue.Create( _counts[index] );
+			modules.Add( row );
+		}
+		var result = new JsonObject();
+		result["modules"] = modules;
+		result["seconds"] = JsonValue.Create( (double)seconds );
+		return result;
+	}
 }

@@ -21,6 +21,11 @@ public sealed class SuperuserMenuLogPage
 	/// <summary>How many pages the filters match (at least 1).</summary>
 	public int Pages { get; set; } = 1;
 
+	/// <summary>Host snapshot of this answer. A count-only answer advances it without replacing the displayed page.</summary>
+	public long Snapshot { get; set; }
+	public int NewCount { get; set; }
+	public bool CountInvalidated { get; set; }
+
 	/// <summary>A new number each time an answer is written into it (<see cref="SuperuserMenuData.LogAnswered"/>): screens redraw only then.</summary>
 	public int Stamp { get; set; }
 

@@ -1,0 +1,602 @@
+// Two adjacent minute buckets roll independently of the submission cursor. The
+// unbucketed contribution is consumed only by a matching local spool receipt.
+// Host attack notifications may precede or follow damage within the same frame.
+// Never match delayed/projectile damage to the most recent shot by proximity.
+on("combat.fired", priority:65)(p,w) {
+    if settings.training_opt_out || !training.enabled() || w=="" { return; }
+    let now=server.clock(); let id=p.id; let name=combat.read(w,"id");
+    if name=="" { name=w; }
+    let gun="training:tw"+id+":"+text.hash(name+":"+combat.read(w,"delay")+":"+combat.read(w,"damage")+":"+combat.read(w,"pellets"));
+    let minute=math.floor(now/60); let key=gun+minute;
+    let last="training:twfire"+id; let prev=buffer.at(last,0);
+    let opener=0;
+    if text.part(prev,0)!=w || now-buffer.time(last,0)>1 { opener=1; }
+    let turn=-1.0; let at=motion.at(p,0);
+    if at>=0.1 && now>=at && now-at<0.12 && motion.finite(p) && motion.finite(p,at-0.1) {
+        turn=sight.angle(motion.pitch(p),motion.yaw(p),motion.pitch(p,at-0.1),motion.yaw(p,at-0.1));
+    }
+    let pending="training:twpre"+id; let pre=buffer.at(pending,0);
+    let hit=0; let add=0.0;
+    if buffer.time(pending,0)==now && text.part(pre,0)==w {
+        hit=1; add=text.number(text.part(pre,1)); buffer.clear(pending);
+    }
+    let row=buffer.at(key+"f",0);
+    let flick=text.number(text.part(row,2)); let observed=text.number(text.part(row,3));
+    if turn>=0 { observed=observed+1; if turn>35 { flick=flick+1; } }
+    let count=text.number(text.part(row,0)); if count>=9999 { return; }
+    let data=text.pack(text.pack("",count+1),text.number(text.part(row,1))+opener);
+    if !buffer.push(key+"f",1,text.pack(text.pack(data,flick),observed),now) { return; }
+    // Base-10000 counters: at most 9999 volleys per minute, decoded before
+    // merging minutes. The range lanes exclude hits with no measured distance.
+    if hit==1 {
+        let h=buffer.at(key+"h",0);
+        let total=text.number(text.part(h,0))+1+opener*10000;
+        buffer.push(key+"h",1,text.pack(text.pack("",total),text.number(text.part(h,1))+add),now);
+    }
+    let delta=text.number(buffer.at(gun+"q",0));
+    if delta<9999900000 { buffer.push(gun+"q",1,delta+100000+hit,now); }
+    let shot=text.pack(text.pack(text.pack(text.pack("",w),opener),turn),hit);
+    buffer.push(last,1,text.pack(shot,gun),now);
+}
+
+// Only accepted damage below records hits. The request supplies the shooter
+// handle needed to read an actual pose, not a hit or a damage amount.
+on("combat.strike", priority:65)(p) {
+    if settings.training_opt_out || !training.enabled() { return; }
+    let target=combat.hit("target"); let w=combat.hit("weapon");
+    if target=="" || target==p.id || w=="" { return; }
+    let v=motion.velocity(p); let move=-1; let air=-1;
+    if space.isPoint(v) && motion.read(p,"finite")=="true" {
+        move=0; air=0;
+        if math.hypot(space.x(v),space.y(v))>100 { move=1; }
+        if !motion.grounded(p) && motion.read(p,"mode")=="walk" { air=1; }
+    }
+    let pitch=-999.0; let yaw=-999.0; let turn=-1.0;
+    if motion.finite(p) {
+        pitch=motion.pitch(p); yaw=motion.yaw(p);
+        let at=motion.at(p,0); let now=server.clock();
+        if at>=0.1 && now>=at && now-at<0.12 && motion.finite(p,at-0.1) {
+            turn=sight.angle(pitch,yaw,motion.pitch(p,at-0.1),motion.yaw(p,at-0.1));
+        }
+    }
+    let row=text.pack(text.pack(text.pack(text.pack("",target),w),move),air);
+    buffer.push("training:twpose"+p.id,1,text.pack(text.pack(text.pack(row,pitch),yaw),turn),server.clock());
+}
+
+// One ray per sampled shooter. A first sighting is not a visibility edge:
+// require a preceding obstructed trace on this body and continuous observations.
+on("motion.sample", priority:-43)(p,now) {
+    if settings.training_opt_out || !training.enabled() { return; }
+    let n=people.count(); if n<2 { return; }
+    let eye=motion.eye(p); if !space.isPoint(eye) { return; }
+    let cursor="training:twcursor"+p.id;
+    // Observe one opponent continuously for a second before rotating. Cycling
+    // every sample would miss all visibility transitions on a busy server.
+    let i=text.integer(buffer.at(cursor,0))%n;
+    if buffer.count(cursor)==0 || now-buffer.time(cursor,0)>=1 {
+        i=(i+1)%n;
+        let candidate=people.at(i);
+        if candidate.id==p.id { i=(i+1)%n; }
+        buffer.push(cursor,1,i,now);
+    }
+    let other=people.at(i); let end=motion.eye(other);
+    if other.id==p.id || !space.isPoint(end) || !sight.ray(eye,end,p,"visibility") || sight.solid() { return; }
+    let key="training:twlos"+p.id;
+    let body=motion.read(other,"body"); if body=="" { return; }
+    let row=buffer.at(key,0); let since=-1.0;
+    if sight.hit() && !sight.player(other) { since=-2; }
+    else {
+        if text.part(row,0)==body && text.part(row,2)==other.id && now-buffer.time(key,0)<=0.35 {
+            since=text.number(text.part(row,1),-1);
+            if since==-2 { since=now; }
+        }
+    }
+    buffer.push(key,1,text.pack(text.pack(text.pack("",body),since),other.id),now);
+}
+
+on("observe.hurt", priority:65)(victim,id,amount) {
+    if settings.training_opt_out || !training.enabled() || id=="" { return; }
+    buffer.clear("training:twhit"+id); buffer.clear("training:twpart"+id);
+    if amount<=0 || id==victim.id || combat.hit("shooter")!=id { return; }
+    let w=combat.hit("weapon"); if w=="" { return; }
+    let now=server.clock(); let name=combat.read(w,"id"); if name=="" { name=w; }
+    let gun="training:tw"+id+":"+text.hash(name+":"+combat.read(w,"delay")+":"+combat.read(w,"damage")+":"+combat.read(w,"pellets"));
+    let bone=text.lower(combat.hit("bone")); let part=8;
+    if combat.tag("head") || text.contains(bone,"head") { part=0; }
+    if part==8 && text.contains(bone,"neck") { part=1; }
+    if part==8 && (text.contains(bone,"chest") || text.contains(bone,"spine_2") || text.contains(bone,"spine_3") || text.contains(bone,"spine2") || text.contains(bone,"spine3") || text.contains(bone,"spine.002")) { part=2; }
+    if part==8 && (text.contains(bone,"pelvis") || text.contains(bone,"stomach") || text.contains(bone,"spine") || text.contains(bone,"hips") || text.contains(bone,"abdomen")) { part=3; }
+    if part==8 {
+        let side=text.replace("."+bone+".","_",".");
+        let left=text.contains(bone,"left") || text.contains(side,".l.");
+        let right=text.contains(bone,"right") || text.contains(side,".r.");
+        if left!=right {
+            if text.contains(bone,"arm") || text.contains(bone,"hand") || text.contains(bone,"finger") || text.contains(bone,"clavicle") || text.contains(bone,"shoulder") {
+                part=4; if right { part=5; }
+            }
+            if text.contains(bone,"leg") || text.contains(bone,"thigh") || text.contains(bone,"calf") || text.contains(bone,"foot") || text.contains(bone,"toe") || text.contains(bone,"shin") {
+                part=6; if right { part=7; }
+            }
+        }
+    }
+    let pose="training:twpose"+id; let ctx=buffer.at(pose,0);
+    if buffer.time(pose,0)!=now || text.part(ctx,0)!=victim.id || text.part(ctx,1)!=w { ctx=""; }
+    let last="training:twfire"+id; let shot=buffer.at(last,0);
+    let fired=text.part(shot,0)==w && buffer.time(last,0)==now;
+    let opener=0;
+    if fired { opener=text.integer(text.part(shot,1)); }
+    else { if text.part(shot,0)!=w || now-buffer.time(last,0)>1 { opener=1; } }
+    let dist=space.distance(combat.hit("origin"),combat.hit("position"));
+    if dist>0 { dist=math.round(dist*25.4)/1000; } else { dist=-1; }
+    let row=text.pack(text.pack(text.pack(text.pack("",gun),ctx),opener),dist);
+    if !buffer.push("training:twhit"+id,1,text.pack(text.pack(row,w),victim.id),now) { return; }
+    if !buffer.push("training:twpart"+id,1,part,now) { return; }
+    if combat.read(w,"kind")!="hitscan" || !combat.tag("bullet") { return; }
+    let key=gun+math.floor(now/60); let add=0.0;
+    if dist>0 && dist<10 { add=1; }
+    if dist>=10 && dist<=35 { add=10000; }
+    if dist>35 { add=100000000; }
+    if !fired {
+        let pending="training:twpre"+id;
+        if buffer.time(pending,0)!=now || text.part(buffer.at(pending,0),0)!=w { buffer.push(pending,1,text.pack(text.pack("",w),add),now); }
+        return;
+    }
+    if text.part(shot,3)!="0" { return; }
+    let mark=text.pack(text.pack(text.pack(text.pack("",w),opener),text.part(shot,2)),1);
+    if !buffer.push(last,1,text.pack(mark,gun),now) { return; }
+    let h=buffer.at(key+"h",0);
+    let total=text.number(text.part(h,0))+1+opener*10000;
+    buffer.push(key+"h",1,text.pack(text.pack("",total),text.number(text.part(h,1))+add),now);
+    let delta=text.number(buffer.at(gun+"q",0));
+    if delta%100000<math.floor(delta/100000) { buffer.push(gun+"q",1,delta+1,now); }
+}
+
+// Each lane in a part counter is bounded to 99999. Store total, opener and
+// moving/airborne together; follow-up is the exact complement of opener.
+on("observe.hurt", priority:62)(victim,id) {
+    if settings.training_opt_out || !training.enabled() || id=="" { return; }
+    let hit=buffer.at("training:twhit"+id,0); if hit=="" { return; }
+    let part=text.integer(buffer.at("training:twpart"+id,0),-1); if part<0 { return; }
+    let gun=text.part(hit,0); let ctx=text.part(hit,1); let now=server.clock();
+    let bucket=gun+math.floor(now/60); let move=text.part(ctx,2)=="1"; let air=text.part(ctx,3)=="1";
+    let inc=1+100000*text.number(text.part(hit,2)); if move || air { inc=inc+10000000000; }
+    let delta=buffer.at(gun+"d",0); let parts=buffer.at(bucket+"b",0);
+    let a=""; let b=""; let i=0;
+    while i<9 {
+        let n=text.number(text.part(delta,i)); let count=text.number(text.part(parts,i));
+        if i==part {
+            if n%100000<99999 { n=n+inc; }
+            count=count+1;
+        }
+        a=text.pack(a,n); b=text.pack(b,count); i=i+1;
+    }
+    buffer.push(gun+"d",1,a,now);
+    let moving=text.number(text.part(parts,9)); let mh=text.number(text.part(parts,10));
+    let flying=text.number(text.part(parts,11)); let ah=text.number(text.part(parts,12));
+    if move { moving=moving+1; if part==0 { mh=mh+1; } }
+    if air { flying=flying+1; if part==0 { ah=ah+1; } }
+    b=text.pack(text.pack(text.pack(text.pack(b,moving),mh),flying),ah);
+    let head=text.number(text.part(parts,13)); let chest=text.number(text.part(parts,14));
+    let lastHead=text.number(text.part(parts,15),-1); let lastChest=text.number(text.part(parts,16),-1);
+    if text.number(text.part(ctx,6))>35 {
+        if part==0 && lastHead!=now { head=head+1; lastHead=now; }
+        if part==2 && lastChest!=now { chest=chest+1; lastChest=now; }
+    }
+    b=text.pack(text.pack(b,head),chest);
+    buffer.push(bucket+"b",1,text.pack(text.pack(b,lastHead),lastChest),now);
+    let all="training:twall"+id+":"+math.floor(now/60);
+    let n=text.number(buffer.at(all,0))+1; if part==0 { n=n+10000000; }
+    buffer.push(all,1,n,now);
+}
+
+// Signed bone-local inches, not distances to an entity origin. Retain the
+// per-axis second moments so a centered and a displaced tight cluster differ.
+on("observe.hurt", priority:61)(victim,id) {
+    if settings.training_opt_out || !training.enabled() || id=="" { return; }
+    let hit=buffer.at("training:twhit"+id,0); if hit=="" { return; }
+    let gun=text.part(hit,0); let now=server.clock();
+    let local=combat.hit("boneLocal");
+    if space.isPoint(local) {
+        let x=space.x(local); let y=space.y(local); let z=space.z(local);
+        let key=gun+math.floor(now/60)+"l"; let prev=buffer.at(key,0);
+        let xx=text.number(text.part(prev,4))+x*x; let yy=text.number(text.part(prev,5))+y*y; let zz=text.number(text.part(prev,6))+z*z;
+        if xx<=50000000 && yy<=50000000 && zz<=50000000 {
+            let sums=text.pack(text.pack("",text.number(text.part(prev,0))+1),text.number(text.part(prev,1))+x);
+            sums=text.pack(text.pack(sums,text.number(text.part(prev,2))+y),text.number(text.part(prev,3))+z);
+            sums=text.pack(text.pack(text.pack(sums,xx),yy),zz);
+            buffer.push(key,1,text.pack(sums,""+x+","+y+","+z),now);
+        }
+    }
+}
+
+// A damage request can combine pellets. Only a complete, sequential set of
+// reported rays with a common shot key can establish the per-volley split.
+on("observe.trace", priority:64)(p,from,to,kind) {
+    if settings.training_opt_out || !training.enabled() || kind=="tool" { return; }
+    let shot=observe.detail("shot"); let w=observe.detail("weapon");
+    if w=="" || shot=="" { return; }
+    let cap=text.integer(combat.read(w,"pellets")); let index=text.integer(observe.detail("pelletIndex"),-1);
+    if cap<=1 || cap>1024 || index<0 || index>=cap { return; }
+    let key="training:twrays"+p.id; let now=server.clock(); let row=buffer.at(key,0);
+    if index==0 { row=""; }
+    else {
+        if text.part(row,0)!=shot || text.part(row,1)!=w || text.integer(text.part(row,2),-1)!=index || now-buffer.time(key,0)>1 { buffer.clear(key); return; }
+    }
+    let part=-1;
+    if kind=="head" { part=0; }
+    if kind=="body" || kind=="limb" || kind=="kill" {
+        let bone=text.lower(observe.detail("bone")); part=8;
+        if text.contains(bone,"head") { part=0; }
+        if part==8 && text.contains(bone,"neck") { part=1; }
+        if part==8 && (text.contains(bone,"chest") || text.contains(bone,"spine_2") || text.contains(bone,"spine_3") || text.contains(bone,"spine2") || text.contains(bone,"spine3") || text.contains(bone,"spine.002")) { part=2; }
+        if part==8 && (text.contains(bone,"pelvis") || text.contains(bone,"stomach") || text.contains(bone,"spine") || text.contains(bone,"hips") || text.contains(bone,"abdomen")) { part=3; }
+        if part==8 {
+            let side=text.replace("."+bone+".","_",".");
+            let left=text.contains(bone,"left") || text.contains(side,".l.");
+            let right=text.contains(bone,"right") || text.contains(side,".r.");
+            if left!=right {
+                if text.contains(bone,"arm") || text.contains(bone,"hand") || text.contains(bone,"finger") || text.contains(bone,"clavicle") || text.contains(bone,"shoulder") {
+                    part=4; if right { part=5; }
+                }
+                if text.contains(bone,"leg") || text.contains(bone,"thigh") || text.contains(bone,"calf") || text.contains(bone,"foot") || text.contains(bone,"toe") || text.contains(bone,"shin") {
+                    part=6; if right { part=7; }
+                }
+            }
+        }
+    }
+    if part<0 && kind!="miss" { buffer.clear(key); return; }
+    let data=text.pack(text.pack(text.pack("",shot),w),index+1);
+    let i=0; let count=0.0; let csv="";
+    while i<9 {
+        let n=text.number(text.part(row,i+3)); if i==part { n=n+1; }
+        if index+1==cap { count=count+n; csv=csv+","+n; }
+        else { data=text.pack(data,n); }
+        i=i+1;
+    }
+    if index+1<cap { buffer.push(key,1,data,now); return; }
+    buffer.clear(key);
+    let name=combat.read(w,"id"); if name=="" { name=w; }
+    let gun="training:tw"+p.id+":"+text.hash(name+":"+combat.read(w,"delay")+":"+combat.read(w,"damage")+":"+combat.read(w,"pellets"));
+    buffer.push(gun+"p",1,count+csv,now);
+}
+
+// Engage one target at a time. Kill duration starts at first accepted contact;
+// damage on a different body, a long break or a death starts a new encounter.
+on("observe.hurt", priority:60)(victim,id) {
+    if settings.training_opt_out || !training.enabled() || id=="" { return; }
+    let hit=buffer.at("training:twhit"+id,0); if hit=="" { return; }
+    let now=server.clock(); let gun=text.part(hit,0); let ctx=text.part(hit,1);
+    let body=motion.read(victim,"body"); let key=gun+"e"; let prev=buffer.at(key,0);
+    let first=now; let theoretical=-1.0; let reaction=-1.0;
+    if text.part(prev,0)==victim.id && text.part(prev,1)==body && now-buffer.time(key,0)<=3 {
+        first=text.number(text.part(prev,2)); theoretical=text.number(text.part(prev,3),-1);
+    } else {
+        let w=text.part(hit,4); let delay=text.number(combat.read(w,"delay"));
+        let pellets=text.number(combat.read(w,"pellets")); let damage=text.number(combat.read(w,"damage"));
+        let hp=text.number(observe.read(victim,"maxHealth")); let mult=text.number(combat.read(w,"headMultiplier"));
+        if hp>0 && hp<=1000000 && damage>=0.001 && damage<=1000000 && delay>0 && delay<=60 && pellets>=1 && pellets<=1024 && mult>0 && mult<=100 {
+            let volleys=math.ceiling(hp/(damage*pellets*math.max(1,mult)));
+            if volleys>=1 && volleys<=1000 { theoretical=math.round((volleys-1)*delay*1000); }
+        }
+        let los="training:twlos"+id; let seen=buffer.at(los,0);
+        if body!="" && text.part(seen,0)==body && text.part(seen,2)==victim.id {
+            let since=text.number(text.part(seen,1),-1);
+            if since>=0 && since<=now && now-since<=10 && now-buffer.time(los,0)<=0.35 {
+                reaction=math.round((now-since)*1000); buffer.clear(los);
+            }
+        }
+    }
+    let encounter=text.pack(text.pack(text.pack(text.pack("",victim.id),body),first),theoretical);
+    buffer.push(key,1,text.pack(text.pack(encounter,ctx),text.part(hit,4)),now);
+    let distance=text.number(text.part(hit,3),-1); let moments=buffer.at(gun+"z",0);
+    let dn=text.number(text.part(moments,0)); let ds=text.number(text.part(moments,1)); let dq=text.number(text.part(moments,2));
+    if distance>=0 && dq<=999999900000000 { dn=dn+1; ds=ds+distance; dq=dq+distance*distance; }
+    let rn=text.number(text.part(moments,3)); let rs=text.number(text.part(moments,4)); let rq=text.number(text.part(moments,5));
+    if reaction>=0 && rq<=999999900000000 { rn=rn+1; rs=rs+reaction; rq=rq+reaction*reaction; }
+    let data=text.pack(text.pack(text.pack("",dn),ds),dq);
+    buffer.push(gun+"z",1,text.pack(text.pack(text.pack(data,rn),rs),rq),now);
+    let switch="training:twswitch"+id; let kill=buffer.at(switch,0); if kill=="" && reaction<0 { return; }
+    let bucket=gun+math.floor(now/60)+"r"; let rolling=buffer.at(bucket,0);
+    let n=text.number(text.part(rolling,0)); let ms=text.number(text.part(rolling,1)); let angles=text.number(text.part(rolling,2));
+    if kill!="" {
+        let dt=now-buffer.time(switch,0);
+        let pitch=text.number(text.part(ctx,4),-999); let old=text.number(text.part(kill,1),-999);
+        if dt>=0 && dt<=10 && pitch!=-999 && old!=-999 && text.part(kill,0)!=victim.id {
+            n=n+1; ms=ms+math.round(dt*1000);
+            angles=angles+sight.angle(old,text.number(text.part(kill,2)),pitch,text.number(text.part(ctx,5)));
+        }
+        buffer.clear(switch);
+    }
+    let vis=text.number(text.part(rolling,3)); let total=text.number(text.part(rolling,4));
+    if reaction>=0 { vis=vis+1; total=total+reaction; }
+    data=text.pack(text.pack(text.pack("",n),ms),angles);
+    buffer.push(bucket,1,text.pack(text.pack(data,vis),total),now);
+}
+
+on("combat.died", priority:65)(victim,id) {
+    if settings.training_opt_out || !training.enabled() { return; }
+    let now=server.clock(); buffer.push("training:twdeath"+victim.id,1,"",now);
+    buffer.clear("training:twswitch"+victim.id);
+    if id=="" || id==victim.id { return; }
+    let w=combat.hit("weapon"); if w=="" { return; }
+    let name=combat.read(w,"id"); if name=="" { name=w; }
+    let gun="training:tw"+id+":"+text.hash(name+":"+combat.read(w,"delay")+":"+combat.read(w,"damage")+":"+combat.read(w,"pellets"));
+    let encounter=buffer.at(gun+"e",0); let ctx=""; let ttk=-1.0; let theoretical=-1.0;
+    if text.part(encounter,0)==victim.id && text.part(encounter,5)==w && now-buffer.time(gun+"e",0)<=0.1 {
+        ctx=text.part(encounter,4); ttk=math.round((now-text.number(text.part(encounter,2)))*1000);
+        theoretical=text.number(text.part(encounter,3),-1); buffer.clear(gun+"e");
+    }
+    let key=gun+math.floor(now/60)+"k"; let row=buffer.at(key,0);
+    let kills=text.number(text.part(row,0))+1; let flick=text.number(text.part(row,1)); let seen=text.number(text.part(row,2));
+    let turn=text.number(text.part(ctx,6),-1);
+    if turn>=0 { seen=seen+1; if turn>45 { flick=flick+1; } }
+    let n=text.number(text.part(row,3)); let sum=text.number(text.part(row,4)); let low=text.number(text.part(row,5),-1);
+    let tn=text.number(text.part(row,6)); let total=text.number(text.part(row,7));
+    if ttk>=0 {
+        n=n+1; sum=sum+ttk; if low<0 || ttk<low { low=ttk; }
+        let delta=buffer.at(gun+"t",0); let square=text.number(text.part(delta,2));
+        if ttk<=1000000 && square<=999000000000000 {
+            let pair=text.pack(text.pack("",text.number(text.part(delta,0))+1),text.number(text.part(delta,1))+ttk);
+            buffer.push(gun+"t",1,text.pack(pair,square+ttk*ttk),now);
+        }
+        if theoretical>=0 { tn=tn+1; total=total+theoretical; }
+    }
+    let data=text.pack(text.pack(text.pack(text.pack("",kills),flick),seen),n);
+    data=text.pack(text.pack(text.pack(text.pack(data,sum),low),tn),total);
+    buffer.push(key,1,data,now);
+    let streak=1.0;
+    if buffer.time(gun+"s",0)>buffer.time("training:twdeath"+id,0) && now-buffer.time(gun+"s",0)<=120 { streak=streak+text.number(buffer.at(gun+"s",0)); }
+    buffer.push(gun+"s",1,streak,now);
+    buffer.push("training:twswitch"+id,1,text.pack(text.pack(text.pack("",victim.id),text.part(ctx,4)),text.part(ctx,5)),now);
+}
+
+// An explicit game trace is the only miss signal. An absent damage event,
+// an aim retrace or a reported miss for one pellet cannot prove a missed volley.
+on("observe.trace", priority:65)(p,from,to,kind) {
+    if settings.training_opt_out || !training.enabled() || kind!="miss" { return; }
+    let now=server.clock(); let last="training:twfire"+p.id; let shot=buffer.at(last,0);
+    let w=text.part(shot,0);
+    if w=="" || buffer.time(last,0)!=now || text.part(shot,3)!="0" || combat.active(p)!=w || combat.read(w,"pellets")!="1" { return; }
+    let key=text.part(shot,4)+math.floor(now/60)+"m";
+    if buffer.time(key,0)==now && buffer.count(key)>0 { return; }
+    let row=buffer.at(key,0); let close=text.number(text.part(row,0)); let mid=text.number(text.part(row,1)); let far=text.number(text.part(row,2));
+    let distance=space.distance(from,to)*0.0254;
+    if distance>0 && distance<10 { close=close+1; }
+    if distance>=10 && distance<=35 { mid=mid+1; }
+    if distance>35 { far=far+1; }
+    let flick=text.number(text.part(row,3)); if text.number(text.part(shot,2))>35 { flick=flick+1; }
+    buffer.push(key,1,text.pack(text.pack(text.pack(text.pack("",close),mid),far),flick),now);
+}
+
+// Stage the profile in small independent frames to keep even a fully populated
+// snapshot under the VM's 128 host calls and cumulative text allocation limits.
+on("motion.sample", priority:-51)(p,now) {
+    if settings.training_opt_out || !training.enabled() { return; }
+    let id=p.id; if buffer.time("training:ts"+id,0)!=now { return; }
+    let w=buffer.at("training:ts"+id,0); if w=="" { return; }
+    let name=combat.read(w,"id"); if name=="" { name=w; }
+    let hash=text.hash(name+":"+combat.read(w,"delay")+":"+combat.read(w,"damage")+":"+combat.read(w,"pellets"));
+    let gun="training:tw"+id+":"+hash; let minute=math.floor(now/60);
+    let a=gun+minute; let b=gun+(minute-1);
+    let fa=buffer.at(a+"f",0); let fb=buffer.at(b+"f",0);
+    let shots=text.number(text.part(fa,0))+text.number(text.part(fb,0));
+    if shots==0 && buffer.count(a+"b")==0 && buffer.count(b+"b")==0 && buffer.count(a+"k")==0 && buffer.count(b+"k")==0 { return; }
+    let open=text.number(text.part(fa,1))+text.number(text.part(fb,1));
+    let turns=text.number(text.part(fa,3))+text.number(text.part(fb,3));
+    let flick=-1.0; if turns>0 { flick=text.number(text.part(fa,2))+text.number(text.part(fb,2)); }
+    let ha=buffer.at(a+"h",0); let hb=buffer.at(b+"h",0);
+    let x=text.number(text.part(ha,0)); let y=text.number(text.part(hb,0));
+    let hits=x%10000+y%10000;
+    let accuracy=-1.0; let first=-1.0;
+    if combat.read(w,"kind")!="hitscan" || hits>shots { hits=-1; }
+    if hits>=0 && shots>0 { accuracy=100*hits/shots; }
+    if hits>=0 && open>0 { first=100*(math.floor(x/10000)+math.floor(y/10000))/open; }
+    x=text.number(text.part(ha,1)); y=text.number(text.part(hb,1));
+    let ma=buffer.at(a+"m",0); let mb=buffer.at(b+"m",0);
+    let ranges=""; let i=0;
+    while i<3 {
+        let landed=x%10000+y%10000;
+        let total=landed+text.number(text.part(ma,i))+text.number(text.part(mb,i));
+        let pct=-1.0;
+        if total>0 && hits>=0 && (ma!="" || mb!="") { pct=100*landed/total; }
+        ranges=ranges+","+pct; i=i+1;
+        x=math.floor(x/10000); y=math.floor(y/10000);
+    }
+    let misses=-1.0;
+    if flick>=0 && (ma!="" || mb!="") { misses=text.number(text.part(ma,3))+text.number(text.part(mb,3)); }
+    let base=text.pack(text.pack(text.pack("",gun),w),""+shots+","+hits);
+    base=text.pack(text.pack(text.pack(base,ranges),first),accuracy);
+    base=text.pack(text.pack(text.pack(base,flick+","+misses),hash),hits);
+    buffer.push("training:twbase"+id,1,base,now);
+}
+
+on("motion.sample", priority:-53)(p,now) {
+    if settings.training_opt_out || !training.enabled() { return; }
+    let id=p.id; let root="training:twbase"+id;
+    if buffer.time(root,0)!=now { return; }
+    let base=buffer.at(root,0); if base=="" { return; }
+    let gun=text.part(base,0); let minute=math.floor(now/60);
+    let a=buffer.at(gun+minute+"b",0); let b=buffer.at(gun+(minute-1)+"b",0);
+    let total=0.0; let head=0.0; let parts=""; let i=0;
+    while i<9 {
+        let n=text.number(text.part(a,i))+text.number(text.part(b,i));
+        if i==0 { head=n; }
+        parts=parts+","+n; total=total+n; i=i+1;
+    }
+    let stats=text.part(base,2); let pct=-1.0; if total>0 { pct=100*head/total; }
+    stats=stats+","+pct;
+    i=9;
+    while i<13 {
+        let n=text.number(text.part(a,i))+text.number(text.part(b,i));
+        pct=-1;
+        if n>0 { pct=100*(text.number(text.part(a,i+1))+text.number(text.part(b,i+1)))/n; }
+        stats=stats+","+pct; i=i+2;
+    }
+    let flick=text.part(base,6); let fh=-1.0; let fc=-1.0;
+    if text.index(flick,"-1,")!=0 {
+        fh=text.number(text.part(a,13))+text.number(text.part(b,13));
+        fc=text.number(text.part(a,14))+text.number(text.part(b,14));
+    }
+    let key="training:twall"+id+":";
+    let x=text.number(buffer.at(key+minute,0)); let y=text.number(buffer.at(key+(minute-1),0));
+    let all=x%10000000+y%10000000; pct=-1;
+    if all>0 { pct=100*(math.floor(x/10000000)+math.floor(y/10000000))/all; }
+    let row=text.pack(text.pack("",stats+text.part(base,3)),parts);
+    row=text.pack(text.pack(row,flick+","+fh+","+fc),pct);
+    buffer.push("training:twstats"+id,1,row,now);
+}
+
+// Large rosters are paged across samples, once per active weapon and tick.
+// Only publish a complete pass. Small rosters fit in the snapshot itself.
+on("motion.sample", priority:-54)(p,now) {
+    if settings.training_opt_out || !training.enabled() { return; }
+    let fire="training:twfire"+p.id;
+    if now-buffer.time(fire,0)>10 { return; }
+    let gun=text.part(buffer.at(fire,0),4); if gun=="" { return; }
+    let hash=text.slice(gun,text.length(gun)-64,64);
+    let key="training:twroster"+hash;
+    if buffer.time(key,0)==now { return; }
+    let n=people.count(); if n<=14 { return; }
+    let row=buffer.at(key,0); let i=0; let sum=0.0; let mean=-1.0;
+    if text.integer(text.part(row,0))==n && now-buffer.time(key,0)<1 {
+        i=text.integer(text.part(row,1)); sum=text.number(text.part(row,2)); mean=text.number(text.part(row,3),-1);
+    }
+    let end=i+12;
+    while i<n && i<end {
+        let peer=people.at(i); let who=peer.id; let sample="training:tw"+who+":"+hash+"s";
+        let at=buffer.time(sample,0);
+        if now-at<=120 && at>buffer.time("training:twdeath"+who,0) { sum=sum+text.number(buffer.at(sample,0)); }
+        i=i+1;
+    }
+    if i==n { mean=sum/n; i=0; sum=0; }
+    buffer.push(key,1,text.pack(text.pack(text.pack(text.pack("",n),i),sum),mean),now);
+}
+
+on("motion.sample", priority:-55)(p,now) {
+    if settings.training_opt_out || !training.enabled() { return; }
+    let id=p.id; if buffer.time("training:twbase"+id,0)!=now { return; }
+    let base=buffer.at("training:twbase"+id,0); if base=="" { return; }
+    let n=people.count(); let i=0; let sum=0.0; let mean=-1.0; let streak=0.0;
+    let suffix=":"+text.part(base,7)+"s"; let own=text.part(base,0)+"s";
+    if buffer.time(own,0)>buffer.time("training:twdeath"+id,0) && now-buffer.time(own,0)<=120 { streak=text.number(buffer.at(own,0)); }
+    if n>0 && n<=14 {
+        while i<n {
+            let peer=people.at(i); let who=peer.id; let key="training:tw"+who+suffix;
+            let at=buffer.time(key,0);
+            if now-at<=120 && at>buffer.time("training:twdeath"+who,0) { sum=sum+text.number(buffer.at(key,0)); }
+            i=i+1;
+        }
+        mean=sum/n;
+    }
+    if n>14 {
+        let key="training:twroster"+text.part(base,7); let row=buffer.at(key,0);
+        if text.integer(text.part(row,0))==n && now-buffer.time(key,0)<1 { mean=text.number(text.part(row,3),-1); }
+    }
+    buffer.push("training:twstreak"+id,1,streak+","+mean,now);
+}
+
+on("motion.sample", priority:-57)(p,now) {
+    if settings.training_opt_out || !training.enabled() { return; }
+    let id=p.id; if buffer.time("training:twstats"+id,0)!=now || buffer.time("training:twstreak"+id,0)!=now { return; }
+    let base=buffer.at("training:twbase"+id,0); if base=="" { return; }
+    let gun=text.part(base,0); let minute=math.floor(now/60);
+    let a=buffer.at(gun+minute+"k",0); let b=buffer.at(gun+(minute-1)+"k",0);
+    let kills=text.number(text.part(a,0))+text.number(text.part(b,0));
+    let flick=-1.0; if text.number(text.part(a,2))+text.number(text.part(b,2))==kills { flick=text.number(text.part(a,1))+text.number(text.part(b,1)); }
+    let n=text.number(text.part(a,3))+text.number(text.part(b,3)); let avg=-1.0; let low=-1.0;
+    if n>0 {
+        avg=(text.number(text.part(a,4))+text.number(text.part(b,4)))/n;
+        low=text.number(text.part(a,5),-1); let prev=text.number(text.part(b,5),-1);
+        if low<0 || (prev>=0 && prev<low) { low=prev; }
+    }
+    let tn=text.number(text.part(a,6))+text.number(text.part(b,6)); let theoretical=-1.0;
+    if tn>0 { theoretical=(text.number(text.part(a,7))+text.number(text.part(b,7)))/tn; }
+    let stats=buffer.at("training:twstats"+id,0);
+    let csv=text.part(stats,0)+","+avg+","+low+","+text.part(base,4)+","+flick;
+    csv=csv+","+buffer.at("training:twstreak"+id,0)+","+kills+","+text.part(base,5)+","+theoretical;
+    let delta=text.number(buffer.at(gun+"q",0)); let matched=delta%100000;
+    if text.part(base,8)=="-1" { matched=-1; }
+    csv=csv+","+math.floor(delta/100000)+","+matched;
+    buffer.push("training:twfront"+id,1,csv,now);
+}
+
+on("motion.sample", priority:-61)(p,now) {
+    if settings.training_opt_out || !training.enabled() { return; }
+    let id=p.id; if buffer.time("training:twfront"+id,0)!=now { return; }
+    let gun=text.part(buffer.at("training:twbase"+id,0),0); if gun=="" { return; }
+    let d=buffer.at(gun+"d",0); let counts=""; let open=""; let follow=""; let moving=""; let i=0;
+    while i<9 {
+        let v=text.number(text.part(d,i)); let n=v%100000; let first=math.floor(v/100000)%100000;
+        counts=counts+","+n; open=open+","+first; follow=follow+","+(n-first); moving=moving+","+math.floor(v/10000000000);
+        i=i+1;
+    }
+    let z=buffer.at(gun+"z",0); let t=buffer.at(gun+"t",0);
+    let distance=""; let ttk=""; let reaction=""; i=0;
+    while i<3 {
+        distance=distance+","+text.number(text.part(z,i)); ttk=ttk+","+text.number(text.part(t,i));
+        reaction=reaction+","+text.number(text.part(z,i+3)); i=i+1;
+    }
+    let csv=counts+distance+ttk+reaction+open+follow+moving;
+    buffer.push("training:twdeltas"+id,1,csv,now);
+}
+
+on("motion.sample", priority:-70)(p,now) {
+    if settings.training_opt_out || !training.enabled() { return; }
+    let id=p.id; if buffer.time("training:twdeltas"+id,0)!=now { return; }
+    let base=buffer.at("training:twbase"+id,0); if base=="" { return; }
+    let gun=text.part(base,0); let minute=math.floor(now/60); let stats=buffer.at("training:twstats"+id,0);
+    let a=buffer.at(gun+minute+"l",0); let b=buffer.at(gun+(minute-1)+"l",0);
+    let local=text.part(a,7); if local=="" { local=text.part(b,7); } if local=="" { local="-1,-1,-1"; }
+    let sums=""; let i=0;
+    while i<7 {
+        sums=sums+","+(text.number(text.part(a,i))+text.number(text.part(b,i))); i=i+1;
+    }
+    a=buffer.at(gun+minute+"r",0); b=buffer.at(gun+(minute-1)+"r",0);
+    let n=text.number(text.part(a,0))+text.number(text.part(b,0)); let delay=-1.0; let angle=-1.0;
+    if n>0 {
+        delay=(text.number(text.part(a,1))+text.number(text.part(b,1)))/n;
+        angle=(text.number(text.part(a,2))+text.number(text.part(b,2)))/n;
+    }
+    let seen=text.number(text.part(a,3))+text.number(text.part(b,3)); let vis=-1.0;
+    if seen>0 { vis=(text.number(text.part(a,4))+text.number(text.part(b,4)))/seen; }
+    let tail=sums+","+delay+","+angle+","+text.part(stats,2)+","+vis+","+text.part(stats,3);
+    let pellets="-1,-1,-1,-1,-1,-1,-1,-1,-1,-1";
+    if buffer.time(gun+"p",0)>=(minute-1)*60 && buffer.count(gun+"p")>0 { pellets=buffer.at(gun+"p",0); }
+    let csv=buffer.at("training:twfront"+id,0)+buffer.at("training:twdeltas"+id,0);
+    csv=csv+tail+","+pellets+text.part(stats,1)+","+local;
+    // Allocate the exact receipt slot before offering the profile. A full
+    // buffer cannot then accept the batch but lose the acknowledgement.
+    if buffer.push("training:tok"+id,1,text.part(base,1),-1) {
+        buffer.push("training:tp"+id,1,csv,now);
+    }
+}
+
+on("motion.sample", priority:-100)(p,now) {
+    if settings.training_opt_out || !training.enabled() { return; }
+    let id=p.id; if buffer.time("training:twbase"+id,0)!=now { return; }
+    let base=buffer.at("training:twbase"+id,0); if base=="" { return; }
+    let gun=text.part(base,0); let receipt="training:tok"+id;
+    if buffer.time(receipt,0)==now && buffer.at(receipt,0)==text.part(base,1) && buffer.time("training:twdeltas"+id,0)==now {
+        buffer.clear(gun+"q"); buffer.clear(gun+"d"); buffer.clear(gun+"z"); buffer.clear(gun+"t");
+    }
+    buffer.clear(receipt);
+    buffer.clear("training:twbase"+id); buffer.clear("training:twstats"+id); buffer.clear("training:twstreak"+id);
+    buffer.clear("training:twfront"+id); buffer.clear("training:twdeltas"+id);
+}
+
+// Bounded generational sweep also reclaims holstered guns and departed owners.
+// Training-specific host buffers are purged synchronously on loss of consent.
+on("motion.tick", priority:-100)(now) {
+    if settings.training_opt_out || !training.enabled() { return; }
+    let cursor="training:twsweep"; let i=text.integer(buffer.at(cursor,0),-1);
+    let size=training.size(); if size==0 { return; }
+    if size==1 && training.key(0)==cursor { buffer.clear(cursor); return; }
+    if i<0 || i>=size { i=size-1; }
+    let end=i-18;
+    while i>=0 && i>end {
+        let key=training.key(i);
+        if text.index(key,"training:tw")==0 && now-buffer.time(key,0)>120 { buffer.clear(key); }
+        i=i-1;
+    }
+    buffer.push(cursor,1,i,now);
+}

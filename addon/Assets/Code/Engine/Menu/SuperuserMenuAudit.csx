@@ -13,15 +13,20 @@ public sealed class SuperuserMenuAudit
 	const string Folder = "superuser/audit";
 	const string ExportFolder = "superuser/exports";
 
-	List<SuperuserAuditEntry> _entries = new List<SuperuserAuditEntry>();
-	HashSet<string> _keys = new HashSet<string>();
+	List<SuperuserMenuLogEntry> _entries = new List<SuperuserMenuLogEntry>();
+	Dictionary<string, long> _intents = new Dictionary<string, long>();
+	// Advance only when serving a snapshot. A batch can share a stamp, even with whole-second event times.
+	long _snapshot;
+	public long NextArrival => _snapshot + 1;
 	HashSet<string> _outcomes = new HashSet<string>();
 	List<string> _parts;
 	int _next;
 	SuperuserDocumentFile _file;
 	SuperuserAuditReader _reader;
-	SuperuserDocumentFile _settingsFile = SuperuserDocumentFile.OfKind( "logs", 1 );
+	SuperuserDocumentFile _settingsFile = SuperuserDocumentFile.OfKind( "logs", 2 );
 	bool _settingsLoaded;
+	long _lastExportTicks;
+	int _lastExportFiles;
 	List<string> _exportParts;
 	int _exported;
 	string _exportFolder = "";
@@ -67,16 +72,19 @@ public sealed class SuperuserMenuAudit
 	/// <summary>An entry was written: kept at the front (an outcome hides its intent).</summary>
 	public void Audited( SuperuserAuditEntry entry )
 	{
-		if ( entry is null || !Keep( entry ) ) return;
-		_entries.Insert( 0, entry );
+		if ( entry is null || !Keep( entry, NextArrival ) ) return;
+		var row = SuperuserMenuLogEntry.Audit( entry, 0 );
+		// Completing an already visible request is not another event.
+		row.Arrival = _intents.ContainsKey( entry.Id ) ? _intents[entry.Id] : NextArrival;
+		_entries.Insert( 0, row );
 		Trim();
 	}
 
-	bool Keep( SuperuserAuditEntry entry )
+	bool Keep( SuperuserAuditEntry entry, long arrival )
 	{
-		var outcome = entry.Stage == SuperuserAuditStage.Outcome;
-		if ( !_keys.Add( entry.Id + (outcome ? "|o" : "|i") ) ) return false;
-		if ( outcome ) _outcomes.Add( entry.Id );
+		if ( entry.Stage == SuperuserAuditStage.Outcome ) return _outcomes.Add( entry.Id );
+		if ( _intents.ContainsKey( entry.Id ) ) return false;
+		_intents[entry.Id] = arrival;
 		return true;
 	}
 
@@ -86,9 +94,8 @@ public sealed class SuperuserMenuAudit
 		{
 			var last = _entries[_entries.Count - 1];
 			_entries.RemoveAt( _entries.Count - 1 );
-			var outcome = last.Stage == SuperuserAuditStage.Outcome;
-			_keys.Remove( last.Id + (outcome ? "|o" : "|i") );
-			if ( outcome ) _outcomes.Remove( last.Id );
+			if ( last.Outcome != "" ) _outcomes.Remove( last.Id );
+			else _intents.Remove( last.Id );
 		}
 	}
 
@@ -125,7 +132,7 @@ public sealed class SuperuserMenuAudit
 		_reader = null;
 		// Older than everything kept: appended, the file's newest first
 		for ( var i = entries.Count - 1; i >= 0 && _entries.Count < KeptEntries; i-- )
-			if ( Keep( entries[i] ) ) _entries.Add( entries[i] );
+			if ( Keep( entries[i], 0 ) ) _entries.Add( SuperuserMenuLogEntry.Audit( entries[i], 0 ) );
 		return !IsLoading;
 	}
 
@@ -151,7 +158,7 @@ public sealed class SuperuserMenuAudit
 			{
 				var entry = SuperuserAuditFormat.ReadEntry( SuperuserJson.Parse( _dayText.Substring( start, length ) ), path );
 				if ( SuperuserUtc.Day( entry.Time ) != day ) throw new Exception( "Entry on the wrong day." );
-				if ( Keep( entry ) ) _entries.Add( entry );
+				if ( Keep( entry, 0 ) ) _entries.Add( SuperuserMenuLogEntry.Audit( entry, 0 ) );
 			}
 			catch ( Exception e )
 			{
@@ -215,83 +222,133 @@ public sealed class SuperuserMenuAudit
 		return part;
 	}
 
-	// ---- Pages
+	// Built once per flag revision, never on Tick. Keep only exact enforcement links, not bundles or replay data.
+	int _banVersion = -1;
+	Dictionary<string, SuperuserMenuLogEntry> _banFlags = new Dictionary<string, SuperuserMenuLogEntry>();
 
-	/// <summary>One page of the audit log for <paramref name="actor"/>, newest first: {"ok","count","pages","items"}.</summary>
-	public JsonObject Answer( SuperuserHostState state, string actor, SuperuserMenuRequest request )
+	public Dictionary<string, SuperuserMenuLogEntry> BanFlags( SuperuserHostState state )
 	{
-		if ( request.List != "audit" ) return state.Activity.Answer( state, actor, request );
-		var all = state.Has( actor, SuperuserPermissions.AuditRead );
-		var matches = new List<SuperuserAuditEntry>();
+		var version = state.Menu.Version( "canticheat.flags" );
+		if ( _banVersion == version ) return _banFlags;
+		_banVersion = version;
+		_banFlags.Clear();
+		var flags = new List<SuperuserMenuLogEntry>();
+		state.Modules.InvestigationLogs( flags );
+		foreach ( var flag in flags )
+		{
+			if ( flag.BanId == "" ) continue;
+			if ( !_banFlags.ContainsKey( flag.BanId ) || (_banFlags[flag.BanId].ClipId == "" && flag.ClipId != "") )
+				_banFlags[flag.BanId] = flag;
+		}
+		return _banFlags;
+	}
+
+	// One pass over the retained, throttled audit. Only the newest blocked account per punishment is displayed.
+	public Dictionary<string, SuperuserMenuLogEntry> BlockedJoins( SuperuserHostState state, string actor )
+	{
+		var matches = new Dictionary<string, SuperuserMenuLogEntry>();
 		foreach ( var entry in _entries )
 		{
-			if ( entry.Stage == SuperuserAuditStage.Intent && _outcomes.Contains( entry.Id ) ) continue;
-			if ( !all && entry.Actor != actor ) continue;
-			if ( Matches( state, entry, request ) ) matches.Add( entry );
+			var refused = entry.Command == "join" && entry.Outcome == "denied";
+			var removed = entry.Command == "evasion" && entry.ActorSteamId == "" && entry.Outcome == "success" && entry.MultiTarget is not null;
+			if ( (!refused && !removed) || entry.Text == "" || matches.ContainsKey( entry.Text ) ) continue;
+			var ban = state.Data.Ledger.ById( entry.Text );
+			if ( ban is null || ban.Kind != SuperuserModerationKind.Ban || entry.TargetSteamId == ban.Target ) continue;
+			if ( refused ? ban.Ip == "" : entry.MultiTarget.TargetAt( 1 ) != ban.Target ) continue;
+			if ( !SuperuserMenuPlayerLists.Hidden( state, actor, entry.TargetSteamId ) ) matches[ban.Id] = entry;
+		}
+		return matches;
+	}
+
+	// ---- Pages
+
+	/// <summary>One page of permitted log streams. No names, counts or group boundaries come from unauthorized rows.</summary>
+	public JsonObject Answer( SuperuserHostState state, string actor, SuperuserMenuRequest request )
+	{
+		var audit = state.Has( actor, SuperuserPermissions.AuditRead );
+		var chat = state.Has( actor, SuperuserPermissions.ChatRead );
+		var view = audit && state.Has( actor, "canticheat.view" );
+		var native = view && state.Menu.ListOwner( "canticheat.flags" ) == "canticheat";
+		var flags = native || SBEvidence.Stream( state, actor, "anticheat", null );
+		if ( !SuperuserLogFilter.CanRead( request.List, audit, chat, flags ) )
+			return SuperuserMenuJson.Failed( "You can't read this log." );
+		if ( request.Since > _snapshot || request.Through > _snapshot )
+			return SuperuserMenuJson.Failed( "That log snapshot is no longer available." );
+
+		var filter = new SuperuserLogFilter( request, ( string id ) => SuperuserMenuJson.Name( state, id ) );
+		var matches = new List<SuperuserMenuLogEntry>();
+		if ( filter.Includes( "audit" ) )
+		{
+			var reports = state.ReportAccess( actor );
+			foreach ( var entry in _entries )
+			{
+				if ( entry.Outcome == "" && _outcomes.Contains( entry.Id ) ) continue;
+				if ( !SuperuserLogFilter.CanReadAudit( actor, entry.ActorSteamId, entry.Command, audit, view ) ) continue;
+				if ( !reports.AuditVisible( entry.Command, entry.ActorSteamId, entry.TargetSteamId ) ) continue;
+				var row = filter.Match( entry );
+				if ( row is not null ) matches.Add( row );
+			}
+		}
+		state.Activity.Append( matches, filter, audit, chat );
+		if ( flags && filter.Includes( "anticheat" ) )
+		{
+			var findings = new List<SuperuserMenuLogEntry>();
+			if ( native ) state.Modules.InvestigationLogs( findings );
+			SBEvidence.Stream( state, actor, "anticheat", findings );
+			foreach ( var finding in findings )
+			{
+				if ( SuperuserMenuPlayerLists.Hidden( state, actor, finding.TargetSteamId )
+					|| (finding.ActorSteamId != "" && SuperuserMenuPlayerLists.Hidden( state, actor, finding.ActorSteamId )) ) continue;
+				var row = filter.Match( finding );
+				if ( row is not null ) matches.Add( row );
+			}
 		}
 
-		var items = new JsonArray();
-		var first = SuperuserMenuJson.First( matches.Count, request.Page );
-		for ( var i = first; i < matches.Count && i < first + SuperuserMenuHost.PageSize; i++ ) items.Add( Entry( state, matches[i] ) );
-		var answer = SuperuserMenuJson.Page( items, matches.Count );
-		answer["loading"] = JsonValue.Create( IsLoading );
+		if ( request.Through == 0 ) _snapshot++;
+		if ( request.Since != 0 )
+		{
+			// Count individual authorized matches, without sorting, grouping or sending rows.
+			var count = new JsonObject();
+			count["ok"] = JsonValue.Create( true );
+			count["snapshot"] = JsonValue.Create( _snapshot );
+			count["new"] = JsonValue.Create( matches.Count );
+			return count;
+		}
+		var window = new SuperuserLogWindow( matches, filter, request, request.Page, SuperuserMenuHost.PageSize );
+		// Enrich only the outgoing page, never the shared log index or count-only replies.
+		if ( state.SeesPlayers( actor ) )
+		{
+			foreach ( var item in window.Items )
+			{
+				if ( item is not JsonObject row ) continue;
+				AddRank( state, actor, row, "actorSteamId", "actorRank" );
+				AddRank( state, actor, row, "targetSteamId", "targetRank" );
+			}
+		}
+		var answer = SuperuserMenuJson.Page( window.Items, window.Count );
+		answer["snapshot"] = JsonValue.Create( request.Through != 0 ? request.Through : _snapshot );
+		answer["loading"] = JsonValue.Create( IsLoading && filter.Includes( "audit" ) );
 		return answer;
 	}
 
-	static bool Matches( SuperuserHostState state, SuperuserAuditEntry entry, SuperuserMenuRequest request )
+	static void AddRank( SuperuserHostState state, string actor, JsonObject row, string idKey, string rankKey )
 	{
-		if ( request.Command != "" && entry.Command != request.Command ) return false;
-		if ( request.Outcome != "" && Group( entry.Stage == SuperuserAuditStage.Intent ? "" : entry.Outcome ) != request.Outcome ) return false;
-		if ( request.Actor != "" && !SuperuserMenuJson.Matches( request.Actor, entry.ActorName, entry.Actor ) ) return false;
-		if ( request.Target == "" ) return true;
-		foreach ( var target in entry.Targets )
-			if ( SuperuserMenuJson.Matches( request.Target, SuperuserMenuJson.Name( state, target ), target ) ) return true;
-		return false;
-	}
-
-	// The Logs section's outcome filters
-	static string Group( string outcome )
-	{
-		switch ( outcome )
-		{
-			case "success": return "success";
-			case "nochange": return "nochange";
-			case "failed":
-			case "storage": return "failed";
-			case "": return "unknown";
-		}
-
-		return "refused";
-	}
-
-	static JsonObject Entry( SuperuserHostState state, SuperuserAuditEntry entry )
-	{
-		var targets = entry.Targets;
-		var target = targets.Count > 0 ? targets[0] : "";
-		var json = new JsonObject();
-		json["id"] = JsonValue.Create( entry.Id );
-		json["at"] = JsonValue.Create( SuperuserMenuJson.Ticks( entry.Time ) );
-		json["actorSteamId"] = JsonValue.Create( entry.Actor == SuperuserRankResolver.Console ? "" : entry.Actor );
-		json["actorName"] = JsonValue.Create( entry.ActorName );
-		json["targetSteamId"] = JsonValue.Create( target );
-		json["targetName"] = JsonValue.Create( target == "" ? "" : SuperuserMenuJson.Name( state, target ) );
-		json["command"] = JsonValue.Create( entry.Command );
-		json["text"] = JsonValue.Create( entry.Arguments );
-		json["outcome"] = JsonValue.Create( entry.Stage == SuperuserAuditStage.Intent ? "" : entry.Outcome );
-		json["message"] = JsonValue.Create( entry.Message );
-		return json;
+		var id = row[idKey].GetValue<string>();
+		if ( !SuperuserSteamId.IsValid( id ) || SuperuserMenuPlayerLists.Hidden( state, actor, id ) ) return;
+		row[rankKey] = JsonValue.Create( SuperuserMenuJson.Title( state, state.Resolver.RankGroup( id ) ) );
 	}
 
 	/// <summary>What owners see of the audit log's storage.</summary>
 	public JsonObject Store( SuperuserHostState state )
 	{
 		var json = new JsonObject();
-		json["retention"] = JsonValue.Create( RetentionDays( state ) );
+		json["retention"] = JsonValue.Create( state.LogRetentionDays );
 		json["minimum"] = JsonValue.Create( SuperuserAuditFormat.MinimumKeptDays );
 		json["maximum"] = JsonValue.Create( SuperuserAuditFormat.MaximumKeptDays );
 		json["oldest"] = JsonValue.Create( _parts is null || _parts.Count == 0 ? 0 : SuperuserMenuJson.Ticks( DaySeconds( Day( _parts[_parts.Count - 1] ) ) ) );
 		json["bytes"] = JsonValue.Create( _bytes );
-		json["lastExport"] = JsonValue.Create( LastExport );
+		ExportFacts( json, LastExport, _lastExportTicks, _lastExportFiles );
+		json["exporting"] = JsonValue.Create( Exporting );
 		return json;
 	}
 
@@ -319,62 +376,79 @@ public sealed class SuperuserMenuAudit
 
 	// ---- Retention and export (owners; the commands check that)
 
-	// Days kept: the owners' audit.retention_days setting (the host's own cleanup deletes the older day files)
-	static int RetentionDays( SuperuserHostState state )
-	{
-		var days = state.Settings.Registry.Number( SuperuserCoreSettings.AuditRetention );
-		if ( double.IsNaN( days ) ) return SuperuserAuditFormat.KeptDays;
-		return (int)Math.Clamp( days, SuperuserAuditFormat.MinimumKeptDays, SuperuserAuditFormat.MaximumKeptDays );
-	}
-
 	void LoadSettings( SuperuserHostState state )
 	{
 		_settingsLoaded = true;
-		_settingsFile.Open( state.Store, SuperuserHostState.Now() );
-		var document = _settingsFile.Document;
-		if ( document is null ) return;
-		try
+		var now = SuperuserHostState.Now();
+		_settingsFile.Open( state.Store, now );
+		while ( _settingsFile.Document is not null )
 		{
-			SuperuserJson.Fields( document.Data, "lastExport", "logs" );
-			LastExport = SuperuserJson.Text( document.Data, "lastExport", 256, "logs" );
-		}
-		catch ( Exception e )
-		{
-			Log.Warning( "Superuser: the audit export record couldn't be read: " + e.Message );
+			var document = _settingsFile.Document;
+			try
+			{
+				var legacy = document.Schema == 1;
+				SuperuserJson.Fields( document.Data, legacy ? "lastExport" : "lastExport,lastExportTicks,lastExportFiles", "logs" );
+				var folder = SuperuserJson.Text( document.Data, "lastExport", 256, "logs" );
+				var ticks = legacy ? 0 : SuperuserJson.Long( document.Data, "lastExportTicks", "logs" );
+				var files = legacy ? 0 : SuperuserJson.Long( document.Data, "lastExportFiles", "logs" );
+				if ( ticks < 0 || ticks > DateTime.MaxValue.Ticks || files < 0 || files > int.MaxValue )
+					throw new Exception( "Invalid audit export time or file count." );
+				LastExport = folder;
+				_lastExportTicks = ticks;
+				_lastExportFiles = (int)files;
+				return;
+			}
+			catch ( Exception e )
+			{
+				Log.Warning( "Superuser: the audit export record couldn't be read: " + e.Message );
+				if ( !_settingsFile.Reject( state.Store, e.Message, now ) ) return;
+			}
 		}
 	}
 
-	string SaveSettings( SuperuserHostState state, string lastExport )
+	static void ExportFacts( JsonObject json, string folder, long ticks, int files )
 	{
+		json["lastExport"] = JsonValue.Create( folder );
+		json["lastExportTicks"] = JsonValue.Create( ticks );
+		json["lastExportFiles"] = JsonValue.Create( files );
+	}
+
+	void RecordExport( SuperuserHostState state )
+	{
+		var ticks = DateTime.UtcNow.Ticks;
 		var data = new JsonObject();
-		data["lastExport"] = JsonValue.Create( lastExport );
-		return _settingsFile.Save( state.Store, data );
+		ExportFacts( data, _exportFolder, ticks, _exported );
+		if ( _settingsFile.Save( state.Store, data ) is not null ) return;
+		LastExport = _exportFolder;
+		_lastExportTicks = ticks;
+		_lastExportFiles = _exported;
 	}
 
 	// Entries kept in memory older than the retention go (the host's cleanup deletes the files), and the files are
 	// listed again (after loading), so Logs and its storage facts follow what is on disk
 	void Sweep( SuperuserHostState state, SuperuserMenuHost menu )
 	{
-		var forgot = Forget( SuperuserHostState.Now() - (long)RetentionDays( state ) * 86400 );
+		var forgot = Forget( SuperuserHostState.Now() - state.LogRetentionDays * SuperuserDuration.Day );
 		var parts = _parts.Count;
 		var bytes = _bytes;
 		List( state.Store );
 		_next = _parts.Count;
-		if ( forgot || parts != _parts.Count || bytes != _bytes ) menu.Changed();
+		if ( forgot ) menu.Bump( "audit" );
+		else if ( parts != _parts.Count || bytes != _bytes ) menu.Changed();
 	}
 
 	// Kept entries older than the retention go too, so Logs never shows what the files no longer hold
 	bool Forget( long cutoff )
 	{
+		var ticks = SuperuserMenuJson.Ticks( cutoff );
 		var any = false;
 		for ( var i = _entries.Count - 1; i >= 0; i-- )
 		{
 			var entry = _entries[i];
-			if ( entry.Time >= cutoff ) continue;
+			if ( entry.AtTicks >= ticks ) continue;
 			_entries.RemoveAt( i );
-			var outcome = entry.Stage == SuperuserAuditStage.Outcome;
-			_keys.Remove( entry.Id + (outcome ? "|o" : "|i") );
-			if ( outcome ) _outcomes.Remove( entry.Id );
+			if ( entry.Outcome != "" ) _outcomes.Remove( entry.Id );
+			else _intents.Remove( entry.Id );
 			any = true;
 		}
 
@@ -402,6 +476,7 @@ public sealed class SuperuserMenuAudit
 		_exported = 0;
 		_exportFolder = $"{ExportFolder}/audit-{SuperuserUtc.Day( now )}-{now % 86400}";
 		_exportFor = caller;
+		state.Menu.Changed();
 		return SuperuserCommandResult.Success( $"Exporting {parts.Count} audit file(s) to {_exportFolder}; you'll get a line here when it's written." );
 	}
 
@@ -426,8 +501,7 @@ public sealed class SuperuserMenuAudit
 			return;
 		}
 
-		var unsaved = SaveSettings( state, _exportFolder );
-		if ( unsaved is null ) LastExport = _exportFolder;
+		RecordExport( state );
 		Finish( state, host, menu, $"Exported {_exportParts.Count} audit file(s) to {_exportFolder}." );
 	}
 

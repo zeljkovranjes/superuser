@@ -36,6 +36,9 @@ public sealed class SuperuserHandoffStore : SuperuserStore
 		_inner = converted;
 	}
 
+	public override bool UsesDailyAudit() => _inner.UsesDailyAudit();
+	public override string AppendDailyAudit( SuperuserAuditEntry entry ) => _inner.AppendDailyAudit( entry );
+
 	public override string Read( string path )
 	{
 		var text = _inner.Read( path );

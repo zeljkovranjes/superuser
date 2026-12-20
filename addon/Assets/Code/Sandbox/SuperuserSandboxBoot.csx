@@ -49,7 +49,7 @@ public sealed class SuperuserSandboxBoot : GameObjectSystem, Global.IConnectionE
 
 	void Spawn()
 	{
-		if ( SuperuserHost.IsEditing( Scene ) || !SuperuserHost.IsHostMachine() || SuperuserHost.Find( Scene ) is not null ) return;
+		if ( !Scene.WantsSystemScene || SuperuserHost.IsEditing( Scene ) || !SuperuserHost.IsHostMachine() || SuperuserHost.Find( Scene ) is not null ) return;
 		var migrated = _migrated;
 		_migrated = null;
 		var holder = Scene.CreateObject( true );

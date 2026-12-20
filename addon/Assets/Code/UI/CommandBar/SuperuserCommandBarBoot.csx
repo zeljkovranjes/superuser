@@ -13,6 +13,19 @@ public sealed class SuperuserCommandBarBoot : GameObjectSystem, Component.IScene
 
 	public void Start()
 	{
+		if ( !Scene.WantsSystemScene )
+		{
+			if ( _holder.IsValid() ) _holder.Destroy();
+			_holder = null;
+			return;
+		}
+		// The platform reads the same action later in the frame. Use the existing boot system:
+		// a newly registered scene system cannot join a game already running during hot reload.
+		if ( Scene == Game.ActiveScene && !Networking.IsDedicatedServer )
+		{
+			var chat = Scene.Get<SBChatScreen>();
+			if ( chat is not null && !chat.Passive && !chat.GameObject.IsDestroyed ) chat.HandleInput();
+		}
 		// Scenes made for a moment (a dupe's icon render ticks 0.9 s) never get a bar: it boots when the menu does
 		if ( _holder.IsValid() || SuperuserHost.IsEditing( Scene ) || Time.Now < SuperuserMenuBoot.SettleSeconds ) return;
 		_holder = SuperuserCommandBar.Ensure( Scene );

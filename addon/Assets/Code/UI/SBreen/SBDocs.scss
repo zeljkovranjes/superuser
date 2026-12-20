@@ -1,0 +1,88 @@
+@import "/Code/UI/Controls/_tokens.scss";
+
+.sb-docs
+{
+	flex-grow: 1;
+	flex-basis: 0;
+	min-width: 0;
+	min-height: 0;
+	overflow: hidden;
+	padding-top: $s-2;
+	&.hidden, .hidden { display: none; }
+	.doc-rail, .doc-links, .doc-scroll, .doc-body, .doc-params, .doc-block
+	{
+		min-width: 0;
+		min-height: 0;
+		flex-direction: column;
+	}
+	.doc-rail
+	{
+		width: 190px;
+		flex-shrink: 0;
+		border-right: 1px solid $hairline;
+		padding-right: $s-2;
+		.superuser-field { width: 100%; height: $row-nav; flex-shrink: 0; font-size: $fs-label; }
+	}
+	.doc-links, .doc-scroll { flex-basis: 0; flex-grow: 1; overflow-x: hidden; overflow-y: scroll; }
+	.doc-links .ui-heading { height: $row-log; padding: $s-1 $s-2 0; flex-shrink: 0; }
+	.doc-link
+	{
+		align-items: center;
+		padding: 0 $s-2;
+		flex-shrink: 0;
+		height: $row-nav;
+		color: $text-soft;
+		font-size: $fs-kbd;
+		border-radius: $radius-sm;
+		cursor: pointer;
+		&:hover { color: $text-strong; background-color: $tone-hover; }
+		&.current { color: $text-strong; background-image: $row-info; font-weight: 600; }
+	}
+	.doc-scroll { padding: 0 $s-4; }
+	.doc-body
+	{
+		flex-shrink: 0;
+		width: 100%;
+		max-width: 700px;
+		gap: $s-3;
+		padding: $s-1 0 $s-5;
+		> * { flex-shrink: 0; }
+	}
+	.doc-title { font-size: $fs-title; font-weight: 600; color: $text-strong; }
+	.doc-tags, .doc-actions { align-items: center; gap: $s-2; flex-wrap: wrap; }
+	.doc-prose, .doc-source { white-space: pre-wrap; width: 100%; color: $text-soft; font-size: $fs-body; }
+	.doc-prose { line-height: 145%; }
+	.doc-block, .doc-params { background-color: $bg-recessed; border: 1px solid $hairline; border-radius: $radius-popover; }
+	.doc-block { padding: $s-3; gap: $s-2; }
+	.doc-kind { flex-grow: 1; font-size: $fs-kbd; color: $text-time; }
+	.doc-source { font-family: $font-ui; word-break: break-all; color: $text; font-size: $fs-kbd; line-height: 135%; }
+	.doc-insert { height: $row-nav; font-size: $fs-kbd; }
+	.doc-row
+	{
+		min-height: $row-nav;
+		align-items: center;
+		padding: $s-1 $s-2;
+		gap: $s-1;
+		border-top: 1px solid $hairline;
+		font-size: $fs-kbd;
+		font-family: $font-ui;
+		color: $text-soft;
+		> * { flex-basis: 0; flex-grow: 1; min-width: 0; word-break: break-all; }
+		.doc-name { flex-grow: 1.4; color: $text-strong; }
+		.doc-notes { font-family: $font-body; color: $text-time; }
+		&.doc-labels { border-top: 0; background-color: $tone-subtle; font-family: $font-body; }
+	}
+	&.docked
+	{
+		flex-direction: column;
+		flex-basis: auto;
+		flex-grow: 0;
+		padding-top: 0;
+		.doc-rail { width: 100%; height: 146px; border-right: 0; border-bottom: 1px solid $hairline; padding-right: 0; }
+		.doc-links .ui-heading { height: $row-nav; }
+		.doc-scroll { padding: $s-2 0 0; }
+		.doc-row, .doc-source { font-size: $fs-badge; }
+		.doc-prose { font-size: $fs-label; }
+		.doc-block { padding: $s-2; }
+	}
+}

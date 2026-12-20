@@ -1,0 +1,208 @@
+@import "/Code/UI/Controls/_tokens.scss";
+
+.sb-live-table
+{
+	flex-direction: column;
+	min-width: 0;
+	flex-shrink: 0;
+	gap: $s-2;
+	.live-meter { min-width: 80px; flex-grow: 1; height: $s-1; background-color: $hairline; }
+	.live-fill
+	{
+		height: 100%;
+		background-color: $status-info;
+		&.success { background-color: $green; }
+		&.warning { background-color: $amber; }
+		&.danger { background-color: $red-text; }
+	}
+	.hidden { display: none; }
+	.live-tools, .live-line, .live-actions
+	{
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 0;
+		flex-wrap: wrap;
+		gap: $s-2;
+		min-width: 0;
+	}
+	.live-actions { margin-left: auto; gap: $s-1; }
+	.live-tools .live-search
+	{
+		width: 312px;
+		max-width: 100%;
+		flex-shrink: 1;
+		.superuser-search { padding: 0; overflow: hidden; }
+		.placeholder { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+	}
+	.live-rows { flex-direction: column; flex-shrink: 0; }
+	.live-line
+	{
+		border-bottom: 1px solid $hairline;
+		padding: $s-2 $s-1;
+		.status-badge { max-width: 180px; flex-shrink: 1; }
+		.superuser-avatar { width: 30px; height: 30px; flex-shrink: 0; }
+		.superuser-button { height: $bar-h; flex-shrink: 0; }
+	}
+	.live-caption { flex-direction: column; flex-grow: 1; flex-shrink: 1; min-width: 128px; flex-basis: 160px; }
+	.live-title { color: $text-strong; font-family: $font-body; font-size: $fs-body; font-weight: 600; }
+	.live-note, .live-time, .live-path, .live-details { font-family: $font-ui; font-size: $fs-kbd; color: $text-2; }
+	.live-note { max-width: 30%; flex-shrink: 1; min-width: 0; }
+	.live-path { cursor: pointer; &:hover { color: $text-strong; } }
+	.live-thumbnail { width: 38px; height: 38px; flex-shrink: 0; background-size: contain; background-position: center; background-repeat: no-repeat; }
+	.live-details { padding: $s-2; white-space: normal; word-break: break-all; flex-shrink: 0; }
+
+	.file-tools
+	{
+		gap: $s-3;
+		.live-search { width: auto; flex-basis: 240px; flex-grow: 1; }
+		.file-usage { margin-left: auto; }
+	}
+	.file-capacity
+	{
+		min-width: 0;
+		flex-direction: column;
+		flex-shrink: 1;
+		gap: $s-1;
+		.live-note { max-width: 100%; font-size: $fs-badge; }
+		.live-meter { border-radius: $radius-compact; overflow: hidden; }
+		.live-fill { background-color: $accent; }
+	}
+	.file-browser
+	{
+		flex-direction: row;
+		flex-shrink: 0;
+		flex-wrap: wrap;
+		align-items: flex-start;
+		min-width: 0;
+		gap: $s-3;
+	}
+	.file-list, .file-inspector, .file-events, .file-name, .file-stats
+	{
+		min-width: 0;
+		flex-direction: column;
+		flex-shrink: 1;
+	}
+	.file-list
+	{
+		flex-basis: 328px;
+		flex-grow: 2;
+		max-height: 440px;
+		gap: $s-1;
+	}
+	.file-row.superuser-button
+	{
+		height: 60px;
+		justify-content: flex-start;
+		border-radius: $radius-popover;
+		padding: $s-2;
+		background-color: $tone-alt;
+		border: 1px solid $hairline;
+		gap: $s-2;
+		&:hover, &:focus { background-color: $bg-well-hover; }
+		&.selected
+		{
+			background-color: rgba( $accent, $tag-fill );
+			border-color: rgba( $accent, $status-edge );
+			.live-title { color: $accent; }
+			&:hover { background-color: rgba( $accent, $status-fill ); }
+		}
+		.superuser-avatar { width: $row; height: $row; }
+		.status-badge
+		{
+			height: 19px;
+			max-width: 100%;
+			padding: 1px $s-1;
+			font-family: $font-ui;
+			font-size: $fs-badge;
+			font-weight: 500;
+			text-transform: none;
+		}
+		&:hover .file-quick, &:focus-within .file-quick { opacity: 1; pointer-events: all; }
+	}
+	.file-name { flex-grow: 1; flex-basis: 0; align-items: flex-start; gap: $s-1; }
+	.file-name .live-title { max-width: 100%; }
+	.file-stats
+	{
+		align-items: flex-end;
+		flex-shrink: 0;
+		gap: $s-1;
+		.file-age { color: $text-soft; font-size: $fs-label; font-weight: 500; }
+		.live-time { font-size: $fs-badge; font-weight: 400; }
+	}
+	.file-quick
+	{
+		flex-shrink: 0;
+		opacity: 0;
+		pointer-events: none;
+		transition: opacity $t-hover $ease-out;
+		.superuser-icon-button, .file-play { width: $row-nav; height: $row-nav; padding: 0; }
+		.file-delete:hover .superuser-icon { color: $red-text; }
+	}
+	.file-play .button-label, .file-play-glyph
+	{
+		font-family: "Material Icons";
+		font-size: 19px;
+		font-weight: 400;
+		pointer-events: none;
+	}
+	.file-play .button-label { color: $accent; }
+	.file-inspector
+	{
+		flex-basis: 284px;
+		flex-grow: 1;
+		background-color: $bg-raised;
+		border: 1px solid $control-edge;
+		border-radius: $radius;
+		padding: $s-3;
+		gap: $s-1;
+		.ui-heading { margin-top: $s-2; }
+	}
+	.file-actions
+	{
+		flex-wrap: wrap;
+		flex-shrink: 0;
+		gap: $s-1;
+		margin-bottom: $s-2;
+		.superuser-button { gap: $s-1; padding: 0 $s-2; }
+		.primary { flex-grow: 1; }
+		.destructive .superuser-icon { color: $red-text; }
+		.superuser-icon-button { margin-left: auto; }
+	}
+	.file-field
+	{
+		min-width: 0;
+		min-height: 22px;
+		flex-shrink: 0;
+		align-items: center;
+		justify-content: space-between;
+		gap: $s-2;
+		font-family: $font-body;
+		font-size: $fs-label;
+		.file-key { max-width: 38%; flex-shrink: 0; color: $text-2; }
+		.file-value { min-width: 0; color: $text-strong; font-weight: 600; }
+	}
+	.file-events { max-height: 176px; }
+	.file-event, .file-event.superuser-button
+	{
+		min-width: 0;
+		height: $row-nav;
+		flex-shrink: 0;
+		align-items: center;
+		justify-content: flex-start;
+		padding: 0 $s-1;
+		gap: $s-2;
+		border-radius: $radius-compact;
+		.live-time { color: $text-time; flex-shrink: 0; font-weight: 400; }
+		.file-event-text { min-width: 0; flex-grow: 1; font-size: $fs-label; font-weight: 500; color: $text-strong; }
+		.error { color: $red-text; }
+		.warn { color: $amber; }
+		.ok { color: $green; }
+		.info { color: $status-info; }
+		.cyan { color: $tag-config; }
+		.muted { color: $text-2; }
+		.superuser-icon { color: $text-quiet; }
+		&:hover .superuser-icon, &:hover .live-time { color: $accent; }
+	}
+	.file-row > .button-label, .file-event > .button-label { display: none; }
+	&.live-browser .ui-empty-action { align-self: center; }
+}

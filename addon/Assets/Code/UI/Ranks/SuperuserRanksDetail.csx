@@ -1,146 +1,159 @@
-/// <summary>
-/// One rank on the right of the Ranks tab: its name and what defines it in a line under it, then Members (everyone
-/// who may give ranks), Gameplay (settings editors), Permissions and Settings (owners only). The rank's own
-/// definition (its entries and limits) is asked for when it is picked.
-/// </summary>
+/// <summary>Sticky identity and actions; each tab owns its content and scroll position.</summary>
 public sealed class SuperuserRanksDetail : Sandbox.UI.Panel
 {
 	SuperuserRanksContext _context;
+	Sandbox.UI.Panel _swatch;
 	Sandbox.UI.Label _title;
 	Sandbox.UI.Label _facts;
+	SuperuserChip _immunity;
+	SuperuserButton _check;
+	SuperuserIconButton _duplicate;
+	SuperuserIconButton _delete;
 	SuperuserSegmented _tabs;
+	Sandbox.UI.Panel _nav;
 	Sandbox.UI.Panel _permissionsTab;
-	Sandbox.UI.Panel _settingsTab;
 	Sandbox.UI.Panel _gameplayTab;
 	SuperuserRanksGameplay _gameplay;
-	int _accessVersion = -1;
 	SuperuserRanksMembers _members;
 	SuperuserRanksPermissions _permissions;
-	SuperuserRanksSettings _settings;
 	SuperuserMenuRank _rank;
-	SuperuserMenuPage _definition;
+	SuperuserMenuQuery _query = SuperuserRanksRules.Query( "rank", "", "", 0 );
 	int _version = -1;
 	int _stamp = -1;
+	string _preferred = "permissions";
 
 	public SuperuserRanksDetail( SuperuserRanksContext context )
 	{
 		_context = context;
 		AddClass( "ranks-detail" );
 		var head = AddChild<Sandbox.UI.Panel>( "ranks-detail-head" );
-		_title = head.AddChild( new Sandbox.UI.Label( "" ) );
-		_title.AddClass( "ranks-title" );
-		_facts = SuperuserText.Clip( head.AddChild( new Sandbox.UI.Label( "" ) ) );
-		_facts.AddClass( "ranks-facts" );
-		_tabs = AddChild( new SuperuserSegmented() );
-		_tabs.AddClass( "ranks-detail-tabs" );
-		_tabs.Add( "members", SuperuserLocale.Text( "Members" ), "", SuperuserLocale.Text( "Who holds this rank, and until when." ) );
-		_gameplayTab = _tabs.Add( "gameplay", SuperuserLocale.Text( "Gameplay" ), "", SuperuserLocale.Text( "Tools, items, allowances and limits for this rank." ) );
-		_permissionsTab = _tabs.Add( "permissions", SuperuserLocale.Text( "Permissions" ), "", SuperuserLocale.Text( "What this rank may do." ) );
-		_settingsTab = _tabs.Add( "settings", SuperuserLocale.Text( "Settings" ), "", SuperuserLocale.Text( "Immunity, inheritance and length limits." ) );
-		System.Action<string> picked = value => { ShowTab( value ); };
+		_swatch = head.AddChild<Sandbox.UI.Panel>( "rank-swatch" );
+		var words = head.AddChild<Sandbox.UI.Panel>( "role-identity" );
+		var row = words.AddChild<Sandbox.UI.Panel>( "role-heading" );
+		_title = SuperuserText.Clip( row.AddChild( new Sandbox.UI.Label( "", "ranks-title" ) ) );
+		_immunity = StatusBadge.Add( row, "", "neutral" );
+		_facts = SuperuserText.Clip( words.AddChild( new Sandbox.UI.Label( "", "ranks-facts" ) ) );
+		System.Action duplicate = Duplicate;
+		_duplicate = head.AddChild( new SuperuserIconButton( "copy", SuperuserLocale.Text( "Duplicate rank" ), "", duplicate ) );
+		System.Action remove = DeleteRole;
+		_delete = head.AddChild( new SuperuserIconButton( "delete", SuperuserLocale.Text( "Delete rank" ), "", remove ) );
+		_delete.AddClass( "role-remove" );
+		System.Action check = () => SuperuserRanksCheck.Open( this, _context );
+		_check = head.AddChild( new SuperuserButton( SuperuserLocale.Text( "Check Access" ), "ghost", check ) );
+		_check.AddClass( "role-access" );
+		_nav = AddChild<Sandbox.UI.Panel>( "ui-nav" );
+		_tabs = _nav.AddChild<Sandbox.UI.Panel>( "ui-tabs" ).AddChild( new SuperuserSegmented() );
+		_tabs.AddClass( "tabs" );
+		_permissionsTab = _tabs.Add( "permissions", SuperuserLocale.Text( "Permissions" ), "", "" );
+		_gameplayTab = _tabs.Add( "gameplay", SuperuserLocale.Text( "Gameplay" ), "", "" );
+		_tabs.Add( "members", SuperuserLocale.Text( "Members" ), "", "" );
+		System.Action<string> picked = value => { _preferred = value; ShowTab( value ); };
 		_tabs.Changed = picked;
+		AddChild( new SBExtensionTabs( "ranks", _nav ) );
 		_members = AddChild( new SuperuserRanksMembers( context ) );
 		_gameplay = AddChild( new SuperuserRanksGameplay( context ) );
 		_permissions = AddChild( new SuperuserRanksPermissions( context ) );
-		_settings = AddChild( new SuperuserRanksSettings( context ) );
-		_tabs.Set( "members", false );
-		ShowTab( "members" );
 	}
 
 	void ShowTab( string tab )
 	{
+		_tabs.Set( tab, false );
 		_members.SetClass( "hidden", tab != "members" );
 		_gameplay.SetClass( "hidden", tab != "gameplay" );
 		_permissions.SetClass( "hidden", tab != "permissions" );
-		_settings.SetClass( "hidden", tab != "settings" );
 	}
 
-	/// <summary>Shows <paramref name="rank"/> (a summary from the ranks list; null shows nothing).</summary>
+	bool Editable() => _rank is not null && _rank.Id != SuperuserRanksRules.Owner && SuperuserRanksRules.MayEdit( _context.Data );
+
+	void Duplicate()
+	{
+		if ( Editable() ) SuperuserRanksNew.Open( this, _context, _rank.Id );
+	}
+
+	void DeleteRole()
+	{
+		if ( !Editable() || SuperuserRanksRules.DeleteRefusal( _context.Data, _context.Ranks, _rank ) != "" ) return;
+		var id = _rank.Id;
+		var name = SuperuserRanksRules.Title( _rank );
+		System.Action confirm = () =>
+		{
+			if ( !Editable() || _rank.Id != id || SuperuserRanksRules.DeleteRefusal( _context.Data, _context.Ranks, _rank ) != "" ) return;
+			SuperuserMenuSections.Change( this, "group delete " + id, SuperuserLocale.Text( "Deleted rank" ) + ": " + name, "group restore " + id );
+		};
+		SuperuserModal.Confirm( this, SuperuserLocale.Text( "Delete rank" ), SuperuserLocale.Text( "Delete this rank and its permissions?" ) + "\n" + name + " (" + id + ")", SuperuserLocale.Text( "Delete" ), confirm );
+	}
+
 	public void TakeIn( SuperuserMenuRank rank )
 	{
 		SetClass( "hidden", rank is null );
-		if ( rank is null ) return;
-		var fresh = _rank is null || _rank.Id != rank.Id;
+		var fresh = _rank is null || rank is null || _rank.Id != rank.Id;
 		_rank = rank;
+		if ( rank is null ) return;
+		if ( fresh ) { _stamp = -1; _version = -1; }
+		_query.Key = rank.Id;
+		SuperuserRanksRules.Swatch( _swatch, rank );
 		_title.Text = SuperuserRanksRules.Title( rank );
-		_facts.Text = Facts( rank );
-		RefreshTabs();
-		_members.TakeIn( rank, fresh );
-		if ( !SuperuserRanksRules.MayEdit( _context.Data ) || rank.Id == SuperuserRanksRules.Owner ) return;
-		_permissions.TakeIn( rank, fresh );
-		_settings.TakeIn( rank, fresh );
-		if ( fresh )
+		_immunity.Set( SuperuserLocale.Text( "Immunity" ) + " " + rank.Immunity, "neutral" );
+		var facts = rank.Id;
+		if ( rank.EffectiveImmunity > rank.Immunity ) facts += "   " + SuperuserLocale.Text( "Effective immunity" ) + ": " + rank.EffectiveImmunity;
+		if ( rank.Parents.Count > 0 )
 		{
-			_version = -1;
-			_stamp = -1;
+			var names = new List<string>();
+			foreach ( var parent in rank.Parents ) names.Add( _context.Title( parent ) );
+			facts += "   " + SuperuserLocale.Text( "Inherits" ) + ": " + string.Join( ", ", names );
 		}
+		if ( rank.Id == SuperuserRanksRules.Owner ) facts = SuperuserLocale.Text( "Owners have every Superuser permission." );
+		_facts.Text = facts;
+		_members.TakeIn( rank, fresh );
+		if ( Editable() ) _permissions.TakeIn( rank, fresh );
+		RefreshTabs();
 	}
 
 	void RefreshTabs()
 	{
-		var data = _context.Data;
-		_accessVersion = data.Version();
-		var definable = SuperuserRanksRules.MayEdit( data ) && _rank.Id != SuperuserRanksRules.Owner;
+		var edit = Editable();
 		var gameplay = _gameplay.Available( _rank );
-		_permissionsTab.SetClass( "hidden", !definable );
-		_settingsTab.SetClass( "hidden", !definable );
+		_check.SetClass( "hidden", !_context.Data.Has( SuperuserPermissions.PermissionsExplain ) );
+		_duplicate.SetClass( "hidden", !edit );
+		_duplicate.SetEnabled( _context.Ranks.Count < SuperuserRanksRules.MostRanks, "" );
+		_delete.SetClass( "hidden", !edit );
+		_delete.SetEnabled( SuperuserRanksRules.DeleteRefusal( _context.Data, _context.Ranks, _rank ) == "", "" );
+		_permissionsTab.SetClass( "hidden", !edit );
 		_gameplayTab.SetClass( "hidden", !gameplay );
-		_tabs.SetClass( "hidden", !definable && !gameplay );
-		if ( _tabs.Value == "members" || (_tabs.Value == "gameplay" ? gameplay : definable) ) return;
-		_tabs.Set( "members", false );
-		ShowTab( "members" );
+		_nav.SetClass( "hidden", !edit && !gameplay );
+		var tab = _preferred;
+		if ( (tab == "permissions" && !edit) || (tab == "gameplay" && !gameplay) ) tab = "members";
+		ShowTab( tab );
 	}
 
-	// "Immunity 10, inherits Player, 3 members", in words
-	string Facts( SuperuserMenuRank rank )
-	{
-		if ( rank.Id == SuperuserRanksRules.Owner ) return "Immunity 100, every permission. Only the confirmed claimant can remove another saved owner.";
-		var text = "Immunity " + rank.Immunity;
-		if ( rank.Parents.Count > 0 )
-		{
-			var names = new List<string>();
-			for ( int i = 0; i < rank.Parents.Count && i < 16; i++ ) names.Add( _context.Title( rank.Parents[i] ) );
-			text += ", inherits " + string.Join( ", ", names );
-		}
-		if ( rank.Id == SuperuserRanksRules.Player ) return text + ", everyone without a rank";
-		return text + ", " + rank.Members + (rank.Members == 1 ? " member" : " members");
-	}
-
-	/// <summary>Once a frame while shown: the open tab follows the data; the rank's definition comes for Settings.</summary>
 	public void Pulse()
 	{
 		if ( _rank is null ) return;
-		if ( _accessVersion != _context.Data.Version() ) RefreshTabs();
+		var data = _context.Data;
+		if ( _version != data.Version() )
+		{
+			_version = data.Version();
+			RefreshTabs();
+			if ( Editable() )
+			{
+				var page = data.Page( _query );
+				if ( page.State == "ok" && page.Stamp != _stamp && page.Items.Count > 0 && page.Items[0] is SuperuserMenuRank full && full.Id == _rank.Id )
+				{
+					_stamp = page.Stamp;
+					_permissions.TakeDefinition( full );
+				}
+			}
+		}
 		if ( _tabs.Value == "members" ) _members.Pulse();
 		else if ( _tabs.Value == "gameplay" ) _gameplay.Pulse( _rank );
-		else if ( _tabs.Value == "permissions" ) _permissions.Pulse();
-		else
-		{
-			Definition();
-			_settings.Pulse();
-		}
-	}
-
-	// The rank's own entries and limits, asked for while Settings shows
-	void Definition()
-	{
-		var data = _context.Data;
-		if ( data.Version() == _version ) return;
-		_version = data.Version();
-		_definition = data.Page( SuperuserRanksRules.Query( "rank", _rank.Id, "", 0 ) );
-		if ( _definition.State != "ok" || _definition.Stamp == _stamp ) return;
-		_stamp = _definition.Stamp;
-		var full = _definition.Items.Count > 0 ? _definition.Items[0] as SuperuserMenuRank : null;
-		_settings.TakeDefinition( full );
+		else if ( Editable() ) _permissions.Pulse();
 	}
 
 	public bool Back()
 	{
+		if ( _rank is null ) return false;
 		if ( _tabs.Value == "members" ) return _members.Back();
-		if ( _tabs.Value == "gameplay" && _gameplay.Back() ) return true;
-		if ( _tabs.Value == "permissions" && _permissions.Back() ) return true;
-		_tabs.Set( "members", false );
-		ShowTab( "members" );
-		return true;
+		if ( _tabs.Value == "gameplay" ) return _gameplay.Back();
+		return _permissions.Back();
 	}
 }

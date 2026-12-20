@@ -1,17 +1,64 @@
-/// <summary>Recent public events, kept only for the lifetime of this host. Never journaled or handed off.</summary>
+/// <summary>Recent public events. Only public chat survives restarting this host.</summary>
 public sealed class SuperuserActivityLog
 {
-	const int Most = 200;
+	public const int Most = 200;
 	Dictionary<string, List<SuperuserMenuLogEntry>> _lines = new Dictionary<string, List<SuperuserMenuLogEntry>>();
 	long _sequence;
+	SuperuserChatLog _chat = new SuperuserChatLog();
+	float _saveAt;
+	string _saveError;
 	public SuperuserCombat Combat { get; private set; } = new SuperuserCombat();
 
-	public void Write( SuperuserHostState state, string kind, Connection actor, string text, Connection target, string item )
+	public void Open( SuperuserHostState state, SuperuserHost host )
+	{
+		foreach ( var warning in _chat.Open( state.Store, SuperuserHostState.Now() ) ) state.NotifyStaff( host, warning );
+		_lines["chat"] = _chat.Lines;
+	}
+
+	/// <summary>Apply the server's log retention even when no new activity displaces old rows.</summary>
+	public bool Prune( long cutoffTicks )
+	{
+		var changed = _chat.Prune( cutoffTicks );
+		foreach ( var kind in _lines.Keys )
+		{
+			if ( kind == "chat" ) continue;
+			var lines = _lines[kind];
+			for ( var i = lines.Count - 1; i >= 0; i-- )
+			{
+				if ( lines[i].AtTicks >= cutoffTicks ) continue;
+				lines.RemoveAt( i );
+				changed = true;
+			}
+		}
+		return changed;
+	}
+
+	public void SaveChat( SuperuserHostState state, SuperuserHost host, float now )
+	{
+		if ( !_chat.Dirty || now < _saveAt ) return;
+		_saveAt = now + 5f;
+		var problem = Flush( state.Store );
+		if ( problem is not null && problem != _saveError ) state.NotifyStaff( host, "Public chat could not be saved: " + problem );
+		_saveError = problem;
+	}
+
+	public string Flush( SuperuserStore store ) => _chat.Flush( store );
+
+	public void Write( SuperuserHostState state, string kind, Connection actor, string text, Connection target, string item, int limit = Most )
 	{
 		var id = SuperuserHostState.PlayerId( actor );
 		var other = SuperuserHostState.PlayerId( target );
 		if ( id is null || state.Vanish.IsVanished( id ) || state.Vanish.IsVanished( other ) ) return;
-		Add( state, kind, id, actor.DisplayName, text, other, target is null ? item : target.DisplayName );
+		Add( state, kind, id, actor.DisplayName, text, other, target is null ? item : target.DisplayName, limit );
+	}
+
+	public bool HasRows( string kind ) => _lines.ContainsKey( kind ) && _lines[kind].Count > 0;
+
+	// The environment can injure a player without any player being responsible.
+	public void Damage( SuperuserHostState state, string actor, string name, string target, string victim, string details, int limit )
+	{
+		if ( target is null || state.Vanish.IsVanished( actor ) || state.Vanish.IsVanished( target ) ) return;
+		Add( state, "damage", actor ?? "", actor is null ? "Unattributed" : name, details, target, victim, limit );
 	}
 
 	// A departure detected by polling has lost its Steam ID on the connection itself.
@@ -20,59 +67,43 @@ public sealed class SuperuserActivityLog
 		if ( id is not null && !state.Vanish.IsVanished( id ) ) Add( state, "connections", id, name, what, "", "" );
 	}
 
-	void Add( SuperuserHostState state, string kind, string id, string name, string text, string target, string item )
+	void Add( SuperuserHostState state, string kind, string id, string name, string text, string target, string item, int limit = Most )
 	{
-		if ( !_lines.ContainsKey( kind ) ) _lines[kind] = new List<SuperuserMenuLogEntry>();
-		var list = _lines[kind];
-		if ( list.Count >= Most ) list.RemoveAt( 0 );
-		_sequence++;
 		var entry = new SuperuserMenuLogEntry();
-		entry.Id = _sequence.ToString();
+		entry.Kind = kind;
 		entry.AtTicks = DateTime.UtcNow.Ticks;
+		entry.Arrival = state.Menu.Audit.NextArrival;
 		entry.ActorSteamId = id;
 		entry.ActorName = SuperuserAuditEntry.Brief( name, SuperuserAuditEntry.MaximumNameLength );
 		entry.Text = SuperuserAuditEntry.Brief( text, SuperuserAuditEntry.MaximumArgumentsLength );
 		entry.TargetSteamId = target ?? "";
 		entry.TargetName = SuperuserAuditEntry.Brief( item, SuperuserAuditEntry.MaximumNameLength );
-		list.Add( entry );
+		if ( kind == "chat" ) _chat.Add( entry );
+		else
+		{
+			if ( !_lines.ContainsKey( kind ) ) _lines[kind] = new List<SuperuserMenuLogEntry>();
+			var list = _lines[kind];
+			if ( list.Count >= limit ) list.RemoveRange( 0, list.Count - limit + 1 );
+			_sequence++;
+			entry.Id = _sequence.ToString();
+			list.Add( entry );
+		}
 		// All log tabs use the audit list version to invalidate cached pages.
 		state.Menu.Bump( "audit" );
 	}
 
-	public JsonObject Answer( SuperuserHostState state, string viewer, SuperuserMenuRequest request )
+	/// <summary>Contribute only the activity streams this viewer may read, before any global sort or paging.</summary>
+	public void Append( List<SuperuserMenuLogEntry> matches, SuperuserLogFilter filter, bool audit, bool chat )
 	{
-		var kind = request.List;
-		if ( kind != "chat" && kind != "connections" && kind != "spawns" && kind != "kills" && kind != "tools" )
-			return SuperuserMenuJson.Failed( "Unknown log." );
-		if ( !state.Has( viewer, kind == "chat" ? SuperuserPermissions.ChatRead : SuperuserPermissions.AuditRead ) )
-			return SuperuserMenuJson.Failed( "You can't read this log." );
-
-		var items = new JsonArray();
-		if ( !_lines.ContainsKey( kind ) ) return SuperuserMenuJson.Page( items, 0 );
-		var lines = _lines[kind];
-		var matches = new List<SuperuserMenuLogEntry>();
-		for ( var i = lines.Count - 1; i >= 0; i-- )
+		foreach ( var kind in _lines.Keys )
 		{
-			var line = lines[i];
-			if ( !SuperuserMenuJson.Matches( request.Actor, line.ActorName, line.ActorSteamId ) ) continue;
-			if ( !SuperuserMenuJson.Matches( request.Target, line.TargetName, line.TargetSteamId ) ) continue;
-			matches.Add( line );
+			if ( !SuperuserLogFilter.CanRead( kind, audit, chat, false ) || !filter.Includes( kind ) ) continue;
+			var lines = _lines[kind];
+			for ( var i = lines.Count - 1; i >= 0; i-- )
+			{
+				var line = filter.Match( lines[i] );
+				if ( line is not null ) matches.Add( line );
+			}
 		}
-
-		var first = SuperuserMenuJson.First( matches.Count, request.Page );
-		for ( var i = first; i < matches.Count && i < first + SuperuserMenuHost.PageSize; i++ )
-		{
-			var line = matches[i];
-			var json = new JsonObject();
-			json["id"] = JsonValue.Create( line.Id );
-			json["at"] = JsonValue.Create( line.AtTicks );
-			json["actorSteamId"] = JsonValue.Create( line.ActorSteamId );
-			json["actorName"] = JsonValue.Create( line.ActorName );
-			json["targetSteamId"] = JsonValue.Create( line.TargetSteamId );
-			json["targetName"] = JsonValue.Create( line.TargetName );
-			json["text"] = JsonValue.Create( line.Text );
-			items.Add( json );
-		}
-		return SuperuserMenuJson.Page( items, matches.Count );
 	}
 }

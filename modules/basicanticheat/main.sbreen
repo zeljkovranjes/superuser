@@ -1,0 +1,62 @@
+module "basicanticheat" {
+    title:"Basic Anticheat", version:"1.0.0", author:"chomnr",
+    description:"Review server-observed movement, requests and weapon hits. Unknown signals are skipped. Only staff can correct, kick or ban."
+}
+settings {
+    preset:enum("lenient","balanced","strict")="balanced" @group("Policy") @description("Weights: 75%, 100% or 125% of the values below.");
+    half_life:number=45 @range(5,600) @group("Policy") @label("VL half-life (seconds)");
+    medium:number=6 @range(1,50) @group("Policy") @label("Alert staff at VL");
+    high:number=14 @range(2,100) @group("Policy") @label("High VL (at least medium)");
+    cancel:bool=false @group("Policy") @label("Cancel high-VL range and wall hits") @description("Requires a new corroborating hit. Never cancels for aim alone.");
+    ranks:string="" @group("Exemptions") @label("Exempt rank IDs (comma-separated)");
+    trusted:string="" @group("Exemptions") @label("Trusted module@version senders (comma-separated)");
+    invalid:bool=true @group("Movement") @label("Non-finite body or view");
+    invalid_weight:number=5 @range(0.1,50) @group("Movement");
+    invalid_limit:int=1 @range(1,10) @group("Movement") @label("Consecutive invalid samples");
+    pitch:bool=true @group("Movement");
+    pitch_weight:number=3 @range(0.1,50) @group("Movement");
+    pitch_limit:number=1 @range(0,30) @group("Movement") @label("Degrees beyond pitch clamp");
+    speed:bool=true @group("Movement");
+    speed_weight:number=3 @range(0.1,50) @group("Movement");
+    speed_limit:number=1.25 @range(1,5) @group("Movement") @label("Run speed multiplier");
+    hover:bool=true @group("Movement");
+    hover_weight:number=2 @range(0.1,50) @group("Movement");
+    hover_limit:number=2.5 @range(1,20) @group("Movement") @label("Unsupported hover (seconds)");
+    fly:bool=true @group("Movement");
+    fly_weight:number=3 @range(0.1,50) @group("Movement");
+    fly_limit:number=180 @range(64,2048) @group("Movement") @label("Airborne rise (units)");
+    teleport:bool=true @group("Movement");
+    teleport_weight:number=3 @range(0.1,50) @group("Movement");
+    teleport_limit:number=640 @range(128,8192) @group("Movement") @label("Unexplained jump (units)");
+    noclip:bool=true @group("Movement");
+    noclip_weight:number=4 @range(0.1,50) @group("Movement");
+    noclip_limit:number=1.5 @range(0.5,15) @group("Movement") @label("Denied noclip (seconds)");
+    rate:bool=true @group("Network");
+    rate_weight:number=2 @range(0.1,50) @group("Network");
+    rate_limit:number=1.5 @range(1,10) @group("Network") @label("Pose changes / tick with excess travel");
+    flood:bool=true @group("Network");
+    flood_weight:number=3 @range(0.1,50) @group("Network");
+    flood_limit:int=80 @range(10,1000) @group("Network") @label("Request budget per 10 seconds");
+    snap:bool=true @group("Combat");
+    snap_weight:number=1.5 @range(0.1,50) @group("Combat");
+    snap_limit:number=65 @range(20,170) @group("Combat") @label("Snap before aligned hit (degrees)");
+    rapid:bool=true @group("Combat");
+    rapid_weight:number=3 @range(0.1,50) @group("Combat");
+    rapid_limit:int=3 @range(1,20) @group("Combat") @label("Extra volleys beyond catch-up credit");
+    reach:bool=true @group("Combat");
+    reach_weight:number=3 @range(0.1,50) @group("Combat");
+    reach_limit:number=64 @range(0,1024) @group("Combat") @label("Weapon range slack (units)");
+    wall:bool=false @group("Combat");
+    wall_weight:number=4 @range(0.1,50) @group("Combat");
+    wall_limit:number=16 @range(1,128) @group("Combat") @label("Distance beyond static wall (units)");
+    solid_weapons:string="" @group("Combat") @label("Confirmed non-penetrating weapon IDs (comma-separated)");
+}
+on("permissions")() {
+    permission.declare("basicanticheat.review","Review evidence","Read findings and receive staff alerts.","moderator");
+    permission.declare("basicanticheat.manage","Manage checks","Reset violations or temporarily exempt a player.","admin");
+    permission.declare("basicanticheat.correct","Correct position","Return a high-VL player to a recent safe position.","admin");
+    permission.declare("basicanticheat.kick","Kick after review","Also requires native kick access.","admin");
+    permission.declare("basicanticheat.ban","Ban after review","Also requires native ban access.","admin");
+}
+on("damage.applied")(victim,source,amount) { logs.include(100); }
+on("player.spawned")(player,initial) { logs.include(100); }

@@ -6,7 +6,7 @@ public static class SuperuserBansLines
 	{
 		var line = (restriction.Kind == "ban" ? "unban " : "ungag ") + restriction.SteamId;
 		var clean = Clean( reason );
-		return clean == "" ? line : line + " " + clean;
+		return clean == "" ? line : line + " " + SuperuserMenuLines.Quote( clean );
 	}
 
 	/// <summary>
@@ -20,15 +20,16 @@ public static class SuperuserBansLines
 		var length = restriction.ExpiresTicks == 0 ? "perm" : SuperuserLogsTime.Length( seconds );
 		var line = (restriction.Kind == "ban" ? "ban " : "gag ") + restriction.SteamId + " " + length;
 		var clean = Clean( restriction.Reason );
-		return clean == "" ? line : line + " " + clean;
+		return clean == "" ? line : line + " " + SuperuserMenuLines.Quote( clean );
 	}
 
-	/// <summary>"amend &lt;shortId&gt; length|reason &lt;value&gt;"; "" when any argument is invalid.</summary>
+	/// <summary>Use the full record ID to avoid an ambiguous prefix, and preserve quotes in the new reason.</summary>
 	public static string Amend( SuperuserMenuRestriction restriction, string field, string value )
 	{
 		if ( restriction is null ) return "";
-		var id = restriction.ShortId != "" ? restriction.ShortId : restriction.Id;
-		return SuperuserModerationMenu.AmendLine( id, field, value );
+		var line = SuperuserModerationMenu.AmendLine( restriction.Id, field, value );
+		if ( line == "" || field != "reason" ) return line;
+		return "amend " + restriction.Id + " reason " + SuperuserMenuLines.Quote( Clean( value ) );
 	}
 
 	// A reason on one line (SuperuserMenuLines.Clean), trimmed, at most a moderation record's reason length

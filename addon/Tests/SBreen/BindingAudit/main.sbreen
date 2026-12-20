@@ -1,0 +1,84 @@
+module "bufferprobe" { title: "Sample buffer probe", version: "1.0.0" }
+
+on("start")() {
+    if (buffer.size() != 0 || timers.pending("pulse") != 0) { print("FAIL stale instance"); return; }
+    let row = text.pack(text.pack(text.pack("", "Ω:4;"), ""), -7);
+    if (text.parts(row) != 3 || text.part(row, 0) != "Ω:4;" || text.part(row, 1) != "" || text.part(row, 2) != "-7") { print("FAIL packed scalar round trip"); return; }
+    if (text.parts("9:x;") != -1 || text.part(row + "X", 0) != "" || text.part(row, 3) != "") { print("FAIL malformed row"); return; }
+    if (text.compare("A", "a") != -1 || text.compare("x", "x") != 0 || text.compare("xy", "x") != 1 || text.lastIndex("a/a/b", "/") != 3 || text.lastIndex("a", "b") != -1) { print("FAIL ordinal comparison"); return; }
+    if (!text.is("𐐀", 0, "highSurrogate") || !text.is("𐐀", 1, "lowSurrogate") || text.is("A", 0, "control")) { print("FAIL code unit boundaries"); return; }
+    if (text.code("AΩ", 1) != 937 || text.code("A", 1) != -1 || !text.is("Az ", 0, "upper") || !text.is("Az ", 1, "lower") || !text.is("Az ", 2, "space") || text.is("A", 0, "lowSurrogate")) { print("FAIL character classes"); return; }
+    if (!buffer.push("series", 4, 100, 0) || !buffer.push("series", 4, 8, 4) || !buffer.push("series", 4, 2, 2) || !buffer.push("series", 4, 5, 3) || !buffer.push("series", 4, row, 5)) { print("FAIL push"); return; }
+    if (buffer.push("series", 2, 12, 6) || buffer.push("too big", 257, "x")) { print("FAIL capacity"); return; }
+    if (buffer.count("series") != 4 || buffer.count("series", 4) != 2 || buffer.index("series", 3) != 2 || buffer.index("series", 1) != -1) { print("FAIL window"); return; }
+    if (buffer.at("series", 0) != "8" || buffer.at("series", 3) != row || buffer.at("series", 4) != "" || buffer.time("series", 1) != 2) { print("FAIL ring ordering"); return; }
+    if (buffer.stat("series", "sum") != 15 || buffer.stat("series", "mean") != 5 || buffer.stat("series", "median") != 5 || buffer.stat("series", "deviation") != 3) { print("FAIL stats"); return; }
+    if (buffer.stat("series", "min", 3) != 5 || buffer.stat("series", "max", 4) != 8 || buffer.stat("series", "median", 3) != 6.5) { print("FAIL filtered stats"); return; }
+    buffer.push("phase", 1, 0);
+    if (buffer.size() != 2 || buffer.key(1) != "phase" || buffer.key(2) != "") { print("FAIL key enumeration"); return; }
+    buffer.clear("series");
+    if (buffer.size() != 1 || buffer.key(0) != "phase" || buffer.count("series") != 0) { print("FAIL release"); return; }
+    timers.after(0.25, "never");
+    timers.every(0.25, "never");
+    if (timers.pending("never") != 2 || timers.cancel("never") != 2 || timers.cancel("never") != 0) { print("FAIL cancel"); return; }
+    timers.every(0.25, "pulse");
+    print("PASS core rows, ring, stats and timers scheduled");
+}
+
+on("timer")(key) {
+    if (key != "pulse" || timers.pending("pulse") != 1 || hasPerm("bufferprobe.owner")) { print("FAIL timer scope"); return; }
+    if (buffer.at("phase", 0) == "0") {
+        buffer.push("phase", 1, 1);
+        return;
+    }
+    if (buffer.at("phase", 0) != "1" || timers.cancel(key) != 1 || timers.pending(key) != 0) { print("FAIL repeat callback"); return; }
+    buffer.push("phase", 1, 2);
+    print("PASS core repeat, cancel and isolated authority");
+}
+
+command "sample"(target: player) {
+    perm: "bufferprobe.owner";
+    if (!hasPerm("bufferprobe.owner") || !people.online(target) || buffer.at("phase", 0) != "2") { print("FAIL sample precondition"); return; }
+    let key = people.key("seen", target);
+    let before = server.clock();
+    if (!buffer.push(key, 1, target.name) || buffer.time(key, 0) < before || buffer.time(key, 0) > server.clock() || buffer.at(key, 0) != target.name) { print("FAIL per-player sample"); return; }
+    print("PASS core named player and default clock");
+}
+
+command "catalog"() {
+    perm: "bufferprobe.owner";
+    let count = stats.count("weapons");
+    let id = stats.id("weapons", 0);
+    if (count < 1 || id == "" || stats.name("weapons", id) == "") { print("FAIL missing weapon catalog"); return; }
+    if (stats.id("weapons", count) != "" || stats.name("weapons", "not-registered") != "") { print("FAIL catalog bounds"); return; }
+    print("PASS weapon catalog: " + text.string(count) + " items, first: " + id + " (" + stats.name("weapons", id) + ")");
+}
+
+command "store"() {
+    perm: "bufferprobe.owner";
+    if (ledger.count(0) != 0 || ledger.count(31) != 0) { print("FAIL store requires clean ledger"); return; }
+    if (!ledger.put(0, "first", "original") || !ledger.put(0, "second", "next") || !ledger.put(0, "first", "replaced")) { print("FAIL put"); return; }
+    if (!ledger.put(31, "first", text.pack("", "other;page"))) { print("FAIL second page"); return; }
+    let i = 0;
+    while (i < 8) {
+        if (!ledger.put(0, "first", text.string(i))) { print("FAIL valid write quota"); return; }
+        i = i + 1;
+    }
+    if (ledger.put(0, "first", "refused") || ledger.get(0, "first") != "7") { print("FAIL write quota"); return; }
+    print("PASS ledger overwrite and quota; run peer and reload");
+}
+
+command "verify"() {
+    perm: "bufferprobe.owner";
+    if (ledger.count(0) != 2 || ledger.key(0, 0) != "first" || ledger.key(0, 1) != "second" || ledger.key(0, 2) != "") { print("FAIL persisted keys"); return; }
+    if (ledger.get(0, "first") != "7" || ledger.get(0, "second") != "next" || text.part(ledger.get(31, "first"), 0) != "other;page") { print("FAIL reloaded pages"); return; }
+    if (!ledger.remove(0, "first") || ledger.remove(0, "first") || ledger.key(0, 0) != "second") { print("FAIL removal"); return; }
+    if (!ledger.remove(0, "second") || !ledger.remove(31, "first")) { print("FAIL clearing pages"); return; }
+    print("PASS ledger reload, enumeration and removal");
+}
+
+command "empty"() {
+    perm: "bufferprobe.owner";
+    if (ledger.count(0) != 0 || ledger.count(31) != 0 || ledger.get(0, "first") != "") { print("FAIL stale ledger rows"); return; }
+    print("PASS ledger deletion persisted");
+}

@@ -1,0 +1,7 @@
+module "ledgerpeer" { title: "Ledger scope probe", version: "1.0.0" }
+command "check"() {
+    perm: "ledgerpeer.owner";
+    if (buffer.size() != 0 || ledger.count(0) != 0 || ledger.count(31) != 0 || ledger.get(0, "first") != "") { print("FAIL cross-module data"); return; }
+    if (!ledger.put(0, "first", "peer") || ledger.get(0, "first") != "peer" || !ledger.remove(0, "first")) { print("FAIL isolated write"); return; }
+    print("PASS ledger and buffer isolation");
+}

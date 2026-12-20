@@ -12,6 +12,8 @@ public sealed class SuperuserRankLimits
 
 	Dictionary<string, SuperuserDuration> _limits = new Dictionary<string, SuperuserDuration>();
 
+	public int Count => _limits.Count;
+
 	public void Set( string group, SuperuserModerationKind kind, SuperuserDuration longest )
 	{
 		if ( !SuperuserKey.IsValid( group ) || !SuperuserModerationRecord.IsRestrictionKind( kind ) || longest is null )

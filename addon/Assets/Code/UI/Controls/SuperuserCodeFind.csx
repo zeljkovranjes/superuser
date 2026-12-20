@@ -10,8 +10,8 @@ public sealed class SuperuserCodeFind : Sandbox.UI.Panel
 	SuperuserCodeEntry _findEntry;
 	SuperuserCodeEntry _replaceEntry;
 	Sandbox.UI.Panel _replaceRow;
-	Sandbox.UI.Label _caseToggle;
-	Sandbox.UI.Label _wordToggle;
+	SuperuserButton _caseToggle;
+	SuperuserButton _wordToggle;
 	Sandbox.UI.Label _count;
 	string _mode = "";
 	string _query = "";
@@ -27,7 +27,7 @@ public sealed class SuperuserCodeFind : Sandbox.UI.Panel
 		_editor = editor;
 		AddClass( "find-bar" );
 		var row = AddChild<Sandbox.UI.Panel>( "find-row" );
-		_label = row.AddChild( new Sandbox.UI.Label( "Find" ) );
+		_label = row.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Find" ) ) );
 		_label.AddClass( "find-label" );
 		_findEntry = row.AddChild( new SuperuserCodeEntry() );
 		_findEntry.AddClass( "find-entry" );
@@ -41,9 +41,9 @@ public sealed class SuperuserCodeFind : Sandbox.UI.Panel
 		_count = row.AddChild( new Sandbox.UI.Label( "" ) );
 		_count.AddClass( "find-count" );
 		System.Action previous = () => Next( -1 );
-		row.AddChild( new SuperuserIconButton( "chevron-up", "Previous match", "Shift+Enter", previous ) );
+		row.AddChild( new SuperuserIconButton( "chevron-up", SuperuserLocale.Text( "Previous match" ), "Shift+Enter", previous ) );
 		System.Action next = () => Next( 1 );
-		row.AddChild( new SuperuserIconButton( "chevron-down", "Next match", "Enter", next ) );
+		row.AddChild( new SuperuserIconButton( "chevron-down", SuperuserLocale.Text( "Next match" ), "Enter", next ) );
 		System.Action replace = () => Open( _mode == "replace" ? "find" : "replace" );
 		Tool( row, "Replace", "Show replace (Ctrl+H); Esc closes the bar", replace );
 		BuildReplaceRow();
@@ -53,7 +53,7 @@ public sealed class SuperuserCodeFind : Sandbox.UI.Panel
 	void BuildReplaceRow()
 	{
 		_replaceRow = AddChild<Sandbox.UI.Panel>( "find-row" );
-		_replaceRow.AddChild( new Sandbox.UI.Label( "With" ) ).AddClass( "find-label" );
+		_replaceRow.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "With" ) ) ).AddClass( "find-label" );
 		_replaceEntry = _replaceRow.AddChild( new SuperuserCodeEntry() );
 		_replaceEntry.AddClass( "find-entry" );
 		_replaceEntry.IsCode = false;
@@ -65,12 +65,12 @@ public sealed class SuperuserCodeFind : Sandbox.UI.Panel
 		Tool( _replaceRow, "All", "Replace every match", all );
 	}
 
-	static Sandbox.UI.Label Tool( Sandbox.UI.Panel parent, string text, string tip, System.Action action )
+	static SuperuserButton Tool( Sandbox.UI.Panel parent, string text, string tip, System.Action action )
 	{
-		var tool = parent.AddChild( new Sandbox.UI.Label( text ) );
+		var label = text == "Aa" || text == "W" ? text : SuperuserLocale.Text( text );
+		var tool = parent.AddChild( new SuperuserButton( label, "ghost", action ) );
 		tool.AddClass( "find-tool" );
-		tool.Tooltip = tip;
-		tool.AddEventListener( "onclick", action );
+		tool.Tooltip = SuperuserLocale.Text( tip );
 		return tool;
 	}
 
@@ -80,7 +80,7 @@ public sealed class SuperuserCodeFind : Sandbox.UI.Panel
 		_mode = mode;
 		SetClass( "hidden", false );
 		_replaceRow.SetClass( "hidden", mode != "replace" );
-		_label.Text = mode == "line" ? "Line" : "Find";
+		_label.Text = SuperuserLocale.Text( mode == "line" ? "Line" : "Find" );
 		_caseToggle.SetClass( "hidden", mode == "line" );
 		_wordToggle.SetClass( "hidden", mode == "line" );
 		var code = _editor.Code;
@@ -89,7 +89,7 @@ public sealed class SuperuserCodeFind : Sandbox.UI.Panel
 		var to = code.SelectionTo;
 		if ( mode == "line" ) _findEntry.LoadText( "" );
 		else if ( to > from && to - from < 100 && source.Substring( from, to - from ).IndexOf( '\n' ) < 0 ) _findEntry.LoadText( source.Substring( from, to - from ) );
-		_findEntry.Focus();
+		_findEntry.FocusEditor();
 		Search();
 	}
 
@@ -102,7 +102,7 @@ public sealed class SuperuserCodeFind : Sandbox.UI.Panel
 		_matches.Clear();
 		_match = -1;
 		_editor.Repaint();
-		_editor.Code.Focus();
+		_editor.Code.FocusEditor();
 	}
 
 	/// <summary>The code changed: the matches are looked for again.</summary>
@@ -176,7 +176,7 @@ public sealed class SuperuserCodeFind : Sandbox.UI.Panel
 		var source = _editor.Code.Source;
 		if ( _mode == "line" || _mode == "" )
 		{
-			_count.Text = _mode == "line" ? "1 to " + SuperuserCodeText.LineCount( source ) : "";
+			_count.Text = _mode == "line" ? SuperuserLocale.Format( "1 to {0}", SuperuserCodeText.LineCount( source ).ToString(), null, null ) : "";
 			return;
 		}
 		_query = _findEntry.Source;
@@ -192,7 +192,7 @@ public sealed class SuperuserCodeFind : Sandbox.UI.Panel
 	void ShowCount()
 	{
 		var more = _matches.Count >= SuperuserCodeText.MostMatches ? "+" : "";
-		_count.Text = _query.Length == 0 ? "" : _matches.Count == 0 ? "No results" : (_match + 1) + " of " + _matches.Count + more;
+		_count.Text = _query.Length == 0 ? "" : _matches.Count == 0 ? SuperuserLocale.Text( "No results" ) : SuperuserLocale.Format( "{0} of {1}", (_match + 1).ToString(), _matches.Count + more, null );
 	}
 
 	/// <summary>Selects the next (<paramref name="step"/> 1) or previous (-1) match; 0 the current one again.</summary>

@@ -2,15 +2,18 @@
 /// The "commands" list (<see cref="SuperuserMenuQuery.List"/>) answered from the catalog a feed already holds
 /// (<see cref="SuperuserMenuData.Commands"/>: only what this player may run), so no feed asks the host for it:
 /// Superuser's own first, then each module's under its title (modules in title order, commands in catalog order),
-/// matched on name and description (any case). Items are <see cref="SuperuserCommandDescriptor"/>s.
+/// matched on name, aliases and description (any case). Items are <see cref="SuperuserCommandDescriptor"/>s.
 /// </summary>
 public static class SuperuserMenuCommandPages
 {
 	/// <summary>The list's name.</summary>
 	public const string List = "commands";
 
-	// The catalog is never longer than this
-	const int MostCommands = 512;
+	// The host's catalog is the authority. Also honour an access update that arrived before the new catalog.
+	public static bool Allowed( SuperuserMenuData data, SuperuserCommandDescriptor command )
+	{
+		return data.IsAdmin() && (data.Has( command.Permission ) || data.CommandInfo( command.Name ).Open);
+	}
 
 	/// <summary>Feeds: fills <paramref name="page"/> (items, counts, state) for its query; the caller calls <see cref="SuperuserMenuData.Answered"/>.</summary>
 	public static void Fill( SuperuserMenuData data, SuperuserMenuPage page )
@@ -27,13 +30,10 @@ public static class SuperuserMenuCommandPages
 		page.Problem = "";
 	}
 
-	/// <summary>Where <paramref name="name"/> sits among the matches of <paramref name="search"/>, -1 when it doesn't match.</summary>
-	public static int IndexOf( SuperuserMenuData data, string search, string name )
+	/// <summary>Cache once per catalog rather than copying the alias list for each keypress.</summary>
+	public static string SearchText( SuperuserCommandDescriptor command )
 	{
-		var matches = Ordered( data, search );
-		for ( int i = 0; i < matches.Count; i++ )
-			if ( matches[i].Name == name ) return i;
-		return -1;
+		return (command.Name + "\n" + string.Join( "\n", command.Aliases ) + "\n" + command.Description).ToLowerInvariant();
 	}
 
 	/// <summary>The title of the group <paramref name="command"/> is listed under ("Superuser" for Superuser's own).</summary>
@@ -47,8 +47,8 @@ public static class SuperuserMenuCommandPages
 		return module;
 	}
 
-	// The commands matching search, in list order
-	static List<SuperuserCommandDescriptor> Ordered( SuperuserMenuData data, string search )
+	// The directory applies its client-side pins, history and category filters before the table paginates.
+	public static List<SuperuserCommandDescriptor> Ordered( SuperuserMenuData data, string search )
 	{
 		var query = (search ?? "").Trim().ToLowerInvariant();
 		var commands = data.Commands();
@@ -56,11 +56,11 @@ public static class SuperuserMenuCommandPages
 		var matches = new List<SuperuserCommandDescriptor>();
 		for ( int g = 0; g < groups.Count; g++ )
 		{
-			for ( int i = 0; i < commands.Count && i < MostCommands; i++ )
+			for ( int i = 0; i < commands.Count && i < SuperuserDispatcher.MaximumCommands; i++ )
 			{
 				var command = commands[i];
 				if ( (data.CommandInfo( command.Name ).Module ?? "") != groups[g] ) continue;
-				if ( query != "" && !(command.Name + " " + command.Description).ToLowerInvariant().Contains( query ) ) continue;
+				if ( !Allowed( data, command ) || (query != "" && !SearchText( command ).Contains( query )) ) continue;
 				matches.Add( command );
 			}
 		}
@@ -73,7 +73,7 @@ public static class SuperuserMenuCommandPages
 		var groups = new List<string>();
 		var titles = new List<string>();
 		var commands = data.Commands();
-		for ( int i = 0; i < commands.Count && i < MostCommands; i++ )
+		for ( int i = 0; i < commands.Count && i < SuperuserDispatcher.MaximumCommands; i++ )
 		{
 			var module = data.CommandInfo( commands[i].Name ).Module ?? "";
 			if ( groups.Contains( module ) ) continue;

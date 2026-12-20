@@ -1,0 +1,65 @@
+@import "/Code/UI/Controls/_tokens.scss";
+
+.superuser-modal.command-runner
+{
+	.modal-title { font-family: $font-ui; font-size: $fs-title; color: $text-strong; }
+	.modal-subtitle { font-size: $fs-kbd; color: $text-time; }
+	.command-form
+	{
+		flex-direction: column;
+		flex-shrink: 0;
+		min-width: 0;
+		gap: $s-3;
+
+		.superuser-row
+		{
+			padding: 0;
+			column-gap: $s-2;
+			.row-label { width: 24%; }
+			.row-name { color: $text-soft; font-size: $fs-label; }
+			&:hover { background-color: transparent; }
+		}
+	}
+	.command-field
+	{
+		flex-direction: row;
+		flex-grow: 1;
+		flex-basis: 0;
+		align-items: center;
+		min-width: 0;
+		gap: $s-2;
+		.superuser-user-picker, .superuser-dropdown, .superuser-field { flex-grow: 1; flex-basis: 0; min-width: 0; }
+		.superuser-field, .superuser-dropdown .field
+		{
+			background-color: $bg-recessed;
+			border: 1px solid $chip-edge;
+			&:hover { border-color: $control-edge; }
+			&:focus { border-color: $accent; }
+		}
+		.mono { font-family: $font-ui; }
+		&.duration { flex-wrap: wrap; }
+		&.duration .superuser-field { min-width: 88px; }
+		.command-presets { flex-grow: 1; flex-basis: 168px; min-width: 148px; }
+		.command-presets .cell { padding: 0 $s-1; }
+		.command-presets .cell-label { font-family: $font-ui; font-size: $fs-kbd; }
+		&.invalid .superuser-field, &.invalid .superuser-dropdown .field { border-color: $red; }
+	}
+	.command-error { color: $red-text; font-size: $fs-label; line-height: 18px; white-space: normal; }
+	.command-preview
+	{
+		width: 100%;
+		flex-shrink: 0;
+		padding: $s-3;
+		margin-top: $s-1;
+		border-radius: $radius-compact;
+		background-color: $bg-recessed;
+		font-family: $font-ui;
+		font-size: $fs-label;
+		line-height: 19px;
+		white-space: pre-wrap;
+		color: $text-strong;
+		pointer-events: none;
+	}
+	.command-table { flex-direction: column; height: 360px; min-height: 0; overflow-x: scroll; scrollbar-width: 0px; }
+	.hidden { display: none; }
+}

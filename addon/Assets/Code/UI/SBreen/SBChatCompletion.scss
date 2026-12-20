@@ -1,0 +1,36 @@
+@import "/Code/UI/Controls/_tokens.scss";
+
+.sb-chat .sb-chat-completion.suggest-popover
+{
+	position: absolute;
+	left: $s-2;
+	right: $s-2;
+	width: auto;
+	min-width: 0;
+	flex-direction: column;
+	padding: $s-1;
+	border-radius: $radius-popover;
+	border: 1px solid $control-edge;
+	background-color: $bg-raised;
+	pointer-events: all;
+	overflow: hidden;
+	.completion-header
+	{
+		height: 24px;
+		align-items: center;
+		flex-shrink: 0;
+		min-width: 0;
+		gap: $s-2;
+		padding: 0 $s-2;
+		font-size: $fs-kbd;
+		color: $text-2;
+	}
+	.completion-usage { flex-grow: 1; flex-shrink: 1; min-width: 0; font-family: $font-ui; }
+	.completion-keys { flex-shrink: 0; }
+	.suggest-list { flex-grow: 1; min-width: 0; overflow-y: scroll; overflow-x: hidden; }
+	.suggest-row { gap: $s-2; min-width: 0; }
+	.suggest-row > * { pointer-events: none; }
+	.superuser-avatar, .completion-emote { width: 24px; height: 24px; flex-shrink: 0; }
+	.completion-emote { align-items: center; justify-content: center; }
+	.suggest-name { font-weight: 600; }
+}

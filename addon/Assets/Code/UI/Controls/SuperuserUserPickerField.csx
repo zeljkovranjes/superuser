@@ -3,7 +3,7 @@
 /// picker first. A plain TextEntry blurs and swallows Escape; here Escape closes the suggestions when they are open
 /// and otherwise goes on up (the menu's Go back).
 /// </summary>
-public sealed class SuperuserUserPickerField : Sandbox.UI.TextEntry
+public sealed class SuperuserUserPickerField : SuperuserEntry
 {
 	/// <summary>Offered each key's name (lower case) first; returns true when it used it.</summary>
 	public System.Func<string, bool> Keys { get; set; }

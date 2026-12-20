@@ -1,17 +1,16 @@
 /// <summary>
-/// A small status word for a notice or an action's state: the words themselves carry the colour, nothing beside them
-/// (no dot, pill or stripe). "pending" is amber and breathes until the result comes; "ok" is green, "warn" amber and
-/// "error" red (outcomes only), and the new words fade in once. "" is neutral.
+/// A compact outcome pill. Pending and warnings are amber, success is green and errors are red.
+/// The empty state leaves a plain label.
 /// </summary>
 public sealed class SuperuserChip : Sandbox.UI.Panel
 {
-	Sandbox.UI.Label _text;
+	SuperuserStatusMark _text;
 	string _state = "";
 
 	public SuperuserChip( string text, string state )
 	{
 		AddClass( "superuser-chip" );
-		_text = AddChild( new Sandbox.UI.Label( "" ) );
+		_text = AddChild( new SuperuserStatusMark( "" ) );
 		Set( text, state );
 	}
 
@@ -23,6 +22,7 @@ public sealed class SuperuserChip : Sandbox.UI.Panel
 		if ( text == _text.Text && state == _state ) return;
 		var wasPending = _state == "pending";
 		_text.Text = text;
+		_text.Loading( state == "pending" );
 		if ( _state != "" ) RemoveClass( _state );
 		_state = state;
 		if ( state != "" ) AddClass( state );

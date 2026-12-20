@@ -30,11 +30,81 @@ public static class SuperuserCommandRunner
 		return Finish( state, host, null, actor, actorName, dispatch, SuperuserTokenizer.Join( tokens, 1 ) );
 	}
 
+	static SuperuserCommandResult World( SuperuserHostState state, SuperuserHost host, Connection caller, string actor, string module, string target, List<string> tokens )
+	{
+		var verb = tokens[0];
+		var map = verb == "mapcountdown" || verb == "mapcancel";
+		var access = verb == "lock" || verb == "unlock";
+		var permission = "admin.players." + verb;
+		if ( map ) permission = SuperuserPermissions.ScriptMap;
+		else if ( access ) permission = "admin.world.lock";
+		else if ( verb == "cleanprops" || verb == "freezeprops" ) permission = SuperuserPermissions.ScriptProps;
+		else if ( verb == "release" ) permission = "admin.players.jail";
+		else if ( verb == "resetmovement" ) permission = "admin.players.movement";
+		else if ( verb == "return" || verb == "unstuck" ) permission = "admin.players.teleport";
+		var player = target == "" ? null : state.FindPlayer( target );
+		var label = "[sBreen: " + module + "] " + SuperuserTokenizer.Join( tokens, 1 );
+		var targets = new List<string>();
+		if ( target != "" ) targets.Add( target );
+		if ( !state.Has( actor, permission ) || (!map && !access && (player is null || actor == target
+			|| state.Resolver.Immunity( actor ) <= state.Resolver.Immunity( target ) || !state.Resolver.MayAct( actor, permission, target ).IsAllowed)) )
+		{
+			state.AuditRefusal( actor + "|" + verb, actor, caller.DisplayName, verb, label, targets, "Permission or immunity denied this action." );
+			return SuperuserCommandResult.Refused( "denied", "Permission or immunity denied this action." );
+		}
+		var id = Guid.NewGuid().ToString();
+		state.Journal.Begin( state.Audit( id, SuperuserAuditStage.Intent, actor, caller.DisplayName, verb, label, targets, "", "" ) );
+		SuperuserCommandResult result;
+		try
+		{
+			var value = tokens.Count > 1 ? tokens[1] : "";
+			if ( verb == "mapcountdown" ) value += ":" + tokens[2];
+			result = host.Adapter is null ? SuperuserCommandResult.Refused( "failed", "No game adapter." )
+				: host.Adapter.ScriptAction( caller, module, verb, player, value );
+		}
+		catch ( Exception e )
+		{
+			Log.Warning( "[sBreen: " + module + "] " + verb + ": " + e.Message );
+			result = SuperuserCommandResult.Refused( "failed", "Game action failed." );
+		}
+		state.Journal.End( state.Store, state.Audit( id, SuperuserAuditStage.Outcome, actor, caller.DisplayName, verb, label, targets, result.Outcome, result.Message ) );
+		if ( result.Outcome == "success" ) state.AwaitSave( caller );
+		return result;
+	}
+
+	// Not RunAs: preserve the actual caller, recheck rank and reject a script which shadows a disabled command.
+	public static SuperuserCommandResult ScriptAction( SuperuserHostState state, Connection caller, string module, string owner, string target, List<string> tokens )
+	{
+		var actor = SuperuserHostState.PlayerId( caller );
+		var host = SuperuserHost.Find( Game.ActiveScene );
+		if ( host is null || host.State != state || actor is null || !state.IsReady || !SuperuserHost.IsHostMachine() )
+			return SuperuserCommandResult.Refused( "denied", "Original caller required." );
+		if ( owner != SuperuserDispatcher.SuperuserOwner ) return World( state, host, caller, actor, module, target, tokens );
+		if ( state.Dispatcher.OwnerOf( tokens[0] ) != owner )
+			return SuperuserCommandResult.Refused( "denied", "The required host command is unavailable." );
+		var command = state.Dispatcher.Find( tokens[0] );
+		var label = "[sBreen: " + module + "] ";
+		if ( command is null || command.Name != tokens[0] || command.ExecutionPolicy != SuperuserExecutionPolicy.ChangesState )
+			return SuperuserCommandResult.Refused( "denied", "Invalid action binding." );
+		if ( target != "" && (!SuperuserSteamId.IsValid( target ) || target == actor || state.Resolver.Immunity( actor ) <= state.Resolver.Immunity( target )
+			|| !state.Resolver.MayAct( actor, command.Permission, target ).IsAllowed) )
+		{
+			state.AuditRefusal( actor + "|" + command.Name, actor, caller.DisplayName, command.Name, label + target, null, "Target protected by permission or immunity." );
+			return SuperuserCommandResult.Refused( "denied", "Target protected by permission or immunity." );
+		}
+		var dispatch = state.Dispatcher.PrepareTokens( actor, tokens, state.Resolver, state.Candidates( actor ) );
+		if ( dispatch.IsReady && target != "" && (dispatch.Targets.Count != 1 || dispatch.Targets[0] != target) )
+			return SuperuserCommandResult.Refused( "denied", "The selected target changed." );
+		return Finish( state, host, caller, actor, caller.DisplayName, dispatch, label + SuperuserTokenizer.Join( tokens, 1 ) );
+	}
+
 	static SuperuserCommandResult Finish( SuperuserHostState state, SuperuserHost host, Connection caller, string actor, string actorName,
 		SuperuserDispatch dispatch, string arguments )
 	{
 		// storage connect carries an access key: the audit and journal keep the action and the address's origin only
 		if ( dispatch.Command is not null && dispatch.Command.Name == "storage" ) arguments = SuperuserRemoteAddress.AuditArguments( arguments );
+		// Review notes are private to the anticheat team, including when a request is denied.
+		if ( dispatch.Command is not null && (dispatch.Command.Name == "acreview" || dispatch.Command.PrivateArguments) ) arguments = "";
 		if ( !dispatch.IsReady )
 		{
 			if ( dispatch.Outcome == "denied" && dispatch.Command is not null )
@@ -44,6 +114,7 @@ public static class SuperuserCommandRunner
 
 		var command = dispatch.Command;
 		if ( dispatch.Owner == SuperuserClaim.Owner ) arguments = "";
+		if ( state.Modules.Scripts.Projects.ContainsKey( dispatch.Owner ) ) arguments = "[sBreen: " + dispatch.Owner + "] " + arguments;
 		var gated = SuperuserSettingActions.Gate( state, actor, dispatch );
 		if ( gated is not null )
 		{
@@ -51,9 +122,17 @@ public static class SuperuserCommandRunner
 			return gated;
 		}
 
+		// Interceptors see only the canonical command and caller, never arguments, passwords or response text.
+		// Console and the recovery path cannot be locked out by an installed project.
+		var hooks = caller is not null && dispatch.Owner != SuperuserClaim.Owner && command.Name != "module" && command.Name != "storage" && command.Name != "testrank";
+		if ( hooks && state.Modules.Scripts.Intercept( caller, command.Name, "" ) )
+		{
+			state.AuditRefusal( actor + "|" + command.Name, actor, actorName, command.Name, "", null, "Cancelled by sBreen." );
+			return SuperuserCommandResult.Refused( "denied", "Cancelled by a server module." );
+		}
 		var audited = command.ExecutionPolicy == SuperuserExecutionPolicy.ChangesState;
 		if ( command.Name == "storage" && (dispatch.Arguments.Text( "action" ) == "status" || dispatch.Arguments.Text( "action" ) == "remote") ) audited = false;
-		if ( dispatch.Owner == SuperuserDispatcher.SuperuserOwner ) SuperuserCommands.NameTargets( state, dispatch );
+		if ( dispatch.Owner == SuperuserDispatcher.SuperuserOwner ) SuperuserCommands.NameTargets( state, actor, dispatch );
 		var id = Guid.NewGuid().ToString();
 		if ( audited ) state.Journal.Begin( state.Audit( id, SuperuserAuditStage.Intent, actor, actorName, command.Name, arguments, dispatch.Targets, "", "" ) );
 		var result = Execute( state, host, caller, actor, actorName, dispatch, audited );
@@ -75,6 +154,7 @@ public static class SuperuserCommandRunner
 			if ( actor == SuperuserRankResolver.Console || state.IsStaff( actor ) ) state.Storage.SaveSoon();
 			SuperuserStaffEcho.After( state, host, actor, actorName, command.Name );
 		}
+		if ( hooks ) state.Modules.Scripts.Intercept( caller, command.Name, result.Outcome );
 		return result;
 	}
 

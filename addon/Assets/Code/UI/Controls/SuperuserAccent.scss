@@ -1,0 +1,83 @@
+// Loaded once per local palette. Keep the neutral controls, brand and semantic status colours independent.
+@import "/Code/UI/Controls/_tokens.scss";
+.superuser-ui
+{
+	.menu-rail .rail-entry:hover .rail-icon,
+	.menu-rail .rail-band.folded.selected .rail-group, .menu-rail .rail-group:hover .rail-chevron,
+	.superuser-modal.tool-browser .tool-choice:hover .tool-icon, .superuser-modal.tool-browser .tool-choice.current .tool-icon,
+	.superuser-modal.tool-browser .tool-choice.current .tool-title, .superuser-modal.tool-browser .tool-choice .tool-star.favorite .superuser-icon,
+	.superuser-window .window-controls .window-pin-button.active .superuser-icon,
+	.superuser-icon-button:hover .superuser-icon, .superuser-icon-button.active .superuser-icon,
+	.superuser-context .item.highlight .superuser-icon, .superuser-context .item.open .superuser-icon,
+	.superuser-segmented .cell.active .superuser-icon, .superuser-segmented .cell:hover .superuser-icon,
+	.superuser-dropdown.open .chevron, .dropdown-list .option.selected .option-text, .dropdown-list .option.selected .option-check,
+	.superuser-pager .number.current, .superuser-table .header-cell.sorted .sort-mark,
+	.superuser-search-field:focus-within .superuser-icon, .superuser-suggest:focus-within .suggest-search-icon,
+	.superuser-popover.suggest-popover .suggest-row.highlight .suggest-icon, .command-bar .command-bar-field:focus-within .suggest-search-icon,
+	.command-bar-part.current, .directory .directory-command.selected .superuser-icon,
+	.superuser-code-editor .find-tool.on, .superuser-slider.fine .number, .superuser-section.open .section-chevron,
+	.settings-groups .superuser-section.open .section-chevron,
+	.settings-groups .superuser-section .section-header:hover .section-chevron,
+	.settings-groups .superuser-section.open .section-title, .settings-groups .superuser-section .section-header:hover .section-title,
+	.home-banner .home-location .superuser-icon, .home-report-link:hover,
+	.areas-row.current .areas-name, .server-performance .perf-range.scrubbing,
+	.prefixes-row.picked .prefixes-row-id,
+	.superuser-modal.review-flag .review-check, .log-replay .replay-heading .replay-weapon, .log-replay .trail, .logs .logs-live, .logs .logs-pick .logs-repeat,
+	.logs .logs-tools .logs-watch, .logs .logs-selection .superuser-button,
+	.logs .logs-branch .superuser-icon,
+	.logs .logs-detail .event-source, .logs .superuser-table .player-cell.module-link:hover .player-name,
+	.superuser-button.superuser-filter-chip.active,
+	.superuser-button.superuser-filter-chip.active .superuser-icon { color: $seed; }
+
+	.superuser-modal .modal-footer .superuser-button.primary
+	{
+		background-color: $seed;
+		&:hover, &:focus { background-color: $seed-ink; }
+		&.disabled { color: $seed-ink; background-color: rgba( $seed, 0.16 ); }
+	}
+
+	.menu-rail .rail-entry.current, .settings-workspace .settings-category.active, .ranks .role-entry.active
+	{
+		background-image: linear-gradient( to right, rgba( $seed, 0.20 ), rgba( $seed, 0 ) );
+		.rail-icon { color: $seed-ink; }
+		&:hover .rail-icon { color: #ffffff; }
+	}
+
+	.settings-workspace .section-rows > .superuser-row.is-modified
+	{
+		background-image: linear-gradient( to right, rgba( $seed, 0.10 ), rgba( $seed, 0 ) 55% );
+	}
+
+	.superuser-jelly-radio .jelly-chip.selected .jelly-skin, .lattice-loader .lattice-cell, .status-mark .status-tick.filled,
+	.ui-tabs .superuser-segmented.tabs .selection, .ui-tabs .superuser-segmented.tabs:focus .selection,
+	.home-population .home-fill, .metric-trend .trend-sample, .superuser-toggle.on .track, .superuser-slider.dragging .fill, .superuser-slider:focus .fill,
+	.logs .logs-branch .branch-stem, .logs .logs-branch .branch-arm,
+	.replay-bar .superuser-slider .fill, .area-atlas .atlas-pin.selected, .area-atlas .atlas-pin.first.active,
+	.area-atlas .atlas-level.active, .server-performance .sample:hover .sample-fill,
+	.motd-canvas > * > .motd-resize-grip:hover, .motd-canvas > * > .motd-resize-grip:active { background-color: $seed; }
+
+	.superuser-field, .superuser-search, .superuser-code-editor .find-entry, .superuser-code-editor .code,
+	.superuser-colour-panel .colour-hex, .superuser-slider .number-entry { caret-color: $seed; }
+	.superuser-caret { background-color: $seed; }
+	.superuser-comet-dial .dial-ring { background-tint: $seed; }
+	.superuser-peek-rating .superuser-icon.lit, .reaction .bell.selected .superuser-icon { color: $seed; }
+	.animated-list .animated-item.selected, .reaction .bell.selected { background-color: rgba( $seed, $status-fill ); border-color: rgba( $seed, $status-edge ); }
+	.call-chip .call-fill, .superuser-scrub-field .scrub-fill { background-color: rgba( $seed, $status-fill ); }
+	.code-slots .code-cell.cursor { border-color: $seed; }
+	.areas-tick.on .areas-box { background-color: $seed; border-color: $seed; }
+	.settings-groups .superuser-section.open .section-header { background-color: rgba( $seed, 0.08 ); }
+	.settings-groups .superuser-section.open .section-header:hover { background-color: rgba( $seed, 0.14 ); }
+	.logs .superuser-table .table-row.logs-marked { background-color: rgba( $seed, 0.1 ); }
+	.logs .superuser-table .player-cell.module-link:hover .logs-identity { border-bottom-color: rgba( $seed, 0.35 ); }
+	.logs .logs-pick .superuser-icon-button.active { border-color: transparent; background-color: rgba( $seed, 0.15 ); }
+	.logs .logs-pick .logs-repeat.expanded { background-color: rgba( $seed, 0.16 ); }
+	.superuser-button.superuser-filter-chip.active
+	{
+		border-color: rgba( $seed, 0.30 );
+		background-color: rgba( $seed, 0.11 );
+	}
+	.logs .logs-tools .logs-watch { background-color: rgba( $seed, 0.11 ); }
+	.superuser-button.superuser-filter-chip.active:hover,
+	.logs .logs-tools .logs-watch:hover, .logs .logs-tools .logs-watch:focus { background-color: rgba( $seed, 0.2 ); }
+	.superuser-button.superuser-filter-chip.active:active { background-color: rgba( $seed, 0.08 ); }
+}

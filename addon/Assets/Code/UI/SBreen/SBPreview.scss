@@ -1,0 +1,292 @@
+@import "/Code/UI/Controls/_tokens.scss";
+
+.sb-preview-surface
+{
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	align-items: center;
+	justify-content: center;
+	flex-direction: column;
+	background-color: $bg-window;
+	color: $text;
+	font-family: $font-body;
+	font-size: $fs-body;
+	pointer-events: all;
+	overflow: hidden;
+
+	.hidden { display: none; }
+	.preview-canvas, .preview-ink
+	{
+		position: absolute;
+		top: 0;
+		left: 0;
+		width: 100%;
+		height: 100%;
+		overflow: hidden;
+	}
+	.preview-canvas { pointer-events: all; cursor: grab; &:active { cursor: grabbing; } }
+	.preview-ink { pointer-events: none; background-size: 100% 100%; background-repeat: no-repeat; }
+	.preview-tag
+	{
+		position: absolute;
+		transform: translate( -50%, -112% );
+		font-size: $fs-kbd;
+		font-family: $font-ui;
+		font-weight: 600;
+		max-width: 240px;
+		padding: $s-1 $s-2;
+		border-radius: $radius-sm;
+		background-color: rgba( $bg-window, 0.92 );
+		pointer-events: none;
+	}
+
+	.preview-hint
+	{
+		position: absolute;
+		max-width: 90%;
+		max-height: 42%;
+		overflow: hidden;
+		white-space: pre-line;
+		font-family: $font-ui;
+		font-size: $fs-kbd;
+		color: $text;
+		padding: $s-1 $s-2;
+		border-radius: $radius-sm;
+		border: 1px solid $control-edge;
+		background-color: $bg-raised;
+		box-shadow: 0 $s-1 $s-3 $bg-recessed;
+		pointer-events: none;
+		transform: translate( -50%, 25% );
+		&.above { transform: translate( -50%, -125% ); }
+	}
+
+	.preview-card, .preview-bar, .preview-notes
+	{
+		border-radius: $radius;
+		border: 1px solid $hairline;
+		background-color: rgba( $bg-dialog, 0.82 );
+		backdrop-filter: blur( $s-2 );
+		box-shadow: 0 $s-2 $s-5 $bg-recessed;
+		animation: superuser-fade $t-section $ease-out 1;
+	}
+	.preview-header
+	{
+		position: absolute;
+		top: $s-5;
+		left: $s-5;
+		max-width: 90%;
+		max-height: 42%;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: $s-2;
+		pointer-events: none;
+	}
+	.preview-control
+	{
+		min-width: 0;
+		max-width: 100%;
+		flex-shrink: 0;
+		align-items: center;
+		gap: $s-1;
+		border-radius: $radius;
+		&:focus { outline: 1px solid $accent; }
+	}
+	.preview-card
+	{
+		max-width: 460px;
+		gap: $s-3;
+		padding: $s-2 $s-2 $s-2 $s-3;
+		pointer-events: all;
+		.superuser-avatar { width: $bar-h; height: $bar-h; }
+		&.collapsed .superuser-avatar { width: $row-nav; height: $row-nav; }
+		.preview-details { flex-direction: column; flex-shrink: 1; min-width: 0; gap: $s-1; }
+		.preview-title { align-items: center; min-width: 0; gap: $s-2; }
+		.preview-name { font-size: $fs-title; font-weight: 700; max-width: 200px; color: $text-strong; }
+		.preview-dot { width: $s-2; height: $s-2; flex-shrink: 0; border-radius: 50%; }
+		.status-badge { max-width: 174px; flex-shrink: 1; min-width: 0; overflow: hidden; }
+		.preview-meta { font-family: $font-ui; font-size: $fs-badge; color: $text-2; }
+	}
+	.preview-notes
+	{
+		flex-direction: column;
+		max-width: 100%;
+		gap: $s-1;
+		padding: $s-2 $s-3;
+		overflow: hidden;
+		pointer-events: none;
+	}
+	.preview-label { max-width: 440px; font-size: $fs-kbd; }
+
+	.preview-bar
+	{
+		position: absolute;
+		bottom: $s-5;
+		width: 780px;
+		max-width: 96%;
+		max-height: 48%;
+		overflow-y: scroll;
+		flex-direction: column;
+		gap: $s-1;
+		padding: $s-2 $s-4 $s-3;
+		border-radius: 10px;
+		border-top-color: $control-edge;
+		pointer-events: all;
+	}
+	.preview-tools, .preview-zone
+	{
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+		flex-wrap: wrap;
+		min-width: 0;
+		max-width: 100%;
+		gap: $s-2;
+	}
+	.preview-tools { justify-content: space-between; }
+	.preview-zone.left, .preview-zone.right { gap: 2px; }
+	.preview-control .superuser-sep { height: $icon; background-color: $control-edge; margin: 0 $s-1; }
+	.preview-caption, .preview-control .superuser-button { max-width: 192px; }
+	.preview-readout
+	{
+		margin-left: $s-1;
+		font-family: $font-ui;
+		font-size: $fs-kbd;
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+		max-width: 190px;
+		.preview-value { color: $text-strong; font-weight: 600; }
+		.preview-secondary { color: $text-2; }
+	}
+	.preview-control .superuser-icon-button
+	{
+		width: $row-nav;
+		height: $row-nav;
+		transition: background-color $t-section $ease-out, box-shadow $t-section $ease-out;
+		.preview-symbol
+		{
+			display: none;
+			font-family: "Material Symbols Outlined";
+			font-size: 20px;
+			color: $text-soft;
+			pointer-events: none;
+		}
+		&.symbol
+		{
+			.superuser-icon { display: none; }
+			.preview-symbol { display: flex; }
+		}
+		&:hover { background-color: $tone-active; .preview-symbol { color: $text; } }
+		&.active
+		{
+			background-color: rgba( $accent, $status-fill );
+			box-shadow: 0 0 $s-2 rgba( $accent, $tag-fill );
+			.superuser-icon, .preview-symbol { color: $accent; opacity: 1; }
+			&:hover { background-color: rgba( $accent, $tag-edge ); }
+		}
+		&.preview-primary
+		{
+			width: $row;
+			height: $row;
+			.superuser-icon, .preview-symbol { color: $text; opacity: 1; }
+			&:hover { background-color: $tone-active; }
+		}
+		&.preview-danger
+		{
+			background-color: rgba( $red, $tag-fill );
+			.superuser-icon, .preview-symbol { color: $red-text; opacity: 1; }
+			&:hover { background-color: rgba( $red, $tag-edge ); }
+		}
+		&:active { opacity: 0.78; }
+	}
+	.preview-zone .superuser-segmented
+	{
+		width: auto;
+		max-width: 100%;
+		height: $row-nav;
+		background-color: $bg-recessed;
+		.cell { flex-basis: auto; flex-shrink: 1; padding: 0 6px; }
+		.cell-label { font-size: $fs-kbd; font-variant-numeric: tabular-nums; }
+		.cell.active .cell-label { color: $accent; }
+		.selection { background-color: $bg-selected; }
+	}
+
+	// The slider's full hit target stays fixed; only the painted rail grows.
+	.preview-bar .superuser-slider
+	{
+		width: 100%;
+		height: $s-5;
+		flex-shrink: 0;
+		background-color: transparent;
+		cursor: pointer;
+		.number, .default-tick, .ruler-tick { display: none; }
+		.track { height: 100%; }
+		.bar
+		{
+			top: 50%;
+			bottom: auto;
+			height: $s-1;
+			margin-top: -2px;
+			background-color: $control-edge;
+			transition: height $t-section $ease-out, margin-top $t-section $ease-out;
+		}
+		.fill { background-color: $accent; opacity: 1; }
+		.thumb-travel { right: 0; transform: translateX( -6px ); z-index: 2; }
+		.knob
+		{
+			width: $s-3;
+			height: $s-3;
+			margin-top: -6px;
+			background-color: $text;
+			border-radius: 50%;
+			box-shadow: 0 1px $s-1 $scrim;
+			transform-origin: center center;
+			transform: none;
+			opacity: 1;
+			transition: transform $t-section $ease-out;
+		}
+		&:hover, &.dragging
+		{
+			.bar { height: 6px; margin-top: -3px; }
+			.fill { opacity: 1; }
+			.knob { transform: scale( 1.15 ); opacity: 1; }
+		}
+		.track .preview-mark
+		{
+			position: absolute;
+			top: 50%;
+			margin-left: -2px;
+			margin-top: -7px;
+			width: $s-1;
+			height: 14px;
+			flex-direction: column;
+			border-radius: 2px;
+			overflow: hidden;
+			pointer-events: all;
+			transition: transform $t-section $ease-out;
+			&:hover { transform: scale( 1.35 ); }
+			.preview-band
+			{
+				flex-grow: 1;
+				background-color: $tag-neutral;
+				pointer-events: none;
+				&.error { background-color: $red-text; }
+				&.warn { background-color: $amber; }
+				&.info { background-color: $status-info; }
+				&.cyan { background-color: $tag-config; }
+				&.ok { background-color: $green; }
+			}
+		}
+	}
+}
+
+.reduce-motion .sb-preview-surface
+{
+	.preview-card, .preview-notes, .preview-bar { animation: none; }
+	.preview-control .superuser-icon-button, .preview-bar .superuser-slider .bar,
+	.preview-bar .superuser-slider .knob, .preview-bar .superuser-slider .track .preview-mark { transition: none; }
+	.preview-bar .superuser-slider:hover .knob, .preview-bar .superuser-slider.dragging .knob,
+	.preview-bar .superuser-slider .track .preview-mark:hover { transform: none; }
+}

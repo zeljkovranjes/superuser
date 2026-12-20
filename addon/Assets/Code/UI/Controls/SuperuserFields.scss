@@ -1,21 +1,71 @@
-// Fields are filled wells (no underline, no box line); the well lifts a tone on hover; focus draws the full ring.
-// Selection changes tone without remeasuring the tabs. Imported by SuperuserControls.scss.
+// Native field styling adapted from the React Bits preview controls (https://reactbits.dev).
+// MIT + Commons Clause License Condition v1.0
+// Copyright (c) 2026 David Haz
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, and distribute the Software as part of an
+// application, website, or product, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+//
+// Commons Clause Restriction
+// You may use this Software, including for any commercial purpose, so long as you
+// do not sell, sublicense, or redistribute the components themselves-whether alone,
+// in a bundle, or as a ported version.
+//
+// The same restriction covers the React Bits tools (Background Studio, Texture Lab,
+// Shape Magic, Center Stage, Sound Lab and any tools added later) and the sounds in
+// the sound library. You may not sell, sublicense, or redistribute the tools or the
+// sounds themselves, or offer the tools or a substantially similar copy of them as
+// a hosted service-whether alone, in a bundle, or as a ported version.
+//
+// What you make with the tools is yours to use. You can use exported code, images,
+// videos, and audio files in any personal or commercial application, website, or
+// product, including paid ones. You may not sell or redistribute the exports on
+// their own, either individually or as the product itself, such as a sound, texture,
+// background, or template pack.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+// Keep the compact hit height in lists. Focus brightens the surface rather than adding an outline.
+.superuser-search-field, .superuser-field, .superuser-suggest
+{
+	border-radius: $radius-compact;
+	background-color: #1e1f23;
+	transition: background-color $t-open $ease-out;
+	&:hover { background-color: $bg-well; }
+	&:focus, &:focus-within { background-color: $bg-well-hover; }
+	&.disabled { opacity: 0.35; background-color: #1e1f23; cursor: default; }
+}
 
 .superuser-search-field
 {
 	flex-shrink: 0;
+	min-width: 0;
 	height: $row;
 	flex-direction: row;
 	align-items: center;
-	gap: 8px;
-	padding: 0 8px;
-	background-color: $bg-well;
-	transition: background-color $t-hover $ease-out;
+	gap: $s-2;
+	padding: 0 $s-3;
+	.superuser-icon { opacity: 0.75; transition: opacity $t-open $ease-out; }
+	&:focus-within .superuser-icon { color: $accent; opacity: 1; }
+}
 
-	.superuser-icon { opacity: 0.6; }
-
-	&:hover { background-color: $bg-well-hover; }
-	&:focus-within { outline: 1px solid $focus-ring; }
+textentry { position: relative; }
+.superuser-caret
+{
+	position: absolute;
+	background-color: $accent;
+	pointer-events: none;
 }
 
 .superuser-search, .superuser-field
@@ -23,25 +73,28 @@
 	height: 100%;
 	align-items: center;
 	font-family: $font-body;
-	font-size: $fs-body;
-	color: $text;
-	caret-color: $text;
+	font-size: $fs-label;
+	font-weight: 500;
+	letter-spacing: 0.01em;
+	color: #fafafa;
+	caret-color: $accent;
 
+	// Keep the ink and caret on the same optical baseline with or without a placeholder.
+	.content-label { position: relative; top: 1px; }
+	&.sb-chat-entry, &.sb-writing, &.review-input, &.code-entry { .content-label { top: 0; } }
 	// The engine draws a placeholder at 20% opacity: too faint on a well; secondary text says it instead
-	.placeholder { color: $text-2; opacity: 1; }
+	.placeholder { color: #a1a1aa; opacity: 1; }
 }
 
-.superuser-search { flex-grow: 1; }
+.superuser-search { flex-grow: 1; flex-shrink: 1; min-width: 0; }
 
 .superuser-field
 {
 	flex-shrink: 0;
 	height: $row;
-	padding: 0 8px;
-	background-color: $bg-well;
-	transition: background-color $t-hover $ease-out;
-	&:hover { background-color: $bg-well-hover; }
-	&:focus { outline: 1px solid $focus-ring; }
+	padding: 0 $s-3;
+	// Right-aligned overflow starts left of the scroll origin and hides the caret on focus.
+	&.setting-field { text-align: left; flex-shrink: 1; white-space: nowrap; }
 	&.invalid { outline: 1px solid $red; }
 }
 
@@ -55,13 +108,14 @@
 	.field
 	{
 		flex-direction: row;
+		border-radius: $radius-compact;
 		align-items: center;
-		gap: 8px;
+		gap: 6px;
 		height: $row;
-		padding: 0 8px;
-		background-color: $bg-well;
+		padding: 0 $s-3;
+		background-color: $bg-raised;
 		cursor: pointer;
-		transition: background-color $t-hover $ease-out;
+		transition: background-color 200ms cubic-bezier(0.23,1,0.32,1), transform 120ms cubic-bezier(0.23,1,0.32,1);
 	}
 
 	.text
@@ -80,10 +134,36 @@
 	}
 
 	&.mono .text { font-family: $font-ui; font-size: $fs-label; letter-spacing: 0.04em; }
-	.chevron { width: 12px; height: 12px; font-size: 12px; opacity: 0.6; }
+	.chevron
+	{
+		width: 14px;
+		height: 14px;
+		font-size: 14px;
+		color: $text-2;
+		transition: transform 200ms cubic-bezier(0.23,1,0.32,1), color $t-open $ease-out;
+	}
 
-	&:hover .field, &.open .field { background-color: $bg-well-hover; }
-	&.open .chevron { transform: rotate( 180deg ); opacity: 1; }
+	&:hover .field { background-color: $bg-well; }
+	&:focus .field, &.open .field { background-color: $bg-well-hover; }
+	&:active .field { transform: scale( 0.985 ); }
+	&:hover .chevron { color: $text; }
+	&.open .chevron { transform: rotate( 180deg ); color: $accent; }
+	&.disabled .field { opacity: 0.35; background-color: $bg-raised; cursor: default; transform: none; }
+}
+
+.dropdown-list .option-glide
+{
+	position: absolute;
+	left: 0;
+	right: 0;
+	height: $row;
+	border-radius: $radius-compact;
+	background-color: $bg-well-hover;
+	pointer-events: none;
+	opacity: 0;
+	transition: opacity $t-open $ease-out;
+	&.placed { opacity: 1; }
+	&.moving { transition: top 220ms cubic-bezier(0.23,1,0.32,1), height 220ms cubic-bezier(0.23,1,0.32,1); }
 }
 
 .superuser-slider
@@ -94,64 +174,101 @@
 	gap: 12px;
 	height: $row;
 	cursor: w-resize;
+	border-radius: $radius;
+	background-color: $bg-well;
 
 	// Keep the press and release on the slider even as the handle moves under the cursor.
 	.track, .track * { pointer-events: none; }
-	.track { position: relative; flex-grow: 1; height: 12px; }
-	.bar { position: absolute; left: 0; right: 0; top: 4px; height: 4px; background-color: $bg-well; }
-	.fill { position: absolute; left: 0; top: 0; bottom: 0; background-color: $text-2; }
-	.default-tick { position: absolute; top: 1px; width: 1px; height: 10px; margin-left: -0.5px; background-color: $text-3; }
+	// Align the leading edges directly: opposite margins round differently at fractional UI scales.
+	.track { position: relative; flex-grow: 1; height: 100%; }
+	.bar, .fill
+	{
+		position: absolute;
+		left: 0;
+		top: 0;
+		bottom: 0;
+		border-radius: $radius;
+	}
+	.bar { right: 0; }
+	.fill
+	{
+		background-color: #ffffff;
+		opacity: 0.06;
+		transition: opacity $t-open $ease-out, background-color $t-open $ease-out;
+	}
 
+	.ruler-tick, .default-tick
+	{
+		position: absolute;
+		top: 50%;
+		margin-left: -0.5px;
+		width: 1px;
+		border-radius: 1px;
+		background-color: $text-2;
+	}
+	.ruler-tick
+	{
+		height: 8px;
+		margin-top: -4px;
+		opacity: 0.24;
+		transition: opacity $t-open $ease-out;
+		&.filled { opacity: 0.72; }
+	}
+	.default-tick { height: 14px; margin-top: -7px; opacity: 0; }
+	&.changed .default-tick { opacity: 0.85; }
+
+	// A 100% position is one handle width short of the track's end.
+	.thumb-travel { position: absolute; top: 0; bottom: 0; left: 0; right: 5px; }
 	.knob
 	{
 		position: absolute;
-		top: 2px;
-		width: 8px;
-		height: 8px;
-		margin-left: -4px;
+		top: 50%;
+		width: 5px;
+		height: 26px;
+		margin-top: -13px;
+		transform-origin: left center;
+		border-radius: 3px;
 		background-color: $text;
-		opacity: 0;
-		transition: opacity $t-hover $ease-out;
+		opacity: 0.32;
+		transform: scale( 0.7 );
+		transition: opacity 200ms cubic-bezier(0.23,1,0.32,1), transform 200ms cubic-bezier(0.23,1,0.32,1);
 	}
 
-	.number
+	.number, .number-entry
 	{
-		width: 64px;
-		height: 22px;
+		width: 72px;
+		height: 28px;
+		border-radius: $radius-sm;
 		flex-shrink: 0;
 		padding: 0 6px;
-		justify-content: flex-end;
 		text-align: right;
 		align-items: center;
 		font-family: $font-ui;
 		font-size: $fs-label;
 		font-variant-numeric: tabular-nums;
 		color: $text;
+		background-color: transparent;
 		white-space: nowrap;
-		cursor: text;
 		transition: background-color $t-hover $ease-out;
-
-		&:hover { background-color: $bg-well; }
 	}
 
-	.number-entry
-	{
-		width: 64px;
-		height: 22px;
-		flex-shrink: 0;
-		padding: 0 6px;
-		text-align: right;
-		font-family: $font-ui;
-		font-size: $fs-label;
-		color: $text;
-		background-color: $bg-well;
-		outline: 1px solid $focus-ring;
-	}
+	.number { justify-content: flex-end; cursor: ew-resize; }
+	.number-entry { cursor: text; caret-color: $accent; }
+	.number:hover, &.dragging .number, &:focus .number, .number-entry { background-color: $bg-well-hover; }
 
 	&.typing .number { display: none; }
-	&:hover .fill, &.dragging .fill, &:focus .fill { background-color: $text; }
-	&:hover .knob, &:focus .knob, &.dragging .knob { opacity: 1; }
-	&.fine .number { color: $text-2; }
+	&:hover .fill { opacity: 0.1; }
+	&.dragging .fill, &:focus .fill { background-color: $accent; opacity: 0.22; }
+	&:hover .knob, &:focus .knob, &.dragging .knob { opacity: 0.9; transform: scale( 1 ); }
+	&.fine .number { color: $accent; }
+	&.disabled
+	{
+		opacity: 0.35;
+		cursor: default;
+		.knob { opacity: 0.32; transform: scale( 0.7 ); }
+		.fill { opacity: 0.06; }
+		.number { cursor: default; background-color: transparent; }
+	}
 
 	&.vertical
 	{
@@ -162,13 +279,34 @@
 		height: 100%;
 		gap: 0;
 
-		.track { width: 12px; height: auto; flex-grow: 1; }
-		.bar { left: 4px; right: auto; top: 0; bottom: 0; width: 4px; height: auto; }
-		.fill { top: auto; left: 0; right: 0; bottom: 0; }
-		.default-tick { left: 1px; top: auto; width: 10px; height: 1px; margin-left: 0; }
-		.knob { left: 2px; margin-left: 0; margin-top: -4px; }
-		.number { display: none; }
+		background-color: transparent;
+		.track { width: 12px; height: auto; flex-grow: 1; margin: 6px 0; }
+		.bar { left: 4px; right: auto; width: 4px; background-color: $bg-selected; }
+		.fill { top: auto; right: 0; opacity: 1; }
+		.default-tick { left: 1px; top: auto; width: 10px; height: 1px; margin: 0; }
+		.thumb-travel { right: 0; }
+		.knob { left: 0; width: 12px; height: 12px; margin-left: 0; margin-top: -6px; border-radius: 6px; opacity: 1; transform-origin: center center; transform: none; }
+		&:focus .knob, &.dragging .knob { transform: scale( 1.2 ); }
+		.ruler-tick, .number { display: none; }
 	}
+}
+
+// Replay markers are positioned against this 4px rail and extend above and below it.
+.replay-bar .superuser-slider
+{
+	background-color: transparent;
+	.track { height: 12px; margin-left: 6px; }
+	.bar { top: 4px; bottom: auto; height: 4px; background-color: $bg-selected; }
+	.fill { opacity: 1; }
+	.ruler-tick { display: none; }
+	.thumb-travel { right: 0; transform: translateX( -2.5px ); }
+	.knob { height: 16px; margin-top: -8px; transform-origin: center center; }
+}
+
+.reduce-motion .superuser-slider, .superuser-slider.reduce-motion
+{
+	.knob, .fill, .ruler-tick, .number, .number-entry { transition: none; }
+	.knob { transform: none; }
 }
 
 .superuser-toggle
@@ -183,115 +321,165 @@
 	.track
 	{
 		position: relative;
-		flex-direction: row;
 		align-items: center;
-		width: 30px;
-		height: 16px;
+		justify-content: center;
+		width: 38px;
+		height: 20px;
+		border-radius: 10px;
 		flex-shrink: 0;
-		background-color: $bg-well-hover;
-		transition: background-color $t-hover $ease-out;
+		background-color: #38383d;
+		box-shadow: 0 0 0 1px rgba( #ffffff, 0.1 );
+		transition: background-color 200ms cubic-bezier(0.23,1,0.32,1), transform 120ms cubic-bezier(0.23,1,0.32,1);
+		pointer-events: none;
 	}
 
 	.knob
 	{
 		position: relative;
-		left: 2px;
-		width: 12px;
-		height: 12px;
 		flex-shrink: 0;
-		background-color: $text-2;
-		transition: left 120ms $ease-out, background-color $t-hover $ease-out;
+		// Center the whole travel span so both endpoints round the same at fractional UI scales.
+		margin-right: 18px;
+		left: 0;
+		width: 14px;
+		height: 14px;
+		border-radius: 7px;
+		background-color: #a1a1aa;
+		transition: left 200ms cubic-bezier(0.23,1,0.32,1), background-color 200ms cubic-bezier(0.23,1,0.32,1);
 	}
 
-	// The full focus ring round the switch
-	.ring
-	{
-		position: absolute;
-		left: -3px;
-		top: -3px;
-		right: -3px;
-		bottom: -3px;
-		border: 1px solid $focus-ring;
-		opacity: 0;
-		pointer-events: none;
-	}
-
-	&:focus .ring { opacity: 1; }
-	&:hover .knob { background-color: $text; }
+	&:hover .knob, &:focus .knob { background-color: $text; }
+	&:active .track { transform: scale( 0.985 ); }
 
 	&.on
 	{
-		.track { background-color: #b8bac2; }
-		.knob { background-color: $on-light; left: 16px; }
-		&:hover .track { background-color: #c8cad0; }
+		.track { background-color: $accent; }
+		.knob { background-color: #27272a; left: 18px; }
+		&:hover .knob, &:focus .knob { background-color: $on-light; }
 	}
 
+	// Dragging sets left directly, then releasing eases to the endpoint in either direction.
+	&.dragging .knob { transition: background-color 200ms cubic-bezier(0.23,1,0.32,1); }
 	&.disabled
 	{
 		cursor: default;
-		.track { background-color: $bg-well; }
-		.knob { background-color: $text-3; }
+		opacity: 0.35;
+		.track { transform: none; }
 	}
 }
 
 .superuser-segmented
 {
+	position: relative;
 	flex-shrink: 0;
 	flex-direction: row;
 	width: 100%;
 	height: $row;
-	padding: 2px;
+	padding: 3px;
 	gap: 2px;
+	border-radius: $radius;
 	background-color: $bg-well;
+	&:focus .selection { background-color: $row-selected-hover; }
+
+	.selection
+	{
+		position: absolute;
+		top: 3px;
+		bottom: 3px;
+		border-radius: $radius-sm;
+		background-color: $row-hover;
+		box-shadow: 0 1px 3px $tone-press;
+		pointer-events: none;
+		opacity: 0;
+		&.placed { opacity: 1; }
+	}
 
 	.cell
 	{
 		flex-grow: 1;
 		flex-basis: 0;
-		height: 24px;
+		min-width: 0;
+		height: 100%;
+		border-radius: $radius-sm;
 		flex-direction: row;
 		justify-content: center;
 		align-items: center;
-		gap: 6px;
+		gap: 4px;
 		padding: 0 8px;
 		cursor: pointer;
-		transition: background-color $t-hover $ease-out;
-
-		.superuser-icon { opacity: 0.6; }
-		&:hover { background-color: $tone-hover; }
-		&:active { background-color: $tone-press; }
-		// Content-sized tabs must measure the same whether selected or not.
-		&.active { background-color: $tone-active; .superuser-icon { opacity: 1; } .cell-label { color: $text; } }
+		transition: background-color $t-hover $ease-out, transform 160ms cubic-bezier(0.23,1,0.32,1);
+		.superuser-icon { opacity: 0.75; }
+		&:hover { background-color: $tone-hover; .cell-label { color: $text; } }
+		&.active { background-color: transparent; transform: none; .superuser-icon { opacity: 1; color: $accent; } .cell-label { color: $text; } }
+		&.disabled { opacity: 0.5; cursor: default; background-color: transparent; }
 	}
 
 	.cell-label
 	{
 		font-family: $font-body;
 		font-size: $fs-label;
-		font-weight: 500;
+		font-weight: 600;
 		color: $text-2;
-		white-space: nowrap;
-		text-overflow: ellipsis;
-		overflow: hidden;
 	}
+
+	&.rubber .cell:active { transform: scale( 0.96 ); }
+
+	&.disabled, &.locked
+	{
+		opacity: 0.55;
+		.cell { cursor: default; background-color: transparent; }
+	}
+}
+
+.reduce-motion
+{
+	.superuser-toggle:active .track, .superuser-dropdown:active .field { transform: none; }
+	.superuser-toggle .track, .superuser-toggle .knob, .superuser-toggle.dragging .knob,
+	.superuser-dropdown .field, .superuser-dropdown .chevron,
+	.dropdown-list .option-glide, .dropdown-list .option-glide.moving { transition: none; }
+	.superuser-slider.dragging .knob { animation: none; transform: none; transition: none; }
+	.superuser-segmented .cell:active { transform: none; }
+	.superuser-segmented .cell,
+	.superuser-slider .bar, .superuser-slider .knob { transition: none; }
 }
 
 .superuser-swatch
 {
 	position: relative;
-	width: 18px;
-	height: 18px;
+	width: 24px;
+	height: 24px;
 	flex-shrink: 0;
-	cursor: pointer;
+	border-radius: 6px;
+	transition: transform $t-press $ease-out;
+	&.interactive { cursor: pointer; }
+	.swatch-fill
+	{
+		position: absolute;
+		top: 0;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		border-radius: 6px;
+		border: 1px solid rgba( #808080, 0.28 );
+		pointer-events: none;
+	}
 
-	.swatch-fill { position: absolute; top: 0px; left: 0px; right: 0px; bottom: 0px; }
+	&.interactive:hover { transform: scale( 1.1 ); }
+	&.interactive:active { transform: scale( 0.92 ); }
+	&:focus, &.selected
+	{
+		box-shadow: 0px 0px 0px 2px $text;
+		.swatch-fill { border: 2px solid $bg-raised; }
+	}
 
 	.swatch-strike
 	{
 		display: none;
 		position: absolute;
-		left: -3px;
-		top: 8px;
+		left: 50%;
+		top: 50%;
+		margin-left: -12px;
+		margin-top: -1px;
+		pointer-events: none;
 		width: 24px;
 		height: 2px;
 		background-color: $red;
@@ -301,9 +489,15 @@
 	&.invalid
 	{
 		background-color: $bg-well;
-		.swatch-fill { background-color: transparent; }
+		.swatch-fill { display: none; }
 		.swatch-strike { display: flex; }
 	}
+}
+
+.reduce-motion .superuser-swatch
+{
+	transition: none;
+	&.interactive:hover, &.interactive:active { transform: none; }
 }
 
 // Whole-number stepper: − field + on one line, the field as wide as the number needs
@@ -314,10 +508,22 @@
 	gap: 4px;
 	flex-shrink: 0;
 
+	.superuser-button.stepper-sign
+	{
+		width: $hit;
+		height: $hit;
+		padding: 0;
+		font-family: $font-ui;
+		font-size: 20px;
+		font-weight: 400;
+		color: $text-soft;
+		&:hover, &:focus { color: $text; }
+		.button-label { text-align: center; }
+	}
 	.stepper-field { width: 88px; justify-content: center; font-family: $font-ui; }
 }
 
-// List editor: the items as tone pills that wrap, the add field under them
+// List editor: removable items wrap above the add field.
 .superuser-list-editor
 {
 	flex-direction: column;
@@ -339,10 +545,12 @@
 		flex-direction: row;
 		align-items: center;
 		height: $row;
+		max-width: 100%;
 		padding-left: 8px;
-		background-color: $tone-active;
+		background-color: $bg-selected;
+		border-radius: $radius;
 
-		.list-item-text { font-family: $font-ui; font-size: $fs-body; color: $text; }
+		.list-item-text { min-width: 0; flex-shrink: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: $font-ui; font-size: $fs-label; color: $text; }
 	}
 
 	.list-add { width: 100%; }

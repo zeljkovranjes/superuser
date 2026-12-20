@@ -1,10 +1,10 @@
 /// <summary>
 /// Vanished players in Sandbox's scoreboard, on one machine: their rows are hidden where the player may not see them,
-/// and carry the vanished icon (hover: what it means) for staff. Sandbox rebuilds its rows every second and may give
+/// and carry the vanished icon for staff. Sandbox rebuilds its rows every second and may give
 /// a row another player, so every row is checked each frame while anyone is vanished; rows hidden here are shown again
 /// when that no longer holds.
 /// </summary>
-public sealed class SuperuserSandboxScoreboard
+public sealed class SuperuserSandboxScoreboard : SBRosterGame
 {
 	public const string MarkClass = "superuser-vanished-mark";
 	const int MostRows = 256;
@@ -15,28 +15,40 @@ public sealed class SuperuserSandboxScoreboard
 	Sandbox.UI.Menu _quick;
 	ScoreboardRow _source;
 	Guid _connection;
-	bool _scoreDown;
+	SBBoardRows _lease;
+	Dictionary<Guid, PlayerData> _data = new Dictionary<Guid, PlayerData>();
+	Dictionary<Guid, Player> _pawns = new Dictionary<Guid, Player>();
+	ScoreboardRow _relationship;
+	bool _decorated;
+	string _rankSheet;
+	double _nextTags;
 
 	// ScoreboardRow consumes right-click before listeners run. Extend its own popup instead: keep Steam profile,
 	// copy and the left-click player card, but send moderation through Superuser (including reasons and immunity).
 	public void QuickActions( SuperuserHost host )
 	{
 		var down = Input.Down( "Score" );
-		var scan = down || _scoreDown;
-		_scoreDown = down;
+		if ( _lease is not null && (!down || !Adapting || !_lease.Attached()) )
+		{
+			if ( _lease.IsValid() ) _lease.Delete( true );
+			_lease = null;
+		}
+		if ( down && Adapting ) Adapt( host );
+		else if ( down ) NativeTags( host );
+		else _nextTags = 0;
 		if ( _quick is not null )
 		{
 			if ( _quick.IsValid() && _quick.IsOpen )
 			{
 				var current = host.Scene.Get<SuperuserMenu>();
-				if ( current is not null && current.Data.IsAdmin() && _source.IsValid() && Id( _source ) == _connection
-					&& Visible( host, _source ) ) return;
+				if ( down && Surface is null && _source.IsValid() && Id( _source ) == _connection && Visible( host, _source )
+					&& (!_quickStaff || SBRosterLive.PlayersAllowed( current )) ) return;
 				_quick.Close();
 			}
 			_quick = null;
 			_source = null;
 		}
-		if ( !scan ) return;
+		if ( !down || Surface is not null ) return;
 		var rows = Rows( host.Scene );
 		if ( rows is null ) return;
 		var root = rows.FindPopupPanel();
@@ -50,14 +62,110 @@ public sealed class SuperuserSandboxScoreboard
 			var first = popup.Children.FirstOrDefault() as Sandbox.UI.Menu;
 			if ( first is null || first.ParentMenu is null ) continue;
 			var menu = host.Scene.Get<SuperuserMenu>();
-			var player = Online( menu, SuperuserHostState.PlayerId( row.Connection ) );
-			if ( player is null ) return;
+			var player = SBRosterLive.Online( menu, SuperuserHostState.PlayerId( row.Connection ) );
+			if ( player is null && !Adapting ) return;
 			_quick = first.ParentMenu;
 			_source = row;
 			_connection = Id( row );
-			Fill( _quick, menu, player );
+			_quickStaff = player is not null;
+			Fill( _quick, menu, player, row.Connection );
 			return;
 		}
+	}
+
+	bool _quickStaff;
+
+	// Breen cannot inspect Steam's Friend record directly. Ask the game's own row to resolve its
+	// public friend class. A single detached row is sufficient, even while the native list is hidden.
+	public override bool FriendOfLocalPlayer( Connection connection )
+	{
+		_relationship ??= new ScoreboardRow();
+		_relationship.Connection = connection;
+		_relationship.Tick();
+		return _relationship.HasClass( "friend" );
+	}
+
+	public override bool Busy( Scene scene )
+	{
+		if ( !Hud.IsVisible( HudElement.Scoreboard ) ) return true;
+		var spawn = scene.Get<SpawnMenuHost>();
+		return spawn is not null && spawn.Panel is not null && spawn.Panel.HasClass( "open" );
+	}
+
+	public override bool LightTheme( Scene scene )
+	{
+		var spawn = scene.Get<SpawnMenuHost>();
+		if ( spawn is null || spawn.Panel is null ) return true;
+		var root = spawn.Panel.FindRootPanel();
+		return root is null || root.HasClass( "sandbox-light" );
+	}
+
+	public override Sandbox.UI.Panel NativeBoard( Scene scene )
+	{
+		var native = Rows( scene );
+		while ( native is not null && !native.HasClass( "board" ) ) native = native.Parent;
+		return native;
+	}
+
+	// One pass per refresh, not two scene queries per connection.
+	public override void Collect( Scene scene )
+	{
+		_data.Clear();
+		_pawns.Clear();
+		foreach ( var data in scene.GetAllComponents<PlayerData>() )
+			if ( data.Network.Owner is not null ) _data[data.Network.Owner.Id] = data;
+		foreach ( var pawn in scene.GetAllComponents<Player>() )
+			if ( pawn.Network.Owner is not null && !pawn.GameObject.IsDestroyed ) _pawns[pawn.Network.Owner.Id] = pawn;
+	}
+
+	public override void Read( SuperuserHost host, Connection connection )
+	{
+		var key = connection.Id;
+		var data = _data.ContainsKey( key ) ? _data[key] : null;
+		Kills = data is null ? 0 : data.Kills;
+		Deaths = data is null ? 0 : data.Deaths;
+		Dead = !_pawns.ContainsKey( key );
+		Team = Dead ? SuperuserLocale.Text( "Spectators" ) : SBRosterGame.TeamName( _pawns[key].GameObject );
+	}
+
+	void Adapt( SuperuserHost host )
+	{
+		try
+		{
+			if ( _lease is null )
+			{
+				var rows = Rows( host.Scene );
+				if ( rows is null || rows.Parent is null || rows.Style.Display == DisplayMode.None ) return;
+				_lease = rows.Parent.AddChild( new SBBoardRows( rows ) );
+			}
+			_lease.Pulse( host );
+		}
+		catch ( Exception e )
+		{
+			if ( _lease is not null && _lease.IsValid() ) _lease.Delete( true );
+			_lease = null;
+			Adapting = false;
+			Log.Warning( "Superuser: restored Sandbox rows: " + e.Message );
+		}
+	}
+
+	void NativeTags( SuperuserHost host )
+	{
+		if ( _rankSheet == host.Ranks && RealTime.NowDouble < _nextTags ) return;
+		_rankSheet = host.Ranks;
+		_nextTags = RealTime.NowDouble + 0.2;
+		var tags = host.PlayerTags;
+		tags.Read( host.Ranks );
+		if ( !tags.Any && !_decorated ) return;
+		var rows = Rows( host.Scene );
+		if ( rows is null ) return;
+		var seen = 0;
+		foreach ( var child in rows.Children )
+		{
+			if ( ++seen > MostRows ) break;
+			if ( child is ScoreboardRow row ) tags.Decorate( row, SuperuserHostState.PlayerId( row.Connection ), false );
+		}
+		_decorated = tags.Any;
 	}
 
 	static bool Visible( SuperuserHost host, ScoreboardRow row )
@@ -66,25 +174,18 @@ public sealed class SuperuserSandboxScoreboard
 			&& (host.Vanish.CanSee || !host.Vanish.IsOnlineVanished( row.Connection ));
 	}
 
-	// A bare staff name without Players access is not a profile.
-	static SuperuserMenuPlayer Online( SuperuserMenu menu, string id )
-	{
-		if ( id is null || menu is null || !menu.IsValid() || !menu.Data.IsAdmin() || menu.Root is null || !menu.Root.Built ) return null;
-		foreach ( var slot in menu.Root.Slots )
-		{
-			if ( slot.Id != "players" || !slot.Allowed || slot.Broken ) continue;
-			foreach ( var player in menu.Data.Players() )
-				if ( player.SteamId == id && player.Online ) return player;
-		}
-		return null;
-	}
-
-	static void Fill( Sandbox.UI.Menu popup, SuperuserMenu menu, SuperuserMenuPlayer player )
+	static void Fill( Sandbox.UI.Menu popup, SuperuserMenu menu, SuperuserMenuPlayer player, Connection target )
 	{
 		var kick = popup.FindOption( "#ui.scoreboard.kick" );
 		var ban = popup.FindOption( "#ui.scoreboard.ban" );
 		if ( kick is not null ) popup.Remove( kick );
 		if ( ban is not null ) popup.Remove( ban );
+		if ( target != Connection.Local && SuperuserSteamIdText.IsId( SuperuserHostState.PlayerId( target ) ) )
+		{
+			System.Action card = () => Game.Overlay.ShowPlayerCard( target.SteamId );
+			popup.AddOption( SuperuserLocale.Text( Sandbox.Platform.VoiceChat.IsMuted( target ) ? "Unmute" : "Mute" ) + "…", "volume_off", card );
+		}
+		if ( player is null ) return;
 		if ( kick is null && ban is null ) popup.AddSeparator();
 		Option( popup, menu, player, "", "manage_accounts" );
 		Option( popup, menu, player, "spectate", "visibility" );
@@ -101,25 +202,8 @@ public sealed class SuperuserSandboxScoreboard
 	{
 		if ( action != "" && !player.Actions.Contains( action ) ) return;
 		var id = player.SteamId;
-		var label = action == "" ? SuperuserLocale.Text( "Open profile" ) : SuperuserPlayersText.ActionName( action );
-		if ( action == "spectate" && SuperuserSpectateHud.Watching( id ) ) label = SuperuserLocale.Text( "Stop spectating" );
-		else if ( action != "" && action != "spectate" && action != "ungag" && !SuperuserPlayersText.IsTeleport( action ) ) label += "…";
-		System.Action choose = () =>
-		{
-			var current = Online( menu, id );
-			if ( current is null || (action != "" && !current.Actions.Contains( action )) ) return;
-			if ( action == "spectate" )
-			{
-				SuperuserPlayerMenu.Spectate( menu.Root, id );
-				return;
-			}
-			if ( !menu.OpenNow() ) return;
-			menu.Root.Go( "players", action == "" ? id : "" );
-			if ( action == "" ) return;
-			foreach ( var slot in menu.Root.Slots )
-				if ( slot.Allowed && slot.Section is SuperuserPlayersSection players ) players.Arm( id, action );
-		};
-		popup.AddOption( label, icon, choose );
+		System.Action choose = () => SBRosterLive.Run( menu, id, action );
+		popup.AddOption( SBRosterLive.ActionLabel( action, id ), icon, choose );
 	}
 
 	public void Show( Scene scene, HashSet<Guid> vanished, bool canSee )
@@ -132,6 +216,8 @@ public sealed class SuperuserSandboxScoreboard
 			if ( row is not null && row.IsValid() ) row.Style.Display = null;
 		}
 
+		if ( Surface is not null && Surface.IsValid() ) Surface.Visibility( vanished, canSee );
+		if ( _lease is not null && _lease.IsValid() ) _lease.Visibility( vanished, canSee );
 		var rows = Rows( scene );
 		if ( rows is null ) return;
 		var seen = 0;
@@ -154,7 +240,7 @@ public sealed class SuperuserSandboxScoreboard
 	static Guid Id( ScoreboardRow row ) => row.Connection is null ? Guid.Empty : row.Connection.Id;
 
 	// The vanished icon after the player's name, for staff only
-	static void Mark( ScoreboardRow row, bool wanted )
+	public static void Mark( ScoreboardRow row, bool wanted )
 	{
 		Sandbox.UI.Panel mark = null;
 		var name = -1;
@@ -183,7 +269,6 @@ public sealed class SuperuserSandboxScoreboard
 		icon.Style.MarginRight = Length.Pixels( 6f );
 		icon.Style.AlignSelf = Align.Center;
 		icon.Style.FlexShrink = 0f;
-		icon.Tooltip = "Vanished: only staff with admin.vanish see this player.";
 		if ( name >= 0 ) row.SetChildIndex( icon, name + 1 );
 	}
 
@@ -212,7 +297,7 @@ public sealed class SuperuserSandboxScoreboard
 			var next = new List<Sandbox.UI.Panel>();
 			foreach ( var panel in level )
 			{
-				if ( panel.HasClass( name ) ) return panel;
+				if ( panel.HasClass( name ) && panel is not SBBoardRows ) return panel;
 				foreach ( var child in panel.Children )
 					if ( next.Count < MostRows ) next.Add( child );
 			}

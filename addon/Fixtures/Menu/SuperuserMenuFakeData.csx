@@ -3,7 +3,7 @@
 /// connected plus a few made up, a fixed set of problems, activity, commands, settings and modules, and answers
 /// requests after a moment (an unknown command fails, as the host would refuse it). Every machine that loads it is an
 /// admin with every permission. A development fixture: it never ships (it lives outside Assets/) and is published into
-/// a test session with Game.Scripting.LoadFiles; the host-backed feed outranks it (<see cref="Priority"/>).
+/// a test session with Game.Scripting.LoadFiles. Tests must select this feed explicitly.
 /// </summary>
 public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 {
@@ -20,8 +20,6 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 	int _connections = -1;
 	float _playersAt = -100f;
 	string _gravity = "800";
-
-	public override int Priority() => 1;
 
 	public override void Update( object data )
 	{
@@ -117,7 +115,7 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 			if ( switched != "" )
 			{
 				var flipped = switched.StartsWith( "ok:" );
-				AddActivity( menu.Activity(), System.DateTime.UtcNow.Ticks, "You", (flipped ? "ran /" : "tried /") + line, "/" + line, flipped ? "ok" : "failed", true );
+				AddActivity( menu.Activity(), System.DateTime.UtcNow.Ticks, "You", (flipped ? "ran /" : "tried /") + line, flipped ? "ok" : "failed", true );
 				menu.Answer( request.Request, flipped, switched.Substring( 3 ) );
 				continue;
 			}
@@ -126,7 +124,7 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 			if ( ranked != "" )
 			{
 				var done = ranked.StartsWith( "ok:" );
-				AddActivity( menu.Activity(), System.DateTime.UtcNow.Ticks, "You", (done ? "ran /" : "tried /") + line, "/" + line, done ? "ok" : "failed", true );
+				AddActivity( menu.Activity(), System.DateTime.UtcNow.Ticks, "You", (done ? "ran /" : "tried /") + line, done ? "ok" : "failed", true );
 				menu.Answer( request.Request, done, ranked.Substring( 3 ) );
 				continue;
 			}
@@ -155,7 +153,7 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 			}
 			if ( known && said is not null && _people.Warned != "" ) request.Undo = "unwarn " + parsed.Arguments.Player( "target" ) + " " + _people.Warned;
 			if ( known ) Effect( menu, request, name, parsed.Arguments );
-			AddActivity( menu.Activity(), System.DateTime.UtcNow.Ticks, "You", known ? "ran /" + line : "tried /" + line, "/" + line, known ? "ok" : "failed", true );
+			AddActivity( menu.Activity(), System.DateTime.UtcNow.Ticks, "You", known ? "ran /" + line : "tried /" + line, known ? "ok" : "failed", true );
 			menu.Answer( request.Request, known, known ? (said ?? (answer != "" ? answer : "Done: /" + line)) : error );
 		}
 	}
@@ -353,21 +351,20 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 
 	static void MakeActivity( List<SuperuserMenuActivity> activity, long now )
 	{
-		AddActivity( activity, now - 2 * TicksPerMinute, "Lisa", "gagged Moe for 30 min: mic spam", "/gag Moe 30m mic spam", "ok", false );
-		AddActivity( activity, now - 11 * TicksPerMinute, "Edna", "warned Milhouse: prop spam", "/warn Milhouse prop spam", "ok", false );
-		AddActivity( activity, now - 26 * TicksPerMinute, "Server", "Apu joined for the first time", "", "", false );
-		AddActivity( activity, now - 41 * TicksPerMinute, "Edna", "couldn't kick Lisa: equal rank", "/kick Lisa", "failed", false );
-		AddActivity( activity, now - 63 * TicksPerMinute, "Lisa", "banned 76561198000000777 for 1 day: ban evasion", "/ban 76561198000000777 1d ban evasion", "ok", false );
+		AddActivity( activity, now - 2 * TicksPerMinute, "Lisa", "gagged Moe for 30 min: mic spam", "ok", false );
+		AddActivity( activity, now - 11 * TicksPerMinute, "Edna", "warned Milhouse: prop spam", "ok", false );
+		AddActivity( activity, now - 26 * TicksPerMinute, "Server", "Apu joined for the first time", "", false );
+		AddActivity( activity, now - 41 * TicksPerMinute, "Edna", "couldn't kick Lisa: equal rank", "failed", false );
+		AddActivity( activity, now - 63 * TicksPerMinute, "Lisa", "banned 76561198000000777 for 1 day: ban evasion", "ok", false );
 	}
 
-	static void AddActivity( List<SuperuserMenuActivity> activity, long at, string actor, string text, string command, string outcome, bool newest )
+	static void AddActivity( List<SuperuserMenuActivity> activity, long at, string actor, string text, string outcome, bool newest )
 	{
 		var entry = new SuperuserMenuActivity();
 		entry.AtTicks = at;
 		entry.Actor = actor;
 		entry.ActorSteamId = actor == "Lisa" ? "76561198000000101" : actor == "Edna" ? "76561198000000103" : "";
 		entry.Text = text;
-		entry.Command = command;
 		entry.Outcome = outcome;
 		if ( newest ) activity.Insert( 0, entry );
 		else activity.Add( entry );

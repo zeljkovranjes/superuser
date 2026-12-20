@@ -1,59 +1,88 @@
-/// <summary>
-/// The Players tab (owners): the players with a rank or permissions of their own, 20 a page from the host (rank, how
-/// many direct permissions), on the left; the picked one on the right with Change rank and their direct permissions,
-/// which win over every rank. Any other player (online, or a pasted Steam id) opens from the field above the list.
-/// </summary>
+/// <summary>Owner-only direct permissions. Browse every saved entry or open any online player or offline Steam ID.</summary>
 public sealed class SuperuserRanksPlayers : Sandbox.UI.Panel
 {
 	SuperuserRanksContext _context;
+	SuperuserModal _modal;
+	Sandbox.UI.Panel _directory;
+	SuperuserButton _back;
 	SuperuserTextField _search;
 	SuperuserUserPicker _find;
 	SuperuserRanksPaged _list;
 	SuperuserRanksDirect _direct;
 	string _typed = "";
+	int _access;
+
+	public static void Open( Sandbox.UI.Panel parent, SuperuserRanksContext context, string steamId )
+	{
+		if ( !context.Data.IsOwner() || !context.Data.Has( SuperuserPermissions.RanksDefine ) ) return;
+		var modal = SuperuserModal.Open( parent, "lg", SuperuserLocale.Text( "Direct permissions" ), SuperuserLocale.Text( "Player permissions override rank permissions." ) );
+		modal.StyleSheet.Load( "/Code/UI/Ranks/SuperuserRanks.scss" );
+		modal.AddClass( "ranks-player-modal" );
+		var players = modal.Body.AddChild( new SuperuserRanksPlayers( context ) );
+		players.Attach( modal, steamId );
+	}
+
+	void Attach( SuperuserModal modal, string steamId )
+	{
+		_modal = modal;
+		System.Action back = () => { Back(); };
+		_back = modal.Tools.AddChild( new SuperuserButton( SuperuserLocale.Text( "All players" ), "secondary", back ) );
+		_back.AddClass( "hidden" );
+		System.Func<bool> escape = () => Back();
+		modal.Layer.KeepOpenOnEscape = escape;
+		System.Action closed = () => { _find.Close(); _direct.Back(); };
+		modal.Layer.Closed = closed;
+		if ( SuperuserSteamId.IsValid( steamId ) ) Pick( steamId );
+		else _search.Focus();
+	}
 
 	public SuperuserRanksPlayers( SuperuserRanksContext context )
 	{
 		_context = context;
-		AddClass( "ranks-view" );
+		_access = context.Data.LogAccessVersion;
 		AddClass( "ranks-players" );
-		var side = AddChild<Sandbox.UI.Panel>( "ranks-side wide" );
-		var bar = side.AddChild<Sandbox.UI.Panel>( "ranks-toolbar" );
-		_search = SuperuserRanksUi.Search( bar, SuperuserLocale.Text( "Search these players" ) );
-		var findBar = side.AddChild<Sandbox.UI.Panel>( "ranks-toolbar" );
-		_find = findBar.AddChild( new SuperuserUserPicker( SuperuserLocale.Text( "Open a player online, or paste a Steam ID" ) ) );
+		_directory = AddChild<Sandbox.UI.Panel>( "ranks-directory" );
+		var bar = _directory.AddChild<Sandbox.UI.Panel>( "ranks-toolbar" );
+		_search = SearchInput.Plain( bar, SuperuserLocale.Text( "Search saved players" ), "", 64 );
+		_search.AddClass( "ranks-member-search" );
+		_find = bar.AddChild( new SuperuserUserPicker( SuperuserLocale.Text( "Online player or Steam ID" ) ) );
 		_find.AddClass( "ranks-find" );
-		System.Action<string> asked = Find;
+		System.Action<string> asked = text => { if ( Allowed() ) _find.Show( text, Online( _context.Data, text ), "" ); };
 		_find.Asked = asked;
 		System.Action<SuperuserUserSuggestion> picked = user => { Pick( user.SteamId ); };
 		_find.Picked = picked;
 		System.Action<string> resolved = id => { Pick( id ); };
 		_find.Resolved = resolved;
-		_list = side.AddChild( new SuperuserRanksPaged() );
+		_list = _directory.AddChild( new SuperuserRanksPaged() );
 		var table = _list.Table;
+		table.AddClass( "dense" );
+		table.SearchNames( _search, null, null );
 		table.AddPlayerColumn( SuperuserLocale.Text( "Player" ), 0f, false );
-		table.AddColumn( SuperuserLocale.Text( "Rank" ), 110f, false, false );
-		table.AddColumn( SuperuserLocale.Text( "Direct" ), 64f, false, true );
-		table.Empty = SuperuserLocale.Text( "Nobody has a rank or permissions of their own yet" );
-		System.Func<object, SuperuserTableRow> make = Row;
+		table.AddColumn( SuperuserLocale.Text( "Rank" ), 160f, false, false );
+		table.AddColumn( SuperuserLocale.Text( "Direct" ), 72f, false, true );
+		System.Func<object, SuperuserTableRow> make = item => Row( item );
 		_list.MakeRow = make;
-		System.Action filled = Filled;
+		System.Action filled = () => { table.SetClass( "hidden", _list.Page.State == "failed" ); };
 		_list.Filled = filled;
-		System.Action<string> selected = key => { if ( key != "" ) _direct.Open( key ); };
-		table.SelectionChanged = selected;
+		table.ActivateOnClick = true;
+		System.Action<string> open = key => { Pick( key ); };
+		table.RowActivated = open;
 		_direct = AddChild( new SuperuserRanksDirect( context ) );
-		_list.Ask( "members", "", "", 0 );
+		_direct.AddClass( "hidden" );
+		Search();
 	}
 
-	void Filled()
+	bool Allowed()
 	{
-		if ( _direct.SteamId != "" ) return;
-		var items = _list.Items;
-		if ( items.Count == 0 ) return;
-		var first = items[0] as SuperuserMenuRankMember;
-		if ( first is null ) return;
-		_list.Table.Select( first.SteamId );
-		_direct.Open( first.SteamId );
+		var data = _context.Data;
+		return _access == data.LogAccessVersion && data.IsOwner() && data.Has( SuperuserPermissions.RanksDefine );
+	}
+
+	void Search()
+	{
+		_typed = _search.Text ?? "";
+		_list.Table.Empty = SuperuserLocale.Text( _typed.Trim() == "" ? "Nobody has a rank or permissions of their own yet" : "No matching players" );
+		_list.Ask( "members", "", _typed, 0 );
 	}
 
 	SuperuserTableRow Row( object item )
@@ -69,49 +98,62 @@ public sealed class SuperuserRanksPlayers : Sandbox.UI.Panel
 		return row;
 	}
 
-	// Players online whose name holds the text
-	void Find( string text )
+	public static List<SuperuserUserSuggestion> Online( SuperuserMenuData data, string text )
 	{
 		var found = new List<SuperuserUserSuggestion>();
 		var lower = text.ToLowerInvariant();
-		var players = _context.Data.Players();
+		var players = data.Players();
 		for ( int i = 0; i < players.Count && i < 256 && found.Count < 8; i++ )
 		{
-			if ( !players[i].Name.ToLowerInvariant().Contains( lower ) ) continue;
+			var player = players[i];
+			if ( !player.Name.ToLowerInvariant().Contains( lower ) && !player.SteamId.Contains( lower ) ) continue;
 			var user = new SuperuserUserSuggestion();
-			user.SteamId = players[i].SteamId;
-			user.Name = players[i].Name;
-			user.Role = players[i].RankTitle;
+			user.SteamId = player.SteamId;
+			user.Name = player.Name;
+			user.Role = player.RankTitle;
 			found.Add( user );
 		}
-		_find.Show( text, found, "" );
+		return found;
 	}
 
-	/// <summary>Opens player <paramref name="steamId"/> on the right.</summary>
 	public void Pick( string steamId )
 	{
-		if ( !SuperuserSteamId.IsValid( steamId ) ) return;
+		if ( !Allowed() || !SuperuserSteamId.IsValid( steamId ) ) return;
+		_find.Close();
 		_find.Text = "";
 		_list.Table.Select( steamId );
+		_directory.AddClass( "hidden" );
+		_back.RemoveClass( "hidden" );
+		_direct.RemoveClass( "hidden" );
 		_direct.Open( steamId );
+		_modal.Focus();
 	}
 
-	/// <summary>Once a frame while shown.</summary>
+	public override void Tick()
+	{
+		base.Tick();
+		if ( _modal is not null && !_modal.Layer.IsClosing ) Pulse();
+	}
+
 	public void Pulse()
 	{
-		var typed = _search.Text ?? "";
-		if ( typed != _typed )
-		{
-			_typed = typed;
-			_list.Ask( "members", "", typed, 0 );
-		}
+		if ( !Allowed() ) { _modal.Close(); return; }
+		if ( _direct.SteamId != "" ) { _direct.Pulse(); return; }
+		if ( (_search.Text ?? "") != _typed ) Search();
 		_list.Pulse( _context.Data );
-		_direct.Pulse();
 	}
 
 	public bool Back()
 	{
-		if ( _direct.Back() ) return true;
+		if ( _direct.Back() )
+		{
+			_direct.AddClass( "hidden" );
+			_back.AddClass( "hidden" );
+			_directory.RemoveClass( "hidden" );
+			_search.Focus();
+			return true;
+		}
+		if ( _find.Text != "" ) { _find.Text = ""; return true; }
 		if ( (_search.Text ?? "") == "" ) return false;
 		_search.Text = "";
 		return true;

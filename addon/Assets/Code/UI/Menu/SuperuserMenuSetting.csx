@@ -17,6 +17,24 @@ public sealed class SuperuserMenuSetting
 	/// <summary>The section that shows it ("settings", or a module's id).</summary>
 	public string Section { get; set; } = "settings";
 
+	/// <summary>The registering module, even when it puts a control in the shared Settings section.</summary>
+	public string Module { get; set; } = "";
+	public string Catalog { get; set; } = "";
+	public string ListUI { get; set; } = "";
+	public string Placeholder { get; set; } = "";
+	public bool AllowManualId { get; set; }
+	public bool Inverted { get; set; }
+	public JsonObject Picker { get; set; }
+	public string PickerLayout { get; set; } = "";
+	public string OnAdd { get; set; } = "";
+	public string OnRemove { get; set; } = "";
+	public string OnReset { get; set; } = "";
+	public string OnToggle { get; set; } = "";
+	public string OnClear { get; set; } = "";
+
+	/// <summary>Shared, host-supplied choices for registered_tools rule lists. Null for a plain input.</summary>
+	public List<SuperuserSuggestion> Autocomplete { get; set; }
+
 	/// <summary>
 	/// "bool" (Value "true"/"false"), "number" or "integer" (between <see cref="Min"/> and <see cref="Max"/>; an integer
 	/// is whole), "choice" (one of <see cref="Choices"/>), "list" (items comma-separated) or "text".

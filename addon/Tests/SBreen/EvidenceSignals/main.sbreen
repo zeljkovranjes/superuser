@@ -1,0 +1,124 @@
+// Clean isolated VM with menu available, chat alerts on, owner and two living test guests A and B.
+// Use qualified commands in this order. Wait for evidence.message before capture.
+// Owner: begin A B; capture A B; review; inspect; present; view. Close the native viewer after inspecting the two tracks.
+// Guest: denied. Owner: unlink; saveprefs; /set evidenceprobe.sample false; loadprefs; prefs.
+// On an isolated test client consenting to the game's native capture: photo A, wait for the image, then shot; discard.
+// Owner: finish A B. Run denied again after reinstall to check no private rows can be read by guests.
+// Second run (isolated lab only): begin A B; capture A B; briefly ban guest A with the native command;
+// linked; unban; reconnect A; disconnected A B. This checks automatic release, not an explicit stop.
+module "evidenceprobe" { title:"Observation probe", version:"1.0.0" }
+settings { sample: bool = true @group("Probe") }
+on("permissions")() {
+    permission.declare("evidenceprobe.staff", "Staff observations", "Exercise private staff actions.", "admin");
+    permission.declare("evidenceprobe.public", "Observe denial", "Exercise lack of staff access.", "player");
+}
+on("evidence.message")(sender,topic,value) {
+    if (topic != "sample" || value != 17 || sender.id != kv.get("sender") || hasPerm("evidenceprobe.staff")) { print("FAIL signal context"); return; }
+    kv.set("received", sender.id);
+    print("PASS private signal and no command authority");
+}
+command "begin"(first:player, second:player) {
+    perm:"evidenceprobe.staff";
+    if (first.id == second.id || !game.alive(first) || !game.alive(second)) { print("FAIL two living guests required"); return; }
+    if (!replay.record(first,true) || !replay.record(second,true)) { print("FAIL track admission"); return; }
+    if (!evidence.alert("evidenceprobe.staff","Observation test") || !evidence.problem("evidenceprobe.staff","notice","amber","Review","Test")) { print("FAIL notice"); return; }
+    if (!evidence.clear("notice") || evidence.clear("notice")) { print("FAIL notice removal"); return; }
+    kv.delete("received"); kv.set("sender",caller.id);
+    let lost = evidence.dropped();
+    if (!evidence.post("sample",17) || !evidence.post("sample",17) || evidence.post("sample",17) || evidence.dropped() != lost + 1) { print("FAIL bounded inbox"); return; }
+    if (evidence.post("bad topic",17) || evidence.post("sample",65536)) { print("FAIL message validation"); return; }
+    print("PASS capture started and bounded signals");
+}
+command "capture"(first:player, second:player) {
+    perm:"evidenceprobe.staff", immunity:true;
+    if (kv.get("received") != caller.id || replay.frames(first) < 2 || replay.frames(second) < 2 || replay.frames(first) > 128) { print("FAIL live tracks or event"); return; }
+    let a = space.position(first); let b = space.position(second);
+    if (replay.trace(first,"broken",b,true) || !replay.trace(first,a,b,true) || !replay.marker(first,"Round") || !replay.wound(second,first) || !replay.death(second)) { print("FAIL annotations"); return; }
+    let before = evidence.count("round",first.id);
+    let id = evidence.append(first,"round","Blue team","Completed a lap");
+    if (id == "" || evidence.count("round",first.id) != before + 1 || evidence.find(0,"round",first.id,server.now() - 10,"Blue") != id || evidence.find(0,"round",second.id) == id || evidence.find(0,"round",first.id,server.now() + 60) != "") { print("FAIL journal filters"); return; }
+    kv.set("entry", id);
+    if (!replay.save(first,id,1000) || evidence.field(id,"clip") != "true" || evidence.field(id,"target") != first.id || evidence.field(id,"details") != "Completed a lap") { print("FAIL stored replay"); return; }
+    print("PASS recorded two tracks and stored replay");
+}
+command "review"() {
+    perm:"evidenceprobe.staff";
+    let id = kv.get("entry");
+    if (!evidence.review(id,"checked","Lap time accepted") || evidence.field(id,"reviewer") != caller.id || evidence.field(id,"note") != "Lap time accepted") { print("FAIL review"); return; }
+    print("PASS review");
+}
+command "inspect"() {
+    perm:"evidenceprobe.staff";
+    let id = kv.get("entry");
+    if (evidence.linkBan(id) || evidence.field(id,"banned") != "false" || evidence.field(id,"status") != "checked" || evidence.field(id,"shot") != "") { print("FAIL invented ban or exposed shot ID"); return; }
+    print("PASS no invented ban or raw media ID");
+}
+command "linked"() {
+    perm:"evidenceprobe.staff";
+    let id = kv.get("entry");
+    if (!evidence.linkBan(id) || evidence.field(id,"banned") != "true") { print("FAIL missing active ban link"); return; }
+    print("PASS linked active ban");
+}
+command "present"() {
+    perm:"evidenceprobe.staff";
+    let id = kv.get("entry");
+    let header = text.pack(text.pack("", "Round"), "Status");
+    let row = text.pack(text.pack("", evidence.field(id,"summary")), evidence.field(id,"note"));
+    if (evidence.present("Test",header,text.pack("","")) || !evidence.present("Test",header,text.pack("",row))) { print("FAIL private table shape"); return; }
+    print("PASS review table");
+}
+command "view"() {
+    perm:"evidenceprobe.staff";
+    if (replay.open("absent") || !replay.open(kv.get("entry"))) { print("FAIL private playback"); return; }
+    print("PASS playback request");
+}
+command "denied"() {
+    perm:"evidenceprobe.public";
+    let id = kv.get("entry");
+    if (evidence.count() != 0 || evidence.find(0) != "" || evidence.field(id,"target") != "" || replay.open(id) || evidence.openShot(id) || evidence.present("Test",text.pack("","Header"),"")) { print("FAIL guest access"); return; }
+    print("PASS guest read denied");
+}
+command "unlink"() {
+    perm:"evidenceprobe.staff";
+    let id = kv.get("entry");
+    if (!replay.delete(id) || evidence.field(id,"clip") != "false" || evidence.field(id,"note") != "Lap time accepted") { print("FAIL unlink clip"); return; }
+    print("PASS unlink retains review");
+}
+command "saveprefs"() { perm:"evidenceprobe.staff"; presets.save("baseline"); }
+command "loadprefs"() {
+    perm:"evidenceprobe.staff";
+    if (settings.sample || presets.current("Probe") == "baseline") { command.reject("Change sample to false first"); return; }
+    presets.load("baseline","Probe");
+}
+command "prefs"() {
+    perm:"evidenceprobe.staff";
+    if (!settings.sample || presets.current() != "baseline") { print("FAIL preset roundtrip"); return; }
+    print("PASS native preset roundtrip");
+}
+command "photo"(target:player) { perm:"evidenceprobe.staff", immunity:true; evidence.screenshot(target,kv.get("entry"),"Isolated capture test"); }
+command "shot"() {
+    perm:"evidenceprobe.staff";
+    let id = kv.get("entry");
+    if (evidence.field(id,"screenshot") != "ok" || !evidence.openShot(id)) { print("FAIL authorized screenshot"); return; }
+    print("PASS native screenshot status and viewer");
+}
+command "discard"() {
+    perm:"evidenceprobe.staff";
+    let id = kv.get("entry");
+    if (!evidence.discard(id) || evidence.field(id,"screenshot") != "") { print("FAIL discard"); return; }
+    print("PASS scoped screenshot removal");
+}
+command "disconnected"(first:player,second:player) {
+    perm:"evidenceprobe.staff";
+    let id = kv.get("entry");
+    if (evidence.field(id,"banned") != "true" || !evidence.remove(id) || evidence.field(id,"summary") != "") { print("FAIL linked record cleanup"); return; }
+    if (replay.frames(first) != 0 || replay.record(first,false) || replay.marker(first,"Unexpected")) { print("FAIL track crossed reconnect"); return; }
+    if (!replay.record(second,false) || replay.frames(second) != 0) { print("FAIL other track cleanup"); return; }
+    print("PASS automatic disconnect and linked record cleanup");
+}
+command "finish"(first:player,second:player) {
+    perm:"evidenceprobe.staff";
+    let id = kv.get("entry");
+    if (!evidence.remove(id) || evidence.field(id,"summary") != "" || !replay.record(first,false) || !replay.record(second,false) || replay.frames(first) != 0 || replay.marker(second,"Unexpected")) { print("FAIL cleanup"); return; }
+    print("PASS scoped journal and track cleanup");
+}

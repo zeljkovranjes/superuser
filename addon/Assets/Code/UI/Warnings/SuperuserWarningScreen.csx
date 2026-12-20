@@ -1,7 +1,7 @@
 /// <summary>
 /// The warned player's centre notice: a card in the middle of the screen with the reason, the points and what the next
 /// step does, one warning at a time ("1 of 3"). A client-only object made on first use by <see cref="Show"/>. Styled in
-/// code (Superuser's skin: dark surface, Roboto Mono capitals, Gothic A1 text): joins of an editor-hosted game receive
+/// code (Superuser's skin: dark surface, Gothic A1 text): joins of an editor-hosted game receive
 /// no stylesheets. It never takes the mouse or the keyboard: a warned player may be mid-fight, so the card sits above the
 /// crosshair, Backspace closes it (a key no Sandbox control uses; F1-F12 never reach scripts) and it closes by itself
 /// after <see cref="ShownSeconds"/>. Nothing is lost: the chat lines stay, and the host had the warning confirmed when it
@@ -83,7 +83,7 @@ public sealed class SuperuserWarningScreen : PanelComponent
 	protected override void OnTreeFirstBuilt()
 	{
 		base.OnTreeFirstBuilt();
-		Css( Panel, "position: absolute; left: 0px; top: 0px; width: 100%; height: 100%; justify-content: center; align-items: flex-start; padding-top: 12%; pointer-events: none" );
+		Css( Panel, "position: absolute; left: 0px; top: 8%; width: 100%; justify-content: center; align-items: flex-start; pointer-events: none" );
 		_dirty = true;
 	}
 
@@ -103,21 +103,21 @@ public sealed class SuperuserWarningScreen : PanelComponent
 	Sandbox.UI.Panel Card( SuperuserWarningNotice notice, int count )
 	{
 		var card = Panel.AddChild<Sandbox.UI.Panel>( "superuser-warning" );
-		Css( card, "width: 520px; flex-direction: column; padding: 24px; background-color: #121316; border: 1px solid rgba(255,255,255,0.09); pointer-events: none" );
+		Css( card, "width: 520px; max-width: 92%; flex-direction: column; padding: 20px 24px; background-color: #121316; border-radius: 14px; pointer-events: none" );
 		var font = SuperuserLocale.NeedsCjkFont() ? "Superuser CJK" : "Gothic A1";
 		var head = card.AddChild<Sandbox.UI.Panel>();
-		Css( head, "flex-direction: row; justify-content: space-between; margin-bottom: 12px" );
-		Text( head, SuperuserLocale.Text( "Warning" ), "font-family: " + font + "; font-size: 13px; font-weight: 600; color: #e0a84a" );
-		if ( count > 1 ) Text( head, SuperuserLocale.Format( "{0} of {1}", "1", count.ToString(), null ), "font-family: " + font + "; font-size: 12px; color: #8d9098" );
-		Text( card, notice.Reason, "font-family: " + font + "; font-size: 20px; color: #ececee; margin-bottom: 12px" );
-		Text( card, notice.PointsLine(), "font-family: " + font + "; font-size: 13px; color: #8d9098; margin-bottom: 4px" );
-		if ( notice.Next != "" ) Text( card, notice.Next, "font-family: " + font + "; font-size: 13px; color: #e0a84a; margin-bottom: 4px" );
+		Css( head, "flex-direction: row; align-items: center; justify-content: space-between; margin-bottom: 8px" );
+		Text( head, SuperuserLocale.Text( "Warning" ), "font-family: " + font + "; font-size: 15px; font-weight: 600; color: #e0a84a" );
+		if ( count > 1 ) Text( head, SuperuserLocale.Format( "{0} of {1}", "1", count.ToString(), null ), "font-family: " + font + "; font-size: 12px; color: #a9adb6" );
+		Text( card, notice.Reason, "font-family: " + font + "; font-size: 20px; font-weight: 600; line-height: 26px; color: #ececee; margin-bottom: 12px" );
+		Text( card, notice.PointsLine(), "font-family: " + font + "; font-size: 14px; color: #a9adb6; margin-bottom: 4px" );
+		if ( notice.Next != "" ) Text( card, notice.Next, "font-family: " + font + "; font-size: 14px; color: #e0a84a" );
 		var foot = card.AddChild<Sandbox.UI.Panel>();
-		Css( foot, "flex-direction: row; justify-content: space-between; align-items: center; margin-top: 16px" );
-		Text( foot, "From staff, " + SuperuserUtc.Text( notice.Created ), "font-family: " + font + "; font-size: 12px; color: #8d9098" );
+		Css( foot, "flex-direction: row; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; margin-top: 16px" );
+		Text( foot, "From staff, " + SuperuserUtc.Text( notice.Created ), "font-family: " + font + "; font-size: 12px; color: #a9adb6" );
 		var key = foot.AddChild<Sandbox.UI.Panel>( "superuser-warning-ok" );
-		Css( key, "height: 28px; padding: 0px 12px; align-items: center; background-color: #ececee" );
-		Text( key, SuperuserLocale.Text( "Backspace: understood" ), "font-family: " + font + "; font-size: 13px; font-weight: 600; color: #121316" );
+		Css( key, "min-height: 28px; padding: 4px 12px; align-items: center; background-color: #303239; border-radius: 5px" );
+		Text( key, SuperuserLocale.Text( "Backspace: understood" ), "font-family: " + font + "; font-size: 13px; font-weight: 600; color: #ececee" );
 		return card;
 	}
 

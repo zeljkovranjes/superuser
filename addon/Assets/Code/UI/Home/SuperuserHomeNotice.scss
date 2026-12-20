@@ -1,0 +1,18 @@
+.home-notice
+{
+	flex-shrink: 0;
+	align-items: center;
+	min-width: 0;
+	min-height: $row;
+	gap: $s-2;
+	padding: 0 $s-1 0 $s-3;
+	border-radius: $radius-sm;
+	background-color: $tone-subtle;
+
+	&.hidden, .superuser-button.hidden { display: none; }
+	.superuser-icon, .home-notice-text.empty { color: $text-2; }
+	.home-notice-text { flex-grow: 1; font-size: $fs-label; color: $text; }
+	.superuser-button { font-size: $fs-label; border-radius: $radius-compact; }
+}
+
+.superuser-modal .home-notice-clear { margin-right: auto; }

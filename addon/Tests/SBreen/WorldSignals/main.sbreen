@@ -1,0 +1,202 @@
+// Isolated Sandbox VM: owner, ordinary living guests A and B, stock loadout and PVP enabled.
+// Owner commands, qualified with worldprobe. Equip A's pistol; stand facing B at close range.
+// begin A B; A fires body shots until B dies, reloads, detonates a grenade away from players. Run shots.
+// Respawn B. A spawns one loose carryable crate, hand picks it up, drops it; run crate A. A removes it with Remover. Run tools.
+// A spawns a loose host-simulated prop, pushes it; run brake A, stopped, erase B (must refuse), crate A, erase A, gone.
+// Run lamp after A uses the lamp/light tool. Run dim A, dark. Run take A with pistol active, taken.
+// As guest B run deny A (must refuse). A alone drives a loose prop with unprivileged driving enabled; run halt A, wait two frames, parked A.
+// begin A B again after unloading/reloading. Empty transient ledgers and one callback per engine event are expected.
+module "worldprobe" { title:"World signal probe", version:"1.0.0" }
+on("permissions")() {
+    permission.declare("worldprobe.run", "Run probes", "Sandbox integration probes.", "admin");
+    permission.declare("worldprobe.deny", "Guest denial", "Exercise the native authorization gate.", "player");
+}
+command "begin"(first:player, second:player) {
+    perm:"worldprobe.run";
+    if (buffer.size() != 0 || !scene.pvp() || first.id == second.id || !game.alive(first) || !game.alive(second)) { print("FAIL begin needs fresh VM, PVP and two living players"); return; }
+    let body = scene.body(first);
+    if (scene.read(body,"gravity") == "" || scene.read(body,"isNoclipping") != "false" || scene.read(body,"protection") == "" || text.number(scene.read(body,"noclipScale")) <= 0 || scene.read(body,"noclipAllowed") == "" || text.number(scene.read(body,"noclipWalk")) <= 0 || text.number(scene.read(body,"noclipRun")) <= 0) { print("FAIL sandbox physics state"); return; }
+    let other = scene.body(second);
+    if (body == "" || body == other || scene.read(body,"player") != first.id || scene.read(body,"position") != space.position(first) || scene.read(other,"player") != second.id) { print("FAIL body identity"); return; }
+    if (scene.subject() != "" || scene.created(0) != "" || combat.hit("amount") != "" || combat.tag("bullet") || gripState.event("mass") != "" || spawnInfo.read("path") != "" || toolInfo.removed(0,"owner") != "") { print("FAIL leaked event state"); return; }
+    if (scene.read("bad","owner") != "" || scene.maySelect(first,"bad") || scene.visualCount("bad") > 0 || scene.visual("bad",0,"class") != "" || combat.read(body,"id") != "") { print("FAIL opaque keys"); return; }
+    if (scene.list("network") < 1 || scene.at(0) == "" || scene.at(-1) != "" || scene.at(9000) != "") { print("FAIL network page"); return; }
+    if (scene.list("tree",body) < 1 || scene.read(scene.at(0),"root") != scene.read(body,"root")) { print("FAIL hierarchy"); return; }
+    if (scene.bounds("mins") == "" || scene.bounds("maxs") == "" || scene.bounds("mins") == scene.bounds("maxs")) { print("FAIL map extents"); return; }
+    if (!sight.ray(motion.eye(first),motion.eye(second),first,"solid") || !sight.hit() || scene.read(scene.hit(),"root") != scene.read(other,"root")) { print("FAIL unobstructed ray to B"); return; }
+    let gun = combat.active(first);
+    let ident = combat.read(gun,"id");
+    if (gun == "" || gun == combat.active(second) || ident == "" || combat.read(gun,"owner") != first.id || combat.read(gun,"usesAmmo") != "true" || combat.read(gun,"clip1") == "") { print("FAIL pistol identity and clip"); return; }
+    let count = combat.inventory(first);
+    if (count < 1 || scene.at(count) != "" || combat.read(scene.at(0),"owner") != first.id) { print("FAIL inventory snapshot"); return; }
+    if (combat.model(first,"path") == "" || combat.model(first,"mins") == combat.model(first,"maxs") || combat.catalog(ident,"icon") == "" || combat.catalog("missing","icon") != "") { print("FAIL stock weapon catalog or model"); return; }
+    if (vehicle.read(first,"drive") != "" || gripState.read(first,"object") != "" || gripState.read(first,"hand") != "") { print("FAIL unexpected starting state"); return; }
+    if (observe.read(first,"weapon") != gun || observe.read(first,"weaponModel") != combat.model(first,"path") || observe.read(first,"weaponRelative") != combat.model(first,"relative") || observe.read(first,"held") != "") { print("FAIL equipment projection"); return; }
+    if (!space.isPoint(observe.read(first,"scale")) || text.length(observe.read(first,"clothing")) > 1024 || observe.detail("damage") != "" || observe.entity("bad","position") != "") { print("FAIL appearance or stale observation"); return; }
+    if (observe.read(first,"body") == "" || observe.read(first,"body") == observe.read(second,"body") || !space.isPoint(observe.read(first,"rotation")) || observe.read(first,"scaleRaw") == "" || observe.read(first,"position") != space.position(first)) { print("FAIL visible body pose"); return; }
+    if (text.number(observe.read(second,"maxHealth")) != game.maxHealth(second)) { print("FAIL observed health limit"); return; }
+    if (!buffer.push("a",1,first.id) || !buffer.push("b",1,second.id) || !buffer.push("pistol",1,gun) || !buffer.push("clip",1,combat.read(gun,"clip1"))) { print("FAIL setup"); return; }
+    print("PASS world begin");
+}
+on("combat.fired")(who,key) {
+    if (who.id != buffer.at("a",0) || key != buffer.at("pistol",0)) { return; }
+    if (scene.subject() != key || combat.read(key,"owner") != who.id || combat.read(key,"origin") == "" || combat.read(key,"direction") == "" || hasPerm("worldprobe.run")) { print("FAIL fire subject"); return; }
+    if (!buffer.push("fire",1,key)) { print("FAIL firing sample"); }
+}
+on("combat.ammo")(who,key) {
+    if (who.id != buffer.at("a",0) || key != buffer.at("pistol",0) || combat.read(key,"clip1") == buffer.at("clip",0)) { return; }
+    if (scene.subject() != key || combat.read(key,"ammo1") == "" || !buffer.push("ammo",1,key)) { print("FAIL clip sample"); }
+}
+on("combat.damage")() {
+    if (combat.hit("target") != buffer.at("b",0) || combat.hit("source") != buffer.at("a",0) || !combat.tag("bullet")) { return; }
+    if (combat.hit("victim") != scene.subject() || combat.hit("amount") == "" || combat.hit("position") == "" || combat.tag("bad tag") || !buffer.push("impact",1,combat.hit("target"))) { print("FAIL impact context"); }
+}
+on("combat.strike")(who) {
+    if (combat.hit("target") != buffer.at("b",0) || !combat.tag("bullet")) { return; }
+    let key = combat.hit("weapon");
+    if (who.id != buffer.at("a",0) || combat.hit("shooter") != who.id || combat.hit("source") != who.id || combat.hit("victim") != scene.subject() || key != buffer.at("pistol",0) || hasPerm("worldprobe.run")) { print("FAIL strike attribution or caller"); return; }
+    if (text.number(combat.read(key,"delay")) <= 0 || text.number(combat.read(key,"range")) <= 0 || combat.read(key,"penetration") != "") { print("FAIL optional weapon facts"); return; }
+    if (combat.read(key,"category") != "Ranged" || combat.read(key,"kind") != "hitscan" || !space.isPoint(combat.read(key,"spreadCurrent")) || combat.read(key,"automatic") == "" || combat.read(key,"reloadTime") == "") { print("FAIL pistol mechanics"); return; }
+    buffer.push("strike",1,who.id);
+}
+on("observe.hurt")(victim,source,amount) {
+    if (victim.id != buffer.at("b",0) || source != buffer.at("a",0) || !combat.tag("bullet")) { return; }
+    let local = combat.hit("boneLocal");
+    if (local != "" && (!space.isPoint(local) || combat.hit("bone") == "")) { print("FAIL unbound bone coordinates"); return; }
+    if (amount <= 0 || combat.hit("target") != victim.id || combat.hit("shooter") != source || combat.hit("weapon") != buffer.at("pistol",0) || !space.isPoint(observe.entity(combat.hit("victim"),"mins"))) { print("FAIL accepted damage context"); return; }
+    buffer.push("hurt",1,source);
+}
+on("combat.died")(victim,killer) {
+    if (victim.id != buffer.at("b",0) || killer != buffer.at("a",0)) { return; }
+    if (combat.hit("source") != killer || combat.hit("victim") != scene.subject() || !buffer.push("death",1,victim.id)) { print("FAIL death context"); }
+}
+on("combat.blast")(origin,radius) {
+    if (origin == "" || radius <= 0 || !buffer.push("explosion",1,origin)) { print("FAIL blast position or size"); }
+}
+// Owner: while A is allowed to noclip and has actually toggled it on, run flying A. Toggle it back off afterwards.
+command "flying"(target:player) {
+    perm:"worldprobe.run";
+    let key = scene.body(target);
+    if (target.id != buffer.at("a",0) || scene.read(key,"noclipAllowed") != "true" || scene.read(key,"isNoclipping") != "true") { print("FAIL changed noclip state"); return; }
+    if (motion.read(target,"noclip") != "true" || motion.read(target,"allowed") != "true" || motion.read(target,"mode") != "noclip" || motion.read(target,"noclipAt") == "") { print("FAIL observed noclip"); return; }
+    buffer.push("flying",1,motion.read(target,"noclipAt"));
+    print("PASS switched movement mode");
+}
+// After flying A, turn noclip off and wait for a sample. A must still have the same body.
+command "landed"(target:player) {
+    perm:"worldprobe.run";
+    if (target.id != buffer.at("a",0) || buffer.count("flying") != 1 || motion.read(target,"noclip") != "false" || motion.read(target,"mode") == "noclip" || text.number(motion.read(target,"noclipAt")) < text.number(buffer.at("flying",0))) { print("FAIL lost noclip transition"); return; }
+    print("PASS observed noclip exit");
+}
+command "shots"() {
+    perm:"worldprobe.run";
+    if (buffer.count("fire") != 1 || buffer.at("ammo",0) != buffer.at("fire",0) || buffer.count("impact") != 1 || buffer.at("death",0) != buffer.at("impact",0) || buffer.count("explosion") != 1) { print("FAIL missing fire, ammo, impact, death or blast"); return; }
+    if (buffer.at("strike",0) != buffer.at("a",0)) { print("FAIL missing credited strike"); return; }
+    if (buffer.at("hurt",0) != buffer.at("a",0) || combat.hit("bone") != "" || combat.hit("impulse") != "") { print("FAIL missing or leaked accepted damage"); return; }
+    if (observe.detail("shot") != "" || observe.detail("weapon") != "" || observe.detail("bone") != "" || observe.detail("pelletIndex") != "") { print("FAIL inferred volley detail without a resolved trace"); return; }
+    print("PASS combat events");
+}
+on("prop_spawn")(who) {
+    if (who.id != buffer.at("a",0)) { return; }
+    if (spawnInfo.read("source") == "" || !buffer.push("pending",1,spawnInfo.read("source"))) { print("FAIL pre-spawn metadata"); }
+}
+on("spawnInfo.placed")(who,count) {
+    if (who.id != buffer.at("a",0) || count < 1) { return; }
+    let item = scene.created(0);
+    if (item == "" || scene.subject() != item || scene.created(count) != "" || spawnInfo.read("source") != buffer.at("pending",0) || !buffer.push("object",1,scene.read(item,"root"))) { print("FAIL placed object"); }
+}
+on("observe.spawn")(who,count) {
+    if (who.id == buffer.at("a",0) && count > 0) { buffer.push("observedSpawn",1,who.id); }
+}
+on("observe.grab")(who,item,mode) {
+    if (who.id == buffer.at("a",0) && mode == "hand" && observe.entity(item,"position") != "") { buffer.push("observedGrip",1,item); }
+}
+on("observe.tool")(who,tool) {
+    if (who.id == buffer.at("a",0) && tool != "") { buffer.push("observedTool",1,tool); }
+}
+on("gripState.request")(who,mode) {
+    if (who.id != buffer.at("a",0) || mode != "hand") { return; }
+    if (gripState.event("mass") == "" || gripState.event("maxMass") == "" || scene.read(gripState.event("body"),"root") != scene.subject() || !buffer.push("request",1,scene.subject())) { print("FAIL hand request"); }
+}
+on("gripState.settled")(who,mode,cancelled) {
+    if (who.id != buffer.at("a",0) || mode != "hand") { return; }
+    if (cancelled || gripState.event("cancelled") != "false" || buffer.at("request",0) != scene.subject() || !buffer.push("held",1,scene.subject())) { print("FAIL settlement"); }
+}
+on("gripState.dropped")(who,thrown) {
+    if (who.id != buffer.at("a",0)) { return; }
+    if (scene.subject() != buffer.at("request",0) || !buffer.push("drop",1,scene.subject())) { print("FAIL drop subject"); }
+}
+command "crate"(target:player) {
+    perm:"worldprobe.run";
+    let item = buffer.at("object",0);
+    if (item == "" || scene.read(item,"owner") != target.id || !scene.maySelect(target,item) || scene.model(item,"path") == "" || scene.model(item,"mins") == scene.model(item,"maxs")) { print("FAIL selectable owned model"); return; }
+    let point = scene.read(item,"position");
+    if (scene.closest(item,point) == "" || scene.list("nearby",point,128) < 1 || scene.list("bodies",item) < 1) { print("FAIL physical queries"); return; }
+    if (buffer.at("held",0) == "" || buffer.at("held",0) != buffer.at("drop",0)) { print("FAIL incomplete carry"); return; }
+    if (buffer.at("observedSpawn",0) != target.id || buffer.at("observedGrip",0) != buffer.at("held",0)) { print("FAIL missing optional spawn or grip"); return; }
+    let nearby = observe.near(point,128);
+    if (nearby < 1 || observe.at(nearby) != "" || observe.entity(observe.at(0),"prop") != "true" || observe.near("invalid",128) != 0 || observe.at(0) != "") { print("FAIL dynamic prop snapshot"); return; }
+    print("PASS crate");
+}
+on("toolInfo.applied")(who,count) {
+    if (who.id != buffer.at("a",0)) { return; }
+    if (event.tool() == "" || scene.created(count) != "") { print("FAIL tool context"); return; }
+    if (toolInfo.removed(0,"owner") == who.id && toolInfo.removed(0,"name") != "") {
+        if (!buffer.push("removed",1,who.id)) { print("FAIL removal retention"); }
+    }
+    if (count > 0 && !buffer.push("light",1,scene.read(scene.created(0),"root"))) { print("FAIL tool creation"); }
+}
+command "tools"() {
+    perm:"worldprobe.run";
+    if (buffer.at("removed",0) != buffer.at("a",0) || scene.read(buffer.at("object",0),"position") != "") { print("FAIL remover observation or stale key"); return; }
+    if (buffer.at("observedTool",0) == "" || observe.entity(buffer.at("object",0),"model") != "") { print("FAIL optional tool observation or stale model"); return; }
+    print("PASS tools");
+}
+command "brake"(target:player) { perm:"worldprobe.run", immunity:true; scene.velocity(target,buffer.at("object",0),"0,0,0"); }
+command "stopped"() {
+    perm:"worldprobe.run";
+    if (scene.read(buffer.at("object",0),"velocity") != "0,0,0") { print("FAIL brake"); return; }
+    print("PASS brake");
+}
+command "erase"(target:player) { perm:"worldprobe.run", immunity:true; scene.remove(target,buffer.at("object",0)); }
+command "gone"() {
+    perm:"worldprobe.run";
+    if (buffer.at("object",0) == "" || scene.read(buffer.at("object",0),"owner") != "") { print("FAIL stale prop"); return; }
+    print("PASS erase");
+}
+command "lamp"() {
+    perm:"worldprobe.run";
+    let item = buffer.at("light",0);
+    let count = scene.visualCount(item);
+    if (count < 1 || scene.visual(item,0,"kind") == "" || scene.visual(item,count,"kind") != "" || !buffer.push("lights",1,count)) { print("FAIL visual list"); return; }
+    print("PASS visual list");
+}
+command "dim"(target:player) {
+    perm:"worldprobe.run", immunity:true;
+    let item = buffer.at("light",0);
+    if (scene.visualCount(item) < 1) { command.reject("Missing light"); return; }
+    scene.removeVisual(target,item,0);
+}
+command "dark"() {
+    perm:"worldprobe.run";
+    let item = buffer.at("light",0);
+    if (scene.read(item,"owner") != buffer.at("a",0) || scene.visualCount(item) + 1 != text.integer(buffer.at("lights",0))) { print("FAIL light component removal"); return; }
+    print("PASS component removed");
+}
+command "take"(target:player) { perm:"worldprobe.run", immunity:true; combat.remove(target,buffer.at("pistol",0)); }
+command "taken"() {
+    perm:"worldprobe.run";
+    if (buffer.at("pistol",0) == "" || combat.read(buffer.at("pistol",0),"id") != "") { print("FAIL stale gun key"); return; }
+    print("PASS weapon removed");
+}
+command "deny"(target:player) { perm:"worldprobe.deny", immunity:true; combat.remove(target,combat.active(target)); }
+command "halt"(target:player) {
+    perm:"worldprobe.run", immunity:true;
+    if (vehicle.read(target,"drive") == "" || vehicle.read(target,"center") == "") { command.reject("Drive a prop first"); return; }
+    vehicle.stop(target);
+}
+command "parked"(target:player) {
+    perm:"worldprobe.run";
+    if (vehicle.read(target,"drive") != "" || vehicle.read(target,"allowed") != "true") { print("FAIL drive release or permission restoration"); return; }
+    print("PASS drive restored");
+}

@@ -1,0 +1,165 @@
+// Keep mixed button, segmented and toggle controls on one shared centerline.
+.ui-action-row
+{
+	flex-direction: row;
+	align-items: center;
+	flex-shrink: 0;
+	min-width: 0;
+	gap: $s-2;
+
+	> .superuser-button .button-label, > .superuser-segmented .cell-label { text-align: center; }
+}
+
+// Both rows live outside the table scroll body. Only the filter row can wrap.
+.ui-nav
+{
+	flex-direction: row;
+	align-items: center;
+	gap: $s-2;
+	height: $row-log;
+	flex-shrink: 0;
+	border-bottom: 1px solid $hairline;
+	.hidden { display: none; }
+}
+
+.ui-tabs
+{
+	flex-grow: 1;
+	flex-shrink: 1;
+	min-width: 0;
+	height: 100%;
+	.superuser-segmented.tabs
+	{
+		width: auto;
+		max-width: 100%;
+		height: 100%;
+		flex-shrink: 1;
+		padding: 0;
+		gap: $s-1;
+		border-radius: 0;
+		background-color: transparent;
+		.selection, &:focus .selection
+		{
+			top: auto;
+			bottom: 0;
+			height: 2px;
+			border-radius: 0;
+			background-color: $accent;
+			box-shadow: none;
+		}
+		.cell
+		{
+			flex-basis: auto;
+			flex-grow: 0;
+			flex-shrink: 1;
+			padding: 0 10px;
+			border-radius: 0;
+			&, &:hover, &:active, &.active { background-color: transparent; }
+			.cell-label { font-weight: 500; color: $text-2; }
+			&:hover .cell-label { color: $text; }
+			&.active .cell-label { font-weight: 600; color: $text-strong; }
+		}
+	}
+}
+
+.compact .ui-tabs .superuser-segmented.tabs
+{
+	gap: 0;
+	.cell { padding: 0 $s-1; }
+	.cell .cell-label { font-size: $fs-kbd; }
+}
+
+.superuser-search-field.superuser-compact-search
+{
+	padding: 0 $s-2;
+	border: 1px solid $chip-edge;
+	background-color: $bg-search;
+	&:hover { border-color: rgba( #ffffff, 0.14 ); }
+	&:focus-within { background-color: $bg-window; border-color: rgba( #ffffff, 0.24 ); }
+
+	.search-trigger, .superuser-kbd
+	{
+		pointer-events: all;
+		cursor: pointer;
+		color: $text-2;
+		&:hover { color: $text; opacity: 1; }
+	}
+	.superuser-search { flex-basis: 0; font-size: $fs-kbd; }
+	.superuser-kbd { border-radius: $radius-compact; background-color: $hairline; }
+}
+
+.superuser-button.superuser-filter-chip
+{
+	height: 26px;
+	padding: 1px 10px 0 10px;
+	border-radius: $radius-compact;
+	background-color: $tone-subtle;
+	border: 1px solid $chip-edge;
+	color: $text-2;
+	font-size: $fs-kbd;
+	.button-label, &:active .button-label { text-align: center; transform: none; transition: none; }
+	&.removable
+	{
+		// The close glyph has a quarter-em of blank space on each side.
+		padding: 1px $s-1 0 $s-2;
+		gap: $s-1;
+		.superuser-icon { width: $icon; height: $icon; font-size: $icon; color: $accent; }
+	}
+	&:hover, &:focus { color: $text; background-color: $tone-hover; border-color: rgba( #ffffff, 0.16 ); }
+	&.active
+	{
+		color: $accent;
+		background-color: rgba( $accent, 0.11 );
+		border-color: rgba( $accent, 0.30 );
+		&:hover { background-color: rgba( $accent, 0.18 ); }
+		&:active { background-color: rgba( $accent, 0.08 ); }
+	}
+}
+
+.sb-asset-toolbar
+{
+	flex-direction: column;
+	flex-shrink: 0;
+	min-width: 0;
+	gap: $s-2;
+
+	.asset-controls
+	{
+		flex-direction: row;
+		align-items: center;
+		min-width: 0;
+		gap: $s-2;
+		&.hidden { display: none; }
+
+		.superuser-search-field, .superuser-field
+		{
+			flex-grow: 1;
+			flex-shrink: 1;
+			flex-basis: 0;
+			min-width: 0;
+			overflow: hidden;
+		}
+
+		.superuser-field { font-family: $font-ui; font-size: $fs-kbd; }
+		.superuser-button
+		{
+			height: $row;
+			min-width: 116px;
+			max-width: 44%;
+			border-radius: $radius-compact;
+			font-size: $fs-label;
+			gap: $s-1;
+			&.hidden { display: none; }
+			.superuser-icon { color: $text-2; margin-bottom: 1px; }
+			&:hover .superuser-icon, &:focus .superuser-icon { color: $text; }
+		}
+	}
+
+	.asset-error
+	{
+		flex-shrink: 0;
+		font-size: $fs-kbd;
+		color: $red-text;
+		&.hidden { display: none; }
+	}
+}

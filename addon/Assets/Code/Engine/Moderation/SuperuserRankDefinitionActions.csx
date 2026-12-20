@@ -1,5 +1,5 @@
 /// <summary>
-/// Owners change the rank definitions (/group: create, delete, immunity, parents, allow, deny, unset, limit; /user:
+/// Owners change the rank definitions (/group: create, duplicate, delete, restore, name, color, immunity, parents, allow, deny, unset, limit; /user:
 /// a player's direct allow, deny or unset), journaled before they take effect; anyone with admin.permissions.explain
 /// asks why a player has a key or not (/explain). Rank assignment itself is /rank.
 /// </summary>
@@ -13,18 +13,48 @@ public static class SuperuserRankDefinitionActions
 		if ( !may.IsAllowed ) return SuperuserCommandResult.Refused( "denied", may.Reason );
 		var action = arguments.Text( "action" );
 		var id = arguments.Text( "rank" ).ToLowerInvariant();
-		var rest = arguments.Has( "value" ) ? arguments.Text( "value" ).Trim() : "";
+		var rest = arguments.Has( "value" ) ? arguments.Text( "value" ) : "";
+		if ( action != "name" ) rest = rest.Trim();
 		var group = state.Data.Ranks.Group( id );
 		if ( action == "restore" ) return Restore( state, host, id, group );
-		if ( action != "create" && action != "limit" && group is null ) return SuperuserCommandResult.Refused( "notfound", $"There is no rank '{id}'." );
+		if ( action == "create" || action == "duplicate" )
+		{
+			if ( group is not null || id == SuperuserGroup.OwnerId ) return SuperuserCommandResult.Refused( "conflict", $"Rank '{id}' already exists." );
+			if ( !SuperuserKey.IsValid( id ) || id == SuperuserRankResolver.Console ) return SuperuserCommandResult.Refused( "invalid", $"'{id}' can't be a rank's id." );
+		}
+		else if ( group is null ) return SuperuserCommandResult.Refused( "notfound", $"There is no rank '{id}'." );
 		SuperuserRankEdit edit;
 		string done;
+		var undo = "";
 		switch ( action )
 		{
 			case "create":
-				if ( group is not null || id == SuperuserGroup.OwnerId ) return SuperuserCommandResult.Refused( "conflict", $"Rank '{id}' already exists." );
 				edit = Create( id, rest );
 				done = $"Created rank '{id}'.";
+				break;
+			case "duplicate":
+				var source = rest.ToLowerInvariant();
+				if ( !SuperuserKey.IsValid( source ) || source == SuperuserGroup.OwnerId ) return SuperuserCommandResult.Refused( "invalid", Usage( action ) );
+				edit = SuperuserRankEdit.Duplicate( state.Data, id, source );
+				if ( edit is null ) return SuperuserCommandResult.Refused( "notfound", $"There is no rank '{source}'." );
+				done = $"Copied '{source}' to '{id}' without members.";
+				undo = "group delete " + id;
+				break;
+			case "name":
+				if ( !arguments.Has( "value" ) || !SuperuserGroup.ValidDisplayName( rest ) ) return SuperuserCommandResult.Refused( "invalid", Usage( action ) );
+				if ( rest == group.DisplayName ) return SuperuserCommandResult.Refused( "nochange", $"Rank '{id}' already has that name." );
+				edit = SuperuserRankEdit.Of( group ).WithDisplayName( rest );
+				done = rest == "" ? $"Restored the default name for '{id}'." : $"Rank '{id}' is now displayed as '{rest}'.";
+				undo = SuperuserTokenizer.Join( new List<string> { "group", "name", id, group.DisplayName }, 0 );
+				break;
+			case "color":
+				var color = rest.ToLowerInvariant();
+				if ( color == "" || (color != "none" && !SuperuserGroup.ValidColorHex( color )) ) return SuperuserCommandResult.Refused( "invalid", Usage( action ) );
+				if ( color == "none" ) color = "";
+				if ( color == group.ColorHex ) return SuperuserCommandResult.Refused( "nochange", $"Rank '{id}' already has that color." );
+				edit = SuperuserRankEdit.Of( group ).WithColorHex( color );
+				done = color == "" ? $"Removed the color for '{id}'." : $"Rank '{id}' now uses {color}.";
+				undo = "group color " + id + " " + (group.ColorHex == "" ? "none" : group.ColorHex);
 				break;
 			case "delete": return Delete( state, host, id, group );
 			case "immunity":
@@ -40,7 +70,7 @@ public static class SuperuserRankDefinitionActions
 		}
 
 		if ( edit is null ) return SuperuserCommandResult.Refused( "invalid", Usage( action ) );
-		return Commit( state, host, edit, done );
+		return Commit( state, host, edit, done, undo );
 	}
 
 	// create <id> <immunity> <parents|none>
@@ -57,12 +87,8 @@ public static class SuperuserRankDefinitionActions
 	// The rank goes; its definition and limits are kept so the Undo, one /group restore, makes it again whole
 	static SuperuserCommandResult Delete( SuperuserHostState state, SuperuserHost host, string id, SuperuserGroup group )
 	{
-		var restore = new List<SuperuserRankEdit> { SuperuserRankEdit.Of( group ) };
-		foreach ( var kind in new[] { SuperuserModerationKind.Ban, SuperuserModerationKind.VoiceGag } )
-		{
-			var limit = state.Data.Punishment.Limits.Limit( id, kind );
-			if ( limit is not null ) restore.Add( SuperuserRankEdit.Limit( id, kind, limit.Text() ) );
-		}
+		if ( SuperuserDefaultRanks.Protected( id ) ) return SuperuserCommandResult.Refused( "protected", "Default ranks cannot be deleted." );
+		var restore = SuperuserRankEdit.Snapshot( group, state.Data.Punishment.Limits );
 
 		var refused = state.Commit( SuperuserJournalChange.Edit( SuperuserRankEdit.Delete( id ) ) );
 		if ( refused is not null ) return refused;
@@ -77,11 +103,8 @@ public static class SuperuserRankDefinitionActions
 		if ( group is not null ) return SuperuserCommandResult.Refused( "conflict", $"Rank '{id}' already exists." );
 		if ( !state.DeletedRanks.ContainsKey( id ) )
 			return SuperuserCommandResult.Refused( "notfound", $"Rank '{id}' wasn't deleted since the server started, so it can't be brought back." );
-		foreach ( var edit in state.DeletedRanks[id] )
-		{
-			var refused = state.Commit( SuperuserJournalChange.Edit( edit ) );
-			if ( refused is not null ) return refused;
-		}
+		var refused = state.Commit( SuperuserJournalChange.Edit( state.DeletedRanks[id] ) );
+		if ( refused is not null ) return refused;
 
 		state.DeletedRanks.Remove( id );
 		state.Rebuild( host );
@@ -158,12 +181,12 @@ public static class SuperuserRankDefinitionActions
 		return SuperuserCommandResult.Success( (decision.IsAllowed ? "Allowed: " : "Denied: ") + decision.Reason );
 	}
 
-	static SuperuserCommandResult Commit( SuperuserHostState state, SuperuserHost host, SuperuserRankEdit edit, string done )
+	static SuperuserCommandResult Commit( SuperuserHostState state, SuperuserHost host, SuperuserRankEdit edit, string done, string undo = "" )
 	{
 		var refused = state.Commit( SuperuserJournalChange.Edit( edit ) );
 		if ( refused is not null ) return refused;
 		state.Rebuild( host );
-		return SuperuserCommandResult.Success( done );
+		return undo == "" ? SuperuserCommandResult.Success( done ) : SuperuserCommandResult.Undoable( done, undo );
 	}
 
 	static string Usage( string action )
@@ -171,6 +194,9 @@ public static class SuperuserRankDefinitionActions
 		switch ( action )
 		{
 			case "create": return "Use: /group create <rank> <immunity 0-99> <parents, comma separated, or none>.";
+			case "duplicate": return "Use: /group duplicate <new rank> <source rank other than owner>.";
+			case "name": return $"Use: /group name <rank> \"<display name, up to {SuperuserGroup.MaximumDisplayNameLength} characters>\" or \"\" to reset.";
+			case "color": return "Use: /group color <rank> <#rrggbb or none>.";
 			case "immunity": return "Use: /group immunity <rank> <0-99>.";
 			case "parents": return "Use: /group parents <rank> <parents, comma separated, or none>.";
 			case "limit": return "Use: /group limit <rank> ban|gag <length or none>.";

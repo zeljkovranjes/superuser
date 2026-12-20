@@ -1,0 +1,128 @@
+ui.page("Area Manager", "frame", perm:"areamanager.manage");
+ui.collection("zones","Area","Events", spatial:true, scope:"map", templates:true, perm:"areamanager.manage");
+
+ui.variant("props","No Props","Restrictions","While Inside","module","Stop spawns and catch props moved across the boundary.",quick:true);
+ui.attribute("props","action","Action","select","Remove","Remove|Push Out");
+ui.attribute("props","admins","Ignore Admins","toggle","false");
+ui.attribute("props","exempt","Exempt Classes","list","");
+ui.attribute("props","roles","Exempt ranks, team:tags or IDs","list","");
+
+ui.variant("models","Block Models","Restrictions","While Inside","filter","Filter placed or moving props by model path.");
+ui.attribute("models","items","Models","assets","","models");
+ui.attribute("models","mode","List mode","select","Block listed","Block listed|Allow listed");
+ui.attribute("models","action","Action","select","Remove","Remove|Push Out");
+ui.attribute("models","roles","Exempt ranks, team:tags or IDs","list","");
+
+ui.variant("npc","No NPCs","Restrictions","While Inside","person","Remove or turn back NPCs, including new arrivals.",quick:true);
+ui.attribute("npc","roles","Exempt ranks, team:tags or IDs","list","");
+ui.attribute("npc","action","Action","select","Remove","Remove|Push Out");
+ui.attribute("npc","exempt","Exempt Classes","list","");
+
+ui.variant("entity","Block Entities","Restrictions","While Inside","ban","Filter dynamic entities other than props and NPCs.");
+ui.attribute("entity","roles","Exempt ranks, team:tags or IDs","list","");
+ui.attribute("entity","items","Entities","assets","","entities");
+ui.attribute("entity","mode","List mode","select","Block listed","Block listed|Allow listed|Block all");
+ui.attribute("entity","action","Action","select","Remove","Remove|Push Out");
+
+ui.variant("weapons","Block Weapons","Restrictions","While Inside","strike","Prevent pickup, equip or fire. Restore displaced weapons on exit.");
+ui.attribute("weapons","items","Weapons","assets","","weapons");
+ui.attribute("weapons","mode","List mode","select","Block listed","Block listed|Allow listed|Block all");
+ui.attribute("weapons","scope","Restrict","select","All","All|Pickup|Equip and fire");
+ui.attribute("weapons","roles","Exempt ranks, team:tags or IDs","list","");
+
+ui.variant("toolgun","No Toolgun","Restrictions","While Inside","lock","Turn off tool use without changing individual tool filters.",quick:true);
+ui.attribute("toolgun","roles","Exempt ranks, team:tags or IDs","list","");
+
+ui.variant("tools","Block Tools","Restrictions","While Inside","settings","Stop tool use by mode or block the whole toolgun.");
+ui.attribute("tools","items","Tools","list","","registered_tools");
+ui.attribute("tools","mode","List mode","select","Block listed","Block listed|Allow listed|Block all");
+ui.attribute("tools","roles","Exempt ranks, team:tags or IDs","list","");
+
+ui.variant("commands","Block Commands","Restrictions","While Inside","code","Deny cancellable commands by their registered names.");
+ui.attribute("commands","items","Commands","list","");
+ui.attribute("commands","mode","List mode","select","Block listed","Block listed|Allow listed");
+ui.attribute("commands","roles","Exempt ranks, team:tags or IDs","list","");
+
+ui.variant("grabs","Block Grabs","Restrictions","While Inside","lock","Block physics gun or hand pickups.");
+ui.attribute("grabs","roles","Exempt ranks, team:tags or IDs","list","");
+ui.attribute("grabs","mode","Block","select","Both","Both|Physgun|Carry");
+
+ui.variant("god","God Mode","Protection","While Inside","moderation","Prevent incoming damage and attacks on other players.",quick:true);
+ui.variant("pvp","No PvP","Protection","While Inside","ban","Stop player combat in both directions.",quick:true);
+ui.attribute("pvp","roles","Ranks, team:tags or IDs (empty: all)","list","");
+ui.variant("fall","No Fall Damage","Protection","While Inside","download","Prevent damage from landing.",quick:true);
+ui.variant("exempt","Purge Exempt","Protection","While Inside","star","Keep combat protection during a purge.");
+
+ui.variant("cooldown","Protection Delay","Protection","While Inside","timer","Wait before granting God Mode and No PvP.");
+ui.attribute("cooldown","seconds","Delay (seconds)","number","0",min:0,max:300);
+ui.variant("combat","Combat Lockout","Protection","On Enter","timer","Push recent combatants back. Order before entry triggers.",quick:true);
+ui.attribute("combat","seconds","Seconds since PvP","number","10",min:0,max:300);
+ui.attribute("combat","again","Re-entry delay after exit (seconds)","number","0",min:0,max:300);
+
+ui.variant("safe","Safe Zone Guard","Protection","While Inside","moderation","Prevent blasts, grabs and selected commands in this area.");
+ui.attribute("safe","push","Prevent blast and grab pushes","toggle","true");
+ui.attribute("safe","commands","Commands blocked inside","list","arrest,wanted,cuff,strip");
+ui.attribute("safe","freeze","Freeze offender (seconds)","number","30",min:0,max:30);
+
+ui.variant("admin","Admin Only","Access","While Inside","lock","Return non-admins to the boundary.",quick:true);
+ui.variant("access","Access Control","Access","While Inside","person","Choose who can enter. Order before entry triggers.");
+ui.attribute("access","roles","Ranks, team:tags or IDs","list","");
+ui.attribute("access","mode","List mode","select","Block listed","Block listed|Allow listed");
+ui.attribute("access","action","Unauthorized entry","select","Push Back","Push Back|Teleport to Spawn|Kill|Damage");
+ui.attribute("access","held","Allow players held by physgun","toggle","true");
+ui.attribute("access","amount","Damage per hit","number","10",min:1,max:1000);
+ui.attribute("access","delay","Seconds between hits","number","1",min:0.1,max:60);
+ui.attribute("access","sound","Denial sound","sound","");
+
+ui.variant("gravity","Gravity","Modifiers","While Inside","download","Scale gravity until the player leaves.");
+ui.attribute("gravity","factor","Multiplier","number","1",min:0,max:10);
+ui.variant("speed","Movement","Modifiers","While Inside","person","Scale walking, running and jumping.");
+ui.attribute("speed","walk","Walk speed","number","1",min:0,max:10);
+ui.attribute("speed","run","Run speed","number","1",min:0,max:10);
+ui.attribute("speed","jump","Jump strength","number","1",min:0,max:10);
+ui.variant("health","Health","Modifiers","While Inside","add","Regenerate health or drain it with a negative rate.");
+ui.attribute("health","rate","HP per second","number","5",min:-1000,max:1000);
+ui.variant("damage","Damage Multipliers","Modifiers","While Inside","strike","Scale incoming and outgoing damage independently.");
+ui.attribute("damage","incoming","Taken","number","1",min:0,max:10);
+ui.attribute("damage","outgoing","Dealt","number","1",min:0,max:10);
+ui.variant("ghost","No Collide","Modifiers","While Inside","eye-off","Pass through selected groups while inside.");
+ui.attribute("ghost","players","Players","toggle","false");
+ui.attribute("ghost","props","Props","toggle","false");
+ui.attribute("ghost","vehicles","Vehicles","toggle","false");
+
+ui.variant("welcome","HUD Banner","Enter / Exit Triggers","On Enter","message","Show a greeting with {area}, {player} or {cooldown}.");
+ui.attribute("welcome","title","Title","text","{area}");
+ui.attribute("welcome","subtitle","Subtitle","text","");
+ui.attribute("welcome","color","Color","color","#2980b9");
+ui.attribute("welcome","duration","Duration (seconds)","number","3",min:0.5,max:15);
+ui.attribute("welcome","ink","Subtitle color","color","#ffffff");
+ui.attribute("welcome","bar","Background","color","#000000");
+ui.attribute("welcome","position","Vertical position","number","0.02",min:0,max:1);
+ui.attribute("welcome","style","Style","select","Modern","Modern|Minimal|Classic|Static");
+ui.variant("welcomesound","Entry Sound","Enter / Exit Triggers","On Enter","wireless","Play a sound for the visitor.");
+ui.attribute("welcomesound","sound","Sound path","sound","");
+ui.variant("goodbye","Exit Banner","Enter / Exit Triggers","On Exit","message","Show a farewell with {area} or {player}.");
+ui.attribute("goodbye","title","Title","text","Leaving {area}");
+ui.attribute("goodbye","subtitle","Subtitle","text","");
+ui.attribute("goodbye","color","Color","color","#2980b9");
+ui.attribute("goodbye","duration","Duration (seconds)","number","3",min:0.5,max:15);
+ui.attribute("goodbye","ink","Subtitle color","color","#ffffff");
+ui.attribute("goodbye","bar","Background","color","#000000");
+ui.attribute("goodbye","position","Vertical position","number","0.02",min:0,max:1);
+ui.attribute("goodbye","style","Style","select","Modern","Modern|Minimal|Classic|Static");
+ui.variant("goodbyesound","Exit Sound","Enter / Exit Triggers","On Exit","wireless","Play a sound for the visitor.");
+ui.attribute("goodbyesound","sound","Sound path","sound","");
+
+ui.variant("enter","Run Command","Enter / Exit Triggers","On Enter","code","Run a local command as the visitor. Up to four per entry.",repeatable:true);
+ui.attribute("enter","key","Command","select","areaecho","areaecho|areahint|arealog");
+ui.attribute("enter","value","Message","text","Welcome to {area}");
+ui.variant("exit","Run Command","Enter / Exit Triggers","On Exit","code","Run a local command as the visitor. Up to four per exit.",repeatable:true);
+ui.attribute("exit","key","Command","select","areaecho","areaecho|areahint|arealog");
+ui.attribute("exit","value","Message","text","Leaving {area}");
+ui.variant("portal","Travel","Enter / Exit Triggers","On Enter","globe","Move the visitor to another area on this map.");
+ui.attribute("portal","to","Destination name or ID","text","");
+ui.variant("escape","Jail Escape","Enter / Exit Triggers","On Enter","unlock","Release the entrant here if the area's editor has authority over the jail.");
+ui.attribute("escape","message","Release message","text","You have escaped from jail!");
+
+ui.end();
+ui.end();

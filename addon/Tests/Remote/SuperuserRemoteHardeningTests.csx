@@ -59,7 +59,7 @@ public static class SuperuserRemoteHardeningTests
 		var owners = new SuperuserOwners();
 		owners.Add( owner );
 		var resolver = new SuperuserRankResolver( ranks, owners, SuperuserPermissions.All(), false );
-		foreach ( var action in "remote,connect,upload,restore,disconnect,retry,status,flush,convert".Split( ',' ) )
+		foreach ( var action in "remote,test,connect,upload,restore,disconnect,retry,status,flush,backup,convert".Split( ',' ) )
 		{
 			if ( SuperuserRemoteAccess.Refusal( resolver, owner, action ) is not null || SuperuserRemoteAccess.Refusal( resolver, SuperuserRankResolver.Console, action ) is not null )
 				failures.Add( "an owner or the console was refused: " + action );

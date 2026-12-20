@@ -1,0 +1,217 @@
+@import "/Code/UI/Controls/_tokens.scss";
+
+.sb-content
+{
+	flex-direction: column;
+	min-width: 0;
+	flex-shrink: 0;
+	gap: $s-2;
+	.sb-paragraph { flex-wrap: wrap; align-items: center; min-height: $s-2; flex-shrink: 0; }
+	.sb-copy, .sb-code { flex-shrink: 1; max-width: 100%; white-space: normal; word-break: break-all; font-size: $fs-body; color: $text-soft; }
+	.sb-copy.sb-bold, .sb-h1 .sb-copy, .sb-h2 .sb-copy, .sb-h3 .sb-copy { font-weight: 700; color: $text-strong; }
+	.sb-italic { font-style: italic; }
+	.sb-ordered { padding-left: $s-2; }
+	.sb-code { font-family: $font-ui; font-size: $fs-kbd; border-radius: $radius-compact; background-color: $bg-recessed; color: $tag-config; padding: $s-1 $s-2; }
+	.sb-h1 .sb-copy { font-size: 22px; }
+	.sb-h2 .sb-copy { font-size: 18px; }
+	.sb-h3 .sb-copy { font-size: $fs-title; }
+	.sb-note, .sb-site, .sb-tools { background-color: $tone-subtle; border: 1px solid $hairline; border-radius: $radius-popover; padding: $s-2; gap: $s-1; }
+	.sb-site { flex-direction: column; align-items: flex-start; gap: $s-2; }
+	.sb-site-body { width: 100%; height: 290px; max-height: 42%; flex-shrink: 0; overflow: hidden; position: relative; pointer-events: none; }
+	.sb-tools { flex-wrap: wrap; align-items: center; flex-shrink: 0; }
+	.sb-writing { height: 195px; width: 100%; flex-shrink: 0; align-items: flex-start; padding: $s-2; overflow: scroll; }
+	.sb-writing .content-label { font-family: $font-ui; font-size: $fs-kbd; white-space: normal; }
+	.sb-inline-preview { max-height: 230px; }
+}
+
+.sb-page, .sb-preview, .sb-preview-body
+{
+	flex-direction: column;
+	flex-grow: 1;
+	flex-shrink: 1;
+	min-width: 0;
+	min-height: 0;
+	gap: $s-3;
+	.hidden { display: none; }
+}
+
+.sb-preview > .ui-nav { padding: 0 $s-2; }
+.sb-preview > .sb-preview-pick { margin: 0 $s-3; flex-shrink: 0; }
+.sb-preview-body
+{
+	flex-basis: 0;
+	padding: 0 $s-3 $s-3;
+	> .sb-page { flex-grow: 0; flex-shrink: 0; }
+	.sb-page-content { padding: 0; overflow: visible; }
+	.sb-inline-window { width: 100%; max-width: 100%; flex-shrink: 0; }
+	.sb-inline-window .modal-body { overflow: visible; padding: $s-3; }
+	.sb-passive, .sb-passive *, .sb-inline-window .modal-close, .superuser-button { pointer-events: none; }
+	.superuser-dock .dock-tile, .reaction .reaction-button, .mention-chips .superuser-button { pointer-events: all; }
+}
+
+.sb-page
+{
+	.sb-list-group .settings-crumb { display: none; }
+	.sb-settings-card
+	{
+		flex-shrink: 0;
+		min-width: 0;
+		.section-rows > .superuser-row { flex-wrap: wrap; }
+		.row-name, .settings-description { text-align: left; width: 100%; }
+	}
+	.sb-settings-submit { justify-content: flex-end; flex-shrink: 0; gap: $s-2; align-items: center; }
+	.sb-stack, .sb-field
+	{
+		flex-direction: column;
+		flex-shrink: 0;
+		min-width: 0;
+		gap: $s-2;
+	}
+	.sb-page-content
+	{
+		flex-grow: 1;
+		flex-shrink: 1;
+		min-height: 0;
+		gap: $s-3;
+		padding: $s-4;
+		> .ui-heading > .ui-caption { flex-grow: 0; color: $text-2; }
+	}
+	.sb-title { flex-grow: 1; font-size: $fs-title; font-weight: 600; color: $text-strong; }
+	.sb-layout-session
+	{
+		flex-direction: column;
+		flex-grow: 1;
+		flex-shrink: 0;
+		flex-basis: 0;
+		min-width: 0;
+		min-height: 0;
+		gap: $s-2;
+		> .sb-copy { color: $amber; font-size: $fs-label; flex-shrink: 0; white-space: normal; }
+	}
+	.sb-scroll { max-height: 320px; min-height: 0; }
+	.sb-columns, .sb-row { flex-wrap: wrap; flex-direction: row; min-width: 0; flex-shrink: 0; }
+	.sb-cell { flex-grow: 0; flex-shrink: 0; min-width: 0; width: 100%; }
+	.sb-row
+	{
+		gap: $s-2; align-items: center;
+		&.sb-start { align-items: flex-start; }
+		&.sb-end { align-items: flex-end; }
+		&.sb-stretch { align-items: stretch; }
+		> .sb-stack, > .metric-strip, > .sb-field { flex-grow: 1; flex-shrink: 1; flex-basis: 160px; }
+	}
+	.sb-card
+	{
+		padding: $s-3; gap: $s-3;
+		border-radius: $radius;
+		background-color: $bg-raised;
+		border: 1px solid $hairline;
+		> .ui-heading { color: $text-2; }
+		&.sb-rule { background-color: rgba( $accent, $tag-fill ); border-color: rgba( $accent, $tag-edge ); color: $accent; }
+		&.sb-ok { background-color: rgba( $green, $tag-fill ); border-color: rgba( $green, $tag-edge ); color: $green; }
+		&.sb-info { background-color: rgba( $status-info, $tag-fill ); border-color: rgba( $status-info, $tag-edge ); color: $status-info; }
+		&.sb-warn { background-color: rgba( $amber, $tag-fill ); border-color: rgba( $amber, $tag-edge ); color: $amber; }
+		&.sb-error { background-color: rgba( $red, $tag-fill ); border-color: rgba( $red, $tag-edge ); color: $red-text; }
+	}
+	.sb-callout { gap: $s-1; }
+	.sb-callout-title { font-size: $fs-label; font-weight: 700; }
+	.sb-copy { white-space: pre-line; font-size: $fs-body; color: $text-soft; line-height: 20px; }
+	.sb-divider { height: 1px; width: 100%; flex-shrink: 0; background-color: $hairline; }
+	.sb-field { gap: $s-1; min-width: 0; }
+	.sb-field-label { font-size: $fs-label; color: $text-2; }
+	.sb-field > .superuser-field, .sb-field > .superuser-dropdown { width: 100%; min-width: 0; }
+	.sb-switch { min-height: $row; flex-direction: row; align-items: center; gap: $s-2; }
+	.sb-switch .sb-field-label { flex-grow: 1; }
+	.sb-table { min-width: 0; flex-basis: auto; flex-grow: 0; flex-shrink: 0; }
+	.sb-tabs > .ui-nav { min-width: 0; gap: $s-1; }
+	.sb-tabs > .ui-nav .cell { min-width: 0; }
+	.sb-stack > .superuser-button, .sb-stack > .status-badge { align-self: flex-start; }
+	.superuser-button.tag-pill { gap: $s-1; }
+	.tag-pill .superuser-icon { width: 12px; height: 12px; font-size: $fs-kbd; }
+	.sb-colors { min-height: $row; }
+	.sb-token.superuser-button
+	{
+		width: 22px; height: 22px; padding: 0; border: 1px solid $control-edge; border-radius: $radius-sm;
+		&.sb-accent { color: $accent; background-color: $accent; }
+		&.sb-ok { color: $green; background-color: $green; }
+		&.sb-info { color: $status-info; background-color: $status-info; }
+		&.sb-warn { color: $amber; background-color: $amber; }
+		&.sb-danger { color: $red-text; background-color: $red-text; }
+		&:hover, &:focus { border-color: $text-strong; }
+	}
+}
+
+.sb-extensions
+{
+	flex-direction: column;
+	flex-shrink: 1;
+	min-width: 0;
+	min-height: $row;
+	&.sb-extensions-tabs { max-height: 36%; }
+
+	// Keep ticking for reloads without consuming a flex slot or a gap.
+	&.sb-extensions-empty
+	{
+		position: absolute;
+		width: 0;
+		height: 0;
+		min-height: 0;
+		pointer-events: none;
+	}
+
+	> .ui-nav
+	{
+		min-width: 0;
+		height: $row;
+		gap: $s-1;
+		> .ui-tabs { min-width: 0; flex-shrink: 1; overflow: hidden; }
+		> .superuser-dropdown
+		{
+			width: 152px;
+			min-width: 0;
+			max-width: 34%;
+			> .field { height: 26px; padding: 0 $s-2; }
+			.text { font-size: $fs-kbd; }
+		}
+		> .superuser-button { height: 26px; max-width: 28%; font-size: $fs-kbd; color: $text-2; }
+	}
+
+	// The page's own superuser-scroll moves; navigation and Close stay in reach.
+	> .sb-page
+	{
+		flex-grow: 0;
+		max-height: 220px;
+		overflow: hidden;
+		background-color: $bg-raised;
+		border-radius: $radius;
+		> .sb-page-content { padding: $s-3; overflow-x: hidden; }
+	}
+
+	&.sb-extensions-home { flex-shrink: 0; gap: $s-3; }
+
+	> .sb-extension-card
+	{
+		flex-direction: column;
+		flex-shrink: 0;
+		min-width: 0;
+		gap: $s-2;
+		padding: $s-3;
+		border-radius: $radius;
+		background-color: $bg-raised;
+		> .ui-heading > .ui-caption { flex-grow: 0; max-width: 40%; color: $text-2; }
+		> .sb-page { flex-grow: 0; flex-shrink: 0; }
+		> .sb-page > .sb-page-content { padding: 0; overflow: visible; }
+	}
+}
+
+.logs.pinned .sb-extensions, .bans.pinned .sb-extensions { display: none; }
+
+.superuser-modal.sb-full { width: 92%; height: 90%; }
+.modal-layer.sb-drawer > .superuser-modal.size-sheet
+{
+	transform: translateX( 0px );
+	&:intro { transform: translateX( 28px ); }
+}
+.modal-layer.sb-drawer:outro > .superuser-modal.size-sheet { transform: translateX( 28px ); }
+.reduce-motion .modal-layer.sb-drawer > .superuser-modal.size-sheet,
+.reduce-motion .modal-layer.sb-drawer > .superuser-modal.size-sheet:intro,
+.reduce-motion .modal-layer.sb-drawer:outro > .superuser-modal.size-sheet { transform: none; }

@@ -14,4 +14,8 @@ public sealed class SuperuserMenuServer
 
 	/// <summary>Whether the host is a dedicated server.</summary>
 	public bool Dedicated { get; set; }
+
+	/// <summary>Current staff note, empty when unset or the viewer may not read it.</summary>
+	public string Handoff { get; set; } = "";
+	public bool CanEditHandoff { get; set; }
 }

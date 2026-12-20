@@ -1,0 +1,150 @@
+@import "/Code/UI/Controls/_tokens.scss";
+
+.sb-records, .record-picker
+{
+	.hidden { display: none; }
+	.record-line, .record-controls, .record-part-bar, .record-toolbar, .record-property, .record-row
+	{
+		flex-direction: row;
+		min-width: 0;
+		align-items: center;
+		flex-shrink: 0;
+		gap: $s-2;
+	}
+	.record-line { gap: $s-1; }
+	.record-caption
+	{
+		flex-direction: column;
+		flex-grow: 1;
+		flex-shrink: 1;
+		min-width: 0;
+		gap: $s-1;
+	}
+	.record-name { font-family: $font-body; font-size: $fs-body; font-weight: 600; color: $text-strong; }
+	.record-desc, .record-notice
+	{
+		flex-shrink: 0;
+		min-width: 0;
+		white-space: normal;
+		word-break: break-all;
+		font-size: $fs-label;
+		font-weight: 400;
+		color: $text-2;
+		&.error { color: $red-text; }
+	}
+	.superuser-button.record-open
+	{
+		justify-content: flex-start;
+		flex-grow: 1;
+		flex-shrink: 1;
+		min-width: 0;
+		min-height: $bar-h;
+		height: auto;
+		gap: $s-2;
+		padding: $s-2;
+		> .button-label { display: none; }
+		> * { pointer-events: none; }
+		.record-icon { color: $accent; }
+		.status-badge
+		{
+			min-width: 0;
+			max-width: 44%;
+			flex-shrink: 1;
+			overflow: hidden;
+			> label { min-width: 0; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; }
+		}
+	}
+}
+
+// Keep Save, Cancel and the two tabs in view when an event expands past the page.
+.sb-page .sb-page-content > .sb-records, .sb-page .sb-records > .record-inspector,
+.sb-page .record-inspector > .record-parts
+{
+	min-height: 0;
+	flex-shrink: 1;
+}
+
+.sb-records
+{
+	&.record-busy > .sb-stack, &.record-busy > .sb-stack * { pointer-events: none; }
+	&.record-busy > .sb-stack { opacity: 0.55; }
+	.record-toolbar
+	{
+		flex-wrap: wrap;
+		> .superuser-field, .record-heading { flex-basis: 120px; flex-grow: 1; flex-shrink: 1; min-width: 0; }
+		.record-heading { font-size: $fs-title; color: $text-strong; font-weight: 600; }
+	}
+	.record-rows { flex-direction: column; gap: $s-1; flex-shrink: 0; min-width: 0; }
+	.record-row, .record-card
+	{
+		border: 1px solid $hairline;
+		border-radius: $radius;
+		background-color: $bg-raised;
+	}
+	.record-row, .record-part-bar
+	{
+		flex-wrap: wrap;
+		gap: $s-1;
+		padding: $s-1;
+		.record-open { flex-basis: 190px; }
+	}
+	.record-controls
+	{
+		gap: 0;
+		margin-left: auto;
+		.status-badge { margin-right: $s-2; .superuser-icon { width: $fs-label; height: $fs-label; font-size: $fs-label; color: $text-2; } }
+		.superuser-toggle { margin: 0 $s-2; }
+		.record-remove:hover, .record-remove:focus { background-color: rgba( $red, $status-fill ); .superuser-icon { color: $red-text; } }
+	}
+	.record-color { width: $icon; height: $icon; flex-shrink: 0; border: 1px solid $control-edge; border-radius: $radius-compact; }
+	.record-badges { flex-wrap: wrap; }
+	.record-card
+	{
+		gap: 0;
+		&.record-off .record-open { opacity: 0.58; }
+		.record-name { flex-grow: 1; }
+		.record-fields { border-top: 1px solid $hairline; padding: $s-3; }
+	}
+	.record-presets
+	{
+		flex-direction: row;
+		flex-shrink: 0;
+		flex-wrap: wrap;
+		gap: $s-1;
+		.superuser-filter-chip { gap: $s-1; }
+		.superuser-icon { width: $fs-label; height: $fs-label; font-size: $fs-label; color: $text-2; }
+		.active .superuser-icon { color: $accent; }
+	}
+	.record-parts > .record-add { gap: $s-1; &.ui-empty-action { align-self: center; } }
+	.record-property
+	{
+		min-height: $row;
+		flex-wrap: wrap;
+		.record-key { font-size: $fs-label; color: $text-2; flex-basis: 34%; flex-grow: 1; flex-shrink: 1; min-width: 100px; }
+		> .superuser-field, > .superuser-dropdown { flex-basis: 60%; flex-grow: 1; flex-shrink: 1; min-width: 120px; }
+	}
+	.record-rule-actions { justify-content: flex-end; flex-shrink: 0; }
+	.record-rule-actions .rule-reset { color: $text-2; font-size: $fs-kbd; height: 24px; }
+	.record-field .superuser-list-editor.rule-lists { padding: 0; }
+}
+
+.record-picker
+{
+	flex-direction: column;
+	height: 460px;
+	min-height: 0;
+	flex-shrink: 1;
+	gap: $s-3;
+	> .superuser-field { width: 100%; flex-shrink: 0; }
+	.record-catalog { min-height: 0; flex-direction: column; flex-grow: 1; flex-shrink: 1; gap: $s-4; }
+	.record-group { flex-direction: column; flex-shrink: 0; gap: $s-1; }
+	.superuser-button.record-option
+	{
+		flex-grow: 0;
+		flex-shrink: 0;
+		min-height: $bar-h;
+		.status-badge { max-width: 30%; }
+		.record-caption { flex-basis: 48%; }
+		.record-desc { text-align: left; }
+	}
+}

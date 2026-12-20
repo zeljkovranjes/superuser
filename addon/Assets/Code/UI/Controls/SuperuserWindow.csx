@@ -1,6 +1,6 @@
 /// <summary>
-/// The admin UI's floating window (the main menu and every popped-out section share it): a 32px title bar to drag it
-/// by (its title in mono capitals, a chip, a slot for tools, then Pin, Minimise, Maximise/Restore and Close at its
+/// The admin UI's floating window (the main menu and every popped-out section share it): a 40px title bar to drag it
+/// by (its title, a chip, a slot for tools, then Pin, Minimise, Maximise/Restore and Close at its
 /// right end), an optional strip under it (tabs left, search right), a padded body its owner fills and an optional
 /// footer (actions at the right, the primary last). Resizable windows size by their edges and corners; a double-click
 /// on the title bar maximises or restores. Minimised, it folds to its title bar where it stands: a click on the bar
@@ -15,8 +15,8 @@
 public sealed class SuperuserWindow : Sandbox.UI.Panel
 {
 	const string StyleSheetPath = "/Code/UI/Controls/SuperuserWindow.scss";
-	// The title bar's height with the window's two 1px borders (SuperuserWindow.scss $bar-h): a minimised window's height
-	const float MinimisedHeight = 34f;
+	// A folded window is exactly its title bar ($bar-h).
+	const float MinimisedHeight = 40f;
 
 	SuperuserWindowFrame _frame;
 	string _path;
@@ -67,7 +67,7 @@ public sealed class SuperuserWindow : Sandbox.UI.Panel
 	/// <summary>Told the new state when the Pin icon is pressed (the host may show or hide pinned windows).</summary>
 	public System.Action<bool> PinChanged { get; set; }
 
-	/// <param name="title">Its title (shown in capitals).</param>
+	/// <param name="title">Its title.</param>
 	/// <param name="path">Its place's file under <c>FileSystem.Data</c>, e.g. <c>superuser/windows/players.json</c>.</param>
 	/// <param name="leastWidth">The least it can be sized to (UI units); with <paramref name="leastHeight"/>.</param>
 	/// <param name="startWidth">Its size the first time (UI units), kept for good when it isn't <paramref name="resizable"/>.</param>
@@ -110,8 +110,10 @@ public sealed class SuperuserWindow : Sandbox.UI.Panel
 		_pin.AddClass( "window-pin-button" );
 		System.Action minimise = ToggleMinimised;
 		_minimise = controls.AddChild( new SuperuserIconButton( "window-minimize", SuperuserLocale.Text( "Minimise" ), "", minimise ) );
+		_minimise.AddClass( "window-size" );
 		System.Action maximise = ToggleMaximised;
 		_maximise = controls.AddChild( new SuperuserIconButton( "window-maximize", SuperuserLocale.Text( "Maximise" ), "", maximise ) );
+		_maximise.AddClass( "window-size" );
 		_maximise.SetClass( "hidden", !_resizable );
 		System.Action close = Close;
 		_close = controls.AddChild( new SuperuserIconButton( "close", SuperuserLocale.Text( "Close" ), "Esc", close ) );
@@ -138,11 +140,19 @@ public sealed class SuperuserWindow : Sandbox.UI.Panel
 		_close.SetClass( "hidden", close is null );
 	}
 
-	// The close icon: its owner's close
+	// The close icon and Escape ask the owner for the same close, including any unsaved-work prompt.
 	void Close()
 	{
+		RequestClose();
+	}
+
+	/// <summary>Asks the owner to close this window. False when the window has no close action.</summary>
+	public bool RequestClose()
+	{
 		var close = _closeAction;
-		if ( close is not null ) close();
+		if ( close is null ) return false;
+		close();
+		return true;
 	}
 
 	/// <summary>Its title.</summary>
@@ -153,7 +163,7 @@ public sealed class SuperuserWindow : Sandbox.UI.Panel
 	}
 
 	/// <summary>
-	/// The chip after the title: <paramref name="words"/> in mono capitals ("" hides it), amber when
+	/// The chip after the title: <paramref name="words"/> ("" hides it), amber when
 	/// <paramref name="warn"/> (never colour alone: the words say it), <paramref name="tip"/> on hover.
 	/// </summary>
 	public void SetChip( string words, bool warn, string tip )
@@ -366,7 +376,7 @@ public sealed class SuperuserWindow : Sandbox.UI.Panel
 		var compact = !_menuOpen && _frame.Pinned && !maximised && !minimised;
 		Style.Height = compact ? null : Sandbox.UI.Length.Pixels( maximised ? _screenHeight : minimised ? MinimisedHeight : _frame.Height );
 		Style.MaxHeight = compact ? Sandbox.UI.Length.Pixels( _frame.Height ) : null;
-		_minimise.SetIcon( minimised ? "window-restore" : "window-minimize" );
+		_minimise.SetIcon( minimised ? "chevron-up" : "window-minimize" );
 		_minimise.Rename( minimised ? SuperuserLocale.Text( "Open" ) : SuperuserLocale.Text( "Minimise" ) );
 		_maximise.SetIcon( maximised ? "window-restore" : "window-maximize" );
 		_maximise.Rename( maximised ? SuperuserLocale.Text( "Restore" ) : SuperuserLocale.Text( "Maximise" ) );

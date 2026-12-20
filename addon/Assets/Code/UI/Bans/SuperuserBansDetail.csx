@@ -1,260 +1,234 @@
-/// <summary>
-/// The selected restriction under the Bans table: the player (avatar, name, Steam ID), punishment short ID and IP tag,
-/// who issued it and when it ends, its whole reason, its edit history, inline Amend (length or reason, when permitted),
-/// Lift (with optional reason) and Open player. Hidden while nothing is selected. Made once; showing another
-/// restriction sets texts only.
-/// </summary>
+/// <summary>The header and lift action stay fixed. Only the facts and edit history scroll.</summary>
 public sealed class SuperuserBansDetail : Sandbox.UI.Panel
 {
-	const int MostShownEdits = 3;
-
-	SuperuserAvatar _avatar;
+	SuperuserBansSection _section;
+	SuperuserMenuData _data;
+	SuperuserMenuQuery _query;
+	System.Action _close;
+	Sandbox.UI.Label _status;
 	Sandbox.UI.Label _name;
-	Sandbox.UI.Label _steamId;
-	Sandbox.UI.Label _shortId;
-	Sandbox.UI.Label _ip;
-	Sandbox.UI.Label _facts;
+	Sandbox.UI.Label _issuer;
+	Sandbox.UI.Label _source;
+	Sandbox.UI.Label _end;
 	Sandbox.UI.Label _reason;
-	Sandbox.UI.Panel _editsPanel;
-	List<Sandbox.UI.Label> _editLines = new List<Sandbox.UI.Label>();
-	Sandbox.UI.Label _editMore;
-	SuperuserTextField _why;
+	Sandbox.UI.Panel _evidence;
+	Sandbox.UI.Panel _history;
+	Sandbox.UI.Panel _editor;
+	SuperuserSegmented _field;
+	SuperuserTextField _value;
+	SuperuserButton _save;
+	Sandbox.UI.Label _error;
 	SuperuserButton _lift;
-	Sandbox.UI.Panel _amendRow;
-	SuperuserSegmented _amendField;
-	SuperuserTextField _amendValue;
-	SuperuserButton _amend;
-	SuperuserMenuRestriction _shown;
-	bool _lifting;
-	string _refusal = "";
-	string _amendRefusal = "";
+	Sandbox.UI.Panel _footer;
+	Sandbox.UI.Panel _revoked;
+	Sandbox.UI.Label _by;
+	Sandbox.UI.Label _why;
+	int _stamp = -1;
+	int _version = -1;
+	int _request;
+	bool _focusEdit;
+	long _minute = -1;
 
-	/// <summary>Told the lift reason typed ("" for none) when Lift is pressed or Enter typed in the reason.</summary>
-	public System.Action<string> Lift { get; set; }
+	public SuperuserMenuRestriction Record { get; private set; }
 
-	/// <summary>The field chosen in the inline Amend control ("reason" or "length").</summary>
-	public string AmendField => _amendField is null ? "reason" : _amendField.Value;
-
-	/// <summary>Told the trimmed new value when Amend is submitted (read <see cref="AmendField"/> for which field).</summary>
-	public System.Action<string> Amend { get; set; }
-
-	/// <summary>Told when Open player is pressed.</summary>
-	public System.Action Open { get; set; }
-
-	public SuperuserBansDetail()
+	public void Build( SuperuserBansSection section, SuperuserMenuRestriction record, System.Action close, bool edit )
 	{
-		AddClass( "bans-detail" );
-		AddClass( "hidden" );
-		BuildTop();
-		_facts = SuperuserText.Clip( AddChild( new Sandbox.UI.Label( "" ) ) );
-		_facts.AddClass( "bans-detail-facts" );
-		_reason = SuperuserText.Clamp( AddChild( new Sandbox.UI.Label( "" ) ), 2, 18f );
-		_reason.AddClass( "bans-detail-reason" );
-		BuildEdits();
-		BuildAmend();
-	}
-
-	void BuildTop()
-	{
-		var top = AddChild<Sandbox.UI.Panel>( "bans-detail-top" );
-		var who = top.AddChild<Sandbox.UI.Panel>( "bans-detail-who" );
-		_avatar = who.AddChild( new SuperuserAvatar() );
-		var names = who.AddChild<Sandbox.UI.Panel>( "bans-detail-names" );
-		_name = SuperuserText.Clip( names.AddChild( new Sandbox.UI.Label( "" ) ) );
-		_name.AddClass( "bans-detail-name" );
-		_steamId = names.AddChild( new Sandbox.UI.Label( "" ) );
-		_steamId.AddClass( "bans-detail-id" );
-		_shortId = names.AddChild( new Sandbox.UI.Label( "" ) );
-		_shortId.AddClass( "bans-detail-short" );
-		_shortId.AddClass( "hidden" );
-		_ip = names.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "IP" ) ) );
-		_ip.AddClass( "bans-detail-badge" );
-		_ip.AddClass( "hidden" );
-		_ip.Tooltip = SuperuserLocale.Text( "IP ban: also keeps out players joining from their network address." );
-		_ip.TooltipClass = "superuser-tooltip";
-		var actions = top.AddChild<Sandbox.UI.Panel>( "bans-detail-actions" );
-		_why = actions.AddChild( new SuperuserTextField() );
-		_why.AddClass( "superuser-field" );
-		_why.AddClass( "bans-detail-why" );
-		_why.Placeholder = SuperuserLocale.Text( "Reason (optional)" );
-		System.Func<string, bool> keys = Typed;
-		_why.Keys = keys;
-		System.Action lift = Pressed;
-		_lift = actions.AddChild( new SuperuserButton( SuperuserLocale.Text( "Lift ban" ), "secondary", lift ) );
-		System.Action open = () =>
+		_section = section;
+		_data = SuperuserMenuSections.Data( this );
+		_query = SuperuserRanksRules.Query( "restrictions", "detail", record.Id, 0 );
+		Record = record;
+		_close = close;
+		_focusEdit = edit;
+		AddClass( "player-profile bans-detail" );
+		var header = AddChild<Sandbox.UI.Panel>( "player-header" );
+		header.AddChild( new SuperuserAvatar() ).Show( record.SteamId );
+		var identity = header.AddChild<Sandbox.UI.Panel>( "player-words" );
+		_name = SuperuserText.Clip( identity.AddChild( new Sandbox.UI.Label( record.Player, "profile-name" ) ) );
+		var id = identity.AddChild( SuperuserPlayerTools.SteamButton() );
+		id.Text = record.SteamId;
+		_status = header.AddChild( new Sandbox.UI.Label( "", "ban-remaining" ) );
+		ShowStatus( section.Now() );
+		if ( section.Profiles() )
 		{
-			var told = Open;
-			if ( told is not null ) told();
+			System.Action open = () => { section.Profile( record.SteamId ); };
+			header.AddChild( new SuperuserButton( SuperuserLocale.Text( "Open profile" ), "ghost profile-link", open ) );
+		}
+		header.AddChild( new SuperuserIconButton( "close", SuperuserLocale.Text( "Close" ), "Esc", close ) ).AddClass( "player-close" );
+
+		var body = AddChild<Sandbox.UI.Panel>( "ban-scroll superuser-scroll" );
+		var details = body.AddChild<Sandbox.UI.Panel>( "ban-card" );
+		var head = SectionHeader.Add( details, SuperuserLocale.Text( record.Kind == "ban" ? "Ban details" : "Gag details" ) );
+		head.AddChild( new Sandbox.UI.Label( "ID " + record.ShortId, "ban-mono" ) );
+		_issuer = Fact( details, "Issued by", record.Issuer );
+		_source = Fact( details, "Source", record.Source );
+		Fact( details, "Started", SuperuserLogsTime.Exact( record.CreatedTicks ) );
+		_end = Fact( details, "Expires", "" );
+		_reason = details.AddChild( new Sandbox.UI.Label( "", "ban-text" ) );
+		_revoked = body.AddChild<Sandbox.UI.Panel>( "ban-card ban-revoked hidden" );
+		SectionHeader.Add( _revoked, SuperuserLocale.Text( record.Kind == "ban" ? "Unbanned" : "Ungagged" ) );
+		_by = _revoked.AddChild( new Sandbox.UI.Label( "", "ban-mono" ) );
+		_why = _revoked.AddChild( new Sandbox.UI.Label( "", "ban-text" ) );
+		_evidence = body.AddChild<Sandbox.UI.Panel>( "ban-card hidden" );
+		_editor = body.AddChild<Sandbox.UI.Panel>( "ban-edit hidden" );
+		SectionHeader.Add( _editor, SuperuserLocale.Text( "Quick edit" ) );
+		var bar = _editor.AddChild<Sandbox.UI.Panel>( "ban-edit-row" );
+		_field = bar.AddChild( new SuperuserSegmented() );
+		_field.Add( "reason", SuperuserLocale.Text( "Reason" ), "", "" );
+		_field.Add( "length", SuperuserLocale.Text( "Duration" ), "", "" );
+		_field.Set( "reason", false );
+		_value = SearchInput.Plain( bar, SuperuserLocale.Text( "New reason" ), "", SuperuserModerationRecord.MaximumReasonLength );
+		System.Action<string> choose = value =>
+		{
+			_value.Text = "";
+			_value.Placeholder = SuperuserLocale.Text( value == "length" ? "Total from start: 2h, 7d, perm" : "New reason" );
+			_error.AddClass( "hidden" );
+			_value.Focus();
 		};
-		actions.AddChild( new SuperuserButton( SuperuserLocale.Text( "Open player" ), "ghost", open ) );
+		_field.Changed = choose;
+		System.Action submit = Save;
+		_save = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Save" ), "secondary", submit ) );
+		System.Func<string, bool> keys = key => { if ( key != "enter" ) return false; Save(); return true; };
+		_value.Keys = keys;
+		_error = _editor.AddChild( new Sandbox.UI.Label( "", "ban-error hidden" ) );
+		_history = body.AddChild<Sandbox.UI.Panel>( "ban-history hidden" );
+		_footer = AddChild<Sandbox.UI.Panel>( "ban-footer hidden" );
+		System.Action lift = () => { _section.Confirm( Record ); };
+		_lift = _footer.AddChild( new SuperuserButton( SuperuserLocale.Text( record.Kind == "ban" ? "Unban Player" : "Ungag Player" ), "secondary", lift ) );
+		Facts();
+		Refresh();
 	}
 
-	void BuildEdits()
+	static Sandbox.UI.Label Fact( Sandbox.UI.Panel parent, string title, string value )
 	{
-		_editsPanel = AddChild<Sandbox.UI.Panel>( "bans-detail-edits" );
-		_editsPanel.AddClass( "hidden" );
-		_editMore = SuperuserText.Clip( _editsPanel.AddChild( new Sandbox.UI.Label( "" ) ) );
-		_editMore.AddClass( "bans-detail-edit" );
-		_editMore.AddClass( "hidden" );
-		for ( int i = 0; i < MostShownEdits; i++ )
+		var row = parent.AddChild<Sandbox.UI.Panel>( "ban-fact" );
+		row.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( title ), "ban-key" ) );
+		return row.AddChild( new Sandbox.UI.Label( value, "ban-mono" ) );
+	}
+
+	void Facts()
+	{
+		_name.Text = Record.Player;
+		_issuer.Text = Record.Issuer;
+		_source.Text = Record.Ip ? Record.Source + " / " + Record.TypeName : Record.Source;
+		_end.Text = Record.ExpiresTicks == 0 ? SuperuserLocale.Text( "Permanent" ) : SuperuserLogsTime.Exact( Record.ExpiresTicks );
+		_reason.Text = Record.Reason;
+		_revoked.SetClass( "hidden", Record.RevokedTicks == 0 );
+		if ( Record.RevokedTicks > 0 )
 		{
-			var line = SuperuserText.Clip( _editsPanel.AddChild( new Sandbox.UI.Label( "" ) ) );
-			line.AddClass( "bans-detail-edit" );
-			line.AddClass( "hidden" );
-			line.TooltipClass = "superuser-tooltip";
-			_editLines.Add( line );
+			_by.Text = Record.RevokedBy + "  /  " + SuperuserLogsTime.Exact( Record.RevokedTicks );
+			_why.Text = Record.RevokeReason;
 		}
 	}
 
-	void BuildAmend()
+	void Evidence()
 	{
-		_amendRow = AddChild<Sandbox.UI.Panel>( "bans-detail-amend" );
-		_amendRow.AddClass( "hidden" );
-		_amendField = _amendRow.AddChild( new SuperuserSegmented() );
-		_amendField.AddClass( "bans-detail-amend-field" );
-		_amendField.Add( "reason", SuperuserLocale.Text( "Reason" ), "", SuperuserLocale.Text( "Change the reason" ) );
-		_amendField.Add( "length", SuperuserLocale.Text( "Length" ), "", SuperuserLocale.Text( "Change the length from when it was issued" ) );
-		_amendField.Set( "reason", false );
-		System.Action<string> fieldChanged = AmendFieldChanged;
-		_amendField.Changed = fieldChanged;
-		_amendValue = _amendRow.AddChild( new SuperuserTextField() );
-		_amendValue.AddClass( "superuser-field" );
-		_amendValue.AddClass( "bans-detail-amend-value" );
-		_amendValue.Placeholder = SuperuserLocale.Text( "New reason" );
-		_amendValue.MaxLength = SuperuserModerationRecord.MaximumReasonLength;
-		System.Func<string, bool> amendKeys = AmendTyped;
-		_amendValue.Keys = amendKeys;
-		System.Action amend = AmendPressed;
-		_amend = _amendRow.AddChild( new SuperuserButton( SuperuserLocale.Text( "Amend" ), "secondary", amend ) );
-	}
-
-	void AmendFieldChanged( string value )
-	{
-		_amendValue.Placeholder = SuperuserLocale.Text( value == "length" ? "New length (30m, 2h, 7d, perm)" : "New reason" );
-		_amendValue.RemoveClass( "invalid" );
-		if ( _shown is not null ) _amend.Tooltip = "/" + SuperuserBansLines.Amend( _shown, value, "<value>" );
-	}
-
-	bool Typed( string key )
-	{
-		if ( key != "enter" ) return false;
-		Pressed();
-		return true;
-	}
-
-	bool AmendTyped( string key )
-	{
-		if ( key != "enter" ) return false;
-		AmendPressed();
-		return true;
-	}
-
-	void Pressed()
-	{
-		if ( _shown is null || _lifting || _refusal != "" ) return;
-		var told = Lift;
-		var reason = _why.Text ?? "";
-		_why.Text = "";
-		if ( told is not null ) told( reason );
-	}
-
-	void AmendPressed()
-	{
-		if ( _shown is null || _amendRefusal != "" ) return;
-		var value = (_amendValue.Text ?? "").Trim();
-		if ( value == "" )
+		_evidence.DeleteChildren( true );
+		var audit = _data.Has( SuperuserPermissions.AuditRead );
+		var block = audit && Record.BlockedId != "" && _data.Has( SuperuserPermissions.EvasionReview );
+		var clip = audit && Record.ClipId != "" && _data.Has( "canticheat.view" );
+		_evidence.SetClass( "hidden", !block && !clip );
+		if ( !block && !clip ) return;
+		var head = SectionHeader.Add( _evidence, SuperuserLocale.Text( "Evidence" ) );
+		if ( clip )
 		{
-			_amendValue.AddClass( "invalid" );
-			_amendValue.Focus();
-			return;
+			System.Action watch = () => { SuperuserLogReplay.Watch( this, Record.ClipId ); };
+			head.AddChild( new SuperuserButton( SuperuserLocale.Text( "Watch Clip" ), "secondary", watch ) );
 		}
-		_amendValue.RemoveClass( "invalid" );
-		var told = Amend;
-		_amendValue.Text = "";
-		if ( told is not null ) told( value );
-	}
-
-	public void ShowNone()
-	{
-		_shown = null;
-		AddClass( "hidden" );
-	}
-
-	/// <summary>Shows <paramref name="restriction"/>; <paramref name="lifting"/> while its lift waits for the host; <paramref name="refusal"/> why it can't be lifted and <paramref name="amendRefusal"/> why it can't be amended ("" when permitted).</summary>
-	public void ShowRestriction( SuperuserMenuRestriction restriction, bool lifting, string refusal, string amendRefusal )
-	{
-		var other = _shown is null || _shown.Id != restriction.Id;
-		_shown = restriction;
-		_lifting = lifting;
-		_refusal = refusal ?? "";
-		_amendRefusal = amendRefusal ?? "";
-		RemoveClass( "hidden" );
-		if ( other ) _why.Text = "";
-		_avatar.Show( restriction.SteamId );
-		_name.Text = restriction.Name != "" ? restriction.Name : SuperuserLocale.Text( "Unknown player" );
-		_steamId.Text = restriction.SteamId;
-		_shortId.Text = restriction.ShortId != "" ? "#" + restriction.ShortId : "";
-		_shortId.SetClass( "hidden", restriction.ShortId == "" );
-		_shortId.Tooltip = restriction.Id != "" ? "Punishment ID: " + restriction.Id : "";
-		_shortId.TooltipClass = "superuser-tooltip";
-		_ip.SetClass( "hidden", !restriction.Ip );
-		_reason.Text = restriction.Reason;
-		var ban = restriction.Kind == "ban";
-		_lift.Text = SuperuserLocale.Text( lifting ? "Lifting…" : ban ? "Lift ban" : "Ungag" );
-		_lift.SetEnabled( !lifting && _refusal == "", lifting ? SuperuserLocale.Text( "Waiting for the server" ) : _refusal );
-		if ( !lifting && _refusal == "" ) _lift.Tooltip = "/" + SuperuserBansLines.Lift( restriction, "" );
-		_why.SetClass( "hidden", _refusal != "" );
-		ShowEdits( restriction );
-		ShowAmend( restriction, other );
-		ShowTime( System.DateTime.UtcNow.Ticks );
-	}
-
-	void ShowEdits( SuperuserMenuRestriction restriction )
-	{
-		var edits = restriction.Edits;
-		var count = edits is null ? 0 : edits.Count;
-		_editsPanel.SetClass( "hidden", count == 0 );
-		if ( count == 0 ) return;
-		var start = Math.Max( 0, count - MostShownEdits );
-		_editMore.Text = start == 1 ? "1 earlier edit" : start + " earlier edits";
-		_editMore.SetClass( "hidden", start == 0 );
-		for ( int i = 0; i < MostShownEdits; i++ )
+		if ( block )
 		{
-			var index = start + i;
-			var line = _editLines[i];
-			if ( index >= count )
+			Fact( _evidence, "Blocked account", Record.BlockedId );
+			Fact( _evidence, "Last attempt", SuperuserLogsTime.Exact( Record.BlockedTicks ) );
+		}
+	}
+
+	void Edits()
+	{
+		_history.DeleteChildren( true );
+		_history.SetClass( "hidden", Record.Edits.Count == 0 );
+		if ( Record.Edits.Count == 0 ) return;
+		SectionHeader.Add( _history, SuperuserLocale.Text( "Edit history" ) );
+		for ( int i = Record.Edits.Count - 1; i >= 0; i-- )
+		{
+			var edit = Record.Edits[i];
+			var item = _history.AddChild<Sandbox.UI.Panel>( "ban-history-row" );
+			item.AddChild( new Sandbox.UI.Label( SuperuserLogsTime.Exact( edit.AtTicks ), "ban-mono" ) );
+			item.AddChild( new Sandbox.UI.Label( SuperuserModerationMenu.FormatEdit( edit.Field, edit.From, edit.To, edit.ActorName ), "ban-text" ) );
+		}
+	}
+
+	public void Refresh()
+	{
+		var now = _section.Now();
+		var changed = _version != _data.Version();
+		if ( changed )
+		{
+			_version = _data.Version();
+			var page = _data.Page( _query );
+			if ( page.State == "failed" || (page.State == "ok" && page.Items.Count == 0) ) { _close(); return; }
+			if ( page.State == "ok" && _stamp != page.Stamp )
 			{
-				line.AddClass( "hidden" );
-				continue;
+				if ( page.Items[0] is not SuperuserMenuRestriction live || live.Id != Record.Id ) { _close(); return; }
+				var editsChanged = _stamp < 0 || Record.Edits.Count != live.Edits.Count;
+				var evidenceChanged = _stamp < 0 || Record.ClipId != live.ClipId || Record.BlockedTicks != live.BlockedTicks || Record.BlockedId != live.BlockedId;
+				Record = live;
+				_stamp = page.Stamp;
+				Facts();
+				if ( editsChanged ) Edits();
+				if ( evidenceChanged ) Evidence();
 			}
-			var edit = edits[index];
-			line.Text = SuperuserModerationMenu.FormatEdit( edit.Field, edit.From, edit.To, edit.ActorName );
-			line.Tooltip = edit.AtTicks > 0 ? SuperuserLogsTime.Exact( edit.AtTicks ) : "";
-			line.RemoveClass( "hidden" );
 		}
-	}
-
-	void ShowAmend( SuperuserMenuRestriction restriction, bool other )
-	{
-		_amendRow.SetClass( "hidden", _amendRefusal != "" );
-		if ( other )
+		var minute = Math.Max( 0L, (Record.ExpiresTicks - now + 599999999L) / 600000000L );
+		if ( changed || minute != _minute )
 		{
-			_amendValue.Text = "";
-			_amendValue.RemoveClass( "invalid" );
+			_minute = minute;
+			ShowStatus( now );
+			_editor.SetClass( "hidden", !_section.CanChange( Record, true ) );
+			_footer.SetClass( "hidden", !_section.CanChange( Record, false ) );
+			if ( _focusEdit && !_editor.HasClass( "hidden" ) ) _value.Focus();
+			_focusEdit = false;
 		}
-		if ( _amendRefusal == "" ) _amend.Tooltip = "/" + SuperuserBansLines.Amend( restriction, _amendField.Value, "<value>" );
+		if ( _request == 0 ) return;
+		var result = _data.Result( _request );
+		if ( result is not null && result.State == "pending" ) return;
+		_request = 0;
+		_save.SetEnabled( true, "" );
+		_lift.SetEnabled( true, "" );
+		if ( result is not null && result.State == "ok" ) _value.Text = "";
+		else Error( result is null ? SuperuserLocale.Text( "Check the current record before retrying." ) : result.Text );
 	}
 
-	/// <summary>Brings "ends in" up to <paramref name="nowTicks"/>.</summary>
-	public void ShowTime( long nowTicks )
+	void ShowStatus( long now )
 	{
-		if ( _shown is null ) return;
-		var by = _shown.ActorName != "" ? _shown.ActorName : SuperuserLocale.Text( "Server" );
-		var policy = _shown.Policy ? " (warning policy)" : "";
-		var what = (_shown.Kind == "ban" ? "Banned by " : "Gagged by ") + by + policy + " " + SuperuserMenuTime.Ago( _shown.CreatedTicks );
-		var ends = _shown.ExpiresTicks == 0 ? "Permanent."
-			: "Ends in " + SuperuserLogsTime.Left( SuperuserLogsTime.SecondsUntil( _shown.ExpiresTicks, nowTicks ) ) + ", " + SuperuserLogsTime.Exact( _shown.ExpiresTicks ) + ".";
-		var text = what + ". " + ends;
-		if ( _facts.Text != text ) _facts.Text = text;
+		var text = Record.Status( now );
+		_status.Text = Record.State == "active" && Record.ExpiresTicks > now ? SuperuserLocale.Format( "{0} left", text, null, null ) : text;
+	}
+
+	void Error( string message )
+	{
+		_error.Text = message;
+		_error.RemoveClass( "hidden" );
+	}
+
+	void Save()
+	{
+		if ( _request != 0 || !_section.CanChange( Record, true ) ) return;
+		var value = (_value.Text ?? "").Trim();
+		if ( _field.Value == "length" )
+		{
+			var duration = SuperuserDuration.Parse( value );
+			if ( duration is null ) { Error( SuperuserLocale.Text( "Use a duration such as 30m, 2h, 7d or perm." ) ); return; }
+			if ( !duration.IsPermanent && duration.Seconds <= (_section.Now() - Record.CreatedTicks) / 10000000L )
+			{
+				Error( SuperuserLocale.Text( "Choose a duration that ends after now, measured from the original start." ) );
+				return;
+			}
+		}
+		else if ( !SuperuserModerationRecord.IsReason( value ) ) { Error( SuperuserLocale.Text( "Enter a new reason." ) ); return; }
+		var line = SuperuserBansLines.Amend( Record, _field.Value, value );
+		_request = SuperuserMenuSections.Change( this, line, "", "" );
+		if ( _request == 0 ) return;
+		_error.AddClass( "hidden" );
+		_save.SetEnabled( false, "" );
+		_lift.SetEnabled( false, "" );
 	}
 }

@@ -1,0 +1,124 @@
+@import "/Code/UI/Controls/_tokens.scss";
+
+.superuser-modal.asset-picker
+{
+	&.size-l { width: 842px; height: 758px; }
+	.modal-body { padding: 0 $s-4 $s-3; overflow: hidden; }
+	.modal-footer { flex-wrap: nowrap; padding: $s-2 $s-4; }
+	.asset-clear { margin-right: auto; }
+	.asset-browser, .asset-grid
+	{
+		flex-direction: column;
+		flex-grow: 1;
+		flex-shrink: 1;
+		min-height: 0;
+		min-width: 0;
+	}
+	.asset-browser { position: relative; gap: $s-3; }
+	.sb-asset-toolbar .ui-tabs .cell-label { min-width: 0; flex-shrink: 1; }
+	.sb-asset-toolbar .ui-tabs .asset-tab-count { flex-shrink: 0; }
+	.asset-grid { overflow-x: hidden; overflow-y: scroll; }
+	.asset-spacer, .asset-row { flex-shrink: 0; }
+	.asset-row { flex-direction: row; gap: $s-2; padding-bottom: $s-2; }
+	.asset-card
+	{
+		flex-direction: column;
+		flex-basis: 0;
+		flex-grow: 1;
+		min-width: 0;
+		border: 1px solid $control-edge;
+		border-radius: $radius-popover;
+		background-color: $tone-alt;
+		overflow: hidden;
+		transition: border-color $t-hover $ease-out;
+		&:hover { border-color: rgba( $text, $status-edge ); }
+		&.unavailable { opacity: 0.55; }
+		&.vacant { opacity: 0; pointer-events: none; }
+		&.selected
+		{
+			border-color: rgba( $red-text, $status-edge );
+			.superuser-button.secondary
+			{
+				color: $red-text;
+				border-color: rgba( $red-text, $status-edge );
+				background-color: rgba( $red-text, $tag-fill );
+				&:hover { background-color: rgba( $red-text, $status-fill ); }
+			}
+		}
+		.manual-id { display: none; }
+		&.manual .manual-id { display: flex; }
+	}
+	.tone-muted .asset-card.selected,
+	.tone-ok .asset-card.selected,
+	.tone-warn .asset-card.selected,
+	.tone-info .asset-card.selected
+	{
+		border-color: $control-edge;
+		.superuser-button.secondary
+		{
+			color: $text;
+			border-color: $control-edge;
+			background-color: rgba( $text, $tag-fill );
+			&:hover { background-color: rgba( $text, $status-fill ); }
+		}
+	}
+	.tone-ok .asset-card.selected { border-color: $green; .superuser-button.secondary { color: $green; } }
+	.tone-info .asset-card.selected { border-color: $status-info; .superuser-button.secondary { color: $status-info; } }
+	.tone-warn .asset-card.selected { border-color: $amber; .superuser-button.secondary { color: $amber; } }
+	.asset-badge
+	{
+		position: absolute;
+		left: $s-2;
+		bottom: $s-2;
+		max-width: 90%;
+		padding: $s-1 $s-2;
+		background-color: $bg-window;
+		border-radius: $radius-compact;
+		color: $text-strong;
+		font-family: $font-ui;
+		font-size: $fs-badge;
+	}
+	.asset-thumb
+	{
+		position: relative;
+		flex-shrink: 0;
+		align-items: center;
+		justify-content: center;
+		background-color: $bg-recessed;
+		background-position: center;
+		background-size: contain;
+		background-repeat: no-repeat;
+		border-bottom: 1px solid $hairline;
+	}
+	.asset-icon { font-family: "Material Symbols Outlined"; font-size: 38px; color: $text-3; }
+	.asset-status { position: absolute; top: $s-2; right: $s-2; background-color: $bg-window; }
+	.asset-meta
+	{
+		min-width: 0;
+		flex-direction: column;
+		padding: $s-2;
+		.asset-name { height: 22px; align-items: center; gap: $s-1; }
+		.asset-title { min-width: 0; flex-grow: 1; flex-shrink: 1; font-family: $font-body; font-size: $fs-body; font-weight: 700; color: $text-strong; }
+		.asset-path { height: 18px; font-family: $font-ui; font-size: $fs-badge; color: $text-time; pointer-events: all; }
+		.asset-path:hover { color: $text-soft; }
+		.superuser-button { margin-top: $s-2; height: 28px; min-height: 28px; width: 100%; border-radius: $radius-compact; font-size: $fs-label; }
+	}
+	.asset-tooltip
+	{
+		position: absolute;
+		bottom: $s-1;
+		left: $s-1;
+		right: $s-1;
+		pointer-events: none;
+		background-color: $bg-dialog;
+		color: $text-strong;
+		border: 1px solid $control-edge;
+		border-radius: $radius-compact;
+		padding: $s-2;
+		font-family: $font-ui;
+		font-size: $fs-kbd;
+		white-space: normal;
+		word-break: break-all;
+	}
+	.hidden { display: none; }
+}

@@ -5,6 +5,10 @@
 /// </summary>
 public class SuperuserStore
 {
+	// The active store owns the daily writer. A retained script delegate can go stale across an editor hotload.
+	public virtual bool UsesDailyAudit() => false;
+	public virtual string AppendDailyAudit( SuperuserAuditEntry entry ) => "This store doesn't support daily audit logs.";
+
 	/// <summary>The file's text; null when it doesn't exist, "" when it exists but can't be read.</summary>
 	public virtual string Read( string path ) => null;
 

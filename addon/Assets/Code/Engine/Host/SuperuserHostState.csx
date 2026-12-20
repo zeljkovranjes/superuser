@@ -7,6 +7,7 @@ public sealed class SuperuserHostState
 {
 	const float TrackSeconds = 0.25f;
 	const float SyncSeconds = 1f;
+	const float ConsoleNoticeSeconds = 30f * 60f;
 	const float SaveRetrySeconds = 5f;
 	const float AuditedMarkSeconds = 5f;
 	const float CatalogResendSeconds = 5f;
@@ -40,6 +41,7 @@ public sealed class SuperuserHostState
 	SuperuserAnsweredRequests _answered = new SuperuserAnsweredRequests();
 	SuperuserDispatcher _dispatcher = new SuperuserDispatcher();
 	SuperuserRankResolver _resolver;
+	List<SuperuserRankTest> _rankTests;
 	List<string> _modulePermissions = new List<string>();
 	List<string> _modulePermissionOwners = new List<string>();
 	Dictionary<string, string> _permissionTitles = new Dictionary<string, string>();
@@ -64,13 +66,19 @@ public sealed class SuperuserHostState
 	Dictionary<string, float> _slowNoticed = new Dictionary<string, float>();
 	SuperuserRateLimiter _limiter = new SuperuserRateLimiter( 8, 1 );
 	HashSet<string> _gagged = new HashSet<string>();
+	Dictionary<string, string> _muteReasons;
 	List<string> _notices = new List<string>();
 	SuperuserInvocation _invocation;
 	bool _cancelled;
 	bool _ready;
 	bool _catalogsDirty = true;
+	public bool LabelsChanged;
+	public string BoardLabel = "";
+	public SBScoreboardLayout PublicBoard;
+	public SBLabelBinding BoardField;
 	float _trackedAt = -100f;
 	float _syncedAt = -100f;
+	float _nextConsoleNotice;
 	float _saveAt;
 	float _auditedAt;
 	float _backupAt = -100f;
@@ -167,8 +175,8 @@ public sealed class SuperuserHostState
 	SuperuserActivityLog _activity;
 	public SuperuserActivityLog Activity => _activity ??= new SuperuserActivityLog();
 
-	/// <summary>Ranks deleted since the host started, each as the edits that make it again (definition, then limits): /group restore.</summary>
-	public Dictionary<string, List<SuperuserRankEdit>> DeletedRanks { get; private set; } = new Dictionary<string, List<SuperuserRankEdit>>();
+	/// <summary>Ranks deleted since the host started, each as one definition and limits snapshot for /group restore.</summary>
+	public Dictionary<string, SuperuserRankEdit> DeletedRanks { get; private set; } = new Dictionary<string, SuperuserRankEdit>();
 
 	/// <summary>Why the last save failed ("" when saving works), and the last backup.</summary>
 	public string SaveError => _saveError;
@@ -194,6 +202,16 @@ public sealed class SuperuserHostState
 	/// <summary>Staff who vanished: hidden from players without admin.vanish while online.</summary>
 	public SuperuserVanish Vanish => _vanish ??= new SuperuserVanish();
 
+	public int LogRetentionDays
+	{
+		get
+		{
+			var days = Settings.Registry.Number( SuperuserCoreSettings.AuditRetention );
+			if ( double.IsNaN( days ) ) return SuperuserAuditFormat.KeptDays;
+			return (int)Math.Clamp( days, SuperuserAuditFormat.MinimumKeptDays, SuperuserAuditFormat.MaximumKeptDays );
+		}
+	}
+
 	/// <summary>Now as UTC Unix seconds, the clock every record is on.</summary>
 	public static long Now() => SuperuserUtc.Seconds( DateTime.UtcNow );
 
@@ -215,12 +233,18 @@ public sealed class SuperuserHostState
 		if ( now - _syncedAt >= SyncSeconds )
 		{
 			_syncedAt = now;
+			if ( now >= _nextConsoleNotice )
+			{
+				if ( _nextConsoleNotice > 0f ) Log.Info( "This server is protected by SUPERUSER" );
+				_nextConsoleNotice = now + ConsoleNoticeSeconds;
+			}
 			RankExpiry.Check( this, host );
 			Sync( host );
-			Modules.Scan( this, host );
 		}
 
+		Modules.Tick( this, host );
 		Save( host, now );
+		Activity.SaveChat( this, host, now );
 		Screenshots.Update( this, host );
 		// Every change so far is in the documents: the journal files that held them can go
 		if ( !_data.IsDirty && _journal.Waiting > 0 ) _journal.Drain( _store, Now() );
@@ -233,10 +257,11 @@ public sealed class SuperuserHostState
 
 		// The day's backup goes a file a frame once started; otherwise checked now and then. A host that took over keeps
 		// its data in memory for this game only: no backups
-		if ( !_migrated && (_backingUp || now - _backupAt >= BackupCheckSeconds) )
+		if ( _backingUp || now - _backupAt >= BackupCheckSeconds )
 		{
 			_backupAt = now;
-			Backup( host );
+			if ( !_backingUp ) PruneLogs( host );
+			if ( !_migrated ) Backup( host );
 		}
 
 		// After the drain and the backup: ban evasion never holds up durability
@@ -254,6 +279,7 @@ public sealed class SuperuserHostState
 	// Then the journal: what the last run changed but hadn't saved yet is replayed before anything else happens.
 	void Load( SuperuserHost host )
 	{
+		if ( !Modules.Scripts.Prepare() ) return;
 		if ( !_data.Step( _store, Now() ) ) return;
 		if ( !_journalOpen )
 		{
@@ -268,6 +294,7 @@ public sealed class SuperuserHostState
 		// next, the host never runs "ready" without them
 		SuperuserCommands.Register( this );
 		SuperuserCoreSettings.Declare( this );
+		host.Adapter?.DeclareGamePolicy( this );
 		Claim.Begin( this );
 		_ready = true;
 		if ( !_migrated && Networking.IsHost && Networking.IsDedicatedServer )
@@ -282,11 +309,12 @@ public sealed class SuperuserHostState
 			}
 		}
 		Rebuild( host );
+		Activity.Open( this, host );
 		if ( _migrated ) TookOver( host );
 		// Temporary ranks that ran out while the server was down end before anyone can use them
 		RankExpiry.Check( this, host );
 		Track( host );
-		Modules.Scan( this, host );
+		Modules.Initialize( this, host );
 		Log.Info( $"Superuser: ready ({_data.Ranks.Users().Count} ranked players, {_data.Ledger.Count} moderation records, {_data.Owners.Count} saved owners)." );
 		foreach ( var warning in _data.TakeWarnings() ) NotifyStaff( host, warning );
 		foreach ( var warning in _journal.TakeWarnings() ) NotifyStaff( host, warning );
@@ -317,7 +345,7 @@ public sealed class SuperuserHostState
 	void Track( SuperuserHost host )
 	{
 		var owners = RuntimeOwners( host.Adapter );
-		if ( !owners.SetEquals( _runtimeOwners ) )
+		if ( !owners.SetEquals( _runtimeOwners ) || TestExpired( RealTime.Now ) )
 		{
 			_runtimeOwners = owners;
 			Rebuild( host );
@@ -355,7 +383,7 @@ public sealed class SuperuserHostState
 		if ( ban is not null && !connection.IsHost )
 		{
 			var text = BanText( ban, ban.Target != id );
-			AuditRefusal( "join|" + id, id, connection.DisplayName, "join", "", new List<string> { id }, text );
+			AuditRefusal( "join|" + id, id, connection.DisplayName, "join", ban.Target != id ? ban.Id : "", new List<string> { id }, text );
 			Evasion.Refused( this, connection, id );
 			connection.Kick( text );
 			return;
@@ -366,7 +394,7 @@ public sealed class SuperuserHostState
 		Departures.Arrived( connection.Id.ToString(), id, connection.DisplayName );
 		JoinWatch.Joined( this, connection, id );
 		var gag = _data.Ledger.Active( id, SuperuserModerationKind.VoiceGag, Now() );
-		if ( gag is not null ) Notify( host, connection, "You are gagged " + Until( gag ) + ": " + gag.Reason + ". Other players can't hear your voice or read your public chat." );
+		if ( gag is not null ) Notify( host, connection, SBChatText.Muted( gag.Reason ) );
 		Warnings.Joined( this, host, connection, id );
 		if ( Has( id, SuperuserPermissions.AuditRead ) )
 			foreach ( var notice in _notices.Skip( Math.Max( 0, _notices.Count - NoticesOnJoin ) ) ) host.SendNotice( connection, "Superuser: " + notice );
@@ -382,12 +410,17 @@ public sealed class SuperuserHostState
 	public bool Rejoining { get; private set; }
 
 	/// <summary>After the modules (re)started: the new instances hear OnJoin for every player already online.</summary>
-	public void RejoinModules()
+	public void RejoinModules() => RejoinChanged( null );
+
+	public void RejoinChanged( List<string> selected )
 	{
 		Rejoining = true;
-		foreach ( var connection in Connection.All )
-			if ( _joined.Contains( connection.Id.ToString() ) ) Modules.Join( this, connection );
-		Rejoining = false;
+		try
+		{
+			foreach ( var connection in Connection.All )
+				if ( _joined.Contains( connection.Id.ToString() ) ) Modules.JoinSelected( this, connection, selected );
+		}
+		finally { Rejoining = false; }
 	}
 
 	/// <summary>
@@ -409,6 +442,8 @@ public sealed class SuperuserHostState
 		_answered.Forget( key );
 		ForgetCatalog( key );
 		_slowNoticed.Remove( key );
+		_muteReasons?.Remove( key );
+		host.Chatbox.Forget( key );
 		Screenshots.Left( this, host, connection );
 		// Whether they leave vanished: then the recent list shows them only to those who may find vanished players
 		var steamId = Departures.Connected( key ) ?? PlayerId( connection );
@@ -425,6 +460,7 @@ public sealed class SuperuserHostState
 		Departures.Left( key, Now(), leftVanished );
 		// Only players the modules were told joined, once: a departure found by polling has lost its Steam ID
 		if ( _joined.Remove( key ) ) Modules.Leave( this, connection );
+		if ( steamId is not null && EndTest( steamId ) ) Rebuild( host );
 	}
 
 	// The host of a listen server and everyone the game counts as an admin are owners while online. A host that took over
@@ -449,7 +485,7 @@ public sealed class SuperuserHostState
 	}
 
 	public bool MayReleaseOwner( string actor, string target ) =>
-		!_migrated && !_runtimeOwners.Contains( target ) && _data.Owners.CanRelease( actor, target );
+		!_migrated && !_resolver.Testing( actor ) && !_runtimeOwners.Contains( target ) && _data.Owners.CanRelease( actor, target );
 
 	/// <summary>Whether a connection is an owner right now by hosting or by the game's admin list (never by either after taking over).</summary>
 	public bool IsRuntimeOwner( SuperuserGameAdapter adapter, Connection connection )
@@ -543,6 +579,44 @@ public sealed class SuperuserHostState
 
 	// ---- Ranks
 
+	public SuperuserCommandResult TestRank( SuperuserHost host, string actor, string group )
+	{
+		if ( actor == SuperuserRankResolver.Console || (!_resolver.Testing( actor ) && !_resolver.MayEditRanks( actor ).IsAllowed) )
+			return SuperuserCommandResult.Refused( "denied", "Run /testrank from your own owner account." );
+		group = group.Trim().ToLowerInvariant();
+		if ( group == "" || group == "off" || group == SuperuserGroup.OwnerId )
+		{
+			if ( !EndTest( actor ) ) return SuperuserCommandResult.Success( "No test running. Use /testrank <rank> to test a lower rank for 10 minutes." );
+			Rebuild( host );
+			return SuperuserCommandResult.Success( "Rank test ended. Current rank: " + _resolver.RankGroup( actor ) + "." );
+		}
+		if ( _data.Ranks.Group( group ) is null ) return SuperuserCommandResult.Refused( "invalid", "Unknown rank. Use a rank ID from Ranks." );
+		EndTest( actor );
+		_rankTests ??= new List<SuperuserRankTest>();
+		_rankTests.Add( new SuperuserRankTest { Actor = actor, Group = group, Until = RealTime.Now + 600f } );
+		Rebuild( host );
+		if ( !_resolver.Testing( actor ) ) return SuperuserCommandResult.Refused( "denied", "Owner access or the selected rank is no longer available." );
+		return SuperuserCommandResult.Success( $"Testing {group} for 10 minutes. Commands have real effects. Use /testrank to exit." );
+	}
+
+	bool EndTest( string actor )
+	{
+		if ( _rankTests is null ) return false;
+		for ( int i = 0; i < _rankTests.Count; i++ )
+		{
+			if ( _rankTests[i].Actor != actor ) continue;
+			_rankTests.RemoveAt( i );
+			return true;
+		}
+		return false;
+	}
+
+	bool TestExpired( float now )
+	{
+		if ( _rankTests is not null ) foreach ( var test in _rankTests ) if ( now >= test.Until ) return true;
+		return false;
+	}
+
 	/// <summary>Makes a new resolver over the current ranks, saved and runtime owners and every registered permission.</summary>
 	public void Rebuild( SuperuserHost host )
 	{
@@ -575,9 +649,21 @@ public sealed class SuperuserHostState
 			_resolver ??= new SuperuserRankResolver( SuperuserDefaultRanks.Create(), owners, known, false );
 		}
 
+		if ( _rankTests is not null )
+		{
+			for ( int i = _rankTests.Count - 1; i >= 0; i-- )
+			{
+				var test = _rankTests[i];
+				if ( RealTime.Now < test.Until && _resolver.TestRank( test.Actor, test.Group ) ) continue;
+				_rankTests.RemoveAt( i );
+				Notify( host, FindPlayer( test.Actor ), "Rank test ended. Current rank: " + _resolver.RankGroup( test.Actor ) + "." );
+			}
+		}
+
 		_catalogsDirty = true;
-		_staffKeys = null;
+		StaffKeysChanged();
 		Menu.DataChanged();
+		SBWiring.Refresh( this );
 	}
 
 	public bool Has( string actor, string permission ) => _resolver is not null && _resolver.Explain( actor, permission ).IsAllowed;
@@ -600,6 +686,14 @@ public sealed class SuperuserHostState
 	public void StaffKeysChanged()
 	{
 		_staffKeys = null;
+		// Other players' ranks also affect the viewer's cached tickets and audit rows.
+		Menu.Bump( "reportAccess" );
+	}
+
+	public SuperuserReportAccess ReportAccess( string actor )
+	{
+		Func<string, bool> staff = IsStaff;
+		return new SuperuserReportAccess( _resolver, actor, staff );
 	}
 
 	List<string> StaffKeys()
@@ -655,11 +749,19 @@ public sealed class SuperuserHostState
 	/// </summary>
 	public string RegisterPermission( string owner, string key, string title, string description, string defaultRank )
 	{
-		if ( !SuperuserKey.IsValid( key ) || !key.StartsWith( owner + "." ) ) return $"Permission '{key}' must be a lowercase key starting with '{owner}.'.";
-		if ( key.StartsWith( "admin." ) || SuperuserPermissions.All().Contains( key ) ) return $"Permission '{key}' is Superuser's own; a module registers keys of its own only.";
 		var rank = defaultRank ?? "";
 		if ( rank != "" && rank != SuperuserRanks.PlayerGroup && rank != "moderator" && rank != "admin" )
 			return $"Permission '{key}': its default rank is \"\" (nobody), player, moderator or admin, not '{rank}'.";
+		var problem = DeclarePermission( owner, key, title, description );
+		if ( problem is null && !_data.Ranks.IsDefaulted( key ) ) GrantDefault( owner, key, rank );
+		return problem;
+	}
+
+	/// <summary>Register the key and help in memory only. Core policies without a default grant need no rank journal entry.</summary>
+	public string DeclarePermission( string owner, string key, string title, string description )
+	{
+		if ( !SuperuserKey.IsValid( key ) || !key.StartsWith( owner + "." ) ) return $"Permission '{key}' must be a lowercase key starting with '{owner}.'.";
+		if ( key.StartsWith( "admin." ) || SuperuserPermissions.All().Contains( key ) ) return $"Permission '{key}' is Superuser's own; a module registers keys of its own only.";
 		var label = (title ?? "").Trim();
 		var help = (description ?? "").Trim();
 		if ( label == "" || label.Length > MaximumPermissionTitle || help.Length > MaximumPermissionDescription )
@@ -673,7 +775,6 @@ public sealed class SuperuserHostState
 
 		_permissionTitles[key] = label;
 		_permissionDescriptions[key] = help;
-		if ( !_data.Ranks.IsDefaulted( key ) ) GrantDefault( owner, key, rank );
 		return null;
 	}
 
@@ -755,8 +856,7 @@ public sealed class SuperuserHostState
 		{
 			_catalogsDirty = false;
 			foreach ( var connection in _online.Values ) SendCatalog( host, connection, now );
-			var ranks = RanksJson();
-			if ( host.Ranks != ranks ) host.Ranks = ranks;
+			LabelsChanged = true;
 		}
 		else if ( _catalogSent.Count > 0 )
 		{
@@ -765,6 +865,13 @@ public sealed class SuperuserHostState
 				if ( _online.ContainsKey( key ) && _catalogTries[key] < CatalogTries ) SendCatalog( host, _online[key], now );
 		}
 
+		if ( LabelsChanged )
+		{
+			LabelsChanged = false;
+			var ranks = RanksJson();
+			if ( host.Ranks != ranks ) host.Ranks = ranks;
+			host.LabelVersion++;
+		}
 		SyncGags( host );
 		Vanish.Sync( this, host );
 	}
@@ -826,13 +933,33 @@ public sealed class SuperuserHostState
 	string RanksJson()
 	{
 		var players = new JsonArray();
+		var tag = SBLabelBinding.Find( this, "" );
+		var board = BoardLabel == "" ? null : SBLabelBinding.Find( this, BoardLabel );
+		var timed = PublicBoard is not null && PublicBoard.Uses( "playtime" );
+		var now = timed ? Now() : 0L;
 		foreach ( var connection in _online.Values )
 		{
 			var id = PlayerId( connection );
 			if ( id is null ) continue;
 			var json = new JsonObject();
 			json["steamId"] = JsonValue.Create( id );
-			json["rank"] = JsonValue.Create( _resolver.RankGroup( id ) );
+			var rank = _resolver.RankGroup( id );
+			json["rank"] = JsonValue.Create( rank );
+			if ( PublicBoard is not null )
+			{
+				json["title"] = JsonValue.Create( SuperuserMenuJson.Title( this, rank ) );
+				if ( !Vanish.IsVanished( id ) )
+				{
+					if ( timed ) json["played"] = JsonValue.Create( SBDataValue.TimePlayed( Menu.Seen.Player( id ), now, true ) );
+					if ( BoardField is not null ) json["custom"] = JsonValue.Create( SBChatText.Clean( BoardField.Resolve( id ), 48 ) );
+				}
+			}
+			if ( tag is not null || board is not null || PublicBoard is not null )
+			{
+				json["ink"] = JsonValue.Create( SBStyles.Color( this, rank ) );
+				if ( tag is not null ) json["tag"] = JsonValue.Create( tag.Resolve( id ) );
+				if ( board is not null ) json["board"] = JsonValue.Create( board.Resolve( id ) );
+			}
 			json["immunity"] = JsonValue.Create( _resolver.Immunity( id ) );
 			var user = _data.Owners.Contains( id ) ? null : _data.Ranks.User( id );
 			if ( user is not null && user.IsTemporary ) json["until"] = JsonValue.Create( user.Until );
@@ -841,6 +968,7 @@ public sealed class SuperuserHostState
 
 		var root = new JsonObject();
 		root["players"] = players;
+		if ( timed ) root["sample"] = JsonValue.Create( now );
 		return root.ToJsonString();
 	}
 
@@ -849,12 +977,25 @@ public sealed class SuperuserHostState
 	{
 		var now = Now();
 		var gagged = new HashSet<string>();
+		_muteReasons ??= new Dictionary<string, string>();
 		foreach ( var connection in _online.Values )
 		{
 			var id = PlayerId( connection );
 			if ( id is null ) continue;
-			if ( _data.Ledger.Active( id, SuperuserModerationKind.VoiceGag, now ) is not null ) gagged.Add( id );
-			else if ( _gagged.Contains( id ) ) Notify( host, connection, "Your gag has ended: other players can hear you and read your public chat again." );
+			var record = _data.Ledger.Active( id, SuperuserModerationKind.VoiceGag, now );
+			var key = connection.Id.ToString();
+			if ( record is not null )
+			{
+				gagged.Add( id );
+				if ( _muteReasons.ContainsKey( key ) && _muteReasons[key] == record.Reason ) continue;
+				_muteReasons[key] = record.Reason;
+				SBChat.Restriction( host, connection, record );
+			}
+			else if ( _muteReasons.Remove( key ) || _gagged.Contains( id ) )
+			{
+				SBChat.Restriction( host, connection, null );
+				Notify( host, connection, "You have been unmuted." );
+			}
 		}
 
 		_gagged = gagged;
@@ -874,12 +1015,16 @@ public sealed class SuperuserHostState
 	// ---- Requests
 
 	/// <summary>Spends one request of <c>caller</c>'s command budget (the one typed commands spend); false when it is used up.</summary>
-	public bool SpendRequest( Connection caller ) => caller is not null && _limiter.Allow( caller.Id.ToString(), RealTime.Now, 1 );
+	public bool SpendRequest( Connection caller )
+	{
+		if ( caller is null ) return false;
+		Modules.Requested( caller );
+		return _limiter.Allow( caller.Id.ToString(), RealTime.Now, 1 );
+	}
 
 	bool AcceptCommand( SuperuserHost host, Connection caller, string key )
 	{
-		Modules.Requested( caller );
-		if ( _limiter.Allow( key, RealTime.Now, 1 ) ) return true;
+		if ( SpendRequest( caller ) ) return true;
 		if ( _slowNoticed.ContainsKey( key ) && RealTime.Now - _slowNoticed[key] < SlowNoticeSeconds ) return false;
 		_slowNoticed[key] = RealTime.Now;
 		host.SendAnswer( caller, SuperuserCommandRunner.AnswerJson( "", "cancelled", "You're sending commands too fast; wait a moment." ) );
@@ -941,7 +1086,7 @@ public sealed class SuperuserHostState
 		var ban = BanFor( adapter, client, id );
 		if ( ban is null ) return null;
 		var reason = BanText( ban, ban.Target != id );
-		AuditRefusal( "join|" + id, id, client.DisplayName, "join", "", new List<string> { id }, reason );
+		AuditRefusal( "join|" + id, id, client.DisplayName, "join", ban.Target != id ? ban.Id : "", new List<string> { id }, reason );
 		Evasion.Refused( this, client, id );
 		return reason;
 	}
@@ -1141,7 +1286,22 @@ public sealed class SuperuserHostState
 		TellStaff( host, text );
 	}
 
-	/// <summary>A line for every online player holding <c>permission</c> (staff alerts), logged as information.</summary>
+	/// <summary>Report notices are private: no shared console output or catch-up notices.</summary>
+	public void AlertReport( SuperuserHost host, SuperuserReport report )
+	{
+		if ( !ChatAlertsOn() ) return;
+		var vanished = Vanish.IsVanished( report.Target ) || Vanish.IsVanished( report.Reporter );
+		foreach ( var connection in _online.Values )
+		{
+			var id = PlayerId( connection );
+			if ( id is null || !Has( id, SuperuserPermissions.ReportsRead ) || (vanished && !Vanish.MayFind( this, id )) ) continue;
+			var access = ReportAccess( id );
+			if ( !access.Visible( report ) ) continue;
+			var hint = access.CanHandle( report ) ? $" (/reports handle {report.ShortId})" : "";
+			host.SendNotice( connection, $"Superuser: Report #{report.ShortId}: {Who( report.Reporter )} reported {Who( report.Target )}: {report.Text}{hint}" );
+		}
+	}
+
 	/// <summary>
 	/// <see cref="TellHolders"/> about player <c>subject</c>: while they are vanished, only to holders who may find
 	/// vanished players (to the rest they read as offline, so nothing is said).
@@ -1282,10 +1442,11 @@ public sealed class SuperuserHostState
 			if ( before == _journal.Waiting ) break;
 		}
 		Menu.Flush( this );
+		var chatError = Activity.Flush( _store );
 		var playerError = PlayerStorage is null ? null : PlayerStorage.FlushDirty( now );
 		if ( _data.IsDirty || _journal.Waiting > 0 ) return error ?? "The journal or documents could not be saved.";
 		var diskError = Storage.Buffered is null ? null : Storage.Buffered.FlushDirty();
-		return diskError ?? playerError;
+		return diskError ?? playerError ?? chatError;
 	}
 
 	/// <summary>This state gives way to another (a host that took over starts over on what it was handed): its modules stop and what it changed is saved where it keeps its data.</summary>
@@ -1297,8 +1458,6 @@ public sealed class SuperuserHostState
 
 	void Backup( SuperuserHost host )
 	{
-		// Old audit days go a batch a check, never while a backup writes a file a frame
-		if ( !_backingUp ) PruneAudit( host );
 		var day = SuperuserUtc.Day( Now() );
 		if ( day == _backupDay ) return;
 		_backingUp = !_data.BackupStep( _store, day );
@@ -1318,11 +1477,16 @@ public sealed class SuperuserHostState
 		NotifyStaff( host, problem );
 	}
 
-	void PruneAudit( SuperuserHost host )
+	// A batch per check, never while a backup writes a file a frame.
+	void PruneLogs( SuperuserHost host )
 	{
-		var days = Math.Clamp( (int)Settings.Registry.Number( SuperuserCoreSettings.AuditRetention ), SuperuserAuditFormat.MinimumKeptDays, SuperuserAuditFormat.MaximumKeptDays );
-		var problem = (Storage.Buffered is null ? _data.PruneAudit( _store, Now(), days )
-			: SuperuserDayParts.Prune( _store, SuperuserDailyLog.Folder, SuperuserUtc.Day( Now() - days * 86400L ), days )) ?? "";
+		var days = LogRetentionDays;
+		var now = Now();
+		var cutoff = now - days * SuperuserDuration.Day;
+		if ( Activity.Prune( SuperuserMenuJson.Ticks( cutoff ) ) ) Menu.Bump( "audit" );
+		if ( _migrated ) return;
+		var problem = (Storage.Buffered is null ? _data.PruneAudit( _store, now, days )
+			: SuperuserDayParts.Prune( _store, SuperuserDailyLog.Folder, SuperuserUtc.Day( cutoff ), days )) ?? "";
 		if ( problem != "" && problem != _pruneError ) NotifyStaff( host, problem );
 		_pruneError = problem;
 	}

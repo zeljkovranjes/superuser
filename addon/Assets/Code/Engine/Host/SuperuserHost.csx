@@ -11,6 +11,8 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 {
 	/// <summary>Online players' ranks: {"players":[{"steamId","rank","immunity"}]}.</summary>
 	[Sync( SyncFlags.FromHost )] public string Ranks { get; set; } = "";
+	[Sync( SyncFlags.FromHost )] public int LabelVersion { get; set; }
+	public SBPlayerTags PlayerTags { get; private set; } = new SBPlayerTags();
 
 	/// <summary>The server's command bar switch. This does not turn off commands in chat.</summary>
 	[Sync( SyncFlags.FromHost )] public bool CommandBarEnabled { get; set; } = true;
@@ -28,7 +30,10 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 	[Sync( SyncFlags.FromHost )] public string VanishSeers { get; set; } = "";
 
 	SuperuserHostState _state;
-	List<ChatMessageEvent> _pendingChat = new List<ChatMessageEvent>();
+	List<SBChatPending> _pendingChat = new List<SBChatPending>();
+	SBChatClient _chatClient = new SBChatClient();
+	public SBChat Chatbox { get; private set; } = new SBChat();
+	[Sync( SyncFlags.FromHost )] public string ChatboxStyle { get; set; } = "";
 	bool _storageFailed;
 	SuperuserClientState _client = new SuperuserClientState();
 	SuperuserScreenshotClient _shots;
@@ -66,9 +71,11 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 			if ( Networking.IsActive && !GameObject.Network.Active ) GameObject.NetworkSpawn( true, null );
 			if ( _pendingChat.Count > 0 ) RecordPublicChat();
 			_state.Update( this );
+			SBTrainingHost.Tick();
 			if ( Networking.IsActive && _state.Handoff.IsCarrying ) _handoff = SuperuserHandoff.Keep( Scene, _handoff, _state );
 		}
 
+		_chatClient.Update( this );
 		_client.Update( this );
 		Shots.Update( this );
 		Vanish.Update( this );
@@ -79,6 +86,9 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 	void Begin()
 	{
 		_pendingChat.Clear();
+		Chatbox?.Stop();
+		Chatbox = new SBChat();
+		ChatboxStyle = "";
 		if ( !_tookOver )
 		{
 			SuperuserStore store;
@@ -148,12 +158,22 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 	public void OnHostChanged( Connection previousHost, Connection newHost )
 	{
 		_client.HostChanged();
+		Chatbox.Stop();
+		_chatClient.SetMuted( false, "" );
+		_chatClient.Stop();
 	}
 
 	// The object is going away (scene change, shutdown): save what is still unsaved
 	protected override void OnDestroy()
 	{
-		if ( _state is not null ) _state.Flush();
+		if ( _state is not null )
+		{
+			if ( _pendingChat.Count > 0 ) RecordPublicChat();
+			SBTrainingHost.Shutdown();
+			_state.Flush();
+		}
+		Chatbox.Stop();
+		_chatClient.Stop();
 		if ( _shots is not null ) _shots.Stop();
 		if ( _vanish is not null ) _vanish.Clear( this );
 	}
@@ -210,11 +230,16 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 		_client.Noticed( text );
 	}
 
-	/// <summary>A menu request (<see cref="SuperuserMenuRequest"/>): answered only to staff, and only to the asker.</summary>
+	/// <summary>Private UI queries. The chat picker has its own limits; all admin requests still pass through the staff gate.</summary>
 	[Rpc.Host]
 	public void MenuAsk( string json )
 	{
 		if ( _state is null || !_state.IsReady || Rpc.Caller is null ) return;
+		if ( json is not null && json.StartsWith( SBMediaClient.RequestPrefix ) )
+		{
+			SBMediaClient.Receive( this, Rpc.Caller, json );
+			return;
+		}
 		_state.Menu.Ask( _state, this, Rpc.Caller, json );
 	}
 
@@ -371,15 +396,48 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 		if ( _state is not null ) _state.Disconnected( this, channel );
 	}
 
+	// The existing reliable host-only chat control stream carries route lists and private state changes.
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void ChatChannels( string json )
+	{
+		if ( FromHost() ) _chatClient.Channels( json );
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void ChatLine( string json )
+	{
+		if ( FromHost() ) _chatClient.Receive( this, json );
+	}
+
 	/// <summary>Handle the staff shortcut and gags before the game relays public chat.</summary>
 	public void OnChatMessage( ChatMessageEvent e )
 	{
-		if ( !IsHostMachine() || e is null || e.Suppress || _state is null || !_state.IsReady ) return;
+		if ( e is null || e.Suppress ) return;
+		if ( e.Sender is null || !IsHostMachine() )
+		{
+			if ( e.RecipientFilter is null ) _chatClient.Native( e );
+			return;
+		}
+		var text = (e.Message ?? "").Trim();
+		var sensitive = SBChatText.PrivateCommand( text );
+		if ( sensitive ) e.Suppress = true;
+		if ( _state is null || !_state.IsReady ) return;
 		var sender = e.Sender;
 		var id = SuperuserHostState.PlayerId( sender );
-		if ( id is null || e.RecipientFilter is not null ) return;
-		var text = (e.Message ?? "").Trim();
+		if ( id is null ) return;
+		// A game may already have restricted the audience. Respect its routing, but not as a mute exemption.
+		if ( e.RecipientFilter is not null )
+		{
+			if ( Chatbox.Blocked( this, sender ) ) e.Suppress = true;
+			return;
+		}
 		var command = _state.Dispatcher.ChatCommand( text );
+		if ( sensitive && command == "" )
+		{
+			_state.Notify( this, sender, "That messaging command is unavailable. Nothing was sent." );
+			return;
+		}
 		if ( command != "" ) e.Suppress = true;
 		if ( command == "menu" && _state.IsStaff( id ) )
 		{
@@ -387,10 +445,9 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 			else using ( Rpc.FilterInclude( sender ) ) ShowMenu();
 			return;
 		}
-		if ( _state.Data.Ledger.Active( id, SuperuserModerationKind.VoiceGag, SuperuserHostState.Now() ) is not null )
+		if ( !(command == "testrank" && _state.Resolver.Testing( id )) && Chatbox.Blocked( this, sender ) )
 		{
 			e.Suppress = true;
-			_state.Notify( this, sender, "You are gagged. That message was not sent." );
 			return;
 		}
 
@@ -400,14 +457,16 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 			return;
 		}
 
-		// Other listeners may still suppress the message or make it private. Never retain command lines.
-		if ( text != "" && text[0] != '/' && text[0] != '!' && text[0] != '@' && _pendingChat.Count < 200 ) _pendingChat.Add( e );
+		// The next frame sees any recipient filters installed by later game listeners. Never pass commands to scripts.
+		var pending = Chatbox.Capture( e, text );
+		if ( pending is null ) return;
+		if ( _pendingChat.Count >= SuperuserChatLog.Limit ) { e.Suppress = true; return; }
+		_pendingChat.Add( pending );
 	}
 
 	void RecordPublicChat()
 	{
-		foreach ( var e in _pendingChat )
-			if ( !e.Suppress && e.RecipientFilter is null ) _state.Activity.Write( _state, "chat", e.Sender, e.Message, null, "" );
+		foreach ( var pending in _pendingChat ) Chatbox.Finish( this, pending );
 		_pendingChat.Clear();
 	}
 

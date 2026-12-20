@@ -12,6 +12,11 @@ public sealed class SuperuserStorageRemoteStatus
 
 	public string Url { get; set; } = "";
 	public string Service { get; set; } = "";
+	public bool HasKey { get; set; }
+	public bool Complete { get; set; }
+	public long Skipped { get; set; }
+	public float LatencyMs { get; set; } = -1f;
+	public string Test { get; set; } = "";
 	public long LocalRecords { get; set; }
 	public long LocalBytes { get; set; }
 	public long RemoteRecords { get; set; }
@@ -51,6 +56,10 @@ public sealed class SuperuserStorageRemoteStatus
 		status.State = SuperuserMenuHostRows.Text( json, "state" );
 		status.Url = SuperuserMenuHostRows.Text( json, "url" );
 		status.Service = SuperuserMenuHostRows.Text( json, "service" );
+		status.HasKey = SuperuserMenuHostRows.Bool( json, "hasKey" );
+		status.Test = SuperuserMenuHostRows.Text( json, "test" );
+		status.Skipped = SuperuserMenuHostRows.Long( json, "skipped" );
+		if ( json["latencyMs"] is not null ) status.LatencyMs = SuperuserMenuHostRows.Float( json, "latencyMs" );
 		var local = json["local"] as JsonObject;
 		status.LocalRecords = SuperuserMenuHostRows.Long( local, "records" );
 		status.LocalBytes = SuperuserMenuHostRows.Long( local, "bytes" );
@@ -58,6 +67,7 @@ public sealed class SuperuserStorageRemoteStatus
 		status.RemoteRecords = SuperuserMenuHostRows.Long( remote, "records" );
 		status.RemoteBytes = SuperuserMenuHostRows.Long( remote, "bytes" );
 		status.Writer = SuperuserMenuHostRows.Text( remote, "writer" );
+		status.Complete = remote is not null && SuperuserMenuHostRows.Bool( remote, "complete" );
 		status.Pending = SuperuserMenuHostRows.Long( json, "pending" );
 		status.Done = SuperuserMenuHostRows.Long( json, "done" );
 		status.Total = SuperuserMenuHostRows.Long( json, "total" );

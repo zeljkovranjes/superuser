@@ -41,9 +41,16 @@ public static class SuperuserLoadAtCapTests
 		for ( var i = 0; i < SuperuserModerationLedger.MaximumTallies; i++ )
 			Require( cap.Ledger.RestoreTally( new SuperuserModerationTally( "f0000000-" + i.ToString( "x8" ), Player( i ), template, SuperuserModerationRecord.MaximumPoints, 1796000000 + i ) ) );
 
+		// The largest ticket has both staff identities, all timestamps and two full-length Unicode fields.
 		cap.Book = new SuperuserReportBook();
 		for ( var i = 0; i < SuperuserReportBook.MaximumReports; i++ )
-			Require( cap.Book.File( i.ToString( "x8" ), Player( i + 1 ), Player( 0 ), reason, 1796000000 + i ) );
+		{
+			var id = i.ToString( "x8" ) + "-0000-0000-0000-000000000000";
+			var created = 1796000000 + i;
+			Require( cap.Book.File( id, Player( i + 1 ), Player( 0 ), reason, created ) );
+			cap.Book.ById( id ).Claim( Player( 1001 ), created + 60 );
+			Require( cap.Book.Close( id, Player( 1002 ), SuperuserReportState.Handled, created + 120, reason ) );
+		}
 
 		cap.Ranks = SuperuserDefaultRanks.Create();
 		for ( var g = 3; g < SuperuserRanks.MaximumGroups; g++ )
@@ -123,7 +130,16 @@ public static class SuperuserLoadAtCapTests
 	static string Count( SuperuserLoadAtCapState cap, int kind )
 	{
 		if ( kind == 0 ) return "moderation " + (cap.Reader as SuperuserModerationReader).Ledger.Count + " " + (cap.Reader as SuperuserModerationReader).Ledger.Tallies().Count + " tallies";
-		if ( kind == 1 ) return "reports " + (cap.Reader as SuperuserReportsReader).Book.Count;
+		if ( kind == 1 )
+		{
+			var book = (cap.Reader as SuperuserReportsReader).Book;
+			var note = new string( 'Ж', SuperuserModerationRecord.MaximumReasonLength );
+			foreach ( var report in book.All() )
+				if ( report.State != SuperuserReportState.Handled || report.Resolution != note || report.Text != note
+					|| report.ClaimedBy != Player( 1001 ) || report.ClosedBy != Player( 1002 )
+					|| report.Claimed != report.Created + 60 || report.Closed != report.Created + 120 ) return "incomplete ticket " + report.ShortId;
+			return "reports " + book.Count;
+		}
 		if ( kind == 2 ) return "ranks " + (cap.Reader as SuperuserRanksReader).Ranks.Users().Count + " players";
 		if ( kind == 4 ) return "identities " + (cap.Reader as SuperuserEvasionIdentitiesReader).Identities.Count;
 		var audit = cap.Reader as SuperuserAuditReader;

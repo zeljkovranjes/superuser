@@ -1,0 +1,212 @@
+// Shared by the in-place inspector and the standalone player window.
+.player-profile
+{
+	.player-header, .player-line, .player-header-tools { min-width: 0; }
+	.player-header-tools { gap: $s-1; }
+	.profile-portrait { position: relative; flex-shrink: 0; }
+	.profile-portrait > .superuser-avatar.large { width: 48px; height: 48px; }
+	.player-presence
+	{
+		position: absolute; bottom: 0; right: 0;
+		width: 11px; height: 11px;
+		border-radius: 50%; border: 2px solid $bg-dialog;
+		background-color: $text-2;
+		&.online { background-color: $green; }
+	}
+	.player-close:hover { background-color: rgba( $red, $status-fill ); .superuser-icon { color: $red-text; } }
+	.profile-logs
+	{
+		min-width: 0; flex-shrink: 1;
+		padding: 0 $s-2; gap: $s-1; height: 26px;
+		align-items: center; border-radius: $radius-compact;
+		font-size: $fs-kbd; color: $text-soft;
+		.superuser-icon { width: 12px; height: 12px; font-size: $fs-kbd; }
+		&:hover { color: $text; }
+	}
+	.player-badges, .roster-states { align-items: center; gap: $s-1; flex-wrap: wrap; }
+	.player-badges { max-height: 48px; overflow-x: hidden; overflow-y: scroll; }
+	.player-badges .status-badge { max-width: 38%; }
+	.profile-utilities
+	{
+		flex-shrink: 0; align-items: center; gap: $s-1;
+		.superuser-icon-button
+		{
+			height: $row-nav; width: $row-log;
+			border: 1px solid $hairline; border-radius: $radius-compact; background-color: $tone-subtle;
+			&:hover { background-color: $tone-active; }
+			&.active { background-color: rgba( $accent, $status-fill ); border-color: rgba( $accent, $status-edge ); .superuser-icon { color: $accent; } }
+		}
+	}
+	.player-header .superuser-icon-button { width: 28px; height: 28px; border-radius: $radius-sm; }
+	.player-header .player-copy { width: 22px; height: 22px; }
+	.player-header .player-copy .superuser-icon { width: 14px; height: 14px; font-size: $fs-body; }
+	.player-watch
+	{
+		height: 26px;
+		padding: 0 $s-2;
+		font-size: $fs-kbd;
+		border-radius: $radius-sm;
+	}
+	.profile-name { font-size: 18px; color: $text-strong; }
+	.player-title .profile-name { flex-shrink: 1; min-width: 0; }
+	.player-title .status-badge
+	{
+		min-width: 0; max-width: 32%; flex-shrink: 1;
+		.status-mark, .status-mark > label { min-width: 0; flex-shrink: 1; }
+		&.editable
+		{
+			cursor: pointer;
+			&:hover { background-color: $tone-active; border-color: $text-time; }
+		}
+	}
+	.player-prefix .status-mark > label, .player-badges .status-mark > label { text-transform: none; }
+	.player-header .status-mark > label, .player-activity .status-badge .status-mark > label
+	{
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.player-id, .player-state, .player-flag-when, .profile-kpi-value
+	{
+		font-family: $font-ui;
+		font-variant-numeric: tabular-nums;
+	}
+	.player-id, .player-state { font-size: $fs-kbd; }
+	.player-id { color: $text-time; cursor: pointer; &:hover { color: $text-strong; } }
+	.player-state { flex-shrink: 1; min-width: 0; }
+	.player-states { flex-shrink: 0; gap: $s-1; }
+	.profile-kpi-value.quiet { color: $text-3; }
+	.player-tabs .cell .status-badge { height: 18px; padding: 0 $s-1; margin-left: $s-1; }
+	.player-pane > .ui-heading, .player-notes-preview { border-top: 1px solid $hairline; }
+	.player-pane > .ui-heading { padding-top: $s-2; flex-shrink: 0; }
+	.player-notes-preview
+	{
+		padding-top: $s-2;
+		.ui-heading { align-items: center; padding-right: $s-1; gap: $s-3; }
+		.ui-heading .superuser-button { padding: 0 $s-2; gap: $s-1; }
+	}
+	.ui-empty { padding: $s-3; }
+	.profile-risk
+	{
+		border: 1px solid rgba( $status-ok-soft, $status-edge ); background-color: rgba( $status-ok-soft, $tag-fill );
+		&.suspect { border-color: rgba( $amber, $status-edge ); background-color: rgba( $amber, $tag-fill ); }
+		&.high { border-color: rgba( $red, $status-edge ); background-color: rgba( $red, $tag-fill ); }
+	}
+	.player-linked, .player-evidence { border-bottom: 1px solid $log-divider; }
+	.player-linked
+	{
+		padding: 0;
+		align-items: center;
+		gap: $s-2;
+		.player-id { height: 24px; padding: 0 $s-1; flex-shrink: 0; font-size: $fs-kbd; }
+		.player-linked-name { max-width: 22%; flex-shrink: 1; min-width: 0; font-size: $fs-label; font-weight: 600; margin-top: 1px; }
+		.player-linked-why { min-width: 0; flex-grow: 1; }
+		.player-linked-why .status-badge, .status-mark, .status-mark > label
+		{
+			min-width: 0; flex-shrink: 1; text-transform: none;
+			white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+		}
+	}
+	.player-refused, .player-quiet { font-size: $fs-label; }
+
+	.player-body, .player-pane { gap: $s-2; }
+	.ui-tabs { flex-shrink: 0; min-width: 0; }
+	.player-tabs .cell.hidden { display: none; }
+	.player-tab-scroll { overflow-x: hidden; }
+	.profile-flag-pager
+	{
+		flex-shrink: 0;
+		margin-top: auto;
+		padding-top: $s-2;
+		border-top: 1px solid $hairline;
+		&.single, &.hidden { display: none; }
+	}
+	.profile-aliases
+	{
+		cursor: pointer;
+		border-radius: $radius-compact;
+		.player-fact-value { flex-shrink: 1; flex-basis: 0; }
+		.superuser-icon { color: $text-time; font-size: $fs-kbd; }
+		&:hover { background-color: $tone-hover; .superuser-icon { color: $text; } }
+	}
+	.player-active-box { padding: $s-1; }
+	.profile-kpi-row { padding: $s-2 $s-3; gap: $s-2; }
+	.profile-kpi { gap: 2px; }
+	.profile-kpi-label, .player-subheading, .profile-card-title
+	{
+		font-size: $fs-section;
+		font-weight: 700;
+		text-transform: uppercase;
+		letter-spacing: $track-title;
+		color: $text-2;
+	}
+	.profile-kpi-value { font-size: 16px; font-weight: 500; }
+	.profile-kpi-sub, .profile-card-meta { font-size: $fs-kbd; }
+	.profile-graphs-row, .profile-right-col { gap: $s-3; }
+	.profile-card { padding: $s-2; gap: $s-1; }
+	.profile-card-head { flex-wrap: wrap; row-gap: $s-1; }
+	.profile-bars { height: 72px; }
+	.profile-breakdown { gap: $s-1; }
+	.player-fact { min-height: 24px; padding: 0; gap: $s-2; }
+	.player-fact .player-fact-name { width: 92px; }
+	.player-fact .player-fact-value { font-size: $fs-kbd; }
+	.player-flag, .player-linked { min-height: $row-log; &:hover { background-color: $row-hover; } }
+	.player-flag-check, .player-flag-detail, .player-linked-why { font-size: $fs-label; }
+	.player-flag-when { font-size: $fs-kbd; text-align: right; color: $text-time; }
+	.player-history .table-row { height: $row-log; }
+}
+
+.player-aliases, .alias-rows
+{
+	flex-shrink: 0;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.player-aliases
+{
+	gap: $s-2;
+	.alias-row
+	{
+		min-height: $row-log; flex-shrink: 0; align-items: center;
+		padding: $s-1 $s-2; gap: $s-2;
+		border-bottom: 1px solid $log-divider;
+		&:hover { background-color: $tone-hover; }
+	}
+	.alias-name
+	{
+		flex-grow: 1; flex-shrink: 1; min-width: 0;
+		font-size: $fs-label; color: $text-strong; white-space: normal; word-break: break-all;
+	}
+}
+.player-activity
+{
+	flex-direction: column;
+	flex-shrink: 0;
+	min-width: 0;
+	.ui-heading { min-height: $row; padding-left: $s-2; }
+	.ui-caption { color: $text-2; }
+	.ui-empty { padding: $s-2; font-size: $fs-label; }
+	.superuser-button.ghost { font-size: $fs-kbd; gap: $s-1; }
+	.player-watch { max-width: 21%; color: $accent; }
+	.player-recordings { flex-wrap: wrap; gap: $s-2; padding: 0 $s-2 $s-1; }
+}
+
+.players.compact .player-profile, .player-profile.compact
+{
+	.player-header { gap: $s-1; }
+	.player-header .superuser-icon-button { width: 26px; height: 26px; }
+	.profile-portrait > .superuser-avatar.large { width: 40px; height: 40px; }
+	.player-header .avatar-glyph { width: 24px; height: 24px; font-size: 24px; }
+	.player-action-row { max-width: 146px; }
+	.profile-name { font-size: $fs-title; }
+	.player-line { gap: $s-1; }
+	.player-assignments .superuser-button { padding: 0 $s-1; }
+	.player-activity .activity-row .activity-actor { width: 15%; }
+	.player-activity .activity-row .tag-pill { max-width: 20%; }
+	.player-activity .player-watch { padding: 0 $s-1; }
+	.profile-graphs-row { gap: $s-2; }
+	.profile-graphs-row > .profile-card, .profile-graphs-row > .profile-right-col { flex-basis: 228px; }
+	.profile-card { padding: $s-1; }
+	.player-history .header-cell, .player-history .table-cell { padding: 0 $s-1; }
+}

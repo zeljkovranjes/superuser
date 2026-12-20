@@ -1,0 +1,45 @@
+@import "/Code/UI/Controls/_tokens.scss";
+
+.superuser-modal.review-flag
+{
+	.review-check { padding: $s-1 $s-2; border-radius: $radius-sm; font-size: $fs-label; font-weight: 600; background-color: $bg-well; color: $text-2; }
+}
+
+.log-review
+{
+	flex-direction: column;
+	gap: $s-3;
+	flex-shrink: 0;
+	.review-person
+	{
+		align-items: center;
+		flex-shrink: 0;
+		gap: $s-3;
+		padding: $s-3;
+		border-radius: $radius;
+		background-color: $bg-raised;
+		.superuser-avatar { width: 36px; height: 36px; }
+	}
+	.review-identity { flex-direction: column; flex-grow: 1; min-width: 0; gap: 2px; }
+	.review-name { font-size: $fs-title; font-weight: 600; }
+	.review-time, .review-id { font-family: $font-ui; font-size: $fs-kbd; color: $text-2; }
+	.review-time { max-width: 48%; text-align: right; }
+	.log-review-reason, .log-review-error { white-space: normal; font-size: $fs-body; line-height: 20px; }
+	.log-review-by { color: $text-2; font-size: $fs-label; }
+	.log-review-error { color: $red-text; }
+	.locked { pointer-events: none; opacity: 0.7; }
+	.hidden { display: none; }
+	.superuser-field { width: 100%; }
+}
+
+.log-copy
+{
+	flex-direction: column;
+	width: 500px;
+	max-width: 80vw;
+	padding: $s-3;
+	gap: $s-2;
+	.log-copy-heading { font-weight: 600; font-size: $fs-body; }
+	.log-copy-body { max-height: 220px; background-color: $bg-window; padding: $s-2; border-radius: $radius; }
+	.log-copy-text { white-space: pre-wrap; font-family: $font-ui; font-size: $fs-label; line-height: 19px; flex-shrink: 0; width: 100%; pointer-events: none; }
+}

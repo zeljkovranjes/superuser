@@ -74,7 +74,7 @@ public sealed class SuperuserRecordFile
 		var added = 0;
 		for ( var i = 0; i < keys.Count; i++ )
 		{
-			if ( _removed.Contains( keys[i] ) || Index( keys[i] ) >= 0 ) continue;
+			if ( keys[i].StartsWith( "superuser/private/" ) || _removed.Contains( keys[i] ) || Index( keys[i] ) >= 0 ) continue;
 			Put( keys[i], values[i] );
 			added++;
 		}
@@ -86,6 +86,16 @@ public sealed class SuperuserRecordFile
 	{
 		Open();
 		return WriteChecked( Backup, SuperuserDatabase.Write( _keys, _values ) );
+	}
+
+	/// <summary>Export the checkpoint, not the data directory: credentials, sidecars and recovery files stay on the host.</summary>
+	public string Export( string path )
+	{
+		Open();
+		if ( _dirty ) return "The database still has unsaved changes.";
+		for ( int i = 0; i < _keys.Count; i++ )
+			if ( _keys[i].StartsWith( "superuser/private/" ) ) return "The database contains private files. Backup refused.";
+		return SuperuserRemoteDisk.Put( path, _verified ?? SuperuserDatabase.Write( _keys, _values ) );
 	}
 
 	public bool Contains( string key )

@@ -1,5 +1,5 @@
 /// <summary>
-/// Modules for the admin menu (every staff member may see them; switching them takes admin.modules.manage), and the
+/// Modules for viewers and managers (switching them takes admin.modules.manage), and the
 /// lists modules register for their own menu sections (Superuser.MenuList): the host checks the list's permission,
 /// then asks the module for the page (SuperuserModule.MenuPage) and passes on only a well-formed, bounded answer.
 /// </summary>
@@ -16,38 +16,88 @@ public static class SuperuserMenuModuleLists
 		if ( request.List == "module" )
 		{
 			foreach ( var entry in entries )
-				if ( entry.Id == request.Key ) return SuperuserMenuJson.One( Module( state, entry, true ) );
+				if ( (entry.Id == "" ? entry.TypeName : entry.Id) == request.Key ) return SuperuserMenuJson.One( Module( state, entry, true ) );
 			return SuperuserMenuJson.Failed( $"There is no module '{request.Key}'." );
 		}
 
+		// Apply every filter before paging. Only count settings this viewer could actually open.
 		var search = request.Search.ToLowerInvariant();
+		var filters = request.Key.Split( ':' );
+		var tab = filters[0];
+		var source = filters.Length > 1 ? filters[1] : "";
+		HashSet<string> configured = null;
+		if ( filters.Length > 2 && filters[2] == "settings" )
+		{
+			configured = new HashSet<string>();
+			foreach ( var setting in state.Settings.Registry.Definitions( "" ) )
+			{
+				if ( configured.Contains( setting.Module ) || SuperuserSettingActions.OwnersRefusal( state, actor, setting ) is not null ) continue;
+				if ( state.Resolver.MayChangeSetting( actor, setting.Key ).IsAllowed ) configured.Add( setting.Module );
+			}
+		}
 		var matches = new List<SuperuserModuleEntry>();
 		foreach ( var entry in entries )
-			if ( search == "" || entry.Id.Contains( search ) || entry.Title.ToLowerInvariant().Contains( search ) ) matches.Add( entry );
+		{
+			var failed = Failed( entry );
+			if ( tab == "running" && !entry.IsRunning || tab == "off" && (entry.IsRunning || failed) || tab == "failed" && !failed ) continue;
+			if ( source != "" && source != Source( state, entry ) ) continue;
+			if ( configured is not null && (!entry.IsRunning || !configured.Contains( entry.Id )) ) continue;
+			if ( search != "" && !Matches( state, entry, search ) ) continue;
+			matches.Add( entry );
+		}
 		var items = new JsonArray();
 		var first = SuperuserMenuJson.First( matches.Count, request.Page );
 		for ( var i = first; i < matches.Count && i < first + SuperuserMenuHost.PageSize; i++ ) items.Add( Module( state, matches[i], false ) );
 		return SuperuserMenuJson.Page( items, matches.Count );
 	}
 
-	/// <summary>A module as the menu shows it: the summary, or with <paramref name="full"/> what it added and its errors.</summary>
-	public static JsonObject Module( SuperuserHostState state, SuperuserModuleEntry entry, bool full )
+	static bool Failed( SuperuserModuleEntry entry ) => entry.State == "skipped" || entry.State == "failed";
+
+	static bool Matches( SuperuserHostState state, SuperuserModuleEntry entry, string search )
 	{
-		var commands = state.Dispatcher.Names( entry.Id );
-		var permissions = state.ModulePermissions( entry.Id );
+		if ( entry.Id.Contains( search ) || entry.Title.ToLowerInvariant().Contains( search ) || entry.Author.ToLowerInvariant().Contains( search ) ) return true;
+		if ( entry.IsRunning )
+			foreach ( var name in state.Dispatcher.Names( entry.Id ) )
+				if ( name.Contains( search ) ) return true;
+		return false;
+	}
+
+	static string Source( SuperuserHostState state, SuperuserModuleEntry entry )
+	{
+		var projects = state.Modules.Scripts.Projects;
+		return projects.ContainsKey( entry.Id ) && projects[entry.Id].Registry ? "registry" : "local";
+	}
+
+	/// <summary>Only module viewers receive configuration, dependencies and failure reasons. Other staff just need the rail.</summary>
+	public static JsonObject Summary( SuperuserHostState state, SuperuserModuleEntry entry, bool details )
+	{
 		var json = new JsonObject();
 		json["id"] = JsonValue.Create( entry.Id == "" ? entry.TypeName : entry.Id );
 		json["title"] = JsonValue.Create( entry.Title );
 		json["version"] = JsonValue.Create( entry.Version );
 		json["author"] = JsonValue.Create( entry.Author );
 		json["running"] = JsonValue.Create( entry.IsRunning );
-		json["problem"] = JsonValue.Create( entry.IsRunning || entry.State == "stopped" || entry.State == "disabled" ? "" : entry.Reason );
+		var projects = state.Modules.Scripts.Projects;
+		if ( projects.ContainsKey( entry.Id ) && projects[entry.Id].Program is SBProgram program && !program.Sidebar )
+			json["sidebar"] = JsonValue.Create( false );
+		if ( !details ) return json;
+		json["problem"] = JsonValue.Create( Failed( entry ) ? entry.Reason : "" );
 		json["description"] = JsonValue.Create( state.Modules.Describe( entry.Id ) );
-		json["source"] = JsonValue.Create( Bundled( entry.Id ) ? "bundled" : "workshop" );
+		json["source"] = JsonValue.Create( Source( state, entry ) );
 		json["enabled"] = JsonValue.Create( entry.Id != "" && state.Data.Modules.IsEnabled( entry.Id ) );
 		json["requires"] = SuperuserMenuJson.Texts( entry.Requires );
+		return json;
+	}
+
+	/// <summary>A module as the menu shows it: the summary, or with <paramref name="full"/> what it added and its errors.</summary>
+	public static JsonObject Module( SuperuserHostState state, SuperuserModuleEntry entry, bool full )
+	{
+		var json = Summary( state, entry, true );
+		var commands = state.Dispatcher.Names( entry.Id );
+		var permissions = state.ModulePermissions( entry.Id );
 		json["added"] = JsonValue.Create( Added( commands.Count, permissions.Count ) );
 		if ( !full ) return json;
+		json["package"] = JsonValue.Create( state.Modules.PackageIdent( entry.Id ) );
 		json["commands"] = SuperuserMenuJson.Texts( commands );
 		json["permissions"] = SuperuserMenuJson.Texts( permissions );
 		json["sections"] = SuperuserMenuJson.Texts( state.Menu.Lists( entry.Id ) );
@@ -56,18 +106,9 @@ public static class SuperuserMenuModuleLists
 		return json;
 	}
 
-	// The modules that ship in this package (author chomnr), whatever the Workshop says
-	static bool Bundled( string id ) => id == "canticheat" || id == "gameplay" || id == "playercommands" || id == "propprotection" || id == "prefixes"
-		|| id == "chatbox" || id == "maps" || id == "localization" || id == "stime" || id == "spromote" || id == "motd" || id == "performance"
-		|| id == "areas" || id == "broadcasts" || id == "chat" || id == "votes" || id == "better-hud";
-
 	static string Added( int commands, int permissions )
 	{
-		if ( commands == 0 && permissions == 0 ) return "";
-		var parts = new List<string>();
-		if ( commands > 0 ) parts.Add( commands + (commands == 1 ? " command" : " commands") );
-		if ( permissions > 0 ) parts.Add( permissions + (permissions == 1 ? " permission" : " permissions") );
-		return string.Join( ", ", parts );
+		return commands + (commands == 1 ? " cmd" : " cmds") + " · " + permissions + (permissions == 1 ? " perm" : " perms");
 	}
 
 	/// <summary>A module's own list: permission first, then the module's page, checked before it goes out.</summary>
@@ -80,7 +121,9 @@ public static class SuperuserMenuModuleLists
 		if ( permission == "" ? !state.SeesPlayers( actor ) : !state.Has( actor, permission ) ) return SuperuserMenuJson.Failed( "You can't see that list." );
 		var text = state.Modules.MenuPage( owner, caller, request.List, request.Key, request.Search, request.Page );
 		if ( text is null ) return SuperuserMenuJson.Failed( $"The module {owner} didn't answer '{request.List}'." );
-		if ( text.Length > MaximumModuleAnswer ) return SuperuserMenuJson.Failed( $"The module {owner} answered '{request.List}' with too much." );
+		// Multi-player replay pages are private and explicit; ordinary module lists keep their smaller cap.
+		var limit = owner == "canticheat" && request.List == "canticheat.clip" ? 131072 : MaximumModuleAnswer;
+		if ( text.Length > limit ) return SuperuserMenuJson.Failed( $"The module {owner} answered '{request.List}' with too much." );
 		try
 		{
 			var answer = SuperuserJson.Parse( text );

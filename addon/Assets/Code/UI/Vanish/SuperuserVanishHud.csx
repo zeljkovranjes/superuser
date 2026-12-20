@@ -41,7 +41,8 @@ public sealed class SuperuserVanishHud : PanelComponent
 		_self.Style.Top = Length.Pixels( 16f );
 		_self.Style.Left = Length.Percent( 50f );
 		_self.Style.Display = DisplayMode.None;
-		_selfLabel = AddText( _self, SuperuserLocale.Text( "VANISHED" ), SuperuserLocale.NeedsCjkFont() ? "Superuser CJK" : "Roboto Mono", 12f, new Color( 0.88f, 0.66f, 0.29f ) );
+		_selfLabel = AddText( _self, SuperuserLocale.Text( "VANISHED" ), SuperuserLocale.NeedsCjkFont() ? "Superuser CJK" : "Gothic A1", 13f, new Color( 0.88f, 0.66f, 0.29f ) );
+		_selfLabel.Style.FontWeight = 700;
 		_localeVersion = SuperuserLocale.Version();
 
 		_markers = new List<Sandbox.UI.Panel>();
@@ -51,7 +52,7 @@ public sealed class SuperuserVanishHud : PanelComponent
 			marker.Style.Position = PositionMode.Absolute;
 			marker.Style.Display = DisplayMode.None;
 			_markers.Add( marker );
-			_names.Add( AddText( marker, "", "Gothic A1", 13f, new Color( 0.93f, 0.93f, 0.93f ) ) );
+			_names.Add( AddText( marker, "", "Gothic A1", 14f, new Color( 0.93f, 0.93f, 0.93f ) ) );
 		}
 	}
 
@@ -61,11 +62,12 @@ public sealed class SuperuserVanishHud : PanelComponent
 		var chip = parent.AddChild<Sandbox.UI.Panel>();
 		chip.Style.FlexDirection = FlexDirection.Row;
 		chip.Style.AlignItems = Align.Center;
-		chip.Style.BackgroundColor = new Color( 0.07f, 0.075f, 0.086f, 0.85f );
-		chip.Style.PaddingLeft = Length.Pixels( 8f );
-		chip.Style.PaddingRight = Length.Pixels( 8f );
-		chip.Style.PaddingTop = Length.Pixels( 4f );
-		chip.Style.PaddingBottom = Length.Pixels( 4f );
+		chip.Style.PointerEvents = PointerEvents.None;
+		chip.Style.BackgroundColor = new Color( 0.07f, 0.075f, 0.086f, 0.94f );
+		chip.Style.Height = Length.Pixels( 32f );
+		chip.Style.PaddingLeft = Length.Pixels( 12f );
+		chip.Style.PaddingRight = Length.Pixels( 12f );
+		chip.Style.Set( "border-radius", "8px" );
 		chip.Style.Set( "transform", "translateX( -50% )" );
 		var icon = chip.AddChild( new Label( SuperuserIcons.Glyph( "eye-off" ) ) );
 		icon.Style.FontFamily = "Superuser Icons";
@@ -73,7 +75,7 @@ public sealed class SuperuserVanishHud : PanelComponent
 		icon.Style.Width = Length.Pixels( 16f );
 		icon.Style.Height = Length.Pixels( 16f );
 		icon.Style.FontColor = new Color( 0.88f, 0.66f, 0.29f );
-		icon.Style.MarginRight = Length.Pixels( 6f );
+		icon.Style.MarginRight = Length.Pixels( 8f );
 		return chip;
 	}
 
@@ -83,6 +85,10 @@ public sealed class SuperuserVanishHud : PanelComponent
 		label.Style.FontFamily = font;
 		label.Style.FontSize = Length.Pixels( size );
 		label.Style.FontColor = colour;
+		label.Style.MaxWidth = Length.Pixels( 240f );
+		label.Style.Set( "white-space", "nowrap" );
+		label.Style.Set( "overflow", "hidden" );
+		label.Style.Set( "text-overflow", "ellipsis" );
 		return label;
 	}
 
@@ -94,7 +100,7 @@ public sealed class SuperuserVanishHud : PanelComponent
 		{
 			_localeVersion = locale;
 			_selfLabel.Text = SuperuserLocale.Text( "VANISHED" );
-			_selfLabel.Style.FontFamily = SuperuserLocale.NeedsCjkFont() ? "Superuser CJK" : "Roboto Mono";
+			_selfLabel.Style.FontFamily = SuperuserLocale.NeedsCjkFont() ? "Superuser CJK" : "Gothic A1";
 		}
 		var host = SuperuserHost.Find( Scene );
 		if ( host is null ) return;
@@ -126,7 +132,11 @@ public sealed class SuperuserVanishHud : PanelComponent
 				marker.Style.Top = Length.Pixels( screen.y );
 				marker.Style.Display = DisplayMode.Flex;
 				var name = connection.DisplayName;
-				if ( _names[used].Text != name ) _names[used].Text = name;
+				if ( _names[used].Text != name )
+				{
+					_names[used].Text = name;
+					_names[used].Style.FontFamily = SuperuserLocale.HasCjkCharacters( name ) ? "Superuser CJK" : "Gothic A1";
+				}
 				used++;
 			}
 		}

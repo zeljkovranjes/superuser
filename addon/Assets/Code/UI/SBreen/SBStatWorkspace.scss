@@ -1,0 +1,205 @@
+@import "/Code/UI/Controls/_tokens.scss";
+
+.sb-stat-workspace, .stat-dialog
+{
+	.hidden { display: none; }
+	.stat-caption
+	{
+		flex-direction: column;
+		flex-grow: 1;
+		flex-shrink: 1;
+		flex-basis: 0;
+		min-width: 0;
+		gap: 2px;
+	}
+	.stat-name { font-family: $font-body; font-size: $fs-label; font-weight: 600; color: $text-strong; }
+	.stat-id, .stat-default, .stat-result
+	{
+		font-family: $font-ui;
+		font-size: $fs-kbd;
+		font-weight: 400;
+		font-variant-numeric: tabular-nums;
+		color: $text-2;
+	}
+}
+
+// Only the catalog and the fields scroll. Identity, derived values and actions stay above the field viewport.
+.sb-stat-workspace
+{
+	flex-direction: column;
+	width: 100%;
+	min-width: 0;
+	min-height: 416px;
+	flex-grow: 1;
+	flex-shrink: 0;
+	flex-basis: 0;
+	gap: $s-2;
+	.stat-status
+	{
+		flex-grow: 1;
+		flex-shrink: 1;
+		min-width: 0;
+		> label { white-space: normal; word-break: break-all; color: $red-text; }
+	}
+	&.stat-busy .stat-columns, &.stat-busy .stat-columns * { pointer-events: none; }
+	&.stat-busy .stat-columns { opacity: 0.55; }
+	.stat-columns, .stat-work, .stat-list, .stat-editor, .stat-fields
+	{
+		flex-direction: column;
+		flex-grow: 1;
+		flex-shrink: 1;
+		flex-basis: 0;
+		min-height: 0;
+		min-width: 0;
+	}
+	.stat-columns { flex-direction: row; gap: $s-4; }
+	.stat-empty .stat-header, .stat-empty .metric-strip, .stat-empty .stat-navigation { display: none; }
+	.stat-browser
+	{
+		flex-shrink: 0;
+		flex-direction: column;
+		width: 30%;
+		min-width: 228px;
+		max-width: 316px;
+		gap: $s-2;
+		padding-right: $s-3;
+		border-right: 1px solid $hairline;
+		> .superuser-field { min-width: 0; }
+		.stat-filters > .superuser-dropdown { min-width: 0; flex-grow: 1; flex-basis: 0; }
+	}
+	.stat-list, .stat-fields { overflow-x: hidden; }
+	.stat-spacer { flex-shrink: 0; }
+	.superuser-button.stat-item
+	{
+		justify-content: flex-start;
+		min-width: 0;
+		> .button-label { display: none; }
+		> * { pointer-events: none; }
+		&.active { background-color: $bg-selected; }
+		&.active:hover, &.active:focus { background-color: $row-selected-hover; }
+	}
+	.stat-identity
+	{
+		flex-direction: row;
+		align-items: center;
+		min-width: 0;
+		flex-shrink: 1;
+		flex-grow: 1;
+		gap: $s-2;
+		.stat-thumb
+		{
+			justify-content: center;
+			align-items: center;
+			width: $bar-h;
+			height: $bar-h;
+			flex-shrink: 0;
+			background-size: contain;
+			background-position: center;
+			background-repeat: no-repeat;
+			.superuser-icon { color: $text-2; }
+		}
+		.stat-modified { font-size: $fs-label; color: $accent; }
+	}
+	.stat-work { gap: $s-2; }
+	.stat-header
+	{
+		flex-wrap: wrap;
+		min-height: $footer-h;
+		.stat-identity { flex-basis: 175px; gap: $s-3; }
+		.stat-name { font-size: $fs-title; }
+		.stat-id { white-space: normal; word-break: break-all; max-height: $row; }
+		.stat-thumb { width: $footer-h; height: $footer-h; }
+		.stat-quick { flex-wrap: wrap; margin-left: auto; justify-content: flex-end; }
+	}
+	.metric-strip
+	{
+		flex-wrap: wrap;
+		.metric-cell { flex-basis: 74px; padding: $s-2; }
+		.metric-cell .ui-caption { white-space: normal; }
+		.metric-value { font-size: $fs-title; }
+	}
+	.stat-tools
+	{
+		flex-wrap: wrap;
+		> .superuser-field { flex-grow: 1; flex-shrink: 1; min-width: 0; flex-basis: 98px; }
+		.stat-profiles { min-width: 0; max-width: 38%; flex-shrink: 1; }
+		.stat-profiles.disabled { display: none; }
+	}
+	.stat-navigation
+	{
+		flex-direction: column;
+		flex-shrink: 0;
+		min-width: 0;
+		.ui-nav { height: $row; }
+		.superuser-segmented.tabs { width: 100%; }
+		.ui-tabs .superuser-segmented.tabs .cell { min-width: 0; flex-grow: 1; padding: 0 $s-1; }
+	}
+	.stat-fields
+	{
+		min-height: $footer-h;
+		> .superuser-row
+		{
+			position: relative;
+			min-width: 0;
+			column-gap: $s-2;
+			row-gap: $s-1;
+			padding: $s-2 $footer-h $s-2 $s-2;
+			border-bottom: 1px solid $hairline;
+			.row-label
+			{
+				flex-direction: column;
+				align-items: stretch;
+				justify-content: center;
+				flex-grow: 1;
+				flex-shrink: 1;
+				flex-basis: 132px;
+				width: auto;
+				min-width: 0;
+				gap: 2px;
+			}
+			.row-name, .stat-id, .stat-default { white-space: normal; word-break: break-all; }
+			.stat-id { color: $text-time; }
+			&.is-modified .row-name { color: $accent; }
+			&.is-modified .row-reset .superuser-icon { color: $amber; opacity: 1; }
+			.row-reset { position: absolute; right: $s-3; top: 50%; margin-top: -16px; }
+			> .superuser-dropdown, > .superuser-slider, > .superuser-field
+			{
+				flex-grow: 1;
+				flex-shrink: 1;
+				flex-basis: 164px;
+				max-width: 300px;
+			}
+			> .superuser-field { font-family: $font-ui; text-align: right; }
+			> .row-hint { color: $red-text; }
+		}
+	}
+	.stat-back { display: none; }
+	&.stat-narrow
+	{
+		.stat-back { display: flex; }
+		.stat-browser { display: none; width: 100%; max-width: 100%; border-right: 0; padding-right: 0; }
+		&.browsing .stat-browser { display: flex; }
+		&.browsing .stat-work { display: none; }
+	}
+}
+
+.stat-dialog
+{
+	flex-direction: column;
+	min-width: 0;
+	flex-shrink: 0;
+	gap: $s-2;
+	> .ui-action-row > .superuser-dropdown { flex-basis: 0; flex-grow: 1; min-width: 0; }
+	.stat-json
+	{
+		height: 124px;
+		padding: $s-2;
+		align-items: flex-start;
+		.content-label { white-space: normal; word-break: break-all; font-family: $font-ui; font-size: $fs-kbd; }
+	}
+	.stat-feedback { font-size: $fs-label; color: $text-2; white-space: normal; }
+	.stat-preview { flex-direction: column; flex-shrink: 0; gap: $s-1; }
+	.stat-change { padding: $s-1 0; border-bottom: 1px solid $hairline; }
+	.stat-result { max-width: 48%; white-space: normal; word-break: break-all; color: $accent; }
+	.error { color: $red-text; }
+}

@@ -21,11 +21,65 @@
 	100% { opacity: 1; transform: translateY( 0px ); }
 }
 
-// A pending status word breathing (never below 0.75: amber text stays over 4.5:1)
-@keyframes superuser-pulse
+@keyframes star-pop
 {
-	0% { opacity: 1; }
-	100% { opacity: 0.75; }
+	0% { transform: scale( 1 ); }
+	18% { transform: scale( 0.92 ); }
+	40% { transform: scale( 0.82 ); }
+	65% { transform: scale( 1.07 ); }
+	100% { transform: scale( 1 ); }
+}
+@keyframes star-release
+{
+	0% { transform: scale( 1 ); }
+	40% { transform: scale( 0.82 ); }
+	68% { transform: scale( 1.06 ); }
+	100% { transform: scale( 1 ); }
+}
+@keyframes star-beat
+{
+	0% { transform: scale( 1 ); }
+	40% { transform: scale( 0.97 ); }
+	100% { transform: scale( 1 ); }
+}
+@keyframes star-count-up
+{
+	0% { opacity: 0; transform: translateY( 14px ); }
+	40% { opacity: 0; transform: translateY( 14px ); }
+	100% { opacity: 1; transform: translateY( 0px ); }
+}
+@keyframes star-count-down
+{
+	0% { opacity: 0; transform: translateY( -14px ); }
+	40% { opacity: 0; transform: translateY( -14px ); }
+	100% { opacity: 1; transform: translateY( 0px ); }
+}
+.superuser-icon-button.pulse-add > .superuser-icon, .superuser-button.pulse-add > .superuser-icon, .tool-choice.pulse-add .tool-star .superuser-icon { animation: star-pop 560ms linear 1; }
+.superuser-icon-button.pulse-remove > .superuser-icon, .superuser-button.pulse-remove > .superuser-icon, .tool-choice.pulse-remove .tool-star .superuser-icon { animation: star-release 560ms linear 1; }
+.registry-favorite.pulse-add, .registry-favorite.pulse-remove { animation: star-beat 560ms ease-out 1; }
+
+.status-mark
+{
+	flex-direction: row;
+	align-items: center;
+	min-width: 0;
+	> label { min-width: 0; flex-shrink: 1; }
+	> .status-ring { display: none; pointer-events: none; }
+}
+
+.superuser-table .table-body { transition: opacity $t-section $ease-out; }
+.motd-page-wait
+{
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: 8%;
+	right: 8%;
+	justify-content: center;
+	pointer-events: none;
+	color: $text-2;
+	font-family: $font-body;
+	font-size: $fs-body;
 }
 
 // A changed row: a soft light that fades out (two names so a second change restarts it)
@@ -57,16 +111,16 @@
 	100% { opacity: 1; }
 }
 
-.fade-in-a { animation: superuser-section-a $t-section $ease-out 1; }
-.fade-in-b { animation: superuser-section-b $t-section $ease-out 1; }
+.fade-in-a { animation: superuser-section-a 75ms $ease-out 1; }
+.fade-in-b { animation: superuser-section-b 75ms $ease-out 1; }
 
 .reduce-motion
 {
-	.superuser-popover.placed, .superuser-modal, .superuser-toast, .superuser-window { animation: superuser-fade 80ms linear 1; }
+	.superuser-popover.placed, .superuser-toast, .superuser-window { animation: superuser-fade 80ms linear 1; }
 	.glow-a > .row-glow, .glow-b > .row-glow { animation: none; }
 	.fade-in-a, .fade-in-b { animation: none; }
-	.superuser-chip.pending { animation: none; }
-	.superuser-toggle .knob { transition: none; }
+	.superuser-section.open .section-rows { animation: none; }
+	.superuser-toggle .knob, .superuser-section .section-chevron, .superuser-table .table-body { transition: none; }
 }
 
 .row-glow

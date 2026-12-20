@@ -1,0 +1,182 @@
+@import "/Code/UI/Controls/_tokens.scss";
+
+.sb-studio
+{
+	position: relative;
+	flex-direction: column;
+	flex-grow: 1;
+	flex-basis: 0;
+	min-height: 0;
+	min-width: 0;
+	overflow: hidden;
+
+	&.hidden, .hidden { display: none; }
+	.studio-toolbar
+	{
+		align-items: center;
+		flex-shrink: 0;
+		flex-wrap: wrap;
+		gap: $s-2;
+		padding: $s-2 0;
+		border-bottom: 1px solid $hairline;
+		.superuser-button { font-size: $fs-label; }
+		.studio-projects { width: 192px; min-width: 100px; flex-shrink: 1; }
+		.studio-status { flex-shrink: 1; min-width: 0; }
+		.studio-spacer { flex-grow: 1; }
+		.studio-save { color: $accent; background-color: rgba( $accent, $status-fill ); }
+		.studio-save:hover, .studio-save:focus { background-color: rgba( $accent, 0.2 ); }
+	}
+	.studio-workspace, .studio-center, .studio-sample, .studio-tree, .studio-output
+	{
+		flex-grow: 1;
+		flex-basis: 0;
+		min-width: 0;
+		min-height: 0;
+	}
+	.studio-center, .studio-sample, .studio-tree, .studio-output { flex-direction: column; overflow-x: hidden; }
+	.studio-workspace { flex-direction: row; overflow: hidden; }
+	.studio-files
+	{
+		flex-direction: column;
+		flex-shrink: 0;
+		min-height: 0;
+		width: 200px;
+		padding: $s-2 $s-2 $s-2 0;
+		gap: $s-1;
+		.ui-heading { padding: $s-2; }
+		.superuser-dropdown { width: 100%; }
+		.superuser-button { font-size: $fs-label; }
+		.studio-file { align-items: center; flex-shrink: 0; gap: 0; }
+		.studio-path
+		{
+			flex-shrink: 1;
+			flex-grow: 1;
+			min-width: 0;
+			justify-content: flex-start;
+			font-size: $fs-kbd;
+			font-weight: 400;
+			font-family: $font-ui;
+			color: $text-soft;
+			&.active { background-color: $tone-active; color: $text-strong; }
+			&:hover { color: $text; }
+		}
+		.superuser-icon-button { width: 26px; .superuser-icon { font-size: $fs-body; } }
+		.studio-new { color: $accent; justify-content: flex-start; }
+		.studio-size
+		{
+			font-family: $font-ui;
+			font-size: $fs-badge;
+			white-space: nowrap;
+			color: $text-2;
+			padding: $s-1 $s-2;
+			flex-shrink: 0;
+			&.error { color: $red-text; }
+		}
+	}
+	.studio-tabs
+	{
+		overflow-x: scroll;
+		overflow-y: hidden;
+		scrollbar-width: 0px;
+		scrollbar-gutter: auto;
+		.superuser-segmented.tabs
+		{
+			max-width: 1600px; // Eight tabs including the gaps. Scroll instead of shrinking their names.
+			flex-shrink: 0;
+			.cell { max-width: 188px; flex-shrink: 0; }
+			.cell-label { font-family: $font-ui; font-size: $fs-kbd; }
+		}
+	}
+	.superuser-code-editor
+	{
+		flex-basis: 0;
+		.code-footer { gap: $s-2; padding: 0 $s-2; font-size: $fs-kbd; }
+		.code-body { background-color: $bg-recessed; }
+		.gutter { width: 48px; }
+		.numbers { color: $text-time; }
+		.code { scrollbar-width: 0px; scrollbar-gutter: auto; }
+	}
+	&.studio-readonly .superuser-code-editor .code-toolbar { display: none; }
+	.studio-drawer
+	{
+		flex-direction: column;
+		flex-shrink: 1;
+		height: 140px;
+		max-height: 40%;
+		min-height: $row-log;
+		&.collapsed { height: $row-log; }
+		.studio-count
+		{
+			font-size: $fs-badge;
+			font-family: $font-ui;
+			color: $text-2;
+			&.error { color: $red-text; }
+			&.warn { color: $amber; }
+		}
+		.ui-empty { font-size: $fs-label; }
+		.studio-problem
+		{
+			align-items: center;
+			flex-shrink: 0;
+			gap: $s-2;
+			padding: $s-1 $s-2;
+			min-height: $row;
+			border-bottom: 1px solid $hairline;
+			&.jump { cursor: pointer; &:hover { background-color: $tone-hover; } }
+		}
+		.studio-at { max-width: 40%; font-family: $font-ui; font-size: $fs-kbd; color: $accent; }
+		.studio-message { flex-basis: 0; flex-grow: 1; min-width: 0; white-space: normal; color: $text-soft; font-size: $fs-label; }
+		.studio-line { font-family: $font-ui; font-size: $fs-kbd; white-space: pre-wrap; color: $text-soft; flex-shrink: 0; padding: $s-1 $s-2; }
+	}
+	.studio-preview
+	{
+		flex-direction: column;
+		width: 36%;
+		min-width: 320px;
+		min-height: 0;
+		padding-left: $s-3;
+		.ui-heading { min-height: $row-log; }
+	}
+	&.studio-compact
+	{
+		.studio-toolbar { gap: $s-1; .superuser-button { padding: 0 $s-2; font-size: $fs-kbd; } }
+		.studio-workspace.previewing
+		{
+			.studio-files { display: none; }
+			.studio-preview { width: 46%; min-width: 0; }
+		}
+	}
+	.studio-completion
+	{
+		position: absolute;
+		flex-direction: column;
+		z-index: 5;
+		background-color: $bg-raised;
+		border: 1px solid $control-edge;
+		border-radius: $radius-popover;
+		box-shadow: 0 8px 24px $bg-recessed;
+		padding: $s-1;
+		gap: $s-1;
+		font-family: $font-ui;
+		font-size: $fs-kbd;
+		.studio-suggestions, .studio-doc { flex-direction: column; overflow-x: hidden; min-height: 0; }
+		.studio-suggestions { flex-grow: 1; flex-basis: 0; }
+		.studio-suggestion
+		{
+			height: 26px;
+			flex-shrink: 0;
+			pointer-events: all;
+			align-items: center;
+			padding: 0 $s-2;
+			border-radius: $radius-compact;
+			cursor: pointer;
+			color: $text-soft;
+			&:hover { color: $text; background-color: $tone-hover; }
+			&.active { color: $accent; background-color: rgba( $accent, $status-fill ); }
+		}
+		.studio-doc { height: 98px; max-height: 52%; padding: $s-2; gap: $s-1; background-color: $bg-recessed; }
+		.studio-signature, .studio-help { white-space: normal; flex-shrink: 0; }
+		.studio-signature { color: $text-strong; }
+		.studio-help { font-family: $font-body; font-size: $fs-label; color: $text-2; }
+	}
+}

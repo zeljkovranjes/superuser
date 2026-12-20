@@ -1,0 +1,137 @@
+// k: previous feet, last change, travel credit, air start, footing, low water mark,
+// last descent, rate start, change count, distance, allowance, safe feet/time,
+// last finding, last vertical speed, ballistic grace.
+on("motion.sample",priority:10)(p,now) {
+    let id=p.id; let key="k"+id;
+    let sample=buffer.at("m"+id,0);
+    if sample=="" || buffer.time("m"+id,0)!=now { return; }
+    let s=buffer.at(key,0);
+    let dt=now-buffer.time(key,0);
+    let pos=text.part(sample,1);
+    let lag=text.number(text.part(sample,10));
+    let check=text.part(sample,11);
+    let weight=text.number(text.part(sample,12));
+    let facts=text.part(sample,13);
+    let prev=text.part(s,0);
+    let changed=text.number(text.part(s,1),now);
+    let air=text.number(text.part(s,3),now);
+    let z=space.z(pos);
+    let floor=text.number(text.part(s,4),z);
+    let low=text.number(text.part(s,5),z);
+    let drop=text.number(text.part(s,6),now);
+    let start=text.number(text.part(s,7),now);
+    let updates=text.number(motion.read(p,"changes"),-1);
+    let first=text.number(text.part(s,8),updates);
+    let distance=text.number(text.part(s,9));
+    let allowance=text.number(text.part(s,10));
+    let safe=text.part(s,11); let saved=text.number(text.part(s,12));
+    let last=text.number(text.part(s,13),-10);
+    let speed=math.clamp(text.number(motion.read(p,"speed")),0,10001);
+    let cap=speed*settings.speed_limit;
+    let bank=cap*(1.5+lag);
+    let credit=text.number(text.part(s,2),bank);
+    let ground=motion.grounded(p);
+    let vz=math.clamp(text.number(motion.read(p,"velocityZ")),-10000,10000);
+    let arc=text.number(text.part(s,15));
+    let skip=text.part(sample,9)!="false" || speed<=0 || speed>10000;
+    let riding=motion.read(p,"groundVelocity");
+    if riding!="" && math.hypot(space.x(riding),space.y(riding))>1 { skip=true; }
+    if !skip && prev!="" && dt>0 && dt<=1.25 && check=="" {
+        let dx=space.x(pos)-space.x(prev); let dy=space.y(pos)-space.y(prev);
+        let across=math.hypot(dx,dy); let dz=z-space.z(prev);
+        let still=now-changed;
+        let elapsed=math.min(2,math.max(dt,still))+lag;
+        let reach=math.max(settings.teleport_limit,1.5*speed*elapsed+64);
+        let prior=text.number(text.part(s,14));
+        // Quantized low tick rates can batch one additional step of freefall.
+        let tick=metrics.tickRate();
+        let down=math.clamp(-math.min(prior,vz),3500,10000);
+        let fall=math.max(settings.teleport_limit,down*(elapsed+1/math.max(10,tick))+64);
+        let gravity=math.clamp(-text.number(motion.read(p,"gravity")),0,100000);
+        // Reverse a ballistic step from the observed final upward velocity.
+        // No launch credit on the horizontal axes, or for time preceding this step.
+        let riseCredit=0.0;
+        if !ground && gravity>0 && vz>0 { riseCredit=(vz+gravity*(dt+lag)/2)*(dt+lag); }
+        let jump=math.hypot(across,math.max(0,dz-riseCredit));
+        if across>0.01 || math.abs(dz)>0.01 { changed=now; }
+        if settings.teleport && (jump>reach || -dz>fall) {
+            check="teleport"; weight=settings.teleport_weight;
+            facts="jump="+jump+" allowed="+reach+" dz="+dz+" drop_limit="+fall;
+        }
+        // An unmarked launch must show deceleration under gravity AND matching
+        // displacement. A sustained climb cannot keep renewing this allowance.
+        if !ground && gravity>0 && math.abs(dz)>1 && prior-vz>gravity*dt*0.25 && prior-vz<gravity*(elapsed+0.2)*2 && math.abs(dz-(prior+vz)*still/2)<64+lag*math.abs(prior) {
+            arc=now+0.8+lag;
+        }
+        if now<arc { credit=bank; start=now; first=updates; distance=0; allowance=0; }
+        // Frozen falling poses are stale. With zero vertical speed require a
+        // much longer stationary interval before treating a plateau as hover.
+        if ground || gravity<100 || now<arc || (still>dt+0.45+lag && (math.abs(vz)>1 || still<3+lag)) {
+            air=now; floor=z; low=z; drop=now;
+        } else {
+            if z<low-2 { low=z; drop=now; }
+            let impulse=math.clamp(text.number(motion.read(p,"jump")),0,5000);
+            let rise=math.max(settings.fly_limit,impulse*impulse/(2*gravity)+64);
+            if settings.fly && check=="" && now-air>1+lag && z-floor>rise && now-drop>0.6 {
+                check="fly"; weight=settings.fly_weight; facts="rise="+(z-floor)+" allowed="+rise;
+            }
+            if settings.hover && check=="" && now-drop>settings.hover_limit+lag {
+                check="hover"; weight=settings.hover_weight; facts="seconds_without_descent="+(now-drop);
+            }
+        }
+        // Require excess travel as well as a high pose rate: interpolation is not a command.
+        distance=distance+across; allowance=allowance+speed*dt;
+        if now-start>=4 || updates<first || first<0 {
+            if settings.rate && check=="" && tick>0 && now-start>=4 && first>=0 && updates-first>(now-start)*tick*settings.rate_limit && distance>allowance*1.2+speed*lag && !(buffer.time("x"+id,0)>now && buffer.at("x"+id,0)=="network") {
+                check="rate"; weight=settings.rate_weight;
+                facts="changes_per_second="+((updates-first)/(now-start))+" travel="+distance+" budget="+allowance;
+            }
+            start=now; first=updates; distance=0; allowance=0;
+        }
+        credit=math.min(bank,credit+cap*dt)-across;
+        if credit<0 && settings.speed && check=="" && still<=1.5+lag {
+            check="speed"; weight=settings.speed_weight; facts="overdraft="+(-credit)+" cap="+cap+" catchup="+(1.5+lag);
+        }
+        if credit<0 { credit=bank; }
+        if check=="" && ground && credit>=bank-cap*0.25 && now-last>3 && across<=cap*(dt+0.05) {
+            safe=pos; saved=now;
+        }
+    } else {
+        air=now; floor=z; low=z; drop=now; changed=now; credit=bank;
+        start=now; first=updates; distance=0; allowance=0;
+        if skip { pos=""; safe=""; saved=0; }
+    }
+    if check!="" && now-last>=1 {
+        last=now;
+        let finding=text.pack(text.pack(text.pack("",check),weight),facts);
+        buffer.push("finding",1,text.pack(finding,id),now);
+    }
+    let row=text.pack(text.pack(text.pack(text.pack("",pos),changed),credit),air);
+    row=text.pack(text.pack(text.pack(text.pack(row,floor),low),drop),start);
+    row=text.pack(text.pack(text.pack(text.pack(row,first),distance),allowance),safe);
+    row=text.pack(text.pack(row,saved),last);
+    buffer.push(key,1,text.pack(text.pack(row,vz),arc),now);
+}
+// Observer dispatch is synchronous and priority ordered. Consume this sample only.
+on("motion.sample")(p,now) {
+    let f=buffer.at("finding",0);
+    if f=="" || text.part(f,3)!=p.id || buffer.time("finding",0)!=now { return; }
+    buffer.clear("finding");
+    let check=text.part(f,0); let add=text.number(text.part(f,1));
+    if settings.preset=="lenient" { add=add*0.75; }
+    if settings.preset=="strict" { add=add*1.25; }
+    let key="v"+p.id;
+    let vl=text.number(buffer.at(key,0))*math.pow(0.5,math.max(0,now-buffer.time(key,0))/settings.half_life)+add;
+    let level="low";
+    if vl>=settings.medium { level="medium"; if vl>=settings.high { level="high"; } }
+    let summary=check+" | "+(math.round(vl*10)/10)+" VL | "+level;
+    let details="check_name="+check+" vl_added="+add+" total_vl="+vl+" ping="+metrics.ping(p)+" tickrate="+metrics.tickRate()+" "+text.part(f,2);
+    let logged=evidence.append(p,"anticheat",summary,details);
+    if logged!="" {
+        buffer.push(key,1,vl,now);
+        if level!="low" { evidence.alert("basicanticheat.review",p.name+": "+summary); }
+        let flag=text.pack(text.pack(text.pack("",logged),p.id),vl);
+        hooks.emit("flag",text.pack(text.pack(text.pack(flag,check),now),level));
+        if !settings.training_opt_out && training.enabled() { buffer.push("training:tf"+p.id,1,text.pack(text.pack(text.pack(text.pack("",logged),check),vl),add),now); }
+    }
+}

@@ -1,249 +1,173 @@
-@import "/Code/UI/Controls/SuperuserPalette.scss";
+@import "/Code/UI/Controls/_tokens.scss";
 
 .section-storage
 {
-	// The answer to "where is my data?", its status pill and Refresh
-	.storage-header
-	{
-		flex-direction: row;
-		flex-wrap: wrap;
-		flex-shrink: 0;
-		align-items: center;
-		row-gap: $s-2;
-		column-gap: $s-3;
-		min-height: $row;
-		margin-bottom: $s-4;
-	}
+	overflow-x: hidden;
 
-	.storage-where-line
-	{
-		flex-grow: 1;
-		flex-basis: 0;
-		min-width: 200px;
-		font-size: $fs-title;
-		font-weight: 600;
-		line-height: 19px;
-		color: $text;
-	}
-
-	.storage-pill, .storage-badge
-	{
-		flex-direction: row;
-		flex-shrink: 0;
-		align-items: center;
-		gap: 6px;
-		height: 22px;
-		padding: 0 $s-2;
-		font-family: $font-ui;
-		font-size: $fs-label;
-		letter-spacing: $track;
-		text-transform: uppercase;
-		color: $text-2;
-		background-color: $tone-hover;
-		.superuser-icon { width: 12px; height: 12px; font-size: 12px; }
-	}
-
-	.storage-pill
-	{
-		&.ok { color: $green; background-color: rgba( $green, 0.12 ); }
-		&.pending { color: $amber; background-color: rgba( $amber, 0.12 ); }
-		&.error { color: $red-text; background-color: rgba( $red, 0.14 ); }
-	}
-
-	.storage-badge { height: 20px; padding: 0 6px; color: $green; background-color: rgba( $green, 0.12 ); }
-
-	// Two cards side by side when there is room, stacked when narrow
-	.storage-cards
-	{
-		flex-direction: row;
-		flex-wrap: wrap;
-		flex-shrink: 0;
-		align-items: stretch;
-		gap: $s-3;
-	}
-
-	.storage-card
+	.storage-column, .storage-group, .storage-connection, .storage-remote, .storage-setup, .storage-guide, .storage-progress
 	{
 		flex-direction: column;
-		flex-grow: 1;
-		flex-shrink: 1;
-		flex-basis: 300px;
+		flex-shrink: 0;
 		min-width: 0;
-		gap: $s-3;
-		padding: $s-4;
-		border: 1px solid $line-outline;
-
-		&.in-use
-		{
-			background-color: $tone-alt;
-			border: 1px solid rgba( $green, 0.6 );
-			.storage-card-icon { color: $text; }
-		}
+		gap: $s-2;
 	}
 
-	.storage-card-head
+	.storage-column { width: 100%; max-width: 732px; gap: $s-3; }
+	.ui-heading { color: $text-time; min-height: $s-4; }
+	.ui-heading .ui-caption { letter-spacing: $track-title; }
+	.superuser-button, .superuser-icon-button { border-radius: $radius-compact; }
+	.superuser-button { height: $row-nav; font-size: $fs-label; padding: 0 $s-2; }
+
+	.storage-banner, .storage-choices, .storage-title, .storage-choice-head, .storage-field, .storage-actions
 	{
 		flex-direction: row;
 		flex-shrink: 0;
 		align-items: center;
 		gap: $s-2;
-		min-height: 22px;
 	}
 
-	.storage-card-icon { color: $text-2; }
-
-	.storage-card-title
+	.storage-banner
 	{
-		flex-grow: 1;
-		min-width: 0;
-		font-size: $fs-title;
-		font-weight: 600;
-		color: $text;
+		padding: $s-3 $s-4;
+		background-color: $bg-raised;
+		border: 1px solid $hairline;
+		border-radius: $radius-popover;
+		.superuser-button { min-width: 96px; }
 	}
 
-	.storage-card-about, .storage-hint, .storage-note, .storage-foot
+	.storage-summary { flex-direction: column; flex-grow: 1; flex-basis: 0; min-width: 0; gap: $s-2; }
+	.storage-title { flex-wrap: wrap; }
+	.storage-name { font-size: $fs-title; font-weight: 600; color: $text-strong; line-height: 20px; }
+	.storage-path, .storage-meta, .storage-domain
 	{
-		flex-shrink: 0;
-		font-size: $fs-body;
-		line-height: 19px;
-		color: $text-2;
-	}
-
-	.storage-hint { font-size: $fs-label; line-height: 17px; }
-	.storage-foot { font-size: $fs-label; line-height: 17px; }
-	.storage-note { margin-top: $s-4; font-size: $fs-label; }
-
-	// The service's name, its address under it (a long address wraps)
-	.storage-where
-	{
-		flex-direction: column;
-		flex-shrink: 0;
-		gap: 2px;
-	}
-
-	.storage-service { flex-shrink: 0; font-size: $fs-body; color: $text; }
-
-	.storage-url
-	{
-		flex-shrink: 1;
-		min-width: 0;
-		max-width: 100%;
-		font-family: $font-ui;
-		font-size: $fs-label;
-		color: $text-2;
-		word-break: break-all;
-	}
-
-	// Facts: label on the left, value on the right, separated by space only
-	.storage-facts { flex-direction: column; flex-shrink: 0; }
-
-	.storage-fact
-	{
-		flex-direction: row;
-		align-items: center;
-		gap: $s-3;
-		min-height: 24px;
-	}
-
-	.storage-fact-label { flex-shrink: 0; font-size: $fs-body; color: $text-2; }
-
-	.storage-fact-value
-	{
-		flex-grow: 1;
 		min-width: 0;
 		font-family: $font-ui;
-		font-size: $fs-label;
-		color: $text;
-		text-align: right;
-		word-break: break-all;
-	}
-
-	// A one-line outcome with its icon
-	.storage-state
-	{
-		flex-direction: row;
-		flex-shrink: 0;
-		align-items: flex-start;
-		gap: $s-2;
-		font-size: $fs-body;
-		line-height: 19px;
+		font-size: $fs-kbd;
+		line-height: 18px;
 		color: $text-2;
-		.superuser-icon { width: 14px; height: 19px; font-size: 14px; }
-		&.ok { color: $green; }
+	}
+	.storage-path { font-size: $fs-label; color: $text-strong; }
+	.storage-meta, .storage-path, .storage-result { word-break: break-all; }
+	.storage-domain { flex-shrink: 0; text-align: right; }
+	.storage-hint, .storage-message
+	{
+		min-width: 0;
+		font-family: $font-body;
+		font-size: $fs-label;
+		font-weight: 400;
+		line-height: 18px;
+		white-space: normal;
+		color: $text-time;
+		&.ready { color: $accent; }
+	}
+	.storage-message
+	{
+		flex-shrink: 0;
+		color: $text-2;
+		&.ok { color: $status-ok-soft; }
 		&.pending { color: $amber; }
 		&.error { color: $red-text; }
 	}
 
-	.storage-state-text { flex-grow: 1; flex-shrink: 1; min-width: 0; }
-
-	.storage-progress { flex-direction: column; flex-shrink: 0; gap: 6px; }
-	.storage-progress-bar { height: 6px; background-color: $bg-well; }
-	.storage-progress-fill { height: 100%; width: 0%; background-color: $text; }
-	.storage-progress-text { font-family: $font-ui; font-size: $fs-label; color: $text-2; }
-
-	.storage-buttons
-	{
-		flex-direction: row;
-		flex-wrap: wrap;
-		flex-shrink: 0;
-		justify-content: flex-end;
-		gap: $s-2;
-	}
-
-	// The two ways out of "choose" (and "paused"): stacked, full width
-	.storage-choices { flex-direction: column; flex-shrink: 0; gap: $s-2; }
-
-	// Setup: numbered steps, each with its own control
-	.storage-steps { flex-direction: column; flex-shrink: 0; gap: $s-4; }
-
-	.storage-step
-	{
-		flex-direction: row;
-		flex-shrink: 0;
-		align-items: flex-start;
-		gap: $s-3;
-	}
-
-	.storage-step-number
-	{
-		flex-shrink: 0;
-		width: 22px;
-		height: 22px;
-		justify-content: center;
-		align-items: center;
-		font-family: $font-ui;
-		font-size: $fs-label;
-		line-height: 22px;
-		text-align: center;
-		color: $text;
-		background-color: $tone-active;
-	}
-
-	.storage-step-body
+	.storage-choices { align-items: stretch; flex-wrap: wrap; }
+	.superuser-button.storage-choice
 	{
 		flex-direction: column;
 		flex-grow: 1;
-		flex-shrink: 1;
+		flex-basis: 208px;
 		min-width: 0;
-		gap: $s-2;
+		height: auto;
+		align-items: stretch;
+		justify-content: flex-start;
+		gap: $s-1;
+		padding: $s-3;
+		border: 1px solid $hairline;
+		border-radius: $radius-popover;
+		background-color: $bg-raised;
+		white-space: normal;
+		> .button-label { display: none; }
+		.storage-choice-head, .storage-hint { pointer-events: none; }
+		.storage-name { flex-grow: 1; min-width: 0; font-size: $fs-body; }
+		.superuser-icon { color: $text-2; }
+		.storage-check { opacity: 0; }
+		&:hover, &:focus { background-color: $bg-well; }
+		&.selected
+		{
+			border-color: rgba( $accent, $status-edge );
+			background-color: rgba( $accent, $status-fill );
+			.superuser-icon { color: $accent; }
+			.storage-check { opacity: 1; }
+			&:hover, &:focus { background-color: rgba( $accent, $tag-edge ); }
+		}
 	}
 
-	.storage-step-title { flex-shrink: 0; min-height: 22px; font-size: $fs-body; font-weight: 600; line-height: 22px; color: $text; }
-
-	.storage-row
+	.storage-group, .storage-remote
 	{
-		flex-direction: row;
+		background-color: $bg-raised;
+		border-radius: $radius-sm;
+	}
+	.storage-remote { padding: $s-3; }
+	.storage-actions
+	{
 		flex-wrap: wrap;
-		flex-shrink: 0;
-		align-items: center;
-		gap: $s-2;
+		justify-content: flex-end;
+		.storage-hint { flex-grow: 1; flex-basis: 160px; }
+	}
+	.storage-field
+	{
+		.storage-caption { width: 92px; flex-shrink: 0; font-size: $fs-label; color: $text-2; }
+		.superuser-field
+		{
+			flex-grow: 1;
+			flex-basis: 0;
+			min-width: 0;
+			font-family: $font-ui;
+			background-color: $bg-well;
+			&:hover, &:focus { background-color: $bg-well-hover; }
+			.placeholder { font-family: $font-body; }
+		}
+	}
+	.storage-fold.ghost { align-self: flex-start; gap: $s-1; padding: 0 $s-1; color: $text-2; }
+	.storage-guide { padding: 0 $s-2 $s-1; .superuser-button { align-self: flex-start; } }
+	.storage-progress { gap: $s-1; }
+	.storage-progress-bar { height: $s-1; background-color: $bg-well; border-radius: $radius-compact; }
+	.storage-progress-fill { height: 100%; width: 0%; background-color: $accent; border-radius: $radius-compact; }
+
+	.storage-group
+	{
+		gap: 0;
+		.ui-heading { min-height: $row-nav; padding: 0 $s-3; }
+		.storage-note { padding: $s-2 $s-3; }
+		.superuser-row
+		{
+			padding: $s-2 $s-3;
+			gap: $s-2;
+			border-top: 1px solid $hairline;
+			border-radius: 0;
+			&:hover { background-color: $tone-subtle; }
+			.row-label
+			{
+				width: auto;
+				flex-direction: column;
+				align-items: stretch;
+				justify-content: center;
+				flex-grow: 1;
+				flex-shrink: 1;
+				flex-basis: 180px;
+				min-width: 0;
+			}
+			.row-name { font-weight: 600; color: $text-strong; line-height: 19px; }
+		}
+		.storage-maintenance { justify-content: flex-end; }
 	}
 
-	.storage-generated { flex-direction: column; flex-shrink: 0; gap: $s-1; }
-	.storage-generated-key { flex-grow: 1; flex-basis: 0; min-width: 0; font-family: $font-ui; font-size: $fs-kbd; }
-	.storage-address { min-width: 0; }
-	.storage-key { flex-grow: 1; flex-basis: 0; min-width: 140px; }
-	.superuser-secret { font-family: $font-ui; .placeholder { font-family: $font-body; } }
-
+	&.compact
+	{
+		.storage-banner, .storage-remote, .superuser-button.storage-choice { padding: $s-2; }
+		.storage-field { gap: $s-1; .storage-caption { width: 76px; } }
+		.storage-group .superuser-row { padding: $s-1 $s-2; }
+		.storage-group .storage-note { padding: $s-2; }
+		.storage-choices { gap: $s-1; }
+	}
 	.hidden { display: none; }
 }

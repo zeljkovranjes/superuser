@@ -1,0 +1,16 @@
+@import "/Code/UI/Controls/_tokens.scss";
+
+// Kept outside the scrolling rows on both Bans and Logs.
+.list-problem
+{
+	flex-direction: row;
+	flex-shrink: 0;
+	align-items: center;
+	gap: $s-3;
+	padding: $s-1 $s-2 $s-1 $s-3;
+	background-color: $bg-raised;
+	border-radius: $radius;
+
+	&.hidden { display: none; }
+	.list-problem-text { flex-grow: 1; min-width: 0; font-size: $fs-body; color: $amber; }
+}

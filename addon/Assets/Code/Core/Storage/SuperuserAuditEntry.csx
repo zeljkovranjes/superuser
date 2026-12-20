@@ -27,6 +27,10 @@ public sealed class SuperuserAuditEntry
 	/// <summary>The players acted on (a copy).</summary>
 	public List<string> Targets => _targets.ToList();
 
+	/// <summary>Read one target without copying a whole list for each line in the Logs index.</summary>
+	public int TargetCount => _targets.Count;
+	public string TargetAt( int index ) => _targets[index];
+
 	/// <summary>One of <see cref="Outcomes"/> for the outcome stage; empty for the intent.</summary>
 	public string Outcome { get; private set; }
 
@@ -86,7 +90,7 @@ public sealed class SuperuserAuditEntry
 		if ( Time <= 0 || Time > SuperuserUtc.MaximumSeconds ) return "The time is out of range.";
 		if ( Actor != SuperuserRankResolver.Console && !SuperuserSteamId.IsValid( Actor ) ) return "The actor isn't a valid Steam ID.";
 		if ( !IsText( ActorName, MaximumNameLength ) ) return "The actor name is too long or has control characters.";
-		if ( !SuperuserKey.IsValid( Command ) ) return "The command isn't a lowercase key.";
+		if ( !SuperuserKey.IsCommand( Command ) ) return "The command isn't a lowercase key.";
 		if ( !IsText( Arguments, MaximumArgumentsLength ) ) return "The arguments are too long or have control characters.";
 		if ( _targets.Count > MaximumTargets ) return $"More than {MaximumTargets} targets.";
 		foreach ( var target in _targets )

@@ -1,34 +1,43 @@
 /// <summary>
-/// A slider: a 4px filled track with a lighter fill up to the value, a small square handle shown on hover, a tick where
-/// the default is, and the value in tabular numbers on the right (a <see cref="SuperuserLiveNumber"/>: it follows a
+/// A slider: a graduated track with a capsule handle, a taller mark at
+/// the default, and the value in tabular numbers on the right (a <see cref="SuperuserLiveNumber"/>: it follows a
 /// drag as it is and counts to a jump: a key, a reset, a typed value).
 /// - Dragging changes the value live; a press beside the handle moves it there first; Shift drags ten times finer.
 /// - Double-click resets it to <see cref="Default"/>.
-/// - Clicking the number lets you type one (Enter keeps it, Escape leaves it).
+/// - Drag the number to scrub by steps or click to type a value (Enter keeps it, Escape cancels).
 /// - With the keyboard (it takes focus when pressed): Left and Right step by <see cref="Step"/>, Shift ten steps.
 /// - <see cref="MakeVertical"/> stands it upright (the top the most), for a colour strip.
 /// </summary>
 public sealed class SuperuserSlider : Sandbox.UI.Panel
 {
 	const float FineScale = 0.1f;
+	const int Divisions = 10;
 
 	Sandbox.UI.Panel _track;
 	Sandbox.UI.Panel _fill;
 	Sandbox.UI.Panel _knob;
 	Sandbox.UI.Panel _tick;
+	Sandbox.UI.Panel[] _ruler = new Sandbox.UI.Panel[Divisions - 1];
+	int _filledTicks;
 	SuperuserLiveNumber _number;
-	Sandbox.UI.TextEntry _typing;
+	SuperuserUserPickerField _typing;
 	bool _dragging;
+	bool _scrubbing;
+	float _remainder;
+	float _stretch;
 	float _grabOffset;
 	float _last;
 	bool _vertical;
+	SuperuserWake _wake;
+	SuperuserNumeric _grid;
+	bool _hideValue;
 	int _shownUnits = int.MinValue;
 	// How the number was last shown: decimals, unit and scale set after it was made show at once (a slider made at 0
 	// with Decimals 0 read "0.00" until its value changed)
 	int _shownDecimals = -1;
 	string _shownUnit = "";
 	float _shownScale = 1f;
-	float _shownDefault = float.NaN;
+	float _shownDefaultShare = float.NaN;
 
 	public float Min { get; set; } = 0f;
 	public float Max { get; set; } = 1f;
@@ -63,18 +72,42 @@ public sealed class SuperuserSlider : Sandbox.UI.Panel
 	{
 		AddClass( "superuser-slider" );
 		AcceptsFocus = true;
-		// The track is as tall as the diamond, with the bar through its middle: both share one centre line
+		// Pointer input and fill use the entire track. The handle travels within it, even after a resize.
 		_track = AddChild<Sandbox.UI.Panel>( "track" );
 		Bar = _track.AddChild<Sandbox.UI.Panel>( "bar" );
 		_fill = Bar.AddChild<Sandbox.UI.Panel>( "fill" );
+		for ( int i = 0; i < _ruler.Length; i++ )
+		{
+			var mark = _track.AddChild<Sandbox.UI.Panel>( "ruler-tick" );
+			mark.Style.Left = Sandbox.UI.Length.Percent( (i + 1) * 100f / Divisions );
+			_ruler[i] = mark;
+		}
 		_tick = _track.AddChild<Sandbox.UI.Panel>( "default-tick" );
-		_knob = _track.AddChild<Sandbox.UI.Panel>( "knob" );
+		_knob = _track.AddChild<Sandbox.UI.Panel>( "thumb-travel" ).AddChild<Sandbox.UI.Panel>( "knob" );
 		_number = AddChild( new SuperuserLiveNumber( 0f ) );
 		_number.AddClass( "number" );
-		_number.Tooltip = "Click to type a value";
+		_number.Tooltip = SuperuserLocale.Text( "Drag to adjust, click to type a value" );
 		_number.TooltipClass = "superuser-tooltip";
 		Set( Default, false );
 	}
+
+	public void Wake( SuperuserWake wake, int bars, float gap, bool showValue )
+	{
+		_wake = wake;
+		_hideValue = !showValue;
+		AddClass( "wake" );
+		SetClass( "no-value", _hideValue );
+		Style.Height = Sandbox.UI.Length.Pixels( wake.Height );
+		_track.DeleteChildren( true );
+		wake.Build( _track, bars, gap );
+		_grid = new SuperuserNumeric();
+		_grid.Build( Min, Max, Step );
+		Decimals = 0;
+		while ( Decimals < 3 && Power() < _grid.Scale ) Decimals++;
+		Set( Default, false );
+	}
+
+	public string WakeText() => SuperuserArgumentParser.Format( Math.Round( (double)Value, Decimals ) );
 
 	/// <summary>Stands it upright, the top the most; the stylesheet lays it out by the "vertical" class.</summary>
 	public void MakeVertical()
@@ -85,16 +118,29 @@ public sealed class SuperuserSlider : Sandbox.UI.Panel
 		_knob.Style.Left = null;
 		_fill.Style.Width = null;
 		_tick.Style.Left = null;
-		_shownDefault = float.NaN;
+		_shownDefaultShare = float.NaN;
 		Set( Value, false );
 	}
 
 	/// <summary>Moves it to a value, kept in range; <paramref name="notify"/> also tells <see cref="Changed"/>.</summary>
 	public void Set( float value, bool notify )
 	{
+		if ( _wake is not null )
+		{
+			value = _grid.Snap( value );
+			if ( notify && value == Value ) return;
+		}
 		Value = value.Clamp( Min, Max );
 
 		var share = Share( Value );
+		if ( _wake is not null )
+		{
+			_wake.Move( share, notify );
+			ShowNumber( false );
+			var changedWake = Changed;
+			if ( notify && changedWake is not null ) changedWake( Value );
+			return;
+		}
 		if ( _vertical )
 		{
 			_fill.Style.Height = Sandbox.UI.Length.Percent( share * 100f );
@@ -104,12 +150,18 @@ public sealed class SuperuserSlider : Sandbox.UI.Panel
 		{
 			_fill.Style.Width = Sandbox.UI.Length.Percent( share * 100f );
 			_knob.Style.Left = Sandbox.UI.Length.Percent( share * 100f );
+
+			// Only marks crossed since the last value need a style change.
+			var filled = Math.Clamp( (int)(share * Divisions), 0, _ruler.Length );
+			while ( _filledTicks < filled ) _ruler[_filledTicks++].AddClass( "filled" );
+			while ( _filledTicks > filled ) _ruler[--_filledTicks].RemoveClass( "filled" );
 		}
 
-		if ( Default != _shownDefault )
+		var defaultShare = Share( Default );
+		if ( defaultShare != _shownDefaultShare )
 		{
-			_shownDefault = Default;
-			var at = Share( Default ) * 100f;
+			_shownDefaultShare = defaultShare;
+			var at = defaultShare * 100f;
 			if ( _vertical ) _tick.Style.Top = Sandbox.UI.Length.Percent( 100f - at );
 			else _tick.Style.Left = Sandbox.UI.Length.Percent( at );
 		}
@@ -158,7 +210,12 @@ public sealed class SuperuserSlider : Sandbox.UI.Panel
 	public override void Tick()
 	{
 		base.Tick();
-		if ( _dragging ) DragToPointer( Input.Keyboard.Down( "shift" ) || Input.Keyboard.Down( "lshift" ) || Input.Keyboard.Down( "rshift" ) );
+		if ( _wake is not null ) _wake.Tick();
+		if ( _dragging || _scrubbing )
+		{
+			if ( !HasFocus || HasClass( "disabled" ) ) EndDrag();
+			else DragToPointer( Input.Keyboard.Down( "shift" ) || Input.Keyboard.Down( "lshift" ) || Input.Keyboard.Down( "rshift" ) );
+		}
 		// Decimals, Unit or DisplayScale set after the last Set (cheap compares; nothing made unless they changed)
 		if ( Math.Clamp( Decimals, 0, 3 ) != _shownDecimals || DisplayScale != _shownScale || (Unit ?? "") != _shownUnit ) ShowNumber( true );
 	}
@@ -167,23 +224,24 @@ public sealed class SuperuserSlider : Sandbox.UI.Panel
 	{
 		base.OnMouseDown( e );
 		if ( e.MouseButton != MouseButtons.Left ) return;
-		if ( _typing is not null ) return;
-		// The number types; the track drags
+		if ( _typing is not null || HasClass( "disabled" ) ) return;
+		e.StopPropagation();
+		Focus();
 		if ( _number.HasHovered && !_vertical )
 		{
-			StartTyping();
+			_scrubbing = true;
+			_last = MousePosition.x;
+			_remainder = 0f;
 			return;
 		}
 
-		e.StopPropagation();
-		Focus();
 		_dragging = true;
 		AddClass( "dragging" );
 		SetClass( "fine", e.HasShift );
 		_last = PointerShare();
 		var length = _vertical ? _track.Box.Rect.Height : _track.Box.Rect.Width;
-		var handle = _vertical ? _knob.Box.Rect.Height : _knob.Box.Rect.Width;
-		var onKnob = MathF.Abs( Share( Value ) - _last ) * length <= handle * 0.5f;
+		// Keep the original 12px grab target even when the painted capsule is narrow.
+		var onKnob = _wake is null && MathF.Abs( Share( Value ) - _last ) * length * ScaleFromScreen <= 6f;
 		_grabOffset = onKnob ? Share( Value ) - _last : 0f;
 		if ( !onKnob ) Set( Min + _last * (Max - Min), true );
 	}
@@ -201,20 +259,83 @@ public sealed class SuperuserSlider : Sandbox.UI.Panel
 
 	void DragToPointer( bool fine )
 	{
+		if ( _scrubbing )
+		{
+			Scrub( fine );
+			return;
+		}
 		var at = PointerShare();
 		if ( at == _last ) return;
 		if ( fine ) _grabOffset += (_last - at) * (1f - FineScale);
 		_last = at;
 		SetClass( "fine", fine );
-		var value = Min + (at + _grabOffset).Clamp( 0f, 1f ) * (Max - Min);
+		var raw = at + _grabOffset;
+		var bounded = raw.Clamp( 0f, 1f );
+		Stretch( raw - bounded );
+		var value = Min + bounded * (Max - Min);
 		if ( value != Value ) Set( value, true );
+	}
+
+	// Pull only the painted bar and handle past an endpoint, never the hit surface or the value. Resistance
+	// approaches four UI pixels, so even a large overshoot stays clear of the number and adjacent controls.
+	void Stretch( float excess )
+	{
+		if ( _wake is not null || excess == 0f && _stretch == 0f ) return;
+		var length = _vertical ? _track.Box.Rect.Height : _track.Box.Rect.Width;
+		var pull = excess * length * ScaleFromScreen;
+		var offset = pull == 0f || SuperuserMotion.Calm( this ) ? 0f : 4f * pull / (8f + MathF.Abs( pull ));
+		if ( offset == _stretch ) return;
+		_stretch = offset;
+		if ( _vertical )
+		{
+			Bar.Style.Top = Sandbox.UI.Length.Pixels( MathF.Min( 0f, -offset ) );
+			Bar.Style.Bottom = Sandbox.UI.Length.Pixels( MathF.Min( 0f, offset ) );
+			_knob.Style.MarginTop = Sandbox.UI.Length.Pixels( -6f - offset );
+		}
+		else
+		{
+			Bar.Style.Left = Sandbox.UI.Length.Pixels( MathF.Min( 0f, offset ) );
+			Bar.Style.Right = Sandbox.UI.Length.Pixels( MathF.Min( 0f, -offset ) );
+			_knob.Style.MarginLeft = Sandbox.UI.Length.Pixels( offset );
+		}
+	}
+
+	// Accumulate fractions of a step as the pointer moves, retaining precision at non-integer UI scales.
+	void Scrub( bool fine )
+	{
+		var x = MousePosition.x;
+		var dx = (x - _last) * ScaleFromScreen;
+		if ( dx == 0f || (!_dragging && MathF.Abs( dx ) < 4f) ) return;
+		_last = x;
+		if ( !_dragging )
+		{
+			_dragging = true;
+			AddClass( "dragging" );
+		}
+		SetClass( "fine", fine );
+		_remainder += dx * (fine ? FineScale : 1f) / 2f;
+		var steps = (int)_remainder;
+		if ( steps == 0 ) return;
+		_remainder -= steps;
+		var step = Step > 0f ? Step : (Max - Min) * 0.01f;
+		var next = _grid is null ? (Value + step * steps).Clamp( Min, Max ) : _grid.Scrub( Value, steps );
+		if ( next != Value ) Set( next, true );
 	}
 
 	protected override void OnMouseUp( Sandbox.UI.MousePanelEvent e )
 	{
 		base.OnMouseUp( e );
-		if ( !_dragging || e.MouseButton != MouseButtons.Left ) return;
-		DragToPointer( e.HasShift );
+		if ( (!_dragging && !_scrubbing) || e.MouseButton != MouseButtons.Left ) return;
+		if ( !HasClass( "disabled" ) ) DragToPointer( e.HasShift );
+		var edit = _scrubbing && !_dragging && _number.HasHovered && !HasClass( "disabled" );
+		EndDrag();
+		if ( edit ) StartTyping();
+	}
+
+	void EndDrag()
+	{
+		Stretch( 0f );
+		_scrubbing = false;
 		_dragging = false;
 		RemoveClass( "dragging" );
 		RemoveClass( "fine" );
@@ -223,7 +344,7 @@ public sealed class SuperuserSlider : Sandbox.UI.Panel
 	protected override void OnDoubleClick( Sandbox.UI.MousePanelEvent e )
 	{
 		base.OnDoubleClick( e );
-		if ( e.MouseButton == MouseButtons.Left && !_number.HasHovered ) Set( Default, true );
+		if ( e.MouseButton == MouseButtons.Left && !_number.HasHovered && _typing is null && !HasClass( "disabled" ) ) Set( Default, true );
 	}
 
 	public override void OnButtonTyped( Sandbox.UI.ButtonEvent e )
@@ -232,37 +353,68 @@ public sealed class SuperuserSlider : Sandbox.UI.Panel
 		if ( e.HasShift ) step *= 10f;
 		var key = e.Button.ToLowerInvariant();
 		var direction = key == "right" || key == "up" ? 1f : key == "left" || key == "down" ? -1f : 0f;
-		if ( direction == 0f || _typing is not null )
+		if ( _typing is not null || HasClass( "disabled" ) || _dragging || _scrubbing )
+		{
+			base.OnButtonTyped( e );
+			return;
+		}
+		if ( !_vertical && !_hideValue && (key == "enter" || key == "pad_enter") )
+		{
+			e.StopPropagation = true;
+			StartTyping();
+			return;
+		}
+		if ( key == "home" || key == "end" )
+		{
+			e.StopPropagation = true;
+			Set( key == "home" ? Min : Max, true );
+			return;
+		}
+		if ( direction == 0f )
 		{
 			base.OnButtonTyped( e );
 			return;
 		}
 
 		e.StopPropagation = true;
-		Set( Value + direction * step, true );
+		Set( _grid is null ? Value + direction * step : _grid.Nudge( Value, key, e.HasShift ), true );
 	}
 
 	void StartTyping()
 	{
-		_typing = AddChild( new Sandbox.UI.TextEntry() );
+		_typing = AddChild( new SuperuserUserPickerField() );
+		System.Func<string, bool> keys = TypeKey;
+		_typing.Keys = keys;
 		_typing.AddClass( "number-entry" );
 		_typing.Text = Format( Value * DisplayScale );
 		AddClass( "typing" );
 		System.Action done = FinishTyping;
-		_typing.AddEventListener( "onsubmit", done );
 		_typing.AddEventListener( "onblur", done );
 		_typing.Focus();
+		var label = _typing.Children.OfType<Sandbox.UI.Label>().FirstOrDefault();
+		if ( label is not null ) label.SetSelection( 0, _typing.Text.Length );
 	}
 
-	void FinishTyping()
+	bool TypeKey( string key )
+	{
+		if ( key != "escape" && key != "enter" && key != "pad_enter" ) return false;
+		if ( key == "escape" ) SuperuserEscape.Take();
+		StopTyping( key != "escape" );
+		if ( IsValid ) Focus();
+		return true;
+	}
+
+	void FinishTyping() => StopTyping( true );
+
+	void StopTyping( bool commit )
 	{
 		if ( _typing is null ) return;
-		var typed = Parse( _typing.Text ?? "" );
+		var typed = commit ? Parse( _typing.Text ?? "" ) : float.NaN;
 		var entry = _typing;
 		_typing = null;
 		RemoveClass( "typing" );
 		entry.Delete( true );
-		if ( !float.IsNaN( typed ) && DisplayScale != 0f ) Set( typed / DisplayScale, true );
+		if ( !float.IsNaN( typed ) && DisplayScale != 0f && !HasClass( "disabled" ) ) Set( typed / DisplayScale, true );
 	}
 
 	// A number in any culture's writing: digits, one point or comma, a minus; NaN when it isn't one

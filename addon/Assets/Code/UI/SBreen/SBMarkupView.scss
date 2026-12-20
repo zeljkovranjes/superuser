@@ -1,0 +1,38 @@
+@import "/Code/UI/Controls/_tokens.scss";
+
+.sb-markup-frame
+{
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+	max-width: 100%;
+	max-height: 100%;
+	overflow: hidden;
+
+	.sb-markup-box { min-width: 0; min-height: 0; overflow: hidden; }
+	.sb-markup-tag-main, .sb-markup-tag-section, .sb-markup-tag-article,
+	.sb-markup-tag-aside, .sb-markup-tag-slot, .sb-markup-document
+	{
+		flex-direction: column;
+		align-items: stretch;
+	}
+	.sb-markup-tag-div, .sb-markup-tag-header, .sb-markup-tag-footer { align-items: center; }
+	.sb-markup-box.sb-markup-document { align-items: stretch; }
+	.sb-markup-list
+	{
+		min-width: 0;
+		min-height: 0;
+		max-height: 64vh;
+		flex-direction: column;
+		overflow-x: hidden;
+		overflow-y: scroll;
+	}
+	.sb-markup-repeat, .sb-markup-cell { flex-direction: row; align-items: center; }
+	.sb-markup-repeat { flex-grow: 1; min-width: 0; max-width: 100%; }
+	.sb-markup-text { pointer-events: none; }
+	.sb-markup-tag-strong { font-weight: 700; }
+	.sb-markup-tag-small { font-size: $fs-kbd; color: $text-2; }
+	.sb-markup-tag-h1 { font-size: 20px; font-weight: 700; }
+	.sb-markup-tag-h2 { font-size: 18px; font-weight: 600; }
+	.sb-markup-tag-h3 { font-size: $fs-title; font-weight: 600; }
+}

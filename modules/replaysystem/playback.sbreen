@@ -1,0 +1,117 @@
+on("preview.frame")(delta,action,value) {
+    if action=="close" { preview.close(); return; }
+    let clip=archive.current();
+    let start=archive.start(clip);
+    let end=archive.end(clip);
+    let actor="a"+archive.target(clip)+":";
+    let subject=actor+"pose";
+    let badge=archive.badge(clip);
+    if action=="open" {
+        preview.set("time",start+archive.cursor());
+        preview.set("speed",2);
+        preview.set("cameraMode",1);
+        preview.set("shots",1);
+        preview.set("fade",archive.at("cue",0));
+        preview.set("subject",subject);
+        preview.set("mapKey",archive.at("studio",0));
+        preview.set("legacy",archive.count("studio")==0);
+        let tone="info";
+        if badge=="Manual" { tone="success"; }
+        if text.slice(badge,0,5)=="Flag:" || badge=="Kill" || badge=="Prop kill" { tone="danger"; }
+        if badge=="Damage" || badge=="Report" { tone="warning"; }
+        preview.set("tone",tone);
+        if badge=="Prop push" || badge=="Physgun" || badge=="Tool burst" || badge=="Spawn burst" { tone="cyan"; }
+        preview.set("cueTone",tone);
+    }
+    preview.order(actor);
+    let mapKey=preview.get("mapKey");
+    preview.scenery(mapKey);
+    let hidden=preview.get("hidden")=="true";
+    if preview.pressed("h") { hidden=!hidden; preview.set("hidden",hidden); }
+    if action=="collapse" { preview.set("collapsed",preview.get("collapsed")!="true"); }
+    let last=text.number(preview.get("time"));
+    let at=last;
+    let paused=preview.get("paused")=="true";
+    if action=="pause" || preview.pressed("space") {
+        paused=!paused;
+        if !paused && at>=end { at=start; }
+    }
+    if action=="seek" { at=value; }
+    if action=="back" { at=at-5; }
+    if action=="ahead" { at=at+5; }
+    // Walk the subject's sample times, not a fixed interval or a bystander's frames.
+    let previous=action=="prev" || preview.pressed("left");
+    if previous || action=="next" || preview.pressed("right") {
+        paused=true;
+        let i=archive.index(subject,at);
+        if previous {
+            if i>=0 && archive.time(subject,i)==at { i=archive.index(subject,at-0.000001); }
+        } else { i=i+1; }
+        if i>=0 && i<archive.count(subject) { at=archive.time(subject,i); }
+    }
+    if action=="speed" { preview.set("speed",value); }
+    let speed=text.integer(preview.get("speed"));
+    let rate=1.0;
+    if speed==0 { rate=0.25; }
+    if speed==1 { rate=0.5; }
+    if speed==3 { rate=2; }
+    if action=="camera" { preview.set("cameraMode",value); }
+    if preview.pressed("1") { preview.set("cameraMode",0); }
+    if preview.pressed("2") { preview.set("cameraMode",1); }
+    if preview.pressed("3") { preview.set("cameraMode",2); }
+    let mode=text.integer(preview.get("cameraMode"));
+    if action=="shots" || action=="aim" || action=="bounds" { preview.set(action,value); }
+    if !paused && at==last && action!="seek" { at=at+delta*rate; }
+    at=math.clamp(at,start,end);
+    if at>=end { paused=true; }
+    let step=at-last;
+    if step<0 || step>0.25 { step=-1; }
+    preview.set("step",step);
+    preview.set("time",at);
+    preview.set("paused",paused);
+    if !hidden {
+        preview.scrub("seek",at,start,end);
+        if archive.count("cue")>0 {
+            let cue=archive.time("cue",0);
+            preview.mark(cue,preview.get("cueTone"),badge+" · "+preview.clock(cue-start));
+        }
+        preview.marks(actor+"events");
+        preview.group("left");
+        if paused { preview.icon("pause","play","Play · Space",false,"primary"); }
+        else { preview.icon("pause","pause","Pause · Space",false,"primary"); }
+        preview.icon("back","undo","Back 5 seconds");
+        preview.icon("ahead","redo","Forward 5 seconds");
+        preview.icon("prev","chevron-left","Previous frame · Left");
+        preview.icon("next","chevron-right","Next frame · Right");
+        preview.readout(preview.clock(at-start)," / "+preview.clock(end-start));
+        preview.group("center");
+        preview.segments("speed",speed,"0.25x,0.5x,1x,2x");
+        preview.segments("camera",mode,"POV,3rd,Free","First person · 1,Third person · 2,Free camera · 3");
+        preview.group("right");
+        preview.icon("shots","fly","Trajectories",preview.get("shots")=="1");
+        preview.icon("aim","eye","Aim Forensics",preview.get("aim")=="1");
+        preview.icon("bounds","frame","Hitboxes · recorded target bounds",preview.get("bounds")=="1");
+        preview.exit("Exit replay");
+        if mapKey=="" { preview.label("Current map"); }
+    }
+    if mode!=2 { return; }
+    let point=preview.get("camera");
+    if point=="" { return; }
+    if !hidden { preview.label("Drag to look · WASD move · Q/E down/up · Shift fast"); }
+    let pitch=math.clamp(text.number(preview.get("pitch"))+preview.dragY()*0.2,-89,89);
+    let yaw=text.number(preview.get("yaw"))-preview.dragX()*0.2;
+    let r=math.rad(yaw);
+    let travel=delta*320;
+    if preview.key("shift") { travel=travel*3; }
+    let x=preview.wheel()*24; let y=0.0; let z=0.0;
+    if preview.key("w") { x=x+travel; }
+    if preview.key("s") { x=x-travel; }
+    if preview.key("a") { y=y+travel; }
+    if preview.key("d") { y=y-travel; }
+    if preview.key("q") { z=z-travel; }
+    if preview.key("e") { z=z+travel; }
+    let move=space.point(space.x(point)+x*math.cos(r)-y*math.sin(r),space.y(point)+x*math.sin(r)+y*math.cos(r),space.z(point)+z);
+    if move!="" { point=move; }
+    preview.set("camera",point); preview.set("pitch",pitch); preview.set("yaw",yaw);
+    preview.camera(point,pitch,yaw,78);
+}

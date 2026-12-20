@@ -1,8 +1,8 @@
 /// <summary>
-/// A text button, 28px high, its label in Gothic capitals on a filled tone (no outline, no underline). Kinds (the class
+/// A text button in sentence case. Kinds (the class
 /// it takes): "primary" (light fill, dark text; one per view, bottom right), "secondary" (a quiet tone), "ghost" (text
 /// only; a tone shows under the mouse), "destructive" (red text; "danger" fills it red, in a confirm dialog only).
-/// Hover lifts its tone (80ms), a press darkens it (60ms). Disabled: 40% and no hover, the tooltip says why.
+/// Press with the pointer, Space or Enter. A disabled button keeps its explanatory tooltip but takes no focus.
 /// </summary>
 public sealed class SuperuserButton : Sandbox.UI.Panel
 {
@@ -13,6 +13,7 @@ public sealed class SuperuserButton : Sandbox.UI.Panel
 	public SuperuserButton( string label, string kind, System.Action action )
 	{
 		_action = action;
+		AcceptsFocus = true;
 		AddClass( "superuser-button" );
 		AddClass( kind );
 		_label = AddChild( new Sandbox.UI.Label( label ) );
@@ -30,6 +31,7 @@ public sealed class SuperuserButton : Sandbox.UI.Panel
 	public void SetEnabled( bool enabled, string reason )
 	{
 		_enabled = enabled;
+		AcceptsFocus = enabled;
 		SetClass( "disabled", !enabled );
 		Tooltip = enabled ? "" : reason ?? "";
 	}
@@ -44,6 +46,18 @@ public sealed class SuperuserButton : Sandbox.UI.Panel
 	{
 		base.OnClick( e );
 		e.StopPropagation();
-		if ( _enabled && _action is not null ) _action();
+		Press();
+	}
+
+	public override void OnButtonTyped( Sandbox.UI.ButtonEvent e )
+	{
+		var key = e.Button.ToLowerInvariant();
+		if ( key == "space" || key == "enter" || key == "pad_enter" )
+		{
+			e.StopPropagation = true;
+			Press();
+			return;
+		}
+		base.OnButtonTyped( e );
 	}
 }

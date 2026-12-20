@@ -11,6 +11,9 @@ public sealed class SuperuserMenuCommandInfo
 	/// <summary>The id of the module that registered it; "" for Superuser's own.</summary>
 	public string Module { get; set; } = "";
 
+	/// <summary>The dispatcher delegates access to the command's handler instead of a blanket permission.</summary>
+	public bool Open { get; set; }
+
 	/// <summary>
 	/// When the menu asks before running it, because it can't be undone: "always" (kick), "perm" (only when a duration
 	/// argument is permanent or left out: ban), or "" never (an Undo follows instead).

@@ -1,0 +1,138 @@
+@import "/Code/UI/Controls/_tokens.scss";
+
+.sb-assignment-studio
+{
+	flex-direction: row;
+	flex-grow: 1;
+	flex-shrink: 0;
+	flex-basis: 0;
+	width: 100%;
+	min-width: 0;
+	min-height: 412px;
+	gap: $s-4;
+	.hidden { display: none; }
+
+	.assignment-library, .assignment-workspace, .assignment-tile, .assignment-editor,
+	.assignment-group, .assignment-identity
+	{
+		flex-direction: column;
+		min-width: 0;
+		min-height: 0;
+		gap: $s-2;
+	}
+	.assignment-library, .assignment-editor, .assignment-tile
+	{
+		background-color: $bg-raised;
+		border-radius: $radius;
+		padding: $s-3;
+	}
+	.assignment-library
+	{
+		width: 31%;
+		max-width: 314px;
+		min-width: 200px;
+		flex-shrink: 0;
+		overflow-x: hidden;
+		overflow-y: scroll;
+		scrollbar-width: 0px;
+		scrollbar-gutter: auto;
+		padding: $s-2;
+		> * { flex-shrink: 0; }
+		> .ui-heading { min-height: $row; padding: 0 $s-1 0 $s-2; }
+		> .ui-heading .ui-caption { flex-grow: 1; }
+	}
+	.assignment-group { gap: $s-1; }
+	.assignment-line, .assignment-actions, .assignment-heading, .assignment-sample
+	{
+		flex-direction: row;
+		flex-shrink: 0;
+		min-width: 0;
+		align-items: center;
+		gap: $s-2;
+	}
+	.assignment-line { gap: $s-1; }
+	.assignment-swatch { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+	.superuser-button.assignment-row
+	{
+		flex-grow: 1;
+		flex-shrink: 1;
+		min-width: 0;
+		height: 38px;
+		padding: 0 $s-2;
+		gap: $s-2;
+		justify-content: flex-start;
+		border-radius: $radius-sm;
+		background-color: transparent;
+		transition: background-color $t-hover $ease-out;
+		> * { pointer-events: none; }
+		> .button-label { display: none; }
+		> .superuser-icon { font-size: $fs-body; color: $text-2; }
+		&.selected { background-color: $bg-selected; }
+		&:hover, &:focus { background-color: $row-hover; }
+		&.selected:hover, &.selected:focus { background-color: $row-selected-hover; }
+		&:active { background-color: $tone-press; }
+		.assignment-name { flex-grow: 1; flex-shrink: 1; min-width: 0; font-size: $fs-label; color: $text; }
+		.sb-styled-text { max-width: 45%; font-size: $fs-kbd; }
+	}
+	.assignment-workspace
+	{
+		flex-grow: 1;
+		flex-basis: 0;
+		gap: $s-3;
+		> * { flex-shrink: 0; }
+	}
+	.assignment-heading
+	{
+		min-height: $footer-h;
+		padding: $s-1 0;
+		flex-wrap: wrap;
+		> .ui-nav { max-width: 100%; }
+	}
+	.assignment-identity { flex-grow: 1; flex-basis: 124px; gap: $s-1; }
+	.assignment-title { font-size: 18px; color: $text-strong; font-weight: 700; }
+	.assignment-detail, .assignment-notice, .assignment-message { font-size: $fs-label; color: $text-2; }
+	.assignment-previews { min-width: 0; gap: $s-3; }
+	.assignment-tile
+	{
+		flex-grow: 1;
+		flex-basis: 0;
+		min-height: 112px;
+		overflow: hidden;
+		> .ui-heading { gap: $s-2; color: $text-2; }
+		> .ui-heading .superuser-icon { font-size: $icon; }
+	}
+	.assignment-sample
+	{
+		min-height: $row;
+		gap: $s-1;
+		.sb-styled-text { max-width: 64%; font-size: $fs-body; }
+		.assignment-author { flex-shrink: 1; min-width: 0; font-size: $fs-body; font-weight: 700; color: $text; }
+	}
+	.assignment-tile:last-child .assignment-sample
+	{
+		margin-top: $s-1;
+		padding: 0 $s-2;
+		height: $bar-h;
+		border-radius: $radius-sm;
+		background-color: $bg-well;
+	}
+	.assignment-editor { gap: $s-3; }
+	.assignment-editor .ui-caption { flex-grow: 1; }
+	.assignment-count { font-family: $font-ui; font-size: $fs-kbd; color: $text-2; }
+	.assignment-actions
+	{
+		justify-content: flex-end;
+		flex-wrap: wrap;
+		> .superuser-button:first-child { margin-right: auto; }
+		> .superuser-button { gap: $s-2; }
+	}
+	&.narrow
+	{
+		flex-direction: column;
+		flex-basis: auto;
+		.assignment-library { width: 100%; max-width: 100%; height: 212px; }
+		.assignment-workspace { flex-basis: auto; }
+		.assignment-previews { gap: $s-2; }
+		.assignment-tile { padding: $s-2; }
+	}
+}

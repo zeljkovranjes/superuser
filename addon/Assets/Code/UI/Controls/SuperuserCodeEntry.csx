@@ -11,7 +11,7 @@
 /// for underlined errors and marked matches). Keys the editor takes first go to <see cref="Keys"/> ("ctrl+f",
 /// "escape", ...). Places are character offsets in <see cref="Source"/>.
 /// </summary>
-public sealed class SuperuserCodeEntry : Sandbox.UI.TextEntry
+public sealed class SuperuserCodeEntry : SuperuserEntry
 {
 	/// <summary>Bits over a character's class in <see cref="Paint"/>: an error's underline, a find match, the current match or a matching bracket.</summary>
 	public const int ErrorBit = 16;
@@ -269,24 +269,46 @@ public sealed class SuperuserCodeEntry : Sandbox.UI.TextEntry
 		_refocus = true;
 	}
 
+	bool _requestedFocus;
+
+	public bool CancelFocus()
+	{
+		var pending = _requestedFocus;
+		_requestedFocus = false;
+		_refocus = false;
+		return pending;
+	}
+
 	public override void Tick()
 	{
 		base.Tick();
+		_requestedFocus = false;
 		if ( !_refocus ) return;
 		_refocus = false;
-		if ( !HiddenAbove() ) Focus();
+		FocusEditor();
 	}
 
-	// Whether it or a panel above it is hidden (bounded walk)
-	bool HiddenAbove()
+	// A late file load or Escape can arrive after Studio closed or the menu was detached.
+	public void FocusEditor()
 	{
 		Sandbox.UI.Panel at = this;
 		for ( int level = 0; at is not null && level < SuperuserUiLimits.MostDepth; level++ )
 		{
-			if ( at.HasClass( "hidden" ) ) return true;
+			if ( at.IsDeleting || at.HasClass( "hidden" ) ) return;
+			if ( at is SuperuserMenuRoot root )
+			{
+				if ( root.IsOpen && root.Parent is not null ) _requestedFocus = Focus();
+				return;
+			}
 			at = at.Parent;
 		}
-		return false;
+	}
+
+	public override void OnDeleted()
+	{
+		AcceptsFocus = false;
+		if ( CancelFocus() || HasFocus ) Blur();
+		base.OnDeleted();
 	}
 
 	public override void OnButtonTyped( Sandbox.UI.ButtonEvent e )
@@ -297,6 +319,8 @@ public sealed class SuperuserCodeEntry : Sandbox.UI.TextEntry
 		if ( keys is not null && keys.Invoke( name ) )
 		{
 			if ( e.Button == "space" ) _swallowSpace = true;
+			// A completion accepted on Enter must not also insert a line break.
+			if ( IsCode && (e.Button == "enter" || e.Button == "pad_enter") ) _swallowNewLine = true;
 			e.StopPropagation = true;
 			return;
 		}

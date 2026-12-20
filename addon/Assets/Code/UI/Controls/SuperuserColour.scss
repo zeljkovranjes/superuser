@@ -1,95 +1,125 @@
 // The colour picker (SuperuserColourPanel). Imported by SuperuserControls.scss.
 
+.superuser-field.swatch-text
+{
+	font-family: $font-ui;
+	font-size: $fs-label;
+	text-transform: uppercase;
+	padding: 0 8px;
+	border-radius: 6px;
+	&.swatch-hex { width: 84px; flex-shrink: 0; }
+}
+
+// The popover itself moves from the anchor, above or below. Scale only its contents, not its placement box.
+@keyframes superuser-colour-zoom
+{
+	0% { transform: scale( 0.98 ); }
+	100% { transform: scale( 1 ); }
+}
+
+.superuser-popover.colour-popover
+{
+	padding: 8px;
+	border-radius: $radius-lg;
+	&.placed > .superuser-colour-panel { animation: superuser-colour-zoom $t-pop $ease-out 1; }
+}
+
 .superuser-colour-panel
 {
 	flex-direction: column;
-	width: 400px;
+	width: 264px;
 	gap: 8px;
 
-	.colour-top { flex-direction: row; gap: 12px; height: 200px; flex-shrink: 0; }
-
-	.colour-square { position: relative; width: 200px; height: 200px; flex-shrink: 0; cursor: crosshair; }
+	.colour-square { position: relative; height: 152px; flex-shrink: 0; cursor: crosshair; }
+	.colour-square, .square-white, .square-black { border-radius: 9px; }
+	&:focus .square-mark, &:focus.hue-focus .hue-mark { transform: scale( 1.15 ); }
+	&:focus.hue-focus .square-mark, &:focus.with-hex .square-mark { transform: none; }
 	.square-white { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background-image: linear-gradient( to right, #ffffff, rgba( #ffffff, 0 ) ); }
 	.square-black { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background-image: linear-gradient( to bottom, rgba( #000000, 0 ), #000000 ); }
 
-	// Markers are the one round thing (sharp corners elsewhere)
-	.square-mark
+	// The gradients have rounded corners but cannot clip a marker resting on the edge.
+	.square-mark, .hue-mark
 	{
 		position: absolute;
-		width: 12px;
-		height: 12px;
-		margin-left: -6px;
-		margin-top: -6px;
-		border-radius: 6px;
+		width: 16px;
+		height: 16px;
+		margin-left: -8px;
+		margin-top: -8px;
+		border-radius: 8px;
 		border: 2px solid #ffffff;
-		box-shadow: 0px 0px 0px 1px rgba( #000000, 0.6 );
+		box-shadow: 0px 1px 4px 0px rgba( #000000, 0.45 );
 		pointer-events: none;
+		transition: transform $t-pop $ease-out;
 	}
 
 	.colour-hue
 	{
 		position: relative;
-		width: 14px;
-		height: 200px;
+		height: 12px;
+		border-radius: 6px;
 		flex-shrink: 0;
-		background-image: linear-gradient( to bottom, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000 );
-		cursor: ns-resize;
+		background-image: linear-gradient( to right, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000 );
+		cursor: pointer;
 	}
 
-	.hue-mark
+	.hue-mark { top: 50%; }
+
+	.colour-fields { flex-direction: row; align-items: flex-start; gap: 6px; }
+	.colour-channel, .colour-hex-field
 	{
-		position: absolute;
-		left: -3px;
-		right: -3px;
-		height: 4px;
-		margin-top: -2px;
-		border: 2px solid #ffffff;
-		box-shadow: 0px 0px 0px 1px rgba( #000000, 0.6 );
-		pointer-events: none;
+		flex-direction: column;
+		align-items: center;
+		flex-grow: 1;
+		flex-basis: 0;
+		min-width: 0;
+		gap: 3px;
 	}
 
-	.colour-side { flex-grow: 1; flex-direction: column; gap: 6px; }
-	.colour-compare { flex-direction: row; height: 32px; flex-shrink: 0; }
-	.compare-old, .compare-new { flex-grow: 1; }
-	.compare-old { cursor: pointer; }
-	.compare-captions { flex-direction: row; justify-content: space-between; }
+	.colour-hex-field { flex-grow: 2; min-width: 84px; }
+	.compare-old, .compare-new { width: 100%; height: $row; }
 
 	.colour-caption, .colour-heading
 	{
 		font-family: $font-body;
-		font-size: $fs-label;
-		font-weight: 600;
+		font-size: $fs-kbd;
+		font-weight: 500;
 		color: $text-2;
 	}
 
-	.colour-heading { margin-top: 6px; }
-
-	.colour-hex-field { flex-direction: row; align-items: center; gap: 8px; height: $row; }
+	.colour-caption { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 	.colour-hex
 	{
-		flex-grow: 1;
+		width: 100%;
 		height: $row;
+		border-radius: $radius;
+		caret-color: $accent;
 		padding: 0 8px;
 		align-items: center;
 		font-family: $font-ui;
 		font-size: $fs-label;
 		color: $text;
 		background-color: $bg-well;
+		text-align: center;
+		transition: background-color $t-pop $ease-out;
 
-		&:focus { outline: 1px solid $focus-ring; }
+		&:hover, &:focus { background-color: $bg-well-hover; }
+		&.invalid { outline: 1px solid $red; }
 	}
 
-	.colour-swatches { flex-direction: row; flex-wrap: wrap; gap: 4px; min-height: 18px; }
+	.colour-group { flex-direction: column; gap: 5px; }
+	// Share fractional pixels across the row rather than wrapping the last chip.
+	.colour-swatches { flex-direction: row; gap: 5px; min-height: 24px; align-items: center; }
+	.colour-swatches.full .colour-swatch { flex-basis: 0; flex-grow: 1; min-width: 0; }
+	.colour-empty { font-size: $fs-label; color: $text-2; }
+}
 
-	.colour-swatch
+.reduce-motion
+{
+	.superuser-popover.colour-popover.placed > .superuser-colour-panel { animation: none; }
+	.superuser-colour-panel
 	{
-		width: calc( 11.111% - 3.56px );
-		aspect-ratio: 1;
-		cursor: pointer;
-
-		&:hover { outline: 1px solid $focus-ring; }
+		.square-mark, .hue-mark, .colour-hex { transition: none; }
+		&:focus .square-mark, &:focus.hue-focus .hue-mark { transform: none; }
 	}
-
-	.colour-empty { font-size: $fs-body; color: $text-2; }
 }

@@ -6,21 +6,31 @@ Superuser is a server administration addon for s&box's [Sandbox](https://sbox.ga
 
 - [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3852182886)
 - [Documentation](https://sbox.chomnr.com/superuser/)
-- [Module examples](docs/modules.md)
+- [sBreen module examples](https://sbox.chomnr.com/superuser/developers/examples/)
 - [Report an issue](https://github.com/zeljkovranjes/superuser/issues)
 
 <details>
 <summary>Screenshots</summary>
 
 <p>
-  <img src="docs/images/command-bar.jpg" alt="The command bar with the ban form and an Undo toast" width="49%">
-  <img src="docs/images/ranks.jpg" alt="The Ranks section with a rank's permissions" width="49%">
+  <img src="docs/images/commands.jpg" alt="Commands with argument types and module filters" width="49%">
+  <img src="docs/images/ranks.jpg" alt="Editing the Admin rank and its permissions" width="49%">
 </p>
 <p>
-  <img src="docs/images/logs.jpg" alt="The audit log" width="49%">
-  <img src="docs/images/prefixes.jpg" alt="The prefix editor" width="49%">
+  <img src="docs/images/logs.jpg" alt="Live audit log with action and outcome filters" width="49%">
+  <img src="docs/images/studio.jpg" alt="Editing a welcome command in sBreen Studio" width="49%">
 </p>
-<img src="docs/images/canticheat.jpg" alt="The CAnticheat section with its checks" width="49%">
+
+With optional sBreen modules installed:
+
+<p>
+  <img src="docs/images/modules.jpg" alt="Installed modules and their on/off switches" width="49%">
+  <img src="docs/images/basic-anticheat.jpg" alt="Basic Anticheat checks and thresholds" width="49%">
+</p>
+<p>
+  <img src="docs/images/prefixes.jpg" alt="Rank prefixes with chat and scoreboard previews" width="49%">
+  <img src="docs/images/weapon-editor.jpg" alt="Weapon Editor showing M4A1 damage and ballistics" width="49%">
+</p>
 
 </details>
 
@@ -55,3 +65,5 @@ your database, can read and change your ranks and bans, so treat it like a passw
 ## License
 
 You can use, modify, and share Superuser for free. You may not sell it or modified copies. See [LICENSE](LICENSE).
+
+[Twemoji graphics](https://github.com/twitter/twemoji/tree/v14.0.2) © 2019 Twitter, Inc and other contributors are licensed separately under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The chat icons are packed into a single image.

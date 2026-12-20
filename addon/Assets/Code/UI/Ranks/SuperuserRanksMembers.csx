@@ -1,69 +1,114 @@
-/// <summary>
-/// A rank's members, 20 a page from the host: a search, Add player, Length and Remove above a table of players
-/// (avatar and name, Steam id, how long the rank has left). Right-click a member for their actions; double-click
-/// opens their profile. Giving and taking are offered only for ranks below this admin's own (owners: any); each
-/// change says so with an Undo that puts the member back as they were.
-/// </summary>
+/// <summary>Host-paged membership. The same pooled rows serve every role, so actions resolve their target on click.</summary>
 public sealed class SuperuserRanksMembers : Sandbox.UI.Panel
 {
-	const float TickSeconds = 5f;
-
 	SuperuserRanksContext _context;
+	Sandbox.UI.Panel _toolbar;
 	SuperuserTextField _search;
-	SuperuserButton _add;
-	SuperuserButton _length;
-	SuperuserButton _remove;
+	SuperuserIconButton _assign;
+	SuperuserButton _direct;
 	SuperuserRanksPaged _list;
+	SuperuserContextMenu _menu;
 	Sandbox.UI.Label _note;
-	SuperuserMenuRank _rank;
-	string _refusal = "";
+	SuperuserStatusMark _everyone;
+	string _rank = "";
 	string _typed = "";
+	int _version = -1;
+	int _access = -1;
+	int _shown = -1;
+	int _waiting = -1;
 	bool _temporary;
-	float _tickedAt;
+	float _tickAt;
 
 	public SuperuserRanksMembers( SuperuserRanksContext context )
 	{
 		_context = context;
 		AddClass( "ranks-members" );
-		var bar = AddChild<Sandbox.UI.Panel>( "ranks-toolbar" );
-		_search = SuperuserRanksUi.Search( bar, SuperuserLocale.Text( "Search members" ) );
-		System.Action add = () => { SuperuserRanksGrant.Open( this, _context, _rank.Id, null ); };
-		_add = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Add player" ), "secondary", add ) );
-		System.Action length = () => { ChangeLength( _list.Table.Selected ); };
-		_length = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Length" ), "ghost", length ) );
-		System.Action remove = () => { Remove( _list.Table.Selected ); };
-		_remove = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Remove" ), "ghost destructive", remove ) );
-		_note = AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Everyone without a rank is a player: give a rank from that rank's members." ) ) );
-		_note.AddClass( "ranks-note" );
+		_toolbar = AddChild<Sandbox.UI.Panel>( "ranks-toolbar" );
+		_search = SearchInput.Plain( _toolbar, SuperuserLocale.Text( "Search by name or Steam ID" ), "", 64 );
+		_search.AddClass( "ranks-member-search" );
+		System.Action direct = () => { SuperuserRanksPlayers.Open( this, _context, "" ); };
+		_direct = _toolbar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Direct permissions" ), "secondary", direct ) );
+		System.Action assign = () => { SuperuserRanksGrant.Open( this, _context, _rank, null ); };
+		_assign = SuperuserIconButton.Plus( _toolbar, assign );
+		_note = AddChild( new Sandbox.UI.Label( "", "ranks-note" ) );
+		_everyone = EmptyState.Add( this, SuperuserLocale.Text( "Everyone without a rank is a player: give a rank from that rank's members." ) );
 		_list = AddChild( new SuperuserRanksPaged() );
 		var table = _list.Table;
+		table.AddClass( "dense" );
+		table.SearchNames( _search, null, null );
 		table.AddPlayerColumn( SuperuserLocale.Text( "Player" ), 0f, false );
-		table.AddColumn( SuperuserLocale.Text( "Steam ID" ), 150f, false, false );
-		table.SetQuiet( table.AddColumn( SuperuserLocale.Text( "Rank ends" ), 130f, false, false ) );
-		System.Func<object, SuperuserTableRow> make = Row;
+		var status = table.AddColumn( SuperuserLocale.Text( "Status" ), 84f, false, false );
+		table.HeaderCell( status ).AddClass( "outcome" );
+		System.Action<SuperuserTableRowView> copy = view => { SuperuserPlayerTools.Copy( view ); };
+		table.AddCustomColumn( SuperuserLocale.Text( "Steam ID" ), 156f, copy );
+		table.SetQuiet( table.AddColumn( SuperuserLocale.Text( "Rank ends" ), 124f, false, false ) );
+		System.Func<object, SuperuserTableRow> make = item => Row( item );
 		_list.MakeRow = make;
-		System.Action<string> selected = key => { Buttons(); };
-		table.SelectionChanged = selected;
+		System.Action filled = () => { Filled(); };
+		_list.Filled = filled;
 		System.Action<string> menu = key => { Menu( key ); };
 		table.RowMenu = menu;
-		System.Action<string> open = key => { SuperuserMenuSections.Go( this, "players", key ); };
+		System.Action<string> open = key => { Profile( key ); };
 		table.RowActivated = open;
 	}
 
-	/// <summary>Shows <paramref name="rank"/>'s members; <paramref name="fresh"/> when another rank was picked (the search clears).</summary>
 	public void TakeIn( SuperuserMenuRank rank, bool fresh )
 	{
-		_rank = rank;
-		_refusal = SuperuserRanksRules.AssignRefusal( _context.Data, rank );
-		if ( fresh ) _search.Text = "";
-		var everyone = rank.Id == SuperuserRanksRules.Player;
-		_note.SetClass( "hidden", !everyone );
-		_list.SetClass( "hidden", everyone );
-		_add.SetClass( "hidden", everyone || _refusal != "" );
-		_list.Table.Empty = SuperuserLocale.Text( "Nobody has this rank yet" );
+		fresh = fresh || _rank != rank.Id;
+		_rank = rank.Id;
+		if ( fresh )
+		{
+			_search.Text = "";
+			_list.Table.Select( "" );
+			_list.Table.ScrollBody.ScrollOffset = Vector2.Zero;
+			ResetRows();
+			Search();
+		}
+		Access();
+	}
+
+	void ResetRows()
+	{
+		if ( _menu is not null && _menu.IsValid() ) _menu.Close();
+		_menu = null;
+		_list.Table.AddClass( "hidden" );
+		_list.Again();
+		_shown = -1;
+		_temporary = false;
+	}
+
+	void Access()
+	{
+		var data = _context.Data;
+		if ( _access >= 0 && _access != data.LogAccessVersion ) ResetRows();
+		_access = data.LogAccessVersion;
+		_version = data.Version();
+		var everyone = _rank == SuperuserRanksRules.Player;
+		var owner = _rank == SuperuserRanksRules.Owner;
+		var profiles = CanProfile();
+		var restricted = everyone && !profiles;
+		var refusal = everyone ? "" : SuperuserRanksRules.AssignRefusal( data, _context.Find( _rank ) );
+		_toolbar.SetClass( "hidden", restricted && !data.IsOwner() );
+		_direct.SetClass( "hidden", !data.IsOwner() );
+		_search.SetClass( "hidden", restricted );
+		_assign.SetClass( "hidden", everyone || refusal != "" );
+		_everyone.SetClass( "hidden", !restricted );
+		_list.SetClass( "hidden", restricted || !data.Has( SuperuserPermissions.RanksManage ) );
+		_note.SetClass( "hidden", !owner && refusal == "" );
+		if ( owner ) _note.Text = SuperuserLocale.Text( "Only the confirmed claimant can remove another saved owner. On dedicated servers, the permission helper grants only the Sandbox permissions the operator allows." );
+		else if ( refusal != "" ) _note.Text = refusal;
+		SetClass( "default-role", everyone );
+		SetClass( "can-profile", profiles );
+		SetClass( "can-edit-direct", data.IsOwner() );
+		SetClass( "can-assign", refusal == "" );
+	}
+
+	void Search()
+	{
 		_typed = _search.Text ?? "";
-		if ( !everyone ) _list.Ask( "members", rank.Id, _typed, 0 );
-		Buttons();
+		var empty = _rank == SuperuserRanksRules.Player ? "No known players without a rank" : "Nobody has this rank yet";
+		_list.Table.Empty = SuperuserLocale.Text( _typed.Trim() == "" ? empty : "No matching members" );
+		_list.Ask( "members", _rank, _typed, 0 );
 	}
 
 	SuperuserTableRow Row( object item )
@@ -72,81 +117,130 @@ public sealed class SuperuserRanksMembers : Sandbox.UI.Panel
 		if ( member is null ) return null;
 		var row = new SuperuserTableRow();
 		row.Key = member.SteamId;
-		// The Steam ID has its own column: a player never seen is said to be unknown, not named twice by number
-		row.Cells.Add( member.Name != "" ? member.Name : SuperuserLocale.Text( "Unknown player" ) );
-		row.Cells.Add( member.SteamId );
-		row.Cells.Add( SuperuserRanksRules.Until( member.ExpiresTicks ) );
 		row.SteamIds.Add( member.SteamId );
-		if ( member.ExpiresTicks > 0 ) _temporary = true;
+		row.Cells.Add( member.Name != "" ? member.Name : SuperuserLocale.Text( "Unknown player" ) );
+		row.Cells.Add( SuperuserLocale.Text( member.Online ? "Online" : "Offline" ) );
+		row.Cells.Add( member.SteamId );
+		row.Cells.Add( member.Rank == SuperuserRanksRules.Player && member.ExpiresTicks == 0 ? SuperuserLocale.Text( "Default" ) : SuperuserRanksRules.Until( member.ExpiresTicks ) );
+		row.Tones.Add( "" );
+		row.Tones.Add( member.Online ? "ok" : "muted" );
+		row.Tones.Add( "" );
+		row.Tones.Add( member.ExpiresTicks > 0 ? "temporary" : "muted" );
 		return row;
 	}
 
-	SuperuserMenuRankMember Member( string steamId ) => _list.Item( steamId ) as SuperuserMenuRankMember;
-
-	// Length and Remove act on the selected member, when this admin may take this rank
-	void Buttons()
+	void Filled()
 	{
-		var picked = _list.Table.Selected != "";
-		var may = _refusal == "" && _rank is not null && _rank.Id != SuperuserRanksRules.Player;
-		_remove.SetClass( "hidden", !may );
-		var owner = _rank is not null && _rank.Id == SuperuserRanksRules.Owner;
-		_length.SetClass( "hidden", !may || owner );
-		var protectedOwner = picked && owner && Member( _list.Table.Selected )?.ReleaseOwner != true;
-		_remove.SetEnabled( picked && !protectedOwner, SuperuserLocale.Text( protectedOwner ? "Only the confirmed claimant can remove another saved owner." : "Pick a member first." ) );
-		_length.SetEnabled( picked, SuperuserLocale.Text( "Pick a member first." ) );
-		if ( !picked || protectedOwner ) return;
-		_remove.Tooltip = "Takes the rank away (they become a player).\n/rank <player> player";
-		_length.Tooltip = "How long they keep it: for good, or until a time.\n/rank <player> <rank> <length>";
+		var page = _list.Page;
+		_shown = page.Stamp;
+		_list.Table.SetClass( "hidden", page.State != "ok" );
+		_temporary = false;
+		for ( int i = 0; i < _list.Items.Count; i++ )
+		{
+			var member = _list.Items[i] as SuperuserMenuRankMember;
+			var view = _list.Table.ViewAt( i );
+			if ( !view.HasClass( "with-tools" ) ) Tools( view );
+			view.SetClass( "editable", SuperuserRanksGrant.MayChange( _context, member ) );
+			if ( member.ExpiresTicks > 0 ) _temporary = true;
+		}
+		_tickAt = RealTime.Now + 5f;
 	}
+
+	void Tools( SuperuserTableRowView view )
+	{
+		view.AddClass( "with-tools" );
+		var tools = view.AddChild<Sandbox.UI.Panel>( "ranks-member-tools" );
+		System.Action profile = () => { Profile( view.Key ); };
+		tools.AddChild( new SuperuserIconButton( "person", SuperuserLocale.Text( "Open profile" ), "", profile ) ).AddClass( "member-profile" );
+		System.Action direct = () => { Direct( view.Key ); };
+		tools.AddChild( new SuperuserIconButton( "lock", SuperuserLocale.Text( "Direct permissions" ), "", direct ) ).AddClass( "member-direct" );
+		System.Action change = () => { Change( view.Key, false ); };
+		tools.AddChild( new SuperuserIconButton( "edit", SuperuserLocale.Text( "Reassign or change length" ), "", change ) ).AddClass( "member-edit" );
+		System.Action remove = () => { Remove( view.Key ); };
+		tools.AddChild( new SuperuserIconButton( "remove", SuperuserLocale.Text( "Remove from rank" ), "", remove ) ).AddClass( "member-edit destructive" );
+	}
+
+	// Refreshes keep old rows on screen. They must not be used as grants for a different rank or a newer answer.
+	SuperuserMenuRankMember Member( string steamId )
+	{
+		var page = _list.Page;
+		var data = _context.Data;
+		if ( _access != data.LogAccessVersion || !data.Has( SuperuserPermissions.RanksManage ) || page is null || page.Query.Key != _rank || page.Query.Search != (_search.Text ?? "").Trim() ) return null;
+		if ( _rank == SuperuserRanksRules.Player && !CanProfile() ) return null;
+		if ( page.Stamp != _shown || _waiting == _shown || page.State != "ok" || !page.Sent || page.Stale || data.Pages().IndexOf( page ) < 0 ) return null;
+		return _list.Item( steamId ) as SuperuserMenuRankMember;
+	}
+
+	bool CanProfile()
+	{
+		var root = SuperuserMenuSections.Root( this );
+		return root is not null && root.Allowed( "players" );
+	}
+
+	void Profile( string steamId )
+	{
+		if ( CanProfile() && Member( steamId ) is not null ) SuperuserMenuSections.Go( this, "players", steamId );
+	}
+
+	void Direct( string steamId )
+	{
+		if ( Member( steamId ) is not null ) SuperuserRanksPlayers.Open( this, _context, steamId );
+	}
+
+	bool MayChange( SuperuserMenuRankMember member ) => SuperuserRanksGrant.MayChange( _context, member )
+		&& (_rank == SuperuserRanksRules.Player || SuperuserRanksRules.AssignRefusal( _context.Data, _context.Find( _rank ) ) == "");
 
 	void Menu( string steamId )
 	{
 		var member = Member( steamId );
 		if ( member is null ) return;
 		var menu = SuperuserContextMenu.OpenAt( this, Mouse.Position );
+		_menu = menu;
 		menu.AddPlayerHeading( steamId, SuperuserRanksRules.Name( member ) );
-		var may = _refusal == "";
-		System.Action open = () => { SuperuserMenuSections.Go( this, "players", steamId ); };
-		menu.Add( "person", SuperuserLocale.Text( "Open profile" ), "", true, "", open );
-		System.Action length = () => { ChangeLength( steamId ); };
-		if ( _rank.Id != SuperuserRanksRules.Owner )
-			menu.Add( "timer", SuperuserLocale.Text( "Change length" ), "/rank " + steamId + " " + _rank.Id + " <length>", may, _refusal, length );
-		System.Action remove = () => { Remove( steamId ); };
-		var protectedOwner = _rank.Id == SuperuserRanksRules.Owner && !member.ReleaseOwner;
-		menu.Add( "remove", SuperuserLocale.Text( "Remove from rank" ), "/rank " + steamId + " player", may && !protectedOwner,
-			protectedOwner ? "Only the confirmed claimant can remove another saved owner." : _refusal, remove );
+		System.Action open = () => { Profile( steamId ); };
+		if ( CanProfile() ) menu.Add( "person", SuperuserLocale.Text( "Open profile" ), "", true, "", open );
+		System.Action copy = () => { if ( Member( steamId ) is not null ) SuperuserPlayerMenu.Copy( this, SuperuserLocale.Text( "Steam ID" ), steamId ); };
+		menu.Add( "copy", SuperuserLocale.Text( "Copy Steam ID" ), "", true, "", copy );
+		System.Action direct = () => { Direct( steamId ); };
+		if ( _context.Data.IsOwner() ) menu.Add( "lock", SuperuserLocale.Text( "Direct permissions" ), "", true, "", direct );
+		if ( !MayChange( member ) ) return;
+		var stamp = _shown;
+		System.Action change = () => { if ( stamp == _shown ) Change( steamId, false ); };
+		menu.Add( "edit", SuperuserLocale.Text( "Reassign" ), "", true, "", change );
+		if ( _rank == SuperuserRanksRules.Player ) return;
+		System.Action length = () => { if ( stamp == _shown ) Change( steamId, true ); };
+		if ( member.Rank != SuperuserRanksRules.Owner ) menu.Add( "timer", SuperuserLocale.Text( "Change length" ), "", true, "", length );
+		System.Action remove = () => { if ( stamp == _shown ) Remove( steamId ); };
+		menu.Add( "remove", SuperuserLocale.Text( "Remove from rank" ), "", true, "", remove );
 	}
 
-	void ChangeLength( string steamId )
+	void Change( string steamId, bool lengthOnly )
 	{
 		var member = Member( steamId );
-		if ( member is not null ) SuperuserRanksGrant.Open( this, _context, _rank.Id, member );
+		if ( MayChange( member ) ) SuperuserRanksGrant.Open( this, _context, lengthOnly ? _rank : "", member );
 	}
 
 	void Remove( string steamId )
 	{
-		var member = Member( steamId );
-		if ( member is null || _refusal != "" || (_rank.Id == SuperuserRanksRules.Owner && !member.ReleaseOwner) ) return;
-		var name = SuperuserRanksRules.Name( member );
-		var done = _rank.Id == SuperuserRanksRules.Owner ? name + " is no longer an owner" : name + " is no longer " + SuperuserRanksRules.Title( _rank );
-		SuperuserMenuSections.Change( this, "rank " + steamId + " " + SuperuserRanksRules.Player, done, "" );
+		if ( _rank == SuperuserRanksRules.Player || !MayChange( Member( steamId ) ) ) return;
+		SuperuserMenuSections.Change( this, "rank " + steamId + " " + SuperuserRanksRules.Player, "", "" );
 	}
 
-	/// <summary>Once a frame while shown: the page follows the data and the search; times left tick every few seconds.</summary>
 	public void Pulse()
 	{
-		if ( _rank is null || _rank.Id == SuperuserRanksRules.Player ) return;
-		var typed = _search.Text ?? "";
-		if ( typed != _typed )
+		if ( _rank == "" ) return;
+		var data = _context.Data;
+		if ( _version != data.Version() ) Access();
+		if ( _list.HasClass( "hidden" ) ) return;
+		if ( (_search.Text ?? "") != _typed ) Search();
+		if ( _temporary && RealTime.Now >= _tickAt )
 		{
-			_typed = typed;
-			_list.Ask( "members", _rank.Id, typed, 0 );
+			_temporary = false;
+			_list.Again();
 		}
-		_list.Pulse( _context.Data );
-		if ( !_temporary || RealTime.Now - _tickedAt < TickSeconds ) return;
-		_tickedAt = RealTime.Now;
-		_temporary = false;
-		_list.Again();
+		_list.Pulse( data );
+		var page = _list.Page;
+		if ( page is not null && !page.Sent ) _waiting = page.Stamp;
 	}
 
 	public bool Back()

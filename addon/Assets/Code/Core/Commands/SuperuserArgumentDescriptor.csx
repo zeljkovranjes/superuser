@@ -129,7 +129,7 @@ public sealed class SuperuserArgumentDescriptor
 	public const int MaximumNameLength = 96;
 
 	/// <summary>
-	/// Offer these names, each with a hint saying what it is ("Flamethrower · Duke Nukem Forever"), without restricting
+	/// Offer these names, each with a hint saying what it is ("Flamethrower / Duke Nukem Forever"), without restricting
 	/// what the player can type; completion matches the name or the hint. A name is one word (no spaces, quotes,
 	/// backslashes, commas or semicolons), so it may hold ':' ("pack:mount.hl2"). Bad names are left out.
 	/// </summary>
