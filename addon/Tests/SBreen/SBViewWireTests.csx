@@ -58,10 +58,35 @@ public static class SBViewWireTests
 			var rejected = SBCompiler.Project( new Dictionary<string, string> { { "main.sbreen", windows + invalid } } );
 			if ( rejected.Program is not null ) failures.Add( "Unsafe catalog binding accepted: " + invalid );
 		}
+		Documents( failures );
 		MicroControls( failures );
 		ListBindings( failures );
 		CustomPickers( failures );
 		return failures;
+	}
+
+	static void Documents( List<string> failures )
+	{
+		var header = "module \"guidebook\" {} settings { body:string=\"Rules\"; format:enum(\"html\",\"markdown\")=\"html\"; url:string=\"\" } ";
+		var program = SBCompiler.Compile( header + "ui.page(\"Guide\"); ui.html(settings.body, format:settings.format); ui.domainStatus(\"url\"); ui.end();" );
+		var settings = new Dictionary<string, string> { { "settings.body", "## Help" }, { "settings.format", "markdown" } };
+		var page = SBViewWire.Tree( program, settings )[0];
+		var doc = page.Children[0];
+		if ( doc.Arg( "content", 0, "" ) != "## Help" || doc.Arg( "format", -1, "" ) != "markdown"
+			|| doc.Arg( "draftContent", -1, "" ) != "body" || doc.Arg( "draftFormat", -1, "" ) != "format" || doc.Command != "" )
+			failures.Add( "Document content, format or local draft binding lost." );
+		var encoded = SuperuserJson.Parse( "{\"kind\":\"ui.html\",\"id\":\"sb.guidebook.v1\",\"index\":0,\"args\":[\"0\",\"<b>Hello</b>\",\"bind\",\"local\"]}" );
+		var decoded = SBViewWire.Read( encoded, "guidebook", 0 );
+		if ( decoded is null || decoded.Arg( "bind", 1, "" ) != "local" || decoded.Arg( "content", 0, "" ) != "<b>Hello</b>" )
+			failures.Add( "HTML document did not survive client projection." );
+		encoded["kind"] = JsonValue.Create( "ui.webView" );
+		if ( SBViewWire.Read( encoded, "guidebook", 0 ) is not null ) failures.Add( "A non-URL arrived as a web destination." );
+		foreach ( var invalid in new List<string> { "ui.html(\"ok\",bind:settings.body);", "ui.html(\"ok\", format:\"script\");", "ui.domainStatus(\"missing\");",
+			"ui.domainStatus(\"url\", trusted:true);", "ui.webView(\"https://sbox.game\");" } )
+		{
+			var rejected = SBCompiler.Project( new Dictionary<string, string> { { "main.sbreen", header + invalid } } );
+			if ( rejected.Program is not null ) failures.Add( "Unsafe document binding accepted: " + invalid );
+		}
 	}
 
 	static void MicroControls( List<string> failures )

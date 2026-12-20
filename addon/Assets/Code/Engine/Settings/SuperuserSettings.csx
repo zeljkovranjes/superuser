@@ -55,6 +55,11 @@ public sealed class SuperuserSettings
 		_registry.Refresh( state.Data.Settings, module );
 		Version++;
 		foreach ( var key in keys ) state.Modules.SettingChanged( module, key );
+		if ( keys.Contains( SBTrustedList.Key ) )
+		{
+			var hub = SBHub.Find();
+			if ( hub is not null ) hub.Pages.PolicyChanged( hub, SBTrustedDomains.Read( state ) );
+		}
 	}
 
 	// ---- The game's settings (its adapter)
@@ -73,7 +78,8 @@ public sealed class SuperuserSettings
 			for ( var i = 0; i < items.Count; i++ )
 			{
 				var item = SuperuserJson.Item( items, i, "game settings" );
-				if ( SuperuserKey.IsValid( Text( item, "key" ) ) ) _gameSettings.Add( item );
+				var key = Text( item, "key" );
+				if ( key != SBTrustedList.Key && SuperuserKey.IsValid( key ) ) _gameSettings.Add( item );
 			}
 		}
 		catch ( Exception e )
@@ -160,7 +166,8 @@ public sealed class SuperuserSettings
 	public List<string> Keys( SuperuserHost host )
 	{
 		var keys = new List<string>();
-		foreach ( var definition in _registry.Definitions( "" ) ) if ( SBTrainingHost.Visible( definition.Key ) ) keys.Add( definition.Key );
+		foreach ( var definition in _registry.Definitions( "" ) )
+			if ( definition.Key != SBTrustedList.Key && SBTrainingHost.Visible( definition.Key ) ) keys.Add( definition.Key );
 		foreach ( var item in GameSettings( host ) ) keys.Add( Text( item, "key" ) );
 		return keys;
 	}
@@ -273,6 +280,7 @@ public sealed class SuperuserSettings
 		item["default"] = JsonValue.Create( definition.Default );
 		item["advanced"] = JsonValue.Create( definition.Advanced );
 		if ( definition.Inverted ) item["inverted"] = JsonValue.Create( true );
+		if ( definition.Document ) item["document"] = JsonValue.Create( true );
 		var overrides = new JsonArray();
 		var ranks = registry.Overrides( definition.Key );
 		var names = ranks.Keys.ToList();

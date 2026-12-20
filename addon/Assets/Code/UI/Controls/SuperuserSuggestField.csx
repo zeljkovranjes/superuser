@@ -119,7 +119,8 @@ public sealed class SuperuserSuggestField : Sandbox.UI.Panel
 	/// <summary>Gives the keyboard back: a field taken out of the panel tree keeps the focus (and every key) otherwise.</summary>
 	public void BlurField()
 	{
-		_field.Blur();
+		// Hiding a suggestion list must not clear focus from the search field filtering it.
+		if ( _field.HasFocus ) _field.Blur();
 	}
 
 	/// <summary>The owner's rows for <paramref name="asked"/>. An answer for text no longer typed is ignored.</summary>

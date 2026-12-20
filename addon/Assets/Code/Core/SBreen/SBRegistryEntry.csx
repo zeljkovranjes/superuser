@@ -115,6 +115,7 @@ public sealed class SBRegistryEntry
 		if ( capability.StartsWith( "bans." ) || capability == "props.clear" || capability == "maps.change" || capability == "players.slay"
 			|| capability == "ownership.remove" || capability == "ownership.removeModel" || capability == "ownership.removeCategory" ) return "heavy";
 		if ( capability == "contact.remove" || capability == "contact.kill" || capability == "contact.free" ) return "heavy";
+		if ( capability == "ui.web_view" || capability.StartsWith( "http." ) || capability.StartsWith( "domain:" ) ) return "moderation";
 		if ( capability == "ui.statEditor" || capability.StartsWith( "stats." ) && SBCatalog.Find( capability )?.Result == "void" ) return "heavy";
 		if ( capability == "ui.collection" || capability.StartsWith( "records." ) || capability.StartsWith( "contact." ) ) return "moderation";
 		if ( capability == "ownership.freeze" || capability == "rule.deny" || capability == "permission.declare" ) return "moderation";

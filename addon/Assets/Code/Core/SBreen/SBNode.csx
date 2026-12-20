@@ -9,6 +9,7 @@ public sealed class SBNode
 	public string Constant;
 	public SBValue Literal;
 	public int Height = 1;
+	public int Library;
 	public List<SBNode> Children;
 	public List<SBNode> Body;
 	public List<SBNode> Otherwise;

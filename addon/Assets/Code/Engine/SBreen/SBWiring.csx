@@ -75,6 +75,19 @@ public sealed class SBWiring
 		return slots.Contains( surface );
 	}
 
+	// Only local, parameterless, self-display commands can bypass the ordinary confirmation form.
+	static bool ReaderOnly( List<SBNode> nodes )
+	{
+		if ( nodes is null ) return true;
+		foreach ( var n in nodes )
+		{
+			if ( (n.Op == "host" || n.Op == "call") && n.Library == 0 && !n.Name.StartsWith( "settings." ) && !n.Name.StartsWith( "pages." )
+				&& n.Name != "ui.web_view" && n.Name != "ui.html_view" && n.Name != "command.reject" ) return false;
+			if ( !ReaderOnly( n.Children ) || !ReaderOnly( n.Body ) || !ReaderOnly( n.Otherwise ) ) return false;
+		}
+		return true;
+	}
+
 	static JsonObject Project( SuperuserHostState state, string actor, SBViewWire node )
 	{
 		var permission = node.Arg( "perm", -1, "" );
@@ -124,6 +137,30 @@ public sealed class SBWiring
 		{
 			values.Add( JsonValue.Create( key ) );
 			values.Add( JsonValue.Create( node.Spec.Args[key] ) );
+		}
+		if ( node.Kind == "ui.webView" )
+		{
+			values.Add( JsonValue.Create( "trusted" ) );
+			values.Add( JsonValue.Create( SBTrustedList.Trusted( node.Arg( "url", 0, "" ), SBTrustedDomains.Read( state ) ) ? "true" : "false" ) );
+		}
+		if ( node.Kind == "ui.domainStatus" )
+		{
+			var url = state.Settings.Registry.Value( node.Module + "." + node.Arg( "name", 0, "" ) );
+			values.Add( JsonValue.Create( "url" ) ); values.Add( JsonValue.Create( url ) );
+			values.Add( JsonValue.Create( "trusted" ) ); values.Add( JsonValue.Create( SBPageBundle.Allowed( url, SBTrustedDomains.Read( state ) ) ? "true" : "false" ) );
+			values.Add( JsonValue.Create( "manage" ) ); values.Add( JsonValue.Create( SBTrustedList.CanManage( state.Resolver, actor ) ? "true" : "false" ) );
+		}
+		if ( node.Kind == "ui.button" )
+		{
+			foreach ( var module in state.Modules.Scripts.Active )
+			{
+				if ( module.Program.Id != node.Module || !module.Program.Capabilities.Contains( "pages.show" ) ) continue;
+				foreach ( var handler in module.Program.Commands )
+				{
+					if ( handler.QualifiedName != node.Command || handler.Args.Count != 0 || !ReaderOnly( handler.Body ) ) continue;
+					values.Add( JsonValue.Create( "quickPage" ) ); values.Add( JsonValue.Create( "true" ) );
+				}
+			}
 		}
 		json["args"] = values;
 		if ( node.Children is not null )

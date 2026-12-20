@@ -156,6 +156,9 @@ public sealed class SBPagePreview : Sandbox.UI.Panel
 		Example( p, "button", "Ghost", "cancel", "ghost" );
 		Example( p, "button", "Danger", "remove", "danger" );
 		Example( p, "end", "", "", "" );
+		Example( p, "page", "HTML and web pages", "", "" );
+		Example( p, "html", "<h2>Getting started</h2><ol><li>Pick a <strong>role</strong>.</li><li>Join a team.</li></ol><p>Read the <a href='https://sbox.game'>guide</a>.</p>", "", "" );
+		Example( p, "webView", "https://sbox.game", "Community site", "Web links stay inactive in previews." );
 		Example( p, "page", "Choices and lists", "", "" );
 		Example( p, "rubberSegment", "Access", "All,Members,Staff", "Members" );
 		Example( p, "jellyRadio", "Detail", "Low,Medium,High", "Medium" );

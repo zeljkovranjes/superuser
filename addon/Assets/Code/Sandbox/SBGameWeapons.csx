@@ -2,6 +2,7 @@
 /// A client has no RPC for supplying IDs, addresses, stats, owners, prefabs or shots.</summary>
 public sealed class SBGameWeapons : SBWeaponHost
 {
+	const string Waiting = "Waiting for a weapon resource.";
 	SuperuserSandboxAdapter _adapter;
 	SBWeaponCatalog _catalog = new SBWeaponCatalog();
 	Dictionary<string, SBWeaponPlan> _plans = new Dictionary<string, SBWeaponPlan>();
@@ -17,6 +18,12 @@ public sealed class SBGameWeapons : SBWeaponHost
 	string _wire = "";
 	string _lastError = "";
 	bool _context;
+	string _incoming;
+	List<SBStatItem> _attempted;
+	Dictionary<string, Dictionary<string, string>> _changes;
+	List<string> _icons = new List<string>();
+	Dictionary<string, Texture> _images = new Dictionary<string, Texture>();
+	Task _index;
 
 	public SBGameWeapons( SuperuserSandboxAdapter adapter )
 	{
@@ -24,7 +31,10 @@ public sealed class SBGameWeapons : SBWeaponHost
 	}
 
 	public override List<SBStatItem> Items() => _catalog.Snapshot( _adapter.Scene );
+	public override bool Ready( Dictionary<string, Dictionary<string, string>> selection, bool refresh ) => _catalog.Discover( _adapter.Scene, selection, refresh );
+	public override bool Scanning() => _catalog.Busy;
 	public string Identity( BaseCombatWeapon gun ) => _catalog.Identify( gun );
+	public bool Installed( string id ) => _catalog.Entries.ContainsKey( id );
 	public string RequiredMount( string id ) => _catalog.Required.ContainsKey( id ) ? _catalog.Required[id] : "";
 	public string EntityPath( string id ) => _catalog.Entities.ContainsKey( id ) ? _catalog.Entities[id] : "";
 
@@ -54,8 +64,43 @@ public sealed class SBGameWeapons : SBWeaponHost
 
 	public override Texture Image( string id )
 	{
-		var gun = _catalog.Entries.ContainsKey( id ) ? _catalog.Entries[id].Template : SBWeaponCatalog.Load( id );
-		return gun is not null && gun.IsValid() ? gun.DisplayIcon : null;
+		if ( _catalog.Entries.ContainsKey( id ) )
+		{
+			var gun = _catalog.Entries[id].Template;
+			return gun is not null && gun.IsValid() ? gun.DisplayIcon : null;
+		}
+		if ( SuperuserHost.IsHostMachine() || id.StartsWith( "class:" ) ) return null;
+		if ( _images.ContainsKey( id ) ) return _images[id];
+		if ( !_icons.Contains( id ) ) _icons.Add( id );
+		return null;
+	}
+
+	public override bool PendingImage( string id ) => _icons.Contains( id );
+
+	// A remote administrator may have no prediction overrides or loaded templates at all.
+	// Rendering a list must not synchronously build one prefab per visible row.
+	void NextImage()
+	{
+		var id = _icons[0];
+		if ( id.StartsWith( "mount://" ) )
+		{
+			var end = id.IndexOf( '/', 8 );
+			var game = end > 8 ? Sandbox.Mounting.Directory.Get( id.Substring( 8, end - 8 ) ) : null;
+			if ( game is not null && game.IsMounted && !game.IsIndexed )
+			{
+				_index ??= game.PrepareAsync();
+				if ( !_index.IsCompleted ) return;
+			}
+		}
+		_index = null;
+		_icons.RemoveAt( 0 );
+		_images[id] = null;
+		try
+		{
+			var gun = SBWeaponCatalog.Load( id );
+			if ( gun is not null && gun.IsValid() ) _images[id] = gun.DisplayIcon;
+		}
+		catch ( Exception e ) { Log.Warning( "Superuser: cannot read weapon icon " + id + ": " + e.Message ); }
 	}
 
 	public override string Check( string id, Dictionary<string, string> fields )
@@ -102,6 +147,7 @@ public sealed class SBGameWeapons : SBWeaponHost
 		if ( !SuperuserHost.IsHostMachine() ) return "Only the host can update weapons.";
 		if ( overrides.Count == 0 )
 		{
+			if ( _plans.Count == 0 && _adapter.WeaponStats == "" ) return "";
 			var restoreError = Restore();
 			if ( restoreError != "" ) return restoreError;
 			FinishResize();
@@ -112,11 +158,20 @@ public sealed class SBGameWeapons : SBWeaponHost
 			return "";
 		}
 		var wire = SBStatWire.Export( overrides );
+		// Discovering another gun must not reset clip state or redo the inventory sweep for unchanged plans.
+		if ( wire == _wire && CurrentPlans() ) return "";
 		var problem = Install( overrides );
 		if ( problem != "" ) return problem;
 		_adapter.WeaponStats = wire;
 		_wire = wire;
 		return "";
+	}
+
+	bool CurrentPlans()
+	{
+		foreach ( var id in _plans.Keys )
+			if ( !_catalog.Entries.ContainsKey( id ) || _catalog.Entries[id] != _plans[id].Schema ) return false;
+		return true;
 	}
 
 	string Install( Dictionary<string, Dictionary<string, string>> changes )
@@ -145,7 +200,7 @@ public sealed class SBGameWeapons : SBWeaponHost
 			if ( rollback != "" ) Log.Warning( "Superuser: failed to restore previous weapon stats: " + rollback );
 			return error;
 		}
-		return pending ? "Waiting for a weapon resource." : "";
+		return pending ? Waiting : "";
 	}
 
 	string SetPlans( Dictionary<string, SBWeaponPlan> next )
@@ -191,6 +246,14 @@ public sealed class SBGameWeapons : SBWeaponHost
 
 	public override void Release()
 	{
+		_catalog.Cancel();
+		_icons.Clear();
+		_images.Clear();
+		_index = null;
+		_incoming = null;
+		_attempted = null;
+		_changes = null;
+		_retry = 0f;
 		Restore();
 		FinishResize();
 		_plans.Clear();
@@ -203,9 +266,33 @@ public sealed class SBGameWeapons : SBWeaponHost
 	{
 		if ( string.IsNullOrEmpty( wire ) ) { Release(); return; }
 		var error = "";
-		try { error = Install( SBStatWire.ReadChanges( JsonNode.Parse( wire ) as JsonObject ) ); }
+		try
+		{
+			if ( wire != _incoming )
+			{
+				_changes = SBStatWire.ReadChanges( JsonNode.Parse( wire ) as JsonObject );
+				_incoming = wire;
+				_attempted = null;
+			}
+			if ( !Ready( _changes, true ) ) return;
+			var items = Items();
+			// If an addon isn't installed here, retain the compatible predictions while waiting.
+			// Only repeat the transaction when a pickup, remount or a new host packet changes the inputs.
+			if ( _attempted == items )
+			{
+				_retry = RealTime.Now + 2f;
+				return;
+			}
+			error = Install( _changes );
+			_attempted = error == Waiting ? items : null;
+		}
 		catch ( Exception e ) { error = e.Message; }
-		if ( error == "" ) _wire = wire;
+		if ( error == "" )
+		{
+			_wire = wire;
+			_incoming = null;
+			_changes = null;
+		}
 		else
 		{
 			_retry = RealTime.Now + 2f;
@@ -241,7 +328,7 @@ public sealed class SBGameWeapons : SBWeaponHost
 	public void Pickup( BaseCombatWeapon gun )
 	{
 		if ( gun is null || !gun.IsValid() || gun.Scene != _adapter.Scene ) return;
-		_catalog.Active( gun );
+		_catalog.Observe( gun );
 		if ( _plans.Count == 0 ) return;
 		Track( gun, false );
 		// OnAdding has already selected its slot. Move only a newly accepted pickup to an otherwise empty slot.
@@ -263,6 +350,7 @@ public sealed class SBGameWeapons : SBWeaponHost
 
 	public void Switching( BaseCombatWeapon gun )
 	{
+		_catalog.Observe( gun );
 		if ( _plans.Count > 0 ) Track( gun, false );
 	}
 
@@ -293,7 +381,23 @@ public sealed class SBGameWeapons : SBWeaponHost
 
 	public void Update()
 	{
-		if ( !SuperuserHost.IsHostMachine() && _wire != _adapter.WeaponStats && (string.IsNullOrEmpty( _adapter.WeaponStats ) || RealTime.Now >= _retry) ) Receive( _adapter.WeaponStats );
+		_catalog.Step();
+		if ( !SuperuserHost.IsHostMachine() )
+		{
+			var wire = _adapter.WeaponStats;
+			if ( _incoming is not null && _incoming != wire )
+			{
+				_catalog.Cancel();
+				// A partially installed packet superseded the previous plan, even if the host reverts.
+				if ( _attempted is not null ) _wire = _incoming;
+				_incoming = null;
+				_attempted = null;
+				_changes = null;
+				_retry = 0f;
+			}
+			if ( _wire != wire && (string.IsNullOrEmpty( wire ) || !_catalog.Busy && RealTime.Now >= _retry) ) Receive( wire );
+			else if ( !_catalog.Busy && _icons.Count > 0 ) NextImage();
+		}
 		if ( _plans.Count == 0 ) return;
 		if ( _placing.Count > 0 ) PlacePickups();
 		if ( RealTime.Now >= _sweep ) Sweep( false );

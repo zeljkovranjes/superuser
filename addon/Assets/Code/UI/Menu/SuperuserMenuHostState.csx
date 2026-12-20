@@ -192,6 +192,7 @@ public static class SuperuserMenuHostState
 			if ( setting.Module == "" && setting.Section != "settings" ) setting.Module = setting.Section;
 			setting.Kind = SuperuserMenuHostRows.Text( json, "kind" );
 			setting.Inverted = SuperuserMenuHostRows.Bool( json, "inverted" );
+			setting.Document = setting.Kind == "text" && SuperuserMenuHostRows.Bool( json, "document" );
 			setting.Catalog = SuperuserMenuHostRows.Text( json, "catalog" );
 			if ( setting.Kind == "list" )
 			{

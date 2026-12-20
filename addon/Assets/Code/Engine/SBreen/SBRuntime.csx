@@ -7,6 +7,7 @@ public sealed class SBRuntime
 	SuperuserStore _disk = new SuperuserRemoteDisk();
 	SuperuserDocumentFile _index = new SuperuserDocumentFile( "sbreen", 1, Folder + "installed" );
 	JsonArray _rows;
+	JsonObject _publishers = new JsonObject();
 	int _loaded;
 	string _obsolete = "";
 	string _blocked = "";
@@ -35,6 +36,8 @@ public sealed class SBRuntime
 				if ( !_index.CanWrite ) throw new Exception( _index.Error ?? "Catalog is read-only." );
 				_rows = _index.Document is null ? new JsonArray() : SuperuserJson.Array( _index.Document.Data, "installed", Most, "sBreen" );
 				if ( _index.Document is not null && _index.Document.Data.ContainsKey( "retired" ) ) _obsolete = SuperuserJson.Text( _index.Document.Data, "retired", 120, "sBreen" );
+				if ( _index.Document is not null && _index.Document.Data.ContainsKey( "publishers" ) )
+					_publishers = SuperuserJson.Object( _index.Document.Data, "publishers", "sBreen" );
 			}
 			if ( _loaded < _rows.Count )
 			{
@@ -93,6 +96,15 @@ public sealed class SBRuntime
 
 	static string Path( SBProject project ) => Folder + project.Id + "-" + project.Hash + ".json";
 
+	public string CheckPublisher( string id, string hash )
+	{
+		var known = _publishers.ContainsKey( id );
+		var owner = SBRegistryHost.StorageOwner( id, hash, !known && Projects.ContainsKey( id ) && Projects[id].Registry );
+		if ( known && SuperuserJson.Text( _publishers, id, 64, "sBreen" ) != owner )
+			throw new Exception( "This ID already has saved data from another registry or publisher. Choose a different module ID." );
+		return owner;
+	}
+
 	// Write and verify the new revision before committing its pointer. A failed commit never removes the running version.
 	public void Commit( SuperuserHostState state, SuperuserHost host, string id, string previous, SBProject next )
 	{
@@ -106,10 +118,16 @@ public sealed class SBRuntime
 		// release's source for the owner to unsubscribe from that same installed program.
 		var withdrawing = next is not null && old is not null && old.Follow && !next.Follow && next.Registry && next.Id == id
 			&& old.Hash == next.Hash && old.Program == next.Program && old.Files == next.Files && next.Program is not null;
+		// Pins survive removal because module settings, role grants and ledger files also survive it.
+		var owners = SuperuserJson.Parse( _publishers.ToJsonString() );
 		if ( next is not null && !withdrawing )
 		{
 			if ( next.Id != id || next.Program is null || next.Program.Id != id ) throw new Exception( "Invalid project." );
-			if ( next.Registry && SBPropContract.Official( id ) && next != old ) SBRegistryHost.Reviewed( id, next.Hash );
+			if ( next.Registry )
+			{
+				var owner = CheckPublisher( id, next.Hash );
+				if ( !owners.ContainsKey( id ) ) owners[id] = JsonValue.Create( owner );
+			}
 			if ( old is null && Projects.Count >= Most ) throw new Exception( "At most 24 installed projects." );
 			if ( next.Localizing )
 			{
@@ -132,11 +150,13 @@ public sealed class SBRuntime
 		foreach ( var key in Projects.Keys ) if ( key != id ) rows.Add( Projects[key].Export( true ) );
 		if ( next is not null ) rows.Add( next.Export( true ) );
 		root["installed"] = rows;
+		root["publishers"] = owners;
 		// The other half of the A/B index still needs its sources until the next successful save.
 		var retiring = old is not null && (next is null || next.Hash != old.Hash) ? old.Id + "-" + old.Hash : "";
 		root["retired"] = JsonValue.Create( retiring );
 		var failed = _index.Save( _disk, root );
 		if ( failed is not null ) throw new Exception( failed );
+		_publishers = owners;
 		if ( next is null ) Projects.Remove( id );
 		else Projects[id] = next;
 		if ( _obsolete.Length > 65 && _obsolete[_obsolete.Length - 65] == '-' )
@@ -231,6 +251,32 @@ public sealed class SBRuntime
 		return false;
 	}
 
+	int _nextMotion;
+	bool _deferredMotion;
+
+	// RealTime is fixed within a frame. Measure actual work and yield between players.
+	// Avoid stacking expensive samples on top of a busy tick; always resume next frame.
+	void SampleMotion( long deadline )
+	{
+		if ( !_deferredMotion && DateTime.UtcNow.Ticks >= deadline ) { _deferredMotion = true; return; }
+		_deferredMotion = false;
+		var idle = 0;
+		while ( idle < Active.Count )
+		{
+			if ( _nextMotion >= Active.Count ) _nextMotion = 0;
+			var script = Active[_nextMotion++];
+			idle++;
+			if ( script.Failed || script.Motion is null || !script.Motion.Pending ) continue;
+			try
+			{
+				if ( script.Motion.Sample() ) idle = 0;
+			}
+			catch ( Exception error ) { script.Fail( "Motion sample: " + error.Message ); }
+			if ( DateTime.UtcNow.Ticks >= deadline ) return;
+		}
+	}
+
+	int _nextTimer;
 	int _settings = -1;
 	public void Tick( SuperuserHostState state, SuperuserHost host )
 	{
@@ -257,11 +303,14 @@ public sealed class SBRuntime
 		}
 		if ( Active.Count == 0 ) return;
 		if ( _signals is not null ) _signals.Flush( Active );
+		var deadline = DateTime.UtcNow.Ticks + 10000; // 1 ms soft budget; one player's handlers are atomic.
+		var pending = false;
 		var now = RealTime.Now;
 		for ( int i = 0; i < Active.Count; i++ )
 		{
 			var script = Active[i];
 			script.Tick( now );
+			if ( script.Motion is not null && script.Motion.Pending ) pending = true;
 			if ( script.Stats is not null && !script.Failed )
 			{
 				try { script.Stats.Tick( now ); }
@@ -274,6 +323,15 @@ public sealed class SBRuntime
 				script.Contacts.Tick( now );
 			}
 			catch ( Exception error ) { script.Fail( "Contact update: " + error.Message ); }
+		}
+		if ( pending ) SampleMotion( deadline );
+		// Leave excess work scheduled. Resume after the last serviced module, not at slot zero.
+		var clock = RealTime.NowDouble;
+		var remaining = 8;
+		for ( int i = 0; i < Active.Count && remaining > 0; i++ )
+		{
+			if ( _nextTimer >= Active.Count ) _nextTimer = 0;
+			if ( Active[_nextTimer++].TickTimer( clock ) ) remaining--;
 		}
 	}
 

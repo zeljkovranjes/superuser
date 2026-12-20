@@ -11,6 +11,11 @@ public static class SBCatalog
 		Builtins.Add( name, new SBSpec( name, args, result, context, help ) );
 	}
 
+	public static void Pure( int library, string name, string args, string result, string help )
+	{
+		Builtins.Add( name, new SBSpec( name, args, result, "pure", help ) { Library = library } );
+	}
+
 	public static void Event( string name, string args, string help ) => Add( name, args, "void", "event", help );
 	static void View( string name, string args, string help )
 	{
@@ -34,6 +39,15 @@ public static class SBCatalog
 	static void Load()
 	{
 		if ( Builtins.Count != 0 ) return;
+		SBWordsCatalog.Load();
+		SBDatasetsCatalog.Load();
+		SBSpatialKitCatalog.Load();
+		SBGameMathCatalog.Load();
+		SBCalendarCatalog.Load();
+		SBAnalyticsCatalog.Load();
+		SBHtmlCatalog.Load();
+		SBNoiseCatalog.Load();
+		SBServicesCatalog.Load();
 		SBMotionCatalog.Load();
 		SBPeerPulseCatalog.Load();
 		SBWorldSignalCatalog.Load();
@@ -570,7 +584,9 @@ public static class SBCatalog
 		View( "ui.copyChip", "label:string value:string", "Copy a value to the clipboard on click." );
 		View( "ui.richText", "content:string bind?:string", "Render rich text or preview an editor's local binding." );
 		View( "ui.richTextEditor", "value:string bind?:string toolbar?:list", "Edit rich text. Share a local bind with ui.richText." );
-		View( "ui.webView", "url:string fallbackTitle?:string fallbackText?:string", "Show an external HTTPS site or a safe fallback card." );
+		View( "ui.webView", "url:string fallbackTitle?:string fallbackText?:string", "Show a public HTTPS address and fallback message. Open a trusted site only with player confirmation." );
+		View( "ui.html", "content:string bind?:string @format?:string", "Render HTML, Markdown or plain text in the shared theme. Links need consent. Bind a setting for live preview." );
+		View( "ui.domainStatus", "name:string", "Show whether the URL setting is trusted. Only owners can edit domains." );
 		View( "ui.end", "", "Close the current container." );
 	}
 
@@ -586,6 +602,7 @@ public static class SBCatalog
 		var entries = new List<string>
 		{
 			"module - Declare the module id, name, version, author and description.", "settings - Declare typed server settings.",
+			"permissions - Explicit manifest requests: [\"ui.web_view\", \"http.read\"]. Both require trusted HTTPS domains.",
 			"command - Declare typed arguments, a permission and a command body.", "on - Listen for an event, optionally with priority:.",
 			"let - Bind a local variable.", "if - Branch on a boolean.", "else - Alternative branch.", "while - Loop within the instruction budget.",
 			"return - Stop this handler. In a picker callback, return the required value.", "true - Boolean true.", "false - Boolean false.",
@@ -596,6 +613,7 @@ public static class SBCatalog
 			"picker.formatManualItem \"name\"(raw) - Return an item with id:raw and a display label.",
 			"@label(text) - Setting title.", "@range(min, max) - Inclusive numeric bounds.", "@group(text) - Setting group.", "@description(text) - Setting help.",
 			"@advanced(bool) - Fold the setting until advanced options are opened.",
+			"@document(bool) - Edit a multiline string of up to 1,800 characters.",
 			"player.name - Display name.", "player.id - Steam ID as text.", "player.rank - Rank name.", "caller - Command caller.",
 			"msg.sender - Sending player.", "msg.text - Raw text.", "msg.channel - Channel id.", "msg.segments - Existing rich segments."
 		};

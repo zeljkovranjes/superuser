@@ -68,6 +68,24 @@ public static class SBSandboxTests
 		var chain = "1";
 		for ( var i = 0; i < 60; i++ ) chain += "+1";
 		Refuse( failures, "on(\"timer\")() { print(" + chain + "); }" );
+		var unsafeSignal = SBCompiler.Compile( Module + "command \"notice\"() { perm:\"safe.view\"; if false { hud.notify(caller,fmt.template(\"{0}\",kv.get(\"secret\")),3) } }" );
+		if ( SBContactRow.SafeCommand( unsafeSignal.Commands[0], "safe.edit", "" ) )
+			failures.Add( "A pure formatter hid a private data read in a contact command." );
+
+		foreach ( var expression in new List<string>
+		{
+			"fmt.template(\"{0}{1}\",\"76561199\",\"000000001\")",
+			"list.join(\"8:76561199;9:000000001;\",\"\")",
+			"json.text(\"\\\"76561199\\\\u003000000001\\\"\")",
+			"fmt.template(\"{0} {1}{2}\",id,\"76561199\",\"000000001\")",
+			"id + \" 76561199\" + \"000000001\"",
+			"fmt.template(\"{0}{1}\",\"STEAM_0\",\":1:42\")"
+		} ) Stop( failures, "let value = " + expression + ";", "Constructed Steam IDs", "76561198000000001" );
+
+		var controls = "0,0,0";
+		for ( var i = 1; i < 32; i++ ) controls += ";0,0,0";
+		Stop( failures, "let points = \"" + controls + "\"; while true { path3.bezier(points,0.5) }", "Instruction budget" );
+		Stop( failures, "let i = 0; while i < 24 { path3.resample(\"0,0,0;1,0,0\",32); i = i + 1 }", "memory budget" );
 		Stop( failures, "while (true) {}", "Instruction budget" );
 		Stop( failures, "let s = \"x\"; while (true) { s = s + s; }", "4096" );
 		Stop( failures, "let s = \"abcdefghij\"; while (true) { s = s + \"abcdefghij\"; }", "memory budget" );
@@ -121,10 +139,12 @@ public static class SBSandboxTests
 		failures.Add( "Accepted unsafe source: " + source );
 	}
 
-	static void Stop( List<string> failures, string code, string reason )
+	static void Stop( List<string> failures, string code, string reason, string id = "" )
 	{
-		var program = SBCompiler.Compile( Module + "on(\"timer\")() { " + code + " }" );
-		try { SBVm.Run( program.Events[0], new Dictionary<string, SBValue>(), new SBHost() ); }
+		var program = SBCompiler.Compile( Module + "on(\"timer\")(id) { " + code + " }" );
+		var inputs = new Dictionary<string, SBValue>();
+		inputs["id"] = SBDataValue.Text( id );
+		try { SBVm.Run( program.Events[0], inputs, new SBHost() ); }
 		catch ( Exception e )
 		{
 			if ( !e.Message.Contains( reason ) || !e.Message.StartsWith( "2:" ) ) failures.Add( "Expected " + reason + ", got " + e.Message );
