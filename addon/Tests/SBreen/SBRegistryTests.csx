@@ -28,6 +28,7 @@ public static class SBRegistryTests
 		var rejected = false;
 		try { request.CheckPin( get ); } catch ( Exception ) { rejected = true; }
 		if ( !rejected ) failures.Add( "Registry accepted a substituted revision." );
+		PublicReads( failures, text, hash );
 		Manifest( failures, text, hash );
 		Moderation( failures, text, hash );
  		Reviews( failures, text, hash );
@@ -38,6 +39,27 @@ public static class SBRegistryTests
 		var packed = SBRegistryPack.Smaller( text.Utf8( new string( 'a', 37 ) ) );
 		if ( packed is null || text.Hex( packed ) != "0661000f011f" ) failures.Add( "Unexpected lz1 overlapping-copy stream." );
 		return failures;
+	}
+
+	static void PublicReads( List<string> failures, SuperuserRemoteText text, string hash )
+	{
+		var input = SuperuserJson.Parse( "{\"id\":\"demo\",\"search\":\"a&viewer=other\",\"category\":\"\",\"verified\":false,\"page\":0,\"filter\":\"all\",\"sort\":\"newest\"}" );
+		input["hash"] = JsonValue.Create( hash );
+		foreach ( var op in new List<string> { "list", "get", "history", "reviews" } )
+		{
+			var request = new SBRegistryWire( "registry." + op, input, text, "", "76561198000000001" ).Next();
+			if ( !request.Query.Contains( "&public=1" ) || request.Query.Contains( "viewer=" ) || request.Query.Contains( "&a=" )
+				|| op == "get" && !request.Query.Contains( "hash=" + hash ) )
+				failures.Add( "Public request lost its pin or disclosed a host or viewer identity: " + op );
+		}
+		input["favorites"] = JsonValue.Create( true );
+		foreach ( var op in new List<string> { "list", "visit", "stats", "subscribe", "mod", "publish", "rate", "helpful", "review" } )
+		{
+			var refused = false;
+			try { new SBRegistryWire( "registry." + op, input, text, "", "76561198000000001" ); }
+			catch ( Exception ) { refused = true; }
+			if ( !refused ) failures.Add( "Allowed a private request on the public catalog: " + op );
+		}
 	}
 
 	static void Moderation( List<string> failures, SuperuserRemoteText text, string hash )

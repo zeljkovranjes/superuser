@@ -1,6 +1,6 @@
 /// <summary>
 /// Owner RPCs are authorized by SBHub before entry and before delivery. Only the host reads the private
-/// FileSystem.Data config. One rate-limited link signs every lookup and every publication piece.
+/// FileSystem.Data config. Public reads and signed account requests share the same rate limits.
 /// No storage connection, mirror, retry loop, or background refresh is involved.
 /// </summary>
 public sealed class SBRegistryHost
@@ -28,7 +28,7 @@ public sealed class SBRegistryHost
 		return SBRegistryWire.Unavailable( seconds, steam );
 	}
 
-	// Dedicated servers have no local Steam user. Their interactive requests still require a real viewer.
+	// Dedicated servers have no local Steam user. Signed interactive requests still require a real viewer.
 	static bool HostIdentified() => Networking.IsDedicatedServer || SBRegistryWire.Identified( Game.SteamId.ToString() );
 
 	static SBRegistryHost Session()
@@ -39,6 +39,9 @@ public sealed class SBRegistryHost
 
 	public static string Hash( string source ) => SBRegistryWire.Hash( Session()._text, source );
 	public static bool Busy() => Session()._active is not null;
+	public static bool Configured() => FileSystem.Data.FileExists( Config );
+	public static bool PublicCatalog() => Session()._author == "";
+
 	public static string Origin()
 	{
 		var session = Session();
@@ -54,19 +57,26 @@ public sealed class SBRegistryHost
 	// Parse failures never leave this boundary: even a malformed JSON exception can include private text.
 	void Configure()
 	{
-		if ( !FileSystem.Data.FileExists( Config ) ) throw new Exception( "Missing config." );
+		// A missing file selects the public catalog. Never redirect a broken mirror or retry a refused key publicly.
+		if ( !Configured() ) { Connect( DefaultUrl, "" ); return; }
 		var config = SuperuserJson.Parse( FileSystem.Data.ReadAllText( Config ) );
 		var url = DefaultUrl;
 		if ( config["url"] is not null ) url = SuperuserRemoteAddress.Tidy( SuperuserJson.Text( config, "url", 200, "registry" ) );
 		if ( url == OriginalUrl ) url = DefaultUrl;
 		var key = SuperuserJson.Text( config, "key", 128, "registry" );
 		if ( !url.StartsWith( "https://" ) || SuperuserRemoteAddress.KeyProblem( key ) is not null ) throw new Exception( "Invalid config." );
-		var author = Hash( key );
-		if ( _url == url && _author == author ) return;
+		Connect( url, key );
+	}
+
+	void Connect( string url, string key )
+	{
+		var author = key == "" ? "" : Hash( key );
+		if ( _url == url && _author == author && _link is not null ) return;
+		if ( _active is not null ) throw new Exception( "Registry changed during a request." );
 		_verified.Clear();
 		_url = url;
 		_author = author;
-		_link = new SuperuserRemoteLink( url, _text.Utf8( key ) );
+		_link = new SuperuserRemoteLink( url, key == "" ? null : _text.Utf8( key ) );
 	}
 
 	// Independent queue for signed searches. No publication state, callbacks or credentials cross the wire.
@@ -74,6 +84,7 @@ public sealed class SBRegistryHost
 	{
 		var transport = new SBRegistryHost();
 		transport.Configure();
+		if ( transport._author == "" ) throw new Exception( "This service requires a Registry account." );
 		return transport;
 	}
 
@@ -88,10 +99,8 @@ public sealed class SBRegistryHost
 
 	void Begin( string op, string json, string viewer, System.Action<string> callback )
 	{
-		if ( viewer != "" && !SBRegistryWire.Identified( viewer ) ) { callback( SBRegistryWire.Unavailable( 15, true ) ); return; }
 		var remaining = _retryAt - RealTime.NowDouble;
 		if ( remaining > 0 ) { callback( SBRegistryWire.Unavailable( (int)Math.Ceiling( remaining ), false ) ); return; }
-		if ( !HostIdentified() ) { callback( Pause( true ) ); return; }
 		var publishing = op == "registry.publish";
 		var write = publishing || op == "registry.mod" || op == "registry.rate" || op == "registry.subscribe" || op == "registry.review" || op == "registry.helpful";
 		if ( _active is null )
@@ -102,9 +111,18 @@ public sealed class SBRegistryHost
 				_verified.Clear();
 				_link = null;
 				_author = "";
-				callback( Error( "Set a private registry key on the host in " + Config + "." ) );
+				callback( Error( "Invalid host configuration in " + Config + ". Check the Registry URL and key." ) );
 				return;
 			}
+		}
+		if ( _author == "" )
+		{
+			if ( !SBRegistryWire.PublicRead( op ) ) { callback( Error( "This action requires a Registry account. Installing modules does not." ) ); return; }
+		}
+		else
+		{
+			if ( viewer != "" && !SBRegistryWire.Identified( viewer ) ) { callback( SBRegistryWire.Unavailable( 15, true ) ); return; }
+			if ( !HostIdentified() ) { callback( Pause( true ) ); return; }
 		}
 		SBRegistryWire wire;
 		SuperuserRemoteRequest request;
@@ -221,7 +239,7 @@ public sealed class SBRegistryHost
 	string Receive( string answer )
 	{
 		if ( string.IsNullOrEmpty( answer ) ) return Pause( false );
-		if ( !HostIdentified() ) return Pause( true );
+		if ( _author != "" && !HostIdentified() ) return Pause( true );
 		if ( answer.Length > 196608 ) return Error( "Registry response is too large." );
 		var result = SuperuserJson.Parse( answer );
 		if ( !result["ok"].GetValue<bool>() )
