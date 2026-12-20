@@ -66,6 +66,17 @@
 
 .sb-records
 {
+	position: relative;
+	&.record-busy > .record-notice
+	{
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		left: 0;
+		right: 0;
+		z-index: 1;
+		pointer-events: none;
+	}
 	&.record-busy > .sb-stack, &.record-busy > .sb-stack * { pointer-events: none; }
 	&.record-busy > .sb-stack { opacity: 0.55; }
 	.record-toolbar

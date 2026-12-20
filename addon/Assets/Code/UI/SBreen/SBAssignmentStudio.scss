@@ -80,6 +80,11 @@
 		flex-basis: 0;
 		gap: $s-3;
 		> * { flex-shrink: 0; }
+		&.lattice-busy
+		{
+			justify-content: center;
+			> :not(.lattice-inline) { display: none; }
+		}
 	}
 	.assignment-heading
 	{

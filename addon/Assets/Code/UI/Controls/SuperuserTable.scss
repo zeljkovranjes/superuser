@@ -66,6 +66,8 @@ $table-grow-share: 160px;
 
 	// Rows scroll under the header when the page doesn't fit; the pager stays below them
 	.table-body { flex-direction: column; flex-grow: 1; flex-shrink: 1; min-height: 0; overflow-y: scroll; }
+	// Empty captions can have extra top padding; a spinner belongs at the exact midpoint.
+	.table-body > .status-mark.ui-empty.lattice-busy { padding: 0; }
 
 	.table-row
 	{
