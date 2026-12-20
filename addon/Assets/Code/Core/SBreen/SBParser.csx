@@ -69,6 +69,9 @@ public sealed class SBParser : SBReader
 			}
 		}
 		new SBChecker( _program, _result ).Validate( _views );
+		if ( _program.Capabilities.Count > 256 ) throw new Exception( Tokens[1].At + "At most 256 capabilities fit a registry listing." );
+		foreach ( var capability in _program.Capabilities )
+			if ( capability.Length > 176 ) throw new Exception( Tokens[1].At + "Capability exceeds 176 characters. Use a shorter domain or identifier." );
 		// A string can become a list in a later UI declaration. Validate its final kind once,
 		// without first applying the shorter free-text limit to a comma-separated default.
 		foreach ( var item in _program.Settings )
@@ -110,6 +113,17 @@ public sealed class SBParser : SBReader
 					foreach ( var part in parts )
 						if ( part.Length > 6 || !SuperuserSteamId.IsDigits( part ) || (part.Length > 1 && part[0] == '0') )
 							throw new Exception( site.At + "Version numbers must be 0–999999 without leading zeros." );
+					break;
+				case "permissions":
+					Need( "[" );
+					if ( Take( "]" ) ) break;
+					do
+					{
+						var grant = Read( "string" );
+						if ( grant != "ui.web_view" && grant != "http.read" || !_program.Grants.Add( grant ) )
+							throw new Exception( site.At + "Unknown or duplicate manifest permission." );
+					} while ( Take( "," ) );
+					Need( "]" );
 					break;
 				case "required_addons": RequiredAddons(); break;
 				case "requires":
@@ -233,6 +247,7 @@ public sealed class SBParser : SBReader
 				else if ( option == "description" ) item.Description = Label( 512, false );
 				else if ( option == "group" ) item.Group = Label( 64, true );
 				else if ( option == "advanced" ) item.Advanced = Boolean();
+				else if ( option == "document" && item.Type == "string" ) item.Document = Boolean();
 				else if ( option == "inverted" && item.Type == "bool" ) item.Inverted = Boolean();
 				else if ( option == "range" && numeric )
 				{

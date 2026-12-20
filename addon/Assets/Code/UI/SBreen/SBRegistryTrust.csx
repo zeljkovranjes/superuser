@@ -64,12 +64,20 @@ public sealed class SBRegistryTrust : Sandbox.UI.Panel
 		_hover = null;
 		_hint.AddClass( "hidden" );
 		_facts.DeleteChildren( true );
+		if ( program is not null ) Permissions( program );
+		var capabilities = program is null ? entry.Capabilities : program.Capabilities;
 		SectionHeader.Add( _facts, "Compiler-inferred capabilities" );
-		if ( entry.Capabilities.Count == 0 ) SBRegistryRow.Plain( _facts, "registry-secondary", "None" );
+		if ( capabilities.Count == 0 ) SBRegistryRow.Plain( _facts, "registry-secondary", "None" );
 		else
 		{
+			foreach ( var value in capabilities )
+			{
+				if ( !value.StartsWith( "domain:" ) ) continue;
+				var host = value == "domain:configured" ? "Set by a module setting" : value.Substring( 7 );
+				Dependency( "HTTPS host", host );
+			}
 			var tags = _facts.AddChild<Sandbox.UI.Panel>( "registry-tags" );
-			foreach ( var value in entry.Capabilities ) Capability( tags, value );
+			foreach ( var value in capabilities ) if ( !value.StartsWith( "domain:" ) ) Capability( tags, value );
 		}
 		SectionHeader.Add( _facts, "Dependencies" );
 		SBRegistryRow.Plain( _facts, "registry-secondary", "Superuser " + entry.MinSuperuser + "+  ·  Server " + SuperuserMenuParts.SuperuserVersion );
@@ -96,6 +104,34 @@ public sealed class SBRegistryTrust : Sandbox.UI.Panel
 		SBRegistryRow.Plain( _facts, "registry-pin", entry.Id ).Selectable = true;
 	}
 
+	void Permissions( SBProgram program )
+	{
+		SectionHeader.Add( _facts, "Manifest permissions" );
+		if ( program.Grants.Count == 0 ) SBRegistryRow.Plain( _facts, "registry-secondary", "None" );
+		foreach ( var grant in program.Grants )
+			SBRegistryRow.Plain( _facts, "registry-secondary registry-grant", grant + "  ·  " + Explanation( grant ) );
+		if ( program.Commands.Count > 0 )
+		{
+			SectionHeader.Add( _facts, "Command access" );
+			foreach ( var command in program.Commands )
+			{
+				var access = command.Perm;
+				if ( command.Immunity ) access += "  ·  immunity check";
+				if ( command.Gate != "" ) access += "  ·  when " + command.Gate;
+				Dependency( "/" + command.QualifiedName, access );
+			}
+		}
+		if ( program.Permissions.Count == 0 ) return;
+		SectionHeader.Add( _facts, "Default permission ranks" );
+		SBRegistryRow.Plain( _facts, "registry-secondary", "Defaults apply only when a permission is first registered. Existing server grants are kept." );
+		foreach ( var key in program.Permissions )
+		{
+			var rank = program.PermissionRanks is not null && program.PermissionRanks.ContainsKey( key ) ? program.PermissionRanks[key] : "";
+			if ( !key.StartsWith( program.Id + "." ) ) rank = "External permission";
+			Dependency( key, rank == "" ? "No default grant" : rank );
+		}
+	}
+
 	void Dependency( string label, string value ) => SBRegistryRow.Plain( _facts, "registry-secondary", label + "  ·  " + value );
 
 	static string Explanation( string name )
@@ -109,7 +145,8 @@ public sealed class SBRegistryTrust : Sandbox.UI.Panel
 		if ( name == "chat.read" ) return "Reads chat messages and their senders.";
 		if ( name == "console.print" ) return "Writes messages to the module console.";
 		if ( name == "bans.create" ) return "Can ban players from the server.";
-		if ( name == "ui.webview" ) return "Can offer an external HTTPS page to users.";
+		if ( name == "http.read" ) return "The server can read trusted HTTPS URLs at startup or by command without player consent.";
+		if ( name == "ui.web_view" || name == "ui.webView" || name == "ui.webview" ) return "Players must agree before loading a trusted external page.";
 		if ( name.StartsWith( "module:" ) ) return "Imports an exact release of another module.";
 		if ( name.StartsWith( "game:" ) ) return "Requires this game integration.";
 		if ( name.StartsWith( "addon:" ) ) return "This addon must be active on the host before subscribing or enabling.";

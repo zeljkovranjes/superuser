@@ -9,6 +9,9 @@ public sealed class SBHub : Component, Component.INetworkListener
 	public const int MaxParts = (SBCompiler.MaximumBytes * 12 + 8192 + Chunk - 1) / Chunk;
 	public SBClient Client { get; private set; } = new SBClient();
 	public SBRecordClient Records { get; private set; } = new SBRecordClient();
+	public SBPageDelivery Pages { get; private set; } = new SBPageDelivery();
+	public SBWebAccess Web { get; private set; } = new SBWebAccess();
+	public SBDocumentEdit Edits { get; private set; } = new SBDocumentEdit();
 	SBEvidenceTransfer _evidence;
 	public Dictionary<Guid, SBAssetClient> Browsers = new Dictionary<Guid, SBAssetClient>();
 	[Sync( SyncFlags.FromHost )] public int CatalogVersion { get; set; }
@@ -22,6 +25,9 @@ public sealed class SBHub : Component, Component.INetworkListener
 	{
 		Client.Cancel();
 		Records.Clear();
+		Pages.Clear();
+		Web = new SBWebAccess();
+		Edits = new SBDocumentEdit();
 		_pulses = null;
 		_evidence = null;
 		_archive = null;
@@ -87,7 +93,44 @@ public sealed class SBHub : Component, Component.INetworkListener
 	}
 
 	public void ForgetPulses( SBInstance script ) => _pulses?.ForgetListener( script );
-	public void OnDisconnected( Connection player ) => _pulses?.Disconnect( player );
+	public void OnDisconnected( Connection player )
+	{
+		_pulses?.Disconnect( player );
+		Pages.Disconnect( player );
+	}
+
+	[Rpc.Host( NetFlags.Reliable )]
+	public void EditDocument( int id, string key, string text ) => Edits.Save( this, Rpc.Caller, id, key, text );
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void DocumentEdited( int id, bool ok, string message )
+	{
+		if ( Rpc.Caller is not null && Rpc.Caller.IsHost && GameObject.Network.Owner is null ) Edits.Answer( id, ok, message );
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void OfferPage( string token, string packet )
+	{
+		if ( Rpc.Caller is not null && Rpc.Caller.IsHost ) Pages.Receive( this, token, packet );
+	}
+
+	[Rpc.Host( NetFlags.Reliable )]
+	public void RequestPage( string token, int index ) => Pages.Fetch( this, Rpc.Caller, token, index );
+
+	[Rpc.Host( NetFlags.Reliable )]
+	public void CheckSite( Guid ticket, string domain ) => Web.Check( this, Rpc.Caller, ticket, domain );
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void SiteResult( Guid ticket, bool allowed )
+	{
+		if ( Rpc.Caller is not null && Rpc.Caller.IsHost && GameObject.Network.Owner is null ) Web.Receive( ticket, allowed );
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void PageResult( string token, int index, string text, string format )
+	{
+		if ( Rpc.Caller is not null && Rpc.Caller.IsHost && GameObject.Network.Owner is null ) Pages.Deliver( token, index, text, format );
+	}
 
 	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
 	public void PulseChallenge( Guid ticket )
@@ -199,6 +242,7 @@ public sealed class SBHub : Component, Component.INetworkListener
 			Session.Frame( this );
 		}
 		Records.Tick();
+		Pages.Tick( this );
 		_pulses?.Tick( this );
 		_archive?.Tick();
 		if ( Picks.Count > 0 && RealTime.Now >= _expire )

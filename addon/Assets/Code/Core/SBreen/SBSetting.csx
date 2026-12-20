@@ -16,6 +16,7 @@ public sealed class SBSetting
 	public string Label;
 	public string Description = "";
 	public bool Advanced;
+	public bool Document;
 	public bool Inverted;
 	public string Group = "";
 	public string Choices = "";
@@ -29,7 +30,7 @@ public sealed class SBSetting
 		var key = id + "." + Name;
 		if ( ListUI != "" || Catalog != "" ) kind = "list";
 		var definition = new SuperuserSettingDefinition( id, key, kind, Default, Min, Max, Choices,
-			Group, "settings", string.IsNullOrEmpty( Label ) ? Name : Label, Description, Advanced, Catalog, ListUI );
+			Group, "settings", string.IsNullOrEmpty( Label ) ? Name : Label, Description, Advanced, Catalog, ListUI, Document );
 		definition.Placeholder = Placeholder;
 		definition.Inverted = Inverted;
 		definition.Picker = Picker;

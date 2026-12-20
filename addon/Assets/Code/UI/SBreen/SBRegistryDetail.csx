@@ -361,27 +361,28 @@ public sealed class SBRegistryDetail : Sandbox.UI.Panel
  
  	string SubscriptionNotice( bool following, bool historical )
  	{
-		if ( following ) return "Only compatible updates without new capabilities or permissions install automatically. Unsubscribing keeps the installed version.";
+		if ( following ) return "Changes to access or sensitive behavior pause automatic updates for review. Unsubscribing keeps the installed version.";
 		if ( historical ) return "Open the latest release to subscribe on this server.";
 		if ( _problem != "" ) return _problem;
 		if ( !CanSubscribe() ) return "Automatic updates need a compatible registry release and cannot replace a local project.";
 		var warning = _installed is null ? "Subscribing installs v" + _entry.Version + " now and enables automatic updates." : "Subscribing enables automatic updates on this server.";
-		return warning + " Only the latest compatible release with no new capabilities or permissions will be applied.";
+		return warning + " Review the source and permissions in Trust & Stats first. Changes to access or sensitive behavior require manual approval.";
 	}
 
  	bool CanSubscribe() => _compatible && _files is not null && _problem == "" && _state != "Local version" && _state != "Pin conflict";
+
+	bool Reviewed()
+	{
+		if ( !_reviewed ) { OpenSource(); return false; }
+		if ( Updating() && !_compared ) { OpenDiff(); return false; }
+		return true;
+	}
 
 	void Subscribe( bool enabled )
 	{
 		if ( _pending != "" || !SBClient.Allowed( this ) ) return;
  		if ( enabled && _entry.Hash != _owner.Listing.Hash ) { _owner.SelectRelease( _owner.Listing, false ); return; }
- 		if ( enabled && !CanSubscribe() ) return;
- 		if ( enabled && Updating() && (!_reviewed || !_compared) )
- 		{
- 			if ( !_reviewed ) OpenSource();
- 			else OpenDiff();
- 			return;
- 		}
+		if ( enabled && (!CanSubscribe() || !Reviewed()) ) return;
  		var input = new JsonObject();
 		input["enabled"] = JsonValue.Create( enabled );
 		if ( enabled && _installed is null ) input["hash"] = JsonValue.Create( _entry.Hash );
@@ -549,7 +550,7 @@ public sealed class SBRegistryDetail : Sandbox.UI.Panel
 			_action.SetEnabled( !waiting, "" );
 			return;
 		}
-		_notice.Text = failed ? _error : waiting ? "" : SuperuserLocale.Text( _state == "Installed" ? "Pinned to this version" : _state == "Local version" ? "Local versions cannot be overwritten" : Updating() ? "Review changes before replacing the installed version" : "Only install code you trust" );
+		_notice.Text = failed ? _error : waiting ? "" : SuperuserLocale.Text( _state == "Installed" ? "Pinned to this version" : _state == "Local version" ? "Local versions cannot be overwritten" : Updating() ? "Review changes before replacing the installed version" : "Check permissions in Trust & Stats before installing" );
 		if ( !failed && canInstall && Following() && _reviewed && (!Updating() || _compared) )
 		{
 			_notice.Text = "Unsubscribe in Overview before changing the installed version manually.";
@@ -569,8 +570,7 @@ public sealed class SBRegistryDetail : Sandbox.UI.Panel
 		if ( _pending != "" || !SBClient.Allowed( this ) ) return;
  		if ( _error != "" ) { _error = ""; Display(); return; }
  		if ( !_compatible || _problem != "" ) { _tabs.Set( "versions", true ); return; }
- 		if ( !_reviewed ) { OpenSource(); return; }
- 		if ( Updating() && !_compared ) { OpenDiff(); return; }
+		if ( !Reviewed() ) return;
 		if ( Following() ) { _tabs.Set( "overview", true ); return; }
 		if ( !Updating() && _state != "Not installed" ) return;
 		var input = new JsonObject();
@@ -637,12 +637,13 @@ public sealed class SBRegistryDetail : Sandbox.UI.Panel
 				Failed( "The publisher or version changed. Reopen the registry to review it again." );
 				return;
 			}
+			var files = SBRegistryWire.Unpack( result, source );
+			var program = SBCompiler.Compile( source );
+			_problem = _owner.Problem( program );
+			_trust.Facts( fetched, program );
 			_entry = fetched;
-			_files = SBRegistryWire.Unpack( result, source );
- 			var program = SBCompiler.Compile( source );
- 			_problem = _owner.Problem( program );
- 			_owner.UpdateAccount( result );
- 			_trust.Facts( fetched, program );
+			_files = files;
+			_owner.UpdateAccount( result );
 		}
 		else if ( op == "projects" )
 		{

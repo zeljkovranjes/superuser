@@ -122,7 +122,7 @@ public sealed class SuperuserSettingRegistry
 		var key = definition.Key;
 		_overrides.Remove( key );
 		_overrideNumbers.Remove( key );
-		if ( saved is null || !saved.HasOverrides( key ) ) return;
+		if ( key == SBTrustedList.Key || saved is null || !saved.HasOverrides( key ) ) return;
 		var ranks = new Dictionary<string, string>();
 		var numbers = new Dictionary<string, double>();
 		foreach ( var rank in saved.OverrideRanks( key ) )

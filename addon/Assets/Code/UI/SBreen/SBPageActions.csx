@@ -120,8 +120,8 @@ public static class SBPageActions
 		if ( fields is not null )
 			for ( int i = values.Count; i < arguments.Count; i++ )
 				values.Add( fields.ContainsKey( arguments[i].Name ) ? fields[arguments[i].Name] : "" );
-		// Even a zero-argument command shows its real name before the admin commits.
-		var form = SuperuserCommandForm.Open( root, command, values, null, false );
+		var preview = arguments.Count == 0 && view.Kind == "ui.button" && view.Arg( "quickPage", -1, "" ) == "true";
+		var form = SuperuserCommandForm.Open( root, command, values, null, preview );
 		if ( form is not null ) form.AddChild( new SBPageGuard( root, form, null, source ) );
 	}
 }

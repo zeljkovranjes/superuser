@@ -4,11 +4,25 @@ public sealed class SBSpec
 	public string Name;
 	public string Result;
 	public string Context;
+	public int Library;
 	public string Signature;
 	public List<string> Keys = new List<string>();
 	public List<string> Types = new List<string>();
 	public List<bool> Required = new List<bool>();
 	public int Positional;
+
+	public string Access()
+	{
+		if ( Context == "pure" ) return "Pure, no permissions";
+		if ( Name == "ui.web_view" || Name == "ui.webView" ) return "Manifest: ui.web_view, trusted domains and player consent";
+		if ( Name == "http.get" || Name == "http.head" ) return "Manifest: http.read, trusted public URL";
+		if ( Context == "page" ) return "Joining player or command caller only";
+		if ( Context == "command" ) return "Authorized command and host checks";
+		if ( Context == "view" ) return "Declarative UI, local perm if set";
+		if ( Context == "event" ) return "Event, no caller authority";
+		if ( Name.StartsWith( "timers." ) || Name.StartsWith( "kv." ) || Name.StartsWith( "ledger." ) || Name.StartsWith( "buffer." ) ) return "Module-private, rate limited";
+		return Context == "any" ? "Host policy" : Context + " only";
+	}
 
 	public SBSpec( string name, string parameters, string result, string context, string help )
 	{
@@ -18,7 +32,7 @@ public sealed class SBSpec
 		var label = context == "event" ? "on(\"" + name + "\")" : name;
 		Signature = label + "(" + parameters.Replace( "@", "" ).Replace( " ", ", " ) + ")";
 		if ( result != "void" ) Signature += " → " + result;
-		Signature += " - " + help;
+		Signature += " - " + help + " [" + Access() + "]";
 		if ( parameters == "" ) return;
 		foreach ( var p in parameters.Split( ' ' ) )
 		{

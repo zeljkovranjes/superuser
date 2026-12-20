@@ -162,6 +162,17 @@ public sealed class SBRegistryHost
 		return verified[id];
 	}
 
+	// Scope persisted writes to the registry and immutable publisher, not a rotatable signing key.
+	public static string StorageOwner( string id, string hash, bool legacy )
+	{
+		var session = Session();
+		session.Configure();
+		var release = Reviewed( id, hash );
+		if ( release.Publisher == "" ) throw new Exception( "The registry must identify the publisher before installing a module." );
+		if ( legacy && session._url != DefaultUrl ) throw new Exception( "This existing project has no registry pin. Review its original release before changing registries." );
+		return Hash( session._url + "\n" + release.Publisher );
+	}
+
 	static SuperuserRemoteRequest Next( SBRegistryWire wire )
 	{
 		var request = wire.Next();

@@ -1,4 +1,4 @@
-/// <summary>Page-local editor bindings. Only the clicked web card can allocate a browser.</summary>
+/// <summary>Page-local editor bindings. External addresses go through host trust and native consent on click only.</summary>
 public sealed class SBContent : Sandbox.UI.Panel
 {
 	SBViewWire _node;
@@ -11,20 +11,15 @@ public sealed class SBContent : Sandbox.UI.Panel
 	SuperuserCodeEntry _editor;
 	Sandbox.UI.Panel _bar;
 	Sandbox.UI.Panel _output;
-	Sandbox.UI.WebPanel _web;
-	string _url;
-	string _domain;
-	string _location;
-	SuperuserButton _open;
-	Sandbox.UI.Panel _fallback;
-	float _timeout;
+	string _lastFormat;
+	SuperuserMenuSettingRow _body;
+	SuperuserMenuSettingRow _format;
 
-	public static void Add( Sandbox.UI.Panel parent, SBView view, Dictionary<string, string> values, bool preview )
+	public static void Add( Sandbox.UI.Panel parent, SBViewWire view, Dictionary<string, string> values, bool preview )
 	{
 		var part = parent.AddChild( new SBContent() );
 		part.AddClass( "sb-content" );
-		part._node = new SBViewWire();
-		part._node.Spec = view;
+		part._node = view;
 		part._values = values;
 		part._preview = preview;
 		if ( view.Kind == "ui.webView" ) { part.Web(); return; }
@@ -37,16 +32,41 @@ public sealed class SBContent : Sandbox.UI.Panel
 	{
 		// Do not modify the panel tree while enumerating its descendants.
 		foreach ( var child in root.Descendants )
-			if ( child is SBContent part && part._values == values && part._node.Kind == "ui.richText" ) part._due = RealTime.Now + 0.055f;
+			if ( child is SBContent part && part._values == values && (part._node.Kind == "ui.richText" || part._node.Kind == "ui.html") ) part.Schedule();
+	}
+
+	public void Schedule() => _due = RealTime.Now + 0.055f;
+
+	// Never copy setting drafts into the command argument dictionary or another module's controls.
+	public bool Watch( List<SuperuserMenuSettingRow> rows )
+	{
+		if ( _node.Kind != "ui.html" ) return false;
+		var body = _node.Module + "." + _node.Arg( "draftContent", -1, "" );
+		var format = _node.Module + "." + _node.Arg( "draftFormat", -1, "" );
+		foreach ( var row in rows )
+		{
+			if ( row.DraftKey == body ) _body = row;
+			if ( row.DraftKey == format ) _format = row;
+		}
+		return _body is not null || _format is not null;
 	}
 
 	void Draw()
 	{
-		var value = _bind != "" && _values.ContainsKey( _bind ) ? _values[_bind] : _node.Arg( "content", 0, "" );
-		if ( _last == value ) return;
+		var value = _bind != "" && _values.ContainsKey( _bind ) ? _values[_bind] : _body is not null ? _body.DraftText : _node.Arg( "content", 0, "" );
+		var format = _format is not null ? _format.DraftText : _node.Arg( "format", -1, "html" );
+		if ( _last == value && _lastFormat == format ) return;
 		_last = value;
+		_lastFormat = format;
 		DeleteChildren( true );
-		SBRich.Render( this, value, _preview );
+		if ( _node.Kind == "ui.richText" ) { SBRich.Render( this, value, _preview ); return; }
+		System.Action<string> open = null;
+		if ( !_preview ) open = url => { SBWebAccess.Prompt( this, url ); };
+		if ( format == "html" ) SBHtmlRender.Render( this, value, open );
+		else if ( format == "markdown" ) SBHtmlRender.Markdown( this, value, open );
+		else SBRegistryRow.Plain( this, "sb-copy", value );
+		if ( ChildrenCount == 0 && !string.IsNullOrWhiteSpace( value ) )
+			SBRegistryRow.Plain( this, "sb-copy", "No displayable content. Use up to 4096 characters and 32 formatted runs." );
 	}
 
 	void Editor()
@@ -110,65 +130,30 @@ public sealed class SBContent : Sandbox.UI.Panel
 
 	void Web()
 	{
-		_url = _node.Arg( "url", 0, "" );
-		_domain = SBWebPolicy.Host( _url );
-		var header = SectionHeader.Add( this, _node.Arg( "fallbackTitle", 1, "Website" ) );
-		if ( _domain == "" ) { StatusBadge.Add( header, "Requires a public HTTPS address", "warn" ); return; }
-		StatusBadge.Add( header, _domain, "info" );
-		System.Action step = () => { if ( _web is not null ) CloseWeb(); else LoadWeb(); };
-		_open = header.AddChild( new SuperuserButton( "Load page", "ghost", step ) );
-		_open.SetClass( "hidden", _preview );
-		_fallback = AddChild<Sandbox.UI.Panel>( "sb-site" );
-		StatusBadge.Add( _fallback, _preview ? "Preview only" : "External content", "warn" );
-		SBRegistryRow.Plain( _fallback, "sb-copy", _node.Arg( "fallbackText", 2, "Copy the address to open this page in a browser." ) );
-		SBRegistryRow.Plain( _fallback, "sb-code", _url );
-		SBRich.Copy( _fallback, "Copy URL", _url, _preview );
-	}
-
-	void LoadWeb()
-	{
-		if ( _preview || _domain == "" || _web is not null ) return;
-		try
+		var url = _node.Arg( "url", 0, "" );
+		var domain = SBWebPolicy.Host( url );
+		var card = AddChild<Sandbox.UI.Panel>( "sb-site" );
+		SBRegistryRow.Plain( card, "sb-copy sb-bold", _node.Arg( "fallbackTitle", 1, "Website" ) );
+		if ( domain == "" ) { StatusBadge.Add( card, "Requires a public HTTPS address", "warn" ); return; }
+		StatusBadge.Add( card, _preview ? "Preview only" : "External content", "warn" );
+		SBRegistryRow.Plain( card, "sb-copy", _node.Arg( "fallbackText", 2, "Open this site only if you trust its address." ) );
+		SBRegistryRow.Plain( card, "sb-code", url );
+		var actions = card.AddChild<Sandbox.UI.Panel>( "sb-site-actions" );
+		SBRegistryRow.Plain( actions, "sb-copy sb-bold", domain );
+		if ( _preview ) return;
+		// WebPanel has no redirect veto. A post-navigation URL check is already too late.
+		if ( _node.Arg( "trusted", -1, "false" ) == "true" )
 		{
-			// WebPanel exposes no pre-navigation veto. Keep the external surface non-interactive,
-			// load on explicit request and discard redirects. Input and close chrome always stay native.
-			_web = AddChild<Sandbox.UI.WebPanel>( "sb-site-body" );
-			_web.Style.PointerEvents = Sandbox.UI.PointerEvents.None;
-			_web.AcceptsFocus = false;
-			_web.Url = _url;
-			_location = _url;
-			_timeout = RealTime.Now + 8f;
-			_open.Text = "× Close";
-			_fallback.AddClass( "hidden" );
+			System.Action open = () => { SBWebAccess.Prompt( this, url ); };
+			actions.AddChild( new SuperuserButton( "Open site", "ghost", open ) );
 		}
-		catch ( Exception ) { CloseWeb(); }
-	}
-
-	void CloseWeb()
-	{
-		if ( _web is not null ) _web.Delete( true );
-		_web = null;
-		_open.Text = "Load page";
-		_fallback.RemoveClass( "hidden" );
+		else StatusBadge.Add( actions, "Not trusted", "warn" );
+		SBRich.Copy( actions, "Copy URL", url, false );
 	}
 
 	public override void Tick()
 	{
 		base.Tick();
-		if ( _web is not null )
-		{
-			try
-			{
-				var url = _web.Url;
-				if ( url != _location && !string.IsNullOrEmpty( url ) )
-				{
-					if ( SBWebPolicy.Host( url ) != _domain ) { CloseWeb(); return; }
-					_location = url;
-				}
-				if ( _web.Style.BackgroundImage is null && RealTime.Now > _timeout ) CloseWeb();
-			}
-			catch ( Exception ) { CloseWeb(); }
-		}
 		if ( _editor is not null && _last != _editor.Source )
 		{
 			_last = _editor.Source;

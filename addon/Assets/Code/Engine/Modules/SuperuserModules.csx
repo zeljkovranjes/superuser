@@ -31,6 +31,8 @@ public sealed class SuperuserModules
 		_faultedAt.Clear();
 		foreach ( var id in Scripts.Projects.Keys ) Create( state, id );
 		Introduce( state, host );
+		// Startup handlers can submit a bounded document request before the first publish.
+		SBHub.Ensure( host );
 
 		foreach ( var entry in SuperuserModulePlan.Order( _entries, state.Data.Modules ) ) Start( state, entry );
 		_initialized = true;

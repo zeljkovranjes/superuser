@@ -12,6 +12,8 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 	SuperuserMenuSetting _setting;
 	SuperuserPropertyRow _row;
 	SuperuserTextField _field;
+	SuperuserCodeEntry _document;
+	SuperuserButton _saveDocument;
 	SuperuserStepper _stepper;
 	SuperuserListEditor _list;
 	SuperuserListSuggestions _suggestions;
@@ -29,15 +31,19 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 	{
 		if ( _setting.Kind == "list" || DraftChanged is not null || _row.Parent is null ) return false;
 		DraftChanged = changed;
+		if ( _saveDocument is not null ) _saveDocument.AddClass( "hidden" );
 		return true;
 	}
 	public bool PendingEdit => _request == 0 && _waiting != _sent;
+	public string DraftKey => _setting.Key;
+	public string DraftText => _waiting;
 
 	public void CommitDraft()
 	{
 		if ( DraftChanged is null || _request != 0 ) return;
 		if ( !IsVisible || _row.IsDeleting ) return;
 		if ( _field is not null ) _waiting = (_field.Text ?? "").Trim();
+		if ( _document is not null ) _waiting = _document.Source;
 		if ( _waiting != _sent ) Send();
 	}
 
@@ -72,6 +78,7 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 		else if ( kind == "integer" ) MakeStepper();
 		else if ( kind == "choice" ) MakeDropdown();
 		else if ( kind == "list" ) MakeList( catalog );
+		else if ( setting.Document ) MakeDocument();
 		else MakeField();
 		System.Action reset = ResetSetting;
 		_row.ResetWith = reset;
@@ -256,6 +263,27 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 		return id;
 	}
 
+	void MakeDocument()
+	{
+		_row.AddClass( "setting-document" );
+		_document = AddChild( new SuperuserCodeEntry() );
+		_document.AddClass( "superuser-field" );
+		_document.Multiline = true;
+		_document.IsCode = false;
+		_document.MostLength = SuperuserSettingDefinition.MaximumDocumentLength;
+		_document.LoadText( _hostValue );
+		System.Action save = () =>
+		{
+			if ( _request != 0 || DraftChanged is not null ) return;
+			_waiting = _document.Source;
+			Send();
+		};
+		_saveDocument = AddChild( new SuperuserButton( "Save document", "secondary", save ) );
+		_saveDocument.SetEnabled( false, "" );
+		System.Func<bool> off = () => _setting.HasDefault && _waiting != _setting.Default;
+		_row.ChangedWhen = off;
+	}
+
 	void MakeField()
 	{
 		_field = AddChild( new SuperuserTextField() );
@@ -316,11 +344,21 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 	{
 		base.Tick();
 		if ( DraftChanged is not null && _field is not null && _field.HasFocus && _field.Text != _waiting ) Want( _field.Text ?? "", false );
+		if ( _document is not null && _document.Source != _waiting )
+		{
+			_waiting = _document.Source;
+			if ( DraftChanged is not null ) DraftChanged();
+		}
 		if ( _changedAt > 0f && !Dragging() && RealTime.Now - _changedAt >= SettleSeconds ) Send();
 		if ( _request != 0 )
 		{
 			Follow();
 			if ( _request == 0 && DraftChanged is not null ) DraftChanged();
+		}
+		if ( _document is not null )
+		{
+			_document.ReadOnly = _request != 0;
+			if ( DraftChanged is null ) _saveDocument.SetEnabled( PendingEdit, "" );
 		}
 		if ( _suggestions is not null ) _suggestions.Update();
 	}
@@ -337,7 +375,7 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 		var old = _sent;
 		_hostUpdated = false;
 		var key = SuperuserMenuLines.Clean( _setting.Key );
-		_request = SuperuserMenuSections.Change( this, "set " + key + " " + SuperuserMenuLines.Quote( value ), "", "" );
+		_request = _setting.Document ? SBDocumentEdit.Send( this, key, value ) : SuperuserMenuSections.Change( this, "set " + key + " " + SuperuserMenuLines.Quote( value ), "", "" );
 		if ( _request != 0 ) _sent = value;
 		else Apply( old );
 	}
@@ -388,6 +426,7 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 		else if ( _list is not null ) _list.Set( value, false );
 		else if ( _chips is not null ) ShowChips( value );
 		else if ( _assets is not null ) _assets.Text = AssetLabel( value );
+		else if ( _document is not null && _document.Source != value ) _document.LoadText( value );
 		else if ( _field is not null && !_field.HasFocus ) _field.Text = value;
 	}
 
