@@ -9,7 +9,7 @@ public sealed class SBPeerPulse
 		if ( script.EventName != "motion.sample" || !script.ListensAfterRun( "pulse.result" ) || !Networking.IsHost || !Networking.IsActive
 			|| !script.State.IsReady || script.State.IsMigrated ) return SBDataValue.Bool( false );
 		var player = SBMotion.Resolve( script, args[0] );
-		if ( player is null || player.IsHost || player.IsDedicatedServer || player.IsConnectionLost ) return SBDataValue.Bool( false );
+		if ( player is null || player.IsHost ) return SBDataValue.Bool( false );
 		var hub = SBHub.Find();
 		return SBDataValue.Bool( hub is not null && !hub.Scene.IsLoading && hub.SendPulse( script, player, SBMotion.Read( args[1] ) ) );
 	}
@@ -44,10 +44,8 @@ public sealed class SBPeerPulse
 			var probe = _book.Take( now );
 			if ( probe is null ) break;
 			var script = (SBInstance)probe.Listener;
-			var player = (Connection)probe.Session.Peer;
-			if ( !script.Listens( "pulse.result" ) || !script.State.IsReady || script.State.IsMigrated || !script.State.Modules.Scripts.Active.Contains( script )
-				|| player.IsConnectionLost ) continue;
-			var id = SBMotion.Visible( script, player );
+			if ( !script.Listens( "pulse.result" ) || !script.State.IsReady || script.State.IsMigrated || !script.State.Modules.Scripts.Active.Contains( script ) ) continue;
+			var id = SBMotion.Visible( script, (Connection)probe.Session.Peer );
 			if ( id is not null ) script.Observer( "pulse.result", probe.Arguments( id ) );
 		}
 	}
