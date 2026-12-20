@@ -2,6 +2,14 @@
 
 Install modules in game, not by copying folders. The [modules directory](../modules) contains sBreen source code. Superuser doesn't scan the server or the Workshop addon for loose `.sbreen` files or `.csx` modules.
 
+**Asked for a private Registry key?** Superuser 0.1.6 asks for a key even to download a module. There's no key generator for server owners. Don't create `registry.cfg` or borrow a publisher's key. Update the host when the fix is available, or [use Studio without a key](#use-source-from-github) for a module that isn't already installed.
+
+## If modules are missing
+
+1. On the original server, open **Modules > Installed** or run `/modules`. If a module is listed, check its switch, errors and dependencies before reinstalling. A Registry connection error doesn't remove installed projects.
+2. If the list is empty after a move or update, stop the server and [back up the entire `superuser/` data folder](https://sbox.chomnr.com/superuser/data-and-backups/). Check that you're using the original host's data. The installed project index and source live in `superuser/private/sbreen/`, not in a database export.
+3. If you have a working backup, restore the matching folder on a test copy first. Don't delete the current folder or overwrite an existing project. Optional modules from older builds may need to be installed separately. Installing source alone won't restore missing saved data.
+
 ## Install a release from the Registry
 
 1. Join the server as an owner. Press **Insert** or type `!menu` in chat, then open **Modules > Registry**.
@@ -13,11 +21,13 @@ Not every module adds a sidebar page. For example, **Prop Protection** appears i
 
 ## Use source from GitHub
 
-Use **Studio** if you want to change a module or try one that isn't listed. Test on a private server first. The source on `main` can differ from the published release.
+**Studio doesn't require a Registry key.** Test on a private server first. The source on `main` can differ from the published release. Install dependencies first: Prop Protection before Anti Prop Griefing, and Basic Anticheat before Replay System.
 
 1. Pick one folder under [modules](../modules). If that module ID is already installed from the Registry, follow [Edit an installed release](https://sbox.chomnr.com/superuser/developers/studio/#edit-an-installed-release) instead of creating a second copy.
 2. As an owner, open **Modules > Studio** and select **+ New Module**. Replace the template in `main.sbreen` with the contents of the folder's `main.sbreen`.
 3. Use **+ New File** for every other `.sbreen` file in the same folder. Keep each filename and paste its contents into the matching file. For example, [Prefixes](../modules/prefixes) needs both `main.sbreen` and `commands.sbreen`.
 4. Check **Diagnostics**, fix any errors and choose **Save**. The first save installs the project on this server. It doesn't publish it or subscribe it to updates. Check **Modules > Installed** for its status.
+
+Local and Registry copies use separate saved fields and can't share an installed ID. **Save** is enough. **Publish to Registry** requires a publisher account and shares the source with others.
 
 To write your own module, start with [your first sBreen command](https://sbox.chomnr.com/superuser/developers/) or try a [complete example](https://sbox.chomnr.com/superuser/developers/examples/).
