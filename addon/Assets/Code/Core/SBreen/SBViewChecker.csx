@@ -156,7 +156,16 @@ public sealed class SBViewChecker
 				slots.Add( value );
 				_checker.Capability( "slot:" + value );
 			}
-			if ( field == "url" && SBWebPolicy.Host( value ) == "" ) throw new Exception( child.Site.At + "Use a literal HTTPS URL on a public DNS domain." );
+			if ( field == "url" )
+			{
+				var host = SBWebPolicy.Host( value );
+				if ( host == "" ) throw new Exception( child.Site.At + "Use a literal HTTPS URL on a public DNS domain." );
+				_checker.Capability( "domain:" + host );
+			}
+			if ( kind == "ui.domainStatus" && field == "name" && _checker.Setting( child.Site, "settings." + value ) != "string" )
+				throw new Exception( child.Site.At + "Use the name of a local string setting for the web address." );
+			if ( kind == "ui.html" && field == "format" && child.Op == "literal" && value != "html" && value != "markdown" && value != "plain" )
+				throw new Exception( child.Site.At + "Use html, markdown or plain for the preview format." );
 			if ( kind == "ui.stylePreset" )
 			{
 				if ( child.Op != "literal" || field == "title" && (!SBStyleBook.Valid( "preset", value, "" ) || !_presets.Add( value ) || _presets.Count > SBStyleBook.MaxExamples)
@@ -313,6 +322,17 @@ public sealed class SBViewChecker
 				throw new Exception( node.Site.At + "Bind one assignment editor to a local style write command with the same perm: and three required strings." );
 			foreach ( var arg in save.Args ) if ( arg.Type != "string" || arg.Optional ) throw new Exception( node.Site.At + "Expected three required strings." );
 		}
+		if ( kind == "ui.html" && (!view.Args.ContainsKey( "format" ) || view.Args["format"] == "html") )
+		{
+			var source = view.Args.ContainsKey( "content" ) ? view.Args["content"] : view.Args["0"];
+			if ( !source.StartsWith( "settings." ) )
+			{
+				var document = SBHtmlDocument.Read( source );
+				if ( document.Error != "" ) throw new Exception( node.Site.At + document.Error );
+			}
+		}
+		if ( kind == "ui.webView" && !_checker.Program.Grants.Contains( "ui.web_view" ) )
+			throw new Exception( node.Site.At + "Declare ui.web_view in module permissions before using ui.webView." );
 		if ( used.Contains( "command" ) ) Target( node.Site, command, kind, surface );
 		if ( provider && !_providers.Add( kind ) ) throw new Exception( node.Site.At + "Only one " + kind + " provider is allowed per module." );
 		if ( kind == "ui.end" )

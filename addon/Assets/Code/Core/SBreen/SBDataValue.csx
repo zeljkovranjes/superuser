@@ -8,7 +8,7 @@ public static class SBDataValue
 
 	public static string Handle( SBValue value )
 	{
-		if ( value.Kind != "player" || !SuperuserSteamId.IsValid( value.Text ) ) throw new Exception( "Player handle required." );
+		if ( !value.IsPlayer ) throw new Exception( "Player handle required." );
 		return value.Text;
 	}
 

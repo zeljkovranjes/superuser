@@ -3,7 +3,7 @@ public static class SBLanguageTests
 	public static List<string> Run()
 	{
 		var failures = new List<string>();
-		var source = "module \"clinic\" { version: \"1.2.0\", requires: \"town, tools\" }\n"
+		var source = "module \"clinic\" { version: \"1.2.0\", requires: \"town, tools\", permissions:[\"ui.web_view\"] }\n"
 			+ "ui.playerAction(\"Restore\", command:\"heal\", perm:\"clinic.heal\");\n"
 			+ "command \"heal\"(target: player, amount: int = 10, reason: string?) {\n"
 			+ "  perm: \"clinic.heal\", immunity: true;\n"
@@ -45,6 +45,20 @@ public static class SBLanguageTests
 		eventArgs["caller"] = new SBValue( "player", "43" );
 		SBVm.Run( observer.Events[0], eventArgs, host );
 		if ( !host.Cancelled ) failures.Add( "A before-command observer could not veto a matching command." );
+
+		var signal = SBCompiler.Compile( "module \"gate\" {} command \"notice\"(place:string) { perm:\"gate.view\"; hud.notify(caller,fmt.template(\"Welcome to {0}\",place),3) }" );
+		if ( !SBContactRow.SafeCommand( signal.Commands[0], "gate.edit", "Town" ) )
+			failures.Add( "A private contact notice using a pure formatter was refused." );
+
+		var keys = SBCompiler.Compile( "module \"gate\" {} on(\"timer\")(id) { let key = \"seen_\" + id; "
+			+ "print(fmt.template(\"{0}: {1}\",key,json.text(json.encode(id)))); print(list.join(text.pack(\"\",id),\",\")) }" );
+		var playerId = "76561198000000001";
+		var inputs = new Dictionary<string, SBValue>();
+		inputs["id"] = SBDataValue.Text( playerId );
+		var output = new SBLanguageHost();
+		SBVm.Run( keys.Events[0], inputs, output );
+		if ( output.Lines.Count != 2 || output.Lines[0] != "seen_" + playerId + ": " + playerId || output.Lines[1] != playerId )
+			failures.Add( "A runtime player ID was not preserved through a key, formatter and data round trip." );
 		return failures;
 	}
 }

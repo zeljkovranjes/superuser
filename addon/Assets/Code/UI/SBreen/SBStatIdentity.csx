@@ -6,6 +6,7 @@ public sealed class SBStatIdentity : Sandbox.UI.Panel
 	Sandbox.UI.Label _name;
 	Sandbox.UI.Label _id;
 	Sandbox.UI.Label _mark;
+	SBStatWorkspace _waiting;
 	public SBStatItem Item { get; private set; }
 
 	public SBStatIdentity()
@@ -28,11 +29,23 @@ public sealed class SBStatIdentity : Sandbox.UI.Panel
 		_name.Text = item is null ? "" : item.Name;
 		_id.Text = item is null ? "" : item.Id;
 		_thumb.Style.BackgroundImage = null;
-		if ( item is null ) return;
+		_waiting = null;
+		if ( item is not null ) Resolve( owner );
+	}
+
+	void Resolve( SBStatWorkspace owner )
+	{
 		var resolve = owner.Thumbnail;
-		Texture image = resolve is null || string.IsNullOrEmpty( item.Icon ) ? null : resolve( item.Icon );
+		Texture image = resolve is null || string.IsNullOrEmpty( Item.Icon ) ? null : resolve( Item.Icon );
+		_waiting = image is null && resolve is not null && SBWeaponHost.LoadingImage( Item.Icon ) ? owner : null;
 		var ready = image is not null && image.IsValid() && !image.IsError;
 		if ( ready ) _thumb.Style.SetBackgroundImage( image );
 		_fallback.SetClass( "hidden", ready );
+	}
+
+	public override void Tick()
+	{
+		base.Tick();
+		if ( _waiting is not null && IsVisible && !SBWeaponHost.LoadingImage( Item.Icon ) ) Resolve( _waiting );
 	}
 }

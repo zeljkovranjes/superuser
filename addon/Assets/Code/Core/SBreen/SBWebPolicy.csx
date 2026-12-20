@@ -1,26 +1,65 @@
-/// <summary>Only literal HTTPS DNS names. This validates the address, not the network route: the
-/// engine URL policy still decides whether a WebSurface may load a destination.</summary>
+/// <summary>Syntax only, not DNS resolution, consent or authorization. Never follow a redirect on this basis.</summary>
 public static class SBWebPolicy
 {
 	public static string Host( string url )
 	{
 		if ( string.IsNullOrEmpty( url ) || url.Length > 2048 || !url.StartsWith( "https://", System.StringComparison.OrdinalIgnoreCase ) ) return "";
-		foreach ( var c in url ) if ( char.IsWhiteSpace( c ) || char.IsControl( c ) || "<>\"'\\`".IndexOf( c ) >= 0 ) return "";
+		if ( SBChatText.Clean( url, 2048 ) != url ) return "";
 		var end = 8;
 		while ( end < url.Length && url[end] != '/' && url[end] != '?' && url[end] != '#' ) end++;
+		for ( var i = end; i < url.Length; i++ )
+		{
+			var c = url[i];
+			if ( char.IsWhiteSpace( c ) || "<>\"'\\`".IndexOf( c ) >= 0 ) return "";
+			if ( c != '%' ) continue;
+			if ( i + 2 >= url.Length ) return "";
+			var high = Hex( url[i + 1] );
+			var low = Hex( url[i + 2] );
+			if ( high < 2 || low < 0 || high * 16 + low == 127 || high * 16 + low == 92 ) return "";
+			i += 2;
+		}
+		if ( end >= 12 && string.CompareOrdinal( url, end - 4, ":443", 0, 4 ) == 0 ) end -= 4;
+		if ( end - 8 > 253 ) return "";
+		// Validate before case folding: a Unicode look-alike must never become an allowed DNS label.
+		var start = 8;
+		for ( var i = 8; i <= end; i++ )
+		{
+			if ( i != end && url[i] != '.' )
+			{
+				if ( !char.IsAsciiLetterOrDigit( url[i] ) && url[i] != '-' ) return "";
+				continue;
+			}
+			if ( i == start || i - start > 63 || url[start] == '-' || url[i - 1] == '-' ) return "";
+			if ( i - start == 9 && url.Substring( start, 9 ).ToLowerInvariant() == "localhost" ) return "";
+			if ( i != end ) start = i + 1;
+		}
+		if ( start == 8 ) return "";
 		var host = url.Substring( 8, end - 8 ).ToLowerInvariant();
-		if ( host.EndsWith( ":443" ) ) host = host.Substring( 0, host.Length - 4 );
-		if ( host.Length > 253 || host.Contains( ':' ) || host.EndsWith( "." ) ) return "";
-		foreach ( var c in host ) if ( !char.IsAsciiLetterOrDigit( c ) && c != '-' && c != '.' ) return "";
-		var names = host.Split( '.' );
-		if ( names.Length < 2 ) return "";
-		foreach ( var part in names )
-			if ( part.Length < 1 || part.Length > 63 || part[0] == '-' || part[part.Length - 1] == '-' || part == "localhost" ) return "";
-		var tld = names[names.Length - 1];
-		if ( tld.Length < 2 || tld == "internal" || tld == "lan" || tld == "local" || tld == "home" || tld == "invalid" || tld == "test" || tld == "arpa" || tld == "onion" ) return "";
+		var tld = host.Substring( start - 8 );
+		if ( tld.Length < 2 || tld == "internal" || tld == "lan" || tld == "local" || tld == "home" || tld == "invalid" || tld == "test" || tld == "arpa" || tld == "onion"
+			|| tld == "alt" || tld == "corp" || tld == "example" || tld == "intranet" || tld == "localdomain" || tld == "private" ) return "";
 		// Reject decimal, octal and hexadecimal IP aliases as well as dotted IPv4 and IPv6.
 		foreach ( var c in tld ) if ( c < 'a' || c > 'z' ) return "";
-		if ( host.EndsWith( ".nip.io" ) || host.EndsWith( ".sslip.io" ) || host.EndsWith( ".localtest.me" ) || host == "localtest.me" ) return "";
+		if ( Within( host, "nip.io" ) || Within( host, "sslip.io" ) || Within( host, "xip.io" ) || Within( host, "localtest.me" )
+			|| Within( host, "lvh.me" ) || Within( host, "localhost.direct" ) || Within( host, "local.gd" ) || Within( host, "traefik.me" ) ) return "";
 		return host;
+	}
+
+	static bool Within( string host, string domain ) => host == domain || (host.Length > domain.Length && host[host.Length - domain.Length - 1] == '.' && host.EndsWith( domain, System.StringComparison.Ordinal ));
+
+	// Server reads are stricter than user-confirmed browser links. Keep this in sync with the relay.
+	public static string DocumentHost( string url )
+	{
+		if ( string.IsNullOrEmpty( url ) || url.Length > 512 || url.Contains( '?' ) || url.Contains( '#' ) || SBCompiler.Bytes( url ) > 512
+			|| url.IndexOf( "%3f", System.StringComparison.OrdinalIgnoreCase ) >= 0 || url.Contains( "%23" ) ) return "";
+		return Host( url );
+	}
+
+	static int Hex( char c )
+	{
+		if ( c >= '0' && c <= '9' ) return c - '0';
+		if ( c >= 'a' && c <= 'f' ) return c - 'a' + 10;
+		if ( c >= 'A' && c <= 'F' ) return c - 'A' + 10;
+		return -1;
 	}
 }

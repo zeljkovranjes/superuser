@@ -30,9 +30,12 @@ public static class SBWorldSignalCombat
 	{
 		var provider = view.Adapter.ScriptWeapons() as SBGameWeapons;
 		if ( provider is null || id.Length > 512 ) return "";
-		var found = false;
-		foreach ( var item in provider.Items() ) if ( item.Id == id ) { found = true; break; }
-		if ( !found ) return "";
+		if ( !provider.Ready( null, false ) )
+		{
+			Superuser.Refuse( "cancelled", "The weapon catalog is loading. Try again shortly." );
+			return "";
+		}
+		if ( !provider.Installed( id ) ) return "";
 		if ( field == "icon" ) return SBWorldSignalSandbox.Asset( provider.EntityPath( id ) );
 		var mount = provider.RequiredMount( id ) ?? "";
 		if ( mount == "" && id.StartsWith( "mount://" ) )

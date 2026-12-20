@@ -17,6 +17,7 @@ public sealed class SuperuserSettingDefinition
 	public const string SharedSection = "settings";
 
 	public const int MaximumTextLength = 256;
+	public const int MaximumDocumentLength = 1800;
 	public const int MaximumListItems = 64;
 	public const int MaximumItemLength = 64;
 	public const int MaximumBlocklistItemLength = 256;
@@ -48,6 +49,7 @@ public sealed class SuperuserSettingDefinition
 	public string Placeholder = "";
 	public bool AllowManualId = true;
 	public bool Inverted;
+	public bool Document;
 	public string OnAdd = "";
 	public string OnRemove = "";
 	public string OnReset = "";
@@ -87,13 +89,15 @@ public sealed class SuperuserSettingDefinition
 
 	/// <summary><c>choices</c>: comma-separated single words for a choice setting, "" otherwise. Throws when the declaration is wrong.</summary>
 	public SuperuserSettingDefinition( string module, string key, string kind, string defaultValue, double minimum, double maximum, string choices,
-		string group, string section, string title, string description, bool advanced, string catalog = "", string listUI = "" )
+		string group, string section, string title, string description, bool advanced, string catalog = "", string listUI = "", bool document = false )
 	{
 		if ( !SuperuserKey.IsValid( module ) || !SuperuserKey.IsValid( key ) || !key.StartsWith( module + "." ) )
 			throw new Exception( $"Setting '{key}' must be a lowercase key starting with '{module}.'." );
 		Key = key;
 		Module = module;
 		Kind = KindOf( kind );
+		if ( document && Kind != Text ) throw new Exception( $"Setting '{key}': only a text setting can be a document." );
+		Document = document;
 		if ( Kind == Number || Kind == Integer )
 		{
 			var limit = SuperuserArgumentParser.MaximumMagnitude;
@@ -122,6 +126,16 @@ public sealed class SuperuserSettingDefinition
 	/// <summary>Why <c>text</c> can't be this setting's value, in plain words; null when it can.</summary>
 	public string Refusal( string text )
 	{
+		if ( Key == SBTrustedList.Key )
+			return SBTrustedList.Normalize( text ) is not null ? null : $"Enter only exact public domains like rules.example.com, without URLs, ports or wildcards. Limit: {SBTrustedList.MaximumDomains} domains, {SBTrustedList.MaximumBytes} ASCII characters.";
+		if ( Document && Kind == Text )
+		{
+			var body = text ?? "";
+			if ( body.Length > MaximumDocumentLength ) return $"{Key} holds at most {MaximumDocumentLength} characters.";
+			foreach ( var c in body )
+				if ( char.IsControl( c ) && c != '\n' && c != '\r' ) return $"{Key} can contain line breaks but no other control characters.";
+			return null;
+		}
 		var value = (text ?? "").Trim();
 		string kind = Kind;
 		switch ( kind )
@@ -145,6 +159,8 @@ public sealed class SuperuserSettingDefinition
 	/// <summary>The canonical form of a value <see cref="Refusal"/> accepts.</summary>
 	public string Canonical( string text )
 	{
+		if ( Key == SBTrustedList.Key ) return SBTrustedList.Normalize( text ) ?? "";
+		if ( Document && Kind == Text ) return (text ?? "").Replace( "\r\n", "\n" ).Replace( '\r', '\n' );
 		var value = (text ?? "").Trim();
 		string kind = Kind;
 		switch ( kind )

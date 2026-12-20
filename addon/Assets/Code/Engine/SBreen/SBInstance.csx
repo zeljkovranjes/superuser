@@ -32,7 +32,11 @@ public sealed class SBInstance : SBHost
 	public string Gate = "";
 	public List<string> Declarations;
 	HashSet<string> _closed = new HashSet<string>();
-	List<string> _timerGates = new List<string>();
+	SBTimers _timers;
+	SBPageBundle _reader;
+	SBWindowLimit _reads;
+	SBWindowLimit _offers;
+	public bool AdmitRead() => (_reads ??= new SBWindowLimit( 12, 60 )).Allow( RealTime.NowDouble );
 	string _propAction;
 	public SuperuserHostState State;
 	public bool Failed;
@@ -51,9 +55,8 @@ public sealed class SBInstance : SBHost
 	public Dictionary<string, string> Shared = new Dictionary<string, string>();
 	string _permission;
 	Dictionary<string, List<SBHandler>> _events = new Dictionary<string, List<SBHandler>>();
-	List<string> _timerKeys = new List<string>();
-	List<float> _times = new List<float>();
-	List<float> _intervals = new List<float>();
+	HashSet<SBHandler> _trainingOnly;
+	readonly Dictionary<string, SBValue> _locals = new Dictionary<string, SBValue>();
 	JsonObject _kv;
 	string _from;
 	JsonObject _previous;
@@ -66,11 +69,12 @@ public sealed class SBInstance : SBHost
 	List<string> _action;
 	string _owner;
 	string _target;
-	float _window;
-	int _messages;
-	int _writes;
-	int _prints;
-	int _records;
+	SBWindowLimit _messages;
+	SBWindowLimit _writes;
+	SBWindowLimit _prints;
+	SBWindowLimit _records;
+
+	bool SpendWrite() => (_writes ??= new SBWindowLimit( 12, 5 )).Allow( RealTime.NowDouble );
 	int _calls;
 
 	public SBInstance( SuperuserHostState state, SBProgram program )
@@ -84,6 +88,7 @@ public sealed class SBInstance : SBHost
 			if ( handler.Name.StartsWith( "editor." ) || handler.Name.StartsWith( "preview." ) ) continue;
 			if ( !_events.ContainsKey( handler.Name ) ) _events[handler.Name] = new List<SBHandler>();
 			_events[handler.Name].Add( handler );
+			if ( SBTrainingHost.Guarded( handler ) ) (_trainingOnly ??= new HashSet<SBHandler>()).Add( handler );
 		}
 		foreach ( var name in _events.Keys ) _events[name].Sort( ( a, b ) => b.Priority.CompareTo( a.Priority ) );
 		foreach ( var capability in program.Capabilities )
@@ -136,7 +141,8 @@ public sealed class SBInstance : SBHost
 		ReadGates();
 		SBPeerPulse.Forget( this );
 		SBTrainingHost.Refresh( this );
-		for ( int i = _timerGates.Count - 1; i >= 0; i-- ) if ( !Enabled( _timerGates[i] ) ) RemoveTimer( i );
+		_timers?.Revoke( _closed );
+		RevokePages();
 		var changed = false;
 		foreach ( var rule in Program.Commands )
 		{
@@ -180,10 +186,8 @@ public sealed class SBInstance : SBHost
 		_buffers = null;
 		_ledger = null;
 		_staged = null;
-		_timerGates.Clear();
-		_times.Clear();
-		_intervals.Clear();
-		_timerKeys.Clear();
+		_timers = null;
+		RevokePages();
 		appearance?.Stop();
 		try { motion?.Stop(); }
 		catch ( Exception error ) { Log.Warning( "sBreen motion cleanup: " + error.Message ); }
@@ -279,8 +283,10 @@ public sealed class SBInstance : SBHost
 	public bool Observer( string name, List<SBValue> args, Connection viewer = null )
 	{
 		if ( !Listens( name ) ) return false;
+		var skipTraining = _trainingOnly is not null && (name == "motion.sample" || name == "motion.tick") && !SBTrainingHost.Available( this );
 		foreach ( var handler in _events[name] )
 		{
+			if ( skipTraining && _trainingOnly.Contains( handler ) ) continue;
 			Run( handler, viewer, args, false );
 			if ( Failed ) break;
 			if ( Cancelled ) return true;
@@ -297,7 +303,7 @@ public sealed class SBInstance : SBHost
 		Run( handler, caller, values, false );
 	}
 
-	void Run( SBHandler handler, Connection caller, List<SBValue> args, bool command )
+	void Run( SBHandler handler, Connection caller, List<SBValue> args, bool command, SBVm budget = null )
 	{
 		Cancelled = false;
 		if ( _running || !Enabled( handler.Gate ) ) return;
@@ -319,20 +325,21 @@ public sealed class SBInstance : SBHost
 		_cancel = false;
 		try
 		{
-			if ( RealTime.Now >= _window ) { _window = RealTime.Now + 5f; _messages = 0; _writes = 0; _prints = 0; _records = 0; }
-			var locals = new Dictionary<string, SBValue>();
-			if ( command ) locals["caller"] = new SBValue( "player", caller.SteamId.ToString() );
-			for ( int i = 0; i < handler.Args.Count; i++ ) locals[handler.Args[i].Name] = args[i];
-			SBVm.Run( handler, locals, this );
+			// Run is non-reentrant. Reuse the table, never its contents or execution counters.
+			if ( command ) _locals["caller"] = new SBValue( "player", caller.SteamId.ToString() );
+			for ( int i = 0; i < handler.Args.Count; i++ ) _locals[handler.Args[i].Name] = args[i];
+			(budget ?? new SBVm()).Execute( handler, _locals, this );
 			Cancelled = _cancel;
 		}
 		catch ( Exception e ) { Fail( handler.Name + ": " + e.Message ); }
 		finally
 		{
+			_locals.Clear();
 			Caller = null;
 			Gate = "";
 			People = null;
 			_explicit = null;
+			_reader = null;
 			_command = false;
 			_running = false;
 			Motion?.ClearTrace();
@@ -342,22 +349,16 @@ public sealed class SBInstance : SBHost
 
 	public void SpendMessage()
 	{
-		if ( ++_messages > 8 ) throw new Exception( "Chat/notification quota exceeded." );
+		if ( !SpendSignal() ) throw new Exception( "Chat/notification quota exceeded." );
 	}
 
-	public bool SpendSignal()
-	{
-		if ( _messages >= 8 ) return false;
-		_messages++;
-		return true;
-	}
+	public bool SpendSignal() => (_messages ??= new SBWindowLimit( 8, 5 )).Allow( RealTime.NowDouble );
 
-	void RemoveTimer( int index )
+	void RevokePages()
 	{
-		_timerGates.RemoveAt( index );
-		_times.RemoveAt( index );
-		_intervals.RemoveAt( index );
-		_timerKeys.RemoveAt( index );
+		if ( _offers is null ) return;
+		var hub = SBHub.Find();
+		if ( hub is not null ) hub.Pages.Stop( hub, this );
 	}
 
 	public void Tick( float now )
@@ -372,31 +373,73 @@ public sealed class SBInstance : SBHost
 			Archive?.Tick();
 		}
 		catch ( Exception error ) { Fail( "Observation update: " + error.Message ); return; }
-		for ( int i = 0; i < _times.Count; i++ )
-		{
-			if ( _times[i] > now ) continue;
-			var key = _timerKeys[i];
-			var interval = _intervals[i];
-			var gate = _timerGates[i];
-			RemoveTimer( i );
-			// Reschedule before dispatch so cancelling a repeating timer inside its own callback works.
-			if ( interval > 0 ) Schedule( key, now + interval, interval, gate );
-			Event( "timer", new List<SBValue> { new SBValue( "string", key ) } );
-			break;
-		}
 	}
 
-	void Schedule( string key, float due, float interval, string gate )
+	public bool TickTimer( double now )
 	{
-		_times.Add( due );
-		_intervals.Add( interval );
-		_timerKeys.Add( key );
-		_timerGates.Add( gate );
+		if ( Failed || _timers is null ) return false;
+		var due = _timers.Take( now );
+		if ( due is null || !Listens( "timer" ) ) return false;
+		var args = new List<SBValue> { Text( due ) };
+		var budget = new SBVm();
+		foreach ( var handler in _events["timer"] )
+		{
+			Run( handler, null, args, false, budget );
+			if ( Failed ) break;
+		}
+		return true;
+	}
+
+	SBValue Page( string name, List<SBValue> args )
+	{
+		if ( name == "pages.trusted" ) return SBDataValue.Bool( SBPageBundle.Allowed( args[0].Text, SBTrustedDomains.Read( State ) ) );
+		if ( !IsJoin && (!_command || Caller is null || State.Invocation is null || State.Invocation.Caller != Caller
+			|| State.Invocation.Refusal != "" || !State.Has( SuperuserHostState.PlayerId( Caller ), _permission )) )
+			throw new Exception( "A reader needs a joining player or an authorized command caller." );
+		if ( name == "pages.begin" )
+		{
+			_reader = new SBPageBundle();
+			_reader.Start( args[0].Text, SuperuserArgumentParser.ReadInteger( args[1].Text ), SBTrustedDomains.Read( State ) );
+		}
+		else if ( name == "pages.show" )
+		{
+			if ( _reader is null || !_reader.Ready() ) throw new Exception( "Complete the reader before showing it." );
+			var reader = _reader;
+			_reader = null;
+			var player = IsJoin ? State.FindPlayer( _explicit[0].Text ) : Caller;
+			var hub = SBHub.Find();
+			return SBDataValue.Bool( hub is not null && player is not null && (_offers ??= new SBWindowLimit( 32, 5 )).Allow( RealTime.NowDouble )
+				&& hub.Pages.Send( hub, this, player, reader ) );
+		}
+		else
+		{
+			if ( _reader is null )
+			{
+				_reader = new SBPageBundle();
+				_reader.Start( Program.Title, 0, SBTrustedDomains.Read( State ) );
+			}
+			if ( name == "pages.tab" ) _reader.Tab( args[0].Text );
+			else if ( name == "ui.web_view" && Program.Grants.Contains( "ui.web_view" ) )
+				_reader.Add( args[0].Text, args.Count > 1 ? args[1].Text : "", args.Count > 2 ? args[2].Text : "markdown" );
+			else if ( name == "ui.html_view" ) _reader.Add( null, args[0].Text, args.Count > 1 ? args[1].Text : "html" );
+			else throw new Exception( "Document capability denied." );
+		}
+		return new SBValue( "nil", "" );
 	}
 
 	public override SBValue Call( string name, List<SBValue> args, Dictionary<string, SBValue> named )
 	{
 		if ( !_running || Failed || _retired || ++_calls > SBVm.MaximumHostCalls ) throw new Exception( "Host-call limit reached." );
+		if ( name.StartsWith( "text." ) ) return SBDataText.Call( name, args );
+		if ( name.StartsWith( "math." ) ) return SBMath.Call( name, args );
+		if ( name.StartsWith( "pages." ) || name == "ui.web_view" || name == "ui.html_view" ) return Page( name, args );
+		if ( name == "http.get" || name == "http.head" )
+		{
+			var hub = SBHub.Find();
+			if ( hub is null || (!_command && _event != "start") || args[1].Text.Length > 64 ) return SBDataValue.Bool( false );
+			return SBDataValue.Bool( hub.Pages.Read( new SBPageRequest { Script = this, Gate = Gate, Key = args[1].Text, Url = args[0].Text },
+				name == "http.head" ? "HEAD" : "GET" ) );
+		}
 		if ( Query is not null && name.StartsWith( "ui." ) ) return Query.Emit( name, args );
 		if ( name.StartsWith( "msg." ) || name.StartsWith( "chat." ) ) return SBChat.Call( this, name, args, named );
 		if ( name == "permission.declare" && _event == "permissions" && !_command )
@@ -443,9 +486,8 @@ public sealed class SBInstance : SBHost
 			_propAction = name;
 			return null;
 		}
-		if ( !_command && Binding is not null && SBRuleBinding.Hook( _event ) && !name.StartsWith( "settings." )
-			&& !name.StartsWith( "math." ) && !name.StartsWith( "text." ) ) return Binding.Call( _event, name, args );
-		if ( name.StartsWith( "math." ) ) return SBMath.Call( name, args );
+		if ( !_command && Binding is not null && SBRuleBinding.Hook( _event ) && !name.StartsWith( "settings." ) )
+			return Binding.Call( _event, name, args );
 		if ( name == "training.key" || name == "training.size" )
 		{
 			if ( _samples is null ) return name == "training.key" ? SBDataValue.Text( "" ) : SBDataValue.Int( 0 );
@@ -506,7 +548,7 @@ public sealed class SBInstance : SBHost
 		if ( name == "label.show" && !_command && _event == "label.resolve" ) return Styles.Answer( args[0].Text, args[1].Text );
 		if ( name == "styles.get" ) return Text( Styles.Book.Get( args[0].Text, args[1].Text ) );
 		if ( name == "styles.mayAssign" && _command ) return SBDataValue.Bool( Styles.MayAssign( SuperuserHostState.PlayerId( Caller ), _permission, args[0].Text ) );
-		if ( name == "styles.set" && _command ) return SBDataValue.Bool( ++_writes <= 12 && Styles.Save( _permission, args ) );
+		if ( name == "styles.set" && _command ) return SBDataValue.Bool( SpendWrite() && Styles.Save( _permission, args ) );
 		if ( name.StartsWith( "hooks." ) ) return State.Modules.Scripts.Signals.Call( this, name, args );
 		if ( name == "records.set" || name == "records.toggle" || name == "records.delete" || name == "records.travel" )
 		{
@@ -531,7 +573,7 @@ public sealed class SBInstance : SBHost
 			if ( host is null || host.State != State || host.Adapter is null || !SuperuserHost.IsHostMachine() ) throw new Exception( "Game queries unavailable." );
 			return host.Adapter.ScriptQuery( this, name, args );
 		}
-		if ( name.StartsWith( "people." ) || name.StartsWith( "metrics." ) || name.StartsWith( "text." )
+		if ( name.StartsWith( "people." ) || name.StartsWith( "metrics." )
 			|| name.StartsWith( "server." ) && name != "server.lock" && name != "server.unlock" ) return SBDataApi.Call( this, name, args );
 		if ( name.StartsWith( "settings." ) )
 		{
@@ -545,20 +587,17 @@ public sealed class SBInstance : SBHost
 		}
 		if ( name.StartsWith( "player." ) )
 		{
-			var id = args[0].Text;
-			if ( args[0].Kind != "player" || !SuperuserSteamId.IsValid( id ) ) throw new Exception( "Player handle required." );
-			var connection = State.FindPlayer( id );
-			if ( name == "player.name" ) return Text( connection is null ? id : connection.DisplayName );
+			var id = SBDataValue.Handle( args[0] );
 			if ( name == "player.id" ) return Text( id );
+			if ( name == "player.name" ) return Text( State.FindPlayer( id )?.DisplayName ?? id );
 			if ( name == "player.rank" ) return Text( State.Resolver.RankGroup( id ) );
 		}
-		if ( name == "hasPerm" ) return new SBValue( "bool", Caller is not null && State.Has( Caller.SteamId.ToString(), args[0].Text ) ? "true" : "false" );
+		if ( name == "hasPerm" ) return SBDataValue.Bool( Caller is not null && SBDataValue.LocalPermission( Program, args[0].Text ) && State.Has( Caller.SteamId.ToString(), args[0].Text ) );
 		if ( name == "logs.open" ) return SBLogLink.Open( this, args[0] );
 		if ( name == "logs.include" && !_command && SBCatalog.Activity( _event ) ) { IncludeActivity = Math.Max( IncludeActivity, SBLogLink.Limit( args ) ); return null; }
 		if ( name == "logs.record" )
 		{
-			if ( _records >= 12 ) return SBDataValue.Bool( false );
-			_records++;
+			if ( !(_records ??= new SBWindowLimit( 12, 5 )).Allow( RealTime.NowDouble ) ) return SBDataValue.Bool( false );
 			var targets = new List<string>();
 			if ( args.Count > 2 && SuperuserSteamId.IsValid( args[2].Text ) ) targets.Add( args[2].Text );
 			var actor = Caller is null ? SuperuserRankResolver.Console : SuperuserHostState.PlayerId( Caller );
@@ -570,27 +609,11 @@ public sealed class SBInstance : SBHost
 		}
 		if ( name == "print" )
 		{
-			if ( ++_prints > 40 ) throw new Exception( "Console quota exceeded." );
+			if ( !(_prints ??= new SBWindowLimit( 40, 5 )).Allow( RealTime.NowDouble ) ) throw new Exception( "Console quota exceeded." );
 			State.Modules.Scripts.Print( Program.Id, args[0].Text );
 		}
-		else if ( name == "timers.pending" || name == "timers.cancel" )
-		{
-			var count = 0;
-			for ( var i = _timerKeys.Count - 1; i >= 0; i-- )
-			{
-				if ( _timerKeys[i] != args[0].Text ) continue;
-				count++;
-				if ( name == "timers.cancel" ) RemoveTimer( i );
-			}
-			return SBDataValue.Int( count );
-		}
-		else if ( name == "timers.after" || name == "timers.every" )
-		{
-			if ( !SuperuserArgumentParser.IsNumber( args[0].Text ) ) throw new Exception( "Expected seconds." );
-			var seconds = SuperuserArgumentParser.ReadNumber( args[0].Text );
-			if ( seconds < 0.25 || seconds > 86400 || args[1].Text.Length > 64 || _times.Count >= 16 ) throw new Exception( "Timer limits exceeded." );
-			Schedule( args[1].Text, RealTime.Now + (float)seconds, name == "timers.every" ? (float)seconds : 0f, Gate );
-		}
+		else if ( name.StartsWith( "timers." ) )
+			return (_timers ??= new SBTimers()).Call( name, args, RealTime.NowDouble, Gate ) ?? new SBValue( "nil", "" );
 		else if ( name == "event.cancel" )
 		{
 			if ( _command || !SBCatalog.Cancellable( _event ) ) throw new Exception( "Event cannot be cancelled." );
@@ -619,8 +642,7 @@ public sealed class SBInstance : SBHost
 		}
 		if ( name == "ledger.put" || name == "ledger.remove" )
 		{
-			if ( _writes >= 12 ) return SBDataValue.Bool( false );
-			_writes++;
+			if ( !SpendWrite() ) return SBDataValue.Bool( false );
 			return SBDataValue.Bool( _ledger[page].Save( this, args[1].Text, name == "ledger.put" ? args[2].Text : null ) );
 		}
 		return _ledger[page].Read( name, args.Count > 1 ? args[1] : null );
@@ -636,7 +658,7 @@ public sealed class SBInstance : SBHost
 			if ( !SBRegistryWire.Version( version ) || !SBRegistryWire.Newer( Program.Version, version ) ) throw new Exception( "Read only an earlier release." );
 			if ( _previous is null || _from != version )
 			{
-				if ( ++_writes > 12 ) throw new Exception( "Storage migration quota exceeded." );
+				if ( !SpendWrite() ) throw new Exception( "Storage migration quota exceeded." );
 				_previous = SBFields.Load( State.ReadModuleData( Program.Id, FieldFile( version ) ) );
 				_from = version;
 			}
@@ -644,7 +666,7 @@ public sealed class SBInstance : SBHost
 		}
 		if ( _kv is null ) _kv = SBFields.Load( State.ReadModuleData( Program.Id, FieldFile( Program.Version ) ) );
 		if ( name == "kv.get" ) return Text( SBFields.Field( _kv, key ) );
-		if ( ++_writes > 12 ) throw new Exception( "Storage write quota exceeded." );
+		if ( !SpendWrite() ) throw new Exception( "Storage write quota exceeded." );
 		if ( name == "kv.delete" ) { if ( !_kv.Remove( key ) ) return Text( "" ); }
 		else if ( name == "kv.set" )
 		{

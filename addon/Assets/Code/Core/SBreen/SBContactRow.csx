@@ -86,7 +86,7 @@ public sealed class SBContactRow
 		if ( nodes is null ) return true;
 		foreach ( var node in nodes )
 		{
-			if ( node.Op == "host" )
+			if ( node.Op == "host" && node.Library == 0 )
 			{
 				var name = node.Name;
 				if ( !name.StartsWith( "player." ) && !name.StartsWith( "text." ) && !name.StartsWith( "math." )

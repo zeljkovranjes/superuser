@@ -646,7 +646,7 @@ public sealed class SuperuserSettingsItem
 		var old = Setting;
 		if ( Key != next.Key || old.Section != next.Section || old.Group != next.Group || old.Kind != next.Kind ||
 			old.Title != next.Title || old.Description != next.Description || old.Min != next.Min || old.Max != next.Max ||
-			old.Inverted != next.Inverted ||
+			old.Inverted != next.Inverted || old.Document != next.Document ||
 			old.ListUI != next.ListUI || old.Placeholder != next.Placeholder || old.AllowManualId != next.AllowManualId || old.PickerLayout != next.PickerLayout ||
 			old.Step != next.Step || old.HasDefault != next.HasDefault || old.Default != next.Default || old.Catalog != next.Catalog || old.Choices.Count != next.Choices.Count ) return false;
 		for ( int i = 0; i < old.Choices.Count; i++ )

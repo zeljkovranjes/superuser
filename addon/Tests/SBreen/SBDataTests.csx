@@ -52,6 +52,20 @@ public static class SBDataTests
 		try { Replace( new string( '7', 8 ) + "_" + new string( '1', 9 ), "_", "" ); failures.Add( "A replacement manufactured an identity." ); }
 		catch ( Exception e ) { if ( !e.Message.Contains( "Steam" ) ) failures.Add( e.Message ); }
 
+		// A row can start in storage, grow in memory, then go back through storage.
+		var row = new List<SBValue> { SBDataValue.Text( "3:a;b;0:;" ), pair };
+		for ( int i = 2; i < 32; i++ ) row[0] = SBDataText.Call( "text.pack", row );
+		if ( SBDataText.Call( "text.parts", row ).Text != "32"
+			|| SBDataText.Call( "text.part", new List<SBValue> { row[0], SBDataValue.Int( 31 ) } ).Text != pair.Text
+			|| SBDataText.Call( "text.parts", new List<SBValue> { SBDataValue.Text( row[0].Text ) } ).Text != "32" )
+			failures.Add( "Chained packing lost a field or changed its stored representation." );
+		try { SBDataText.Call( "text.pack", row ); failures.Add( "Packed a 33rd field." ); }
+		catch ( Exception e ) { if ( !e.Message.Contains( "full" ) ) failures.Add( e.Message ); }
+		row[0] = SBDataValue.Text( "3:a;b;4:x;" );
+		row[1] = SBDataValue.Int( 0 );
+		if ( SBDataText.Call( "text.part", row ).Text != "" || SBDataText.Call( "text.parts", row ).Text != "-1" )
+			failures.Add( "An intact prefix masked a corrupt trailing field." );
+
 		var program = SBCompiler.Compile( "module \"check\" {} command \"read\"(p:player) { perm:\"check.read\"; if (people.mayAct(p, \"check.review\")) { print(people.hasPerm(p, \"check.allow\")); } }" );
 		if ( !SBDataValue.LocalPermission( program, "check.allow" ) || !SBDataValue.LocalPermission( program, "check.review" ) || SBDataValue.LocalPermission( program, "check.hidden" ) )
 			failures.Add( "Player access must be limited to declared local permissions." );

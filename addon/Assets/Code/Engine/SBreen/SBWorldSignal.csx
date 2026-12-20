@@ -2,6 +2,7 @@
 public sealed class SBWorldSignal
 {
 	SBInstance _script;
+	SuperuserHost _host;
 	SBWorldSignalGame _game;
 	SuperuserGameAdapter _adapter;
 	SBObservation _trace;
@@ -14,7 +15,9 @@ public sealed class SBWorldSignal
 
 	SBWorldSignalGame Current()
 	{
-		var host = SuperuserHost.Find( Game.ActiveScene );
+		if ( _host is null || !_host.IsValid() || _host.GameObject.IsDestroyed || _host.Scene != Game.ActiveScene )
+			_host = SuperuserHost.Find( Game.ActiveScene );
+		var host = _host;
 		if ( host is null || host.State != _script.State || !host.State.IsReady || host.State.IsMigrated || _script.Failed || host.Scene.IsLoading || !SuperuserHost.IsHostMachine() ) return null;
 		if ( _adapter == host.Adapter && _game is not null ) return _game;
 		Stop();
@@ -107,5 +110,6 @@ public sealed class SBWorldSignal
 		_game?.Stop();
 		_game = null;
 		_adapter = null;
+		_host = null;
 	}
 }

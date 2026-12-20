@@ -63,15 +63,16 @@ public static class SBDataText
 		throw new Exception( "Unknown character class." );
 	}
 
-	// Length prefixes preserve delimiters, whitespace and empty fields. Scan the entire
-	// row before returning any part, with no recursion, unescaping or identity conversion.
+	// Validate external rows completely. Chained packs already know their prefix is
+	// valid; rescanning that prefix on every append makes a sample quadratic.
 	static SBValue Row( string name, string row, List<SBValue> args )
 	{
 		var index = name == "text.part" ? SuperuserArgumentParser.ReadInteger( args[1].Text ) : -1L;
 		var start = 0;
 		var length = 0;
-		var count = 0;
-		var cursor = 0;
+		var count = args[0].PackedCount;
+		if ( name == "text.part" || count < 0 ) count = 0;
+		var cursor = count > 0 ? row.Length : 0;
 		while ( cursor < row.Length )
 		{
 			var first = cursor;
@@ -97,7 +98,7 @@ public static class SBDataText
 		var text = args[1].Text;
 		var prefix = SuperuserArgumentParser.Whole( text.Length );
 		if ( row.Length + prefix.Length + text.Length + 2 > SBVm.MaximumText ) throw new Exception( "Packed row exceeds the text limit." );
-		return SBDataValue.Text( row + prefix + ":" + text + ";" );
+		return new SBValue( "string", row + prefix + ":" + text + ";" ) { PackedCount = count + 1 };
 	}
 
 	static string Slice( string text, long start, long length )

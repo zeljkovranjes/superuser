@@ -160,12 +160,38 @@ public sealed class SBTrainingHost
 		catch ( Exception ) { Close( false ); return false; }
 	}
 
+	// A motion observer beginning with this side-effect-free early return has no work
+	// off relay. Never skip an arbitrary expression, a later guard or a command.
+	public static bool Guarded( SBHandler handler )
+	{
+		if ( handler.Name != "motion.sample" && handler.Name != "motion.tick" || handler.Body.Count == 0 ) return false;
+		var first = handler.Body[0];
+		if ( first.Op != "if" || first.Body.Count != 1 || first.Body[0].Op != "return" ) return false;
+		var test = first.Children[0];
+		if ( test.Op == "binary" && test.Name == "||" )
+		{
+			var setting = test.Children[0];
+			if ( setting.Op != "host" || !setting.Name.StartsWith( "settings." ) || setting.Type != "bool" ) return false;
+			test = test.Children[1];
+		}
+		return test.Op == "unary" && test.Name == "!" && test.Children[0].Op == "host" && test.Children[0].Name == "training.enabled";
+	}
+
+	public static bool Available( SBInstance script )
+	{
+		var host = Current( script );
+		return host is not null && Allowed( host, Now() );
+	}
+
+	static bool Allowed( SBTrainingHost host, long now ) =>
+		host is not null && host._wire is not null && now < host._until && Host() && !host._script.State.IsMigrated;
+
 	public static SBValue Call( SBInstance script, string name, List<SBValue> args )
 	{
 		var host = Current( script );
 		var now = Now();
 		// No filesystem access in motion callbacks. Settings changes invalidate synchronously.
-		var allowed = host is not null && host._wire is not null && now < host._until && Host() && !script.State.IsMigrated;
+		var allowed = Allowed( host, now );
 		if ( name == "training.epoch" ) return SBDataValue.Text( allowed ? host._session : "" );
 		if ( name == "training.enabled" ) return SBDataValue.Bool( allowed );
 		if ( !allowed || !host._limit.Allow( "rows", RealTime.NowDouble, 1 ) ) return SBDataValue.Bool( false );

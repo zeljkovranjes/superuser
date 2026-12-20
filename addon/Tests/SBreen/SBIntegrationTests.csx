@@ -75,7 +75,46 @@ public static class SBIntegrationTests
 		if ( stats.Percentage( true ) != "97%" || stats.Percentage( false ) != "3%" || stats.Visits[0] != 116 || stats.Cumulative[0] != 30230 ) failures.Add( "Analytics confused real ratings with the prior or current with lifetime totals." );
 		Extensions( failures );
 		Policy( failures );
+		Updates( failures );
 		return failures;
+	}
+
+	static void Updates( List<string> failures )
+	{
+		var bare = SBCompiler.Compile( "module \"reader\" {}" );
+		foreach ( var grant in new List<string> { "http.read", "ui.web_view" } )
+		{
+			var requested = SBCompiler.Compile( "module \"reader\" {version:\"1.0.1\", permissions:[\"" + grant + "\"]}" );
+			if ( SBUpdates.Review( bare, requested ) == "" ) failures.Add( "An unused manifest grant bypassed update review: " + grant );
+		}
+
+		var header = "module \"reader\" {permissions:[\"http.read\",\"ui.web_view\"]} ";
+		var request = "http.get(\"https://rules.example.com/news\",\"news\")";
+		var startup = "on(\"start\")(){ " + request + " } ";
+		var command = "command \"refresh\"(){perm:\"reader.refresh\"; print(\"ready\") } ";
+		var source = header + "settings { auto:bool=false url:string=\"https://rules.example.com/welcome\" } "
+			+ "when settings.auto { " + startup + "} " + command
+			+ "on(\"join\")(p){ ui.web_view(settings.url); pages.show() } "
+			+ "ui.page(\"Rules\",perm:\"reader.refresh\"); ui.webView(\"https://rules.example.com/page\"); ui.end();";
+		var current = SBCompiler.Compile( source );
+		var next = source.Replace( "{permissions:", "{version:\"1.0.1\", changelog:\"Patch\", permissions:" );
+		var maintenance = next.Replace( "print(\"ready\")", "print( words.at(\"Now ready\", 1) )" ).Replace( "\"Rules\"", "\"Server rules\"" );
+		if ( SBUpdates.Review( current, SBCompiler.Compile( maintenance ) ) != "" )
+			failures.Add( "A maintenance change to static text blocked an otherwise identical subscription." );
+		foreach ( var change in new List<string> {
+			next.Replace( "/news", "/other" ), next.Replace( "/welcome", "/other" ), next.Replace( "/page", "/other" ),
+			next.Replace( "auto:bool=false", "auto:bool=true" ), next.Replace( startup, startup + startup ),
+			next.Replace( "on(\"start\")", "on(\"start\",priority:10)" ), next.Replace( request, "if false { " + request + " }" ),
+			next.Replace( "print(\"ready\")", request ).Replace( startup, "on(\"start\")(){ print(\"ready\") } " ),
+			next.Replace( "ui.page(\"Rules\",perm:\"reader.refresh\")", "ui.page(\"Rules\")" ) } )
+			if ( SBUpdates.Review( current, SBCompiler.Compile( change ) ) == "" ) failures.Add( "Automatic update changed document access: " + change );
+
+		var save = "command \"save\"(s:string,k:string,v:string){perm:\"reader.manage\"; styles.set(s,k,v)} ";
+		var show = "command \"show\"(s:string,k:string,v:string){perm:\"reader.view\"; print(v)} ";
+		var before = SBCompiler.Compile( header + save + show );
+		var after = SBCompiler.Compile( header + save.Replace( "styles.set(s,k,v)", "print(v)" ) + show.Replace( "print(v)", "styles.set(s,k,v)" ) );
+		after.Version = "1.0.1";
+		if ( SBUpdates.Review( before, after ) == "" ) failures.Add( "An existing style write moved to a different permission." );
 	}
 
 	static void Policy( List<string> failures )

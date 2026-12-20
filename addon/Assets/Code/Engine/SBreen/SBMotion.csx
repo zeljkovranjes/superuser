@@ -12,7 +12,11 @@ public sealed class SBMotion
 	double _next;
 	int _scans;
 	int _cursor;
+	int _remaining;
+	int _slots;
+	Dictionary<Guid, double> _sampled;
 	double _scanWindow;
+	public bool Pending => _remaining > 0 && _slots > 0;
 	public GameObject LastHit => _sight?.LastHit;
 
 	public SBMotion( SBInstance script )
@@ -38,9 +42,11 @@ public sealed class SBMotion
 	// Don't record or expose vanished players, even to a handler triggered by another staff member.
 	public static string Visible( SBInstance script, Connection player )
 	{
-		var id = SuperuserHostState.PlayerId( player );
-		if ( id is null || script.State.FindPlayer( id ) != player || !player.IsActive && !player.IsHost || script.State.Vanish.IsVanished( id ) ) return null;
-		return script.State.Departures.Connected( player.Id.ToString() ) == id ? id : null;
+		if ( player is null || player.IsDedicatedServer || !player.IsActive && !player.IsHost ) return null;
+		// Arrived validated this ID. Still require the current connection and live Steam ID on every read.
+		var id = script.State.Departures.Connected( player.Id.ToString() );
+		if ( id is null || script.State.FindPlayer( id ) != player || script.State.Vanish.IsVanished( id ) ) return null;
+		return player.SteamId.ToString() == id ? id : null;
 	}
 
 	public static Connection Resolve( SBInstance script, SBValue handle )
@@ -74,6 +80,7 @@ public sealed class SBMotion
 	{
 		if ( player is null ) return;
 		_peers?.Leave( player );
+		_sampled?.Remove( player.Id );
 		if ( _feed is not null && _feed.IsValid() ) _feed.Forget( player.Id );
 		if ( _channel is not null && _channel.IsValid() ) _channel.Forget( player );
 	}
@@ -101,25 +108,44 @@ public sealed class SBMotion
 			var host = Host();
 			if ( host is not null ) _feed = SBMotionFeed.Acquire( host, _poses );
 		}
-		if ( now < _next || Host() is null ) return;
+		if ( now < _next ) return;
 		var at = RealTime.NowDouble;
+		if ( at < _next || Host() is null ) return;
 		_next = at + 0.1;
 		_peers?.Flush();
 		if ( _channel is not null && _channel.IsValid() ) _channel.Flush();
 		if ( _script.Listens( "motion.tick" ) ) _script.Event( "motion.tick", new List<SBValue> { SBDataValue.Number( at ) } );
-		if ( !_script.Listens( "motion.sample" ) || !_script.State.IsReady ) return;
+		// Renew the allowance, not the cursor. Never accumulate missed ticks.
+		_remaining = _script.State.IsReady && _script.Listens( "motion.sample" )
+			? Math.Min( Connection.All.Count, SuperuserArgumentParser.MaximumOnlinePlayers ) : 0;
+		_slots = 32;
+	}
+
+	// Keep all handlers for one player together. Resolve visibility and timestamp at dispatch,
+	// not at the start of the round: players can leave, vanish or respawn between frames.
+	public bool Sample()
+	{
+		if ( !_script.State.IsReady || Host() is null || !_script.Listens( "motion.sample" ) ) { _remaining = 0; return false; }
 		var players = Connection.All;
 		var count = Math.Min( players.Count, SuperuserArgumentParser.MaximumOnlinePlayers );
-		var sent = 0;
-		var stamp = SBDataValue.Number( at );
-		for ( int i = 0; i < count && sent < 32 && !_script.Failed; i++ )
+		_remaining = Math.Min( _remaining, count );
+		var at = RealTime.NowDouble;
+		while ( Pending )
 		{
 			if ( _cursor >= count ) _cursor = 0;
-			var id = Visible( _script, players[_cursor++] );
+			var player = players[_cursor];
+			var id = Visible( _script, player );
+			if ( id is not null && _sampled is not null && _sampled.ContainsKey( player.Id ) && at < _sampled[player.Id] + 0.1 ) return false;
+			_cursor++;
+			_remaining--;
 			if ( id is null ) continue;
-			_script.Observer( "motion.sample", new List<SBValue> { new SBValue( "player", id ), stamp } );
-			sent++;
+			_slots--;
+			_sampled ??= new Dictionary<Guid, double>();
+			_sampled[player.Id] = at;
+			_script.Observer( "motion.sample", new List<SBValue> { new SBValue( "player", id ), SBDataValue.Number( at ) } );
+			return true;
 		}
+		return false;
 	}
 
 	public void ClearTrace() => _sight?.Clear();
