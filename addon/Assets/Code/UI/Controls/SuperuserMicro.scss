@@ -144,6 +144,7 @@
 .sb-page .status-mark
 {
 	align-self: flex-start; min-height: 22px; max-width: 100%; font-size: $fs-label; color: $text;
+	&.lattice-busy { align-self: center; }
 	&.ui-empty { align-self: stretch; justify-content: center; }
 }
 .mention-deck { min-width: 0; gap: $s-1; flex-direction: column; }
@@ -184,6 +185,15 @@
 	.lattice-row { gap: 2px; }
 	.lattice-cell { width: 5px; height: 5px; background-color: $accent; opacity: 0.16; border-radius: 2px; transition: opacity 150ms $ease-out; }
 	.trail { opacity: 0.56; } .lead { opacity: 1; }
+	// A standalone sBreen loader takes the spare space, not a fixed row at the top.
+	&.lattice-working
+	{
+		align-self: center;
+		justify-content: center;
+		flex-grow: 1;
+		height: auto;
+		min-height: $row;
+	}
 	&.lattice-inline
 	{
 		display: none;
@@ -198,17 +208,32 @@
 {
 	> label { display: none; }
 	> .lattice-loader.lattice-inline { display: flex; }
-	&.ui-empty > .lattice-loader.lattice-inline
+	&.status-mark { justify-content: center; }
+	&.ui-empty
 	{
-		.lattice, .lattice-row { gap: 2px; }
-		.lattice-cell { width: 5px; height: 5px; }
+		align-self: stretch;
+		flex-grow: 1;
+		> .lattice-loader.lattice-inline
+		{
+			.lattice, .lattice-row { gap: 2px; }
+			.lattice-cell { width: 5px; height: 5px; }
+		}
 	}
-	// Keep a busy button's footprint so adjacent actions cannot move under the cursor.
-	&.superuser-button
+	// Keep the control's footprint even when its label, icon or chevron is hidden.
+	&.superuser-button, &.field
 	{
 		position: relative;
 		> label { display: flex; opacity: 0; }
-		> .lattice-inline { position: absolute; }
+		> .superuser-icon { opacity: 0; }
+		> .lattice-inline
+		{
+			position: absolute;
+			top: 0;
+			bottom: 0;
+			left: 0;
+			right: 0;
+			justify-content: center;
+		}
 		&.primary .lattice-cell { background-color: $on-light; }
 	}
 }

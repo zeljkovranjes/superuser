@@ -124,6 +124,10 @@
 	.sb-switch { min-height: $row; flex-direction: row; align-items: center; gap: $s-2; }
 	.sb-switch .sb-field-label { flex-grow: 1; }
 	.sb-table { min-width: 0; flex-basis: auto; flex-grow: 0; flex-shrink: 0; }
+	// Carry free vertical space through the tab and list wrappers to their loading state.
+	.sb-page-content > .sb-tabs, .sb-tabs > .sb-stack,
+	.sb-page-content > .sb-live-table, .sb-tabs > .sb-stack > .sb-live-table,
+	.sb-page-content > .sb-records, .sb-records > .sb-stack { flex-grow: 1; }
 	.sb-tabs > .ui-nav { min-width: 0; gap: $s-1; }
 	.sb-tabs > .ui-nav .cell { min-width: 0; }
 	.sb-stack > .superuser-button, .sb-stack > .status-badge { align-self: flex-start; }

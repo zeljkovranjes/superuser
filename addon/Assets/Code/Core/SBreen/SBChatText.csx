@@ -52,13 +52,6 @@ public static class SBChatText
 		return !Command( body ) && !Prefix( body.Substring( 0, 1 ) );
 	}
 
-	public static bool Styled( SBValue value )
-	{
-		if ( value.Items.Count != 1 ) return true;
-		var piece = value.Items[0];
-		return Field( piece, "type" ) != "span" || piece.Fields.Count > 1;
-	}
-
 	public static bool PrivateCommand( string text )
 	{
 		if ( text.Length < 3 || !Command( text ) ) return false;

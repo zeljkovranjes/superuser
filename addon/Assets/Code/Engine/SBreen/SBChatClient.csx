@@ -9,20 +9,20 @@ public sealed class SBChatClient
 	string _channels = "[]";
 	string _applied;
 	string _rejected;
-	float _passiveUntil;
 	bool _muted;
 	string _reason = "";
-	List<SBChatRow> _waiting = new List<SBChatRow>();
 
 	public void Stop()
 	{
-		if ( _screen is not null && _screen.IsValid() ) _screen.GameObject.Destroy();
+		if ( _screen is not null && _screen.IsValid() )
+		{
+			if ( Ready() && _screen.View.Typing ) _screen.View.Dismiss();
+			_screen.GameObject.Destroy();
+		}
 		_screen = null;
 		_style = "";
 		_channels = "[]";
 		_applied = null;
-		_passiveUntil = 0;
-		_waiting.Clear();
 	}
 
 	public void SetMuted( bool muted, string reason )
@@ -56,30 +56,11 @@ public sealed class SBChatClient
 		var style = host.ChatboxStyle ?? "";
 		if ( !Sandbox.Platform.Chat.Enabled || style == "" )
 		{
-			if ( _screen is not null && _screen.IsValid() && _screen.Passive && Sandbox.Platform.Chat.Enabled && RealTime.Now < _passiveUntil )
-			{
-				if ( _waiting.Count > 0 && _screen.View is not null )
-				{
-					var spec = new SBView();
-					spec.Args["anchor"] = "top-left";
-					spec.Args["compact"] = "true";
-					_screen.View.Configure( spec, new Dictionary<string, string>(), false );
-					foreach ( var line in _waiting ) _screen.View.Line( line.Sender, line.Name, line.Channel, line.ColorKey, line.Segments, line.Tag, line.Ink );
-					_waiting.Clear();
-				}
-				return;
-			}
 			if ( _screen is not null ) Stop();
 			_rejected = null;
 			return;
 		}
 		if ( style == _rejected ) return;
-		if ( _screen is not null && _screen.IsValid() && _screen.Passive )
-		{
-			_screen.GameObject.Destroy();
-			_screen = null;
-			_waiting.Clear();
-		}
 		if ( Ready() && _style == style && _applied == _channels )
 		{
 			if ( !_screen.View.Typing && RealTime.Now < _checked ) return;
@@ -143,31 +124,17 @@ public sealed class SBChatClient
 			if ( sender != "" && !SuperuserSteamId.IsValid( sender ) ) return;
 			if ( channel == "private" ? sender == "" : channel != "" && !SBChatText.Channel( channel ) ) return;
 			var segments = SBChatText.Read( root, sender );
-			var tag = sender != "" && root.ContainsKey( "tag" ) ? SuperuserJson.Text( root, "tag", SBStyleBook.Limit, "chat" ) : "";
-			var ink = root.ContainsKey( "ink" ) ? SuperuserJson.Text( root, "ink", 7, "chat" ) : "";
 			Update( host );
 			if ( Ready() )
 			{
+				var tag = sender != "" && root.ContainsKey( "tag" ) ? SuperuserJson.Text( root, "tag", SBStyleBook.Limit, "chat" ) : "";
+				var ink = root.ContainsKey( "ink" ) ? SuperuserJson.Text( root, "ink", 7, "chat" ) : "";
 				var reference = sender != "" && channel == "" && root.ContainsKey( "quoteId" ) ? SuperuserJson.Text( root, "quoteId", 32, "chat" ) : "";
 				var reply = reference != "" && root.ContainsKey( "reply" ) ? SuperuserJson.Text( root, "reply", 128, "chat" ) : "";
 				_screen.View.Line( sender, name, channel, color, segments, tag, ink, reference, reply );
 				return;
 			}
-			// Without a selected provider the game owns the input. Its overlay cannot display spans; use a
-			// non-interactive notification only for rich lines. Drop the entire surface once the last one fades.
-			if ( string.IsNullOrEmpty( host.ChatboxStyle ) && (tag != "" || channel != "" || SBChatText.Styled( segments )) )
-			{
-				if ( _screen is null || !_screen.IsValid() )
-				{
-					_screen = SBChatScreen.CreateIn( host.Scene );
-					_screen.Passive = true;
-				}
-				_passiveUntil = RealTime.Now + 8.25f;
-				if ( _screen.View is not null && _screen.View.Configured ) _screen.View.Line( sender, name, channel, color, segments, tag, ink );
-				else if ( _waiting.Count < 48 ) _waiting.Add( new SBChatRow { Sender = sender, Name = name, Channel = channel, ColorKey = color, Segments = segments, Tag = tag, Ink = ink } );
-				return;
-			}
-			// Always keep a plain representation if a replacement is unavailable during startup or teardown.
+			// Keep routed and module messages in the same native history as ordinary chat.
 			var line = new StringBuilder();
 			if ( channel != "" ) line.Append( "[" + channel + "] " );
 			line.Append( sender == "" ? "[Module: " + name + "] " : name + ": " );
