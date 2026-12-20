@@ -10,10 +10,9 @@ public sealed class SuperuserStepper : Sandbox.UI.Panel
 	// Below anything 12 digits can spell
 	const long NotANumber = -9000000000000000000L;
 
-	SuperuserIconButton _less;
-	SuperuserIconButton _more;
+	SuperuserButton _less;
+	SuperuserButton _more;
 	SuperuserTextField _field;
-	bool _focused;
 
 	public long Min { get; set; }
 	public long Max { get; set; } = 100;
@@ -30,14 +29,16 @@ public sealed class SuperuserStepper : Sandbox.UI.Panel
 		AddClass( "superuser-stepper" );
 		System.Action less = StepDown;
 		System.Action more = StepUp;
-		_less = AddChild( new SuperuserIconButton( "remove", "Less", "", less ) );
+		_less = AddChild( new SuperuserButton( "−", "ghost stepper-sign", less ) );
 		_field = AddChild( new SuperuserTextField() );
 		_field.AddClass( "superuser-field" );
 		_field.AddClass( "stepper-field" );
 		_field.MaxLength = MostDigits + 1;
 		System.Func<string, bool> keys = Key;
 		_field.Keys = keys;
-		_more = AddChild( new SuperuserIconButton( "add", "More", "", more ) );
+		System.Action commit = Take;
+		_field.AddEventListener( "onblur", commit );
+		_more = AddChild( new SuperuserButton( "+", "ghost stepper-sign", more ) );
 		Show();
 	}
 
@@ -82,14 +83,6 @@ public sealed class SuperuserStepper : Sandbox.UI.Panel
 		return false;
 	}
 
-	public override void Tick()
-	{
-		base.Tick();
-		var focused = _field.HasFocus;
-		if ( _focused && !focused ) Take();
-		_focused = focused;
-	}
-
 	// The field's text as the new value; not a whole number: the last value comes back
 	void Take()
 	{
@@ -104,9 +97,12 @@ public sealed class SuperuserStepper : Sandbox.UI.Panel
 
 	void Show()
 	{
-		if ( !_field.HasFocus || (_field.Text ?? "") != Value.ToString() ) _field.Text = Value.ToString();
-		_less.SetEnabled( Value > Min, "At the lowest: " + Min );
-		_more.SetEnabled( Value < Max, "At the highest: " + Max );
+		var text = Value.ToString();
+		if ( _field.Text != text ) _field.Text = text;
+		_less.SetEnabled( Value > Min, Value > Min ? "" : SuperuserLocale.Format( "At the lowest: {0}", text, null, null ) );
+		_more.SetEnabled( Value < Max, Value < Max ? "" : SuperuserLocale.Format( "At the highest: {0}", text, null, null ) );
+		if ( Value > Min ) _less.Tooltip = SuperuserLocale.Text( "Less" );
+		if ( Value < Max ) _more.Tooltip = SuperuserLocale.Text( "More" );
 	}
 
 	// Digits with an optional leading minus, at most 12 of them; NotANumber for anything else

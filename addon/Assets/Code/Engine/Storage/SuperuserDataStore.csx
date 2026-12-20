@@ -230,8 +230,9 @@ public sealed class SuperuserDataStore : SuperuserStore
 		if ( sidecar is not null && !_retire.Contains( sidecar ) ) _retire.Add( sidecar );
 	}
 
+	// Do not even scan private sidecars: legacy .rec import runs before the record path check.
 	static bool SkipFolder( string folder ) =>
-		folder == "superuser/windows" || folder == "superuser/logs" || folder == "superuser/audit" || folder == "superuser/chat"
+		folder == "superuser/private" || folder == "superuser/windows" || folder == "superuser/logs" || folder == "superuser/audit" || folder == "superuser/chat"
 		|| folder == "superuser/backups" || folder == "superuser/damaged" || folder == "superuser/screenshots";
 
 	static List<string> DiskList( string folder, bool directories )

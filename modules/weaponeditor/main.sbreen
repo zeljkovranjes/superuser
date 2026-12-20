@@ -1,0 +1,49 @@
+module "weaponeditor" {
+    title: "Weapon Editor",
+    author: "chomnr",
+    version: "1.0.0",
+    description: "Rebalance registered and mounted weapons live. Save only your changes, compare 100 HP performance and share named profiles."
+}
+
+on("permissions")() {
+    permission.declare("weaponeditor.manage", "Rebalance weapons", "Edit weapon mechanics, apply bulk changes and manage balance profiles.", "");
+    permission.declare("weaponeditor.test", "Test weapons", "Give yourself a registered weapon from the editor. Requires Rebalance weapons.", "");
+}
+
+// Other modules can invalidate their own readouts without seeing uploads.
+on("stats.changed")(operation:string,id:string,profile:string) {
+    hooks.emit("changed", operation + ":" + profile + ":" + id);
+}
+
+// A patch or import belongs to one authenticated editor request.
+command "edit"(action:string,id:string,key:string,percent:number) {
+    perm:"weaponeditor.manage", description:"Manage weapon changes, test a weapon or switch balance profiles. Use the editor to submit patches and imports."
+    if action == "save" { stats.save(id); return; }
+    if action == "reset" { stats.reset(id); return; }
+    if action == "give" {
+        if !hasPerm("weaponeditor.test") { command.reject("You need Test weapons access."); return; }
+        stats.give(id);
+        return;
+    }
+    if action == "switch" { stats.select(id); return; }
+    if action == "create" { stats.copy(id); return; }
+    if action == "import" { stats.import(id); return; }
+    if action == "delete" {
+        if id == "Default" { command.reject("Default cannot be removed."); return; }
+        stats.delete(id);
+        return;
+    }
+    if action == "bulk" {
+        if percent < -95 || percent > 300 || percent == 0 { command.reject("Use a nonzero change between -95% and +300%."); return; }
+        stats.scale(id,key,percent);
+        return;
+    }
+    command.reject("Choose an action in the Weapon Editor.");
+}
+
+command "set"(weapon:string,field:string,value:string) {
+    perm:"weaponeditor.manage", description:"Set one weapon stat by catalog ID and field ID. Use default to remove its override."
+    if stats.kind("weapons",weapon,field) == "" { command.reject("Choose an exposed weapon field."); return; }
+    if value == "default" { stats.set(weapon,field,stats.default("weapons",weapon,field)); return; }
+    stats.set(weapon,field,value);
+}

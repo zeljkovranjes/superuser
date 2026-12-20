@@ -1,406 +1,498 @@
-/// <summary>
-/// Logs: the audit log newest first (who ran which command against whom, and how it ended: the outcome in its colour,
-/// Unknown in amber and never success), filtered by command, actor, target and outcome, 20 a page from the host. Tabs
-/// for the server's other logs (connections, kills, spawns, tools) appear only when the host offers them. Selecting a
-/// line shows it whole under the table; double-clicking a screenshot entry opens it in the screenshot viewer. Owners
-/// get the audit log's retention and export (<see cref="SuperuserLogsStore"/>).
-/// </summary>
+/// <summary>Host-paged logs. Pausing keeps the displayed page, even if the feed invalidates its cache.</summary>
 public sealed class SuperuserLogsSection : SuperuserMenuSection
 {
 	const string StyleSheetPath = "/Code/UI/Logs/SuperuserLogs.scss";
-	const string KindMemory = "logs/kind";
-	const float TypingSeconds = 0.3f;
 	const int PinnedRows = 5;
+	const int MostSelected = 100;
 
 	Sandbox.UI.Panel _body;
 	SuperuserMenuData _data;
-	Sandbox.UI.Panel _tabsHolder;
-	SuperuserSegmented _tabs;
-	SuperuserIconButton _store;
-	SuperuserDropdown _command;
-	SuperuserTextField _actor;
-	SuperuserTextField _target;
-	SuperuserDropdown _outcome;
-	SuperuserIconButton _clear;
-	Sandbox.UI.Panel _tables;
-	SuperuserTable _audit;
-	// Made the first time a log other than the audit is shown
-	SuperuserTable _events;
+	SuperuserLogsFilters _filters;
+	SuperuserLogsList _list;
+	SuperuserTable _table;
 	SuperuserPager _pager;
-	Sandbox.UI.Label _detail;
+	Sandbox.UI.Panel _selectionBar;
+	SuperuserButton _copy;
+	SuperuserButton _emptyClear;
+	SuperuserLogDetail _detail;
 	SuperuserBansProblem _problem;
 	SuperuserMenuLogQuery _query = new SuperuserMenuLogQuery();
 	SuperuserMenuLogQuery _next = new SuperuserMenuLogQuery();
+	SuperuserMenuLogQuery _counts = new SuperuserMenuLogQuery();
+	SuperuserMenuLogPage _counted;
+	int _newEntries;
+	int _logAccess = -1;
+	bool _focusSearch;
+	SuperuserMenuLogPage _request;
 	SuperuserMenuLogPage _page;
 	List<SuperuserTableRow> _rows = new List<SuperuserTableRow>();
 	List<SuperuserTableRow> _pool = new List<SuperuserTableRow>();
 	List<SuperuserMenuLogEntry> _shown = new List<SuperuserMenuLogEntry>();
-	string _kinds = "";
-	int _commands = -1;
-	string _actorTyped = "";
-	string _targetTyped = "";
-	float _typedAt = -1f;
+	List<SuperuserLogsTools> _tools = new List<SuperuserLogsTools>();
+	List<string> _picked = new List<string>();
+	List<SuperuserMenuLogEntry> _selected = new List<SuperuserMenuLogEntry>();
+	string _anchor = "";
+	string _activityLink;
+	string _activityPlayer = "";
+	string _inspectOnArrival;
 	int _shownVersion = -1;
 	int _shownStamp = -1;
 	bool _menuOpen = true;
+	bool _paused;
+	bool _auditRead;
+	bool _chatRead;
+	bool _canWatch;
+	bool _canManage;
 
 	public override string Id() => "logs";
 	public override string Title() => SuperuserLocale.Text( "Logs" );
 	public override string Icon() => "inbox";
 	public override int Order() => 50;
 	public override string Permission() => SuperuserPermissions.AuditRead + "|" + SuperuserPermissions.ResultsOwn;
-	public override float PopWidth() => 880f;
-	public override float PopHeight() => 560f;
+	public override float PopWidth() => 960f;
+	public override float PopHeight() => 600f;
 
 	public override void Build( Sandbox.UI.Panel body )
 	{
 		_body = body;
 		body.AddClass( "logs" );
 		body.StyleSheet.Load( StyleSheetPath );
-		var top = body.AddChild<Sandbox.UI.Panel>( "logs-top" );
-		_tabsHolder = top.AddChild<Sandbox.UI.Panel>( "logs-tabs" );
-		System.Action store = () => { SuperuserLogsStore.Open( _body ); };
-		_store = top.AddChild( new SuperuserIconButton( "download", SuperuserLocale.Text( "Retention and export" ), "", store ) );
-		BuildFilters( body.AddChild<Sandbox.UI.Panel>( "logs-filters" ) );
-		_tables = body.AddChild<Sandbox.UI.Panel>( "logs-tables" );
-		_audit = _tables.AddChild( new SuperuserTable() );
-		SuperuserLogsRows.AuditColumns( _audit );
-		System.Action<string> selected = key => { ShowDetail( key ); };
-		_audit.SelectionChanged = selected;
+		System.Action changed = Filtered;
+		System.Action live = Live;
+		System.Func<string, bool> keys = SearchKey;
+		_filters = new SuperuserLogsFilters( body, _query, changed, live, keys );
+		_list = body.AddChild( new SuperuserLogsList( this ) );
+		_table = _list.AddChild( new SuperuserTable() );
+		_table.AddClass( "dense" );
+		SuperuserLogsRows.Columns( _table );
+		_filters.BindNames( _table );
+		System.Action clearFilters = _filters.Clear;
+		_emptyClear = EmptyState.Action( _table.ScrollBody, SuperuserLocale.Text( "Clear Filters" ), clearFilters );
+		_emptyClear.AddClass( "hidden" );
+		System.Action<string> selected = Selected;
+		_table.SelectionChanged = selected;
 		System.Action<string> activated = OpenRow;
-		_audit.RowActivated = activated;
-		_pager = body.AddChild( new SuperuserPager() );
-		_pager.AddClass( "logs-pager" );
+		_table.RowActivated = activated;
+		System.Action<string> context = key =>
+		{
+			var index = Index( key );
+			if ( index >= 0 ) SBPageActions.Context( null, _body, "logs", _shown[index].Id );
+		};
+		_table.RowMenu = context;
+		var footer = body.AddChild<Sandbox.UI.Panel>( "logs-footer" );
+		_pager = footer.AddChild( new SuperuserPager() );
 		System.Action<int> turned = Turn;
 		_pager.Changed = turned;
+		_selectionBar = footer.AddChild<Sandbox.UI.Panel>( "logs-selection hidden" );
+		System.Action copy = CopySelected;
+		_copy = _selectionBar.AddChild( new SuperuserButton( "", "secondary", copy ) );
+		_copy.Tooltip = SuperuserLocale.Text( "Copy selected entries (Ctrl+C)" );
+		System.Action clear = ClearSelection;
+		_selectionBar.AddChild( new SuperuserIconButton( "close", SuperuserLocale.Text( "Clear selection" ), "Esc", clear ) );
 		_problem = body.AddChild( new SuperuserBansProblem() );
 		System.Action retry = Retry;
 		_problem.Retry = retry;
-		_detail = SuperuserText.Clamp( body.AddChild( new Sandbox.UI.Label( "" ) ), 3, 18f );
-		_detail.AddClass( "logs-detail" );
-		_query.Kind = SuperuserUiMemory.Get( KindMemory, "audit" );
-		_clear.AddClass( "hidden" );
-		Layout();
-	}
-
-	void BuildFilters( Sandbox.UI.Panel filters )
-	{
-		_command = filters.AddChild( new SuperuserDropdown() );
-		_command.AddClass( "logs-command" );
-		_command.Tooltip = SuperuserLocale.Text( "Command" );
-		_command.Add( "", SuperuserLocale.Text( "Any command" ) );
-		_command.Set( "", false );
-		System.Action<string> command = value => { Filter(); };
-		_command.Changed = command;
-		_actor = Field( filters, SuperuserLocale.Text( "Actor: name or Steam ID" ) );
-		_target = Field( filters, SuperuserLocale.Text( "Target: name or Steam ID" ) );
-		_outcome = filters.AddChild( new SuperuserDropdown() );
-		_outcome.AddClass( "logs-outcome" );
-		_outcome.Tooltip = SuperuserLocale.Text( "Outcome" );
-		_outcome.Add( "", SuperuserLocale.Text( "Any outcome" ) );
-		_outcome.Add( "success", SuperuserLocale.Text( "Success" ) );
-		_outcome.Add( "nochange", SuperuserLocale.Text( "No change" ) );
-		_outcome.Add( "refused", SuperuserLocale.Text( "Refused" ) );
-		_outcome.Add( "failed", SuperuserLocale.Text( "Failed" ) );
-		_outcome.Add( "unknown", SuperuserLocale.Text( "Unknown" ) );
-		_outcome.Set( "", false );
-		System.Action<string> outcome = value => { Filter(); };
-		_outcome.Changed = outcome;
-		System.Action clear = ClearFilters;
-		_clear = filters.AddChild( new SuperuserIconButton( "close", SuperuserLocale.Text( "Clear filters" ), "", clear ) );
-	}
-
-	static SuperuserTextField Field( Sandbox.UI.Panel parent, string placeholder )
-	{
-		var field = parent.AddChild( new SuperuserTextField() );
-		field.AddClass( "superuser-field" );
-		field.AddClass( "logs-field" );
-		field.Placeholder = placeholder;
-		return field;
+		_detail = body.AddChild( new SuperuserLogDetail() );
 	}
 
 	public override void Shown()
 	{
 		_data = SuperuserMenuSections.Data( _body );
 		Compact( !SuperuserMenuSections.MenuOpen( _body ) );
-		_shownVersion = -1;
-		_shownStamp = -1;
 	}
 
-	/// <summary>Off screen: its pages go (the host is asked again when it comes back).</summary>
 	public override void Hidden()
 	{
 		if ( _data is not null ) _data.ForgetLogs();
-		_page = null;
-		_shownStamp = -1;
+		_focusSearch = false;
+		ResetView( true );
 	}
 
 	public override void Update()
 	{
 		if ( _body is null || _data is null ) return;
-		Closing();
-		Typing();
-		Waiting();
+		var open = SuperuserMenuSections.MenuOpen( _body );
+		if ( open != _menuOpen ) Compact( !open );
+		if ( _menuOpen )
+		{
+			_filters.Typing();
+			if ( !_paused && _page is not null && (MathF.Abs( _table.ScrollBody.ScrollOffset.y ) > 1f || (_table.ScrollBody.HasHovered && Input.MouseWheel.y > 0f)) ) Pause( true );
+			Keys();
+		}
+		if ( _request is not null && _request.State == "pending" && RealTime.Now - _request.AskedAt >= SuperuserMenuData.LogPageSeconds && _problem.HasClass( "hidden" ) )
+			_problem.Show( SuperuserLocale.Text( "No answer from the server yet." ) );
 		if ( _data.Version() == _shownVersion ) return;
 		_shownVersion = _data.Version();
-		Tabs();
-		Commands();
-		_store.SetClass( "hidden", !_data.IsOwner() );
-		Ask();
+		var audit = _data.Has( SuperuserPermissions.AuditRead );
+		var chat = _data.Has( SuperuserPermissions.ChatRead );
+		var watch = SuperuserLogActions.CanWatch( _body );
+		var manage = SuperuserLogActions.CanManage( _body );
+		if ( _filters.Refresh( _data ) || _logAccess != _data.LogAccessVersion || audit != _auditRead || chat != _chatRead || watch != _canWatch || manage != _canManage )
+		{
+			_logAccess = _data.LogAccessVersion;
+			_auditRead = audit;
+			_chatRead = chat;
+			_canWatch = watch;
+			_canManage = manage;
+			ResetView( true );
+		}
+		// Resolve activity links after access and the visible tabs settle. A cached page can answer immediately.
+		if ( _activityLink is not null )
+		{
+			var key = _activityLink;
+			_activityLink = null;
+			_filters.Investigate( _activityPlayer, 0 );
+			if ( _page is null ) _inspectOnArrival = key;
+			else InspectActivity( key );
+			return;
+		}
+		var stamp = _shownStamp;
+		if ( !_paused || _page is null ) Ask();
+		if ( _paused && _page is not null && _page.State == "ok" ) CountNew();
+		if ( !_menuOpen || _page is null || stamp != _shownStamp ) return;
+		for ( int i = 0; i < _shown.Count; i++ )
+		{
+			// A confirmed review may update the entry while we're reading a frozen page.
+			if ( _tools[i].ReviewChanged() ) { Draw(); break; }
+			if ( _canManage ) _tools[i].ClipAccess( true );
+		}
+		if ( _canManage ) _detail.ClipAccess();
 	}
 
-	// The tabs the host offers, rebuilt when that list changed; the current one kept if it still exists
-	void Tabs()
-	{
-		var kinds = _data.LogKinds();
-		var joined = string.Join( ",", kinds );
-		if ( joined == _kinds ) return;
-		_kinds = joined;
-		_tabsHolder.DeleteChildren( true );
-		_tabs = _tabsHolder.AddChild( new SuperuserSegmented() );
-		_tabs.AddClass( "tabs" );
-		for ( int i = 0; i < kinds.Count && i < 8; i++ ) _tabs.Add( kinds[i], SuperuserLogsRows.KindTitle( kinds[i] ), "", "" );
-		System.Action<string> tab = Switch;
-		_tabs.Changed = tab;
-		_tabsHolder.SetClass( "hidden", kinds.Count < 2 );
-		if ( !kinds.Contains( _query.Kind ) ) _query.Kind = kinds.Count > 0 ? kinds[0] : "audit";
-		_tabs.Set( _query.Kind, false );
-		Layout();
-	}
-
-	// The commands to filter by: those this admin may run, remade when that list changed
-	void Commands()
-	{
-		var commands = _data.Commands();
-		if ( commands.Count == _commands ) return;
-		_commands = commands.Count;
-		var kept = _command.Value;
-		_command.ClearChoices();
-		_command.Add( "", SuperuserLocale.Text( "Any command" ) );
-		for ( int i = 0; i < commands.Count && i < SuperuserUiLimits.MostTableRows; i++ ) _command.Add( commands[i].Name, commands[i].Name );
-		_command.Set( kept, false );
-	}
-
-	// Pinned on with the menu closed: the kept pages go, only the visible one is asked for again, in the compact view;
-	// the full view when it opens
-	void Closing()
-	{
-		var open = SuperuserMenuSections.MenuOpen( _body );
-		if ( open == _menuOpen ) return;
-		Compact( !open );
-		if ( !open ) _data.ForgetLogs();
-		_shownVersion = -1;
-		_shownStamp = -1;
-	}
-
-	// Pinned while playing: no tabs, filters, pager or details, the newest rows only (light: CLAUDE.md's pinned budget)
 	void Compact( bool compact )
 	{
 		_menuOpen = !compact;
+		_shownVersion = -1;
+		_focusSearch = false;
 		_body.SetClass( "pinned", compact );
-		if ( compact ) Table().Select( "" );
+		if ( compact )
+		{
+			_data.ForgetLogs();
+			_filters.Latest();
+		}
+		ResetView( true );
 	}
 
-	// A page that got no answer in time says so with Retry (asking again by itself would repeat a refused request)
-	void Waiting()
+	void Pause( bool paused )
 	{
-		if ( _page is null || _page.State != "pending" || RealTime.Now - _page.AskedAt < SuperuserMenuData.LogPageSeconds ) return;
-		_problem.Show( SuperuserLocale.Text( "No answer from the server yet." ) );
+		if ( _paused == paused ) return;
+		_paused = paused;
+		_newEntries = 0;
+		_counted = null;
+		_query.Through = 0;
+		_filters.Paused( paused, 0 );
+		if ( paused && _page is not null && _page.State == "ok" )
+		{
+			Freeze();
+			_request = null;
+			_table.Loading( false );
+			_problem.Hide();
+		}
+	}
+
+	void Freeze()
+	{
+		_counted = _page;
+		_query.Through = _page.Snapshot;
+		_counts.CopyFrom( _query );
+		_counts.Expanded.Clear();
+		_counts.Page = 0;
+		_counts.Through = 0;
+	}
+
+	// A feed invalidation removes the last answer from the cache. Only then ask for the next delta.
+	void CountNew()
+	{
+		if ( _counted is null || _counted.Snapshot == 0 || (!_counted.CountInvalidated && _data.LogPages().Contains( _counted )) ) return;
+		_counts.Since = _counted.Snapshot;
+		var answer = _data.Log( _counts );
+		if ( answer.State != "ok" ) return;
+		_counted = answer;
+		if ( answer.CountInvalidated )
+		{
+			_counts.Since = answer.Snapshot;
+			_data.Log( _counts );
+		}
+		if ( answer.NewCount == 0 ) return;
+		_newEntries += answer.NewCount;
+		_filters.Paused( true, _newEntries );
+	}
+
+	void Live()
+	{
+		if ( !_paused ) { Pause( true ); return; }
+		_filters.Latest();
+		ResetView( true );
+		Retry();
 	}
 
 	void Retry()
 	{
 		_problem.Hide();
+		_page = null;
 		_shownStamp = -1;
-		_page = _data.LogAgain( _query );
+		_request = _data.LogAgain( _query );
+		_table.Loading( true );
 	}
 
-	// The actor and target fields apply once typing stops for a moment
-	void Typing()
+	void Filtered()
 	{
-		var actor = _actor.Text ?? "";
-		var target = _target.Text ?? "";
-		if ( actor != _actorTyped || target != _targetTyped )
-		{
-			_actorTyped = actor;
-			_targetTyped = target;
-			_typedAt = RealTime.Now;
-		}
-		if ( _typedAt < 0f || RealTime.Now - _typedAt < TypingSeconds ) return;
-		_typedAt = -1f;
-		Filter();
-	}
-
-	static string Fit( string text )
-	{
-		var trimmed = (text ?? "").Trim();
-		return trimmed.Length > SuperuserMenuLogQuery.MostFilter ? trimmed.Substring( 0, SuperuserMenuLogQuery.MostFilter ) : trimmed;
-	}
-
-	// The filters into the query (from the first page) when they changed
-	void Filter()
-	{
-		var audit = _query.Kind == "audit";
-		var command = audit ? _command.Value : "";
-		var outcome = audit ? _outcome.Value : "";
-		var actor = Fit( _actor.Text );
-		var target = Fit( _target.Text );
-		_clear.SetClass( "hidden", command == "" && outcome == "" && actor == "" && target == "" );
-		if ( command == _query.Command && outcome == _query.Outcome && actor == _query.Actor && target == _query.Target ) return;
-		_query.Command = command;
-		_query.Outcome = outcome;
-		_query.Actor = actor;
-		_query.Target = target;
-		_query.Page = 0;
+		ResetView( true );
 		Ask();
 	}
 
-	void ClearFilters()
-	{
-		_command.Set( "", false );
-		_outcome.Set( "", false );
-		_actor.Text = "";
-		_target.Text = "";
-		_actorTyped = "";
-		_targetTyped = "";
-		_typedAt = -1f;
-		Filter();
-	}
-
-	void Switch( string kind )
-	{
-		if ( kind == _query.Kind ) return;
-		_query.Kind = kind;
-		_query.Page = 0;
-		SuperuserUiMemory.Set( KindMemory, kind );
-		_shownStamp = -1;
-		Layout();
-		_shown.Clear();
-		_rows.Clear();
-		var table = Table();
-		table.Empty = SuperuserLocale.Text( "Loading…" );
-		table.SetRows( _rows );
-		_pager.Set( 0, 1 );
-		Filter();
-		Ask();
-	}
+	public void Around( long ticks ) => _filters.Investigate( "", ticks );
+	public void FilterPlayer( string id ) => _filters.Investigate( id, 0 );
+	public void ActionFilter( SuperuserMenuLogEntry entry ) => _filters.ActionFilter( entry );
 
 	void Turn( int page )
 	{
+		if ( page > 0 ) Pause( true );
 		_query.Page = page;
+		ResetView( false );
 		Ask();
 	}
 
-	SuperuserTable Table()
+	// A page turn preserves expanded groups and checked entries. A query or access change discards both.
+	void ResetView( bool reset )
 	{
-		if ( _query.Kind == "audit" ) return _audit;
-		if ( _events is not null ) return _events;
-		_events = _tables.AddChild( new SuperuserTable() );
-		SuperuserLogsRows.EventColumns( _events );
-		System.Action<string> selected = key => { ShowDetail( key ); };
-		_events.SelectionChanged = selected;
-		return _events;
+		_inspectOnArrival = null;
+		_request = null;
+		_page = null;
+		_shownStamp = -1;
+		_table.Select( "" );
+		_table.ScrollBody.ScrollOffset = Vector2.Zero;
+		_table.ScrollBody.ScrollVelocity = Vector2.Zero;
+		_table.Loading( true );
+		_emptyClear.AddClass( "hidden" );
+		_problem.Hide();
+		_anchor = "";
+		if ( _rows.Count != 0 )
+		{
+			_rows.Clear();
+			_shown.Clear();
+			_table.SetRows( _rows );
+			for ( int i = 0; i < _tools.Count; i++ ) _tools[i].Clear();
+		}
+		if ( reset )
+		{
+			Pause( false );
+			ClearSelection();
+			_query.Expanded.Clear();
+			_pager.Set( 0, 1 );
+		}
+		Pause( _menuOpen && (_query.Page != 0 || _query.AroundTicks > 0 || _selected.Count > 0) );
 	}
 
-	// The audit table and its filters, or the events table
-	void Layout()
-	{
-		var audit = _query.Kind == "audit";
-		Table();
-		_audit.SetClass( "hidden", !audit );
-		if ( _events is not null ) _events.SetClass( "hidden", audit );
-		_command.SetClass( "hidden", !audit );
-		_outcome.SetClass( "hidden", !audit );
-		_actor.Placeholder = SuperuserLocale.Text( audit ? "Actor: name or Steam ID" : "Player: name or Steam ID" );
-		_detail.SetClass( "hidden", true );
-	}
-
-	// The page for the query now: shown once answered; while it is pending the last page stays (no flicker)
 	void Ask()
 	{
 		if ( _data is null ) return;
-		_page = _data.Log( _query );
-		var table = Table();
-		if ( _page is null || _page.State == "pending" )
+		_request = _data.Log( _query );
+		if ( _request.State == "pending" )
 		{
-			if ( _shown.Count == 0 ) table.Empty = SuperuserLocale.Text( "Loading…" );
-			table.SetClass( "loading", true );
+			_table.Loading( true );
 			return;
 		}
-		table.SetClass( "loading", false );
+		_table.Loading( false );
+		if ( _request.Stamp == _shownStamp ) return;
+		_page = _request;
+		_shownStamp = _page.Stamp;
 		if ( _page.State == "failed" ) _problem.Show( _page.Problem != "" ? _page.Problem : "The server couldn't read this log." );
 		else _problem.Hide();
-		if ( _page.Stamp == _shownStamp ) return;
-		_shownStamp = _page.Stamp;
-		table.Empty = _page.State == "failed" ? "" : Empty();
-		Show( table );
-		if ( _menuOpen ) Prefetch();
-	}
-
-	// The next page, asked for in the background (kept by the data, shown at once when turned to)
-	void Prefetch()
-	{
-		if ( _page.State != "ok" || _query.Page + 1 >= _page.Pages ) return;
-		_next.Kind = _query.Kind;
-		_next.Command = _query.Command;
-		_next.Actor = _query.Actor;
-		_next.Target = _query.Target;
-		_next.Outcome = _query.Outcome;
-		_next.Page = _query.Page + 1;
+		_table.Empty = _page.State == "failed" ? "" : Empty();
+		_emptyClear.SetClass( "hidden", !_menuOpen || _page.State != "ok" || _page.Entries.Count != 0 || !_filters.Filtered() );
+		if ( _page.State == "ok" )
+		{
+			_query.Page = Math.Min( _query.Page, _page.Pages - 1 );
+			if ( _paused && _counted is null ) Freeze();
+		}
+		Draw();
+		if ( _inspectOnArrival is not null )
+		{
+			InspectActivity( _inspectOnArrival );
+			_inspectOnArrival = null;
+		}
+		_pager.Set( _query.Page, _page.State == "ok" ? _page.Pages : 1 );
+		if ( !_menuOpen || _page.State != "ok" || _query.Page + 1 >= _page.Pages ) return;
+		_next.CopyFrom( _query );
+		_next.Through = _page.Snapshot;
+		_next.Page++;
 		_data.Log( _next );
 	}
 
 	string Empty()
 	{
-		var filtered = _query.Command != "" || _query.Outcome != "" || _query.Actor != "" || _query.Target != "";
-		if ( filtered ) return SuperuserLocale.Text( "Nothing matches these filters." );
-		if ( _query.Kind == "audit" && !_data.Has( SuperuserPermissions.AuditRead ) ) return SuperuserLocale.Text( "Nothing yet. You see only your own actions." );
+		if ( _filters.Filtered() ) return SuperuserLocale.Text( "Nothing matches these filters." );
+		if ( !_auditRead ) return SuperuserLocale.Text( "Nothing yet. You see only your own actions." );
 		return SuperuserLocale.Text( "Nothing logged yet." );
 	}
 
-	void Show( SuperuserTable table )
+	static string GroupKey( SuperuserMenuLogEntry entry ) => entry.Kind + ":" + entry.GroupId;
+
+	// The host already paged visible entries. Never collapse a second time on the client.
+	void Draw()
 	{
-		var now = System.DateTime.UtcNow.Ticks;
-		var audit = _query.Kind == "audit";
 		_shown.Clear();
 		_rows.Clear();
 		var entries = _page.Entries;
-		var most = _menuOpen ? SuperuserMenuLogPage.PageSize : PinnedRows;
-		for ( int i = 0; _page.State == "ok" && i < entries.Count && i < most; i++ )
+		var count = _page.State == "ok" ? Math.Min( entries.Count, SuperuserMenuLogPage.PageSize ) : 0;
+		var repeats = false;
+		var flags = false;
+		var actorRoles = false;
+		var targetRoles = false;
+		for ( int i = 0; i < count; i++ )
 		{
-			_shown.Add( entries[i] );
-			var row = Pooled( i );
-			if ( audit ) SuperuserLogsRows.Audit( row, entries[i], now );
-			else SuperuserLogsRows.Event( row, entries[i], now );
+			var entry = entries[i];
+			if ( entry.GroupCount > 1 ) repeats = true;
+			if ( entry.Kind == "anticheat" ) flags = true;
+			if ( entry.ActorRank != "" ) actorRoles = true;
+			if ( entry.TargetRank != "" ) targetRoles = true;
+			var slot = _shown.Count;
+			if ( slot == _pool.Count ) _pool.Add( SuperuserLogsRows.NewRow() );
+			var row = _pool[slot];
+			SuperuserLogsRows.Fill( row, entry, entry.Kind == "" ? _query.Kind : entry.Kind );
 			_rows.Add( row );
+			_shown.Add( entry );
+			if ( !_menuOpen && _rows.Count == PinnedRows ) break;
 		}
-		table.SetRows( _rows );
-		_pager.Set( _query.Page, _page.State == "ok" ? _page.Pages : 1 );
-		if ( table.Selected != "" && FindEntry( table.Selected ) is null ) table.Select( "" );
-		else ShowDetail( table.Selected );
-	}
-
-	SuperuserTableRow Pooled( int index )
-	{
-		if ( index < _pool.Count ) return _pool[index];
-		var row = SuperuserLogsRows.NewRow();
-		_pool.Add( row );
-		return row;
-	}
-
-	SuperuserMenuLogEntry FindEntry( string id )
-	{
+		_table.SetClass( "no-actor-role", !actorRoles );
+		_table.SetClass( "no-target-role", !targetRoles );
+		_table.SetClass( "logs-repeats", repeats );
+		_table.SetClass( "logs-flags", flags );
+		_table.SetClass( "logs-manage", _canManage );
+		_table.SetRows( _rows );
+		if ( !_menuOpen ) return;
 		for ( int i = 0; i < _shown.Count; i++ )
-			if ( _shown[i].Id == id ) return _shown[i];
-		return null;
+		{
+			var entry = _shown[i];
+			if ( i == _tools.Count ) _tools.Add( new SuperuserLogsTools( this, _body, _table.ViewAt( i ) ) );
+			var badge = entry.GroupCount > 1 && (i == 0 || entry.GroupIndex == 0);
+			_tools[i].Bind( entry, badge && _query.Expanded.Contains( GroupKey( entry ) ), badge, _canManage, _canWatch );
+			var picked = _picked.IndexOf( _rows[i].Key );
+			if ( picked >= 0 ) _selected[picked] = entry;
+		}
+		for ( int i = _shown.Count; i < _tools.Count; i++ ) _tools[i].Clear();
+		Marks();
+		if ( _table.Selected != "" && Index( _table.Selected ) < 0 ) _table.Select( "" );
+		else ShowDetail( _table.Selected );
 	}
 
-	// Double-clicking a screenshot audit entry opens that screenshot (or the player's kept screenshots) in the viewer
-	void OpenRow( string id )
+	public void Expand( SuperuserMenuLogEntry entry )
+	{
+		var at = _shown.IndexOf( entry );
+		if ( at < 0 || _page is null ) return;
+		Pause( true );
+		var key = GroupKey( entry );
+		var size = SuperuserMenuLogPage.PageSize;
+		var before = _query.Page;
+		if ( _query.Expanded.Remove( key ) )
+		{
+			// Collapsing a continuation returns to the page with the original group header.
+			_query.Page = Math.Max( 0, (before * size + at - entry.GroupIndex) / size );
+		}
+		else
+		{
+			if ( _query.Expanded.Count == SuperuserMenuRequest.MostExpanded ) _query.Expanded.RemoveAt( 0 );
+			_query.Expanded.Add( key );
+			if ( at == size - 1 ) _query.Page++;
+		}
+		if ( _query.Page != before ) _table.ScrollBody.ScrollOffset = Vector2.Zero;
+		_page = null;
+		_shownStamp = -1;
+		Ask();
+	}
+
+	int Index( string key )
+	{
+		for ( int i = 0; i < _rows.Count; i++ ) if ( _rows[i].Key == key ) return i;
+		return -1;
+	}
+
+	public void Pick( string key, bool range )
+	{
+		var at = Index( key );
+		if ( at < 0 ) return;
+		var anchor = range ? Index( _anchor ) : -1;
+		if ( anchor >= 0 )
+		{
+			for ( int i = Math.Min( anchor, at ); i <= Math.Max( anchor, at ); i++ ) AddPick( i );
+		}
+		else
+		{
+			_anchor = key;
+			var picked = _picked.IndexOf( key );
+			if ( picked < 0 ) AddPick( at );
+			else
+			{
+				_picked.RemoveAt( picked );
+				_selected.RemoveAt( picked );
+			}
+		}
+		Pause( true );
+		Marks();
+		_list.Focus();
+	}
+
+	void AddPick( int index )
+	{
+		var key = _rows[index].Key;
+		if ( _selected.Count >= MostSelected || _picked.Contains( key ) ) return;
+		_picked.Add( key );
+		_selected.Add( _shown[index] );
+	}
+
+	void ClearSelection()
+	{
+		_picked.Clear();
+		_selected.Clear();
+		_anchor = "";
+		Marks();
+	}
+
+	void Marks()
+	{
+		_selectionBar.SetClass( "hidden", _selected.Count == 0 );
+		if ( _selected.Count != 0 ) _copy.Text = SuperuserLocale.Text( "Copy selected" ) + " (" + _selected.Count + ")";
+		for ( int i = 0; i < _shown.Count && i < _tools.Count; i++ )
+			_tools[i].Mark( _picked.Contains( _rows[i].Key ), _selected.Count >= MostSelected );
+	}
+
+	void CopySelected()
+	{
+		if ( _selected.Count != 0 ) SuperuserLogActions.Copy( _body, _selected );
+	}
+
+	public string Clipboard()
+	{
+		var entries = _selected;
+		if ( entries.Count == 0 )
+		{
+			var index = Index( _table.Selected );
+			if ( index < 0 ) return "";
+			entries = new List<SuperuserMenuLogEntry> { _shown[index] };
+		}
+		return SuperuserLogActions.CanCopy( _body, entries ) ? SuperuserLogCopy.Format( entries ) : "";
+	}
+
+	void Selected( string key )
+	{
+		if ( key != "" ) _anchor = key;
+		ShowDetail( key );
+	}
+
+	void ShowDetail( string key )
+	{
+		var index = Index( key );
+		_detail.Show( index < 0 ? null : _shown[index] );
+	}
+
+	// Double-clicking a screenshot audit entry opens that screenshot (or the player's kept screenshots) in the viewer.
+	void OpenRow( string key )
 	{
 		if ( _data is null || !_data.Has( SuperuserPermissions.Screenshot ) ) return;
-		var entry = FindEntry( id ?? "" );
-		if ( entry is null ) return;
+		var at = Index( key );
+		if ( at < 0 ) return;
+		var entry = _shown[at];
 		if ( entry.Command != "screenshot" && entry.Command != "screenshots" ) return;
 		var target = entry.TargetSteamId;
 		var shotId = ShotIdOf( entry );
@@ -422,44 +514,91 @@ public sealed class SuperuserLogsSection : SuperuserMenuSection
 		return "";
 	}
 
-	// The selected line whole (its reply too), under the table
-	void ShowDetail( string id )
+	// Wait until the opening key's character event has passed, so "/" isn't inserted into the search.
+	public void QueueSearch() => _focusSearch = true;
+
+	void Keys()
 	{
-		var entry = FindEntry( id ?? "" );
-		_detail.SetClass( "hidden", entry is null );
-		if ( entry is null ) return;
-		var text = SuperuserLogsRows.Whole( entry, _query.Kind == "audit" );
-		if ( _detail.Text != text ) _detail.Text = text;
+		if ( _focusSearch )
+		{
+			_focusSearch = false;
+			if ( SuperuserMenuSections.Root( _body ).LogSearch( false ) ) _filters.Focus();
+		}
+		if ( _list.HasFocus ) return;
+		var key = "";
+		if ( Input.Keyboard.Pressed( "f" ) && (Input.Keyboard.Down( "ctrl" ) || Input.Keyboard.Down( "lctrl" ) || Input.Keyboard.Down( "rctrl" )) ) key = "f";
+		else if ( Input.Keyboard.Pressed( "up" ) ) key = "up";
+		else if ( Input.Keyboard.Pressed( "down" ) ) key = "down";
+		else if ( Input.Keyboard.Pressed( "left" ) ) key = "left";
+		else if ( Input.Keyboard.Pressed( "right" ) ) key = "right";
+		else if ( Input.Keyboard.Pressed( "enter" ) ) key = "enter";
+		if ( key != "" && !SuperuserLayer.AnyOpen( SuperuserLayer.Host( _body ) ) ) Key( key, key == "f" );
 	}
 
-	/// <summary>Escape: clears the selection, then the filters.</summary>
-	public override bool Back()
+	bool SearchKey( string key ) => (key == "up" || key == "down" || key == "enter") && Key( key, false );
+
+	public bool Key( string key, bool ctrl )
 	{
-		if ( _audit is null ) return false;
-		var table = Table();
-		if ( table.Selected != "" )
+		if ( ctrl && key == "f" ) { _filters.Focus(); return true; }
+		if ( key == "left" || key == "right" ) return _pager.Key( key );
+		if ( key == "up" || key == "down" )
 		{
-			table.Select( "" );
+			if ( !_table.Key( key ) ) return false;
+			var row = _table.ViewAt( Index( _table.Selected ) ).Box.Rect;
+			var view = _table.ScrollBody.Box.Rect;
+			var offset = _table.ScrollBody.ScrollOffset;
+			if ( row.Top < view.Top ) offset.y -= view.Top - row.Top;
+			else if ( row.Bottom > view.Bottom ) offset.y += row.Bottom - view.Bottom;
+			_table.ScrollBody.ScrollOffset = offset;
 			return true;
 		}
-		if ( _query.Command == "" && _query.Outcome == "" && _query.Actor == "" && _query.Target == "" ) return false;
-		ClearFilters();
+		if ( _table.Selected == "" ) return false;
+		if ( key == "space" ) { Pick( _table.Selected, false ); return true; }
+		if ( key != "enter" && key != "pad_enter" ) return false;
+		OpenRow( _table.Selected );
 		return true;
 	}
 
-	/// <summary>Shows the audit log of what was done to a player (their Steam ID as the target), other filters cleared.</summary>
+	public override bool Back()
+	{
+		if ( _table is null ) return false;
+		if ( _selected.Count != 0 ) { ClearSelection(); return true; }
+		if ( _table.Selected != "" ) { _table.Select( "" ); return true; }
+		if ( !_filters.HasInput() ) return false;
+		_filters.Clear();
+		return true;
+	}
+
+	void InspectActivity( string key )
+	{
+		// A fresh event may have displaced the requested entry. Never select a different row by position.
+		if ( key != "" && Index( key ) >= 0 ) _table.Select( key );
+	}
+
+	/// <summary>External player links still open the audit log with that exact target.</summary>
 	public override void Open( string key )
 	{
-		if ( _audit is null || (key ?? "") == "" ) return;
-		if ( _data is null ) _data = SuperuserMenuSections.Data( _body );
-		if ( _data.LogKinds().Contains( "audit" ) && _query.Kind != "audit" )
+		if ( _table is null || (key ?? "") == "" ) return;
+		_activityPlayer = "";
+		if ( key.StartsWith( "player/" ) )
 		{
-			if ( _tabs is not null ) _tabs.Set( "audit", false );
-			Switch( "audit" );
+			var split = key.IndexOf( '/', "player/".Length );
+			if ( split < 0 ) return;
+			var id = key.Substring( "player/".Length, split - "player/".Length );
+			if ( !SuperuserSteamId.IsValid( id ) ) return;
+			_activityPlayer = id;
+			_activityLink = key.Substring( split + 1 );
+			_shownVersion = -1;
+			return;
 		}
-		ClearFilters();
-		_target.Text = Fit( key );
-		_targetTyped = _target.Text;
-		Filter();
+		if ( key.StartsWith( "activity/" ) )
+		{
+			_activityLink = key.Substring( "activity/".Length );
+			_shownVersion = -1;
+			return;
+		}
+		_activityLink = null;
+		if ( _data is null ) _data = SuperuserMenuSections.Data( _body );
+		_filters.OpenTarget( key );
 	}
 }

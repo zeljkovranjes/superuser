@@ -1,0 +1,102 @@
+// Only dialog layers blur the background. The palette and anchored popovers keep their own motion.
+.superuser-layer.scrim.modal-layer
+{
+	background-color: rgba( #000000, 0.55 );
+	backdrop-filter: blur( 4px );
+	animation: none;
+	transition: background-color $t-enter $ease-out, backdrop-filter $t-enter $ease-out;
+
+	&:intro, &:outro { background-color: rgba( #000000, 0 ); backdrop-filter: blur( 0px ); }
+	&.closing, &:outro
+	{
+		opacity: 1;
+		pointer-events: none;
+		transition: background-color $t-exit $ease-in, backdrop-filter $t-exit $ease-in;
+	}
+}
+
+.superuser-modal
+{
+	flex-direction: column;
+	background-color: $bg-dialog;
+	border: 1px solid $control-edge;
+	border-radius: $radius;
+	box-shadow: 0px 16px 48px 0px rgba( #000000, 0.48 );
+	overflow: hidden;
+	color: $text;
+	max-width: 92%;
+	max-height: 90%;
+
+	&.size-sm { width: 380px; }
+	&.size-md { width: 460px; }
+	&.size-lg { width: 600px; }
+	&.size-m { width: 560px; }
+	&.size-l { width: 880px; height: 600px; }
+	&.size-sheet { position: absolute; top: 0; right: 0; bottom: 0; width: 480px; max-height: 100%; border-radius: 0; }
+
+	.modal-header
+	{
+		flex-shrink: 0;
+		flex-direction: row;
+		align-items: center;
+		gap: $s-2;
+		padding: $s-3 $s-3 $s-3 18px;
+		border-bottom: 1px solid $hairline;
+		.modal-close:hover { background-color: rgba( $red, 0.17 ); .superuser-icon { color: $red-text; } }
+	}
+	.modal-titles { flex-grow: 1; flex-shrink: 1; min-width: 0; flex-direction: column; gap: 2px; overflow: hidden; }
+	.modal-title { font-family: $font-body; font-size: $fs-body; font-weight: 600; color: $text; }
+	.modal-subtitle { font-family: $font-body; font-size: $fs-badge; color: $text-2; }
+	.modal-tools { flex-shrink: 0; flex-direction: row; gap: $s-1; }
+	.modal-body
+	{
+		flex-direction: column;
+		flex-grow: 1;
+		flex-shrink: 1;
+		min-height: 0;
+		min-width: 0;
+		gap: $s-4;
+		padding: 18px;
+		overflow-x: hidden;
+	}
+	.modal-text { flex-shrink: 0; white-space: pre-line; font-size: $fs-body; line-height: 21px; color: $text; }
+	.modal-footer
+	{
+		flex-shrink: 0;
+		flex-direction: row;
+		justify-content: flex-end;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: $s-2;
+		min-height: $footer-h;
+		padding: $s-3 18px;
+		border-top: 1px solid $hairline;
+		background-color: $bg-recessed;
+		.superuser-button { border-radius: $radius-compact; font-size: $fs-label; }
+		.superuser-button.secondary { border: 1px solid rgba( #ffffff, 0.12 ); }
+	}
+}
+
+.modal-layer > .superuser-modal
+{
+	opacity: 1;
+	transform: scale( 1 ) translateY( 0px );
+	transition: opacity $t-enter $ease-out, transform $t-enter $ease-out;
+	&:intro { opacity: 0; transform: scale( 0.97 ) translateY( 6px ); }
+}
+
+// Delete(false) puts :outro on the layer, not on its children.
+.modal-layer:outro > .superuser-modal
+{
+	opacity: 0;
+	transform: scale( 0.98 ) translateY( 3px );
+	transition: opacity $t-exit $ease-in, transform $t-exit $ease-in;
+}
+
+.reduce-motion .modal-layer > .superuser-modal,
+.reduce-motion .modal-layer > .superuser-modal:intro,
+.reduce-motion .modal-layer:outro > .superuser-modal
+{
+	transform: none;
+	transition: opacity 80ms linear;
+}

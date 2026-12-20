@@ -1,61 +1,25 @@
 /// <summary>
-/// Finds the menu's sections and data feed among the loaded scripts (TypeLibrary: every subclass, made by name)
-/// and calls into sections so that one that throws is cut off with one logged error instead of breaking the menu.
+/// The complete native menu catalog. Installed scripts supply data for SBPageSection, never panel types or feeds.
 /// </summary>
 public static class SuperuserMenuDiscovery
 {
-	const int MostTypes = 128;
-	const int MostKeys = 8;
-
-	/// <summary>One of each loaded section (a duplicate id is skipped with a warning), in rail order.</summary>
 	public static List<SuperuserMenuSlot> Sections( int most )
 	{
-		var slots = new List<SuperuserMenuSlot>();
-		var seen = 0;
-		foreach ( var type in TypeLibrary.GetTypes<SuperuserMenuSection>() )
+		var sections = new List<SuperuserMenuSection>
 		{
-			if ( ++seen > MostTypes || slots.Count >= most ) break;
-			var name = type.ToString();
-			if ( name == "SuperuserMenuSection" ) continue;
-			var slot = Make( name );
-			if ( slot is null ) continue;
-			if ( Has( slots, slot.Id ) )
-			{
-				Log.Warning( "Superuser menu: section '" + slot.Id + "' (" + name + ") is defined twice; the second is skipped." );
-				continue;
-			}
-			slots.Add( slot );
+			new SuperuserHomeSection(), new SuperuserPlayersSection(), new SuperuserReportsSection(),
+			new SuperuserBansSection(), new SuperuserCommandsSection(), new SuperuserSettingsSection(),
+			new SuperuserRanksSection(), new SuperuserLogsSection(), new SuperuserStorageSection(),
+			new SuperuserModulesSection()
+		};
+		var slots = new List<SuperuserMenuSlot>();
+		foreach ( var section in sections )
+		{
+			if ( slots.Count >= most ) break;
+			slots.Add( new SuperuserMenuSlot( section, section.Id(), section.Order() ) );
 		}
 		slots.Sort( ( a, b ) => Compare( a, b ) );
 		return slots;
-	}
-
-	static SuperuserMenuSlot Make( string name )
-	{
-		try
-		{
-			var section = TypeLibrary.Create<SuperuserMenuSection>( name );
-			if ( section is null ) return null;
-			var id = section.Id() ?? "";
-			if ( !SuperuserKey.IsValid( id ) )
-			{
-				Log.Warning( "Superuser menu: section " + name + " has no valid id ('" + id + "'); skipped." );
-				return null;
-			}
-			return new SuperuserMenuSlot( section, id, section.Order() );
-		}
-		catch ( System.Exception e )
-		{
-			Log.Warning( "Superuser menu: section " + name + " couldn't be made: " + e.Message );
-			return null;
-		}
-	}
-
-	static bool Has( List<SuperuserMenuSlot> slots, string id )
-	{
-		for ( int i = 0; i < slots.Count; i++ )
-			if ( slots[i].Id == id ) return true;
-		return false;
 	}
 
 	static int Compare( SuperuserMenuSlot a, SuperuserMenuSlot b )
@@ -64,32 +28,7 @@ public static class SuperuserMenuDiscovery
 		return string.CompareOrdinal( a.Id, b.Id );
 	}
 
-	/// <summary>The loaded feed with the highest priority above 0; null when there is none (the data stays empty).</summary>
-	public static SuperuserMenuFeed Feed()
-	{
-		SuperuserMenuFeed best = null;
-		var bestPriority = 0;
-		var seen = 0;
-		foreach ( var type in TypeLibrary.GetTypes<SuperuserMenuFeed>() )
-		{
-			if ( ++seen > MostTypes ) break;
-			var name = type.ToString();
-			if ( name == "SuperuserMenuFeed" ) continue;
-			try
-			{
-				var feed = TypeLibrary.Create<SuperuserMenuFeed>( name );
-				var priority = feed is null ? 0 : feed.Priority();
-				if ( priority <= bestPriority ) continue;
-				best = feed;
-				bestPriority = priority;
-			}
-			catch ( System.Exception e )
-			{
-				Log.Warning( "Superuser menu: data feed " + name + " couldn't be made: " + e.Message );
-			}
-		}
-		return best;
-	}
+	public static SuperuserMenuFeed Feed() => new SuperuserMenuHostFeed();
 
 	/// <summary>Whether the admin may see the section now: its permission, and its module running.</summary>
 	public static bool Allowed( SuperuserMenuSlot slot, SuperuserMenuData data )
@@ -111,14 +50,17 @@ public static class SuperuserMenuDiscovery
 		}
 	}
 
-	// "" is any admin; otherwise any one of the keys between '|' (at most 8)
+	// Match the host's whole permission list, including the last player actions.
 	static bool HasAny( SuperuserMenuData data, string permission )
 	{
 		if ( !data.IsAdmin() ) return false;
 		if ( permission == "" ) return true;
 		var keys = permission.Split( '|' );
-		for ( int i = 0; i < keys.Length && i < MostKeys; i++ )
-			if ( keys[i].Trim() != "" && data.Has( keys[i].Trim() ) ) return true;
+		foreach ( var key in keys )
+		{
+			var name = key.Trim();
+			if ( name != "" && data.Has( name ) ) return true;
+		}
 		return false;
 	}
 
@@ -159,6 +101,29 @@ public static class SuperuserMenuDiscovery
 		}
 	}
 
+	/// <summary>Dispatch to a running module without selecting, mounting or reparenting its section.</summary>
+	public static void OpenOverlay( Sandbox.UI.Panel from, string id, string key )
+	{
+		var root = SuperuserMenuSections.Root( from );
+		if ( root is null || string.IsNullOrEmpty( key ) ) return;
+		foreach ( var slot in root.Slots )
+		{
+			if ( slot.Id != id ) continue;
+			if ( slot.Broken || !slot.Allowed || !Allowed( slot, root.Data ) ) return;
+			var open = slot.Section.Overlay;
+			if ( open is null ) return;
+			try
+			{
+				open( from, key );
+			}
+			catch ( System.Exception e )
+			{
+				Cut( slot, e );
+			}
+			return;
+		}
+	}
+
 	public static void Open( SuperuserMenuSlot slot, string key )
 	{
 		if ( slot.Broken ) return;
@@ -190,6 +155,7 @@ public static class SuperuserMenuDiscovery
 	static void Cut( SuperuserMenuSlot slot, System.Exception e )
 	{
 		slot.Broken = true;
+		if ( slot.Section is SBPageSection page ) page.Hidden();
 		Log.Error( "Superuser menu: section '" + slot.Id + "' failed and was stopped: " + e.Message );
 		var body = slot.Body;
 		if ( body is null || !body.IsValid() ) return;

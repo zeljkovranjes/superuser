@@ -1,0 +1,108 @@
+.player-profile
+{
+	.player-moderation, .player-notes-preview
+	{
+		.ui-heading { min-height: $row-nav; padding-left: $s-2; }
+		.ui-caption { color: $text-2; }
+		.ui-empty, .player-quiet { font-size: $fs-label; padding: $s-1 $s-2; }
+		.player-list-rows { gap: 0; }
+	}
+
+	.player-mod-block, .player-actions, .player-action-group, .player-notes-preview
+	{
+		flex-direction: column;
+		flex-shrink: 0;
+		min-width: 0;
+		gap: 0;
+	}
+
+	.player-action-group
+	{
+		padding-bottom: $s-2;
+		border-bottom: 1px solid $hairline;
+	}
+
+	.player-action-grid
+	{
+		flex-wrap: wrap;
+		gap: $s-1;
+		.superuser-button
+		{
+			width: 32.5%;
+			height: $row-nav;
+			padding: 0 $s-3;
+			justify-content: flex-start;
+			gap: $s-2;
+			border-radius: $radius-sm;
+			font-size: $fs-label;
+			background-color: $tone-subtle;
+			.superuser-icon { width: $fs-body; height: $fs-body; font-size: $fs-body; color: $text-2; }
+			&:hover, &:focus { background-color: $bg-well-hover; }
+			&.active
+			{
+				color: $accent;
+				.superuser-icon { color: $accent; }
+				background-color: rgba( $accent, $status-fill );
+				&:hover, &:focus { background-color: rgba( $accent, $status-edge ); }
+			}
+			&.warn
+			{
+				color: $amber;
+				.superuser-icon { color: $amber; }
+				background-color: rgba( $amber, $tag-fill );
+				&:hover, &:focus { background-color: rgba( $amber, $tag-edge ); }
+			}
+			&.destructive
+			{
+				color: $red-text;
+				.superuser-icon { color: $red-text; }
+				background-color: rgba( $red, $tag-fill );
+				&:hover, &:focus { background-color: rgba( $red, $tag-edge ); }
+			}
+		}
+	}
+
+	.player-points, .player-left, .player-note-age, .player-restriction .player-by-words,
+	.player-notes-preview .player-by-words, .player-history.dense .table-row .player-name
+	{
+		font-family: $font-ui;
+		font-size: $fs-kbd;
+		font-variant-numeric: tabular-nums;
+	}
+	.player-history.dense .table-cell.grow { font-family: $font-body; font-size: $fs-label; }
+	.player-restrictions, .player-active-box { gap: 0; }
+	.player-restriction, .player-note-preview, .player-note-card
+	{
+		align-items: center;
+		min-height: $row-log;
+		padding: 0 $s-2;
+		gap: $s-2;
+		border-bottom: 1px solid $log-divider;
+		&:hover { border-bottom-color: $log-divider-hover; background-color: $tone-hover; }
+		.player-by { gap: $s-1; min-width: 0; }
+		.player-by-words { min-width: 0; flex-shrink: 1; }
+	}
+	.player-restriction-reason, .player-note-brief { flex-grow: 1; min-width: 0; font-size: $fs-label; }
+	.player-note-preview .player-by { max-width: 28%; }
+	.player-note-age { flex-shrink: 0; color: $text-time; }
+	.player-note-card
+	{
+		padding: $s-1 $s-2;
+		border-radius: 0;
+		background-color: transparent;
+		.player-note-text { font-size: $fs-label; }
+		.player-note-main { gap: 0; }
+	}
+	.player-restriction .superuser-button, .player-notes-preview .superuser-button
+	{
+		height: $row-nav;
+		font-size: $fs-kbd;
+		gap: $s-1;
+	}
+}
+
+.players.compact .player-profile, .player-profile.compact
+{
+	.player-action-grid .superuser-button { width: 49%; padding: 0 $s-2; }
+	.player-restriction { gap: $s-1; padding: 0 $s-1; }
+}

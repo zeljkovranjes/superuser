@@ -1,4 +1,4 @@
-@import "/Code/UI/Controls/SuperuserPalette.scss";
+@import "/Code/UI/Controls/_tokens.scss";
 
 // SuperuserScreenshotViewer: the player (64px avatar, name, Steam ID in mono, when and who took it, the reason), the
 // image on a well (fitted, or at its own size with scrolling), and its size and cost in mono. The wait, a refusal
@@ -8,6 +8,10 @@
 {
 	.hidden { display: none; }
 	.shot-footer-gap { flex-grow: 1; }
+	.window-footer { flex-wrap: wrap; }
+	.window-tools { gap: 0; }
+	// Passive windows size to their content. The fitted image is absolute, so reserve a stage for it.
+	&.passive .shot-stage { min-height: 120px; }
 
 	.shot-position
 	{
@@ -15,7 +19,7 @@
 		justify-content: center;
 		font-family: $font-ui;
 		font-size: $fs-label;
-		letter-spacing: $track;
+		font-variant-numeric: tabular-nums;
 		color: $text-2;
 	}
 }
@@ -25,6 +29,7 @@
 	flex-direction: column;
 	flex-grow: 1;
 	min-height: 0;
+	min-width: 0;
 	gap: $s-3;
 
 	.shot-header
@@ -35,14 +40,14 @@
 		flex-shrink: 0;
 	}
 
-	.shot-words { flex-direction: column; min-width: 0; flex-grow: 1; gap: 2px; }
+	.shot-words { flex-direction: column; min-width: 0; flex-grow: 1; flex-shrink: 1; gap: $s-1; }
 	.shot-line { flex-direction: row; align-items: center; min-width: 0; gap: $s-2; }
 
 	.shot-name
 	{
 		font-family: $font-body;
-		font-size: 16px;
-		font-weight: 600;
+		font-size: 18px;
+		font-weight: 700;
 		color: $text;
 	}
 
@@ -51,7 +56,7 @@
 		flex-shrink: 0;
 		font-family: $font-ui;
 		font-size: $fs-label;
-		letter-spacing: $track;
+		font-variant-numeric: tabular-nums;
 		color: $text-2;
 		white-space: nowrap;
 	}
@@ -69,14 +74,17 @@
 	{
 		position: relative;
 		flex-grow: 1;
-		min-height: 120px;
+		min-height: 0;
+		flex-basis: 0;
 		background-color: $bg-well;
+		border-radius: $radius;
 		overflow: hidden;
 		align-items: center;
 		justify-content: center;
 
 		&.actual
 		{
+			border-radius: 0;
 			overflow: scroll;
 			align-items: flex-start;
 			justify-content: flex-start;
@@ -110,8 +118,10 @@
 
 	.shot-message
 	{
-		max-width: 480px;
-		padding: $s-4;
+		max-width: 92%;
+		padding: $s-3;
+		white-space: normal;
+		line-height: 20px;
 		text-align: center;
 		font-family: $font-body;
 		font-size: $fs-body;
@@ -123,11 +133,13 @@
 	.shot-facts
 	{
 		flex-direction: row;
+		flex-wrap: wrap;
+		row-gap: $s-1;
 		align-items: center;
 		flex-shrink: 0;
 		font-family: $font-ui;
 		font-size: $fs-label;
-		letter-spacing: $track;
+		font-variant-numeric: tabular-nums;
 		color: $text-2;
 		white-space: nowrap;
 	}

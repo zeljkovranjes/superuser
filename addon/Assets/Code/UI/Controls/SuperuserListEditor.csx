@@ -91,9 +91,14 @@ public sealed class SuperuserListEditor : Sandbox.UI.Panel
 
 	void AddPill( string item )
 	{
-		var pill = _items.AddChild<Sandbox.UI.Panel>( "list-item" );
-		pill.AddChild( new Sandbox.UI.Label( item ) ).AddClass( "list-item-text" );
 		System.Action remove = () => { Remove( item ); };
+		Pill( _items, item, remove );
+	}
+
+	public static void Pill( Sandbox.UI.Panel parent, string item, System.Action remove )
+	{
+		var pill = parent.AddChild<Sandbox.UI.Panel>( "list-item" );
+		pill.AddChild( new Sandbox.UI.Label( item ) ).AddClass( "list-item-text" );
 		pill.AddChild( new SuperuserIconButton( "close", "Remove " + item, "", remove ) );
 	}
 

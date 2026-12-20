@@ -1,8 +1,8 @@
-@import "/Code/UI/Controls/SuperuserPalette.scss";
+@import "/Code/UI/Controls/_tokens.scss";
 
 // SuperuserCodeEditor: fills its window's body. A toolbar on a tone, the find bar, the code in a well with its line
 // numbers in a gutter told apart by tone (no divider), the footer on a tone. Code 13px Roboto Mono on 20px lines
-// (Ctrl+= / Ctrl+- size it). The one colour exception: Save is green while something isn't saved.
+// (Ctrl+= / Ctrl+- size it). Gutter and entry must retain matching line heights and top insets.
 
 .superuser-code-editor
 {
@@ -20,21 +20,28 @@
 		align-items: center;
 		flex-shrink: 0;
 		height: $bar-h;
-		gap: 2px;
+		gap: $s-1;
 		padding: 0 $s-2;
-		background-color: $tone-alt;
+		background-color: $bg-raised;
 
 		.tool-gap { width: $s-2; }
-		.code-save .superuser-icon { color: $green; opacity: 1; }
+		.code-save
+		{
+			margin-left: auto;
+			background-color: $text;
+			.superuser-icon { color: $on-light; opacity: 1; }
+			&:hover { background-color: #ffffff; }
+			&:active { background-color: $text-2; }
+		}
 	}
 
 	.find-bar
 	{
 		flex-direction: column;
 		flex-shrink: 0;
-		gap: 4px;
-		padding: 4px $s-2;
-		background-color: $tone-alt;
+		gap: $s-1;
+		padding: $s-1 $s-2 $s-2 $s-2;
+		background-color: $bg-raised;
 
 		&.hidden { display: none; }
 	}
@@ -43,18 +50,22 @@
 	{
 		flex-direction: row;
 		align-items: center;
-		gap: 6px;
+		gap: $s-1;
 		height: $row;
 
 		&.hidden { display: none; }
 	}
 
-	.find-label { width: 40px; font-family: $font-body; font-size: $fs-label; color: $text-2; }
+	.find-label { width: 48px; font-family: $font-body; font-size: $fs-label; color: $text-2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 	.find-entry
 	{
 		flex-grow: 1;
-		height: 24px;
+		flex-shrink: 1;
+		min-width: 64px;
+		height: $row;
+		border-radius: $radius-sm;
+		caret-color: $accent;
 		padding: 0 8px;
 		align-items: center;
 		background-color: $bg-well;
@@ -62,26 +73,32 @@
 		font-size: $fs-label;
 		color: $text;
 
-		&:focus { outline: 1px solid $focus-ring; }
+		&:focus { background-color: $bg-well-hover; }
 	}
 
 	.find-tool
 	{
-		height: 24px;
+		height: $row;
+		min-width: $hit;
+		max-width: 22%;
+		flex-shrink: 1;
 		padding: 0 8px;
+		border-radius: $radius-sm;
 		align-items: center;
-		font-size: $fs-kbd;
-		letter-spacing: 0.04em;
+		font-family: $font-body;
+		font-weight: 600;
+		font-size: $fs-label;
+		white-space: nowrap;
 		color: $text-2;
 		cursor: pointer;
 		transition: background-color $t-hover $ease-out;
 
 		&:hover { background-color: $tone-hover; color: $text; }
-		&.on { background-color: $tone-active; color: $text; font-weight: 700; }
+		&.on { background-color: $bg-selected; color: $accent; }
 		&.hidden { display: none; }
 	}
 
-	.find-count { min-width: 72px; font-size: $fs-kbd; color: $text-2; text-align: right; white-space: nowrap; }
+	.find-count { min-width: 64px; max-width: 20%; font-size: $fs-label; color: $text-2; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 	.code-body
 	{
@@ -113,7 +130,7 @@
 		font-family: $font-ui;
 		font-size: 13px;
 		line-height: 20px;
-		color: $text-3;
+		color: $text-2;
 		white-space: pre;
 		text-align: right;
 	}
@@ -133,7 +150,7 @@
 		font-size: 13px;
 		line-height: 20px;
 		color: $text;
-		caret-color: $text;
+		caret-color: $accent;
 	}
 
 	.code-footer
@@ -144,8 +161,8 @@
 		gap: $s-3;
 		height: $row;
 		padding: 0 $s-3;
-		background-color: $tone-alt;
-		font-size: $fs-kbd;
+		background-color: $bg-raised;
+		font-size: $fs-label;
 		color: $text-2;
 	}
 
@@ -163,5 +180,5 @@
 		&.error { color: $red-text; cursor: pointer; }
 	}
 
-	.printed { flex-shrink: 0; max-width: 240px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.printed { flex-shrink: 1; min-width: 0; max-width: 35%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }

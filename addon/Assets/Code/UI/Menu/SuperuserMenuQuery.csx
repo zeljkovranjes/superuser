@@ -32,8 +32,8 @@ public sealed class SuperuserMenuQuery
 	public void CopyFrom( SuperuserMenuQuery other )
 	{
 		List = Clip( other.List );
-		Key = Clip( other.Key );
-		Search = Clip( other.Search );
+		Key = List == "module" && SuperuserKey.IsValid( other.Key ) ? other.Key : Clip( other.Key );
+		Search = List == "rankaccess" ? other.Search : Clip( other.Search );
 		Page = Math.Max( 0, other.Page );
 	}
 

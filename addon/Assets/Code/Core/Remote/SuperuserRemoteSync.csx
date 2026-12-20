@@ -46,6 +46,9 @@ public sealed class SuperuserRemoteSync
 	string _broken = "";
 	double _clock;
 	double _active;
+	double _nextTest;
+	int _testId;
+	public string Test { get; private set; } = "";
 	double _failedAt = -1.0;
 	// A restore stopped part way: nothing is sent again until the owner chooses (Restore, Upload, Retry or Connect)
 	bool _restoreStopped;
@@ -76,6 +79,7 @@ public sealed class SuperuserRemoteSync
 	public int Total { get; private set; }
 	/// <summary>Unix seconds of the last answered request, 0 for never.</summary>
 	public long LastOk { get; private set; }
+	public int LatencyMs { get; private set; } = -1;
 
 	/// <summary>Whether record changes must be marked pending now (also while a restore is read, so a failed one loses nothing).</summary>
 	public bool Tracking => Config is not null && (Config.On || _upload) && State != "restart";
@@ -149,6 +153,8 @@ public sealed class SuperuserRemoteSync
 		if ( failed is not null ) return "Couldn't save superuser/private/remote.cfg: " + failed;
 		_restoreStopped = false;
 		Config = config;
+		LastOk = 0;
+		LatencyMs = -1;
 		Pending = new SuperuserRemotePending();
 		_broken = "";
 		_upload = false;
@@ -169,6 +175,8 @@ public sealed class SuperuserRemoteSync
 
 	void Begin( string step )
 	{
+		Test = "";
+		_testId = 0;
 		_open.Clear();
 		_outbox.Clear();
 		_batch = null;
@@ -222,6 +230,19 @@ public sealed class SuperuserRemoteSync
 		return null;
 	}
 
+	/// <summary>One read-only init. Never enter the normal init/claim path, even with an empty database.</summary>
+	public string TestConnection()
+	{
+		if ( Config is null ) return "Remote storage isn't connected.";
+		if ( Busy ) return "Remote storage is busy. Wait until it finishes.";
+		if ( _clock < _nextTest ) return "Wait five seconds between connection tests.";
+		_nextTest = _clock + 5.0;
+		Test = "testing";
+		SendInit();
+		_testId = _nextId;
+		return null;
+	}
+
 	/// <summary>Tries again after a failure, a pause or while the service doesn't answer. Null, or why not.</summary>
 	public string Retry()
 	{
@@ -242,6 +263,8 @@ public sealed class SuperuserRemoteSync
 		var failed = config ?? pending ?? staged;
 		Config = null;
 		Pending = new SuperuserRemotePending();
+		Test = "";
+		_testId = 0;
 		_open.Clear();
 		_outbox.Clear();
 		_batch = null;
@@ -474,6 +497,14 @@ public sealed class SuperuserRemoteSync
 		if ( Config is null || !_open.Remove( request.Id ) ) return;
 		_active = clock;
 		var reply = SuperuserRemoteReply.Read( request.Answer, request.Kind );
+		if ( request.Id == _testId )
+		{
+			_testId = 0;
+			Test = reply.Readable && reply.Ok ? "ok" : "failed";
+			LatencyMs = reply.Readable ? request.LatencyMs : -1;
+			if ( Test == "ok" ) LastOk = nowMs / 1000;
+			return;
+		}
 		// The last piece must apply the batch: "stored" for it is no answer the protocol gives
 		var lastPiece = request.Kind == "push" && _batch is not null && request.U == _batch.U && request.Piece == _batch.Pieces.Count - 1;
 		if ( !reply.Readable || (reply.Ok && lastPiece && !reply.Done) )
@@ -484,6 +515,7 @@ public sealed class SuperuserRemoteSync
 		_backoff.Answered();
 		_stepFails = 0;
 		LastOk = nowMs / 1000;
+		LatencyMs = request.LatencyMs;
 		if ( !reply.Ok )
 		{
 			Refused( request, reply, clock, nowMs );

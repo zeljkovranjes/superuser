@@ -1,7 +1,5 @@
 /// <summary>
-/// One restriction in force (a ban or a voice gag), as the Bans section lists it. Plain data, filled by the menu's
-/// data provider with the active restrictions this admin may see (bans with ban, unban or history permission; gags
-/// with gag, ungag or history), newest first.
+/// One visible ban or gag. Edit history, revocation details and evidence identifiers are fetched on inspection only.
 /// </summary>
 public sealed class SuperuserMenuRestriction
 {
@@ -34,6 +32,31 @@ public sealed class SuperuserMenuRestriction
 
 	/// <summary>Whether it was made by the warning policy (not owned by any one staff member).</summary>
 	public bool Policy { get; set; }
+
+	public string State { get; set; } = "";
+	public bool CanLift { get; set; }
+	public bool CanEdit { get; set; }
+	public long RevokedTicks { get; set; }
+	public string RevokedBy { get; set; } = "";
+	public string RevokeReason { get; set; } = "";
+	public bool Anticheat { get; set; }
+	public string ClipId { get; set; } = "";
+	public long BlockedTicks { get; set; }
+	public string BlockedId { get; set; } = "";
+
+	public string Player => Name == "" ? SuperuserLocale.Text( "Unknown player" ) : Name;
+	public string Issuer => ActorName != "" ? ActorName : ActorSteamId != "" ? ActorSteamId : SuperuserLocale.Text( "Server" );
+	public string TypeName => SuperuserLocale.Text( Kind == "gag" ? "Gag" : Ip ? "IP ban" : "Ban" );
+	public string Source => Anticheat ? "CAnticheat" : SuperuserLocale.Text( Policy ? "Warning policy" : ActorSteamId == "" ? "Server" : "Manual" );
+	public string Tone => State == "revoked" ? "ok" : State == "expired" ? "muted" : ExpiresTicks == 0 ? "error" : "warn";
+
+	public string Status( long now )
+	{
+		if ( State == "revoked" ) return SuperuserLocale.Text( Kind == "gag" ? "Ungagged" : "Unbanned" );
+		if ( State == "expired" || (ExpiresTicks > 0 && ExpiresTicks <= now) ) return SuperuserLocale.Text( "Expired" );
+		if ( ExpiresTicks == 0 ) return SuperuserLocale.Text( "Permanent" );
+		return SuperuserPlayersText.Left( ExpiresTicks, now ).Substring( 3 );
+	}
 
 	/// <summary>Changes made to this restriction after it was issued, oldest first.</summary>
 	public List<SuperuserMenuEdit> Edits { get; set; } = new List<SuperuserMenuEdit>();

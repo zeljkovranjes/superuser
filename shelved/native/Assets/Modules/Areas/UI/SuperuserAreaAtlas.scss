@@ -1,0 +1,88 @@
+@import "/Code/UI/Controls/_tokens.scss";
+
+.area-atlas
+{
+	position: relative;
+	flex-grow: 1;
+	flex-basis: 0;
+	min-width: 0;
+	min-height: 0;
+	overflow: hidden;
+	pointer-events: all;
+	background-color: #15171c;
+	border-radius: $radius;
+	font-family: $font-ui;
+	font-size: $fs-label;
+	font-weight: 600;
+	color: $text;
+
+	.atlas-map, .atlas-ink, .atlas-pin, .atlas-level, .atlas-scale, .atlas-position, .atlas-message
+	{
+		position: absolute;
+		pointer-events: none;
+		white-space: nowrap;
+	}
+
+	.atlas-map, .atlas-ink
+	{
+		left: 0;
+		top: 0;
+		width: 100%;
+		height: 100%;
+		background-size: 100% 100%;
+		background-repeat: no-repeat;
+	}
+
+	.atlas-pin, .atlas-level
+	{
+		align-items: center;
+		justify-content: center;
+		text-align: center;
+		background-color: $bg-window;
+		box-shadow: 0 2px 6px rgba( #000000, 0.36 );
+	}
+
+	.atlas-pin
+	{
+		width: 28px;
+		height: 28px;
+		border: 2px solid $text;
+		border-radius: 50%;
+		font-weight: 700;
+
+		&.first { background-color: $bg-selected; box-shadow: 0 0 0 2px $text; }
+		&.selected { background-color: $accent; color: $on-light; }
+		&.active { background-color: $text; color: $on-light; transform: scale( 1.15 ); }
+		&.first.active { background-color: $accent; box-shadow: 0 0 0 3px $text; }
+	}
+
+	.atlas-level
+	{
+		z-index: 6;
+		width: 72px;
+		height: 28px;
+		border-radius: $radius-sm;
+		&.active { background-color: $accent; color: $on-light; }
+	}
+
+	.atlas-scale, .atlas-position
+	{
+		text-shadow: 0 1px 2px rgba( #000000, 0.8 );
+		color: $text;
+	}
+
+	.atlas-scale { left: 14px; bottom: 18px; }
+	.atlas-position { right: $s-3; bottom: $s-2; max-width: 68%; overflow: hidden; }
+	.atlas-message
+	{
+		left: $s-4;
+		top: $s-4;
+		right: $s-4;
+		color: $text-2;
+		font-family: $font-body;
+		font-size: $fs-label;
+		white-space: normal;
+	}
+
+	.hidden { display: none; }
+}

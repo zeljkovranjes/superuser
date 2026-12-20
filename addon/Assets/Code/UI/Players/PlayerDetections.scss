@@ -1,0 +1,26 @@
+.player-profile
+{
+	.player-detections
+	{
+		flex-shrink: 0;
+		min-width: 0;
+		.metric-strip { flex-grow: 1; min-width: 0; }
+		.metric-cell { padding: $s-2; }
+		.metric-value { font-size: $fs-body; }
+	}
+
+	.player-flag.activity-row
+	{
+		height: auto;
+		padding: $s-2 $s-3;
+		gap: $s-3;
+		.detection-words { flex-direction: column; flex-grow: 1; flex-basis: 0; min-width: 0; gap: $s-2; }
+		.detection-line { align-items: center; flex-shrink: 0; gap: $s-3; min-width: 0; }
+		.status-badge { max-width: 40%; min-width: 0; flex-shrink: 1; }
+		.status-mark, .status-mark > label { min-width: 0; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; }
+		.player-flag-check { flex-grow: 1; flex-shrink: 1; width: auto; color: $text-strong; font-weight: 600; }
+		.player-flag-when { width: auto; }
+		.player-flag-detail { flex-grow: 0; color: $text-soft; font-size: $fs-label; }
+		.player-watch { max-width: 26%; color: $accent; }
+	}
+}

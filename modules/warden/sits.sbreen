@@ -1,0 +1,66 @@
+settings {
+    sitranks: string = "" @group("Warden Sits") @label("Allowed staff ranks") @description("Optional comma-separated rank IDs. Empty allows any authorized rank. Include owner to allow owners when filtering.")
+    autoreturn: bool = true @group("Warden Sits") @label("Return everyone on End") @description("Restore original positions and facing. Remove leaves a participant here; Return always sends them back.")
+    private: bool = true @group("Warden Sits") @label("Isolate voice and public chat")
+    sitshield: bool = true @group("Warden Sits") @label("Protect participants from damage")
+    sitdisarm: bool = true @group("Warden Sits") @label("Prevent weapon fire") @description("Holster weapons for everyone in a Sit. Disable to allow weapons. Building, tools and player grabs stay blocked.")
+    sitspot: bool = true @group("Warden Sits") @label("Use saved map location") @description("Set a location with /sitspot here, or clear it with /sitspot clear. Without one, find space near you.")
+}
+on("permissions")() {
+    permission.declare("warden.sit", "Manage Sits", "Start a meeting and manage your participants. Requires Bring and Teleport.", "admin")
+    permission.declare("warden.spots", "Set Sit location", "Save or clear this map's staff meeting point.", "admin")
+}
+when settings.sits {
+    command "sitspot"(mode:enum("here", "clear")) {
+        perm: "warden.spots"
+        description: "Set the Sit location to your current position or clear this map's location."
+        let world = game.mapKey()
+        if (world == "") { command.reject("This map has no stable ID.") return }
+        let key = "spot_" + text.slice(world, 0, 40)
+        let saved = kv.get(key)
+        if (saved != "" && text.slice(saved, 0, 64) != world) { command.reject("This map's storage key is already in use.") return }
+        if (mode == "clear") { kv.delete(key) return }
+        let point = space.position(caller)
+        if (point == "" || game.seated(caller) || !game.alive(caller)) { command.reject("Stand at the meeting point first.") return }
+        kv.set(key, world + point)
+    }
+    command "sit"(target:player) {
+        perm: "warden.sit"
+        immunity: true
+        description: "Start a protected Sit with this player."
+        let ranks = text.replace(text.lower(settings.sitranks), " ", "")
+        if (ranks != "" && !text.contains("," + ranks + ",", "," + caller.rank + ",")) { command.reject("Your rank cannot start Sits.") return }
+        let point = ""
+        let world = game.mapKey()
+        if (settings.sitspot && world != "") {
+            let saved = kv.get("spot_" + text.slice(world, 0, 40))
+            if (text.slice(saved, 0, 64) == world) { point = text.slice(saved, 64, 32) }
+        }
+        if (!session.start(target, point, settings.autoreturn, settings.private, settings.sitshield, settings.sitdisarm)) { return }
+        session.hud("Staff Sit", "Add:sitadd:add,Remove:sitremove:member,Return:sitreturn:member,End:sitend:none,Logs:sitlogs:member:logs")
+        hooks.emit("start", caller.id + ":" + target.id)
+    }
+    command "sitadd"(target:player) {
+        perm: "warden.sit"
+        immunity: true
+        description: "Bring a player into your Sit."
+        if (session.add(target)) { hooks.emit("add", caller.id + ":" + target.id) }
+    }
+    command "sitremove"(target:player) {
+        perm: "warden.sit"
+        immunity: true
+        description: "Release a Sit participant here without teleporting them."
+        if (session.remove(target, false)) { hooks.emit("remove", caller.id + ":" + target.id) }
+    }
+    command "sitreturn"(target:player) {
+        perm: "warden.sit"
+        immunity: true
+        description: "Release a Sit participant at their original position."
+        if (session.remove(target, true)) { hooks.emit("return", caller.id + ":" + target.id) }
+    }
+    command "sitend"() {
+        perm: "warden.sit"
+        description: "End your Sit for all participants."
+        if (session.end()) { hooks.emit("end", caller.id) }
+    }
+}

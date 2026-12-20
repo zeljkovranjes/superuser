@@ -1,6 +1,4 @@
-// Layers, popovers, dropdown lists, modals, context menus and command-bar status: raised neutral surfaces with the
-// window's outline, rows highlighted by tone. Popovers 100ms, modals 150ms (fade and 6px rise). Imported by
-// SuperuserControls.scss.
+// The layer owns outside clicks. Shadows belong to the surfaces; only the lists and modal body scroll.
 
 .superuser-layer
 {
@@ -30,6 +28,7 @@
 	}
 
 	&.scrim.closing { transition: opacity $t-open $ease-in; }
+	&.closing .superuser-popover { pointer-events: none; }
 }
 
 .superuser-popover
@@ -37,16 +36,19 @@
 	position: absolute;
 	flex-direction: column;
 	min-width: 220px;
+	max-width: 94%;
 	max-height: 80%;
-	padding: 12px;
-	gap: 8px;
+	padding: $s-3;
+	gap: $s-2;
 	background-color: $bg-raised;
-	border: 1px solid $line-outline;
+	border-radius: $radius;
+	box-shadow: 0px 8px 24px 0px rgba( #000000, 0.46 );
 	color: $text;
 	pointer-events: all;
 	opacity: 0;
 
 	&.placed { opacity: 1; animation: superuser-pop $t-pop $ease-out 1; }
+	&.above.placed { animation: superuser-pop-up $t-pop $ease-out 1; }
 
 	&.dropdown-popover
 	{
@@ -55,49 +57,141 @@
 		max-height: 400px;
 		padding: 4px;
 		gap: 0px;
+		background-color: $bg-raised;
+		border: 1px solid $control-edge;
+		border-radius: $radius-compact;
+		box-shadow: 0 8px 32px rgba( #000000, 0.4 );
+		.option.highlight { background-color: $bg-well-hover; }
+	}
+
+	&.dropdown-popover.glide-select
+	{
+		.option.highlight { background-color: transparent; }
+		.option:active { transform: scale( 0.98 ); }
+		transform-origin: left top;
+		transform: translateY( -4px ) scale( 0.96 );
+		&.above { transform-origin: left bottom; transform: translateY( 4px ) scale( 0.96 ); }
+
+		// Start after placement, so the first frame already faces the right edge. The layer fades on exit.
+		&.placed { animation: none; opacity: 0; }
+		&.revealed
+		{
+			opacity: 1;
+			transform: translateY( 0px ) scale( 1 );
+			transition: opacity 180ms cubic-bezier(0.23,1,0.32,1), transform 180ms cubic-bezier(0.23,1,0.32,1);
+		}
 	}
 
 	&.context-popover { min-width: 200px; max-width: 400px; padding: 4px; gap: 0px; }
 }
 
-.dropdown-popover > .superuser-search-field { margin: 0 0 4px 0; }
+@keyframes superuser-pop-up
+{
+	0% { opacity: 0; transform: translateY( 4px ); }
+	100% { opacity: 1; transform: translateY( 0px ); }
+}
+
+.reduce-motion .superuser-popover.above.placed { animation: superuser-fade 80ms linear 1; }
+
+.superuser-layer.closing .dropdown-popover.placed
+{
+	transition: opacity $t-pop $ease-in, transform $t-pop $ease-in;
+}
+
+.reduce-motion
+{
+	.superuser-popover.dropdown-popover.placed { animation: none; transform: none; transition: none; }
+	.dropdown-list .option, .dropdown-list .option-text { transition: none; }
+	.dropdown-list .option:active { transform: none; }
+}
+
+.dropdown-popover > .superuser-search-field
+{
+	margin-bottom: $s-1;
+	.superuser-search { min-width: 0; flex-shrink: 1; }
+}
 
 .dropdown-list
 {
+	// The moving plate's offset is measured from the list, not its padded popover.
+	position: relative;
 	flex-direction: column;
+	gap: 2px;
 	flex-shrink: 1;
+	min-height: 0;
+	min-width: 0;
+	overflow-x: hidden;
+	overflow-y: scroll;
 
+	// Recent / All introduce a section. Named groups within the catalog use quieter inset captions.
 	.list-heading
 	{
 		flex-shrink: 0;
-		height: 24px;
-		padding: 0 8px 2px 8px;
-		align-items: flex-end;
+		height: $row;
+		padding: 0 $s-2;
+		margin-top: $s-2;
+		align-items: center;
+		background-color: $bg-window;
+		border-radius: $radius-compact;
 		font-family: $font-body;
-		font-size: $fs-label;
-		font-weight: 600;
-		color: $text-2;
+		font-size: 13px;
+		font-weight: 700;
+		color: $text;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+
+		&.list-group
+		{
+			height: 28px;
+			padding-left: $s-3;
+			background-color: $tone-alt;
+			font-size: $fs-label;
+			color: $text-2;
+		}
+
+		&.list-recent, &:first-child { margin-top: 0; }
 	}
 
-	.list-empty { padding: 6px 8px; font-size: $fs-body; color: $text-2; }
+	.list-empty { padding: $s-2; font-size: $fs-body; color: $text-2; white-space: normal; }
 
 	.option
 	{
+		position: relative;
 		flex-shrink: 0;
+		min-width: 0;
+		max-width: 100%;
 		flex-direction: row;
-		gap: 12px;
+		gap: $s-3;
 		height: $row;
-		padding: 0 8px;
+		padding: 0 32px 0 $s-3;
 		align-items: center;
+		border-radius: $radius-compact;
 		overflow: hidden;
 		cursor: pointer;
-		transition: background-color $t-hover $ease-out;
+		transition: transform 120ms cubic-bezier(0.23,1,0.32,1);
 
-		&:hover, &.highlight { background-color: $tone-hover; .option-text { color: $text; } }
-		&.selected { background-color: $tone-active; .option-text { color: $text; font-weight: 700; } }
+		// Hover and keyboard share the moving plate. The committed check stays put as it moves.
+		&:hover, &.highlight { .option-text { color: $text; } }
+		&.selected { background-color: rgba( $bg-well-hover, 0.6 ); }
+		&.selected.highlight { background-color: transparent; }
+		&.selected .option-text { color: $accent; font-weight: 600; }
 	}
 
-	.option-texts { flex-direction: row; flex-grow: 1; flex-shrink: 1; min-width: 0; }
+	.option-check
+	{
+		position: absolute;
+		right: $s-3;
+		top: 50%;
+		transform: translateY( -50% );
+		width: 14px;
+		height: 14px;
+		font-size: 14px;
+		color: $accent;
+	}
+
+	.option-texts { flex-direction: row; align-items: center; flex-grow: 1; flex-shrink: 1; min-width: 0; overflow: hidden; }
+	.option.hinted .option-texts { min-width: 140px; }
 
 	.option-text
 	{
@@ -106,86 +200,55 @@
 		color: $text-2;
 		white-space: nowrap;
 		flex-shrink: 0;
+		transition: color $t-open cubic-bezier(0.23,1,0.32,1);
 
 		&.match { color: $text; font-weight: 700; }
 		&.superuser-cjk { font-family: $font-cjk; }
 		&:last-child { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 	}
-	.option-hint { flex-shrink: 0; margin-left: auto; font-family: $font-ui; font-size: $fs-kbd; color: $text-2; white-space: nowrap; }
-}
-
-.dropdown-popover.mono .dropdown-list .option-text { font-family: $font-ui; font-size: $fs-label; letter-spacing: 0.04em; }
-
-.superuser-modal
-{
-	flex-direction: column;
-	background-color: $bg-window;
-	border: 1px solid $line-outline;
-	color: $text;
-	max-width: 92%;
-	max-height: 90%;
-	animation: superuser-rise $t-open $ease-out 1;
-
-	&.size-m { width: 560px; min-height: 200px; }
-	&.size-l { width: 880px; height: 600px; }
-	&.size-sheet { position: absolute; top: 0; right: 0; bottom: 0; width: 480px; max-height: 100%; }
-	&.confirm.size-m { width: 420px; min-height: 0px; }
-
-	.modal-header
+	.option-hint
 	{
-		flex-shrink: 0;
-		flex-direction: row;
-		align-items: center;
-		gap: 8px;
-		min-height: $bar-h;
-		padding: 8px 6px 8px 12px;
-		background-color: $tone-alt;
-	}
-
-	.modal-titles { flex-grow: 1; flex-shrink: 1; min-width: 0; flex-direction: column; gap: 2px; overflow: hidden; }
-
-	.modal-title
-	{
-		font-family: $font-body;
-		font-size: 14px;
-		font-weight: 600;
-		color: $text;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-
-	.modal-subtitle
-	{
-		font-family: $font-body;
+		flex-shrink: 1;
+		min-width: 0;
+		max-width: 42%;
+		margin-left: auto;
+		font-family: $font-ui;
 		font-size: $fs-label;
 		color: $text-2;
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
+}
 
-	.modal-tools { flex-direction: row; flex-shrink: 0; }
-	.modal-body { flex-grow: 1; flex-direction: column; gap: 8px; padding: 12px; }
-	.modal-text { font-size: $fs-body; line-height: 20px; color: $text; }
+.dropdown-popover.mono .dropdown-list .option-text { font-family: $font-ui; font-size: $fs-label; letter-spacing: 0.04em; }
 
-	.modal-footer
+// Descriptions (e.g. prefix animations) get their own line. Shortcuts stay in the trailing column above.
+.dropdown-popover.described .dropdown-list .option.hinted
+{
+	flex-direction: column;
+	align-items: stretch;
+	justify-content: center;
+	height: 48px;
+	gap: 2px;
+
+	.option-texts { flex-grow: 0; flex-shrink: 0; }
+	.option-hint
 	{
 		flex-shrink: 0;
-		flex-direction: row;
-		justify-content: flex-end;
-		align-items: center;
-		gap: 8px;
-		height: $footer-h;
-		padding: 0 12px;
-		background-color: $tone-alt;
+		max-width: 100%;
+		margin-left: 0;
+		font-family: $font-body;
+		font-size: 13px;
 	}
 }
 
 .superuser-context
 {
 	flex-direction: column;
+	flex-shrink: 1;
 	min-width: 200px;
+	min-height: 0;
 	color: $text;
 
 	.item
@@ -193,9 +256,10 @@
 		flex-shrink: 0;
 		flex-direction: row;
 		align-items: center;
-		gap: 10px;
+		gap: $s-3;
 		height: $row;
-		padding: 0 8px;
+		padding: 0 $s-2;
+		border-radius: $radius-sm;
 		cursor: pointer;
 		transition: background-color $t-hover $ease-out;
 
@@ -203,14 +267,15 @@
 		.item-label { color: $text-2; }
 
 		&:hover, &.highlight, &.open { background-color: $tone-hover; .superuser-icon { opacity: 1; } .item-label { color: $text; } }
+		&.highlight, &.open { background-color: $bg-selected; .superuser-icon { color: $accent; } }
 		&:active { background-color: $tone-press; }
 		&.destructive { .superuser-icon { color: $red-text; } .item-label { color: $red-text; } }
 
 		&.disabled
 		{
 			cursor: default;
-			&:hover { background-color: transparent; }
-			.superuser-icon { opacity: 0.25; }
+			&:hover, &:active { background-color: transparent; }
+			.superuser-icon { opacity: 0.25; color: $text-2; }
 			.item-label { color: $text-3; }
 		}
 	}
@@ -234,9 +299,9 @@
 	.context-heading
 	{
 		flex-shrink: 0;
-		height: 24px;
-		padding: 0 8px 2px 8px;
-		align-items: flex-end;
+		height: 28px;
+		padding: 0 $s-2;
+		align-items: center;
 		font-family: $font-body;
 		font-size: $fs-label;
 		font-weight: 600;
@@ -253,47 +318,67 @@
 		flex-direction: row;
 		align-items: center;
 		gap: 8px;
-		height: 32px;
-		padding: 0 8px;
+		height: $bar-h;
+		padding: 0 $s-2;
 
-		.player-name { min-width: 0; font-size: $fs-body; color: $text; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+		.player-name { min-width: 0; flex-shrink: 1; font-size: $fs-body; font-weight: 600; color: $text; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	}
 
 	// A gap, not a line
 	.context-separator { flex-shrink: 0; height: 8px; }
 }
 
-// Quiet single-line status strip used only outside the admin menu (e.g. command bar while playing)
-.superuser-toasts
+.superuser-popover.context-popover.player-context
 {
-	position: absolute;
-	left: 0;
-	right: 0;
-	bottom: 20px;
-	flex-direction: column;
-	align-items: center;
-	z-index: 600;
-	pointer-events: none;
+	background-color: $bg-dialog;
+	border: 1px solid $hairline;
+	border-radius: $radius-popover;
+	.superuser-context
+	{
+		.item, .context-locked { height: $row-nav; gap: $s-2; padding: 0 $s-2; }
+		.item-label { font-size: $fs-label; }
+		.context-player { height: $row-log; }
+		.context-separator { height: 1px; background-color: $hairline; margin: $s-1; }
+		.context-locked
+		{
+			align-items: center;
+			flex-shrink: 0;
+			pointer-events: none;
+			background-color: $tone-subtle;
+			border-radius: $radius-compact;
+			.superuser-icon, .item-label { color: $text-time; font-size: $fs-kbd; }
+		}
+	}
 }
 
 .superuser-toast
 {
-	max-width: 520px;
-	height: 28px;
-	flex-direction: row;
+	position: absolute;
+	right: $s-5;
+	bottom: $s-5;
+	width: 356px;
+	max-width: 92%;
+	min-height: 48px;
+	z-index: 600;
 	align-items: center;
-	gap: 8px;
-	padding: 0 10px;
-	background-color: $bg-window;
-	border: 1px solid $line-outline;
+	gap: $s-2;
+	padding: $s-3 $s-4;
+	background-color: $bg-raised;
+	border: 1px solid $control-edge;
+	border-radius: $radius-popover;
+	box-shadow: 0px 4px 16px 0px rgba( #000000, 0.42 );
+	overflow: hidden;
 	pointer-events: none;
-	animation: superuser-fade $t-open $ease-out 1;
+	animation: superuser-toast-rise 400ms cubic-bezier(0.16, 1, 0.3, 1) 1;
+	&.returning { transition: margin-bottom 300ms cubic-bezier(0.22, 1.28, 0.32, 1); }
+	.toast-icon, .toast-text { pointer-events: none; }
+	.toast-close { flex-shrink: 0; width: 20px; height: 20px; }
 
 	.toast-icon
 	{
 		flex-shrink: 0;
 		font-family: $font-icons;
-		font-size: 13px;
+		font-size: $icon;
 		color: $text-2;
 	}
 
@@ -306,30 +391,64 @@
 		flex-grow: 1;
 		flex-shrink: 1;
 		min-width: 0;
-		white-space: nowrap;
+		max-height: 60px;
+		white-space: normal;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		font-family: $font-body;
-		font-size: $fs-label;
+		font-size: $fs-body;
+		line-height: 20px;
 		color: $text;
 	}
 
 	.toast-action
 	{
 		flex-shrink: 0;
-		height: 20px;
-		padding: 0 8px;
+		height: $button-h;
+		max-width: 40%;
+		padding: 0 $s-2;
+		border-radius: $radius-compact;
 		background-color: $tone-hover;
-		font-size: $fs-kbd;
+		font-size: $fs-body;
 		color: $text;
 		pointer-events: all;
 
 		&:hover { background-color: $tone-active; }
 	}
 
+	.toast-time
+	{
+		position: absolute;
+		left: 0;
+		bottom: 0;
+		width: 100%;
+		height: 2px;
+		background-color: $accent;
+		pointer-events: none;
+	}
+	&.ok .toast-time { background-color: $green; }
+	&.warn .toast-time { background-color: $amber; }
+	&.error .toast-time { background-color: $red-text; }
 	&.leaving
 	{
 		opacity: 0;
-		transition: opacity $t-toast-out $ease-in;
+		transform: translateY( 100% );
+		animation: none;
+		transition: opacity 200ms $ease-in, transform 240ms $ease-in;
+		pointer-events: none;
+		.toast-action, .toast-close { pointer-events: none; }
 	}
+}
+
+.superuser-ui.open .superuser-toast:not(.leaving) { pointer-events: all; cursor: grab; }
+.superuser-ui:not(.open) .superuser-toast { pointer-events: none; .toast-close, .toast-action { pointer-events: none; } }
+@keyframes superuser-toast-rise
+{
+	0% { transform: translateY( 100% ); opacity: 0; }
+	100% { transform: translateY( 0 ); opacity: 1; }
+}
+.reduce-motion .superuser-toast
+{
+	&.returning, &.leaving { transform: none; transition: opacity 80ms linear; }
+	.toast-time { display: none; }
 }

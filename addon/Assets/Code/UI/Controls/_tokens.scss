@@ -1,0 +1,117 @@
+// Superuser UI system. Import this file in standalone stylesheets; partials inherit it from their entry point.
+// Reuse Code/UI/Components before adding controls. The root loads their styles from SuperuserControls.scss.
+//   SuperuserModal.Open(parent, "sm"|"md"|"lg", title, subtitle) hosts ModalShell: Body, Tools, optional Footer/AddAction.
+//   StatusBadge.Add(parent, text, tone) and TagPill.Add(parent, text, category, click) reuse chip/button state.
+//   SearchInput.Compact (icon and /) or .Plain; FilterChip.Add and .SetActive. The caller owns filters and key routing.
+//   EmptyState.Add, .Action; SectionHeader.Add, .Toggle. Pass translated labels. Leave data and permissions in the panel.
+//   MetricStrip and AttentionStrip share the compact dashboard layout. Never use decorative status dots.
+//   ui-nav > ui-tabs > SuperuserSegmented.tabs and SuperuserTable.dense share navigation and row rhythm.
+
+// Type: Gothic A1 for UI labels, headings and body text; Roboto Mono for the SUPERUSER wordmark, numbers, keys and code; Superuser CJK for CJK locales
+$font-ui: "Roboto Mono";
+$font-body: "Gothic A1";
+$font-cjk: "Superuser CJK";
+$font-icons: "Superuser Icons"; // our icon glyphs (SuperuserIcons): font-size is the icon's size
+$fs-section: 10px;
+$fs-badge: 11px;
+$fs-kbd: 12px;
+$fs-label: 13px;      // secondary labels, table headers, numeric values
+$fs-body: 14px;
+$fs-title: 15px;
+$track: 0.035em;
+$track-title: 0.07em;
+$track-brand: 0.22em;
+
+// Spacing scale
+$s-1: 4px;
+$s-2: 8px;
+$s-3: 12px;
+$s-4: 16px;
+$s-5: 24px;
+
+// Shared row and hit targets. Window's collapsed height also includes its two border pixels.
+$row: 32px;
+$row-nav: 30px;
+$row-log: 36px;
+$hit: 32px;
+$icon: 16px;
+$button-h: 32px;
+$bar-h: 40px;
+$footer-h: 52px;
+$radius-compact: 4px;
+$radius-sm: 5px;
+$radius-popover: 6px;
+$radius: 8px;
+$radius-lg: 14px;
+
+// Surfaces, darkest to lightest: the window, a well (fields), a raised popup; tones over any of them
+$bg-window: #121316;
+$bg-well: #22242a;
+$bg-well-hover: #2b2e35;
+$bg-raised: #191a1e;
+$bg-dialog: #14161a;
+$bg-recessed: rgba( #000000, 0.22 );
+$bg-search: rgba( #000000, 0.25 );
+$hairline: rgba( #ffffff, 0.06 );
+$control-edge: rgba( #ffffff, 0.10 );
+$chip-edge: rgba( #ffffff, 0.08 );
+$tone-subtle: rgba( #ffffff, 0.04 );
+$log-divider: rgba( #687280, 0.10 );
+$log-divider-hover: rgba( #8793a3, 0.16 );
+$bg-selected: #303239;
+$accent: #79d9cc;
+$tone-alt: #191b20;   // every other table row
+$tone-hover: rgba( #ffffff, 0.055 ); // overlay on a control
+// Opaque stops keep alternating and selected rows from flashing white as their opacity changes.
+$row-hover: #383e47;
+$row-selected-hover: #454c56;
+$tone-active: rgba( #ffffff, 0.09 ); // the picked row, tab or segment
+$tone-press: rgba( #000000, 0.18 );  // a control being pressed
+$scrim: rgba( #050506, 0.6 );
+
+// Text
+$text: #f0f1f3;
+$text-2: #a9adb6;
+$text-3: rgba( #ffffff, 0.38 );       // quiet section headers and disabled controls
+$text-strong: rgba( #ffffff, 0.95 );
+$text-soft: rgba( #ffffff, 0.72 );
+$text-time: rgba( #ffffff, 0.55 );
+$text-quiet: rgba( #ffffff, 0.32 );
+$on-light: #121316;   // text on a light fill (primary button, toggle on)
+
+// Outcomes only (and red for destructive)
+$green: #4cc27e;
+$amber: #e0a84a;
+$red: #e0584a;
+$red-text: #ff6e60;
+$status-info: #91c9ff;
+$status-ok-soft: #88b59b;
+$tag-neutral: #b2bfce;
+$tag-permissions: #c7b7ef;
+$tag-config: #92cbd8;
+$tag-moderation: #e4b67c;
+$status-fill: 0.12;
+$status-edge: 0.30;
+$tag-fill: 0.07;
+$tag-edge: 0.16;
+
+// Fade severity into the row surface. Keep the left edge free of borders and marker strips.
+$row-danger: linear-gradient( to right, rgba( $red-text, $status-fill ), rgba( $red-text, 0 ) 30% );
+$row-warning: linear-gradient( to right, rgba( $amber, $status-fill ), rgba( $amber, 0 ) 30% );
+$row-info: linear-gradient( to right, rgba( $status-info, $tag-fill ), rgba( $status-info, 0 ) 30% );
+$row-automatic: linear-gradient( to right, rgba( $tag-permissions, $status-fill ), rgba( $tag-permissions, 0 ) 30% );
+
+// Motion (CSS classes only, never per-frame style)
+$t-hover: 80ms;
+$t-press: 60ms;
+$t-section: 120ms;
+$t-open: 150ms;
+$t-enter: 140ms;
+$t-exit: 90ms;
+$t-pop: 100ms;
+$t-toast-in: 150ms;
+$t-toast-out: 200ms;
+$t-glow: 600ms;
+// No spaces inside: the engine's animation shorthand splits on them and takes the pieces for the keyframes' name
+$ease-out: cubic-bezier(0.33,1,0.68,1);
+$ease-in: cubic-bezier(0.32,0,0.67,0);

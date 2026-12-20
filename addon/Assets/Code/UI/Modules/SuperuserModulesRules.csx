@@ -29,24 +29,13 @@ public static class SuperuserModulesRules
 		return state == "running" ? "ok" : state == "failed" ? "error" : "muted";
 	}
 
-	public static string SourceWords( SuperuserMenuModule module ) => SuperuserLocale.Text( module.Source == "workshop" ? "Workshop" : "Bundled" );
+	public static string SourceWords( SuperuserMenuModule module ) => SuperuserLocale.Text( module.Source == "registry" ? "Registry" : "Local" );
 
-	/// <summary>
-	/// What it added, counted: "3 commands, 2 permissions, 1 section", from its details when they are here, else the
-	/// host's count; "Nothing" only for a running module that added nothing, "" while it isn't running.
-	/// </summary>
-	public static string Added( SuperuserMenuModule module )
+	public static string VersionWords( SuperuserMenuModule module )
 	{
-		if ( !module.Running ) return "";
-		var parts = new List<string>();
-		if ( module.Commands.Count > 0 ) parts.Add( Count( module.Commands.Count, "command" ) );
-		if ( module.Permissions.Count > 0 ) parts.Add( Count( module.Permissions.Count, "permission" ) );
-		if ( module.Sections.Count > 0 ) parts.Add( Count( module.Sections.Count, "section" ) );
-		if ( parts.Count > 0 ) return string.Join( ", ", parts );
-		return module.Added != "" ? module.Added : SuperuserLocale.Text( "Nothing" );
+		var version = module.Version.Trim();
+		return version == "" || version.StartsWith( "v" ) || version.StartsWith( "V" ) ? version : "v" + version;
 	}
-
-	static string Count( int amount, string noun ) => amount + " " + noun + (amount == 1 ? "" : "s");
 
 	public static SuperuserMenuModule Find( SuperuserMenuData data, string id )
 	{
@@ -79,6 +68,7 @@ public static class SuperuserModulesRules
 	/// </summary>
 	public static void Switch( Sandbox.UI.Panel anyPanel, SuperuserMenuData data, SuperuserMenuModule module, bool on )
 	{
+		if ( !data.Has( SuperuserPermissions.ModulesManage ) || !SuperuserKey.IsValid( module.Id ) || on == module.Enabled ) return;
 		var title = module.Title != "" ? module.Title : module.Id;
 		if ( on )
 		{

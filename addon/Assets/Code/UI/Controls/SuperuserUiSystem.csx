@@ -9,8 +9,27 @@ public sealed class SuperuserUiSystem : GameObjectSystem
 	{
 	}
 
+	/// <summary>Only call with a captured, empty script action. Its only failure is a stale binding.</summary>
+	public static bool CurrentCallback( System.Action canary )
+	{
+		if ( canary is null ) return false;
+		try { canary(); return true; }
+		catch ( System.Exception ) { return false; }
+	}
+
 	/// <summary>What the admin UI remembers between plays.</summary>
 	public SuperuserUiMemory UiMemory { get; private set; } = new SuperuserUiMemory();
+
+	SuperuserAuroraPalette _aurora;
+	public SuperuserAuroraPalette Aurora
+	{
+		get
+		{
+			if ( _aurora is null )
+				_aurora = new SuperuserAuroraPalette( UiMemory, Connection.Local is null ? "" : Connection.Local.SteamId.ToString() );
+			return _aurora;
+		}
+	}
 
 	/// <summary>When a control last kept an Escape for itself (<see cref="SuperuserEscape"/>).</summary>
 	public float EscapeTakenAt { get; set; } = -100f;

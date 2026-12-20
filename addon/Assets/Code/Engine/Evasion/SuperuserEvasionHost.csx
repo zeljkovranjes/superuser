@@ -205,11 +205,11 @@ public sealed class SuperuserEvasionHost
 		var held = kick && KickedLately( join.SteamId );
 		var kicked = held ? " Not kicked again: kicked less than an hour ago." : kick ? Kick( state, connection, join ) : "";
 		if ( kick && !held ) Kicked( join.SteamId );
-		Alert( state, host, join, result, kicked );
+		Alert( state, host, join, result, kicked, kick && !held );
 	}
 
 	// Staff with admin.evasion.review hear the score with its evidence; the audit keeps it in one line
-	void Alert( SuperuserHostState state, SuperuserHost host, SuperuserEvasionJoin join, SuperuserEvasionResult result, string kicked )
+	void Alert( SuperuserHostState state, SuperuserHost host, SuperuserEvasionJoin join, SuperuserEvasionResult result, string kicked, bool removed )
 	{
 		var who = $"{join.Name} ({join.SteamId})";
 		var lines = new List<string> { $"Ban evasion: {who}. {result.Summary}{kicked}" };
@@ -224,7 +224,9 @@ public sealed class SuperuserEvasionHost
 		state.TellHolders( host, SuperuserPermissions.EvasionReview, string.Join( "\n", lines ) );
 		// On staff's Home with the player's other join alerts (staff with the review key heard it with its evidence just now)
 		state.JoinWatch.Flag( state, join.SteamId, $"Ban evasion: {result.Summary}", SuperuserPermissions.EvasionReview, false );
-		state.Audit( Guid.NewGuid().ToString(), SuperuserAuditStage.Outcome, SuperuserRankResolver.Console, "Superuser", "evasion", "",
+		// A score or a backoff alone is not a blocked join. Link only actual removals.
+		var linked = removed ? state.Data.Ledger.Active( result.BannedSteamId, SuperuserModerationKind.Ban, SuperuserHostState.Now() ) : null;
+		state.Audit( Guid.NewGuid().ToString(), SuperuserAuditStage.Outcome, SuperuserRankResolver.Console, "Superuser", "evasion", linked is null ? "" : linked.Id,
 			new List<string> { join.SteamId, result.BannedSteamId }, "success", $"{who}: {result.Summary}{kicked} Evidence: {string.Join( "; ", rows )}" );
 	}
 

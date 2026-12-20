@@ -10,6 +10,15 @@ public sealed class SuperuserSandboxGrabHook : Component, IPhysgunEvent, ICarryE
 		if ( e.Cancelled ) return;
 		var host = SuperuserHost.Find( Scene );
 		if ( host is null ) return;
+		// A script handling player gestures replaces the native force path. Both peers and the
+		// native host grip check must refuse it, even before the pairwise refusal sweep runs.
+		var adapter = host.Adapter as SuperuserSandboxAdapter;
+		if ( adapter is not null && (adapter.PlayerGestures && GameObject.Components.Get<Player>() is not null
+			|| adapter.Interactions is not null && (adapter.Interactions.Busy( e.Grabber ) || adapter.Interactions.Busy( GameObject.Network.Owner ) && GameObject.Components.Get<Player>() is not null)) )
+		{
+			e.Cancelled = true;
+			return;
+		}
 		var refused = host.State is null
 			? SuperuserSandboxGrabs.Refused( host.NoGrab, e.Grabber, GameObject )
 			: host.State.Modules.Grabbing( host.State, host.Adapter, e.Grabber, GameObject, false );

@@ -12,6 +12,7 @@ public sealed class SuperuserMenuModule
 
 	/// <summary>Whether it is running now.</summary>
 	public bool Running { get; set; }
+	public bool Sidebar { get; set; } = true;
 
 	/// <summary>Why it isn't running ("needs canticheat 2.0"); "" when it runs or was turned off.</summary>
 	public string Problem { get; set; } = "";
@@ -19,8 +20,9 @@ public sealed class SuperuserMenuModule
 	/// <summary>One sentence: what it does.</summary>
 	public string Description { get; set; } = "";
 
-	/// <summary>"bundled" (comes with Superuser) or "workshop" (another addon carries it).</summary>
-	public string Source { get; set; } = "bundled";
+	/// <summary>Only registry installs have a remotely verified pin. Drafts stay private to owners.</summary>
+	public string Source { get; set; } = "local";
+	public string Package { get; set; } = "";
 
 	/// <summary>Whether it is switched on (it may still have failed to start: see <see cref="Problem"/>).</summary>
 	public bool Enabled { get; set; }

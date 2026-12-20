@@ -12,6 +12,10 @@ public sealed class SuperuserCommandBarPanel : Sandbox.UI.Panel
 
 	Sandbox.UI.Panel _box;
 	SuperuserSuggestField _field;
+	Sandbox.UI.Label _ghostMeasure;
+	Sandbox.UI.Label _ghostTail;
+	string _ghostLine = "";
+	string _ghostKey = "";
 	Sandbox.UI.Panel _usage;
 	Sandbox.UI.Label _help;
 	List<SuperuserPlayerCandidate> _candidates = new List<SuperuserPlayerCandidate>();
@@ -43,6 +47,12 @@ public sealed class SuperuserCommandBarPanel : Sandbox.UI.Panel
 		var box = _box;
 		_field = box.AddChild( new SuperuserSuggestField( SuperuserLocale.Text( "Type a command" ) ) );
 		_field.AddClass( "command-bar-field" );
+		// A non-interactive mirror aligns the suffix to the typed text without touching the actual command.
+		var ghost = _field.AddChild<Sandbox.UI.Panel>( "command-ghost" );
+		_ghostMeasure = ghost.AddChild( new Sandbox.UI.Label( "" ) );
+		_ghostMeasure.AddClass( "ghost-measure" );
+		_ghostTail = ghost.AddChild( new Sandbox.UI.Label( "" ) );
+		_ghostTail.AddClass( "ghost-tail" );
 		// Suggestions open under the whole bar, never over the usage and help lines under the field
 		_field.ListAnchor = _box;
 		_field.Limit( MostLength );
@@ -55,7 +65,7 @@ public sealed class SuperuserCommandBarPanel : Sandbox.UI.Panel
 		_field.Picked = picked;
 		System.Action<string> entered = Enter;
 		_field.Entered = entered;
-		var hint = box.AddChild<Sandbox.UI.Panel>( "command-bar-hint" );
+		var hint = box.AddChild<Sandbox.UI.Panel>( "command-bar-hint superuser-scroll" );
 		_usage = hint.AddChild<Sandbox.UI.Panel>( "command-bar-usage" );
 		_help = hint.AddChild( new Sandbox.UI.Label( "" ) );
 		_help.AddClass( "command-bar-help" );
@@ -70,19 +80,7 @@ public sealed class SuperuserCommandBarPanel : Sandbox.UI.Panel
 	/// False once a script reload has made this panel's callbacks stale (typing would throw "The script closure is no
 	/// longer current"): the bar then makes a new panel. Cheap; ask about once a second.
 	/// </summary>
-	public bool CallbacksCurrent()
-	{
-		try
-		{
-			var canary = _canary;
-			canary();
-			return true;
-		}
-		catch ( System.Exception )
-		{
-			return false;
-		}
-	}
+	public bool CallbacksCurrent() => SuperuserUiSystem.CurrentCallback( _canary );
 
 	/// <summary>Updates placeholders and hints when the active language changes.</summary>
 	public void RefreshLocale()
@@ -118,7 +116,9 @@ public sealed class SuperuserCommandBarPanel : Sandbox.UI.Panel
 	public override void Tick()
 	{
 		base.Tick();
-		if ( _focusRetries <= 0 || Done ) return;
+		if ( Done ) return;
+		UpdateGhost();
+		if ( _focusRetries <= 0 ) return;
 		if ( _stripSlash && _field.Text == "/" )
 		{
 			_field.Text = "";
@@ -126,6 +126,21 @@ public sealed class SuperuserCommandBarPanel : Sandbox.UI.Panel
 		}
 		if ( !_field.HasFieldFocus ) _field.FocusField();
 		_focusRetries--;
+	}
+
+	// Show exactly the extra characters Tab would insert, only for a prefix at the end of the input.
+	// Picking a player can replace a name with a Steam ID; a replacement is never a suffix.
+	void UpdateGhost()
+	{
+		var text = _field.Text;
+		var suggestion = _field.Highlighted;
+		var key = suggestion is not null && text.Length > 0 && _field.Caret == text.Length && _field.HasFieldFocus ? suggestion.Key : "";
+		if ( key == _ghostKey && (key == "" || text == _ghostLine) ) return;
+		_ghostLine = text;
+		_ghostKey = key;
+		var suffix = key.Length > text.Length && key.ToLowerInvariant().StartsWith( text.ToLowerInvariant() ) ? key.Substring( text.Length ).TrimEnd() : "";
+		_ghostMeasure.Text = suffix == "" ? "" : text;
+		_ghostTail.Text = suffix;
 	}
 
 	public void Close()
@@ -141,6 +156,7 @@ public sealed class SuperuserCommandBarPanel : Sandbox.UI.Panel
 		_focusRetries = 0;
 		_field.Close();
 		_field.BlurField();
+		UpdateGhost();
 	}
 	// A press on the layer around the bar (not on the bar) closes it
 	protected override void OnMouseDown( Sandbox.UI.MousePanelEvent e )

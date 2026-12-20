@@ -1,0 +1,165 @@
+// The strip stays outside the scrolling tab bodies. Keep room for the live status under the map ID.
+.maps-current
+{
+	flex-shrink: 0;
+	align-items: center;
+	gap: $s-2;
+	height: 62px;
+	padding: $s-1 $s-2;
+	background-color: $bg-raised;
+	border: 1px solid $hairline;
+	border-radius: $radius-popover;
+
+	.maps-current-thumb
+	{
+		width: 80px;
+		height: 45px;
+		flex-shrink: 0;
+		align-items: center;
+		justify-content: center;
+		background-color: $bg-well;
+		background-size: cover;
+		background-position: center;
+		border-radius: $radius-compact;
+		.superuser-icon { color: $text-3; }
+	}
+
+	.maps-current-words
+	{
+		flex-direction: column;
+		flex-grow: 1;
+		flex-basis: 140px;
+		min-width: 0;
+		.maps-current-title { color: $text-strong; font-weight: 600; font-size: $fs-title; line-height: 18px; }
+		.maps-current-status { font-size: $fs-kbd; line-height: 16px; color: $amber; }
+		.maps-current-status.red { color: $red-text; }
+	}
+
+	.superuser-button.maps-current-ident
+	{
+		align-self: flex-start;
+		height: 18px;
+		padding: 0;
+		gap: $s-1;
+		max-width: 100%;
+		font-family: $font-ui;
+		font-size: $fs-kbd;
+		font-weight: 400;
+		color: $text-time;
+		.superuser-icon { width: $s-3; height: $s-3; font-size: $fs-kbd; color: $text-3; }
+		&:hover, &:focus { background-color: transparent; color: $text; .superuser-icon { color: $accent; } }
+	}
+
+	> .superuser-button
+	{
+		min-width: 0;
+		flex-shrink: 1;
+		height: $row-nav;
+		gap: $s-1;
+		padding: 0 $s-2;
+		font-size: $fs-label;
+		border-radius: $radius-sm;
+		.superuser-icon { color: $text-2; }
+	}
+}
+
+.maps .superuser-button.session-lock
+{
+	height: $row-nav;
+	border-radius: $radius-lg;
+	gap: $s-1;
+	font-size: $fs-label;
+	.superuser-icon { color: $text-2; }
+	&.locked
+	{
+		color: $amber;
+		border-color: rgba( $amber, $status-edge );
+		background-color: rgba( $amber, $status-fill );
+		.superuser-icon { color: $amber; }
+		&:hover, &:focus { background-color: rgba( $amber, $tag-edge ); }
+	}
+}
+
+.maps-session
+{
+	flex-direction: column;
+	flex-grow: 1;
+	flex-basis: 0;
+	min-height: 0;
+	overflow-x: hidden;
+
+	.session-column
+	{
+		flex-direction: column;
+		flex-shrink: 0;
+		width: 100%;
+		max-width: 720px;
+		gap: $s-2;
+	}
+
+	.session-card
+	{
+		flex-direction: column;
+		flex-shrink: 0;
+		background-color: rgba( $text, 0.02 );
+		border: 1px solid $hairline;
+		border-radius: $radius;
+		overflow: hidden;
+		.ui-heading { height: $row-nav; padding: 0 $s-3; color: $text-time; }
+		.ui-caption { letter-spacing: $track-title; }
+		&.session-danger
+		{
+			background-image: $row-danger;
+			.ui-heading { color: $red-text; }
+		}
+	}
+
+	.superuser-row
+	{
+		justify-content: flex-end;
+		padding: $s-2 $s-3;
+		gap: $s-2;
+		border-top: 1px solid $hairline;
+		border-radius: 0;
+		&:hover { background-color: $tone-subtle; }
+		.row-label
+		{
+			width: auto;
+			flex-direction: column;
+			align-items: stretch;
+			justify-content: center;
+			flex-grow: 1;
+			flex-shrink: 1;
+			flex-basis: 180px;
+			min-width: 0;
+		}
+		.row-name { font-weight: 600; color: $text-strong; line-height: 20px; }
+		.session-hint { font-size: $fs-label; line-height: 18px; color: $text-time; }
+		.superuser-button { font-size: $fs-label; }
+		> .superuser-field { min-width: 0; flex-grow: 1; flex-basis: 220px; max-width: 320px; }
+	}
+}
+
+.maps.compact
+{
+	.maps-current
+	{
+		gap: $s-1;
+		.maps-current-thumb { width: 64px; height: 36px; }
+		> .superuser-button { padding: 0 $s-1; font-size: $fs-kbd; }
+		.maps-quick.secondary .superuser-icon { display: none; }
+	}
+	.maps-session .superuser-row
+	{
+		padding: $s-2;
+		.superuser-button { padding: 0 $s-2; font-size: $fs-kbd; }
+	}
+}
+
+// The target picker lives in a separate modal layer, not under .maps.
+.session-target
+{
+	.command-field { align-items: center; gap: $s-2; flex-shrink: 0; }
+	.superuser-user-picker { flex-grow: 1; flex-basis: 0; min-width: 0; }
+	.hidden { display: none; }
+}

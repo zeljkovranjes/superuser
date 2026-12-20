@@ -1,12 +1,12 @@
 /// <summary>
-/// A dropdown: its value in a filled well (28px, no outline, no underline) with a 12px chevron at the right edge; the
+/// A dropdown: its value in a filled well with a chevron at the right edge; the
 /// well lifts a tone under the mouse and while open, the chevron turned over. A long value ends in an ellipsis, the
 /// whole in its tooltip. Its list is a raised surface 4px below the well (above when there's no room), fading in and
-/// sliding 4px (100ms), placed so each row's text starts exactly under the closed value, at most 480 by 400, on the
+/// scaling from the anchor, placed so each row's text starts exactly under the closed value, at most 480 by 400, on the
 /// root so nothing clips it:
-/// - rows 28px; under the mouse or the keys a tone lighter; the picked one in full text at a heavier weight; a
+/// - a gliding highlight under the mouse or the keys; a check on the committed value; a
 ///   choice's secondary text (<see cref="AddWithHint"/>) right-aligned and dimmer; group headings
-///   (<see cref="AddGroup"/>) in mono capitals; it scrolls (superuser-scroll) and keeps the highlighted row in view;
+///   (<see cref="AddGroup"/>); it scrolls (superuser-scroll) and keeps the highlighted row in view;
 /// - eight choices or more: a search well on top that filters as you type, the typed letters in full text, and your
 ///   recent choices pinned under "Recent"; fewer: typing a letter jumps to the next choice starting with it;
 /// - keyboard: Up and Down move, Enter picks, Escape closes (Escape closes the top layer).
@@ -17,8 +17,7 @@ public sealed class SuperuserDropdown : Sandbox.UI.Panel
 {
 	const int SearchFrom = 8;
 	const int MostRecent = 3;
-	// How far the list stands out past the control on each side: its 1px outline, 4px inside and a row's 8px less the
-	// well's own 8px, so a row's text starts where the closed value does (UI pixels; trued once laid out by Align)
+	// The list's 1px border and 4px padding. Rows and the closed field have matching text insets.
 	const float Indent = 5f;
 
 	Sandbox.UI.Panel _field;
@@ -29,10 +28,14 @@ public sealed class SuperuserDropdown : Sandbox.UI.Panel
 	// Each choice's group heading ("" when it doesn't start a group), and the heading the next choice added starts
 	List<string> _groups = new List<string>();
 	string _nextGroup = "";
+	bool _wide;
+	bool _described;
 	List<string> _recent = new List<string>();
 
 	SuperuserPopover _popover;
 	Sandbox.UI.Panel _list;
+	Sandbox.UI.Panel _glide;
+	bool _placeHighlight;
 	SuperuserTextField _search;
 	string _query = "";
 	string _typed = "";
@@ -45,6 +48,7 @@ public sealed class SuperuserDropdown : Sandbox.UI.Panel
 	bool _aligned;
 
 	public string Value { get; private set; } = "";
+	public string Placeholder { get; set; } = "";
 
 	/// <summary>The value Reset puts back.</summary>
 	public string Default { get; set; } = "";
@@ -56,6 +60,11 @@ public sealed class SuperuserDropdown : Sandbox.UI.Panel
 	public System.Action<SuperuserDropdown> Opened { get; set; }
 
 	public bool IsOpen => _popover is not null && _popover.IsOpen;
+	public bool PreferAbove { get; set; }
+	public bool Glide { get; set; }
+
+	/// <summary>For named records such as ranks: always show search and include the stable ID in matches.</summary>
+	public bool SearchById { get; set; }
 
 	/// <summary>Its value and list in mono type (a property row's values are mono); Gothic otherwise.</summary>
 	public bool Mono
@@ -67,12 +76,24 @@ public sealed class SuperuserDropdown : Sandbox.UI.Panel
 	public SuperuserDropdown()
 	{
 		AddClass( "superuser-dropdown" );
+		AcceptsFocus = true;
 
 		_field = AddChild<Sandbox.UI.Panel>( "field" );
 		_text = _field.AddChild( new Sandbox.UI.Label( "" ) );
 		_text.AddClass( "text" );
 		SuperuserIcons.Add( _field, "chevron-down" ).AddClass( "chevron" );
 		_field.AddEventListener( "onclick", Toggle );
+	}
+
+	public void Loading( bool busy ) => SuperuserLatticeLoader.SetBusy( _field, busy );
+
+	/// <summary>Compact closed face; the searchable list keeps its full labels.</summary>
+	public void Badge( string icon, string caption )
+	{
+		var glyph = SuperuserIcons.Add( _field, icon );
+		_field.SetChildIndex( glyph, 0 );
+		_text.Text = caption;
+		_text.RemoveClass( "superuser-cjk" );
 	}
 
 	public void Add( string value, string label )
@@ -86,6 +107,11 @@ public sealed class SuperuserDropdown : Sandbox.UI.Panel
 		_values.Add( value );
 		_labels.Add( label );
 		_hints.Add( hint ?? "" );
+		if ( !string.IsNullOrEmpty( hint ) )
+		{
+			_wide = true;
+			if ( hint.Length > 24 ) _described = true;
+		}
 		_groups.Add( _nextGroup );
 		_nextGroup = "";
 		Show();
@@ -95,6 +121,7 @@ public sealed class SuperuserDropdown : Sandbox.UI.Panel
 	public void AddGroup( string title )
 	{
 		_nextGroup = title ?? "";
+		if ( _nextGroup != "" ) _wide = true;
 	}
 
 	/// <summary>Takes every choice away (to list others).</summary>
@@ -105,6 +132,8 @@ public sealed class SuperuserDropdown : Sandbox.UI.Panel
 		_labels.Clear();
 		_hints.Clear();
 		_groups.Clear();
+		_wide = false;
+		_described = false;
 		_nextGroup = "";
 		_recent.Clear();
 		Show();
@@ -113,6 +142,7 @@ public sealed class SuperuserDropdown : Sandbox.UI.Panel
 	/// <summary>Shows a value; <paramref name="notify"/> also tells <see cref="Changed"/>.</summary>
 	public void Set( string value, bool notify )
 	{
+		if ( IsOpen && value != Value ) MarkSelection( value );
 		Value = value;
 		Show();
 		var changed = Changed;
@@ -140,42 +170,47 @@ public sealed class SuperuserDropdown : Sandbox.UI.Panel
 			return;
 		}
 
+		if ( HasClass( "disabled" ) ) return;
+		Focus();
 		_popover = SuperuserPopover.Below( _field );
+		_popover.PreferAbove = PreferAbove;
+		_popover.Layer.RememberFocus();
 		_popover.AddClass( "dropdown-popover" );
+		_popover.SetClass( "glide-select", Glide );
 		_popover.SetClass( "mono", Mono );
+		_popover.SetClass( "described", _described );
 		// Straight under its well (above when there's no room), 4px below it. It reaches Indent past the control on each
 		// side, so a row's text starts exactly where the closed value does, and is at least that wide; longer choices
 		// widen it up to 480
 		_popover.Gap = 4f;
 		_popover.Indent = Indent;
 		_aligned = false;
-		_popover.Style.MinWidth = Sandbox.UI.Length.Pixels( _field.Box.Rect.Width * ScaleFromScreen + Indent * 2f );
+		_popover.Style.MinWidth = Sandbox.UI.Length.Pixels( (_field.Box.Rect.Width * ScaleFromScreen + Indent * 2f).Clamp( _wide ? 260f : 120f, 480f ) );
 		System.Func<string, bool> keys = Key;
 		_popover.Keys = keys;
-		System.Action closed = () => RemoveClass( "open" );
+		System.Action closed = () =>
+		{
+			_popover.RemoveClass( "revealed" );
+			RemoveClass( "open" );
+		};
 		_popover.Layer.Closed = closed;
 		AddClass( "open" );
 
 		_search = null;
 		_query = "";
 		_typed = "";
-		if ( _values.Count >= SearchFrom )
+		if ( SearchById || _values.Count >= SearchFrom )
 		{
 			var field = _popover.AddChild<Sandbox.UI.Panel>( "superuser-search-field" );
 			SuperuserIcons.Add( field, "search" );
 			_search = field.AddChild( new SuperuserTextField() );
 			_search.AddClass( "superuser-search" );
-			_search.Placeholder = "Type to filter";
+			_search.Placeholder = SuperuserLocale.Text( "Type to filter" );
 			_search.Keys = keys;
 		}
 		_list = _popover.AddChild<Sandbox.UI.Panel>( "dropdown-list superuser-scroll" );
 		Rebuild();
-		if ( _search is not null ) _search.Focus();
-		else
-		{
-			_popover.AcceptsFocus = true;
-			_popover.Focus();
-		}
+		_popover.AcceptsFocus = _search is null;
 
 		var opened = Opened;
 		if ( opened is not null ) opened( this );
@@ -185,26 +220,29 @@ public sealed class SuperuserDropdown : Sandbox.UI.Panel
 	void Rebuild()
 	{
 		_list.DeleteChildren( true );
+		_list.ScrollOffset = Vector2.Zero;
+		if ( Glide ) _glide = _list.AddChild<Sandbox.UI.Panel>( "option-glide" );
 		_rows.Clear();
 		_rowValues.Clear();
 		_rowLabels.Clear();
 
 		if ( _query == "" && _values.Count >= SearchFrom && _recent.Count > 0 )
 		{
-			_list.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Recent" ) ) ).AddClass( "list-heading" );
+			_list.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Recent" ) ) ).AddClass( "list-heading list-recent" );
 			foreach ( var value in _recent )
 			{
 				var i = _values.IndexOf( value );
 				if ( i >= 0 ) Row( i );
 			}
-			_list.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "All" ) ) ).AddClass( "list-heading" );
+			if ( _groups[0] == "" ) _list.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "All" ) ) ).AddClass( "list-heading list-group" );
 		}
 
 		for ( int i = 0; i < _values.Count; i++ )
 		{
-			if ( _query != "" && !_labels[i].ToLowerInvariant().Contains( _query ) ) continue;
+			if ( _query != "" && !_labels[i].ToLowerInvariant().Contains( _query )
+				&& !(SearchById && _values[i].ToLowerInvariant().Contains( _query )) ) continue;
 			// A group's heading before its first choice (while nothing is typed)
-			if ( _query == "" && _groups[i] != "" ) _list.AddChild( new Sandbox.UI.Label( _groups[i] ) ).AddClass( "list-heading" );
+			if ( _query == "" && _groups[i] != "" ) _list.AddChild( new Sandbox.UI.Label( _groups[i] ) ).AddClass( "list-heading list-group" );
 			Row( i );
 		}
 
@@ -212,7 +250,8 @@ public sealed class SuperuserDropdown : Sandbox.UI.Panel
 
 		_highlight = _rowValues.IndexOf( Value );
 		if ( _highlight < 0 && _rows.Count > 0 && _query != "" ) _highlight = 0;
-		Highlight();
+		_placeHighlight = _highlight >= 0;
+		if ( _placeHighlight ) _rows[_highlight].AddClass( "highlight" );
 	}
 
 	void Row( int index )
@@ -220,7 +259,6 @@ public sealed class SuperuserDropdown : Sandbox.UI.Panel
 		var value = _values[index];
 		var label = _labels[index];
 		var row = _list.AddChild<Sandbox.UI.Panel>( "option" );
-		row.SetClass( "selected", value == Value );
 		// Its text in pieces round the typed letters: the whole text is the tooltip when the last piece is cut
 		var texts = row.AddChild<Sandbox.UI.Panel>( "option-texts" );
 		texts.AddClass( "superuser-clip-joined" );
@@ -236,8 +274,18 @@ public sealed class SuperuserDropdown : Sandbox.UI.Panel
 			var end = at + _query.Length;
 			if ( end < label.Length ) AddOptionPiece( texts, label.Substring( end ), false, cjk );
 		}
-		if ( _hints[index] != "" ) row.AddChild( new Sandbox.UI.Label( _hints[index] ) ).AddClass( "option-hint" );
+		if ( _hints[index] != "" )
+		{
+			row.AddClass( "hinted" );
+			SuperuserText.Clip( row.AddChild( new Sandbox.UI.Label( _hints[index] ) ) ).AddClass( "option-hint" );
+		}
 
+		if ( value == Value ) Check( row );
+
+		var slot = _rows.Count;
+		System.Action hover = () => Highlight( slot, false );
+		// Scrolling the list under a stationary cursor must not undo a keyboard highlight.
+		row.AddEventListener( "onmousemove", hover );
 		System.Action pick = () => Pick( value );
 		row.AddEventListener( "onclick", pick );
 		_rows.Add( row );
@@ -245,10 +293,51 @@ public sealed class SuperuserDropdown : Sandbox.UI.Panel
 		_rowLabels.Add( label );
 	}
 
-	void Highlight()
+	// The check is always the last child. Only the picked rows (including a Recent duplicate) need an icon.
+	static void Check( Sandbox.UI.Panel row )
 	{
-		for ( int i = 0; i < _rows.Count; i++ ) _rows[i].SetClass( "highlight", i == _highlight );
-		if ( _highlight >= 0 && _highlight < _rows.Count ) ScrollToRow( _rows[_highlight] );
+		row.AddClass( "selected" );
+		SuperuserIcons.Add( row, "check" ).AddClass( "option-check" );
+	}
+
+	void MarkSelection( string value )
+	{
+		for ( int i = 0; i < _rows.Count; i++ )
+		{
+			var row = _rows[i];
+			if ( _rowValues[i] == value ) Check( row );
+			else if ( _rowValues[i] == Value )
+			{
+				row.RemoveClass( "selected" );
+				row.GetChild( row.ChildrenCount - 1, false ).Delete( true );
+			}
+		}
+	}
+
+	void Highlight( int slot, bool keyboard )
+	{
+		if ( !IsOpen || slot == _highlight ) return;
+		if ( _highlight >= 0 ) _rows[_highlight].RemoveClass( "highlight" );
+		_highlight = slot;
+		_rows[slot].AddClass( "highlight" );
+		PlaceHighlight( keyboard );
+	}
+
+	// Use the row's actual content offset, not index × height: recent choices and group headings take space too.
+	void PlaceHighlight( bool scroll )
+	{
+		var row = _rows[_highlight];
+		var view = _list.Box.Rect;
+		var rect = row.Box.Rect;
+		_placeHighlight = view.Height <= 0f || rect.Height <= 0f;
+		if ( _placeHighlight ) return;
+		if ( scroll ) ScrollToRow( row );
+		if ( !Glide ) return;
+		var top = (rect.Top - view.Top + _list.ScrollOffset.y) * ScaleFromScreen;
+		_glide.SetClass( "moving", _glide.HasClass( "placed" ) && rect.Top >= view.Top && rect.Bottom <= view.Bottom );
+		_glide.Style.Top = Sandbox.UI.Length.Pixels( top );
+		_glide.Style.Height = Sandbox.UI.Length.Pixels( rect.Height * ScaleFromScreen );
+		_glide.AddClass( "placed" );
 	}
 
 	// Keeps a row inside the list's view
@@ -266,6 +355,8 @@ public sealed class SuperuserDropdown : Sandbox.UI.Panel
 
 	void Pick( string value )
 	{
+		if ( !IsOpen || HasClass( "disabled" ) ) return;
+		if ( value != Value ) MarkSelection( value );
 		Close();
 		_recent.Remove( value );
 		_recent.Insert( 0, value );
@@ -284,9 +375,22 @@ public sealed class SuperuserDropdown : Sandbox.UI.Panel
 	{
 		var picked = _values.IndexOf( Value );
 		// Cut with an ellipsis when long: SuperuserTooltip shows the whole on hover
-		var shown = picked >= 0 ? _labels[picked] : Value;
+		var shown = picked >= 0 ? _labels[picked] : Value == "" ? Placeholder : Value;
 		_text.Text = shown;
 		_text.SetClass( "superuser-cjk", SuperuserLocale.HasCjkCharacters( shown ) );
+	}
+
+	public override void OnButtonTyped( Sandbox.UI.ButtonEvent e )
+	{
+		var key = e.Button.ToLowerInvariant();
+		if ( !IsOpen && (key == "space" || key == "enter" || key == "pad_enter" || key == "up" || key == "down") )
+		{
+			e.StopPropagation = true;
+			Open();
+			if ( IsOpen && _highlight < 0 && _rows.Count > 0 ) Highlight( key == "up" ? _rows.Count - 1 : 0, true );
+			return;
+		}
+		base.OnButtonTyped( e );
 	}
 
 	/// <summary>Up, Down, Enter and (without a search field) a letter to jump to, while its list is open; true when it used the key.</summary>
@@ -298,15 +402,21 @@ public sealed class SuperuserDropdown : Sandbox.UI.Panel
 			Jump( button[0] );
 			return true;
 		}
-		if ( button == "down" || button == "up" )
+		if ( _search is null && (button == "home" || button == "end") )
 		{
-			if ( _rows.Count == 0 ) return true;
-			_highlight = button == "down" ? Math.Min( _highlight + 1, _rows.Count - 1 ) : Math.Max( _highlight - 1, 0 );
-			Highlight();
+			if ( _rows.Count > 0 ) Highlight( button == "home" ? 0 : _rows.Count - 1, true );
 			return true;
 		}
-		if ( button == "enter" || button == "return" || button == "keypadenter" )
+		if ( button == "down" || button == "up" )
 		{
+			Filter();
+			if ( _rows.Count == 0 ) return true;
+			Highlight( button == "down" ? Math.Min( _highlight + 1, _rows.Count - 1 ) : Math.Max( _highlight - 1, 0 ), true );
+			return true;
+		}
+		if ( button == "enter" || button == "return" || button == "keypadenter" || button == "pad_enter" || (_search is null && button == "space") )
+		{
+			Filter();
 			if ( _highlight >= 0 && _highlight < _rowValues.Count ) Pick( _rowValues[_highlight] );
 			return true;
 		}
@@ -322,8 +432,7 @@ public sealed class SuperuserDropdown : Sandbox.UI.Panel
 			var i = (_highlight + step + _rows.Count) % _rows.Count;
 			var label = _rowLabels[i];
 			if ( label.Length == 0 || char.ToLowerInvariant( label[0] ) != wanted ) continue;
-			_highlight = i;
-			Highlight();
+			Highlight( i, true );
 			return;
 		}
 	}
@@ -335,7 +444,7 @@ public sealed class SuperuserDropdown : Sandbox.UI.Panel
 	// layout put them. The popover places it again with the new indent
 	void Align()
 	{
-		if ( _aligned || _rows.Count == 0 || !_popover.HasClass( "placed" ) ) return;
+		if ( _aligned || _rows.Count == 0 ) return;
 		var texts = _rows[0].ChildrenCount > 0 ? _rows[0].GetChild( 0, false ) : null;
 		var first = texts is not null && texts.ChildrenCount > 0 ? texts.GetChild( 0, false ) : null;
 		var list = _popover.Box.Rect;
@@ -357,8 +466,31 @@ public sealed class SuperuserDropdown : Sandbox.UI.Panel
 			return;
 		}
 
+		if ( HasClass( "disabled" ) )
+		{
+			Close();
+			return;
+		}
+		Filter();
+		if ( !_popover.HasClass( "placed" ) ) return;
 		Align();
+		if ( _placeHighlight ) PlaceHighlight( true );
+		// Wait for the layer to choose above/below before starting the transition from that edge.
+		if ( !_popover.HasClass( "revealed" ) )
+		{
+			_popover.AddClass( "revealed" );
+		}
+		// s&box rejects focus at zero opacity. Take focus once, on the first visible frame.
+		if ( _popover.IsVisible && !_popover.HasClass( "focus-ready" ) )
+		{
+			_popover.AddClass( "focus-ready" );
+			if ( _search is not null ) _search.Focus();
+			else _popover.Focus();
+		}
+	}
 
+	void Filter()
+	{
 		// Keys typed in the open list: the popover (or its search field) has the keyboard
 		if ( _search is null ) return;
 		var typed = _search.Text ?? "";

@@ -2,6 +2,11 @@
 public static class SuperuserKey
 {
 	public const int MaximumLength = 96;
+	// Module IDs and local verbs are independently limited to 48 characters. Only their separator can take a command past 96.
+	public const int MaximumCommandLength = 97;
+	public static bool IsCommand( string name ) => IsValid( name ) || (name is not null && name.Length == MaximumCommandLength
+		&& name[48] == '.' && name.IndexOf( '.' ) == 48 && name.LastIndexOf( '.' ) == 48
+		&& IsValid( name.Substring( 0, 48 ) ) && IsValid( name.Substring( 49 ) ));
 
 	/// <summary>True when every dot-separated segment starts with a-z and holds only a-z, 0-9, `_` or `-`.</summary>
 	public static bool IsValid( string key )

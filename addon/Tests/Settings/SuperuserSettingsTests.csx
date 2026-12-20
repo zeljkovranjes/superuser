@@ -96,7 +96,7 @@ public static class SuperuserSettingsTests
 	{
 		var files = new SuperuserSettingsFiles();
 		var registry = new SuperuserSettingRegistry();
-		var models = new SuperuserSettingDefinition( "propprotection", "propprotection.blocked_models", "list", "", 0, 0, "", "", "", "Models", "", false );
+		var models = new SuperuserSettingDefinition( "filters", "filters.paths", "list", "", 0, 0, "", "", "", "Models", "", false, "models", "asset_picker" );
 		var key = models.Key;
 		var saved = files.Module( models.Module );
 		var folder = "models/" + new string( 'a', 180 ) + "/";

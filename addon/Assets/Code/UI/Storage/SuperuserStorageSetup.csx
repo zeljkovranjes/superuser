@@ -1,136 +1,210 @@
-/// <summary>
-/// Setting up remote storage, in three numbered steps that each hold their control: 1 make an access key (shown in a
-/// field to select and copy), 2 start a storage service, 3 the service's address and the key (hidden as typed, with
-/// Show/Hide), then Connect. The address and key are checked here first; once the host took them the key is emptied
-/// everywhere on this side.
-/// </summary>
-public sealed class SuperuserStorageSetup
+/// <summary>Only a local draft lives in the masked field. The host reports hasKey, never its saved secret.</summary>
+public sealed class SuperuserStorageSetup : Sandbox.UI.Panel
 {
-	const string AddressExample = "https://storage.example.workers.dev";
-
+	const string SetupGuide = "https://github.com/zeljkovranjes/superuser/blob/main/services/storage/cloudflare-d1/README.md";
+	SuperuserStorageSection _section;
 	SuperuserStorageRemote _remote;
-	Sandbox.UI.Panel _root;
-	Sandbox.UI.Panel _generated;
-	Sandbox.UI.TextEntry _generatedKey;
 	SuperuserTextField _address;
 	SuperuserSecretField _key;
-	SuperuserButton _show;
+	SuperuserRevealButton _reveal;
+	Sandbox.UI.Label _copyIcon;
+	SuperuserButton _copy;
+	SuperuserButton _generate;
 	SuperuserButton _connect;
+	Sandbox.UI.Label _hint;
+	Sandbox.UI.Label _chevron;
+	Sandbox.UI.Panel _guide;
+	string _url = "";
+	float _copyUntil;
+	bool _expanded;
 
-	/// <summary>The steps' panel, for the card to show or hide.</summary>
-	public Sandbox.UI.Panel Root => _root;
-
-	public void Build( Sandbox.UI.Panel parent, SuperuserStorageRemote remote )
+	public void Build( SuperuserStorageSection section, SuperuserStorageRemote remote )
 	{
+		_section = section;
 		_remote = remote;
-		_root = parent.AddChild<Sandbox.UI.Panel>( "storage-steps" );
-		var first = Step( "1", "Make an access key" );
-		System.Action generate = Generate;
-		var row = first.AddChild<Sandbox.UI.Panel>( "storage-row" );
-		row.AddChild( new SuperuserButton( SuperuserLocale.Text( "Generate key" ), "secondary", generate ) );
-		_generated = first.AddChild<Sandbox.UI.Panel>( "storage-generated hidden" );
-		var keyRow = _generated.AddChild<Sandbox.UI.Panel>( "storage-row" );
-		_generatedKey = keyRow.AddChild( new Sandbox.UI.TextEntry() );
-		_generatedKey.AddClass( "superuser-field" );
-		_generatedKey.AddClass( "storage-generated-key" );
-		_generatedKey.ReadOnly = true;
-		System.Action select = SelectKey;
-		keyRow.AddChild( new SuperuserIconButton( "copy", SuperuserLocale.Text( "Select the key to copy it" ), "", select ) );
-		SuperuserStorageParts.Text( _generated, "Press Ctrl+C to copy it. Give it to your service as its ACCESS_KEY.", "storage-hint" );
-
-		var second = Step( "2", "Start your storage service" );
-		SuperuserStorageParts.Text( second, "Use Deploy to Cloudflare in the Superuser README, or run your own service.", "storage-hint" );
-
-		var third = Step( "3", "Connect to it" );
-		BuildConnect( third );
-	}
-
-	// A numbered step: its number, then a column with its title and whatever the step holds (returned)
-	Sandbox.UI.Panel Step( string number, string title )
-	{
-		var step = _root.AddChild<Sandbox.UI.Panel>( "storage-step" );
-		step.AddChild( new Sandbox.UI.Label( number ) ).AddClass( "storage-step-number" );
-		var column = step.AddChild<Sandbox.UI.Panel>( "storage-step-body" );
-		SuperuserStorageParts.Text( column, title, "storage-step-title" );
-		return column;
-	}
-
-	void BuildConnect( Sandbox.UI.Panel step )
-	{
-		_address = step.AddChild( new SuperuserTextField() );
+		AddClass( "storage-setup" );
+		AcceptsFocus = true;
+		System.Action blur = CancelCopy;
+		AddEventListener( "onblur", blur );
+		var url = AddChild<Sandbox.UI.Panel>( "storage-field" );
+		SuperuserStorageParts.Text( url, "Service URL", "storage-caption" );
+		_address = url.AddChild( new SuperuserTextField() );
 		_address.AddClass( "superuser-field" );
-		_address.AddClass( "storage-address" );
-		_address.Placeholder = AddressExample;
+		_address.Placeholder = "https://storage.example.workers.dev";
 		_address.MaxLength = SuperuserRemoteAddress.MaximumLength;
-		var row = step.AddChild<Sandbox.UI.Panel>( "storage-row" );
-		_key = row.AddChild( new SuperuserSecretField() );
-		_key.AddClass( "storage-key" );
-		_key.Placeholder = SuperuserLocale.Text( "Access key" );
-		System.Action toggle = Toggle;
-		_show = row.AddChild( new SuperuserButton( SuperuserLocale.Text( "Show" ), "ghost", toggle ) );
-		_show.AddClass( "storage-show" );
+		var row = AddChild<Sandbox.UI.Panel>( "storage-field" );
+		SuperuserStorageParts.Text( row, "Access Key", "storage-caption" );
+		var reveal = row.AddChild<Sandbox.UI.Panel>( "key-reveal" );
+		_key = reveal.AddChild( new SuperuserSecretField() );
+		_reveal = reveal.AddChild( new SuperuserRevealButton( _key ) );
+		System.Func<bool> canReveal = () => IsVisible && _section.CanRemote();
+		_reveal.CanReveal = canReveal;
+		_reveal.Tooltip = "";
+		System.Action copy = Copy;
+		_copy = SuperuserStorageParts.Button( reveal, "", "ghost", copy );
+		_copyIcon = SuperuserIcons.Add( _copy, "copy" );
+		var actions = AddChild<Sandbox.UI.Panel>( "storage-actions" );
+		_hint = SuperuserStorageParts.Text( actions, "Hold the eye to reveal a new key.", "storage-hint" );
+		System.Action generate = Generate;
+		_generate = SuperuserStorageParts.Button( actions, "Generate Access Key", "secondary", generate );
 		System.Action connect = Connect;
-		_connect = row.AddChild( new SuperuserButton( SuperuserLocale.Text( "Connect" ), "primary", connect ) );
+		_connect = SuperuserStorageParts.Button( actions, "Connect", "secondary", connect );
+		System.Action toggle = Toggle;
+		var fold = SuperuserStorageParts.Button( this, "Startup setup guide", "ghost storage-fold", toggle );
+		_chevron = SuperuserIcons.Add( fold, "chevron-right" );
+		fold.SetChildIndex( _chevron, 0 );
+		_guide = AddChild<Sandbox.UI.Panel>( "storage-guide hidden" );
+		SuperuserStorageParts.Text( _guide, "1. Deploy a compatible service. Set its ACCESS_KEY to the same key you enter here. Generating a key does not change the service.", "storage-hint" );
+		SuperuserStorageParts.Text( _guide, "2. Enter the HTTPS service URL and key, then connect. An empty database fills from this server. For an existing copy, review the restore and replace options.", "storage-hint" );
+		SuperuserStorageParts.Text( _guide, "3. For unattended startup without an existing remote.cfg, put the URL on line 1 and key on line 2 of superuser/private/remote.txt on the host. Keep it private. The host removes it after successful setup.", "storage-hint" );
+		System.Action guide = () => { if ( _section.CanRemote() ) Game.Overlay.OpenUrl( SetupGuide ); };
+		SuperuserStorageParts.Button( _guide, "Open deployment guide", "secondary", guide );
 	}
 
-	/// <summary>Enables Connect, or disables it while a request waits.</summary>
-	public void Enable( bool enabled, string why )
+	public void Apply( SuperuserStorageRemoteStatus status, bool busy )
 	{
-		_connect.SetEnabled( enabled, why );
-	}
-
-	/// <summary>The host has the key now: nothing on this side keeps it.</summary>
-	public void Forget()
-	{
-		_key.Reveal( false );
-		_key.Forget();
-		_key.SetClass( "invalid", false );
-		_show.Text = SuperuserLocale.Text( "Show" );
-		_generatedKey.Text = "";
-		_generatedKey.ClearUndoHistory();
-		_generated.SetClass( "hidden", true );
+		// A periodic status refresh must never replace an edit or put a draft key beside a different host.
+		if ( _url != status.Url )
+		{
+			Forget();
+			_url = status.Url;
+			_address.Text = _url;
+			_address.ClearUndoHistory();
+			_address.RemoveClass( "invalid" );
+		}
+		_key.Placeholder = SuperuserLocale.Text( status.HasKey ? "Saved on host · enter a replacement" : "Enter or generate an access key" );
+		_connect.Text = SuperuserLocale.Text( status.HasKey ? "Save & Reconnect" : "Connect" );
+		var edit = !busy && !SuperuserStorageRemoteWords.Moving( status ) && status.State != "restart";
+		if ( !edit ) Mask();
+		_key.ReadOnly = !edit;
+		_address.ReadOnly = !edit;
+		_key.SetClass( "disabled", !edit );
+		_reveal.SetClass( "disabled", !edit );
+		_copy.SetEnabled( edit, "" );
+		_connect.SetEnabled( edit, "" );
+		_generate.SetEnabled( edit, "" );
 	}
 
 	void Toggle()
 	{
-		_key.Reveal( !_key.IsRevealed );
-		_show.Text = SuperuserLocale.Text( _key.IsRevealed ? "Hide" : "Show" );
+		if ( !_section.CanRemote() ) return;
+		_expanded = !_expanded;
+		_guide.SetClass( "hidden", !_expanded );
+		SuperuserIcons.Set( _chevron, _expanded ? "chevron-down" : "chevron-right" );
 	}
 
 	void Generate()
 	{
-		var key = SuperuserRemoteKey.Generate();
-		_key.Fill( key );
-		_key.SetClass( "invalid", false );
-		_generatedKey.Text = key;
-		_generatedKey.ClearUndoHistory();
-		_generated.SetClass( "hidden", false );
-		SelectKey();
+		if ( !_section.CanRemote() || _key.ReadOnly ) return;
+		if ( _section.Status.HasKey || _key.Secret != "" )
+		{
+			System.Action generate = NewKey;
+			_section.Confirm( true, "Generate a new access key?", "This replaces the key in this form. The host keeps its current credentials until you save and reconnect.",
+				"Changing the service key disconnects every linked server using the old key until its credentials are updated.", "Generate Access Key", generate );
+			return;
+		}
+		NewKey();
 	}
 
-	// As the player menu's Copy: the key selected in its field, ready for Ctrl+C (scripts can't reach the clipboard)
-	void SelectKey()
+	void NewKey()
 	{
-		var text = _generatedKey.Text ?? "";
-		if ( text == "" ) return;
-		_generatedKey.Focus();
-		var label = _generatedKey.Children.OfType<Sandbox.UI.Label>().FirstOrDefault();
-		if ( label is not null ) label.SetSelection( 0, text.Length );
+		if ( !_section.CanRemote() || _key.ReadOnly ) return;
+		CancelCopy();
+		_key.Fill( SuperuserRemoteKey.Generate() );
+		_key.RemoveClass( "invalid" );
+		_remote.Result( SuperuserLocale.Text( "New key generated. Copy it to the service before connecting." ), "ok" );
+	}
+
+	// Breen can supply a clipboard value only in response to the native copy gesture. No unmasked copy field.
+	void Copy()
+	{
+		if ( !_section.CanRemote() || _key.ReadOnly ) return;
+		if ( _key.Secret == "" )
+		{
+			_remote.Result( SuperuserLocale.Text( "Enter or generate a key first. Saved host keys cannot be copied." ), "error" );
+			return;
+		}
+		Mask();
+		Focus();
+		_copyUntil = RealTime.Now + 12f;
+		_hint.Text = SuperuserLocale.Text( "Press Ctrl+C to copy the key" );
+		_hint.AddClass( "ready" );
+	}
+
+	public override string GetClipboardValue( bool cut )
+	{
+		if ( cut || !IsVisible || !HasFocus || RealTime.Now >= _copyUntil || !_section.CanRemote() || _key.ReadOnly || _key.Secret == "" ) return "";
+		_hint.Text = SuperuserLocale.Text( "Copied" );
+		SuperuserIcons.Set( _copyIcon, "check" );
+		_copyUntil = RealTime.Now + 1.5f;
+		return _key.Secret;
+	}
+
+	public override void Tick()
+	{
+		base.Tick();
+		if ( _copyUntil > 0f && (RealTime.Now >= _copyUntil || !Mouse.Active || !HasFocus) ) CancelCopy();
+	}
+
+	void CancelCopy()
+	{
+		if ( _copyUntil == 0f ) return;
+		_copyUntil = 0f;
+		SuperuserIcons.Set( _copyIcon, "copy" );
+		_hint.Text = SuperuserLocale.Text( "Hold the eye to reveal a new key." );
+		_hint.RemoveClass( "ready" );
+	}
+
+	public void Mask()
+	{
+		_key.Reveal( false );
+		CancelCopy();
+	}
+
+	void Forget()
+	{
+		CancelCopy();
+		_key.Forget();
+		_key.RemoveClass( "invalid" );
+	}
+
+	public void ClearDraft()
+	{
+		Forget();
+		_url = "";
+		_address.Text = "";
+		_address.ClearUndoHistory();
+		_address.RemoveClass( "invalid" );
+	}
+
+	bool Valid()
+	{
+		if ( !_section.CanRemote() || _key.ReadOnly ) return false;
+		var problem = SuperuserRemoteAddress.Problem( _address.Text );
+		var keyProblem = SuperuserRemoteAddress.KeyProblem( _key.Secret );
+		_address.SetClass( "invalid", problem is not null );
+		_key.SetClass( "invalid", keyProblem is not null );
+		if ( problem is null && keyProblem is null ) return true;
+		_remote.Result( SuperuserLocale.Text( problem ?? keyProblem ), "error" );
+		return false;
 	}
 
 	void Connect()
 	{
-		var address = (_address.Text ?? "").Trim();
-		var key = _key.Secret;
-		var problem = SuperuserRemoteAddress.Problem( address );
-		var keyProblem = problem is null ? SuperuserRemoteAddress.KeyProblem( key ) : null;
-		_address.SetClass( "invalid", problem is not null );
-		_key.SetClass( "invalid", keyProblem is not null );
-		if ( problem is not null || keyProblem is not null )
-		{
-			_remote.Say( SuperuserLocale.Text( problem ?? keyProblem ) );
-			return;
-		}
-		_remote.Send( "connect", "storage connect " + SuperuserMenuLines.Quote( address ) + " " + SuperuserMenuLines.Quote( key ) );
+		if ( !Valid() ) return;
+		Mask();
+		var replacing = _section.Status.HasKey;
+		var first = replacing ? "Saving replaces the host credentials and clears its queue of unsent changes, even if the connection fails." : "This saves credentials on the host and sends eligible records, including player data, to the service. Use only a trusted service.";
+		System.Action submit = Submit;
+		_section.Confirm( true, replacing ? "Save & reconnect?" : "Connect remote storage?", first,
+			"An empty database is filled from this server. An interrupted upload may resume. Review any existing copy before replacing it.", replacing ? "Save & Reconnect" : "Connect", submit );
+	}
+
+	void Submit()
+	{
+		if ( !Valid() ) return;
+		var url = SuperuserRemoteAddress.Tidy( _address.Text );
+		_section.Send( "connect", "storage connect " + SuperuserMenuLines.Quote( url ) + " " + SuperuserMenuLines.Quote( _key.Secret ) );
+		Forget();
 	}
 }

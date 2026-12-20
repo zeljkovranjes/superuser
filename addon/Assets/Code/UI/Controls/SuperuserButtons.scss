@@ -1,14 +1,13 @@
-// Buttons and icon buttons: filled tones, no lines. Hover lifts the tone (80ms), a press darkens it (60ms), focus
-// draws the full ring. Imported by SuperuserControls.scss.
-
+// A short downstroke, then a softer spring back. The label and icon move, not the hit target.
 .superuser-button
 {
 	height: $button-h;
-	padding: 0 12px;
+	padding: 0 $s-3;
 	flex-shrink: 0;
 	justify-content: center;
 	align-items: center;
 	max-width: 100%;
+	border-radius: $radius;
 	background-color: $bg-well;
 	font-family: $font-body;
 	font-size: $fs-body;
@@ -18,54 +17,67 @@
 	cursor: pointer;
 	transition: background-color $t-hover $ease-out;
 
-	.button-label { min-width: 0; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; }
+	.button-label
+	{
+		min-width: 0;
+		flex-shrink: 1;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		pointer-events: none;
+		transition: transform 180ms cubic-bezier(0.2,1.4,0.4,1);
+	}
 
-	&:hover { background-color: $bg-well-hover; }
-	&:active { background-color: $bg-window; transition: background-color $t-press linear; }
-	&:focus { outline: 1px solid $focus-ring; }
+	&:hover, &:focus { background-color: $bg-selected; }
+	&:active
+	{
+		background-color: $bg-window;
+		.button-label { transform: translateY( 1px ) scale( 0.97 ); transition: transform $t-press linear; }
+	}
 
 	&.primary
 	{
 		background-color: $text;
 		color: $on-light;
-		&:hover { background-color: #ffffff; }
-		&:active { background-color: #c9cacf; }
+		.superuser-icon { color: $on-light; }
+		&:hover, &:focus { background-color: #ffffff; }
+		&:active { background-color: #c9cacf; .button-label { transform: translateY( 1px ) scale( 0.94 ); } }
 	}
 
 	&.ghost
 	{
 		background-color: transparent;
-		padding: 0 8px;
-		&:hover { background-color: $tone-hover; }
+		padding: 0 $s-2;
+		&:hover, &:focus { background-color: $tone-hover; }
 		&:active { background-color: $tone-press; }
 	}
 
 	&.destructive
 	{
 		color: $red-text;
-
-		// only in a confirm dialog
+		&:hover, &:focus { background-color: rgba( $red, 0.12 ); }
+		&:active { background-color: rgba( $red, 0.18 ); }
 		&.danger
 		{
 			background-color: $red;
-			color: #ffffff;
-			&:hover { background-color: #ea6a5c; }
+			color: $on-light;
+			&:hover, &:focus { background-color: #ea6a5c; }
+			&:active { background-color: $red; }
 		}
 	}
 
-	// Disabled looks disabled whatever it would do: no red, no white fill, no hover
-	&.disabled
+	&.disabled, &.disabled:hover, &.disabled:active
 	{
-		opacity: 0.4;
+		opacity: 0.55;
 		cursor: default;
 		color: $text-2;
-		&:hover, &:active { background-color: $bg-well; }
-		&.ghost, &.ghost:hover, &.ghost:active { background-color: transparent; }
-		&.primary, &.primary:hover, &.primary:active { background-color: $bg-well; color: $text-2; }
+		background-color: $bg-well;
+		outline: none;
+		&.ghost { background-color: transparent; }
+		.superuser-icon { color: $text-2; }
+		.button-label { transform: none; }
 	}
 }
 
-// 28×28 hit area, a 16px icon at 60%; full on a tone under the mouse; a toggle that's on stays full on a lighter tone
 .superuser-icon-button
 {
 	width: $hit;
@@ -73,22 +85,45 @@
 	flex-shrink: 0;
 	justify-content: center;
 	align-items: center;
+	border-radius: $radius;
 	cursor: pointer;
 	transition: background-color $t-hover $ease-out;
 
-	.superuser-icon { opacity: 0.6; transition: opacity $t-hover $ease-out; }
+	.superuser-icon { opacity: 0.74; transition: opacity $t-hover $ease-out, transform $t-open $ease-out; }
+	&:hover, &:focus { background-color: $tone-hover; .superuser-icon { opacity: 1; } }
+	&.active { background-color: $bg-selected; .superuser-icon { color: $accent; opacity: 1; } }
+	&:active { background-color: $tone-press; .superuser-icon { transform: scale( 0.87 ); transition: transform $t-press linear; } }
 
-	&:hover { background-color: $tone-hover; .superuser-icon { opacity: 1; } }
-	&:active { background-color: $tone-press; transition: background-color $t-press linear; }
-	&:focus { outline: 1px solid $focus-ring; }
-	&.active { background-color: $tone-active; .superuser-icon { opacity: 1; } }
+	&.toolbar-add
+	{
+		width: $row-nav;
+		height: $row-nav;
+		border-radius: $radius-compact;
+		.superuser-icon { width: 20px; height: 20px; font-size: 20px; color: $text-strong; }
+	}
+
+	// Inline chip removals brighten the glyph without painting a second surface.
+	&.inline-remove, &.inline-remove:hover, &.inline-remove:focus, &.inline-remove:active { background-color: transparent; }
 
 	&.disabled
 	{
 		cursor: default;
-		.superuser-icon { opacity: 0.25; }
-		&:hover, &:active { background-color: transparent; }
+		background-color: transparent;
+		outline: none;
+		.superuser-icon { color: $text; opacity: 0.3; transform: none; }
 	}
 
 	&.hidden { display: none; }
+}
+
+.superuser-ui .superuser-icon-button.inline-remove.confirm-check
+{
+	.superuser-icon { color: $amber; opacity: 1; }
+	&.disabled .superuser-icon { color: $text; opacity: 0.3; }
+}
+
+.reduce-motion
+{
+	.superuser-button:active .button-label, .superuser-button.primary:active .button-label,
+	.superuser-icon-button:active .superuser-icon { transform: none; transition: none; }
 }

@@ -30,7 +30,7 @@ public sealed class SuperuserSettingListEdit
 		Problem = definition.Refusal( text );
 		if ( Problem is not null ) return;
 		var current = registry.Value( key );
-		var blocklist = SuperuserSettingDefinition.IsBlocklist( key );
+		var blocklist = SuperuserSettingDefinition.RuleList( definition.ListUI );
 		// Older block-lists can pack several entries into one comma-delimited field.
 		if ( blocklist ) current = current.Replace( ';', ',' );
 		var entries = current.Split( ',' );

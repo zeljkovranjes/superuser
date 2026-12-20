@@ -1,0 +1,216 @@
+// Local project. All prop ownership checks run on the host, including rank overrides.
+module "propprotection" {
+    title: "Prop Protection",
+    sidebar: false,
+    version: "1.0.0",
+    author: "chomnr",
+    description: "Protect player builds, limit physics load and share specific actions with buddies."
+}
+
+settings {
+    buddy_share: enum("all", "physgun", "tool", "use") = "all"
+        @group("Protection") @label("Buddy share")
+        @description("All lets buddies move, tool, carry and damage props. Otherwise only the selected action is shared (use means carry).");
+    buddies_on: bool = true
+        @group("Protection") @label("Buddies")
+        @description("Players may let buddies touch their props (/buddy). Off: buddies get no access and nobody can add one; the lists are kept for when it is on again.");
+    physgun: bool = true
+        @group("Protection") @label("Physgun")
+        @description("Only the owner, their buddies and higher ranks may move a prop with the physgun.");
+    toolgun: bool = true
+        @group("Protection") @label("Toolgun and inspector")
+        @description("Only the owner, their buddies and higher ranks may use tools (the remover too) or the inspector on a prop. Enable Sandbox's Prop Protection setting to enforce owner-only tool and inspector checks on the host.");
+    carry: bool = true
+        @group("Protection") @label("Pick up")
+        @description("Only the owner, their buddies and higher ranks may pick a prop up by hand.");
+    damage: bool = true
+        @group("Protection") @label("Damage")
+        @description("Nobody else can damage, break, ignite or explode a prop; the owner, buddies and higher ranks damage it as usual when they aim at it, and a fire lit from the inspector burns it down. Saves keep real health.");
+    cleanup_minutes: int = 10 @range(0, 1440)
+        @group("Players who leave") @label("Grace period (minutes)")
+        @description("Props of a player who left stay protected this long and are theirs again if they come back in time. 0 keeps them protected.");
+    after_leave: enum("remove", "unlock") = "remove"
+        @group("Players who leave") @label("After the grace period")
+        @description("remove: their props are removed. unlock: their props stay and anyone may use them.");
+    prop_kill: enum("off", "no_damage", "pass_through") = "no_damage"
+        @group("Prop kills") @label("Prop kills")
+        @description("no_damage: props a player holds or threw recently can't hurt players. pass_through: they also pass through players. off: Sandbox decides.");
+    prop_kill_seconds: number = 5 @range(0, 60) @advanced(true)
+        @group("Prop kills") @label("Seconds after letting go")
+        @description("How long a dropped or thrown prop still counts as held.");
+    ghosting: bool = true
+        @group("Spawning") @label("Ghost props spawned inside players")
+        @description("A prop spawned inside a player passes through players until nobody is inside it.");
+    spawn_burst: int = 24 @range(0, 1024) @group("Safety") @label("Spawned objects per second")
+        @description("Per player. Includes tools and pastes. 0 disables the rate limit.");
+    awake_limit: int = 80 @range(0, 4096) @group("Safety") @label("Awake props per player")
+        @description("Freeze excess awake props. 0 disables the limit.");
+    max_speed: int = 1800 @range(0, 50000) @group("Safety") @label("Maximum prop speed")
+        @description("Stop unsafe player props above this speed in units per second. 0 disables the speed limit.");
+    protect_impacts: bool = true @group("Safety") @label("Protect against indirect impacts")
+        @description("Apply the prop kill guard to dangerous impacts even after the throw window expires.");
+    blocked_weapons: string = "" @group("Block-lists") @label("Blocked weapons")
+        @description("Weapon prefab paths or folders this rank cannot pick up or equip, including addon weapons.");
+    blocked_models: string = ""
+        @group("Block-lists") @label("Blocked models")
+        @description("Models nobody of this rank may spawn: a path (models/props/oildrum.vmdl), a file name in any folder (oildrum.vmdl), a folder (models/props/*) or a cloud ident (facepunch.oildrum).");
+    blocked_entities: string = ""
+        @group("Block-lists") @label("Blocked entities")
+        @description("Entities nobody of this rank may spawn or paste, matched like models (entities/sents/dynamite.sent, dynamite.sent); a pasted entity is matched by its prefab, or the .sent of the same name.");
+    blocked_tools: string = ""
+        @group("Block-lists") @label("Blocked tools")
+        @description("Tools nobody of this rank may use (remover, balloon, weld, ...). duplicator blocks pasting; copying can't be blocked.");
+}
+
+// Defaults seed new servers. Changing a preset leaves buddy grants and rank lists alone.
+on("props.presets")() {
+    permission.declare("propprotection.bypass", "Touch others' props", "Physgun, carry, tool and damage the props of players with a lower rank (equal ranks follow the equal-rank setting).", "admin");
+    permission.declare("propprotection.owner", "See prop owners", "See who owns a prop, prop and model counts, awake bodies and recent activity.", "moderator");
+    permission.declare("propprotection.clean", "Clean up props", "Remove props by player or model, or freeze a player's props with prop owner access. Rank immunity applies.", "moderator");
+    permission.declare("propprotection.buddies", "Buddies", "Share your props with /buddy, /buddyaccess, /unbuddy, /buddies and the player menu.", "player");
+    ownership.diagnostics("propprotection.owner");
+
+    presets.set("lenient", "physgun", "true");
+    presets.set("lenient", "toolgun", "true");
+    presets.set("lenient", "carry", "false");
+    presets.set("lenient", "damage", "false");
+    presets.set("lenient", "cleanup_minutes", "30");
+    presets.set("lenient", "after_leave", "unlock");
+    presets.set("lenient", "prop_kill", "off");
+
+    presets.set("standard", "physgun", "true");
+    presets.set("standard", "toolgun", "true");
+    presets.set("standard", "carry", "true");
+    presets.set("standard", "damage", "true");
+    presets.set("standard", "cleanup_minutes", "10");
+    presets.set("standard", "after_leave", "remove");
+    presets.set("standard", "prop_kill", "no_damage");
+
+    presets.set("strict", "physgun", "true");
+    presets.set("strict", "toolgun", "true");
+    presets.set("strict", "carry", "true");
+    presets.set("strict", "damage", "true");
+    presets.set("strict", "cleanup_minutes", "5");
+    presets.set("strict", "after_leave", "remove");
+    presets.set("strict", "prop_kill", "pass_through");
+}
+
+// Subscribe only to the game work this server needs. Replayed when settings change.
+on("props.configure")() {
+    if settings.physgun { ownership.guard("physgun"); }
+    if settings.toolgun { ownership.guard("tool"); }
+    if settings.carry { ownership.guard("use"); }
+    if settings.damage { ownership.guard("damage"); }
+    if settings.buddies_on { ownership.share(settings.buddy_share); }
+    if settings.cleanup_minutes > 0 { ownership.expire(settings.cleanup_minutes * 60, settings.after_leave); }
+    if settings.ghosting { physics.ghost("spawn"); }
+    if settings.prop_kill == "pass_through" { physics.ghost("thrown"); }
+    if settings.prop_kill != "off" { physics.watch("impact"); }
+    if settings.protect_impacts { physics.watch("transfer"); }
+    if settings.spawn_burst > 0 { physics.watch("overlap"); }
+    physics.window(settings.prop_kill_seconds);
+    physics.limit("awake", settings.awake_limit);
+    physics.limit("speed", settings.max_speed);
+}
+
+// The owner is already authorized. A buddy grant is restricted to the owner's chosen actions.
+on("props.access")(action, shared, bypass) {
+    if bypass { return; }
+    if settings.buddies_on && shared && (settings.buddy_share == "all" || settings.buddy_share == action) { return; }
+    rule.deny("This prop belongs to another player.");
+}
+
+on("props.asset")(kind, key) {
+    if kind == "tool" && rule.matches("blocked_tools", key, "tool") {
+        rule.deny("The duplicator is blocked for your rank.");
+    }
+    if kind == "weapon" && rule.matches("blocked_weapons", key, "prefab") {
+        rule.deny("This weapon is blocked for your rank.");
+    }
+    if kind == "model" && rule.matches("blocked_models", key, "path") {
+        rule.deny("it's blocked for your rank.");
+    }
+    if kind == "entity" && rule.matches("blocked_entities", key, "prefab") {
+        rule.deny("it's blocked for your rank.");
+    }
+}
+
+on("props.tool")(tool, label) {
+    if rule.matches("blocked_tools", tool, "tool") || rule.matches("blocked_tools", label, "tool") {
+        rule.deny("The " + label + " tool is blocked for your rank.");
+    }
+}
+
+// Requests and actual creations have separate rolling windows. Charge the entire batch or none.
+on("props.batch")(count) {
+    if settings.spawn_burst > 0 && !rule.admit(count, settings.spawn_burst, 1) {
+        rule.deny("Spawn limit: " + settings.spawn_burst + " objects per second. Wait or use a smaller batch.");
+    }
+}
+
+on("props.impact")(held, recent, blamed, created, transferred) {
+    if settings.prop_kill == "off" { return; }
+    if recent || blamed || (settings.protect_impacts && (created || transferred)) {
+        rule.deny("Protected prop impact.");
+    }
+}
+
+command "propowner"() {
+    perm: "propprotection.owner", description: "Shows who owns the prop you're looking at."
+    ownership.inspect();
+}
+
+command "cleanprops"(target: player) {
+    perm: "propprotection.clean", immunity: true, description: "Removes every prop a player spawned."
+    ownership.remove(target);
+}
+
+command "freezeprops"(target: player) {
+    perm: "propprotection.clean", immunity: true, description: "Freezes a player's spawned props. Requires prop owner access."
+    ownership.freeze(target);
+}
+
+command "cleanmodel"(token: string) {
+    perm: "propprotection.clean", description: "Removes copies of a model selected in Performance, except those of protected players."
+    ownership.removeModel(token);
+}
+
+command "cleancategory"(category: enum("props", "npcs", "npc"), confirmation: enum("confirm"), source: string?) {
+    perm: "propprotection.clean", description: "Clear player-spawned NPCs or props. Includes your own, never map objects or protected players."
+    ownership.removeCategory(category, confirmation, source);
+}
+
+command "buddy"(player: player) {
+    perm: "propprotection.buddies", description: "Lets a player touch your props."
+    if !settings.buddies_on { command.reject("Buddies are disabled on this server."); return; }
+    ownership.grant(player, "all");
+}
+
+command "buddyaccess"(player: player, access: enum("all", "physgun", "tool", "use", "damage", "physgun+tool", "physgun+use", "physgun+damage", "tool+use", "tool+damage", "use+damage", "physgun+tool+use", "physgun+tool+damage", "physgun+use+damage", "tool+use+damage")) {
+    perm: "propprotection.buddies", description: "Choose which actions a buddy may use on your props. Use means carry."
+    if !settings.buddies_on { command.reject("Buddies are disabled on this server."); return; }
+    ownership.grant(player, access);
+}
+
+command "unbuddy"(player: player) {
+    perm: "propprotection.buddies", description: "Stops a player touching your props."
+    ownership.revoke(player);
+}
+
+command "buddies"() {
+    perm: "propprotection.buddies", description: "Lists who may touch your props."
+    ownership.list();
+}
+
+ui.playerAction("Freeze props", command: "freezeprops", perm: "propprotection.owner");
+ui.playerAction("Clear props", command: "cleanprops", perm: "propprotection.clean");
+ui.playerAction("Add buddy", command: "buddy", perm: "propprotection.buddies");
+ui.playerAction("Buddy access", command: "buddyaccess", perm: "propprotection.buddies");
+ui.playerAction("Remove buddy", command: "unbuddy", perm: "propprotection.buddies");
+
+ui.window("restrictions", "Prop Restrictions", width: 760, height: 580);
+    ui.asset_picker("Blocked Models", assetSource: "models", blockedItems: "blocked_models");
+    ui.asset_picker("Blocked Entities", assetSource: "entities", blockedItems: "blocked_entities");
+    ui.asset_picker("Blocked Tools", assetSource: "tools", blockedItems: "blocked_tools");
+    ui.asset_picker("Blocked Weapons", assetSource: "weapons", blockedItems: "blocked_weapons");
+ui.end();

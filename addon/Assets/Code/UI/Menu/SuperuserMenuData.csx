@@ -1,7 +1,6 @@
 /// <summary>
 /// What the admin menu shows and asks on this machine: the client side of the host's data, one instance per menu
-/// (<see cref="SuperuserMenu.Data"/>). Screens read it; a feed (<see cref="SuperuserMenuFeed"/>: the fake one while
-/// the host side is being built, the host-backed one later) fills it, changing the lists in place and calling
+/// (<see cref="SuperuserMenu.Data"/>). Screens read it; the host feed fills it, changing the lists in place and calling
 /// <see cref="Changed"/>. Reads are cheap and allocate nothing; <see cref="Version"/> goes up on every change, so
 /// screens rebuild only then. Lists are shared: screens read them, only feeds change them. A request
 /// (<see cref="Run"/>) is queued at once; the feed sends it and answers it later (<see cref="Answer"/>).
@@ -10,7 +9,6 @@
 public sealed class SuperuserMenuData
 {
 	const int MostResults = 64;
-	const int MostLine = 512;
 
 	List<SuperuserMenuPlayer> _players = new List<SuperuserMenuPlayer>();
 	List<SuperuserMenuProblem> _problems = new List<SuperuserMenuProblem>();
@@ -43,7 +41,11 @@ public sealed class SuperuserMenuData
 	{
 		if ( !admin ) Forget();
 		// Narrower (or other) access: kept pages may hold rows this admin can't see any more; they are asked for again
-		if ( admin && !SameAccess( all, permissions ) ) _pages.Clear();
+		if ( admin && !SameAccess( all, permissions ) )
+		{
+			_pages.Clear();
+			ViewerChanged();
+		}
 		_admin = admin;
 		_allPermissions = all;
 		_permissions.Clear();
@@ -73,6 +75,8 @@ public sealed class SuperuserMenuData
 		_commands.Clear();
 		ClearSettings();
 		_modules.Clear();
+		Views.Clear();
+		ViewVersion++;
 		_results.Clear();
 		_pages.Clear();
 		_commandInfo.Clear();
@@ -81,7 +85,7 @@ public sealed class SuperuserMenuData
 		_allPermissions = false;
 		_server = new SuperuserMenuServer();
 		_logKinds.Clear();
-		_logPages.Clear();
+		ViewerChanged();
 		_auditStore = new SuperuserMenuAuditStore();
 		_owner = false;
 		_immunity = 0;
@@ -119,12 +123,27 @@ public sealed class SuperuserMenuData
 	/// <summary>The modules installed on the server (a running module's section is in the rail).</summary>
 	public List<SuperuserMenuModule> Modules() => _modules;
 
+	public List<SBViewWire> Views { get; private set; } = new List<SBViewWire>();
+	public int ViewVersion { get; private set; }
+
+	public void ReadViews( JsonArray rows )
+	{
+		Views.Clear();
+		ViewVersion++;
+		for ( int i = 0; i < rows.Count && i < SBViewWire.MaxRoots; i++ )
+		{
+			if ( rows[i] is not JsonObject row ) continue;
+			var view = SBViewWire.Read( row, SuperuserMenuHostRows.Text( row, "module" ), 0 );
+			if ( view is not null ) Views.Add( view );
+		}
+	}
+
 	/// <summary>Asks the host to run <paramref name="commandLine"/> ("kick Ralph afk"); returns the request's id (0: refused here, nothing queued).</summary>
 	public int Run( string commandLine )
 	{
 		var line = (commandLine ?? "").Trim();
 		if ( line.StartsWith( "/" ) ) line = line.Substring( 1 ).Trim();
-		if ( line == "" || line.Length > MostLine ) return 0;
+		if ( line == "" || line.Length > SuperuserTokenizer.MaximumTextLength ) return 0;
 		var result = new SuperuserMenuResult();
 		result.Request = _nextRequest++;
 		result.Command = line;
@@ -273,6 +292,7 @@ public sealed class SuperuserMenuData
 	public void Closed()
 	{
 		ForgetPages( "" );
+		ForgetLogs();
 	}
 
 	// Bans and Logs: the logs the host offers, their pages asked for, and the audit store (owners). Restrictions come
@@ -281,6 +301,23 @@ public sealed class SuperuserMenuData
 	List<string> _logKinds = new List<string>();
 	List<SuperuserMenuLogPage> _logPages = new List<SuperuserMenuLogPage>();
 	int _logStamp;
+	/// <summary>A permission boundary invalidates even frozen rows and selections.</summary>
+	public int LogAccessVersion { get; private set; }
+	// A change to another player's report visibility invalidates reports and logs, not the viewer's rank editor.
+	public int ViewerVersion { get; private set; }
+
+	void ViewerChanged()
+	{
+		ViewerVersion++;
+		ForgetLogAccess();
+	}
+
+	public void ForgetLogAccess()
+	{
+		ForgetLogs();
+		LogAccessVersion++;
+	}
+
 	SuperuserMenuAuditStore _auditStore = new SuperuserMenuAuditStore();
 	bool _owner;
 
@@ -294,7 +331,7 @@ public sealed class SuperuserMenuData
 		_version++;
 	}
 
-	/// <summary>The logs the host offers this admin, in tab order: "audit", then any of "connections", "kills", "spawns", "tools".</summary>
+	/// <summary>The combined log and the individual streams this admin may read.</summary>
 	public List<string> LogKinds() => _logKinds;
 
 	/// <summary>The audit log's storage, for owners.</summary>
@@ -321,12 +358,7 @@ public sealed class SuperuserMenuData
 			break;
 		}
 		var page = new SuperuserMenuLogPage();
-		page.Query.Kind = query.Kind ?? "";
-		page.Query.Command = query.Command ?? "";
-		page.Query.Actor = query.Actor ?? "";
-		page.Query.Target = query.Target ?? "";
-		page.Query.Outcome = query.Outcome ?? "";
-		page.Query.Page = Math.Max( 0, query.Page );
+		page.Query.CopyFrom( query );
 		page.AskedAt = RealTime.Now;
 		_logPages.Add( page );
 		if ( _logPages.Count > MostLogPages ) _logPages.RemoveAt( 0 );
@@ -353,7 +385,19 @@ public sealed class SuperuserMenuData
 		_version++;
 	}
 
-	/// <summary>Feeds: a log changed on the host; every page is asked for again.</summary>
+	/// <summary>Keep an in-flight count when another push beats its reply. Its successor will cover the gap.</summary>
+	public void LogsChanged()
+	{
+		for ( int i = _logPages.Count - 1; i >= 0; i-- )
+		{
+			var page = _logPages[i];
+			if ( page.Query.Since != 0 && page.State == "pending" ) page.CountInvalidated = true;
+			else _logPages.RemoveAt( i );
+		}
+		_version++;
+	}
+
+	/// <summary>Drop all pages, including pending count requests.</summary>
 	public void ForgetLogs()
 	{
 		_logPages.Clear();
@@ -368,6 +412,7 @@ public sealed class SuperuserMenuData
 	/// <summary>Feeds: this player's immunity.</summary>
 	public void SetImmunity( int immunity )
 	{
+		if ( immunity != _immunity ) ViewerChanged();
 		_immunity = immunity;
 		_version++;
 	}
@@ -380,6 +425,7 @@ public sealed class SuperuserMenuData
 	/// <summary>Feeds: this player's Steam ID.</summary>
 	public void SetSteamId( string steamId )
 	{
+		if ( (steamId ?? "") != _steamId ) ViewerChanged();
 		_steamId = steamId ?? "";
 		_version++;
 	}

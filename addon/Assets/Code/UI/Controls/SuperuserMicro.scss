@@ -1,0 +1,276 @@
+// Opt-in sBreen controls. Existing tabs, fields and lists keep their own interaction rules.
+@import "/Code/UI/Controls/SuperuserChoices.scss";
+@import "/Code/UI/Controls/SuperuserNumeric.scss";
+@import "/Code/UI/Controls/SuperuserCommitButton.scss";
+
+.key-reveal
+{
+	min-width: 0;
+	align-items: center;
+	gap: $s-1;
+	.superuser-secret { min-width: 0; flex-grow: 1; flex-basis: 0; font-family: $font-ui; }
+	.superuser-icon-button, .superuser-button { width: $row; height: $row; padding: 0; flex-shrink: 0; align-items: center; justify-content: center; }
+	.superuser-button .button-label { display: none; }
+	.superuser-icon { pointer-events: none; }
+	.sb-field-label { max-width: 32%; margin-right: $s-1; }
+}
+.storage-field > .key-reveal { flex-basis: 0; flex-grow: 1; }
+
+.superuser-slider.wake
+{
+	width: 100%; min-width: 0; justify-content: center;
+	.track { height: 100%; min-width: 0; flex-direction: row; align-items: center; }
+	.wake-bar { flex-basis: 0; flex-grow: 1; min-width: 0; border-radius: $radius-compact; background-color: $row-hover; }
+	.wake-bar.lit { background-color: $text; }
+	&.no-value .number { display: none; }
+}
+.superuser-toggle.squish
+{
+	.track { overflow: hidden; transition: transform 180ms $ease-out, background-color 320ms $ease-out; }
+	.knob { transition: left 260ms $ease-out, background-color 320ms $ease-out, transform 220ms $ease-out; }
+	&:hover .track { transform: scale(1.035); }
+	&:active .knob { transform: scaleX(1.32) scaleY(0.91); }
+	&.dragging .knob { transition: background-color 200ms $ease-out; }
+	&.on .knob { animation: switch-land 320ms $ease-out 1; }
+}
+@keyframes switch-land
+{
+	0% { transform: scaleX(1.28) scaleY(0.9); }
+	65% { transform: scaleX(0.92) scaleY(1.06); }
+	100% { transform: scale(1); }
+}
+.superuser-segmented.rubber, .pill-nav .superuser-segmented
+{
+	.cell { padding: 0 $s-1; overflow: hidden; }
+	.cell-label { min-width: 0; flex-shrink: 1; text-align: center; }
+}
+.pill-header.ui-nav { height: auto; min-height: $row-log; }
+.pill-nav
+{
+	min-width: 0; flex-grow: 1; align-items: center;
+	.superuser-segmented { border: 1px solid $control-edge; border-radius: $radius-lg; height: $row-log; background-color: $bg-raised; }
+	.superuser-segmented .selection { border-radius: $radius-lg; background-color: $bg-selected; }
+	.superuser-segmented .cell { border-radius: $radius-lg; position: relative; }
+	.pill-fill, .pill-alt { position: absolute; pointer-events: none; opacity: 0; transition: transform 320ms cubic-bezier(0.23,1,0.32,1), opacity 160ms $ease-out; }
+	.pill-fill { width: 120%; height: 180%; border-radius: 50%; background-color: $text; transform: translateY(92%) scale(0.6); }
+	.pill-alt { max-width: 94%; color: $on-light; font-size: $fs-label; font-weight: 600; text-align: center; transform: translateY(115%); }
+	.cell-label { transition: transform 280ms $ease-out, opacity 180ms $ease-out; }
+	.cell:hover .pill-fill, .cell:hover .pill-alt { transform: translateY(0px) scale(1); opacity: 1; }
+	.cell:hover .cell-label { transform: translateY(-115%); opacity: 0; }
+}
+
+.superuser-dock
+{
+	align-self: center; align-items: flex-end; max-width: 100%; flex-shrink: 0; flex-wrap: wrap;
+	justify-content: center; padding: $s-2; margin-top: $s-2; gap: $s-1;
+	background-color: $bg-dialog; border: 1px solid $control-edge; border-radius: $radius;
+	.superuser-button.dock-tile
+	{
+		padding: 0 $s-1; flex-direction: column; align-items: center; justify-content: center; gap: $s-1;
+		height: 54px; width: 68px; max-width: 100%; background-color: transparent;
+		.button-label { width: 100%; text-align: center; font-size: $fs-badge; color: $text-2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+		&.raised .button-label { color: $text; }
+		&.raised .dock-face { transform: translateY(-7px) scale(1.32); background-color: $row-hover; color: $accent; }
+		&.near .dock-face { transform: translateY(-3px) scale(1.12); }
+		&:active .dock-face { transform: translateY(-2px) scale(1.06); }
+	}
+	.dock-face
+	{
+		width: $row; height: $row; border-radius: $radius; background-color: $bg-well; pointer-events: none;
+		color: $text; align-items: center; justify-content: center;
+		transition: transform 230ms cubic-bezier(0.21,1.35,0.4,1), background-color $t-hover $ease-out;
+	}
+}
+
+.animated-list
+{
+	min-width: 0; flex-direction: column; gap: $s-1; padding: $s-1; flex-shrink: 0; overflow-y: scroll;
+	background-color: $bg-recessed; border-radius: $radius; border: 1px solid $control-edge;
+	.animated-item
+	{
+		flex-shrink: 0; height: $row-log; align-items: center; padding: 0 $s-2; gap: $s-2; min-width: 0;
+		background-color: $tone-subtle; border: 1px solid transparent; border-radius: $radius-sm; cursor: pointer;
+		opacity: 0; transform: scale(0.94) translateY(5px);
+		transition: opacity 140ms $ease-out, transform 270ms cubic-bezier(0.21,1.2,0.36,1), background-color $t-hover $ease-out;
+		&.in-view { opacity: 1; transform: scale(1) translateY(0px); }
+		&.highlight, &:hover { background-color: $bg-well-hover; }
+		&.selected { border-color: rgba( $accent, $status-edge ); background-color: rgba( $accent, $status-fill ); }
+		&:active { transform: scale(0.985); }
+		> * { pointer-events: none; }
+	}
+	.list-name { flex-grow: 1; min-width: 0; font-size: $fs-label; color: $text; }
+	.list-note { max-width: 40%; font-size: $fs-kbd; color: $text-2; }
+}
+
+.status-mark
+{
+	&.complete, &.failed, &.pending-mark, &.measured
+	{
+		> .status-ring { display: flex; position: relative; flex-shrink: 0; margin-right: $s-2; width: 16px; height: 16px; align-items: center; justify-content: center; }
+		.superuser-icon { width: 12px; height: 12px; font-size: 12px; }
+	}
+	&.complete > .status-ring { background-color: rgba( $green, $status-fill ); border-radius: 50%; border: 1px solid $green; .superuser-icon { color: $green; } }
+	&.failed > .status-ring { background-color: rgba( $red, $status-fill ); border-radius: 50%; border: 1px solid $red-text; .superuser-icon { color: $red-text; } }
+	.status-caption
+	{
+		position: relative;
+		min-width: 0;
+		flex-shrink: 1;
+		> label { min-width: 0; flex-shrink: 1; }
+	}
+	&.lattice-busy .status-caption, .status-strike { display: none; }
+	&.struck .status-caption
+	{
+		color: $text-time;
+		.status-strike
+		{
+			display: flex;
+			position: absolute;
+			left: 0;
+			right: 0;
+			top: 52%;
+			height: 1px;
+			background-color: $text-time;
+			pointer-events: none;
+		}
+	}
+	.status-tick { position: absolute; background-color: $row-selected-hover; width: 4px; height: 2px; border-radius: 1px; }
+	.status-tick.filled { background-color: $accent; }
+	.t0 { top: 0; left: 6px; } .t1 { top: 2px; left: 11px; transform: rotate(45deg); }
+	.t2 { top: 7px; left: 12px; transform: rotate(90deg); } .t3 { top: 12px; left: 11px; transform: rotate(135deg); }
+	.t4 { top: 14px; left: 6px; } .t5 { top: 12px; left: 1px; transform: rotate(45deg); }
+	.t6 { top: 7px; left: 0; transform: rotate(90deg); } .t7 { top: 2px; left: 1px; transform: rotate(135deg); }
+}
+.sb-page .status-mark
+{
+	align-self: flex-start; min-height: 22px; max-width: 100%; font-size: $fs-label; color: $text;
+	&.ui-empty { align-self: stretch; justify-content: center; }
+}
+.mention-deck { min-width: 0; gap: $s-1; flex-direction: column; }
+.mention-chips
+{
+	flex-wrap: wrap; gap: $s-1;
+	.superuser-button { min-width: 0; max-width: 100%; align-items: center; gap: $s-1; animation: digit-lift 180ms $ease-out 1; }
+	.button-label { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.superuser-icon { font-size: $fs-kbd; width: 12px; height: 12px; }
+}
+.call-chip, .lattice-loader
+{
+	position: relative; align-self: flex-start; flex-shrink: 0; align-items: center; height: $row;
+	min-width: 0; max-width: 100%; gap: $s-2; font-size: $fs-label; color: $text;
+	.call-time { flex-shrink: 0; color: $text-2; font-family: $font-ui; font-size: $fs-kbd; }
+}
+.call-chip
+{
+	padding: 0 $s-2; border: 1px solid $chip-edge; background-color: $tone-subtle; border-radius: $radius-popover; overflow: hidden;
+	.call-fill { position: absolute; top: 0; bottom: 0; left: 0; width: 0; background-color: rgba( $accent, $status-fill ); transition: width 130ms linear; }
+	.call-title { font-weight: 600; min-width: 0; }
+	.call-argument { min-width: 0; color: $text-2; font-family: $font-ui; font-size: $fs-kbd; }
+	&.done .superuser-icon { color: $green; }
+	&.error { border-color: rgba( $red, $status-edge ); animation: call-failed 300ms $ease-out 1; }
+	&.error > .superuser-icon { color: $red-text; }
+}
+@keyframes call-failed
+{
+	0% { transform: translateX(0px); }
+	22% { transform: translateX(-3px); }
+	48% { transform: translateX(2px); }
+	72% { transform: translateX(-1px); }
+	100% { transform: translateX(0px); }
+}
+.lattice-loader
+{
+	.lattice { flex-direction: column; flex-shrink: 0; gap: 2px; }
+	.lattice-row { gap: 2px; }
+	.lattice-cell { width: 5px; height: 5px; background-color: $accent; opacity: 0.16; border-radius: 2px; transition: opacity 150ms $ease-out; }
+	.trail { opacity: 0.56; } .lead { opacity: 1; }
+	&.lattice-inline
+	{
+		display: none;
+		align-self: center;
+		pointer-events: none;
+		height: auto;
+		.lattice, .lattice-row { gap: 1px; }
+		.lattice-cell { width: 4px; height: 4px; border-radius: 1px; }
+	}
+}
+.lattice-busy
+{
+	> label { display: none; }
+	> .lattice-loader.lattice-inline { display: flex; }
+	&.ui-empty > .lattice-loader.lattice-inline
+	{
+		.lattice, .lattice-row { gap: 2px; }
+		.lattice-cell { width: 5px; height: 5px; }
+	}
+	// Keep a busy button's footprint so adjacent actions cannot move under the cursor.
+	&.superuser-button
+	{
+		position: relative;
+		> label { display: flex; opacity: 0; }
+		> .lattice-inline { position: absolute; }
+		&.primary .lattice-cell { background-color: $on-light; }
+	}
+}
+.reaction
+{
+	min-width: 0; max-width: 100%; align-items: center;
+	.reaction-button
+	{
+		height: $row; max-width: 100%; align-items: center; justify-content: center; gap: 6px; padding: 0 $s-2;
+		background-color: $tone-subtle; border: 1px solid $chip-edge; border-radius: $radius-popover;
+		transition: background-color 200ms $ease-out, border-color 200ms $ease-out;
+		.button-label { color: $text-soft; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+		.superuser-icon { color: $text-2; font-size: 16px; width: 16px; height: 16px; }
+		&:hover, &:focus { background-color: $tone-hover; border-color: $control-edge; }
+		&.selected .superuser-icon { color: $accent; }
+		&.heart.selected .superuser-icon { color: $red-text; }
+		&.star.selected .superuser-icon { color: $amber; }
+		&.pulse-add .button-label { animation: star-count-up 560ms ease-out 1; }
+		&.pulse-remove .button-label { animation: star-count-down 560ms ease-out 1; }
+		&.bell.selected { background-color: rgba( $accent, $status-fill ); border-color: rgba( $accent, $status-edge ); }
+		&.bell .superuser-icon { transform-origin: 50% 16%; }
+		&.bell.ring .superuser-icon { animation: bell-ring 820ms linear 1; }
+		&.bell.ring .button-label { animation: digit-lift 200ms $ease-out 1; }
+		.reaction-total { color: $text-time; font-size: $fs-kbd; font-family: $font-ui; }
+	}
+}
+@keyframes bell-ring
+{
+	0% { transform: rotate(0deg); }
+	9% { transform: rotate(17deg); }
+	22% { transform: rotate(-14deg); }
+	34% { transform: rotate(11deg); }
+	46% { transform: rotate(-8deg); }
+	58% { transform: rotate(6deg); }
+	70% { transform: rotate(-4deg); }
+	82% { transform: rotate(2deg); }
+	100% { transform: rotate(0deg); }
+}
+.code-slots
+{
+	position: relative; align-self: flex-start; max-width: 100%; gap: $s-1; cursor: text;
+	.code-cell
+	{
+		width: $row; height: $row-log; min-width: 0; justify-content: center; align-items: center;
+		border-radius: $radius-sm; background-color: $bg-recessed; border: 1px solid $control-edge; pointer-events: none;
+		&.cursor { border-color: $accent; background-color: $bg-well; }
+		&.filled .code-digit { animation: digit-lift 300ms cubic-bezier(0.23,1.3,0.32,1) 1; }
+	}
+	.code-digit { font-family: $font-ui; color: $text; font-size: $fs-title; text-align: center; }
+	// An opacity-zero panel loses input focus. Clip the real field instead, including its selection highlight.
+	.superuser-field.code-entry { position: absolute; width: 1px; height: 1px; min-height: 0; min-width: 0; padding: 0; border: 0; overflow: hidden; pointer-events: none; background-color: transparent; color: transparent; caret-color: transparent; }
+}
+@keyframes digit-lift
+{
+	0% { opacity: 0; transform: translateY(6px) scale(0.92); }
+	100% { opacity: 1; transform: translateY(0px) scale(1); }
+}
+.reduce-motion
+{
+	.pill-nav .cell-label, .pill-nav .pill-fill, .pill-nav .pill-alt, .superuser-dock .dock-tile .dock-face,
+	.animated-list .animated-item, .superuser-toggle.squish .knob, .call-chip .call-fill, .lattice-loader .lattice-cell,
+	.mention-chips .superuser-button, .code-slots .code-cell.filled .code-digit, .call-chip, .reaction .reaction-button .superuser-icon
+	{ transition: none; animation: none; transform: none; }
+	.superuser-dock .dock-tile.raised .dock-face, .superuser-dock .dock-tile.near .dock-face { transform: none; }
+}

@@ -1,0 +1,107 @@
+// Resolve the selected player's model on the host, never from a UI label.
+command "blockmodel"(player:player) {
+    perm:"picassoadmin.rules", description:"Block this player's current model for all ranks."
+    let look = appearance.get(player);
+    let path = text.replace(text.lower(text.trim(look.model_path)),"\\","/");
+    if look.source_type == "default" || path == "" { command.reject("No custom model to block."); return; }
+    let id = text.slice(text.hash("model|all|" + path),0,32);
+    let row = text.pack(text.pack(text.pack("", "block"),"model"),path);
+    row = text.pack(text.pack(text.pack(row,"all"),caller.name),"");
+    if (ledger.count(0) >= 118 && ledger.get(0,id) == "") || !ledger.put(0,id,row) {
+        command.reject("Could not save. Check available space and write rate."); return;
+    }
+    appearance.revalidate();
+}
+command "allowmodel"(player:player) {
+    perm:"picassoadmin.rules", description:"Approve this player's current model for all ranks."
+    let look = appearance.get(player);
+    let path = text.replace(text.lower(text.trim(look.model_path)),"\\","/");
+    if look.source_type == "default" || path == "" { command.reject("No custom model to approve."); return; }
+    let id = text.slice(text.hash("model|all|" + path),0,32);
+    let row = text.pack(text.pack(text.pack("", "allow"),"model"),path);
+    row = text.pack(text.pack(text.pack(row,"all"),caller.name),"");
+    if (ledger.count(0) >= 118 && ledger.get(0,id) == "") || !ledger.put(0,id,row) {
+        command.reject("Could not save. Check available space and write rate."); return;
+    }
+    appearance.revalidate();
+}
+command "blockorigin"(player:player) {
+    perm:"picassoadmin.rules", description:"Block this player's entire mount or Workshop package."
+    let look = appearance.get(player);
+    let kind = look.source_type;
+    let target = text.lower(look.source_id);
+    if (kind != "mount" && kind != "workshop") || target == "" { command.reject("No mount or Workshop package to block."); return; }
+    let id = text.slice(text.hash(kind + "|all|" + target),0,32);
+    let row = text.pack(text.pack(text.pack("", "block"),kind),target);
+    row = text.pack(text.pack(text.pack(row,"all"),caller.name),"");
+    if (ledger.count(0) >= 118 && ledger.get(0,id) == "") || !ledger.put(0,id,row) {
+        command.reject("Could not save. Check available space and write rate."); return;
+    }
+    appearance.revalidate();
+}
+command "alloworigin"(player:player) {
+    perm:"picassoadmin.rules", description:"Approve this player's entire mount or Workshop package."
+    let look = appearance.get(player);
+    let kind = look.source_type;
+    let target = text.lower(look.source_id);
+    if (kind != "mount" && kind != "workshop") || target == "" { command.reject("No mount or Workshop package to approve."); return; }
+    let id = text.slice(text.hash(kind + "|all|" + target),0,32);
+    let row = text.pack(text.pack(text.pack("", "allow"),kind),target);
+    row = text.pack(text.pack(text.pack(row,"all"),caller.name),"");
+    if (ledger.count(0) >= 118 && ledger.get(0,id) == "") || !ledger.put(0,id,row) {
+        command.reject("Could not save. Check available space and write rate."); return;
+    }
+    appearance.revalidate();
+}
+
+// Controls and manual rules share the same global source key.
+command "allowsource"(source:string) {
+    perm:"picassoadmin.rules", description:"Approve an entire mount or package, subject to rank and model blocks."
+    let split = text.index(source,":");
+    let kind = text.slice(source,0,split);
+    let target = text.lower(text.slice(source,split + 1,128));
+    if (kind != "mount" && kind != "workshop") || target == "" || text.length(source) > 128 {
+        command.reject("Use mount:game or workshop:package."); return;
+    }
+    let id = text.slice(text.hash(kind + "|all|" + target),0,32);
+    let row = text.pack(text.pack(text.pack("", "allow"),kind),target);
+    row = text.pack(text.pack(text.pack(row,"all"),caller.name),"");
+    if (ledger.count(0) >= 118 && ledger.get(0,id) == "") || !ledger.put(0,id,row) {
+        command.reject("Could not save. Check available space and write rate."); return;
+    }
+    appearance.revalidate();
+}
+command "rankonly"(source:string,rank:string) {
+    perm:"picassoadmin.rules", description:"Allow one rank and block this mount or package for other ranks."
+    let split = text.index(source,":");
+    let kind = text.slice(source,0,split);
+    let target = text.lower(text.slice(source,split + 1,128));
+    if (kind != "mount" && kind != "workshop") || target == "" || text.length(source) > 128 {
+        command.reject("Use mount:game or workshop:package."); return;
+    }
+    let scope = text.lower(text.trim(rank));
+    if scope == "all" || !ranks.exists(scope) { command.reject("Select one existing rank."); return; }
+    let id = text.slice(text.hash(kind + "|all|" + target),0,32);
+    let row = text.pack(text.pack(text.pack("", "only"),kind),target);
+    row = text.pack(text.pack(text.pack(row,scope),caller.name),"");
+    if (ledger.count(0) >= 118 && ledger.get(0,id) == "") || !ledger.put(0,id,row) {
+        command.reject("Could not save. Check available space and write rate."); return;
+    }
+    appearance.revalidate();
+}
+command "blocksource"(source:string) {
+    perm:"picassoadmin.rules", description:"Block an entire mount or package."
+    let split = text.index(source,":");
+    let kind = text.slice(source,0,split);
+    let target = text.lower(text.slice(source,split + 1,128));
+    if (kind != "mount" && kind != "workshop") || target == "" || text.length(source) > 128 {
+        command.reject("Use mount:game or workshop:package."); return;
+    }
+    let id = text.slice(text.hash(kind + "|all|" + target),0,32);
+    let row = text.pack(text.pack(text.pack("", "block"),kind),target);
+    row = text.pack(text.pack(text.pack(row,"all"),caller.name),"");
+    if (ledger.count(0) >= 118 && ledger.get(0,id) == "") || !ledger.put(0,id,row) {
+        command.reject("Could not save. Check available space and write rate."); return;
+    }
+    appearance.revalidate();
+}

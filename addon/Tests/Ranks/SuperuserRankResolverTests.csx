@@ -47,6 +47,14 @@ public static class SuperuserRankResolverTests
 		Check( failures, "equal rank refused by default", strict.MayAct( AdminA, "admin.players.kick", AdminB ).Outcome == SuperuserRankOutcome.Immune );
 		var equal = new SuperuserRankResolver( ranks, owners, known, true );
 		Check( failures, "equal rank allowed by the setting", equal.MayAct( AdminA, "admin.players.kick", AdminB ).IsAllowed );
+		Check( failures, "target-only access checks respect immunity, self-target and equal rank settings",
+			strict.ExplainImmunity( AdminA, Player ).IsAllowed && !strict.ExplainImmunity( Player, AdminA ).IsAllowed
+			&& !strict.ExplainImmunity( AdminA, AdminB ).IsAllowed && equal.ExplainImmunity( AdminA, AdminB ).IsAllowed
+			&& !equal.ExplainImmunity( Owner, Owner ).IsAllowed && !equal.ExplainImmunity( AdminA, Owner ).IsAllowed );
+		Check( failures, "rank picker refuses inherited power, unavailable permissions and equal immunity",
+			strict.GrantProblem( AdminA, "moderator" ) == "" && strict.GrantProblem( AdminA, "trial-owner" ) != ""
+			&& strict.GrantProblem( AdminA, "admin" ) != "" && strict.GrantProblem( AdminA, "helper" ) != ""
+			&& strict.GrantProblem( Owner, "helper" ) == "" );
 		Check( failures, "owners protected even with the setting", equal.MayAct( AdminA, "admin.players.kick", Owner ).Outcome == SuperuserRankOutcome.OwnerProtected );
 		var coOwners = new SuperuserOwners();
 		coOwners.Add( Owner );
@@ -80,6 +88,27 @@ public static class SuperuserRankResolverTests
 			&& strict.Immunity( Promoted ) == 0 && !strict.Explain( Promoted, "admin.players.kick" ).IsAllowed );
 		ranks.Group( SuperuserRanks.PlayerGroup ).RemoveParent( "admin" );
 		Check( failures, "each validated edit raises the revision", ranks.Revision == 0 && ranks.Validate() is null && ranks.Revision == 1 );
+		ranks.Group( "moderator" ).Allow( "trial.use" );
+		ranks.Group( "admin" ).Allow( SuperuserPermissions.TestRank );
+		var personal = new SuperuserRankUser( Owner ).Join( "admin" );
+		personal.Permissions.Set( "admin.players.ban", SuperuserPermissionEffect.Allow );
+		ranks.AddUser( personal );
+		known.Add( "trial.use" );
+		known.Add( SuperuserPermissions.TestRank );
+		var test = new SuperuserRankResolver( ranks, owners, known, false );
+		Check( failures, "test mode requires actual ownership", !test.Explain( AdminA, SuperuserPermissions.TestRank ).IsAllowed
+			&& !test.TestRank( AdminA, "admin" ) && !test.TestRank( Owner, "unknown" ) && test.MayEditRanks( Owner ).IsAllowed );
+		Check( failures, "test mode drops cached owner and personal permissions", test.Explain( Owner, "admin.players.ban" ).IsAllowed
+			&& test.TestRank( Owner, "moderator" ) && test.RankGroup( Owner ) == "moderator" && test.Immunity( Owner ) == 10
+			&& test.Explain( Owner, "trial.use" ).IsAllowed && !test.Explain( Owner, "admin.players.ban" ).IsAllowed
+			&& !test.MayEditRanks( Owner ).IsAllowed && test.Explain( Owner, SuperuserPermissions.TestRank ).IsAllowed
+			&& test.SettingRanks( Owner )[0] == "moderator" && test.MayAct( Owner, "admin.players.kick", Player ).IsAllowed
+			&& !test.MayAct( Owner, "admin.players.kick", AdminA ).IsAllowed );
+		Check( failures, "owners remain protected targets while testing", test.MayAct( AdminA, "admin.players.kick", Owner ).Outcome == SuperuserRankOutcome.OwnerProtected
+			&& !test.KeptByAddressBan( AdminB, 50, Owner ) && test.OwnerIds().Contains( Owner ) );
+		var restored = new SuperuserRankResolver( ranks, owners, known, false );
+		Check( failures, "ending a session needs no saved rank edits", restored.MayEditRanks( Owner ).IsAllowed && restored.RankGroup( Owner ) == "owner"
+			&& ranks.User( Owner ).Groups().Contains( "admin" ) && owners.Contains( Owner ) );
 		return failures;
 	}
 

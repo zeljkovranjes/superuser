@@ -1,0 +1,107 @@
+// Attack intent never proves a miss. Only the game can supply a resolved trace
+// and its synchronized eye sample. Accepted damage reports have no eye ray.
+on("combat.fired")(p,weapon) {
+    let actor="a"+p.id+":";
+    buffer.push(actor+"fire",128,weapon);
+    let label="Attack";
+    let name=combat.read(weapon,"id");
+    if name!="" { label=label+": "+name; }
+    buffer.push(actor+"events",128,text.pack(text.pack("",label),"muted"));
+}
+on("observe.hurt")(target,source,amount) {
+    if source=="" || (!combat.tag("bullet") && !combat.tag("melee")) { return; }
+    let start=combat.hit("origin"); let end=combat.hit("position");
+    let distance=space.distance(start,end);
+    if distance<=0 { return; }
+    let tag="Impact";
+    let bone=text.lower(combat.hit("bone"));
+    if combat.tag("melee") { tag="Melee"; }
+    if combat.tag("body") || combat.tag("chest") || combat.tag("stomach") || text.contains(bone,"spine") || text.contains(bone,"pelvis") { tag="Body"; }
+    if combat.tag("limb") || combat.tag("arm") || combat.tag("leg") || text.contains(bone,"arm") || text.contains(bone,"hand") || text.contains(bone,"thigh") || text.contains(bone,"calf") || text.contains(bone,"foot") { tag="Limb"; }
+    if combat.tag("head") || combat.tag("headshot") || bone=="head" { tag="Head"; }
+    let item=combat.hit("victim");
+    let row=text.pack(text.pack(text.pack(text.pack("",start),end),tag),amount);
+    row=text.pack(text.pack(row,""),"");
+    let at=server.clock();
+    let tone="warning";
+    if tag=="Head" { tone="danger"; }
+    let label=tag+" · "+amount+" dmg · "+math.round(distance)+" u";
+    buffer.push("a"+source+":events",128,text.pack(text.pack("",label),tone),at);
+    buffer.push("a"+source+":shots",128,text.pack(text.pack(row,observe.entity(item,"mins")),observe.entity(item,"maxs")),at);
+}
+on("observe.trace")(p,start,end,kind) {
+    let tag=text.upper(text.slice(kind,0,1))+text.slice(kind,1,20);
+    let damage=observe.detail("damage");
+    let row=text.pack(text.pack(text.pack(text.pack("",start),end),tag),damage);
+    row=text.pack(text.pack(row,observe.detail("eye")),observe.detail("angles"));
+    let at=server.clock();
+    let tone="muted";
+    if tag=="Head" || tag=="Kill" { tone="danger"; }
+    if tag=="Body" || tag=="Limb" { tone="warning"; }
+    if tag=="Tool" { tone="cyan"; }
+    let label=tag;
+    if damage!="" { label=label+" · "+damage+" dmg"; }
+    label=label+" · "+math.round(space.distance(start,end))+" u";
+    let actor="a"+p.id+":";
+    buffer.push(actor+"events",128,text.pack(text.pack("",label),tone),at);
+    buffer.push(actor+"shots",128,text.pack(text.pack(row,observe.detail("mins")),observe.detail("maxs")),at);
+}
+on("observe.projectile")(p,item) {
+    let key="flight"+item;
+    let point=observe.entity(item,"position");
+    if !space.isPoint(point) { return; }
+    let prev=buffer.at(key,0);
+    if prev!="" && prev!=point && server.clock()-buffer.time(key,0)<0.3 {
+        buffer.push("a"+p.id+":arc",256,text.pack(text.pack("",prev),point));
+    }
+    buffer.push(key,1,point);
+}
+
+on("preview.point")(key,i) {
+    let at=archive.time(key,i);
+    let row=archive.at(key,i);
+    let a=text.part(row,0); let b=text.part(row,1);
+    let age=text.number(preview.get("time"))-at;
+    let fade=text.number(preview.get("fade"));
+    let alpha=math.saturate(1-age/fade);
+    let lines=preview.get("shots")=="1";
+    if text.contains(key,":arc") {
+        if lines { preview.line(a,b,preview.alpha("#30e9ff",alpha),2.5); }
+        return;
+    }
+    let tag=text.part(row,2);
+    let color="#a8baff";
+    let tone="muted";
+    if tag=="Miss" { color="#f7f8fb"; }
+    if tag=="Head" || tag=="Kill" { color="#ff3d55"; tone="danger"; }
+    if tag=="Body" || tag=="Limb" { color="#ffb343"; tone="warning"; }
+    if tag=="Tool" { color="#7ae4c2"; tone="cyan"; }
+    let distance=space.distance(a,b);
+    if preview.get("legacy")=="true" && preview.get("hidden")!="true" {
+        let label=tag;
+        let damage=text.part(row,3);
+        if damage!="" { label=label+" · "+damage+" dmg"; }
+        let stamp=preview.clock(at-archive.start(archive.current()));
+        preview.mark(at,tone,label+" · "+math.round(distance)+" u · "+stamp);
+    }
+    if age<0 || age>=fade || distance<=0 { return; }
+    color=preview.alpha(color,alpha);
+    if lines {
+        if tag=="Tool" { preview.beam(a,b,color,2); }
+        else { preview.line(a,b,color,2); }
+        if tag!="Miss" { preview.ring(b,3,color,2); preview.dot(b,3,color); }
+    }
+    if preview.get("bounds")=="1" {
+        let lo=text.part(row,6); let hi=text.part(row,7);
+        if space.isPoint(lo) && space.isPoint(hi) { preview.box("0,0,0",lo,hi,"0,0,0",color); }
+    }
+    if preview.get("aim")=="1" {
+        let eye=text.part(row,4); let angles=text.part(row,5);
+        if space.isPoint(eye) && space.isPoint(angles) {
+            let pitch=math.rad(space.x(angles)); let yaw=math.rad(space.y(angles));
+            let flat=distance*math.cos(pitch);
+            let goal=space.point(space.x(eye)+flat*math.cos(yaw),space.y(eye)+flat*math.sin(yaw),space.z(eye)-distance*math.sin(pitch));
+            if goal!="" { preview.line(eye,goal,preview.alpha("#c5d7ff",alpha*0.6),1,7); }
+        }
+    }
+}

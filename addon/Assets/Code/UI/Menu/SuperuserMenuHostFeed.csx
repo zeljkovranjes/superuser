@@ -4,7 +4,7 @@
 /// host answers only staff, pushing what they may see as it changes, and the version of every paged list. Requests
 /// the menu queues go to the host as commands (answered to the menu, not the chat box); pages screens ask for go one
 /// at a time, the next page fetched ahead once; a list whose version moved is fetched again only where screens still
-/// show it. Losing staff access wipes everything held. Outranks the stand-in feed.
+/// show it. Losing staff access wipes everything held.
 /// </summary>
 public sealed class SuperuserMenuHostFeed : SuperuserMenuFeed
 {
@@ -26,8 +26,6 @@ public sealed class SuperuserMenuHostFeed : SuperuserMenuFeed
 	List<SuperuserMenuLogPage> _logPages = new List<SuperuserMenuLogPage>();
 	HashSet<string> _prefetched = new HashSet<string>();
 
-	public override int Priority() => 10;
-
 	public override void Update( object data )
 	{
 		var menu = data as SuperuserMenuData;
@@ -36,6 +34,20 @@ public sealed class SuperuserMenuHostFeed : SuperuserMenuFeed
 		if ( host is null ) return;
 		if ( !_hello || !_hostId.Equals( host.Id ) )
 		{
+			if ( _hello )
+			{
+				// Permissions, views, snapshots and pending request ids belong to one host.
+				menu.Forget();
+				_versions.Clear();
+				_askedIds.Clear();
+				_askedTimes.Clear();
+				_askedPages.Clear();
+				_commandIds.Clear();
+				_commandRequests.Clear();
+				_prefetched.Clear();
+				_logIds.Clear();
+				_logPages.Clear();
+			}
 			_hello = true;
 			_hostId = host.Id;
 			Send( host, "{\"op\":\"hello\"}" );
@@ -75,6 +87,12 @@ public sealed class SuperuserMenuHostFeed : SuperuserMenuFeed
 			}
 
 			var id = Guid.NewGuid().ToString();
+			var wire = SuperuserRequest.Write( id, request.Command );
+			if ( wire.Length > SuperuserRequest.MaximumLength )
+			{
+				menu.Answer( request.Request, false, SuperuserLocale.Text( "That command is too long." ) );
+				continue;
+			}
 			host.Client.Quiet( id );
 			_commandIds.Add( id );
 			_commandRequests.Add( request.Request );
@@ -84,7 +102,7 @@ public sealed class SuperuserMenuHostFeed : SuperuserMenuFeed
 				_commandRequests.RemoveAt( 0 );
 			}
 
-			host.Ask( SuperuserRequest.Write( id, request.Command ) );
+			host.Ask( wire );
 		}
 	}
 
@@ -125,6 +143,14 @@ public sealed class SuperuserMenuHostFeed : SuperuserMenuFeed
 			var page = pages[i];
 			if ( page.State != "pending" || _logPages.IndexOf( page ) >= 0 ) continue;
 			var id = _nextId++;
+			var json = LogJson( id, page.Query );
+			if ( json.Length > SuperuserMenuRequest.MaximumLength )
+			{
+				page.State = "failed";
+				page.Problem = "These filters are too long. Shorten the search or names.";
+				menu.LogAnswered( page );
+				continue;
+			}
 			_logIds.Add( id );
 			_logPages.Add( page );
 			if ( _logIds.Count > MostAsked )
@@ -133,7 +159,7 @@ public sealed class SuperuserMenuHostFeed : SuperuserMenuFeed
 				_logPages.RemoveAt( 0 );
 			}
 
-			Send( host, LogJson( id, page.Query ) );
+			Send( host, json );
 		}
 	}
 
@@ -143,6 +169,19 @@ public sealed class SuperuserMenuHostFeed : SuperuserMenuFeed
 		json["op"] = JsonValue.Create( "log" );
 		json["id"] = JsonValue.Create( id );
 		json["kind"] = JsonValue.Create( query.Kind );
+		json["search"] = JsonValue.Create( query.Search );
+		json["player"] = JsonValue.Create( query.Player );
+		json["category"] = JsonValue.Create( query.Category );
+		if ( query.Stream != "" ) json["stream"] = JsonValue.Create( query.Stream );
+		if ( query.Since != 0 ) json["since"] = JsonValue.Create( query.Since );
+		if ( query.Through != 0 ) json["through"] = JsonValue.Create( query.Through );
+		json["around"] = JsonValue.Create( query.AroundTicks );
+		if ( query.Expanded.Count > 0 )
+		{
+			var expanded = new JsonArray();
+			foreach ( var key in query.Expanded ) expanded.Add( JsonValue.Create( key ) );
+			json["expanded"] = expanded;
+		}
 		json["command"] = JsonValue.Create( query.Command );
 		json["actor"] = JsonValue.Create( query.Actor );
 		json["target"] = JsonValue.Create( query.Target );
@@ -255,6 +294,7 @@ public sealed class SuperuserMenuHostFeed : SuperuserMenuFeed
 	void Prefetch( SuperuserMenuData menu, SuperuserMenuPage page )
 	{
 		var query = page.Query;
+		if ( query.List == "canticheat.clip" ) return;
 		var key = query.List + "|" + query.Key + "|" + query.Search + "|" + query.Page;
 		if ( page.State != "ok" || query.Page + 1 >= page.Pages || _prefetched.Contains( key ) ) return;
 		var next = new SuperuserMenuQuery();

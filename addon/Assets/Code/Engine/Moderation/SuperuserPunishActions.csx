@@ -21,8 +21,8 @@ public static class SuperuserPunishActions
 			return SuperuserCommandResult.Refused( "denied", $"{SuperuserPunishmentRules.Ordinal( decision.Offence )} offence of '{template.Reason}': {step.Text()}. Your rank lacks {permission}." );
 		if ( !decision.IsAllowed ) return SuperuserCommandResult.Refused( "denied", decision.Reason );
 		var adapter = host.Adapter;
-		if ( step.Kind == SuperuserModerationKind.VoiceGag && (adapter is null || !adapter.CanGag()) )
-			return SuperuserCommandResult.Refused( "unsupported", "This game has no voice gag Superuser can enforce." );
+		if ( step.Kind == SuperuserModerationKind.VoiceGag && (adapter is null || !adapter.CanGag()) && !Sandbox.Platform.Chat.Enabled )
+			return SuperuserCommandResult.Refused( "unsupported", "This game has no chat or voice gag Superuser can enforce." );
 
 		var note = arguments.Has( "note" ) ? arguments.Text( "note" ).Trim() : "";
 		var reason = Fit( note == "" ? template.Reason : $"{template.Reason}: {note}" );
@@ -46,7 +46,7 @@ public static class SuperuserPunishActions
 			var steps = new List<string>();
 			foreach ( var step in template.Steps() ) steps.Add( step.Text() );
 			var window = template.ForgetAfterDays == 0 ? "offences count forever" : $"offences count for {template.ForgetAfterDays} days";
-			lines.Add( $"  {template.Id}: {template.Reason} — {string.Join( ", then ", steps )} ({window})" );
+			lines.Add( $"  {template.Id}: {template.Reason}: {string.Join( ", then ", steps )} ({window})" );
 		}
 
 		var limits = new List<string>();

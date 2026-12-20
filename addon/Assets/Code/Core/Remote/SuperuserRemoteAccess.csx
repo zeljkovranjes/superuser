@@ -5,10 +5,10 @@
 /// </summary>
 public static class SuperuserRemoteAccess
 {
-	/// <summary>True for an action of remote storage (remote, connect, upload, restore, disconnect, retry).</summary>
+	/// <summary>Remote reads and writes both require the additional remote storage grant.</summary>
 	public static bool IsRemote( string action )
 	{
-		return action == "remote" || action == "connect" || action == "upload" || action == "restore" || action == "disconnect" || action == "retry";
+		return action == "remote" || action == "test" || action == "connect" || action == "upload" || action == "restore" || action == "disconnect" || action == "retry";
 	}
 
 	/// <summary>Why <paramref name="actor"/> may not run this storage action, in a sentence; null when they may.</summary>

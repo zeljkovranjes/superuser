@@ -1,0 +1,182 @@
+// VM2: owner + two remote guests on a flat static floor. Guests standing, separated and still, not seated.
+// Wait for two fixed steps. Owner sends /motionprobe.motionprobe <guest>, /motionprobe.motionmove <same guest> through chat.
+// After the view reply and move, /motionprobe.motionresult <same guest> must print PASS motion.
+// Optional: reconnect the guest within ten minutes; /motionprobe.motionreturn <guest> checks leave/return accounting.
+module "motionprobe" {
+    title: "Motion signals probe"
+    version: "1.0.0"
+    description: "Host-only observation tests"
+    sidebar: false
+}
+
+command "motionprobe"(guest:player) {
+    perm: "motionprobe.run"
+    if people.count() < 3 || !game.alive(guest) || peers.host(guest) || !people.online(guest) {
+        print("FAIL motion: need two guests and a living remote target"); return;
+    }
+    if peers.session(guest) == "" || peers.session(guest) == peers.session(caller) || peers.connections(guest) != 1 || peers.immunity(caller) <= peers.immunity(guest) {
+        print("FAIL motion: session or rank"); return;
+    }
+    let i = 0;
+    while i < people.count() {
+        let other = people.at(i);
+        if other != caller && other != guest && peers.canSpawn(other) != peers.canSpawn(guest) {
+            print("FAIL motion: fixture guests have different network creation rights"); return;
+        }
+        i = i + 1;
+    }
+    if views.dropped() != 0 { print("FAIL motion: unexpected view drops"); return; }
+    let visits = peers.joins(guest,600);
+    let returns = peers.returns(guest,600,600);
+    if visits < returns || peers.accounts(guest,600) != 0 || peers.joins(guest,-1) != 0 {
+        print("FAIL motion: isolated network aggregate"); return;
+    }
+    let jitter = clock.random();
+    if jitter < 0 || jitter > 1 || clock.simulation() <= 0 || clock.frame(1) < 0 || clock.frame(0) < clock.frame(1) || clock.fixed(1) < 0 || clock.fixed(0) <= clock.fixed(1) || clock.fixed(-1) != -1 || clock.frame(512) != -1 {
+        print("FAIL motion: timing"); return;
+    }
+    let newest = motion.at(guest,0);
+    let older = motion.at(guest,1);
+    if motion.samples(guest) < 2 || older < 0 || newest <= older || motion.at(guest,-1) != -1 || motion.at(guest,512) != -1 || motion.position(guest,newest+1) != "" {
+        print("FAIL motion: retained samples"); return;
+    }
+    let whenAt = (newest + older) / 2;
+    let foot = motion.position(guest,whenAt);
+    let live = space.position(guest);
+    let eye = motion.eye(guest);
+    if !space.isPoint(foot) || space.distance(foot,live) > 1 || !space.isPoint(eye) || space.z(eye) <= space.z(live) || !space.isPoint(motion.offset(guest)) || !space.isPoint(motion.velocity(guest)) || !space.isPoint(motion.wish(guest)) {
+        print("FAIL motion: pose and movement"); return;
+    }
+    if !motion.root(guest) || motion.seated(guest) || motion.crouched(guest) || motion.reach(guest) <= 0 || motion.coyote(guest) < 0 || motion.limit(guest) <= 0 || !motion.finite(guest) || !motion.finite(guest,whenAt) || motion.finite(guest,-1) {
+        print("FAIL motion: controller"); return;
+    }
+    if motion.grounded(guest,whenAt) != motion.grounded(guest) || motion.grounded(guest,-1) || math.abs(motion.pitch(guest)) > motion.limit(guest) || sight.angle(motion.pitch(guest,whenAt),motion.yaw(guest,whenAt),motion.pitch(guest),motion.yaw(guest)) > 1 {
+        print("FAIL motion: interpolated angles or contacts"); return;
+    }
+    let inside = space.point(space.x(foot),space.y(foot),space.z(foot)+20);
+    if motion.nearest(guest,inside,older,newest,8,40) != 0 || math.abs(motion.contactAt(guest,inside,older,newest,8,40) - newest) > 0.0001 || motion.contactAt(guest,inside,older,newest,8,1) != -1 || motion.nearest(guest,inside,newest+1,newest+2,8,40) != -1 {
+        print("FAIL motion: volume queries"); return;
+    }
+    if math.abs(sight.angle(0,179,0,-179)-2) > 0.01 || sight.sweep(0,0,0,-20,0,20) > 0.01 || sight.cylinder("0,0,0",0,0,"20,0,-4",2,8) != 0 || sight.cylinder("0,0,0",0,0,"-20,0,-4",2,8) != 180 {
+        print("FAIL motion: geometry"); return;
+    }
+    buffer.clear("reply"); buffer.clear("moved"); buffer.clear("requests"); buffer.clear("tickets"); buffer.clear("marked"); buffer.clear("removed"); buffer.clear("traced");
+    buffer.clear("sample");
+    buffer.push("subject",1,peers.session(guest));
+    print("PASS motion setup");
+}
+
+on("motion.sample")(who,now) {
+    if buffer.at("subject",0) != peers.session(who) || buffer.count("sample") != 0 { return; }
+    if now > server.clock()+0.001 || hasPerm("motionprobe.run") || motion.read(who,"body") == "" || motion.read(who,"position") != space.position(who) || motion.read(who,"finite") != "true" || motion.read(who,"unknown") != "" {
+        print("FAIL motion: sample scope or identity"); return;
+    }
+    if motion.read(who,"mode") != "walk" || motion.read(who,"vehicle") != "false" || motion.read(who,"physics") != "false" || motion.read(who,"water") != "false" || motion.read(who,"ladder") != "false" || motion.read(who,"noclip") != "false" {
+        print("FAIL motion: resting mode"); return;
+    }
+    if text.number(motion.read(who,"speed")) <= 0 || text.number(motion.read(who,"jump")) <= 0 || text.number(motion.read(who,"gravity")) >= 0 || text.number(motion.read(who,"tick")) != metrics.tickRate() || motion.read(who,"ping") == "" || math.abs(text.number(motion.read(who,"velocityZ")) - space.z(motion.velocity(who))) > 0.01 {
+        print("FAIL motion: controller measurements"); return;
+    }
+    buffer.push("sample",1,motion.read(who,"body"));
+}
+
+// Run physics assertions in their own dispatch, with a fresh host-call budget.
+on("motion.tick", priority:10)(now) {
+    let key = buffer.at("subject",0);
+    if key == "" || buffer.count("traced") != 0 { return; }
+    let index = 0;
+    while index < people.count() && index < 3 && peers.session(people.at(index)) != key { index = index + 1; }
+    if index >= people.count() || index >= 3 { return; }
+    let guest = people.at(index);
+    let foot = space.position(guest);
+    let eye = motion.eye(guest);
+    let inside = space.point(space.x(foot),space.y(foot),space.z(foot)+20);
+    buffer.push("traced",1,"running");
+    let below = space.point(space.x(foot),space.y(foot),space.z(foot)-64);
+    if sight.fraction() != -1 || !sight.ray(eye,below,guest,"world",true) || !sight.hit() || sight.solid() || sight.dynamic() || sight.subject() || sight.player(guest) || sight.fraction() <= 0 || sight.fraction() >= 1 || space.z(sight.normal()) < 0.9 || space.distance(sight.end(),foot) > 4 || text.length(sight.name()) > 128 {
+        print("FAIL motion: static floor"); return;
+    }
+    if !sight.box(inside,below,"-4,-4,0","4,4,2",guest,"floor") || !sight.hit() || !sight.sphere(inside,below,3,guest,"solid") || !sight.hit() {
+        print("FAIL motion: sweep"); return;
+    }
+    if !sight.sphere(eye,eye,2,guest,"ladder") || sight.hit() || !sight.box(eye,eye,"-1,-1,-1","1,1,1",guest,"water") || sight.hit() {
+        print("FAIL motion: overlap"); return;
+    }
+    if sight.ray(eye,below,guest,"invalid") || sight.hit() || sight.end() != "" || sight.fraction() != -1 || sight.sphere(eye,eye,513,guest,"solid") || sight.box(eye,eye,"0,0,0","0,0,0",guest,"floor") {
+        print("FAIL motion: failed query retained data"); return;
+    }
+    buffer.push("traced",1,"passed");
+    print("PASS motion traces");
+}
+
+on("peers.request")(who,count) {
+    if count > 0 && people.online(who) { buffer.push("requests",1,count); }
+}
+
+on("motion.tick")(now) {
+    let key = buffer.at("subject",0);
+    if key == "" || buffer.at("traced",0) != "passed" || buffer.count("removed") != 0 { return; }
+    if now > server.clock()+0.001 || sight.fraction() != -1 { print("FAIL motion: tick or leaked trace"); buffer.clear("subject"); return; }
+    let index = 0;
+    while index < people.count() && index < 3 {
+        let target = people.at(index);
+        if peers.session(target) == key {
+            if buffer.count("marked") == 0 {
+                if !sight.marker(target,motion.eye(target),0,0) { print("FAIL motion: local pose lease"); buffer.clear("subject"); return; }
+                buffer.push("marked",1,now);
+            }
+            if buffer.count("reply") > 0 {
+                sight.remove();
+                buffer.push("removed",1,now);
+                return;
+            }
+            let sent = buffer.count("tickets");
+            if sent < 3 && (sent == 0 || now - buffer.time("tickets",sent-1) > 2) {
+                let tag = views.poll(target);
+                if text.length(tag) != 32 || views.poll(target) != "" { print("FAIL motion: poll admission"); buffer.clear("subject"); return; }
+                buffer.push("tickets",3,tag);
+            }
+            return;
+        }
+        index = index + 1;
+    }
+}
+
+on("views.reply")(who,tag,matched,intact,point,at) {
+    if peers.session(who) != buffer.at("subject",0) || !matched || !intact || !space.isPoint(point) || at < buffer.time("tickets",0) || at > server.clock()+0.001 {
+        print("FAIL motion: uncorrelated view"); return;
+    }
+    if tag != buffer.at("tickets",0) && tag != buffer.at("tickets",1) && tag != buffer.at("tickets",2) { print("FAIL motion: wrong tag"); return; }
+    if views.at(who) < at || views.at(who) == at && views.position(who) != point { print("FAIL motion: cached view"); return; }
+    buffer.push("reply",1,at);
+    print("PASS motion view");
+}
+
+command "motionmove"(guest:player) {
+    perm: "motionprobe.run", immunity: true
+    let feet = space.position(guest);
+    if !space.isPoint(feet) || peers.session(guest) != buffer.at("subject",0) { command.reject("Run motionprobe first."); return; }
+    players.teleport(guest,space.x(feet),space.y(feet),space.z(feet));
+}
+
+on("motion.moved")(who) {
+    if peers.session(who) != buffer.at("subject",0) { return; }
+    if motion.read(who,"movedAt") == "" || motion.read(who,"body") != buffer.at("sample",0) { print("FAIL motion: missing intentional move"); return; }
+    buffer.push("moved",1,true);
+}
+
+command "motionresult"(guest:player) {
+    perm: "motionprobe.run"
+    if buffer.at("subject",0) != peers.session(guest) || buffer.count("reply") != 1 || buffer.count("moved") != 1 || buffer.count("requests") != 1 || buffer.count("marked") != 1 || buffer.count("removed") != 1 {
+        print("FAIL motion: reply=" + buffer.count("reply") + " moved=" + buffer.count("moved") + " requests=" + buffer.count("requests") + " lease=" + buffer.count("removed")); return;
+    }
+    print("PASS motion");
+}
+
+command "motionreturn"(guest:player) {
+    perm: "motionprobe.run"
+    if peers.session(guest) == buffer.at("subject",0) || peers.joins(guest,600) < 1 || peers.returns(guest,600,600) < 1 || views.position(guest) != "" || views.at(guest) != -1 {
+        print("FAIL motion: reconnect"); return;
+    }
+    print("PASS motion reconnect");
+}

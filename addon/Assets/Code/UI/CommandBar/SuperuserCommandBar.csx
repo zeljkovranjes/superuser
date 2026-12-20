@@ -21,7 +21,6 @@ public sealed class SuperuserCommandBar : PanelComponent
 
 	SuperuserCommandBarPanel _bar;
 	SuperuserModal _directory;
-	SuperuserTooltip _tooltip;
 	SuperuserMenu _menu;
 	List<int> _pending = new List<int>();
 	string _key = SuperuserCommandBarKey.Default;
@@ -68,7 +67,6 @@ public sealed class SuperuserCommandBar : PanelComponent
 	/// <summary>Closes the bar if it is open, its line not run.</summary>
 	public void CloseBar()
 	{
-		if ( _tooltip is not null ) _tooltip.Clear();
 		if ( _open && _bar is not null ) _bar.Close();
 		if ( _directory is not null && _directory.IsValid() ) _directory.Close();
 	}
@@ -81,7 +79,8 @@ public sealed class SuperuserCommandBar : PanelComponent
 	{
 		base.OnTreeFirstBuilt();
 		Panel.AddClass( "superuser-command-bar-screen" );
-		_tooltip = SuperuserUiRoot.Prepare( Panel );
+		SuperuserUiRoot.Prepare( Panel );
+		SuperuserTooltip.Suppress( Panel );
 		_bar = new SuperuserCommandBarPanel();
 	}
 
@@ -106,12 +105,14 @@ public sealed class SuperuserCommandBar : PanelComponent
 					_directory.Close();
 				}
 				Input.EscapePressed = false;
-				_tooltip.Follow();
 				return;
 			}
 		}
 		if ( !_open ) CheckReload();
-		if ( !_open && _key != "" && Input.Keyboard.Pressed( _key ) ) OpenBar( "" );
+		if ( !_open && _key != "" && Input.Keyboard.Pressed( _key ) && !SBChatScreen.IsTyping( Scene ) )
+		{
+			if ( _key != "/" || Data() is null || !_menu.IsOpen || !_menu.Root.SearchShortcut( false ) ) OpenBar( "" );
+		}
 		if ( _open ) Frame();
 		else if ( _closing )
 		{
@@ -129,6 +130,7 @@ public sealed class SuperuserCommandBar : PanelComponent
 		_checkedAt = RealTime.Now;
 		if ( _bar.CallbacksCurrent() ) return;
 		_bar.Delete( true );
+		SuperuserTooltip.Suppress( Panel );
 		_bar = new SuperuserCommandBarPanel();
 		Log.Info( "Superuser command bar: made again after a script reload" );
 	}
@@ -152,17 +154,15 @@ public sealed class SuperuserCommandBar : PanelComponent
 		return true;
 	}
 
-	// While open: the mouse is the bar's (no look), its tooltip follows; a line asked for runs as the bar closes
+	// While open the mouse belongs to the bar. A requested line runs as the bar closes.
 	void Frame()
 	{
 		Input.AnalogLook = Angles.Zero;
 		Input.EscapePressed = false;
-		_tooltip.Follow();
 		if ( !_bar.Done ) return;
 		var line = _bar.Line;
 		_open = false;
 		_closing = true;
-		_tooltip.Clear();
 		_bar.Release();
 		_bar.Parent = null;
 		Panel.SetClass( "open", false );

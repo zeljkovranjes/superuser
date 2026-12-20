@@ -7,7 +7,7 @@ public static class SuperuserStaffEcho
 		if ( registry.Definition( SuperuserCoreSettings.StaffEcho ) is null ) return;
 		var mode = registry.Value( SuperuserCoreSettings.StaffEcho );
 		if ( mode != "anonymous" && mode != "named" ) return;
-		if ( command == "claim" || command == "report" || command == "vanish" || command == "unvanish" ) return;
+		if ( command == "claim" || command == "report" || command == "reports" || command == "vanish" || command == "unvanish" ) return;
 		if ( actor != SuperuserRankResolver.Console && !state.IsStaff( actor ) ) return;
 		// Even a successful reply can identify the caller or contain private notes, settings or module data.
 		var who = mode == "named" && !string.IsNullOrWhiteSpace( actorName )

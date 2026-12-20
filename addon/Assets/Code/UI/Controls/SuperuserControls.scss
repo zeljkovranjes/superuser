@@ -1,17 +1,51 @@
-@import "/Code/UI/Controls/SuperuserPalette.scss";
+@import "/Code/UI/Controls/_tokens.scss";
 
 // The admin UI kit's styles, dark only. A Superuser root (the menu, a HUD) loads this once and carries the class
 // `superuser-ui` (SuperuserUiRoot.Prepare); every control and popup under it takes these rules. The window, the
 // suggest field, the user picker and the code editor load their own stylesheets as well.
-// Rules: separate by space, tone and type. Fields are filled wells; selection is tone and weight; hover lifts the whole
-// row's tone; table rows alternate tone. Lines only: the window outline, the full focus ring and one line under a
-// table header. Sharp corners (circles only for markers and avatars), no shadows, no accent bars or underlines.
+// Interaction patterns adapted from React Bits (https://reactbits.dev), integrated in the in-game admin UI.
+//
+// MIT + Commons Clause License Condition v1.0
+//
+// Copyright (c) 2026 David Haz
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, and distribute the Software **as part of an application, website, or product**, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+//
+// ## Commons Clause Restriction
+//
+// You may use this Software, including for any commercial purpose, **so long as you do not sell, sublicense, or redistribute the components themselves-whether alone, in a bundle, or as a ported version.**
+//
+// The same restriction covers the React Bits tools (Background Studio, Texture Lab, Shape Magic, Center Stage, Sound Lab and any tools added later) and the sounds in the sound library. **You may not sell, sublicense, or redistribute the tools or the sounds themselves, or offer the tools or a substantially similar copy of them as a hosted service-whether alone, in a bundle, or as a ported version.**
+//
+// What you make with the tools is yours to use. You can use exported code, images, videos, and audio files in any personal or commercial application, website, or product, including paid ones. **You may not sell or redistribute the exports on their own, either individually or as the product itself, such as a sound, texture, background, or template pack.**
+//
+// ## No Warranty
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
 
 @import "/Code/UI/Controls/SuperuserBase.scss";
 @import "/Code/UI/Controls/SuperuserButtons.scss";
 @import "/Code/UI/Controls/SuperuserFields.scss";
 @import "/Code/UI/Controls/SuperuserRows.scss";
 @import "/Code/UI/Controls/SuperuserPopups.scss";
+@import "/Code/UI/Components/ModalShell.scss";
 @import "/Code/UI/Controls/SuperuserColour.scss";
 @import "/Code/UI/Controls/SuperuserTable.scss";
+@import "/Code/UI/Components/Badges.scss";
+@import "/Code/UI/Components/Toolbar.scss";
+@import "/Code/UI/Components/Sections.scss";
+@import "/Code/UI/Components/Overview.scss";
 @import "/Code/UI/Controls/SuperuserMotion.scss";
+@import "/Code/UI/Controls/SuperuserMicro.scss";

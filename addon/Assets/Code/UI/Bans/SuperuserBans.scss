@@ -1,84 +1,113 @@
-@import "/Code/UI/Controls/SuperuserPalette.scss";
-
-// Bans: a tool row (search, kind, the count), the table and the host's pager, and the selected restriction's details under it.
-// Separated by space and tone only.
-
-// Too narrow for one line: the kinds and the count go onto the next
-.bans-tools
-{
-	flex-direction: row;
-	flex-wrap: wrap;
-	flex-shrink: 0;
-	align-items: center;
-	gap: $s-2;
-
-	.bans-search { flex-grow: 1; flex-basis: 0; min-width: 200px; }
-	// The kinds take the room their words need, never cut
-	.bans-kind { width: auto; flex-shrink: 0; .cell { flex-grow: 0; flex-basis: auto; flex-shrink: 0; } }
-	.bans-count
-	{
-		flex-shrink: 0;
-		font-family: $font-ui;
-		font-size: $fs-label;
-		color: $text-2;
-		white-space: nowrap;
-		padding-left: $s-1;
-	}
-}
+@import "/Code/UI/Controls/_tokens.scss";
 
 .bans
 {
-	> .superuser-table.loading .table-body { opacity: 0.6; }
-	> .bans-pager { flex-shrink: 0; }
-
-	// Pinned while playing: the first rows only, nothing to type or press
+	position: relative;
+	.bans-list
+	{
+		.bans-kind
+		{
+			height: 26px;
+			width: auto;
+			border-radius: $radius-compact;
+			margin-right: $s-1;
+			.cell { flex-basis: auto; flex-grow: 0; padding: 0 $s-2; }
+			.cell-label { font-size: $fs-kbd; }
+		}
+		.superuser-table.dense
+		{
+			&.loading .table-body { opacity: 0.6; }
+			.table-header, .table-row { padding-left: 2px; padding-right: 88px; }
+			.table-row
+			{
+				&.ban-permanent { background-image: $row-danger; }
+				&.ban-temporary { background-image: $row-warning; }
+				&.ban-automatic { background-image: $row-automatic; }
+				.table-cell:nth-child(4) { color: $text-strong; font-family: $font-ui; font-size: $fs-body; font-weight: 500; }
+				.table-cell:nth-child(6) { color: $text-soft; font-family: $font-body; font-size: $fs-label; }
+				.table-cell.right { color: $text-time; }
+			}
+			.grow:nth-child(5) { flex-grow: 1.5; flex-basis: 246px; }
+			.ban-status, .ban-reason
+			{
+				align-items: center;
+				gap: 6px;
+				min-width: 0;
+				.status-badge { min-width: 0; flex-shrink: 1; overflow: hidden; }
+				.status-mark, .status-mark > label { min-width: 0; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; }
+			}
+			.ban-status .status-mark > label { text-transform: none; font-size: $fs-label; letter-spacing: 0; }
+			.ban-preview { flex-grow: 1; flex-basis: 0; min-width: 0; font-family: $font-body; font-size: $fs-label; color: $text-soft; }
+			.ban-reason .status-badge { max-width: 48%; text-transform: none; }
+		}
+	}
+	&.compact .bans-list .superuser-table.dense
+	{
+		.table-header, .table-row { padding-right: 0; }
+		.header-cell:nth-child(2), .header-cell:nth-child(6), .header-cell:nth-child(7),
+		.table-cell:nth-child(6), .table-cell:nth-child(7) { display: none; }
+		.player-tools { background-color: $row-hover; }
+		.table-row.selected .player-tools { background-color: $row-selected-hover; }
+		.ban-status .status-badge { padding: 0 $s-1; }
+	}
 	&.pinned
 	{
 		padding: $s-2;
-		> .bans-tools, > .bans-pager, > .bans-detail, > .list-problem { display: none; }
+		.ui-nav, .players-bar, .bans-pager, .list-problem, .player-tools, .ui-empty-action { display: none; }
 	}
-}
-
-// A list that couldn't be shown: amber words and Retry (shared by Bans and Logs)
-.list-problem
-{
-	flex-direction: row;
-	flex-shrink: 0;
-	align-items: center;
-	gap: $s-3;
-	padding: $s-2 $s-3;
-	background-color: $bg-raised;
-
-	&.hidden { display: none; }
-	.list-problem-text { flex-grow: 1; min-width: 0; font-family: $font-body; font-size: $fs-body; color: $amber; }
 }
 
 .bans-detail
 {
-	flex-direction: column;
-	flex-shrink: 0;
-	gap: $s-1;
-	padding: $s-3;
-	background-color: $bg-raised;
-
-	&.hidden { display: none; }
-
-	.bans-detail-top { flex-direction: row; align-items: center; gap: $s-3; min-width: 0; }
-	.bans-detail-who { flex-direction: row; align-items: center; gap: $s-2; flex-grow: 1; min-width: 0; }
-	.bans-detail-names { flex-direction: row; align-items: baseline; min-width: 0; gap: $s-2; }
-	.bans-detail-name { font-family: $font-body; font-size: $fs-body; font-weight: 600; color: $text; }
-	.bans-detail-id, .bans-detail-short { flex-shrink: 0; font-family: $font-ui; font-size: $fs-kbd; color: $text-2; &.hidden { display: none; } }
-	.bans-detail-badge { flex-shrink: 0; padding: 1px 6px; background-color: $bg-well; font-family: $font-body; font-size: $fs-label; font-weight: 600; color: $red-text; &.hidden { display: none; } }
-
-	.bans-detail-facts { font-family: $font-body; font-size: $fs-body; color: $text-2; }
-	.bans-detail-reason { font-family: $font-body; font-size: $fs-body; color: $text; }
-	.bans-detail-edits { flex-direction: column; gap: 2px; &.hidden { display: none; } }
-	.bans-detail-edit { font-family: $font-body; font-size: $fs-label; color: $text-2; &.hidden { display: none; } }
-
-	.bans-detail-actions { flex-direction: row; align-items: center; gap: $s-2; flex-shrink: 0; }
-	.bans-detail-why { width: 180px; &.hidden { display: none; } }
-
-	.bans-detail-amend { flex-direction: row; align-items: center; gap: $s-2; margin-top: $s-1; &.hidden { display: none; } }
-	.bans-detail-amend-field { width: auto; flex-shrink: 0; .cell { flex-grow: 0; flex-basis: auto; flex-shrink: 0; } }
-	.bans-detail-amend-value { flex-grow: 1; min-width: 140px; }
+	.player-header { padding-bottom: $s-3; border-bottom: 1px solid $hairline; }
+	.player-header > .superuser-avatar { width: 40px; height: 40px; }
+	.ban-remaining { font-size: $fs-body; font-family: $font-ui; color: $text-strong; flex-shrink: 0; }
+	.superuser-button { height: 28px; border-radius: $radius-compact; padding: 0 $s-2; font-size: $fs-kbd; }
+	.roster-id
+	{
+		align-self: flex-start;
+		padding: 0;
+		height: 19px;
+		gap: $s-1;
+		font-family: $font-ui;
+		color: $text-time;
+		&:hover { color: $text-strong; }
+		.superuser-icon { font-size: $fs-label; opacity: 0.55; }
+	}
+	.ban-scroll { min-height: 0; flex-grow: 1; flex-shrink: 1; flex-direction: column; gap: $s-3; }
+	.ban-card, .ban-history, .ban-edit, .ban-history-row
+	{
+		flex-direction: column;
+		flex-shrink: 0;
+		gap: $s-2;
+	}
+	.ban-card
+	{
+		padding: $s-3;
+		border: 1px solid $hairline;
+		border-radius: $radius-sm;
+		background-color: $bg-recessed;
+		&.ban-revoked { background-color: $tone-subtle; }
+	}
+	.ban-mono { min-width: 0; font-family: $font-ui; font-size: $fs-kbd; color: $text-soft; word-break: break-all; }
+	.ban-fact
+	{
+		align-items: center;
+		gap: $s-2;
+		.ban-key { width: 124px; flex-shrink: 0; font-size: $fs-label; color: $text-time; }
+		.ban-mono { color: $text-strong; }
+	}
+	.ban-text { white-space: normal; word-break: break-all; font-family: $font-body; font-size: $fs-body; color: $text-strong; }
+	.ban-card > .ban-text, .ban-history-row, .ban-footer { padding-top: $s-3; border-top: 1px solid $hairline; }
+	.ban-edit-row
+	{
+		align-items: center;
+		gap: $s-2;
+		flex-wrap: wrap;
+		.superuser-segmented { width: auto; height: 28px; .cell { flex-basis: auto; flex-grow: 0; padding: 0 $s-2; } }
+		.superuser-field { flex-grow: 1; flex-basis: 0; min-width: 172px; height: $row-nav; font-size: $fs-kbd; }
+	}
+	.ban-error { font-size: $fs-kbd; color: $red-text; }
+	.ban-history-row { gap: $s-1; .ban-text { font-size: $fs-label; color: $text-soft; } }
+	.ban-footer { flex-shrink: 0; justify-content: flex-end; }
 }

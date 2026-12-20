@@ -4,10 +4,12 @@ public static class SuperuserMenuJson
 	/// <summary>UTC Unix seconds as UTC ticks (what the client's rows hold); 0 stays 0.</summary>
 	public static long Ticks( long seconds ) => seconds <= 0 ? 0 : SuperuserUtc.ToDateTime( seconds ).Ticks;
 
-	/// <summary>A rank's title from its key: "moderator" → "Moderator", "player" → "Player".</summary>
-	public static string Title( string rank )
+	/// <summary>Names are cosmetic. Commands and saved references always use the stable rank id.</summary>
+	public static string Title( SuperuserHostState state, string rank )
 	{
 		if ( string.IsNullOrEmpty( rank ) ) return "";
+		var group = state.Data.Ranks.Group( rank );
+		if ( group is not null && group.DisplayName != "" ) return group.DisplayName;
 		return char.ToUpperInvariant( rank[0] ) + rank.Substring( 1 ).Replace( '_', ' ' );
 	}
 

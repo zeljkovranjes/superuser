@@ -133,6 +133,9 @@ public sealed class SuperuserBufferedStore : SuperuserStore
 		return disk.Read( path ) == text ? null : $"{path} failed verification.";
 	}
 
+	public override bool UsesDailyAudit() => true;
+	public override string AppendDailyAudit( SuperuserAuditEntry entry ) => Logs.Append( entry );
+
 	public override string Read( string path ) => Cached( path ) ? _memory.Read( path ) : _disk.Read( path );
 	public override long Size( string path ) => Cached( path ) ? _memory.Size( path ) : _disk.Size( path );
 	public override List<string> Files( string folder ) => Cached( folder + "/" ) ? _memory.Files( folder ) : _disk.Files( folder );

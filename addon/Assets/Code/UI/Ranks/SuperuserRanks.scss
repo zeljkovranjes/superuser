@@ -1,287 +1,135 @@
-@import "/Code/UI/Controls/SuperuserPalette.scss";
+@import "/Code/UI/Controls/_tokens.scss";
 
-// Ranks: the ranks (or players) on the left, the picked one on the right; separated by space and tone, no lines.
+.ranks, .ranks .ranks-view, .ranks .ranks-side, .ranks .ranks-detail, .ranks .rank-hierarchy, .ranks .rank-access-only
+{
+	flex-direction: column;
+	flex-grow: 1;
+	flex-basis: 0;
+	min-width: 0;
+	min-height: 0;
+}
 
 .ranks
 {
 	.hidden { display: none; }
-}
-
-.ranks-tabs { flex-shrink: 0; }
-
-.ranks-view
-{
-	flex-direction: row;
-	flex-grow: 1;
-	min-height: 0;
-	gap: $s-4;
-}
-
-// A narrow window takes room from the list and the details alike, each down to its least
-.ranks-side
-{
-	flex-direction: column;
-	flex-shrink: 1;
-	width: 256px;
-	min-width: 200px;
-	min-height: 0;
-	gap: $s-2;
-
-	&.wide { width: 380px; min-width: 240px; }
-
-	// Its tables are narrow by design: their growing column counts as less (SuperuserTable.scss)
-	.superuser-table .header-cell.grow, .superuser-table .table-cell.grow { flex-basis: 80px; }
-}
-
-.ranks-bar, .ranks-toolbar
-{
-	flex-direction: row;
-	flex-wrap: wrap;
-	align-items: center;
-	flex-shrink: 0;
-	gap: $s-2;
-	min-height: $row;
-}
-
-.ranks-heading, .ranks-field-title
-{
-	font-family: $font-body;
-	font-size: $fs-body;
-	font-weight: 600;
-	color: $text-2;
-}
-
-.ranks-heading { flex-grow: 1; }
-
-.ranks-field-title { margin-top: $s-3; margin-bottom: $s-1; }
-
-.ranks-search
-{
-	flex-grow: 1;
-	flex-shrink: 1;
-	min-width: 100px;
-}
-
-.ranks-toolbar > .superuser-button { flex-shrink: 0; }
-
-.ranks-find, .ranks-add-key
-{
-	flex-grow: 1;
-	flex-shrink: 1;
-	min-width: 140px;
-}
-
-.ranks-toolbar > .ranks-scope { width: 184px; flex-shrink: 0; }
-
-// A host-paged table: the rows, then the pager under them
-.ranks-paged
-{
-	flex-direction: column;
-	flex-grow: 1;
-	min-height: 0;
-
-	> .superuser-pager { flex-shrink: 0; margin-top: $s-1; }
-}
-
-.ranks-detail
-{
-	flex-direction: column;
-	flex-grow: 1;
-	flex-shrink: 1;
-	flex-basis: 360px;
-	min-width: 240px;
-	min-height: 0;
-	gap: $s-2;
-}
-
-.ranks-direct-content
-{
-	flex-direction: column;
-	flex-grow: 1;
-	min-width: 0;
-	min-height: 0;
-	gap: $s-2;
-}
-
-.ranks-direct-empty
-{
-	flex-direction: column;
-	flex-grow: 1;
-	min-width: 0;
-	min-height: 0;
-	justify-content: center;
-	align-items: center;
-	gap: $s-2;
-	padding: $s-5;
-	background-color: $tone-alt;
-
-	.ranks-empty-icon { width: 24px; height: 24px; font-size: 24px; color: $text-2; }
-	.ranks-empty-title { font-family: $font-body; font-size: $fs-title; font-weight: 600; color: $text; }
-	.ranks-empty-text { font-family: $font-body; font-size: $fs-body; color: $text-2; text-align: center; max-width: 340px; }
-}
-
-.ranks-detail-head
-{
-	flex-direction: column;
-	flex-shrink: 0;
-	gap: 2px;
-}
-
-.ranks-title
-{
-	font-family: $font-body;
-	font-size: $fs-title;
-	font-weight: 600;
-	color: $text;
-}
-
-.ranks-facts, .ranks-who-rank
-{
-	font-family: $font-body;
-	font-size: $fs-body;
-	color: $text-2;
-}
-
-.ranks-detail-tabs { flex-shrink: 0; }
-
-.ranks-members, .ranks-permissions, .ranks-gameplay
-{
-	flex-direction: column;
-	flex-grow: 1;
-	min-height: 0;
-	gap: $s-2;
-}
-
-.ranks-settings
-{
-	flex-direction: column;
-	flex-grow: 1;
-	min-height: 0;
-	gap: $s-4;
-}
-
-.ranks-note
-{
-	padding: $s-2 0;
-	flex-shrink: 0;
-	white-space: normal;
-	line-height: 19px;
-	font-family: $font-body;
-	font-size: $fs-body;
-	color: $text-2;
-}
-
-// Inherited ranks: tone chips with an x, then the dropdown that adds one
-.ranks-parents
-{
-	flex-direction: row;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: $s-1;
-	flex-shrink: 1;
-	min-width: 0;
-}
-
-.ranks-parent
-{
-	flex-direction: row;
-	align-items: center;
-	height: 24px;
-	padding-left: $s-2;
-	background-color: $bg-well;
-
-	.ranks-parent-name
+	.ranks-view { flex-direction: row; overflow: hidden; }
+	.ranks-side
 	{
-		font-family: $font-body;
+		width: 222px;
+		flex-basis: 222px;
+		flex-grow: 0;
+		flex-shrink: 0;
+		border-right: 1px solid $hairline;
+		padding-right: $s-3;
+		gap: $s-2;
+	}
+	.rank-create
+	{
+		align-self: stretch;
+		background-color: $tone-subtle;
+		border: 1px solid $control-edge;
+		border-radius: $radius-compact;
+		font-size: $fs-label;
+		height: $row;
+		gap: $s-1;
+		.superuser-icon { font-size: $fs-body; }
+		&:hover { background-color: $tone-active; }
+	}
+	.role-filter { height: $row-nav; width: 100%; flex-shrink: 0; font-size: $fs-kbd; }
+	.rank-column-labels
+	{
+		flex-shrink: 0;
+		align-items: center;
+		padding: $s-1 $s-1 0 $s-2;
+		gap: $s-2;
+		> :first-child { flex-grow: 1; }
+	}
+	.rank-hierarchy { overflow-y: scroll; overflow-x: hidden; gap: 2px; }
+	.rank-swatch
+	{
+		width: 12px;
+		height: 12px;
+		flex-shrink: 0;
+		border-radius: 3px;
+		background-color: $tag-neutral;
+		&.role-owner { background-color: $amber; }
+		&.role-admin { background-color: $tag-permissions; }
+		&.role-moderator { background-color: $status-info; }
+	}
+	.superuser-button.role-entry
+	{
+		height: 34px;
+		width: 100%;
+		padding: 0 $s-2;
+		gap: $s-2;
+		justify-content: flex-start;
+		background-color: transparent;
+		border-radius: $radius-sm;
 		font-size: $fs-label;
 		font-weight: 500;
-		color: $text;
+		color: $text-2;
+		> * { pointer-events: none; }
+		.role-name { flex-grow: 1; flex-basis: 0; }
+		.role-level, .role-count
+		{
+			flex-shrink: 0;
+			font-family: $font-ui;
+			font-size: $fs-kbd;
+			color: $text-time;
+			width: 34px;
+			text-align: center;
+		}
+		.role-count { padding: 2px 0; border-radius: $radius-compact; background-color: $tone-subtle; }
+		&:hover, &:focus { background-color: $tone-hover; color: $text-strong; }
+		&.active { background-color: $tone-subtle; color: $text-strong; font-weight: 600; .role-level, .role-count { color: $text-2; } }
+	}
+	.ranks-detail { padding-left: $s-4; gap: $s-2; overflow: hidden; }
+	.ranks-detail-head
+	{
+		min-width: 0;
+		align-items: center;
+		flex-shrink: 0;
+		gap: $s-1;
+		.rank-swatch { width: $icon; height: $icon; margin-right: $s-2; border-radius: $radius-compact; }
+		.role-identity { min-width: 0; flex-direction: column; flex-grow: 1; flex-basis: 0; gap: $s-1; }
+		.role-heading { min-width: 0; align-items: center; gap: $s-2; }
+		.ranks-title { min-width: 0; font-size: $fs-title; font-weight: 600; color: $text-strong; }
+		.superuser-chip { flex-shrink: 0; font-family: $font-ui; }
+		.ranks-facts { font-size: $fs-kbd; color: $text-time; }
+		.role-remove:hover .superuser-icon { color: $red-text; }
+		.role-access { height: $row-nav; font-size: $fs-kbd; padding: 0 $s-2; }
+	}
+	.rank-access-only { justify-content: center; align-items: center; gap: $s-2; }
+	.ranks-toolbar, .ranks-bar { flex-shrink: 0; align-items: center; gap: $s-2; min-width: 0; }
+	.ranks-heading, .ranks-field-title { font-size: $fs-label; font-weight: 600; color: $text-2; }
+	.ranks-search, .ranks-find, .ranks-add-key { flex-grow: 1; min-width: 0; }
+}
+
+.ranks-grant, .rank-check
+{
+	flex-direction: column;
+	flex-shrink: 0;
+	min-width: 0;
+	gap: $s-2;
+	.hidden { display: none; }
+	.ui-caption { margin-top: $s-1; }
+	.superuser-field, .superuser-slider, .superuser-dropdown, .superuser-user-picker, .superuser-suggest-field { width: 100%; }
+	.ranks-field-title { font-size: $fs-label; color: $text-2; }
+	.role-result
+	{
+		align-items: flex-start;
+		padding: $s-3;
+		margin-top: $s-1;
+		border-radius: $radius-compact;
+		gap: $s-2;
+		background-color: $tone-subtle;
+		.superuser-chip { flex-shrink: 0; }
+		.ranks-note { flex-basis: 0; flex-grow: 1; min-width: 0; }
 	}
 }
+.ranks-note, .ranks-problem { font-size: $fs-label; color: $text-2; white-space: normal; word-break: break-word; }
+.ranks-problem { color: $red-text; }
 
-.ranks-delete
-{
-	flex-direction: row;
-	flex-shrink: 0;
-	padding-top: $s-2;
-}
-
-// A player in a modal or the Players tab: avatar, name, their rank now
-.ranks-who
-{
-	flex-direction: row;
-	align-items: center;
-	gap: $s-2;
-	min-height: $row;
-	margin-top: $s-1;
-
-	.player-name { font-family: $font-body; font-size: $fs-body; font-weight: 600; color: $text; }
-}
-
-// Too narrow for one line: the button goes under the player
-.ranks-person
-{
-	flex-direction: row;
-	flex-wrap: wrap;
-	align-items: center;
-	flex-shrink: 0;
-	gap: $s-3;
-
-	.ranks-person-words { flex-direction: column; flex-grow: 1; min-width: 120px; gap: 2px; }
-}
-
-.ranks-grant
-{
-	flex-direction: column;
-
-	.superuser-segmented, .superuser-dropdown, .superuser-user-picker, .superuser-field, .superuser-slider { width: 100%; }
-	.ranks-custom-length { margin-top: $s-2; }
-}
-
-.ranks-gameplay > .ranks-note { flex-shrink: 0; padding: 0; }
-
-.ranks-rule, .ranks-rule-list
-{
-	flex-direction: column;
-	flex-shrink: 0;
-	gap: $s-2;
-
-	.superuser-suggest, .superuser-field, .superuser-dropdown { width: 100%; }
-	.ranks-note { padding: 0; }
-	.ranks-problem { margin-top: 0; }
-	.ranks-parent { max-width: 100%; }
-	.ranks-parent-name { min-width: 0; flex-shrink: 1; }
-}
-
-.ranks-problem
-{
-	margin-top: $s-3;
-	font-family: $font-body;
-	font-size: $fs-body;
-	color: $red-text;
-}
-
-.ranks-check
-{
-	flex-direction: column;
-	flex-grow: 1;
-	max-width: 520px;
-
-	.superuser-user-picker, .superuser-suggest { width: 100%; }
-	.superuser-button { align-self: flex-start; margin-top: $s-3; }
-}
-
-// The host's answer, in the outcome's colour
-.ranks-answer
-{
-	margin-top: $s-3;
-	font-family: $font-body;
-	font-size: $fs-body;
-	color: $text;
-
-	&.ok { color: $green; }
-	&.error { color: $red-text; }
-	&.muted { color: $text-2; }
-}
-
-.ranks-settings .superuser-dropdown.ranks-add-parent { min-width: 0; width: 120px; flex-shrink: 0; }
+@import "/Code/UI/Ranks/_permissions.scss";
+@import "/Code/UI/Ranks/_gameplay.scss";
+@import "/Code/UI/Ranks/_members.scss";

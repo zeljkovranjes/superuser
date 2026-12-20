@@ -1,0 +1,195 @@
+@import "/Code/UI/Controls/_tokens.scss";
+
+.sb-score-surface
+{
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 0;
+	bottom: 0;
+	transition: opacity $t-pop $ease-out;
+	&:intro, &:outro { opacity: 0; }
+	padding: 10vh 0 6vh 0;
+	flex-direction: column;
+	align-items: center;
+	pointer-events: all;
+	&.locked, &.locked * { pointer-events: none; }
+	.sb-score-hint
+	{
+		margin-top: $s-2;
+		padding: $s-1 $s-3;
+		border-radius: $radius-sm;
+		background-color: $bg-window;
+		color: $text;
+		font-size: $fs-label;
+		flex-shrink: 0;
+	}
+}
+
+.sb-scoreboard
+{
+	flex-direction: column;
+	flex-shrink: 1;
+	min-width: 0;
+	min-height: 0;
+	max-width: 94%;
+	overflow: hidden;
+	&.preview { align-self: center; max-width: 100%; }
+	.hidden { display: none; }
+	.sb-score-heading
+	{
+		flex-direction: column;
+		justify-content: center;
+		min-height: 51px;
+		flex-shrink: 0;
+		padding: 10px $s-4;
+		gap: 2px;
+		background-color: $tone-subtle;
+	}
+	.sb-score-title { font-size: 20px; font-weight: 600; }
+	.sb-score-map, .sb-score-footer { font-size: $fs-kbd; font-weight: 500; }
+	.sb-score-footer { padding: $s-2 $s-4; flex-shrink: 0; }
+	.sb-score-search.superuser-field { flex-shrink: 0; margin-bottom: $s-1; width: 100%; }
+	.sb-score-section { flex-direction: column; min-height: 0; flex-shrink: 1; }
+	.sb-score-body { flex-direction: column; min-height: 0; flex-shrink: 1; }
+	.sb-score-line, .sb-score-cells
+	{
+		flex-wrap: wrap;
+		align-content: center;
+		align-items: center;
+		min-width: 0;
+		column-gap: $s-2;
+		row-gap: 2px;
+	}
+	.sb-score-line { padding: 0 $s-2; flex-shrink: 0; }
+	.sb-score-columns { flex-grow: 1; flex-basis: 0; }
+	.sb-score-labels { min-height: 30px; font-size: $fs-kbd; font-weight: 600; }
+	.sb-score-labels .sb-score-cell
+	{
+		min-height: 26px;
+		border-radius: $radius-sm;
+		&.sortable { cursor: pointer; }
+		&.sortable:hover { background-color: $tone-hover; }
+		.superuser-icon { width: 12px; height: 12px; font-size: 12px; }
+	}
+	.sb-score-cell
+	{
+		align-items: center;
+		justify-content: center;
+		width: 60px;
+		max-width: 100%;
+		min-width: 0;
+		flex-shrink: 0;
+		&.sb-score-avatar { width: 28px; }
+		&.sb-score-prefix, &.sb-score-team, &.sb-score-rank, &.sb-score-custom { width: 96px; }
+		&.sb-score-playtime { width: 84px; }
+		&.sb-score-steamid { width: 152px; }
+		&.sb-score-mute, &.sb-score-actions { width: 30px; }
+		&.sb-score-name { width: auto; flex-basis: 124px; flex-grow: 1; justify-content: flex-start; }
+	}
+	.sb-score-stat { text-align: center; font-variant-numeric: tabular-nums; }
+	.sb-score-name { min-width: 0; align-items: center; gap: $s-1; }
+	.sb-score-text { flex-grow: 1; flex-basis: 0; }
+	.sb-score-name .sb-player-tag, .sb-score-name .sb-score-tag { max-width: 44%; }
+	.sb-score-tag { font-size: $fs-kbd; font-weight: 600; }
+	.sb-score-vanished { color: $amber; }
+	.sb-score-friend { color: $green; }
+	.sb-score-muted { color: $red-text; }
+	.sb-score-player
+	{
+		min-width: 0;
+		flex-shrink: 0;
+		align-items: center;
+		border-radius: $radius-sm;
+		cursor: pointer;
+		font-weight: 500;
+		&.dead .sb-score-text { opacity: 0.5; }
+		&:hover { background-image: linear-gradient(to right, $tone-hover, $tone-hover); }
+		.superuser-button.sb-score-action
+		{
+			width: 28px;
+			height: 28px;
+			padding: 0;
+			.button-label { display: none; }
+		}
+	}
+	.sb-score-group, .sb-score-empty
+	{
+		align-items: center;
+		padding: 0 $s-2;
+		min-height: $row;
+		gap: $s-2;
+		flex-shrink: 0;
+		font-size: $fs-label;
+		font-weight: 600;
+	}
+	.sb-score-group
+	{
+		border-radius: $radius-sm;
+		background-color: $tone-subtle;
+		cursor: pointer;
+		&:hover { background-color: $tone-active; }
+		.sb-score-group-name { flex-grow: 1; }
+		.sb-score-group-count { font-family: $font-ui; }
+	}
+	.sb-score-empty { text-align: center; }
+}
+
+// The game's native board remains untouched for the stock preset. These match its dark/light themes
+// when editing it in Studio, or adding controls the native panel doesn't provide.
+.sb-scoreboard.sandbox
+{
+	color: #dbe1df;
+	.sb-score-heading { background-color: rgba(#212729, 0.93); border-bottom: 1px solid #384042; }
+	.sb-score-title { color: #f1f5f2; }
+	.sb-score-map, .sb-score-stat { color: #c2cac7; }
+	.sb-score-labels { color: #acb6b2; }
+	.sb-score-section, .sb-score-footer { background-color: rgba(#191e20, 0.93); }
+	.sb-score-body { max-height: 64vh; }
+	.sb-score-player
+	{
+		.superuser-avatar { width: 28px; height: 28px; border-radius: $radius-sm; }
+		&:hover { background-color: rgba(#91b4ff, 0.14); background-image: none; }
+		&.local { background-color: #2d5da1; color: #a1e2ff; .sb-score-stat { color: #a1e2ff; } }
+	}
+}
+.sandbox-light .sb-scoreboard.sandbox
+{
+	color: #555555;
+	.sb-score-heading { background-color: rgba(#f6f8fa, 0.94); border-bottom: 1px solid rgba(#000000, 0.12); }
+	.sb-score-title { color: #444444; }
+	.sb-score-map, .sb-score-stat { color: #666666; }
+	.sb-score-labels { color: #777777; }
+	.sb-score-section, .sb-score-footer { background-color: rgba(#dee5eb, 0.94); }
+	.sb-score-player:hover { background-color: rgba(#3e83eb, 0.14); }
+	.sb-score-player.local { background-color: #2967ba; color: white; .sb-score-stat { color: white; } }
+}
+
+@keyframes sb-score-drift
+{
+	0% { transform: translateY(45px) rotate(15deg); opacity: 0; }
+	40% { opacity: 0.32; }
+	100% { transform: translateY(-115px) rotate(120deg); opacity: 0; }
+}
+.sb-score-particles
+{
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 0;
+	bottom: 0;
+	pointer-events: none;
+	overflow: hidden;
+	.sb-score-flake
+	{
+		position: absolute;
+		width: 3px;
+		height: 10px;
+		pointer-events: none;
+		opacity: 0;
+		animation: sb-score-drift 5s linear infinite;
+		&.slow { animation: sb-score-drift 8s linear infinite; }
+		&.fast { animation: sb-score-drift 3s linear infinite; }
+	}
+	&.reduced .extra, &.paused .sb-score-flake { display: none; }
+}

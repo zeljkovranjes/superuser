@@ -93,11 +93,12 @@ public sealed class SuperuserRemoteHost
 		return null;
 	}
 
-	/// <summary>upload, restore or retry. Null on success, else the sentence to refuse with.</summary>
+	/// <summary>Run a storage action. Null on success, else the sentence to refuse with.</summary>
 	public string Act( string action )
 	{
 		switch ( action )
 		{
+			case "test": return _sync.TestConnection();
 			case "upload": return _sync.Upload( NowMs() );
 			case "restore": return _sync.Restore( NowMs() );
 			case "retry": return _sync.Retry();

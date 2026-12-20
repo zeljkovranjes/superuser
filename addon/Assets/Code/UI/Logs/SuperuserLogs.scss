@@ -1,79 +1,495 @@
-@import "/Code/UI/Controls/SuperuserPalette.scss";
-
-// Logs: the tabs (only when the server offers more than the audit log) with the owner's retention and export on the
-// right, the filters, the table, the pager, and the selected line in full. Separated by space and tone only.
-
-.logs-top
-{
-	flex-direction: row;
-	flex-shrink: 0;
-	align-items: center;
-	gap: $s-2;
-
-	.logs-tabs { flex-grow: 1; min-width: 0; &.hidden { display: none; } }
-	.superuser-icon-button { margin-left: auto; flex-shrink: 0; &.hidden { display: none; } }
-}
-
-// Too narrow for all of them: the rest go onto a second line
-.logs-filters
-{
-	flex-direction: row;
-	flex-wrap: wrap;
-	flex-shrink: 0;
-	align-items: center;
-	gap: $s-2;
-
-	.logs-command { width: 150px; flex-shrink: 0; }
-	.logs-outcome { width: 140px; flex-shrink: 0; }
-	.logs-field { flex-grow: 1; flex-basis: 0; min-width: 120px; }
-	.hidden { display: none; }
-}
+@import "/Code/UI/Controls/_tokens.scss";
 
 .logs
 {
-	.logs-tables { flex-direction: column; flex-grow: 1; min-height: 0; }
-	.logs-tables > .superuser-table.hidden { display: none; }
-	.logs-tables > .superuser-table.loading .table-body { opacity: 0.6; }
-	> .logs-pager { flex-shrink: 0; }
+	gap: $s-2;
 
-	// Pinned while playing: the newest rows only, nothing to type or press
+	.logs-description
+	{
+		.description-plain.hidden, .setting-diff.hidden { display: none; }
+		.setting-diff { align-items: center; gap: 5px; max-width: 100%; }
+		.diff-key { background-color: rgba( #ffffff, 0.06 ); padding: 1px $s-1; border-radius: 3px; flex-shrink: 2; }
+		.diff-old { position: relative; min-width: 0; flex-shrink: 1; color: rgba( #f87171, 0.8 ); pointer-events: none; }
+		.diff-old > label { min-width: 0; flex-shrink: 1; pointer-events: none; }
+		.diff-strike { position: absolute; left: 0; right: 0; top: 52%; height: 1px; background-color: rgba( #ffc4c4, 0.38 ); pointer-events: none; }
+		.setting-diff .diff-arrow { flex-shrink: 0; color: $text-2; }
+		.diff-new { color: #4ade80; font-weight: 600; }
+	}
+
+	.superuser-table .table-row .table-cell.logs-description
+	{
+		align-items: center;
+		pointer-events: all;
+		color: rgba( #ffffff, 0.70 );
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		&:hover { cursor: pointer; color: rgba( #ffffff, 0.92 ); }
+		.description-plain, .setting-diff, .setting-diff > label
+		{
+			pointer-events: none;
+			min-width: 0;
+			flex-shrink: 1;
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			font-family: $font-ui;
+		}
+		justify-content: flex-start;
+		.description-plain { flex-grow: 1; }
+	}
+
+	.logs-nav .ui-tabs .superuser-segmented.tabs.dense
+	{
+		gap: 0;
+		.cell { min-width: 0; padding: 0 $s-1; }
+		.cell-label { min-width: 0; flex-shrink: 1; }
+	}
+
+	.logs-actions
+	{
+		flex-shrink: 0;
+		align-items: center;
+		margin-left: auto;
+		gap: $s-1;
+		.superuser-icon-button { height: 28px; width: 28px; }
+	}
+
+	.logs-filters, .logs-scopes, .logs-footer, .logs-selection
+	{
+		flex-shrink: 0;
+		min-width: 0;
+		&.hidden { display: none; }
+	}
+
+	.logs-filters, .logs-scopes, .logs-footer, .logs-selection
+	{
+		flex-direction: row;
+		align-items: center;
+		gap: $s-1;
+		flex-wrap: wrap;
+		.hidden { display: none; }
+	}
+
+	.logs-command { width: 156px; }
+	.logs-outcome { width: 144px; }
+	.logs-field { flex-grow: 1; flex-basis: 0; min-width: 112px; }
+	.logs-actions .superuser-button.logs-live
+	{
+		height: 26px;
+		gap: 6px;
+		padding: 0 10px;
+		border-radius: $radius-compact;
+		border: 1px solid rgba( $green, 0.25 );
+		background-color: rgba( $green, 0.09 );
+		color: $green;
+		font-size: $fs-kbd;
+		font-weight: 700;
+		letter-spacing: $track;
+		font-variant-numeric: tabular-nums;
+		&:hover, &:focus { background-color: rgba( $green, 0.16 ); }
+		&.paused
+		{
+			color: $amber;
+			background-color: rgba( $amber, 0.11 );
+			border-color: rgba( $amber, 0.3 );
+			&:hover, &:focus { background-color: rgba( $amber, 0.2 ); }
+		}
+	}
+
+	.logs-tables .table-empty { padding: $s-5 $s-3 $s-3 $s-3; }
+
+	.logs-scopes
+	{
+		gap: 6px;
+		.logs-field
+		{
+			width: 276px;
+			flex-basis: auto;
+			flex-grow: 0;
+			font-size: $fs-kbd;
+			margin-right: 2px;
+		}
+		&.search-only .superuser-filter-chip { display: none; }
+	}
+
+	.logs-footer { justify-content: center; }
+	.logs-selection .superuser-button { color: $accent; }
+	.logs-tables
+	{
+		flex-direction: column;
+		flex-grow: 1;
+		flex-basis: 0;
+		min-height: 0;
+	}
+	.logs-tables > .superuser-table.loading .table-body { opacity: 0.6; }
+
+	.logs-action-cell { align-items: center; justify-content: flex-start; }
+
+	.logs-grip
+	{
+		position: absolute;
+		right: 0;
+		top: 0;
+		bottom: 0;
+		width: 10px;
+		align-items: center;
+		justify-content: center;
+		cursor: ew-resize;
+		pointer-events: all;
+		.grip-line { width: 1px; height: 12px; background-color: rgba( #ffffff, 0.13 ); pointer-events: none; transition: background-color $t-hover $ease-out; }
+		&:hover .grip-line, &.dragging .grip-line { background-color: $text-2; }
+	}
+
+	// Reserve the same gutters for the header and every row. No text or action moves on hover.
+	.superuser-table
+	{
+		.table-header, .table-row { padding-left: 30px; padding-right: 78px; }
+		.header-cell { position: relative; }
+		.table-cell.logs-description { height: 100%; }
+		.header-cell.grow:first-child, .table-cell.grow:first-child
+		{
+			flex-grow: 0;
+			flex-shrink: 0;
+			flex-basis: 84px;
+		}
+		.table-row
+		{
+			&.logs-critical { background-image: $row-danger; }
+			&.logs-flag { background-image: $row-warning; }
+			.table-cell:first-child { color: $text-time; }
+		}
+		// The heading and the avatar share one fixed centre. Names consume only the space to its right.
+		.header-cell.logs-target .header-title { max-width: 56px; text-align: center; }
+		.player-cell.identified, .player-cell.module-link { cursor: pointer; }
+		&.no-actor-role .actor-role, &.no-target-role .target-role { display: none; }
+		.table-row .actor-role, .table-row .target-role
+		{
+			font-family: $font-body;
+			font-size: $fs-kbd;
+			font-weight: 500;
+			color: rgba( #d6deeb, 0.75 );
+		}
+		.player-cell .logs-identity
+		{
+			flex-grow: 1;
+			flex-shrink: 1;
+			flex-basis: 0;
+			min-width: 0;
+			pointer-events: none;
+			.player-name { flex-basis: auto; pointer-events: all; }
+		}
+		.player-cell.module-link .logs-identity
+		{
+			flex-grow: 0;
+			flex-basis: auto;
+			padding-bottom: 2px;
+			margin-bottom: -3px;
+			border-bottom: 1px solid transparent;
+			transition: border-bottom-color $t-hover $ease-out;
+		}
+		.player-cell.module-link:hover .logs-identity { border-bottom-color: rgba( $accent, 0.35 ); }
+		.player-cell.logs-target, .player-cell:nth-child(5)
+		{
+			.superuser-avatar { margin-left: 16px; }
+			.avatar-glyph { text-align: center; }
+			&.icon-only .player-name { display: none; }
+		}
+		&.logs-repeats { .table-header, .table-row { padding-left: 78px; } }
+		&.logs-manage { .table-header, .table-row { padding-right: 118px; } }
+		&.logs-flags { .table-header, .table-row { padding-right: 150px; } }
+		&.logs-flags.logs-manage { .table-header, .table-row { padding-right: 216px; } }
+
+		.table-row.logs-marked { background-color: rgba( $accent, 0.10 ); }
+		.table-row.logs-marked:hover { background-color: $row-selected-hover; }
+		.table-row:hover .logs-tools, .table-row.selected .logs-tools, .table-row:focus-within .logs-tools
+		{
+			opacity: 1;
+			pointer-events: all;
+		}
+	}
+
+	.logs-pick, .logs-tools
+	{
+		position: absolute;
+		flex-direction: row;
+		align-items: center;
+		height: 28px;
+		top: 4px;
+
+		.superuser-button, .superuser-icon-button
+		{
+			height: 26px;
+			border-radius: $radius-sm;
+			&.hidden { display: none; }
+		}
+		.superuser-icon-button { width: 26px; }
+		.superuser-button { font-size: $fs-kbd; padding: 0 6px; }
+	}
+
+	.logs-pick
+	{
+		left: 2px;
+		.superuser-icon-button
+		{
+			border: 1px solid $bg-selected;
+			width: 18px;
+			height: 18px;
+			margin: 0 4px;
+			.superuser-icon { opacity: 0; font-size: 13px; }
+			&:hover, &:focus { border-color: $text-2; .superuser-icon { opacity: 0.55; } }
+			&.active { border-color: $accent; background-color: rgba( $accent, 0.15 ); .superuser-icon { opacity: 1; } }
+		}
+		.logs-repeat
+		{
+			max-width: 48px;
+			height: 22px;
+			padding: 0 $s-1;
+			font-family: $font-ui;
+			color: $accent;
+			&.expanded { background-color: rgba( $accent, 0.16 ); }
+		}
+	}
+
+	.logs-branch
+	{
+		position: absolute;
+		left: 42px;
+		top: 0;
+		bottom: 0;
+		width: 26px;
+		align-items: center;
+		pointer-events: none;
+		.branch-stem, .branch-arm { position: absolute; left: 0; background-color: $accent; }
+		.branch-stem { top: 0; bottom: 0; width: 1px; }
+		.branch-arm { top: 50%; height: 1px; width: 20px; }
+		.superuser-icon { position: absolute; right: 0; width: 14px; height: 14px; font-size: 14px; color: $accent; }
+		&.last .branch-stem { bottom: 50%; }
+		&.continuation { left: 62px; width: 14px; .branch-arm, .branch-stem { display: none; } }
+		&.hidden { display: none; }
+	}
+
+	.logs-tools
+	{
+		right: 2px;
+		opacity: 0;
+		pointer-events: none;
+		transition: opacity $t-hover $ease-out;
+		.superuser-button { max-width: 42px; }
+		.logs-watch { max-width: 74px; color: $accent; background-color: rgba( $accent, 0.11 ); }
+		.logs-watch:hover, .logs-watch:focus { background-color: rgba( $accent, 0.2 ); }
+	}
+
+	&.compact
+	{
+		.logs-actions { gap: 0; }
+		.logs-scopes .logs-field { width: 240px; }
+		.logs-command, .logs-outcome { width: 112px; }
+		.logs-field { min-width: 84px; }
+		.logs-tables .header-cell, .logs-tables .table-cell { padding: 0 $s-1; }
+		.logs-tables .player-cell { gap: $s-1; }
+		.logs-scopes .superuser-filter-chip
+		{
+			padding: 1px $s-2 0 $s-2;
+			&.removable { padding-right: $s-1; }
+		}
+
+		// The selected row's inspector offers the same actions at narrow widths.
+		.logs-tables .superuser-table
+		{
+			.table-header, .table-row { padding-right: 0; }
+			.logs-tools { display: none; }
+			.header-cell.grow:first-child, .table-cell.grow:first-child { flex-basis: 74px; }
+			.tag-pill, .status-badge { padding: 0 $s-1; }
+		}
+	}
+
+	&.short
+	{
+		gap: $s-1;
+		.logs-detail { max-height: 88px; }
+	}
+
+	// Pinned while playing: the newest rows only, nothing to type or press.
 	&.pinned
 	{
 		padding: $s-2;
-		> .logs-top, > .logs-filters, > .logs-pager, > .logs-detail, > .list-problem { display: none; }
+		> .logs-nav, > .logs-filters, > .logs-scopes, > .logs-footer, > .logs-detail, > .list-problem,
+		.logs-pick, .logs-tools, .logs-branch, .logs-grip { display: none; }
+		.logs-tables .superuser-table
+		{
+			.table-header, .table-row { padding: 0; }
+		}
 	}
 }
 
-// A page that couldn't be shown: amber words and Retry
-.list-problem
-{
-	flex-direction: row;
-	flex-shrink: 0;
-	align-items: center;
-	gap: $s-3;
-	padding: $s-2 $s-3;
-	background-color: $bg-raised;
-
-	&.hidden { display: none; }
-	.list-problem-text { flex-grow: 1; min-width: 0; font-family: $font-body; font-size: $fs-body; color: $amber; }
-}
-
+// A long reply can scroll in full without taking the table off screen.
 .logs-detail
 {
+	flex-direction: column;
 	flex-shrink: 0;
+	max-height: 148px;
 	padding: $s-2 $s-3;
+	gap: $s-1;
 	background-color: $bg-raised;
-	font-family: $font-body;
-	font-size: $fs-body;
-	color: $text;
+	border-radius: $radius;
+	overflow-x: hidden;
 
-	&.hidden { display: none; }
+	.event-head, .event-actions, .event-people, .event-person, .event-staff
+	{
+		flex-direction: row;
+		flex-wrap: wrap;
+		flex-shrink: 0;
+		min-width: 0;
+		max-width: 100%;
+		align-items: center;
+		gap: $s-2;
+	}
+	.event-actions, .event-person { gap: $s-1; }
+	.event-actions .superuser-button, .event-staff .superuser-button
+	{
+		height: 26px;
+		padding: 2px $s-2 0 $s-2;
+		font-size: $fs-kbd;
+		border-radius: $radius-sm;
+	}
+	.event-actions .superuser-icon-button { height: 26px; width: 26px; }
+	.event-staff .superuser-button { margin-left: auto; }
+	.event-source
+	{
+		height: 28px;
+		max-width: 32%;
+		justify-content: center;
+		align-items: center;
+		padding: 2px $s-3 0 $s-3;
+		font-size: $fs-label;
+		border-radius: $radius-sm;
+		.button-label, &:active .button-label { text-align: center; transform: none; transition: none; }
+		&:hover, &:focus { background-color: $row-selected-hover; }
+	}
+	.event-title, .event-name, .event-id, .event-text, .event-reviewer
+	{
+		min-width: 0;
+		max-width: 100%;
+		flex-shrink: 0;
+		white-space: pre-line;
+		word-break: break-all;
+	}
+	.event-title { font-size: $fs-title; font-weight: 700; }
+	.event-command
+	{
+		font-family: $font-ui;
+		font-size: $fs-label;
+		font-weight: 500;
+		padding: 2px 6px;
+		background-color: $tone-hover;
+		border-radius: $radius-compact;
+	}
+	.event-key, .event-time, .event-id, .event-reviewer { color: $text-2; font-size: $fs-kbd; }
+	.event-time, .event-id, .event-reviewer { font-family: $font-ui; }
+	.event-time, .event-record { margin-left: auto; }
+	.event-people { gap: $s-4; }
+	.event-name { font-size: $fs-body; font-weight: 600; color: $text; }
+	.event-rank
+	{
+		padding: 1px 5px;
+		border-radius: $radius-sm;
+		background-color: $tone-hover;
+		font-size: $fs-kbd;
+		font-weight: 600;
+		color: rgba( #ffffff, 0.84 );
+		max-width: 100%;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.event-text { font-size: $fs-body; line-height: 19px; color: rgba( #ffffff, 0.75 ); }
+	.logs-description.event-setting
+	{
+		flex-shrink: 0;
+		max-width: 100%;
+		pointer-events: none;
+		font-family: $font-ui;
+		font-size: $fs-label;
+		color: rgba( #ffffff, 0.8 );
+		.setting-diff { flex-wrap: wrap; gap: $s-2; }
+		.diff-old, .setting-diff label { max-width: 100%; white-space: pre-line; word-break: break-all; }
+	}
+	.event-evidence { font-family: $font-ui; font-size: $fs-label; }
+	.event-note { color: $text; }
+	&.hidden, .hidden { display: none; }
 }
 
-.logs-store-facts
+.audit-settings .logs-store
 {
-	padding: $s-1 0 $s-2 24px;
-	font-family: $font-body;
-	font-size: $fs-body;
-	color: $text-2;
+	flex-direction: column;
+	flex-shrink: 0;
+	gap: $s-4;
+
+	.retention-section, .superuser-section, .section-rows { flex-direction: column; flex-shrink: 0; min-width: 0; }
+	.retention-section.saving { pointer-events: none; }
+	.superuser-section { margin-bottom: 0; }
+	.export-section { padding-top: $s-4; border-top: 1px solid $hairline; }
+	.section-header
+	{
+		height: 32px;
+		min-height: 32px;
+		margin: -4px -8px;
+		padding: 6px 8px;
+		align-items: center;
+		gap: 6px;
+		border-radius: $radius-compact;
+	}
+	.section-chevron { order: 2; color: $text-2; }
+	.section-count { display: none; }
+	.section-reset { width: 20px; height: 20px; }
+	.section-title { color: $text-2; }
+	.superuser-section.open .section-title { color: $text-2; }
+	.superuser-section .section-header:hover .section-title { color: $text; }
+	.superuser-section.open .section-rows { animation: none; }
+	.section-rows { padding-top: $s-2; gap: $s-2; }
+	.section-rows > .superuser-row
+	{
+		padding: 0;
+		flex-wrap: nowrap;
+		justify-content: space-between;
+		&:hover { background-color: transparent; }
+		.row-label { flex-grow: 1; flex-shrink: 1; min-width: 0; width: auto; }
+		.row-name { font-weight: 500; font-size: $fs-label; }
+		.superuser-dropdown, .superuser-segmented
+		{
+			flex-grow: 0;
+			flex-basis: auto;
+			width: 206px;
+			max-width: 62%;
+		}
+		.superuser-dropdown .field { background-color: $bg-well; }
+		.superuser-dropdown:hover .field, .superuser-dropdown.open .field { background-color: $bg-well-hover; }
+		.superuser-segmented
+		{
+			border-radius: $radius-compact;
+			.selection, .cell { border-radius: 3px; }
+			.cell { padding: 0 2px; }
+			.cell-label { font-family: $font-ui; font-size: $fs-kbd; }
+		}
+	}
+
+	.retention-help, .retention-facts, .export-info { flex-shrink: 0; font-size: $fs-kbd; color: $text-2; }
+	.retention-help { white-space: normal; line-height: 17px; }
+	.retention-help.warning { color: $amber; }
+	.retention-facts, .export-status { font-family: $font-ui; font-size: 11px; font-variant-numeric: tabular-nums; }
+	.retention-facts { white-space: normal; }
+	.export-info
+	{
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		flex-wrap: wrap;
+		gap: $s-1;
+		padding: $s-2 10px;
+		background-color: rgba( #ffffff, 0.03 );
+		border-radius: $radius-compact;
+	}
+	.export-caption { font-size: $fs-kbd; color: $text-2; }
+	.export-status { max-width: 100%; color: $text; }
 }

@@ -36,7 +36,7 @@ public sealed class SuperuserSandboxSetting
 	/// <summary>The property's initial value in Sandbox's source, as Superuser writes values.</summary>
 	public string Default { get; private set; }
 
-	/// <summary>"Sandbox: &lt;group&gt;" or "Sandbox: &lt;group&gt; · &lt;section&gt;", in the words of Sandbox's own page.</summary>
+	/// <summary>"Sandbox: &lt;group&gt;" or "Sandbox: &lt;group&gt; / &lt;section&gt;", in the words of Sandbox's own page.</summary>
 	public string Group { get; private set; }
 
 	/// <summary>Validate saved and externally changed values by the same rules as the Settings menu.</summary>

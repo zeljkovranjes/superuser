@@ -1,210 +1,234 @@
-/// <summary>
-/// The control for one argument of a command's form, chosen by its kind: a player picker (the picked player's avatar
-/// beside the name; a pasted Steam id or profile link counts too), a duration with presets, a number with its range
-/// as the placeholder, a toggle, a dropdown of the choices, or a text field. Its <see cref="Typed"/> is the text the
-/// command line takes (a picked player's Steam id); <see cref="Keep"/> and <see cref="Restore"/> carry what was typed
-/// while the admin looks at other commands.
-/// </summary>
+/// <summary>One registry argument. The picker displays a name, but its value and any saved draft use the stable ID.</summary>
 public sealed class SuperuserCommandField : Sandbox.UI.Panel
 {
-	const int MostLength = 256;
 	const int MostSuggested = 8;
-
 	SuperuserArgumentDescriptor _argument;
-	SuperuserTextField _text;
+	SuperuserUserPickerField _text;
+	SuperuserSecretField _secret;
 	SuperuserUserPicker _picker;
+	SuperuserSuggestField _maps;
+	Task _loading;
+	string _pending;
 	SuperuserAvatar _avatar;
 	SuperuserSegmented _presets;
-	SuperuserToggle _toggle;
 	SuperuserDropdown _choice;
+	System.Action _submit;
+	System.Action _changed;
 	string _pickedId = "";
 	string _pickedName = "";
 	string _seen = "";
 
-	public SuperuserCommandField( SuperuserArgumentDescriptor argument )
+	public SuperuserArgumentDescriptor Argument => _argument;
+
+	public SuperuserCommandField( string command, SuperuserArgumentDescriptor argument, System.Action submit, System.Action changed )
 	{
 		_argument = argument;
+		_submit = submit;
+		_changed = changed;
 		AddClass( "command-field" );
 		var kind = argument.Kind;
 		if ( kind == SuperuserArgumentKind.Player ) MakePicker();
-		else if ( kind == SuperuserArgumentKind.Boolean ) MakeToggle();
-		else if ( kind == SuperuserArgumentKind.Choice ) MakeChoice();
+		else if ( kind == SuperuserArgumentKind.Text && argument.Description == SBModule.MapHint ) MakeMaps();
+		else if ( kind == SuperuserArgumentKind.Choice || kind == SuperuserArgumentKind.Boolean ) MakeChoice();
+		else if ( SuperuserCommandLine.Secret( command, argument.Name ) )
+		{
+			_secret = AddChild( new SuperuserSecretField() );
+			_secret.AddEventListener( "onsubmit", submit );
+		}
 		else MakeText();
 	}
 
-	/// <summary>The argument it is for.</summary>
-	public SuperuserArgumentDescriptor Argument => _argument;
+	void MakeMaps()
+	{
+		_maps = AddChild( new SuperuserSuggestField( SuperuserLocale.Text( SBModule.MapHint ) ) );
+		_maps.Limit( 64 );
+		_maps.KeepText = true;
+		System.Action<string> search = typed => { _pending = typed; };
+		_maps.Asked = search;
+		System.Action<SuperuserSuggestion> picked = item => { _maps.Text = item.Key; _maps.Close(); Edited(); };
+		_maps.Picked = picked;
+		System.Action<string> submit = value => _submit();
+		_maps.Entered = submit;
+	}
+
+	async Task MapChoices( string typed )
+	{
+		var matches = new List<SuperuserSuggestion>();
+		var result = await Package.FindAsync( "type:map sort:popular " + typed.Replace( ':', ' ' ).Trim(), MostSuggested, 0 );
+		if ( _pending is not null || !_maps.HasFieldFocus || _maps.Text != typed ) return;
+		if ( result is not null && result.Packages is not null )
+			foreach ( var map in result.Packages )
+			{
+				if ( map is null || string.IsNullOrEmpty( map.FullIdent ) ) continue;
+				var id = map.FullIdent.ToLowerInvariant();
+				var option = new SuperuserSuggestion();
+				option.Name = map.Title ?? id;
+				option.Key = id;
+				option.Sub = id;
+				matches.Add( option );
+			}
+		_maps.Show( typed, matches );
+	}
 
 	void MakePicker()
 	{
-		AddClass( "player" );
 		_avatar = AddChild( new SuperuserAvatar() );
 		_avatar.AddClass( "hidden" );
-		_picker = AddChild( new SuperuserUserPicker( _argument.IsOptional ? SuperuserLocale.Text( "Optional" ) + ": " + SuperuserLocale.Text( "Name or Steam ID" ) : SuperuserLocale.Text( "Name or Steam ID" ) ) );
+		_picker = AddChild( new SuperuserUserPicker( SuperuserLocale.Text( "Name or Steam ID" ) ) );
 		System.Action<string> asked = Suggest;
 		_picker.Asked = asked;
 		System.Action<SuperuserUserSuggestion> picked = user => { PickPlayer( user.SteamId, user.Name ); };
 		_picker.Picked = picked;
 		System.Action<string> resolved = id => { PickPlayer( id, Named( id ) ); };
 		_picker.Resolved = resolved;
-	}
-
-	void MakeToggle()
-	{
-		AddClass( "toggle" );
-		_toggle = AddChild( new SuperuserToggle() );
+		System.Action<string> entered = text => { _submit(); };
+		_picker.Entered = entered;
 	}
 
 	void MakeChoice()
 	{
+		// An optional boolean has three states: omitted, false, true. Never send false for an untouched optional.
 		_choice = AddChild( new SuperuserDropdown() );
 		_choice.Mono = true;
 		if ( _argument.IsOptional ) _choice.Add( "", SuperuserLocale.Text( "Leave out" ) );
-		var choices = _argument.Choices;
+		var choices = _argument.Kind == SuperuserArgumentKind.Boolean ? new List<string> { "false", "true" } : _argument.Choices;
 		for ( int i = 0; i < choices.Count && i < SuperuserUiLimits.MostChoices; i++ ) _choice.Add( choices[i], choices[i] );
-		_choice.Default = _argument.IsOptional || choices.Count == 0 ? "" : choices[0];
+		_choice.Default = _argument.IsOptional ? "" : choices[0];
 		_choice.Set( _choice.Default, false );
+		System.Action<string> changed = value => { Edited(); Focus(); };
+		AcceptsFocus = true;
+		_choice.Changed = changed;
 	}
 
 	void MakeText()
 	{
-		_text = AddChild( new SuperuserTextField() );
+		_text = AddChild( new SuperuserUserPickerField() );
 		_text.AddClass( "superuser-field" );
-		_text.AddClass( "command-text" );
-		_text.MaxLength = MostLength;
+		_text.MaxLength = SuperuserTokenizer.MaximumTokenLength;
+		_text.AllowEmojiReplace = false;
+		System.Func<string, bool> key = Key;
+		_text.Keys = key;
 		var kind = _argument.Kind;
-		var mono = kind == SuperuserArgumentKind.Duration || kind == SuperuserArgumentKind.Integer || kind == SuperuserArgumentKind.Number;
-		_text.SetClass( "mono", mono );
-		_text.Placeholder = Placeholder();
+		_text.SetClass( "mono", kind != SuperuserArgumentKind.Text );
+		if ( kind == SuperuserArgumentKind.Integer || kind == SuperuserArgumentKind.Number )
+			_text.Placeholder = _argument.HasBounds ? SuperuserArgumentParser.Format( _argument.Minimum ) + " to " + SuperuserArgumentParser.Format( _argument.Maximum ) : SuperuserLocale.Text( kind == SuperuserArgumentKind.Integer ? "A whole number" : "A number" );
+		else if ( kind == SuperuserArgumentKind.Text ) _text.Placeholder = _argument.Description;
 		if ( kind != SuperuserArgumentKind.Duration ) return;
 		AddClass( "duration" );
+		_text.Placeholder = SuperuserLocale.Text( "Custom" );
 		_presets = AddChild( new SuperuserSegmented() );
 		_presets.AddClass( "command-presets" );
-		AddPreset( "30m", SuperuserLocale.Text( "30 min" ) );
-		AddPreset( "2h", SuperuserLocale.Text( "2 hours" ) );
-		AddPreset( "1d", SuperuserLocale.Text( "1 day" ) );
-		AddPreset( "7d", SuperuserLocale.Text( "7 days" ) );
-		AddPreset( "perm", SuperuserLocale.Text( "For good" ) );
-		System.Action<string> preset = value => { _text.Text = value; };
+		_presets.Add( "10m", "10m", "", "" );
+		_presets.Add( "1h", "1h", "", "" );
+		_presets.Add( "1d", "1d", "", "" );
+		_presets.Add( "perm", SuperuserLocale.Text( "Perm" ), "", "" );
+		System.Action<string> preset = value => { _text.Text = value; _text.CaretPosition = value.Length; _text.Focus(); };
 		_presets.Changed = preset;
-		_preview = AddChild( new Sandbox.UI.Label( "" ) );
-		_preview.AddClass( "command-duration-preview" );
-		_preview.AddClass( "hidden" );
 	}
 
-	Sandbox.UI.Label _preview;
-
-	void AddPreset( string value, string hint )
+	bool Key( string button )
 	{
-		_presets.Add( value, value == "perm" ? "Perm" : value, "", hint );
+		if ( button != "enter" && button != "pad_enter" ) return false;
+		_submit();
+		return true;
 	}
 
-	string Placeholder()
-	{
-		var optional = _argument.IsOptional ? SuperuserLocale.Text( "Optional" ) : "";
-		var kind = _argument.Kind;
-		var shape = "";
-		if ( kind == SuperuserArgumentKind.Duration ) shape = "30m, 2h, 7d";
-		else if ( kind == SuperuserArgumentKind.Integer || kind == SuperuserArgumentKind.Number )
-			shape = _argument.HasBounds ? Number( _argument.Minimum ) + " to " + Number( _argument.Maximum ) : SuperuserLocale.Text( kind == SuperuserArgumentKind.Integer ? "A whole number" : "A number" );
-		else if ( _argument.IsRemainder ) shape = SuperuserLocale.Text( "Any text" );
-		if ( optional == "" ) return shape;
-		return shape == "" ? optional : optional + ": " + shape;
-	}
-
-	static string Number( double value ) => value == Math.Floor( value ) && Math.Abs( value ) < 1e15 ? ((long)value).ToString() : value.ToString();
-
-	/// <summary>The text the command line takes for it ("" when left empty; a toggle always gives true or false).</summary>
 	public string Typed()
 	{
-		if ( _toggle is not null ) return _toggle.Value ? "true" : "false";
+		if ( _maps is not null ) return _maps.Text.Trim();
+		if ( _secret is not null ) return _secret.Secret;
 		if ( _choice is not null ) return _choice.Value ?? "";
-		if ( _picker is not null )
+		if ( _picker is null ) return (_text.Text ?? "").Trim();
+		var typed = _picker.Text.Trim();
+		if ( _pickedId != "" && typed == _pickedName ) return _pickedId;
+		var id = SuperuserSteamIdText.Find( typed );
+		if ( id != "" ) return id;
+		// Typing an exact name and pressing Enter before the debounced list opens must be as safe as picking it.
+		if ( typed == "" || SuperuserSteamId.IsDigits( typed ) ) return typed;
+		var lower = typed.ToLowerInvariant();
+		var players = SuperuserMenuSections.Data( this ).Players();
+		for ( int i = 0; i < players.Count && i < SuperuserArgumentParser.MaximumOnlinePlayers; i++ )
 		{
-			var typed = (_picker.Text ?? "").Trim();
-			return _pickedId != "" && typed == _pickedName ? _pickedId : typed;
+			var player = players[i];
+			if ( !player.Online || (player.Name ?? "").ToLowerInvariant() != lower ) continue;
+			if ( id != "" ) return typed;
+			id = player.SteamId;
 		}
-		return (_text.Text ?? "").Trim();
+		if ( id == "" ) return typed;
+		// Keep the resolved ID if another player takes this exact name between preview and submit.
+		_pickedId = id;
+		_pickedName = typed;
+		return id;
 	}
 
-	/// <summary>What was typed or picked, to give back with <see cref="Restore"/>.</summary>
-	public string Keep()
+	public void Restore( string value )
 	{
-		if ( _picker is not null ) return _pickedId + "\n" + _pickedName + "\n" + (_picker.Text ?? "");
-		return Typed();
-	}
-
-	public void Restore( string kept )
-	{
-		var value = kept ?? "";
-		if ( _toggle is not null ) _toggle.Set( value == "true", false );
+		if ( _maps is not null ) _maps.Text = value;
+		else if ( _secret is not null ) _secret.Fill( value );
 		else if ( _choice is not null ) _choice.Set( value, false );
-		else if ( _picker is not null ) RestorePlayer( value );
+		else if ( _picker is not null )
+		{
+			var id = SuperuserSteamIdText.Find( value );
+			if ( id != "" ) PickPlayer( id, Named( id ) );
+			else PickPlayer( "", value );
+		}
 		else
 		{
 			_text.Text = value;
+			_text.CaretPosition = value.Length;
 			MarkPreset();
 		}
 	}
 
-	void RestorePlayer( string kept )
-	{
-		var parts = kept.Split( '\n' );
-		_pickedId = parts.Length == 3 ? parts[0] : "";
-		_pickedName = parts.Length == 3 ? parts[1] : "";
-		_picker.Text = parts.Length == 3 ? parts[2] : "";
-		ShowAvatar();
-	}
-
-	// The picked player's avatar beside their name; nothing while no one is picked
-	void ShowAvatar()
-	{
-		_avatar.Show( _pickedId );
-		_avatar.SetClass( "hidden", _pickedId == "" );
-	}
-
-	/// <summary>Back to empty (a toggle off, a choice to its first).</summary>
 	public void Clear()
 	{
-		_pickedId = "";
-		_pickedName = "";
 		Restore( _choice is not null ? _choice.Default : "" );
-		MarkInvalid( false );
+		Edited();
 	}
 
-	/// <summary>Shows it as wrong (a red ring) until it changes.</summary>
-	public void MarkInvalid( bool invalid )
+	public void Close()
 	{
-		SetClass( "invalid", invalid );
+		if ( _maps is not null ) { _pending = null; _maps.Close(); }
+		if ( _picker is not null ) _picker.Close();
+		if ( _choice is not null ) _choice.Close();
+		if ( _secret is not null ) _secret.Forget();
 	}
 
 	public void FocusFirst()
 	{
-		if ( _picker is not null ) _picker.FocusField();
-		else if ( _text is not null ) _text.Focus();
+		if ( _maps is not null ) _maps.FocusField();
+		else if ( _picker is not null ) _picker.FocusField();
+		else if ( _choice is not null ) _choice.Focus();
+		else if ( _secret is not null ) _secret.Focus();
+		else _text.Focus();
 	}
 
-	// Only when the typed text changed: a player typed over is forgotten, the matching preset lights, the red ring goes
+	void Edited()
+	{
+		RemoveClass( "invalid" );
+		_changed();
+	}
+
 	public override void Tick()
 	{
 		base.Tick();
-		var raw = _picker is not null ? _picker.Text : _text is not null ? _text.Text : null;
+		if ( _pending is not null && (_loading is null || _loading.IsCompleted) )
+		{
+			var search = _pending;
+			_pending = null;
+			_loading = MapChoices( search );
+		}
+		var raw = _maps is not null ? _maps.Text : _picker is not null ? _picker.Text : _text is not null ? _text.Text : _secret is not null ? _secret.Text : null;
 		if ( raw is null || raw == _seen ) return;
 		_seen = raw;
-		if ( _preview is not null && _text is not null )
-		{
-			var parsed = SuperuserDuration.Parse( raw.Trim() );
-			_preview.Text = parsed is null ? "" : parsed.IsPermanent ? SuperuserLocale.Text( "Permanent" ) : SuperuserLogsTime.Left( parsed.Seconds );
-			_preview.SetClass( "hidden", parsed is null );
-		}
-		MarkInvalid( false );
 		if ( _picker is not null && _pickedId != "" && raw.Trim() != _pickedName )
 		{
 			_pickedId = "";
 			_pickedName = "";
-			ShowAvatar();
+			_avatar.AddClass( "hidden" );
 		}
 		MarkPreset();
+		Edited();
 	}
 
 	void MarkPreset()
@@ -216,24 +240,36 @@ public sealed class SuperuserCommandField : Sandbox.UI.Panel
 
 	void PickPlayer( string steamId, string name )
 	{
-		_pickedId = steamId ?? "";
-		_pickedName = (name ?? "") != "" ? name : _pickedId;
+		_pickedId = steamId;
+		// The shared picker consumes Enter on a bare ID to resolve it. A resolved offline ID is already selected.
+		_pickedName = string.IsNullOrWhiteSpace( name ) || name == steamId ? steamId : name.Trim();
+		if ( steamId != "" && SuperuserSteamIdText.IsId( _pickedName ) ) _pickedName = SuperuserLocale.Text( "Steam ID" ) + ": " + steamId;
 		_picker.Text = _pickedName;
 		_seen = _picker.Text;
-		ShowAvatar();
-		MarkInvalid( false );
+		_avatar.Show( _pickedId );
+		_avatar.SetClass( "hidden", _pickedId == "" );
+		Edited();
 	}
 
-	// Who the picker offers: online players whose name holds the text or whose Steam id starts with it
+	// The host checks every target again. Never suggest a known self/immune target for a punitive argument.
+	public static string Refusal( SuperuserArgumentDescriptor argument, SuperuserMenuData data, string id, SuperuserMenuPlayer player )
+	{
+		var policy = argument.TargetPolicy;
+		if ( policy != SuperuserTargetPolicy.PunitiveOnlinePlayer && policy != SuperuserTargetPolicy.PunitiveAnyPlayer ) return "";
+		if ( id == data.SteamId() ) return SuperuserLocale.Text( "You can't do this to yourself." );
+		return player is null ? "" : player.Refused ?? "";
+	}
+
 	void Suggest( string typed )
 	{
 		var data = SuperuserMenuSections.Data( this );
 		var players = data.Players();
-		var lower = (typed ?? "").ToLowerInvariant();
+		var lower = typed.ToLowerInvariant();
 		var found = new List<SuperuserUserSuggestion>();
 		for ( int i = 0; i < players.Count && found.Count < MostSuggested; i++ )
 		{
 			var player = players[i];
+			if ( !player.Online || Refusal( _argument, data, player.SteamId, player ) != "" ) continue;
 			if ( !(player.Name ?? "").ToLowerInvariant().Contains( lower ) && !player.SteamId.StartsWith( typed ) ) continue;
 			var user = new SuperuserUserSuggestion();
 			user.SteamId = player.SteamId;
@@ -244,12 +280,9 @@ public sealed class SuperuserCommandField : Sandbox.UI.Panel
 		_picker.Show( typed, found, "" );
 	}
 
-	// An online player's name for a Steam id, else the id itself
 	string Named( string steamId )
 	{
-		var players = SuperuserMenuSections.Data( this ).Players();
-		for ( int i = 0; i < players.Count && i < SuperuserArgumentParser.MaximumOnlinePlayers; i++ )
-			if ( players[i].SteamId == steamId ) return players[i].Name;
-		return steamId;
+		var player = SuperuserLogActions.Online( SuperuserMenuSections.Data( this ), steamId );
+		return player is null ? steamId : player.Name;
 	}
 }

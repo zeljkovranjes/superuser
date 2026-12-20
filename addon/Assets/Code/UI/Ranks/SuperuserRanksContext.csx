@@ -2,6 +2,7 @@
 public sealed class SuperuserRanksContext
 {
 	public SuperuserMenuData Data { get; set; } = new SuperuserMenuData();
+	public string Created { get; set; } = "";
 
 	/// <summary>The ranks shown in the list now, highest immunity first.</summary>
 	public List<SuperuserMenuRank> Ranks { get; set; } = new List<SuperuserMenuRank>();

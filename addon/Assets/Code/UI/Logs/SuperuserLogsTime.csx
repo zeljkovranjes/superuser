@@ -7,12 +7,19 @@ public static class SuperuserLogsTime
 	const long TicksPerSecond = 10000000L;
 	const long TicksPerDay = 864000000000L;
 
-	/// <summary>A log line's time: "14:02:11" today (UTC), else "4 Dec 14:02".</summary>
-	public static string Clock( long ticks, long nowTicks )
+	/// <summary>Fixed-width UTC clock in the table; the full date is on hover.</summary>
+	public static string Clock( long ticks )
 	{
 		if ( ticks <= 0 ) return "";
 		var at = new System.DateTime( ticks, System.DateTimeKind.Utc );
-		if ( ticks / TicksPerDay == nowTicks / TicksPerDay ) return $"{at.Hour:00}:{at.Minute:00}:{at.Second:00}";
+		return $"{at.Hour:00}:{at.Minute:00}:{at.Second:00}";
+	}
+
+	/// <summary>A time filter keeps the date when it is not today.</summary>
+	public static string FilterClock( long ticks, long nowTicks )
+	{
+		if ( ticks <= 0 || ticks / TicksPerDay == nowTicks / TicksPerDay ) return Clock( ticks );
+		var at = new System.DateTime( ticks, System.DateTimeKind.Utc );
 		return at.Day + " " + Month( at.Month ) + $" {at.Hour:00}:{at.Minute:00}";
 	}
 

@@ -26,6 +26,7 @@ public sealed class SuperuserCodeEditor : Sandbox.UI.Panel
 	SuperuserIconButton _undo;
 	SuperuserIconButton _redo;
 	SuperuserIconButton _save;
+	SuperuserIconButton _comment;
 	Sandbox.UI.Label _position;
 	Sandbox.UI.Label _status;
 	Sandbox.UI.Label _printed;
@@ -96,16 +97,16 @@ public sealed class SuperuserCodeEditor : Sandbox.UI.Panel
 	{
 		var tools = AddChild<Sandbox.UI.Panel>( "code-toolbar" );
 		System.Action undo = UndoEdit;
-		_undo = tools.AddChild( new SuperuserIconButton( "undo", "Undo", "Ctrl+Z", undo ) );
+		_undo = tools.AddChild( new SuperuserIconButton( "undo", SuperuserLocale.Text( "Undo" ), "Ctrl+Z", undo ) );
 		System.Action redo = RedoEdit;
-		_redo = tools.AddChild( new SuperuserIconButton( "redo", "Redo", "Ctrl+Y", redo ) );
+		_redo = tools.AddChild( new SuperuserIconButton( "redo", SuperuserLocale.Text( "Redo" ), "Ctrl+Y", redo ) );
 		tools.AddChild<Sandbox.UI.Panel>( "tool-gap" );
 		System.Action find = () => _find.Open( "find" );
-		tools.AddChild( new SuperuserIconButton( "search", "Find, replace (Ctrl+H), go to line (Ctrl+G)", "Ctrl+F", find ) );
+		tools.AddChild( new SuperuserIconButton( "search", SuperuserLocale.Text( "Find, replace (Ctrl+H), go to line (Ctrl+G)" ), "Ctrl+F", find ) );
 		System.Action comment = ToggleComment;
-		tools.AddChild( new SuperuserIconButton( "code", "Comment the lines out, or back in", "Ctrl+/", comment ) );
+		_comment = tools.AddChild( new SuperuserIconButton( "code", SuperuserLocale.Text( "Comment the lines out, or back in" ), "Ctrl+/", comment ) );
 		System.Action save = Save;
-		_save = tools.AddChild( new SuperuserIconButton( "save", "Save", "Ctrl+S", save ) );
+		_save = tools.AddChild( new SuperuserIconButton( "save", SuperuserLocale.Text( "Save" ), "Ctrl+S", save ) );
 		_save.AddClass( "code-save" );
 		_save.SetClass( "hidden", true );
 		_undo.SetEnabled( false, "Nothing to undo" );
@@ -141,7 +142,7 @@ public sealed class SuperuserCodeEditor : Sandbox.UI.Panel
 		Numbers();
 		Recolour();
 		RunCheck();
-		_code.Focus();
+		_code.FocusEditor();
 	}
 
 	/// <summary>The text counts as saved now (its owner saved it some other way).</summary>
@@ -155,8 +156,8 @@ public sealed class SuperuserCodeEditor : Sandbox.UI.Panel
 		CatchUp();
 		saved( _source );
 		MarkSaved();
-		_printed.Text = "Saved";
-		_code.Focus();
+		_printed.Text = SuperuserLocale.Text( "Saved" );
+		_code.FocusEditor();
 	}
 
 	public override void Tick()
@@ -275,7 +276,7 @@ public sealed class SuperuserCodeEditor : Sandbox.UI.Panel
 	/// <summary>Selects <paramref name="start"/> to <paramref name="end"/> and gives the code the keyboard.</summary>
 	public void JumpTo( int start, int end )
 	{
-		_code.Focus();
+		_code.FocusEditor();
 		_code.SelectRange( start, end );
 		_lastCaret = -1;
 	}
@@ -434,19 +435,27 @@ public sealed class SuperuserCodeEditor : Sandbox.UI.Panel
 	void UndoEdit()
 	{
 		_code.UndoStep();
-		_code.Focus();
+		_code.FocusEditor();
 	}
 
 	void RedoEdit()
 	{
 		_code.RedoStep();
-		_code.Focus();
+		_code.FocusEditor();
+	}
+
+	/// <summary>Disable the line-comment tool and shortcut for languages that don't accept //.</summary>
+	public void SetComments( bool enabled )
+	{
+		_comment.SetClass( "hidden", !enabled );
+		_comment.AcceptsFocus = enabled;
 	}
 
 	void ToggleComment()
 	{
+		if ( _comment.HasClass( "hidden" ) ) return;
 		CatchUp();
 		_code.Rewrite( SuperuserCodeText.ToggleComment( _source, _code.SelectionFrom, _code.SelectionTo ) );
-		_code.Focus();
+		_code.FocusEditor();
 	}
 }

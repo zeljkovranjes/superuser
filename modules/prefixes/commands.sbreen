@@ -1,0 +1,20 @@
+// Empty source resets an assignment, or removes a preset. A preset copies its
+// source into the editor: changing it never silently retags other people.
+command "save"(scope:string,key:string,source:string) {
+    perm:"prefixes.manage", description:"Save a rank, player or preset prefix. Use an empty source to reset."
+    if scope != "rank" && scope != "player" && scope != "preset" { command.reject("Choose rank, player or preset."); return; }
+    if scope == "rank" && !ranks.exists(key) { command.reject("Choose an existing rank."); return; }
+    if scope == "player" && !styles.mayAssign(key) { command.reject("Choose a visible player within your authority."); return; }
+    if scope == "preset" && (text.trim(key) != key || key == "" || text.length(key) > 40) {
+        command.reject("Use a preset name of 1 to 40 characters."); return;
+    }
+    if source != "" && text.trim(source) == "" { command.reject("Enter a prefix or use Reset."); return; }
+    if !styles.set(scope,key,source) { command.reject("Could not save. Check the source, available space and write rate."); }
+}
+
+command "assign"(target:player,source:string) {
+    perm:"prefixes.manage", description:"Set a personal prefix, or use an empty source to follow the player's rank.", immunity:true
+    if !styles.mayAssign(target.id) { command.reject("You cannot edit this player."); return; }
+    if source != "" && text.trim(source) == "" { command.reject("Enter a prefix or use Reset."); return; }
+    if !styles.set("player",target.id,source) { command.reject("Could not save the override."); }
+}

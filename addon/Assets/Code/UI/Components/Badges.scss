@@ -1,0 +1,117 @@
+// Keep semantic colours independent of the personal menu accent, even on a selected row.
+.superuser-chip, .outcome-pill, .command-outcome, .ranks-answer, .storage-state
+{
+	&.ok, &.warn, &.pending, &.error, &.muted, &.info
+	{
+		padding: 3px $s-2 1px $s-2;
+		border-radius: $radius-sm;
+	}
+	&.ok { color: $green; background-color: rgba( $green, $status-fill ); border: 1px solid rgba( $green, $status-edge ); }
+	&.warn { color: $amber; background-color: rgba( $amber, $status-fill ); border: 1px solid rgba( $amber, $status-edge ); }
+	&.error { color: $red-text; background-color: rgba( $red-text, $status-fill ); border: 1px solid rgba( $red-text, $status-edge ); }
+	&.muted { color: $text-2; background-color: rgba( $text-2, $status-fill ); border: 1px solid rgba( $text-2, $status-edge ); }
+	&.info { color: $status-info; background-color: rgba( $status-info, $status-fill ); border: 1px solid rgba( $status-info, $status-edge ); }
+	&.permissions { color: $tag-permissions; background-color: rgba( $tag-permissions, $status-fill ); border: 1px solid rgba( $tag-permissions, $status-edge ); }
+}
+
+// Pending chips show only the animated grid. Text-only pending states keep their warning tint.
+.outcome-pill.pending, .command-outcome.pending, .ranks-answer.pending, .storage-state.pending
+{
+	color: $amber;
+	background-color: rgba( $amber, $status-fill );
+	border: 1px solid rgba( $amber, $status-edge );
+}
+
+.superuser-chip
+{
+	flex-shrink: 0;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	height: 22px;
+	text-align: center;
+	font-family: $font-body;
+	font-size: $fs-label;
+	font-weight: 600;
+	color: $text-2;
+	white-space: nowrap;
+	&.result { animation: superuser-fade 150ms $ease-out 1; }
+}
+
+// StatusBadge uses the same compact treatment for a chip and a pooled table label.
+.superuser-chip.status-badge, .superuser-table .outcome-cell .status-badge
+{
+	flex-direction: row;
+	align-items: center;
+	gap: $s-1;
+	height: 22px;
+	padding: 0 6px;
+	border-radius: $radius-compact;
+	font-family: $font-ui;
+	font-size: $fs-badge;
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: $track;
+	justify-content: center;
+	text-align: center;
+	&.ok
+	{
+		color: $status-ok-soft;
+		background-color: rgba( $status-ok-soft, $status-fill );
+		border: 1px solid rgba( $status-ok-soft, $status-edge );
+	}
+}
+
+.commands-arg
+{
+	min-width: 0;
+	flex-shrink: 1;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	padding: 2px $s-1;
+	background-color: $tone-subtle;
+	border-radius: $radius-compact;
+	font-family: $font-ui;
+	font-size: $fs-badge;
+	color: $text-2;
+	&.optional { color: $text-time; background-color: transparent; border: 1px solid $hairline; }
+	&.hidden { display: none; }
+}
+
+.superuser-button.tag-pill
+{
+	height: 22px;
+	min-width: 0;
+	flex-shrink: 1;
+	padding: 0 6px;
+	border-radius: $radius-compact;
+	font-family: $font-ui;
+	font-size: $fs-kbd;
+	font-weight: 500;
+	color: $tag-neutral;
+	border: 1px solid rgba( $tag-neutral, $tag-edge );
+	background-color: rgba( $tag-neutral, $tag-fill );
+	&:hover, &:focus { background-color: rgba( $tag-neutral, 0.14 ); border-color: rgba( $tag-neutral, 0.32 ); }
+	&.permissions
+	{
+		color: $tag-permissions;
+		border-color: rgba( $tag-permissions, $tag-edge );
+		background-color: rgba( $tag-permissions, $tag-fill );
+		&:hover, &:focus { background-color: rgba( $tag-permissions, 0.14 ); border-color: rgba( $tag-permissions, 0.32 ); }
+	}
+	&.config
+	{
+		color: $tag-config;
+		border-color: rgba( $tag-config, $tag-edge );
+		background-color: rgba( $tag-config, $tag-fill );
+		&:hover, &:focus { background-color: rgba( $tag-config, 0.14 ); border-color: rgba( $tag-config, 0.32 ); }
+	}
+	&.moderation
+	{
+		color: $tag-moderation;
+		border-color: rgba( $amber, $tag-edge );
+		background-color: rgba( $amber, $tag-fill );
+		&:hover, &:focus { background-color: rgba( $amber, 0.14 ); border-color: rgba( $amber, 0.32 ); }
+	}
+}

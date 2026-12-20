@@ -105,7 +105,11 @@ public sealed class SuperuserVanish
 
 		var vanished = SuperuserVanishList.Write( _vanished );
 		var seers = SuperuserVanishList.Write( _seers );
-		if ( host.Vanished != vanished ) host.Vanished = vanished;
+		if ( host.Vanished != vanished )
+		{
+			host.Vanished = vanished;
+			if ( state.PublicBoard is not null && (state.BoardField is not null || state.PublicBoard.Uses( "playtime" )) ) state.LabelsChanged = true;
+		}
 		if ( host.VanishSeers != seers ) host.VanishSeers = seers;
 	}
 

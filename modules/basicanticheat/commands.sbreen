@@ -1,0 +1,64 @@
+on("leave")(p) {
+    let id=p.id;
+    buffer.clear("m"+id); buffer.clear("k"+id); buffer.clear("p"+id);
+    buffer.clear("v"+id); buffer.clear("x"+id); buffer.clear("n"+id);
+    buffer.clear("r"+id); buffer.clear("h"+id);
+    buffer.clear("hb"+id); buffer.clear("hd"+id); buffer.clear("hc"+id);
+}
+command "acreset"(target:player) {
+    perm:"basicanticheat.manage", immunity:true, description:"Reset violations, live baselines and temporary exemption. Retain evidence."
+    let id=target.id;
+    let facts="check_name=reset vl_added=0 total_vl=0 ping="+metrics.ping(target)+" tickrate="+metrics.tickRate();
+    if evidence.append(target,"anticheat","reset | 0 VL | staff",facts+" by="+caller.name)=="" {
+        command.reject("Could not journal reset."); return;
+    }
+    buffer.clear("m"+id); buffer.clear("k"+id); buffer.clear("p"+id);
+    buffer.clear("v"+id); buffer.clear("x"+id); buffer.clear("n"+id);
+    buffer.clear("r"+id); buffer.clear("h"+id);
+    buffer.clear("hb"+id); buffer.clear("hd"+id); buffer.clear("hc"+id);
+}
+command "acexempt"(target:player,category:enum("all","movement","combat","network")="all") {
+    perm:"basicanticheat.manage", immunity:true, description:"Replace this player's exemption for five minutes. Reset to revoke."
+    let id=target.id; let now=server.clock();
+    let vl=text.number(buffer.at("v"+id,0))*math.pow(0.5,math.max(0,now-buffer.time("v"+id,0))/settings.half_life);
+    let facts="check_name=exempt vl_added=0 total_vl="+vl+" ping="+metrics.ping(target)+" tickrate="+metrics.tickRate();
+    if evidence.append(target,"anticheat","exempt | "+category+" | 5m",facts+" by="+caller.name)=="" || !buffer.push("x"+id,1,category,now+300) {
+        command.reject("Exemption unavailable."); return;
+    }
+    hooks.emit("exempt",id+":"+category+":300");
+}
+// Only the runtime supplies sender and subject. Hooks can grant bounded grace,
+// never erase evidence, reset VL, run commands or shorten an existing exemption.
+on("hooks.request")(sender,target,topic,data) {
+    if topic!="exempt" || sender=="" || !text.contains(","+settings.trusted+",",","+sender+",") { return; }
+    let split=text.index(data,":");
+    if split<1 { return; }
+    let category=text.slice(data,0,split);
+    if category!="all" && category!="movement" && category!="combat" && category!="network" { return; }
+    let seconds=text.integer(text.slice(data,split+1,text.length(data)));
+    let id=target.id; let now=server.clock();
+    if seconds<1 || seconds>300 || buffer.time("x"+id,0)>now { return; }
+    let vl=text.number(buffer.at("v"+id,0))*math.pow(0.5,math.max(0,now-buffer.time("v"+id,0))/settings.half_life);
+    let facts="check_name=exempt vl_added=0 total_vl="+vl+" ping="+metrics.ping(target)+" tickrate="+metrics.tickRate();
+    if evidence.append(target,"anticheat","exempt | "+category+" | "+seconds+"s",facts+" by="+sender)!="" && buffer.push("x"+id,1,category,now+seconds) {
+        hooks.emit("exempt",id+":"+category+":"+seconds);
+    }
+}
+command "accorrect"(target:player) {
+    perm:"basicanticheat.correct", immunity:true, description:"Return a high-VL player to recent grounded footing after review. Requires native teleport access."
+    let id=target.id; let now=server.clock();
+    let state=buffer.at("k"+id,0); let point=text.part(state,11);
+    let vl=text.number(buffer.at("v"+id,0))*math.pow(0.5,math.max(0,now-buffer.time("v"+id,0))/settings.half_life);
+    if vl<math.max(settings.medium,settings.high) || !space.isPoint(point) || now-text.number(text.part(state,12))>30 || motion.read(target,"body")!=text.part(buffer.at("m"+id,0),0) || buffer.time("x"+id,0)>now {
+        command.reject("No recent safe footing for a high-VL player."); return;
+    }
+    players.teleport(target,space.x(point),space.y(point),space.z(point));
+}
+command "ackick"(target:player,reason:string) {
+    perm:"basicanticheat.kick", immunity:true, description:"Kick after manual review. Native permissions apply."
+    players.kick(target,reason);
+}
+command "acban"(target:player,length:duration,reason:string) {
+    perm:"basicanticheat.ban", immunity:true, description:"Ban after manual review. Native permissions apply."
+    bans.ban(target,length,reason);
+}

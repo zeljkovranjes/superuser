@@ -29,6 +29,7 @@ public sealed class SuperuserPropertySection : Sandbox.UI.Panel
 
 	/// <summary>The panel its rows go in, for rows that aren't property rows (a strip of presets).</summary>
 	public Sandbox.UI.Panel Content => _rows;
+	public Sandbox.UI.Panel Header => _header;
 
 	public bool IsOpen => HasClass( "open" );
 
@@ -40,10 +41,9 @@ public sealed class SuperuserPropertySection : Sandbox.UI.Panel
 		AddClass( "superuser-section" );
 		SetClass( "open", SuperuserUiMemory.GetFlag( MemoryKey(), open ) );
 
-		_header = AddChild<Sandbox.UI.Panel>( "section-header" );
+		_header = SectionHeader.Toggle( this, display, true );
+		_header.AddClass( "section-header" );
 		var header = _header;
-		SuperuserIcons.Add( header, "chevron-right" ).AddClass( "section-chevron" );
-		header.AddChild( new Sandbox.UI.Label( display ) ).AddClass( "section-title" );
 		System.Action reset = AskReset;
 		_reset = header.AddChild( new SuperuserIconButton( "reset", SuperuserLocale.Format( "Reset {0}", display, null, null ), "", reset ) );
 		_reset.AddClass( "section-reset" );

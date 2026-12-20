@@ -1,0 +1,102 @@
+on("contact.player")(who, phase, kind) {
+    if (phase == "enter" && kind == "welcome") || (phase == "exit" && kind == "goodbye") {
+        let delay = contact.lookup("cooldown","seconds");
+        if delay == "" { delay = "0"; }
+        let title = text.replace(text.slice(contact.value("title"),0,80),"{cooldown}",delay);
+        let sub = text.replace(text.slice(contact.value("subtitle"),0,240),"{cooldown}",delay);
+        title = text.replace(title,"{area}",contact.name());
+        sub = text.replace(sub,"{area}",contact.name());
+        title = text.replace(text.slice(title,0,80),"{player}",text.slice(who.name,0,64));
+        sub = text.replace(text.slice(sub,0,240),"{player}",text.slice(who.name,0,64));
+        if title != "" || sub != "" {
+            contact.banner(text.slice(title,0,80),text.slice(sub,0,240),contact.value("color"),contact.number("duration"),
+                contact.value("ink"),contact.value("bar"),contact.number("position"),contact.value("style"));
+        }
+        return;
+    }
+    if (phase == "enter" && kind == "welcomesound") || (phase == "exit" && kind == "goodbyesound") {
+        let sound = contact.value("sound");
+        if sound != "" { contact.sound(sound); }
+        return;
+    }
+    if kind == phase && (phase == "enter" || phase == "exit") {
+        let value = text.replace(text.slice(contact.value("value"),0,160),"{area}",contact.name());
+        contact.signal(contact.value("key"),text.slice(value,0,160));
+        return;
+    }
+    if phase == "exit" { return; }
+    if kind == "portal" && phase == "enter" {
+        let destination = records.find(contact.value("to"));
+        if destination != "" && destination != contact.id() {
+            contact.travel(records.center(destination));
+        }
+        return;
+    }
+    if kind == "escape" && phase == "enter" && game.jailed(who) {
+        if contact.free() && contact.value("message") != "" {
+            contact.banner(text.slice(contact.value("message"),0,80),contact.name(),"#4ade80",4);
+        }
+        return;
+    }
+    if kind == "combat" {
+        // Recheck a refused entry on stay in case movement was temporarily locked.
+        // Combat that started during this visit does not count as re-entry.
+        let remaining = contact.number("again") - contact.elapsed();
+        let since = contact.combat();
+        if since >= contact.age() { remaining = math.max(remaining,contact.number("seconds") - since); }
+        if remaining > 0 {
+            if phase == "enter" {
+                if settings.barrier { contact.outline("#e74c3c",settings.barrier_seconds); }
+                contact.banner(contact.name(),"Try again in " + math.ceiling(remaining) + "s","#e74c3c",2);
+            }
+            contact.push();
+        }
+        return;
+    }
+    if kind == "admin" || kind == "access" {
+        let action = "Push Back";
+        if kind == "admin" {
+            if contact.admin() { return; }
+        } else {
+            if contact.flag("held") && contact.held() { return; }
+            if contact.member("roles") != (contact.value("mode") == "Block listed") { return; }
+            action = contact.value("action");
+        }
+        if phase == "enter" {
+            if settings.barrier { contact.outline("#e74c3c",settings.barrier_seconds); }
+            contact.banner("Access denied",contact.name(),"#e74c3c",2);
+            if kind == "access" && contact.value("sound") != "" { contact.sound(contact.value("sound")); }
+        }
+        if action == "Damage" { contact.health(-contact.number("amount"),contact.number("delay")); return; }
+        if contact.held() { contact.release(); }
+        if action == "Kill" { contact.kill(); return; }
+        if action == "Teleport to Spawn" { contact.spawn(); return; }
+        contact.push();
+        return;
+    }
+    if kind == "grabs" && contact.held() && !contact.member("roles") && contact.value("mode") != "Carry" {
+        contact.release();
+    }
+    if kind == "safe" && contact.flag("push") {
+        if contact.held() { contact.release(); }
+        contact.blockPush();
+    }
+    if kind == "weapons" && contact.value("scope") != "Pickup" && !contact.member("roles") {
+        let mode = contact.value("mode");
+        if mode == "Block all" { contact.disarm("*"); }
+        if mode == "Allow listed" { contact.disarmExcept(contact.value("items")); }
+        if mode == "Block listed" && contact.value("items") != "" { contact.disarm(contact.value("items")); }
+    }
+    if kind == "gravity" { contact.motion("gravity",contact.number("factor")); }
+    if kind == "speed" {
+        contact.motion("walk",contact.number("walk"));
+        contact.motion("run",contact.number("run"));
+        contact.motion("jump",contact.number("jump"));
+    }
+    if kind == "health" { contact.health(contact.number("rate")); }
+    if kind == "ghost" {
+        if contact.flag("players") { contact.ghost("players"); }
+        if contact.flag("props") { contact.ghost("props"); }
+        if contact.flag("vehicles") { contact.ghost("vehicles"); }
+    }
+}

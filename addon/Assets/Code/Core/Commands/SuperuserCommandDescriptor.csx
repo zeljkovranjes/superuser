@@ -24,14 +24,27 @@ public sealed class SuperuserCommandDescriptor
 	/// <summary>The arguments in order (a copy; add with <see cref="Argument"/>).</summary>
 	public List<SuperuserArgumentDescriptor> Arguments => _arguments.ToList();
 	/// <summary>Other names it answers to (a copy; add with <see cref="Alias"/>).</summary>
-	public List<string> Aliases => _aliases.ToList();
+	public List<string> Aliases
+	{
+		get
+		{
+			var result = _aliases.ToList();
+			if ( Shortcut != "" ) result.Add( Shortcut );
+			return result;
+		}
+	}
+	// Computed by the dispatcher. Never treat a temporary short form as an explicit alias on reload.
+	public string Shortcut = "";
+	// Keep the name reserved (including private chat shortcuts) while the component is switched off.
+	public bool Disabled;
+	public bool PrivateArguments;
 
 	List<SuperuserArgumentDescriptor> _arguments = new List<SuperuserArgumentDescriptor>();
 	List<string> _aliases = new List<string>();
 
 	public SuperuserCommandDescriptor( string name, string permission, string description, SuperuserExecutionPolicy executionPolicy )
 	{
-		if ( !SuperuserKey.IsValid( name ) ) throw new Exception( $"Command name '{name}' must be a lowercase key." );
+		if ( !SuperuserKey.IsCommand( name ) ) throw new Exception( $"Command name '{name}' must be a lowercase key." );
 		if ( !SuperuserKey.IsValid( permission ) ) throw new Exception( $"Command '{name}': permission '{permission}' must be a lowercase key." );
 		if ( string.IsNullOrWhiteSpace( description ) || description.Length > SuperuserArgumentDescriptor.MaximumDescriptionLength )
 			throw new Exception( $"Command '{name}' needs a description of 1-{SuperuserArgumentDescriptor.MaximumDescriptionLength} characters." );
@@ -88,7 +101,7 @@ public sealed class SuperuserCommandDescriptor
 	}
 
 	/// <summary>Whether <c>name</c> is this command's name or one of its aliases (no copy, for lookups).</summary>
-	public bool Answers( string name ) => name == Name || _aliases.Contains( name );
+	public bool Answers( string name ) => name == Name || (Shortcut != "" && name == Shortcut) || _aliases.Contains( name );
 
 	/// <summary>Usage line without the prefix: `ban <target> <length> [reason...]`.</summary>
 	public string Syntax()

@@ -21,6 +21,13 @@ public static class SuperuserMenuHostPages
 			}
 
 		page.Count = SuperuserMenuHostRows.Int( answer, "count" );
+		if ( list == "reports" ) page.OpenReports = SuperuserMenuHostRows.Int( answer, "openReports" );
+		if ( list == "restrictions" )
+		{
+			page.ActiveRestrictions = SuperuserMenuHostRows.Int( answer, "active" );
+			page.ServerTicks = SuperuserMenuHostRows.Long( answer, "now" );
+			page.NextExpiryTicks = SuperuserMenuHostRows.Long( answer, "next" );
+		}
 		page.Pages = Math.Max( 1, SuperuserMenuHostRows.Int( answer, "pages" ) );
 		page.State = "ok";
 		page.Problem = "";
@@ -43,6 +50,7 @@ public static class SuperuserMenuHostPages
 			case "linked": return SuperuserMenuHostRows.Linked( json );
 			case "evidence": return SuperuserMenuHostRows.Evidence( json );
 			case "reports": return SuperuserMenuHostRows.Report( json );
+			case "rankaccess": return json;
 			case "ranks":
 			case "rank": return SuperuserMenuHostRows.Rank( json );
 			case "members":

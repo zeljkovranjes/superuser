@@ -7,7 +7,7 @@ public static class SuperuserRanksRules
 {
 	public const string Owner = "owner";
 	public const string Player = "player";
-	public const int MostRanks = 64;
+	public const int MostRanks = SuperuserRanks.MaximumGroups + 1;
 	const long TicksPerMinute = 600000000L;
 
 	/// <summary>The Core's words for a refused delete.</summary>
@@ -22,15 +22,18 @@ public static class SuperuserRanksRules
 		if ( rank is null ) return "There is no such rank.";
 		if ( !data.Has( SuperuserPermissions.RanksManage ) ) return "Giving ranks needs '" + SuperuserPermissions.RanksManage + "'.";
 		if ( rank.Id == Owner ) return data.IsOwner() ? "" : "Only owners can make or unmake owners.";
-		if ( data.IsOwner() || rank.Immunity < data.Immunity() ) return "";
-		return $"You can only give or take ranks below your own ('{rank.Id}' has immunity {rank.Immunity}, yours {data.Immunity()}).";
+		if ( data.IsOwner() || rank.Id == Player ) return "";
+		if ( rank.AssignProblem != "" ) return rank.AssignProblem;
+		var level = Math.Max( rank.Immunity, rank.EffectiveImmunity );
+		if ( level < data.Immunity() ) return "";
+		return $"You can only give or take ranks below your own ('{rank.Id}' has immunity {level}, yours {data.Immunity()}).";
 	}
 
 	/// <summary>Why <paramref name="rank"/> can't be deleted; "" when it can.</summary>
 	public static string DeleteRefusal( SuperuserMenuData data, List<SuperuserMenuRank> ranks, SuperuserMenuRank rank )
 	{
 		if ( !MayEdit( data ) ) return "Only owners can create, delete or change ranks.";
-		if ( rank.Id == Owner || rank.Id == Player || rank.Members > 0 ) return InUse;
+		if ( rank is null || SuperuserDefaultRanks.Protected( rank.Id ) || rank.Members > 0 ) return InUse;
 		for ( int i = 0; i < ranks.Count && i < MostRanks; i++ )
 			if ( ranks[i].Parents.Contains( rank.Id ) ) return InUse;
 		return "";
@@ -78,16 +81,16 @@ public static class SuperuserRanksRules
 	public static bool Inherits( List<SuperuserMenuRank> ranks, string id, string ancestor )
 	{
 		var stack = new List<string> { id };
-		var seen = new HashSet<string>();
+		var seen = new HashSet<string> { id };
 		for ( int step = 0; stack.Count > 0 && step < MostRanks; step++ )
 		{
 			var at = stack[stack.Count - 1];
 			stack.RemoveAt( stack.Count - 1 );
 			if ( at == ancestor ) return true;
-			if ( !seen.Add( at ) ) continue;
 			var rank = Find( ranks, at );
 			if ( rank is null ) continue;
-			for ( int p = 0; p < rank.Parents.Count && p < 16; p++ ) stack.Add( rank.Parents[p] );
+			foreach ( var parent in rank.Parents )
+				if ( seen.Add( parent ) ) stack.Add( parent );
 		}
 		return false;
 	}
@@ -95,12 +98,12 @@ public static class SuperuserRanksRules
 	/// <summary>The parents as a command argument: "a,b" or "none".</summary>
 	public static string ParentsArgument( List<string> parents ) => parents.Count == 0 ? "none" : string.Join( ",", parents );
 
-	/// <summary>A number as text padded with zeros to <paramref name="width"/> digits, so it sorts as text.</summary>
-	public static string Pad( int value, int width )
+	public static void Swatch( Sandbox.UI.Panel panel, SuperuserMenuRank rank )
 	{
-		var text = Math.Max( 0, value ).ToString();
-		for ( int i = text.Length; i < width && i < 16; i++ ) text = "0" + text;
-		return text;
+		panel.SetClass( "role-owner", rank.Id == Owner );
+		panel.SetClass( "role-admin", rank.Id == "admin" );
+		panel.SetClass( "role-moderator", rank.Id == "moderator" );
+		panel.Style.BackgroundColor = SuperuserColours.Parse( rank.ColorHex );
 	}
 
 	/// <summary>A query for one page of <paramref name="list"/>.</summary>

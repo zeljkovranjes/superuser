@@ -1,0 +1,138 @@
+ui.page("Model Moderation","person",perm:"picassoadmin.view");
+ui.records("summary",perm:"picassoadmin.view",
+    toolbar:"Blacklist Mode:blacklist,Whitelist Mode:whitelist,Staff Bypass:bypass",
+    confirm:"whitelist:Switch to Whitelist Mode? Unapproved models reset immediately. An empty whitelist resets every non-exempt custom model.");
+ui.tabs(["Live Monitor","Model Rules","Mount & Package Controls"]);
+ui.records("live",perm:"picassoadmin.view",placeholder:"Search player, model path, or mount...",
+    filters:"All,Mounted Games,Workshop,Default,Local",
+    actions:"Reset:resetmodel,Blacklist Model:blockmodel,Allow Model:allowmodel,Block Mount / Pack:blockorigin,Allow Mount / Pack:alloworigin,Change Model:setmodel,Strip Effects:stripeffects,Release:release");
+ui.records("rules",perm:"picassoadmin.view",placeholder:"Search rules, ranks, reasons or staff...",
+    add:"Add Rule:addrule,Pick from Online Player:fromplayer,Rank Preset:rankpreset",
+    filters:"All,Models,Prefixes,Mounted Games,Workshop,Rank Presets",
+    actions:"Remove:remove",bulk:"Remove Selected:remove");
+ui.records("sources",perm:"picassoadmin.view",placeholder:"Search mounted games or Workshop packs...",
+    filters:"All,Mounted Games,Workshop",actions:"Allow:allowsource,Rank-Only:rankonly,Block:blocksource");
+ui.end();
+ui.end();
+
+on("ui.query")(viewer,key,start) {
+    let whitelist = ledger.get(2,"mode") == "whitelist";
+    let end = start + 8;
+    if key == "live" {
+        let online = people.count();
+        let i = start;
+        while i < online && i < end {
+            let player = people.at(i);
+            let look = appearance.get(player);
+            let badge = "Default";
+            let group = "Default";
+            let actions = "Reset:resetmodel";
+            if look.source_type != "default" && look.model_path != "" {
+                if whitelist { actions = actions + ",Allow Model:allowmodel"; }
+                else { actions = actions + ",Blacklist Model:blockmodel"; }
+            }
+            if look.source_type == "mount" || look.source_type == "workshop" {
+                if look.source_type == "mount" { group = "Mounted Games"; badge = text.replace("Mount: {}","{}",look.source_name); }
+                else { group = "Workshop"; badge = text.replace("Workshop: {}","{}",look.source_id); }
+                actions = actions + ",Block Mount / Pack:blockorigin";
+                if whitelist { actions = actions + ",Allow Mount / Pack:alloworigin"; }
+            }
+            if look.source_type == "local" { group = "Local"; badge = "Local"; }
+            actions = actions + ",Change Model:setmodel,Strip Effects:stripeffects,Release:release";
+            let name = look.model_name;
+            if name == "" { name = "Default"; }
+            let id = player.id;
+            let detail = "Scale " + look.scale + "x  ·  Opacity " + math.round(look.opacity * 100) + "%  ·  Effects " + look.effects;
+            let label = text.replace(player.name + " · \n","\n",name);
+            ui.item(id,label,look.model_path,badge,group,detail,id,look.thumbnail,actions);
+            i = i + 1;
+        }
+        if online > end { ui.more(); }
+        return;
+    }
+
+    // Each page contributes at most eight sources and eight rules to the summary.
+    let more = false;
+    if key == "summary" || key == "sources" {
+        let page = appearance.sources(start);
+        let size = appearance.count(page);
+        let mounted = 0;
+        let i = 0;
+        while i < size && i < 8 {
+            let row = appearance.at(page,i);
+            let group = "Workshop";
+            if row.source_type == "mount" { group = "Mounted Games"; mounted = mounted + 1; }
+            if key == "sources" && (row.source_type == "mount" || row.source_type == "workshop") {
+                let id = text.lower(row.source_id);
+                let rule = ledger.get(0,text.slice(text.hash(row.source_type + "|all|" + id),0,32));
+                let status = "Allow by default";
+                if whitelist { status = "Whitelist only"; }
+                let action = text.part(rule,0);
+                if action == "allow" { status = "Allow"; }
+                if action == "only" { status = text.replace("Rank-Only: {}","{}",text.part(rule,3)); }
+                if action == "block" { status = "Block"; }
+                let label = row.source_name;
+                if label == "" { label = row.source_id; }
+                let source = text.replace(row.source_type + ":{}","{}",row.source_id);
+                ui.item(source,label,row.source_id,status,group,group + "  ·  " + row.usage + " online");
+            }
+            i = i + 1;
+        }
+        if size > 8 { more = true; }
+        if key == "summary" {
+            if start == 0 {
+                ui.metric("Online",people.count());
+                if whitelist { ui.metric("Mode","Whitelist Mode"); }
+                else { ui.metric("Mode","Blacklist Mode"); }
+                if ledger.get(2,"bypass") == "on" { ui.metric("Staff Bypass","On"); }
+                else { ui.metric("Staff Bypass","Off"); }
+            }
+            ui.metric("Mounted",mounted);
+        }
+    }
+    if key == "summary" || key == "rules" {
+        let exact = ledger.count(0);
+        let count = exact + ledger.count(1);
+        let blocked = 0;
+        let i = start;
+        while i < count && i < end {
+            let page = 0;
+            let index = i;
+            if i >= exact { page = 1; index = i - exact; }
+            let id = ledger.key(page,index);
+            let rule = ledger.get(page,id);
+            let action = text.part(rule,0);
+            if action == "block" { blocked = blocked + 1; }
+            if key == "rules" {
+                let kind = text.part(rule,1);
+                let target = text.part(rule,2);
+                let scope = text.part(rule,3);
+                let actor = text.part(rule,4);
+                let reason = text.part(rule,5);
+                let group = "Models";
+                let badge = "Model";
+                if kind == "mount" { group = "Mounted Games"; badge = "Mount"; }
+                if kind == "workshop" { group = "Workshop"; badge = "Workshop"; }
+                if kind == "prefix" { group = "Prefixes"; badge = "Prefix"; target = target + "*"; }
+                if kind == "preset" { group = "Rank Presets"; badge = "Rank preset"; target = action; }
+                if action == "only" { badge = badge + " · Rank-Only"; }
+                if action == "block" { badge = badge + " · Block"; }
+                if action == "allow" { badge = badge + " · Allow"; }
+                let detail = "All ranks";
+                if scope != "all" { detail = "Rank " + scope; }
+                if reason != "" { detail = text.replace(detail + "  ·  {}","{}",reason); }
+                let prefix = "e";
+                if page == 1 { prefix = "p"; }
+                let selection = prefix + id + "-" + text.slice(text.hash(rule),0,12);
+                let label = target;
+                let subtitle = "Added by " + actor;
+                if text.length(target) > 128 { label = subtitle; subtitle = target; }
+                ui.item(selection,label,subtitle,badge,group,detail);
+            }
+            i = i + 1;
+        }
+        if count > end { more = true; }
+        if key == "summary" { ui.metric("Blocked",blocked); }
+    }
+    if more { ui.more(); }
+}

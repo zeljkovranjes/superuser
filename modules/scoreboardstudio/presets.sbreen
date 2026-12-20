@@ -1,0 +1,26 @@
+ui.layoutPreset("{server}", preset: "Default 1:1 Replica", theme: "native",
+    columns: "avatar,name,kills,deaths,ping,mute", sort: "native", prefixes: "auto",
+    mode: "hold", cursor: "auto", left: "card", right: "menu");
+
+ui.layoutPreset("{server}", preset: "Modern Dark / EScoreboard", theme: "custom",
+    header: "{map}", footer: "{count} / {max} online", group: "team", sort: "kills",
+    columns: "avatar,name,rank,kills:Frags,deaths,ratio:K/D,playtime,ping,mute,actions",
+    mode: "tap", cursor: "smart", left: "card", right: "menu", prefixes: "auto",
+    search: true, friends: true, width: 1024, height: 740, padding: 16, spacing: 4,
+    rowHeight: 44, fontSize: 14, accent: "#1ed760", background: "#11111b",
+    gradient: "#1c1c1e", foreground: "#ebebff", rowColor: "#141416",
+    radius: 14, blur: 12, dim: 40, shadow: 22, particles: true);
+
+ui.layoutPreset("{server}", preset: "Minimal Compact", theme: "custom",
+    columns: "name,rank,ping", density: "compact", sort: "name", prefixes: "plain",
+    mode: "hold", cursor: "right", left: "profile", right: "menu", search: true,
+    width: 500, height: 500, rowHeight: 30, padding: 8, spacing: 0,
+    fontSize: 12, weight: 500, radius: 5, blur: 0, accent: "#79d9cc",
+    background: "#121316", rowColor: "#191b20");
+
+// A starter for the source editor: both columns slots follow the visual editor's column order.
+ui.layoutPreset("{server}", preset: "Markup", theme: "custom", width: 860,
+    columns: "avatar,name,kills,deaths,custom:Visits,ping,mute,actions", sort: "native",
+    search: true, friends: true, mode: "tap", cursor: "smart", prefixes: "auto",
+    html: "<main class=\"card\">\n  <header class=\"bar\"><h1 class=\"grow\">{{title}}</h1><span>{{count}} / {{max}}</span></header>\n  <slot name=\"search\"/>\n  <slot name=\"columns\"/>\n  <rows>\n    <div class=\"line\"><slot name=\"columns\"/></div>\n  </rows>\n  <footer class=\"bar\"><span class=\"grow\">{{server}}</span><span>{{map}}</span></footer>\n</main>",
+    css: ".card { background-color: #191a1e; border-radius: 8px; padding: 8px; gap: 4px; }\n.bar { padding: 4px 8px; gap: 8px; color: #a9adb6; }\nh1 { font-size: 18px; color: #79d9cc; }\n.grow { flex-grow: 1; flex-basis: 0; }\n.line { min-height: 40px; padding: 0 8px; gap: 8px; border-radius: 5px; }");

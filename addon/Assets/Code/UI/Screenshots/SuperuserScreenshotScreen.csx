@@ -8,7 +8,6 @@ public sealed class SuperuserScreenshotScreen : PanelComponent
 {
 	const string ObjectName = "Superuser Screenshots";
 
-	SuperuserTooltip _tooltip;
 	// What to open once the root exists (a new object builds its panel on its first frame)
 	string _steamId;
 	string _id = "";
@@ -45,7 +44,7 @@ public sealed class SuperuserScreenshotScreen : PanelComponent
 	protected override void OnTreeFirstBuilt()
 	{
 		base.OnTreeFirstBuilt();
-		_tooltip = SuperuserUiRoot.Prepare( Panel );
+		SuperuserUiRoot.Prepare( Panel );
 		Panel.Style.Position = Sandbox.UI.PositionMode.Absolute;
 		Panel.Style.Left = Length.Pixels( 0 );
 		Panel.Style.Top = Length.Pixels( 0 );
@@ -57,8 +56,8 @@ public sealed class SuperuserScreenshotScreen : PanelComponent
 	protected override void OnUpdate()
 	{
 		if ( Panel is null ) return;
-		if ( _tooltip is not null ) _tooltip.Follow();
 		if ( _steamId is null ) return;
+		SuperuserTooltip.Suppress( Panel );
 		var steamId = _steamId;
 		_steamId = null;
 		SuperuserScreenshotViewer.Open( Panel, steamId, _id );

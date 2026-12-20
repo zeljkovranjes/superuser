@@ -1,0 +1,27 @@
+ui.page("Weapon Editor", "edit", perm:"weaponeditor.manage");
+
+// Point-blank, all pellets hit. Timing starts at the first shot. An unknown
+// cadence, damage or head multiplier stays unknown rather than inventing a stat.
+ui.statEditor("weapons", "edit", "Weapon", "Give / Test",
+    profiles:["Default", "Hardcore", "Sandbox"],
+    groups:[
+        ["Damage & Ballistics", "damage", "head", "limb", "falloffstart", "falloffend", "falloff", "pellets", "penetration", "force", "range", "radius", "speed", "velocity", "projectilespeed", "gravity", "projectilegravity", "knockback", "fuse"],
+        ["Fire & Handling", "rpm", "delay", "automatic", "firemode", "burst", "burstcount", "burstinterval", "deploy", "draw", "holster", "sprint", "sprintdelay", "aimtime", "miss", "npcburstmin", "npcburstmax", "npcrestmin", "npcrestmax"],
+        ["Accuracy & Recoil", "spread", "spreadx", "spready", "ads", "adsspread", "movespread", "airspread", "recoil", "recoilmax", "yawmin", "yawmax", "kick", "recovery", "bloom", "bloomx", "bloomy", "shootforce", "npcspread"],
+        ["Ammo & Reload", "magazine", "reserve", "ammotype", "reload", "empty", "tactical", "shell", "shelltime", "reloadstart", "reloadend", "usesammo", "incremental", "firstshell", "autoreload", "cancelreload", "cancelwindow", "secondaryammo", "secondaryclip", "secondarystart", "secondaryreserve"],
+        ["Mobility & Misc", "walk", "adsspeed", "zoom", "fov", "sensitivity", "secondary", "secondarydamage", "secondarydelay", "secondaryspeed", "secondaryradius", "secondaryforce", "secondaryauto", "melee", "meleedamage", "meleerange", "slot", "slotorder", "weight", "droppable", "npcusable", "npcpickup", "npcnear", "npcfar"]
+    ],
+    metrics:[
+        ["DPS · Body", "damage pellets:1 * delay 60 rpm / or /"],
+        ["DPS · Head", "damage pellets:1 * head * delay 60 rpm / or /"],
+        ["Shots · 100 HP", "100 damage pellets:1 * / ceil"],
+        ["TTK (s)", "100 damage pellets:1 * / ceil 1 - 0 max delay 60 rpm / or *"],
+        ["Mag dump (s)", "magazine 1 - 0 max delay 60 rpm / or *"]
+    ],
+    bulk:[
+        ["Damage", "damage"], ["Headshot multiplier", "head"], ["Fire delay", "delay"],
+        ["Recoil", "recoil", "recoilmax", "yawmin", "yawmax"], ["Spread", "spread", "spreadx", "spready"],
+        ["Magazine size", "magazine"], ["Reload time", "reload", "empty", "tactical"], ["Movement speed", "walk", "adsspeed"], ["Projectile speed", "speed", "projectilespeed"]
+    ],
+    minPercent:-95, maxPercent:300, perm:"weaponeditor.manage");
+ui.end();

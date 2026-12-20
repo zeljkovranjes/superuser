@@ -1,0 +1,180 @@
+// React Bits CometDial and ScrubField, adapted for sBreen. License in SuperuserFields.scss.
+.superuser-comet-dial
+{
+	position: relative;
+	align-self: center;
+	width: 160px;
+	max-width: 100%;
+	aspect-ratio: 1;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	border-radius: 50%;
+	cursor: grab;
+	* { pointer-events: none; }
+	&.dragging { cursor: grabbing; }
+	&:focus { box-shadow: 0 0 0 1px rgba( $accent, 0.45 ); }
+	&.disabled { opacity: 0.35; cursor: default; }
+
+	.dial-track, .dial-ring
+	{
+		position: absolute;
+		top: 0;
+		left: 0;
+		width: 100%;
+		height: 100%;
+		background-size: 100% 100%;
+		background-repeat: no-repeat;
+		background-tint: $text;
+	}
+	.dial-ring { background-tint: $accent; }
+
+	.dial-readout
+	{
+		max-width: 56%;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		gap: 2px;
+	}
+	.dial-figure, .dial-unit
+	{
+		min-width: 0;
+		flex-shrink: 1;
+		font-family: $font-ui;
+		font-weight: 500;
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.dial-figure { font-size: 26px; letter-spacing: -0.04em; color: $text; }
+	.dial-unit { font-size: $fs-kbd; color: $text-2; margin-top: 10px; }
+	.dial-unit.empty { display: none; }
+	&.compact
+	{
+		.dial-figure { font-size: 18px; }
+		.dial-unit { margin-top: 4px; }
+	}
+	&.small
+	{
+		.dial-readout { flex-direction: column; }
+		.dial-figure { font-size: $fs-label; }
+		.dial-unit { margin-top: 0; font-size: $fs-badge; }
+	}
+}
+
+.superuser-scrub-field
+{
+	position: relative;
+	flex-shrink: 0;
+	width: 144px;
+	max-width: 100%;
+	min-width: 0;
+	height: $row;
+	cursor: ew-resize;
+
+	.scrub-chip
+	{
+		position: relative;
+		width: 100%;
+		height: 100%;
+		align-items: center;
+		flex-direction: row;
+		gap: $s-1;
+		padding: 0 $s-3 0 $s-1;
+		border-radius: $radius;
+		background-color: $bg-well;
+		transition: background-color $t-open $ease-out;
+	}
+	.scrub-chip, .scrub-track, .scrub-fill, .scrub-grip, .scrub-number, .scrub-figure, .scrub-suffix,
+	.scrub-ghost, .scrub-delta { pointer-events: none; }
+	.scrub-track
+	{
+		position: absolute;
+		left: 3px;
+		right: 3px;
+		top: 3px;
+		bottom: 3px;
+		border-radius: $radius-sm;
+		overflow: hidden;
+	}
+	.scrub-fill { height: 100%; border-radius: $radius-sm; background-color: rgba( $accent, 0.16 ); }
+	.scrub-grip
+	{
+		flex-shrink: 0;
+		flex-direction: row;
+		width: 22px;
+		align-items: center;
+		justify-content: center;
+		opacity: 0.73;
+		transition: opacity $t-section $ease-out, transform 160ms cubic-bezier(0.23,1,0.32,1);
+		.superuser-icon { transform: rotate( 90deg ); margin: 0 -5.5px; }
+	}
+	.scrub-number { flex-grow: 1; flex-basis: 0; min-width: 0; height: 100%; }
+	.scrub-figure, .scrub-entry, .scrub-suffix
+	{
+		font-family: $font-ui;
+		font-size: $fs-label;
+		font-weight: 500;
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+		color: $text;
+		align-items: center;
+	}
+	.scrub-figure, .scrub-entry
+	{
+		width: 100%;
+		height: 100%;
+		min-width: 0;
+		text-align: right;
+		overflow: hidden;
+	}
+	.scrub-figure { justify-content: flex-end; text-overflow: ellipsis; }
+	.scrub-entry { padding: 0; background-color: transparent; caret-color: $accent; cursor: text; pointer-events: all; }
+	.scrub-suffix { color: $text-2; max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
+	.scrub-suffix.empty { display: none; }
+	.scrub-ghost
+	{
+		position: absolute;
+		top: -30px;
+		width: 0;
+		justify-content: center;
+	}
+	.scrub-delta
+	{
+		flex-shrink: 0;
+		padding: $s-1 $s-2;
+		border-radius: $radius-lg;
+		background-color: $accent;
+		color: $on-light;
+		box-shadow: 0 2px 6px $tone-press;
+		font-family: $font-ui;
+		font-size: $fs-badge;
+		font-weight: 600;
+		white-space: nowrap;
+		opacity: 0;
+		transform-origin: center bottom;
+		transform: scale( 0.95 );
+		transition: opacity 125ms $ease-out, transform 125ms $ease-out;
+	}
+	&:hover .scrub-chip, &:focus .scrub-chip, &.typing .scrub-chip { background-color: $bg-well-hover; }
+	&:hover .scrub-grip { opacity: 0.85; }
+	&.dragging .scrub-grip { opacity: 1; transform: scale( 0.96 ); }
+	&.dragging .scrub-delta { opacity: 1; transform: scale( 1 ); }
+	&.over .scrub-figure { opacity: 0.55; }
+	&.typing
+	{
+		cursor: text;
+		.scrub-chip { outline: 1px solid rgba( $accent, 0.45 ); }
+		.scrub-figure { display: none; }
+		.scrub-chip, .scrub-number { pointer-events: all; }
+	}
+	&.disabled { opacity: 0.35; cursor: default; .scrub-chip { background-color: $bg-well; } }
+}
+
+.reduce-motion .superuser-scrub-field, .superuser-scrub-field.reduce-motion
+{
+	.scrub-chip, .scrub-grip, .scrub-delta { transition: none; transform: none; }
+	&.dragging .scrub-grip, &.dragging .scrub-delta { transform: none; }
+}

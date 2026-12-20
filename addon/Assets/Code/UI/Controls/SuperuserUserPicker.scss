@@ -1,7 +1,6 @@
-@import "/Code/UI/Controls/SuperuserPalette.scss";
+@import "/Code/UI/Controls/_tokens.scss";
 
-// SuperuserUserPicker: a field and the players under it (a 20px square avatar, the name with the typed part in full
-// text and bold, the Steam id in mono, the rank in mono capitals; the highlighted row on a lighter tone).
+// Player identity rows: the avatar, name and Steam ID stay together; the role yields to the name.
 
 .superuser-user-picker
 {
@@ -16,40 +15,47 @@
 	width: 360px;
 	padding: 4px;
 
-	.user-picker-list { flex-direction: column; }
+	.user-picker-list { flex-direction: column; flex-shrink: 1; min-height: 0; }
 
 	.user-picker-row
 	{
 		flex-direction: row;
 		align-items: center;
-		gap: 10px;
-		height: 40px;
+		gap: $s-3;
+		height: 44px;
+		flex-shrink: 0;
+		border-radius: $radius-sm;
 		padding: 0 8px;
 		cursor: pointer;
 		transition: background-color $t-hover $ease-out;
 
-		&:hover { background-color: $tone-hover; }
-		&.highlight { background-color: $tone-active; }
+		&:hover { background-color: $row-hover; }
+		&.highlight { background-color: $bg-selected; }
+		&.highlight:hover { background-color: $row-selected-hover; }
+		&:active { background-color: $tone-press; }
 	}
 
-	.user-picker-words { flex-direction: column; flex-grow: 1; min-width: 0; gap: 2px; }
+	.superuser-avatar { width: 24px; height: 24px; }
+	.user-picker-words { flex-direction: column; flex-grow: 1; flex-shrink: 1; min-width: 0; gap: 2px; }
 
 	.user-picker-name
 	{
 		flex-direction: row;
 		font-size: $fs-body;
-		color: $text-2;
+		color: $text;
 		white-space: nowrap;
 		overflow: hidden;
-		.matched { color: $text; font-weight: 700; }
+		> label { flex-shrink: 0; }
+		> label:last-child { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+		.matched { font-weight: 700; }
 	}
 
-	.user-picker-id { min-width: 0; font-family: $font-ui; font-size: $fs-kbd; color: $text-2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.user-picker-id { min-width: 0; font-family: $font-ui; font-size: $fs-label; color: $text-2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 	.user-picker-role
 	{
 		flex-shrink: 0;
-		max-width: 120px;
+		max-width: 32%;
 		font-family: $font-body;
 		font-size: $fs-label;
 		color: $text-2;

@@ -4,7 +4,7 @@
 /// modules, and vanished staff are hidden from Sandbox's scoreboard and kept from shooting, using, dropping, spraying
 /// or dying on their own machine. Lives on Superuser's object, so it exists on every machine.
 /// </summary>
-public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConnectionEvents, Global.ISpawnEvents, IToolActionEvents, Global.IAdminEvents, Global.IPlayerEvents, Component.IDamageable.IEvents
+public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConnectionEvents, Global.ISpawnEvents, IToolActionEvents, Global.IAdminEvents, Global.IPlayerEvents, Global.IExplosionEvents, Component.IDamageable.IEvents, Component.INetworkListener
 {
 	const float WatchSeconds = 1f;
 	const int MaximumGagged = 256;
@@ -12,9 +12,252 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 	HashSet<string> _silenced = new HashSet<string>();
 	SuperuserSandboxGrabs _grabs = new SuperuserSandboxGrabs();
 	SuperuserSandboxSettingsCache _settings = new SuperuserSandboxSettingsCache();
+	SuperuserPropSignals _signals;
+	SuperuserHostState _policyHost;
+	string _registeredTools;
+	float _nextTools;
 	SuperuserSandboxScoreboard _scoreboard = new SuperuserSandboxScoreboard();
 	List<string> _quietActions = new List<string> { "attack1", "attack2", "reload", "use", "drop", "die", "spray" };
 	float _watchedAt = -100f;
+	SBGameActions _actions;
+	SBGameProps _props;
+	SBGameContacts _contacts;
+	public SBGameInteractions Interactions;
+	public Global.ISpawnEvents.SpawnData SpawnContext { get; private set; }
+	[Sync( SyncFlags.FromHost )] public bool PlayerGestures { get; set; }
+	[Sync( SyncFlags.FromHost )] public string VoiceGroups { get; set; } = "";
+	string _heard = "";
+	List<SBContactCollision> _ghosts = new List<SBContactCollision>();
+	SBContactMessage _messages;
+	SBActivity _activity;
+	List<SBContactCollision> _pairs = new List<SBContactCollision>();
+	public override bool LocalNoclip()
+	{
+		var player = Player.FindLocalPlayer();
+		return player.IsValid() && player.IsNoclipping;
+	}
+
+	public SBGameContacts Contacts => _contacts;
+	public SBGameActions Actions => _actions;
+	public SBGameProps Props => _props ??= new SBGameProps();
+
+	public override SBRosterGame ScriptRoster() => _scoreboard;
+	public override SBHudReadout ScriptHud() => new SBHudSandbox();
+	public override SBPropHost ScriptProtection() => new SBPropService();
+	public override SBWorldSignalGame ScriptWorld() => new SBWorldSignalSandbox();
+	[Sync( SyncFlags.FromHost )] public string WeaponStats { get; set; } = "";
+	public SBGameWeapons Weapons;
+	public override SBWeaponHost ScriptWeapons() => Weapons ??= new SBGameWeapons( this );
+	public override SBInteractions ScriptInteractions()
+	{
+		Interactions = new SBGameInteractions( this );
+		return Interactions;
+	}
+
+	[Rpc.Host( NetFlags.Reliable )]
+	public void RequestGesture( int code ) => Interactions?.Gesture( Rpc.Caller, code );
+
+	public void LeaseInput( Connection player, Guid body, Vector3 point, float radius, bool disarm, Vector3 velocity, Angles facing, bool turn )
+	{
+		if ( Connection.Local == player ) Scene.GetSystem<SBGameInput>().Lease( this, body, point, radius, disarm, velocity, facing, turn );
+		else using ( Rpc.FilterInclude( player ) ) ApplyLease( body, point, radius, disarm, velocity, new Vector3( facing.pitch, facing.yaw, facing.roll ), turn );
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void ApplyLease( Guid body, Vector3 point, float radius, bool disarm, Vector3 velocity, Vector3 facing, bool turn )
+	{
+		if ( !FromHost() || !point.IsFinite || !float.IsFinite( radius ) || !velocity.IsFinite || !facing.IsFinite ) return;
+		Scene.GetSystem<SBGameInput>().Lease( this, body, point, radius, disarm, velocity, new Angles( facing.x, facing.y, facing.z ), turn );
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void LeaseGhost( GameObject body, int mask )
+	{
+		if ( !FromHost() || body is null || !body.IsValid() || body.Components.Get<Player>() is null || mask < 0 || mask > 7 ) return;
+		// Independent from map-contact filters; one component ending cannot clear another's pairs.
+		foreach ( var pair in _ghosts )
+		{
+			if ( pair.Body != body ) continue;
+			pair.Set( mask );
+			if ( mask == 0 ) pair.Clear();
+			return;
+		}
+		if ( mask == 0 || _ghosts.Count >= SuperuserArgumentParser.MaximumOnlinePlayers ) return;
+		var added = new SBContactCollision { Body = body };
+		added.Set( mask );
+		_ghosts.Add( added );
+	}
+	public override SBContactGame ScriptContacts( SBInstance instance )
+	{
+		if ( !SuperuserHost.IsHostMachine() || instance is null || instance.State != State() ) return null;
+		_contacts ??= new SBGameContacts( this );
+		return new SBSandboxContacts( _contacts, instance );
+	}
+
+	public override bool ScriptTravel( Connection who, string center )
+	{
+		var state = State();
+		return state is not null && state.IsReady && !state.IsMigrated && SBContactTravel.Travel( this, who, center );
+	}
+	public override void ScriptExports( SBAddons addons ) => SBGameExports.Collect( addons );
+
+	public override SBValue ScriptQuery( SBInstance instance, string name, List<SBValue> args ) => SBGameQuery.Call( instance, name, args );
+
+	// A prop's simulator can change while its player's claim stays the same.
+	public override Connection ScriptOwner( GameObject target )
+	{
+		if ( target is null || !target.IsValid() ) return null;
+		var claim = target.Components.GetInAncestorsOrSelf<Ownable>();
+		if ( claim is not null ) return claim.Owner;
+		var player = target.Components.GetInAncestorsOrSelf<Player>();
+		return player is null ? null : player.Network.Owner;
+	}
+
+	public override SuperuserCommandResult ScriptAction( Connection caller, string module, string verb, Connection target, string value )
+	{
+		var state = State();
+		if ( !SuperuserHost.IsHostMachine() || state is null || !state.IsReady || Scene.IsLoading )
+			return SuperuserCommandResult.Refused( "unsupported", "The game is not ready." );
+		_actions ??= new SBGameActions();
+		return _actions.Run( this, state, caller, module, verb, target, value );
+	}
+
+	public override void ScriptStop( string module )
+	{
+		if ( _actions is not null ) _actions.Stop( this, module );
+	}
+
+	// The host chooses both the exact spawn and the destination. Only the machine simulating that spawn moves it.
+	public void SendMotion( Connection to, Guid body, string action, Vector3 position, float radius )
+	{
+		if ( Connection.Local is not null && Connection.Local.Id == to.Id )
+			Scene.GetSystem<SBGameInput>().Apply( this, body, action, position, radius );
+		else using ( Rpc.FilterInclude( to ) ) ReceiveMotion( body, action, position, radius );
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void ReceiveMotion( Guid body, string action, Vector3 position, float radius )
+	{
+		if ( Rpc.Caller is not null && !Rpc.Caller.IsHost ) return;
+		Scene.GetSystem<SBGameInput>().Apply( this, body, action, position, radius );
+	}
+
+	public void SendMovement( Connection to, Guid body, Vector3 speed, Vector3 timing )
+	{
+		if ( Connection.Local is not null && Connection.Local.Id == to.Id )
+			Scene.GetSystem<SBGameInput>().Movement( this, body, speed, timing );
+		else using ( Rpc.FilterInclude( to ) ) ReceiveMovement( body, speed, timing );
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void ReceiveMovement( Guid body, Vector3 speed, Vector3 timing )
+	{
+		if ( Rpc.Caller is not null && !Rpc.Caller.IsHost ) return;
+		Scene.GetSystem<SBGameInput>().Movement( this, body, speed, timing );
+	}
+
+	bool FromHost()
+	{
+		if ( Rpc.Caller is not null && !Rpc.Caller.IsHost || Networking.IsActive && GameObject.Network.Owner is not null ) return false;
+		var host = SuperuserHost.Find( Scene );
+		return host is not null && host.Adapter == this && !SuperuserHost.IsEditing( Scene );
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void ContactInput( Guid body, Vector3 speed, float gravity, Guid weapon, Vector3 anchor, float duration )
+	{
+		if ( !FromHost() || !speed.IsFinite || !anchor.IsFinite || !float.IsFinite( gravity ) || !float.IsFinite( duration ) ) return;
+		Scene.GetSystem<SBGameInput>().Contact( this, body, speed, gravity, weapon, anchor, duration );
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void ContactBlast( Guid body, bool begin )
+	{
+		if ( !FromHost() ) return;
+		Scene.GetSystem<SBGameInput>().Blast( body, begin );
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void ContactCollision( GameObject body, int mask )
+	{
+		if ( !FromHost() || body is null || !body.IsValid() || body.Components.Get<Player>() is null || mask < 0 || mask > 7 ) return;
+		foreach ( var pair in _pairs )
+		{
+			if ( pair.Body != body ) continue;
+			pair.Set( mask );
+			if ( mask == 0 ) pair.Clear();
+			return;
+		}
+		if ( mask == 0 || _pairs.Count >= SuperuserArgumentParser.MaximumOnlinePlayers ) return;
+		var entry = new SBContactCollision { Body = body };
+		entry.Set( mask );
+		_pairs.Add( entry );
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void ContactOutline( string source, string shape, string color, float seconds )
+	{
+		if ( !FromHost() || Connection.Local is null || Connection.Local.IsDedicatedServer ) return;
+		_messages ??= new SBContactMessage();
+		_messages.Outline( source, shape, color, seconds );
+	}
+
+	protected override void OnPreRender()
+	{
+		if ( _messages is not null ) _messages.Draw( Scene );
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void ContactMessage( string source, string title, string text, string color, float seconds, string path, string options )
+	{
+		if ( !FromHost() || Connection.Local is null || Connection.Local.IsDedicatedServer ) return;
+		_messages ??= new SBContactMessage();
+		_messages.Receive( Scene, source, title, text, color, seconds, path, options );
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void ContactDrop( GameObject target )
+	{
+		if ( !FromHost() || target is null || !target.IsValid() || !target.IsRoot ) return;
+		var player = Player.FindLocalPlayer();
+		if ( player is null || !player.IsValid() ) return;
+		var gun = player.Components.Get<Physgun>( FindMode.EnabledInSelfAndDescendants );
+		if ( gun is not null && gun.IsGrabbing( target ) )
+		{
+			gun._state = new Physgun.GrabState();
+			gun._stateHovered = new Physgun.GrabState();
+			Input.Clear( "attack1" );
+			Input.Clear( "attack2" );
+		}
+		var hands = player.Components.Get<PlayerCarry>();
+		if ( hands is not null && hands.IsCarrying && hands.Held is not null && hands.Held.IsValid() && hands.Held.Root == target ) hands.Drop();
+	}
+
+	void ResetContacts()
+	{
+		if ( Weapons is not null ) Weapons.Release();
+		Weapons = null;
+		_contacts = null;
+		if ( _messages is not null ) _messages.Reset();
+		_messages = null;
+		_activity = null;
+		foreach ( var pair in _pairs ) pair.Clear();
+		_pairs.Clear();
+		foreach ( var pair in _ghosts ) pair.Clear();
+		_ghosts.Clear();
+		Interactions = null;
+	}
+
+	public void OnHostChanged( Connection previousHost, Connection newHost )
+	{
+		if ( _actions is not null ) _actions.CancelMap( this, "The host changed." );
+		_actions = null;
+		_props = null;
+		ResetContacts();
+		_registeredTools = null;
+		if ( SuperuserHost.IsHostMachine() ) { PlayerGestures = false; VoiceGroups = ""; }
+		Scene.GetSystem<SBGameInput>().Release();
+	}
 
 	// A rank-derived Sandbox admin is not a Superuser owner. Only the operator can issue this marker;
 	// without it actual native administrators keep their existing authority.
@@ -29,13 +272,15 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 	{
 		var ids = gagged == "" ? new List<string>() : gagged.Split( ',' ).Take( MaximumGagged ).ToList();
 		var local = Connection.Local is null ? "" : Connection.Local.SteamId.ToString();
+		var groups = string.IsNullOrEmpty( VoiceGroups ) ? null : VoiceGroups.Split( ';' );
+		var own = groups is null ? "" : VoiceChannel( groups, Connection.Local );
 		foreach ( var voice in Scene.GetAllComponents<SandboxVoice>() )
 		{
 			var owner = voice.Network.Owner;
 			if ( owner is null ) continue;
 			var id = owner.SteamId.ToString();
 			if ( id == local ) continue;
-			if ( ids.Contains( id ) )
+			if ( ids.Contains( id ) || groups is not null && VoiceChannel( groups, owner ) != own )
 			{
 				voice.Volume = 0f;
 				if ( _silenced.Count < MaximumGagged ) _silenced.Add( id );
@@ -43,13 +288,23 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 			else if ( _silenced.Contains( id ) ) voice.Volume = 1f;
 		}
 
+		if ( groups is not null ) return;
 		var freed = _silenced.Where( id => !ids.Contains( id ) ).ToList();
 		foreach ( var id in freed ) _silenced.Remove( id );
+	}
+
+	static string VoiceChannel( string[] groups, Connection who )
+	{
+		if ( who is null ) return "";
+		var key = who.Id.ToString();
+		foreach ( var channel in groups ) if ( channel.Contains( key ) ) return channel;
+		return "";
 	}
 
 	// Release voice mutes this component applied so a fresh adapter after a scene change tracks them again
 	protected override void OnDestroy()
 	{
+		ResetContacts();
 		if ( _silenced.Count == 0 ) return;
 		Silence( "" );
 		_silenced.Clear();
@@ -77,10 +332,14 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 
 	public override bool IsSeated( Connection player )
 	{
-		// Player.IsSeated is a cache only the player's own machine fills; the seat parent replicates, so the host reads that
 		var body = player is null ? null : Player.FindForConnection( player );
-		return body is not null && body.IsValid() && body.GetComponentInParent<BaseChair>( false ) is not null;
+		return body is not null && body.IsValid() && HasSeat( body );
 	}
+
+	// The host sees the replicated chair parent, not Player.IsSeated's local camera cache.
+	// Non-chair seats can still drive the controller's sitting mode.
+	public static bool HasSeat( Player body ) => body.GetComponentInParent<BaseChair>( false ) is not null
+		|| body.Controller is not null && body.Controller.Mode is Sandbox.Movement.SitMoveMode;
 
 	// The controller's OnEnabled turns the body to face along its root and resets the eyes; the network sends them only
 	// when they change, so what this machine last received is put back
@@ -114,6 +373,26 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 	}
 
 	public override string GameSettings() => SuperuserSandboxSettings.List( _settings );
+
+	public override void DeclareGamePolicy( SuperuserHostState state )
+	{
+		if ( state.Settings.Registry.Definition( SuperuserPipPolicy.Guard ) is null )
+			SuperuserPipPolicy.Declare( state.Settings.Registry, state.Data.Settings );
+		var problem = state.DeclarePermission( SuperuserCoreSettings.ModerationModule, SuperuserPipPolicy.CrossOwner, "Wire another player's devices",
+			"Allow this player's PiP outputs to control another player's devices, subject to rank immunity, Sandbox access and any additional prop rules. Does not bypass resource limits." );
+		if ( problem is not null ) Log.Warning( "Superuser: " + problem );
+		_policyHost = state;
+	}
+
+	public override string RegisteredTools()
+	{
+		if ( _registeredTools is null || RealTime.Now >= _nextTools )
+		{
+			_registeredTools = SBGameExports.RegisteredTools( Scene );
+			_nextTools = RealTime.Now + 15f;
+		}
+		return _registeredTools;
+	}
 
 	public override void RestoreGameSettings() => SuperuserSandboxSettings.Restore( _settings, State() );
 
@@ -152,6 +431,49 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 	{
 		var host = SuperuserHost.Find( Scene );
 		if ( host is null ) return;
+		if ( SuperuserHost.IsHostMachine() && host.Adapter == this && host.State is not null && host.State.IsReady
+			&& Scene == Game.ActiveScene && !Scene.IsLoading && !SuperuserHost.IsEditing( Scene ) )
+		{
+			// The adapter can be installed or hotloaded after this host already finished loading.
+			if ( _policyHost != host.State )
+			{
+				DeclareGamePolicy( host.State );
+				host.State.Settings.Changed();
+				host.State.Rebuild( host );
+			}
+			_signals ??= new SuperuserPropSignals();
+			_signals.Step( Scene, host.State );
+		}
+		else
+		{
+			_signals = null;
+			_policyHost = null;
+		}
+		if ( Weapons is null && !string.IsNullOrEmpty( WeaponStats ) && host.Adapter == this && !SuperuserHost.IsHostMachine() )
+			Weapons = new SBGameWeapons( this );
+		if ( Weapons is not null && host.Adapter == this ) Weapons.Update();
+		if ( _actions is not null ) _actions.Update( this, host );
+		if ( Interactions is not null && SuperuserHost.IsHostMachine() ) Interactions.Update();
+		if ( _heard != VoiceGroups )
+		{
+			_heard = VoiceGroups;
+			Silence( host.Gagged ?? "" );
+		}
+		for ( int i = _ghosts.Count - 1; i >= 0; i-- )
+		{
+			if ( _ghosts[i].Refresh() ) continue;
+			_ghosts[i].Clear();
+			_ghosts.RemoveAt( i );
+		}
+		if ( _contacts is not null && SuperuserHost.IsHostMachine() ) _contacts.Update();
+		if ( _messages is not null ) _messages.Tick();
+		if ( _activity is not null && _activity.Pending ) _activity.Flush( host.State );
+		for ( var i = _pairs.Count - 1; i >= 0; i-- )
+		{
+			if ( _pairs[i].Refresh() ) continue;
+			_pairs[i].Clear();
+			_pairs.RemoveAt( i );
+		}
 		_scoreboard.QuickActions( host );
 		if ( RealTime.Now - _watchedAt >= WatchSeconds )
 		{
@@ -187,7 +509,7 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 	{
 		var state = State();
 		if ( state is null || e.Cancelled || e.Player is null ) return;
-		if ( state.Vanish.Quiets( e.Player.Network.Owner ) ) e.Cancelled = true;
+		if ( state.Vanish.Quiets( e.Player.Network.Owner ) || Interactions is not null && Interactions.Busy( e.Player.Network.Owner ) ) e.Cancelled = true;
 	}
 
 	public void OnConnecting( ConnectingEvent e )
@@ -195,6 +517,12 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 		var state = State();
 		if ( state is null || e.Cancelled ) return;
 		var reason = state.Refusal( this, e.Client );
+		if ( reason is null && state.IsReady && _actions is not null && _actions.Locked( state ) && !SBGameActions.Protected( this, state, e.Client ) )
+		{
+			var id = SuperuserHostState.PlayerId( e.Client );
+			reason = $"New joins are paused. Try again in {_actions.LockSeconds} seconds.";
+			state.AuditRefusal( "joinlock|" + id, id, e.Client.DisplayName, "join", "lock", new List<string> { id }, reason );
+		}
 		if ( reason is null ) return;
 		e.Cancelled = true;
 		e.Reason = reason;
@@ -203,20 +531,116 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 	public void OnSpawn( Global.ISpawnEvents.SpawnData e )
 	{
 		var state = State();
-		if ( state is not null && !e.Cancelled && state.Modules.Spawning( state, e.Player ) ) e.Cancelled = true;
+		if ( state is null || e.Cancelled || e.Player is null ) return;
+		if ( state.Vanish.Quiets( e.Player ) || Interactions is not null && Interactions.Busy( e.Player ) ) { e.Cancelled = true; return; }
+		if ( state.Modules.Scripts.Active.Count == 0 ) return;
+		var at = e.Transform.Position;
+		var prefab = e.Spawner is null ? null : e.Spawner.Prefab;
+		var asset = SBGameExports.Path( prefab );
+		if ( asset == "" && e.Spawner is not null ) asset = (e.Spawner.Data ?? "").ToLowerInvariant();
+		var kind = "";
+		if ( prefab is not null && prefab.IsValid() && (prefab.Components.Get<Sandbox.Npcs.BaseNpc>( FindMode.EverythingInSelfAndDescendants ) is not null || prefab.Tags.Has( "npc" )) ) kind = "npc.spawn";
+		else if ( e.Spawner is EntitySpawner || e.Spawner is MountPrefabSpawner ) kind = "entity.spawn";
+		var prior = SpawnContext;
+		SpawnContext = e;
+		try { e.Cancelled = state.Modules.SandboxEvent( state, "prop_spawn", e.Player, null, kind, asset, SBGeometry.Point( at.x, at.y, at.z ) ); }
+		finally { SpawnContext = prior; }
 	}
 
 	public void OnToolAction( IToolActionEvents.ActionData e )
 	{
 		var state = State();
-		var tool = e.Tool is null ? null : e.Tool.GameObject;
-		if ( state is not null && !e.Cancelled && state.Modules.Tooling( state, e.Player, tool ) ) e.Cancelled = true;
+		if ( state is null || e.Cancelled || e.Player is null ) return;
+		if ( state.Vanish.Quiets( e.Player ) || Interactions is not null && Interactions.Busy( e.Player ) ) { e.Cancelled = true; return; }
+		if ( state.Modules.Scripts.Active.Count == 0 || e.Tool is null ) return;
+		var tool = e.Tool.TypeDescription.ToString().ToLowerInvariant();
+		e.Cancelled = state.Modules.SandboxEvent( state, "tool", e.Player, SBGameExports.Aim( this, e.Player ), tool, "", "" );
+	}
+
+	bool BlockedWeapon( Connection player, string path )
+	{
+		if ( player is null || path == "" ) return false;
+		var net = SuperuserPropProtectionNet.Find( Scene );
+		if ( net is null || !net.IsRunning ) return false;
+		var settings = net.State.Settings;
+		if ( !settings.Listening( "props.asset" ) ) return false;
+		var decision = settings.Decide( "props.asset", player.SteamId.ToString(), "",
+			new List<SBValue> { SBDataValue.Text( "weapon" ), SBDataValue.Text( path ) } );
+		if ( !decision.Denied ) return false;
+		net.State.Notice( player, decision.Reason );
+		return true;
+	}
+
+	public void OnPlayerJoined( PlayerData data )
+	{
+		if ( !SBActivity.Watching( State() ) || data.Network.Owner is null ) return;
+		_activity ??= new SBActivity();
+		_activity.Join( data.Network.Owner );
+	}
+
+	public void OnPlayerLeft( PlayerData data )
+	{
+		if ( _activity is not null && data.Network.Owner is not null ) _activity.Leave( data.Network.Owner );
+	}
+
+	public void OnPlayerSpawned( Player player )
+	{
+		var state = State();
+		if ( !SBActivity.Watching( state ) || player is null || !player.IsValid() || player.Network.Owner is null ) return;
+		_activity ??= new SBActivity();
+		_activity.Spawn( state, player.Network.Owner );
+	}
+
+	public void OnPlayerPickup( PlayerPickupEvent e )
+	{
+		if ( e.Cancelled || e.Player is null || e.Weapon is null ) return;
+		if ( Weapons is not null ) Weapons.Pickup( e.Weapon );
+		var state = State();
+		if ( state is null || state.Modules.Scripts.Active.Count == 0 ) return;
+		if ( Interactions is not null && Interactions.Disarmed( e.Player.Network.Owner ) ) { e.Cancelled = true; return; }
+		var weapon = e.Weapon.GameObject;
+		var path = SBGameExports.Path( weapon );
+		e.Cancelled = BlockedWeapon( e.Player.Network.Owner, path ) || state.Modules.SandboxEvent( state, "weapon.pickup", e.Player.Network.Owner, weapon, "", path, "" );
+		if ( e.Cancelled || !SBActivity.Watching( state, true ) ) return;
+		_activity ??= new SBActivity();
+		_activity.Queue( e );
+	}
+
+	public void OnPlayerSwitchWeapon( PlayerSwitchWeaponEvent e )
+	{
+		if ( e.Cancelled || e.Player is null || e.To is null ) return;
+		if ( Weapons is not null ) Weapons.Switching( e.To );
+		var state = State();
+		if ( state is null || state.Modules.Scripts.Active.Count == 0 ) return;
+		if ( Interactions is not null && Interactions.Disarmed( e.Player.Network.Owner ) ) { e.Cancelled = true; return; }
+		var weapon = e.To.GameObject;
+		var path = SBGameExports.Path( weapon );
+		if ( e.To is ScreenWeapon )
+		{
+			if ( _contacts is null ) return;
+			var owner = e.Player.Network.Owner;
+			if ( _contacts.Disarmed( owner, path ) ) e.Cancelled = true;
+			foreach ( var script in state.Modules.Scripts.Active )
+				if ( script.Contacts is not null && script.Contacts.Attempt( owner, "weapon.equip", path, "", null ) ) e.Cancelled = true;
+			return;
+		}
+		e.Cancelled = BlockedWeapon( e.Player.Network.Owner, path ) || state.Modules.SandboxEvent( state, "weapon.equip", e.Player.Network.Owner, weapon, "", path, "" )
+			|| _contacts is not null && _contacts.Disarmed( e.Player.Network.Owner, path );
 	}
 
 	public void OnPostSpawn( Global.ISpawnEvents.PostSpawnData e )
 	{
 		var state = State();
 		if ( state is null || !state.IsReady || e.Objects is null || e.Objects.Count == 0 ) return;
+		if ( Weapons is not null )
+		{
+			foreach ( var root in e.Objects )
+			{
+				if ( root is null || !root.IsValid() ) continue;
+				foreach ( var gun in root.GetComponentsInChildren<BaseCombatWeapon>( true ) ) Weapons.Switching( gun );
+			}
+		}
+		Props.Record( e.Player, e.Objects );
 		var first = e.Objects[0];
 		var what = e.Objects.Count == 1 ? "spawned" : $"spawned {e.Objects.Count} objects";
 		state.Activity.Write( state, "spawns", e.Player, what, null, first is not null && first.IsValid() ? first.Name : "" );
@@ -229,20 +653,55 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 		state.Activity.Write( state, "tools", e.Player, "used", null, e.Tool.Name );
 	}
 
+	public void OnExplode( ExplosionEvent e )
+	{
+		if ( Weapons is not null && !e.Cancelled && SuperuserHost.IsHostMachine() ) Weapons.Exploding( e );
+		if ( _contacts is not null && !e.Cancelled && SuperuserHost.IsHostMachine() ) _contacts.Blast( e, true );
+	}
+
+	public void OnExploded( ExplosionEvent e, GameObject explosion )
+	{
+		if ( _contacts is not null && SuperuserHost.IsHostMachine() ) _contacts.Blast( e, false );
+	}
+
+	// Only this exact spawn is protected. Do not write Sandbox's own god flag or shield props the player owns.
+	public void OnDamaging( Component.IDamageable.DamageEvent e )
+	{
+		if ( e.Cancelled || !SuperuserHost.IsHostMachine() || e.Victim is null || !e.Victim.IsValid() ) return;
+		var state = State();
+		if ( state is null || !state.IsReady ) return;
+		var victim = e.Victim.Components.Get<Player>();
+		if ( Interactions is not null && Interactions.PreventDamage( e, victim ) ) { e.Cancelled = true; return; }
+		if ( _actions is not null && victim is not null )
+		{
+			var shield = _actions.Find( victim, "god" );
+			if ( shield is not null && shield.Current( this, state, victim.Network.Owner ) ) { e.Cancelled = true; return; }
+		}
+		if ( Weapons is not null && e.DamageInfo is not null ) Weapons.Damaging( e, victim );
+		if ( _contacts is not null && e.DamageInfo is not null ) _contacts.Damage( state, e, victim );
+	}
+
 	// After every damage veto, before a lethal hit removes the body. Never infer an attack from a cancelled hit.
 	public void OnDamaged( Component.IDamageable.DamageEvent e )
 	{
-		if ( e.Cancelled || e.AcceptedDamage <= 0 || e.Victim is null || !e.Victim.IsValid() ) return;
+		if ( !SuperuserHost.IsHostMachine() || e.Cancelled || !(e.AcceptedDamage > 0f) || e.Victim is null || !e.Victim.IsValid() ) return;
+		if ( Weapons is not null && e.DamageInfo is not null ) Weapons.Penetrate( e );
 		var victim = e.Victim.Components.Get<Player>();
 		if ( victim is null ) return;
 		var state = State();
 		if ( state is null || !state.IsReady ) return;
+		SBActivity.Damage( state, e, victim.Network.Owner );
 		var attacker = PlayerOf( e.Instigator );
 		var actor = SuperuserHostState.PlayerId( attacker );
 		var target = SuperuserHostState.PlayerId( victim.Network.Owner );
 		if ( actor is null || target is null || actor == target || state.Vanish.IsVanished( actor ) || state.Vanish.IsVanished( target ) ) return;
 		var body = Body( attacker );
 		var from = body is null ? e.Instigator.WorldPosition : body.WorldPosition;
+		if ( e.DamageInfo is not null )
+		{
+			_contacts ??= new SBGameContacts( this );
+			_contacts.Hit( e, victim.Network.Owner );
+		}
 		state.Activity.Combat.Hit( actor, target, RealTime.Now, e.AcceptedDamage, from, victim.WorldPosition );
 	}
 

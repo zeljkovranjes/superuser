@@ -1,0 +1,57 @@
+@import "/Code/UI/Controls/_tokens.scss";
+
+.section-broadcasts
+{
+	.broadcast-editor
+	{
+		flex-direction: column;
+		flex-grow: 1;
+		flex-basis: 0;
+		min-height: 0;
+		gap: $s-2;
+		padding-right: $s-1;
+
+		.superuser-field.menu-multiline
+		{
+			font-family: $font-body;
+			font-size: $fs-body;
+			line-height: 24px;
+			border-radius: $radius;
+		}
+	}
+
+	.broadcast-bar
+	{
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 0;
+		gap: $s-2;
+		min-height: $row;
+	}
+
+	.broadcast-title, .broadcast-status, .broadcast-timing
+	{
+		flex-grow: 1;
+		flex-basis: 0;
+		min-width: 0;
+		font-family: $font-body;
+		font-size: $fs-body;
+		line-height: 18px;
+		white-space: normal;
+	}
+
+	.broadcast-title { font-size: 18px; line-height: 24px; font-weight: 700; color: $text; }
+	.broadcast-count { font-family: $font-ui; font-size: $fs-label; color: $text-2; }
+	.broadcast-tokens { flex-wrap: wrap; row-gap: $s-1; .superuser-kbd { font-size: $fs-label; height: 24px; padding: 0 $s-2; } }
+	.broadcast-hint { font-size: $fs-label; color: $text-2; }
+	.broadcast-schedule { padding: $s-2 $s-3; background-color: $bg-raised; border-radius: $radius; }
+	.broadcast-status { color: $text-2; }
+	.broadcast-status.error { color: $red-text; }
+
+	&.short
+	{
+		.broadcast-editor { gap: $s-1; }
+		.broadcast-schedule { padding: $s-1 $s-2; }
+	}
+	.hidden { display: none; }
+}

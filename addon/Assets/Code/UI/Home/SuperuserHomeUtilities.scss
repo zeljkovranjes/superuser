@@ -1,0 +1,72 @@
+// Home owns the column width and scrolling. Both groups size to their visible controls.
+.home-utilities
+{
+	flex-direction: column;
+	flex-shrink: 0;
+	min-width: 0;
+	gap: $s-4;
+	&.hidden, .hidden { display: none; }
+
+	.home-utility-group
+	{
+		flex-direction: column;
+		flex-shrink: 0;
+		min-width: 0;
+		gap: $s-1;
+	}
+
+	.ui-heading { min-height: 24px; }
+	.home-action-grid, .home-module-links
+	{
+		flex-shrink: 0;
+		flex-wrap: wrap;
+		gap: $s-1;
+		min-width: 0;
+	}
+
+	.home-action-grid .superuser-button
+	{
+		flex-basis: 46%;
+		flex-grow: 1;
+		min-width: 0;
+		justify-content: flex-start;
+		gap: $s-2;
+		border: 1px solid $control-edge;
+		border-radius: $radius-sm;
+		color: $text-2;
+		font-size: $fs-kbd;
+		.superuser-icon { color: $text-2; }
+		&:hover, &:focus { color: $text; .superuser-icon { color: $text; } }
+	}
+
+	.superuser-button.home-modules-more
+	{
+		height: 24px;
+		max-width: 62%;
+		font-size: $fs-kbd;
+		color: $text-2;
+		border-radius: $radius-sm;
+		&:hover, &:focus { color: $text; }
+	}
+}
+
+.home.compact .home-utilities .home-action-grid .superuser-button { flex-basis: 120px; }
+
+// The badge supplies the entire surface, including its semantic colour and border.
+.home-module-links .superuser-button.module-link
+{
+	height: 22px;
+	min-width: 0;
+	padding: 0;
+	border-radius: $radius-compact;
+	.button-label { display: none; }
+	.status-badge { max-width: 100%; min-width: 0; pointer-events: none; }
+	.status-mark { flex-shrink: 0; }
+	.module-link-name
+	{
+		font-family: $font-body;
+		font-size: $fs-kbd;
+		text-transform: none;
+		letter-spacing: 0;
+	}
+}

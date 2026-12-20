@@ -41,7 +41,7 @@ public sealed class SuperuserScreenshotViewer : Sandbox.UI.Panel
 	Sandbox.UI.Label _reason;
 	Sandbox.UI.Panel _stage;
 	Sandbox.UI.Panel _image;
-	Sandbox.UI.Label _message;
+	SuperuserStatusMark _message;
 	Sandbox.UI.Panel _facts;
 	Sandbox.UI.Label _size;
 	Sandbox.UI.Label _bytes;
@@ -114,7 +114,7 @@ public sealed class SuperuserScreenshotViewer : Sandbox.UI.Panel
 		_stage = AddChild<Sandbox.UI.Panel>( "shot-stage" );
 		_image = _stage.AddChild<Sandbox.UI.Panel>( "shot-image" );
 		_image.AddEventListener( "onclick", ToggleFit );
-		_message = _stage.AddChild( new Sandbox.UI.Label( "" ) );
+		_message = _stage.AddChild( new SuperuserStatusMark( "" ) );
 		_message.AddClass( "shot-message" );
 		_facts = AddChild<Sandbox.UI.Panel>( "shot-facts" );
 		_size = Fact();
@@ -325,7 +325,8 @@ public sealed class SuperuserScreenshotViewer : Sandbox.UI.Panel
 		_image.SetClass( "hidden", texture is null );
 		SizeImage( record, texture is not null );
 		var words = Words( shots, record );
-		_message.Text = words;
+		_message.Loading( words is null );
+		_message.Text = words ?? "";
 		_message.SetClass( "hidden", words == "" );
 		_message.SetClass( "warn", _warn );
 		var facts = record is not null && record.HasImage;
@@ -355,14 +356,7 @@ public sealed class SuperuserScreenshotViewer : Sandbox.UI.Panel
 		if ( _id == "" && !_waiting && shots.Refused( _steamId ) != "" ) return shots.Refused( _steamId );
 		_warn = false;
 		if ( record is not null && shots.HasImage( _id ) ) return "";
-		if ( record is not null )
-		{
-			var progress = shots.Progress( _id );
-			return progress < 0 ? "Loading the image…" : $"Loading the image… {(int)(progress * 100)}%";
-		}
-
-		if ( _waiting ) return $"Waiting for {_name.Text}'s game… {(int)(RealTime.Now - _askedAt)} s";
-		if ( shots.ListedPage( _steamId ) == 0 ) return "Loading the list…";
+		if ( record is not null || _waiting || shots.ListedPage( _steamId ) == 0 ) return null;
 		return shots.ListedTotal( _steamId ) == 0 && shots.Listed( _steamId ).Count == 0 ? "No screenshots of this player are kept." : "";
 	}
 

@@ -18,6 +18,7 @@ public sealed class SuperuserCommandBrowser : Sandbox.UI.Panel
 	string _typed = "";
 	bool _areas;
 	bool _focusPending = true;
+	bool _revealSelection;
 	// A saved-shape listing (/propzone list, or any command whose listing names it in "command"), with its own words
 	JsonObject _listing;
 	string _command = "propzone";
@@ -160,6 +161,7 @@ public sealed class SuperuserCommandBrowser : Sandbox.UI.Panel
 	{
 		if ( _selected is not null ) _selected.RemoveClass( "selected" );
 		_selected = row;
+		_revealSelection = true;
 		row.AddClass( "selected" );
 		_line = command.Name + " ";
 		_detail.DeleteChildren( true );
@@ -188,8 +190,8 @@ public sealed class SuperuserCommandBrowser : Sandbox.UI.Panel
 		Label( _modal.Footer, SuperuserLocale.Text( "Review the command, then press Enter." ), "directory-note" );
 		var command = _command;
 		System.Action create = () => { Prepare( command + " edit " ); };
-		_modal.AddAction( Word( _listing, "create", "New zone" ), "primary", create );
 		_pager = _modal.Footer.AddChild( new SuperuserPager() );
+		_modal.AddAction( Word( _listing, "create", "New zone" ), "primary", create );
 		System.Action<int> turn = ZonePage;
 		_pager.Changed = turn;
 		ZoneRows();
@@ -269,6 +271,17 @@ public sealed class SuperuserCommandBrowser : Sandbox.UI.Panel
 		{
 			_focusPending = false;
 			_search.Focus();
+		}
+		// A /help lookup can select the last row on a page before the list has been laid out.
+		if ( _revealSelection && _selected is not null && _selected.Box.Rect.Height > 0f && _list.Box.Rect.Height > 0f )
+		{
+			_revealSelection = false;
+			var view = _list.Box.Rect;
+			var row = _selected.Box.Rect;
+			var offset = _list.ScrollOffset;
+			if ( row.Top < view.Top ) offset.y -= view.Top - row.Top;
+			else if ( row.Bottom > view.Bottom ) offset.y += row.Bottom - view.Bottom;
+			_list.ScrollOffset = offset;
 		}
 		var text = _search.Text ?? "";
 		if ( text == _typed ) return;

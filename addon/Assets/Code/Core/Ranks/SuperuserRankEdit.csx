@@ -1,6 +1,6 @@
 /// <summary>
 /// One change to the rank definitions, as the journal holds it (owners only make these): a group's whole definition
-/// (immunity, parents, its own allowed and denied keys) or its deletion, a permission key allowed, denied or unset
+/// (appearance, immunity, parents, its own allowed and denied keys, optionally both limits) or its deletion, a permission key allowed, denied or unset
 /// for one player directly, or a rank's longest ban or gag. Each carries the full result, so applying it again (the
 /// journal replaying after a crash) changes nothing more. A definition that breaks the ranks (a missing parent, a
 /// cycle) is refused and leaves them as they were.
@@ -14,10 +14,17 @@ public sealed class SuperuserRankEdit
 	string _type;
 	string _id;
 	bool _delete;
+	string _displayName = "";
+	string _colorHex = "";
+	bool _withLimits;
+	SuperuserDuration _ban;
+	SuperuserDuration _gag;
+	// Live duplicate and restore must create a new rank. Replay instead reapplies the captured result.
+	bool _newOnly;
 	int _immunity;
-	List<string> _parents = new List<string>();
-	List<string> _allowed = new List<string>();
-	List<string> _denied = new List<string>();
+	List<string> _parents;
+	List<string> _allowed;
+	List<string> _denied;
 	string _key = "";
 	SuperuserPermissionEffect _effect;
 	SuperuserModerationKind _kind;
@@ -45,21 +52,52 @@ public sealed class SuperuserRankEdit
 	/// <summary>The current definition of a group, to change one part of it.</summary>
 	public static SuperuserRankEdit Of( SuperuserGroup group )
 	{
-		var allowed = new List<string>();
-		var denied = new List<string>();
+		var edit = new SuperuserRankEdit( GroupType, group.Id );
+		edit._immunity = group.Immunity;
+		edit._displayName = group.DisplayName;
+		edit._colorHex = group.ColorHex;
+		edit._parents = group.Parents();
+		edit._allowed = new List<string>();
+		edit._denied = new List<string>();
 		foreach ( var key in group.Permissions.Keys() )
 		{
-			if ( group.Permissions.Effect( key ) == SuperuserPermissionEffect.Allow ) allowed.Add( key );
-			else denied.Add( key );
+			if ( group.Permissions.Effect( key ) == SuperuserPermissionEffect.Allow ) edit._allowed.Add( key );
+			else edit._denied.Add( key );
 		}
 
-		return Define( group.Id, group.Immunity, group.Parents(), allowed, denied );
+		return edit;
+	}
+
+	/// <summary>Capture the definition and both limits together, without resolving the source again at replay.</summary>
+	public static SuperuserRankEdit Snapshot( SuperuserGroup group, SuperuserRankLimits limits )
+	{
+		var edit = Of( group );
+		edit._newOnly = true;
+		edit._withLimits = true;
+		edit._ban = limits.Limit( group.Id, SuperuserModerationKind.Ban );
+		edit._gag = limits.Limit( group.Id, SuperuserModerationKind.VoiceGag );
+		return edit;
+	}
+
+	/// <summary>A new rank with its own title and no members. Owners are never a group to copy.</summary>
+	public static SuperuserRankEdit Duplicate( SuperuserData data, string id, string sourceId )
+	{
+		var source = data.Ranks.Group( sourceId );
+		if ( source is null || sourceId == SuperuserGroup.OwnerId ) return null;
+		var edit = Snapshot( source, data.Punishment.Limits );
+		edit._id = id;
+		edit._displayName = "";
+		return edit;
 	}
 
 	public static SuperuserRankEdit Delete( string id )
 	{
 		var edit = new SuperuserRankEdit( GroupType, id );
 		edit._delete = true;
+		edit._withLimits = true;
+		edit._parents = new List<string>();
+		edit._allowed = new List<string>();
+		edit._denied = new List<string>();
 		return edit;
 	}
 
@@ -86,9 +124,28 @@ public sealed class SuperuserRankEdit
 	public SuperuserRankEdit Deny( string key ) => With( key, SuperuserPermissionEffect.Deny );
 	public SuperuserRankEdit Unset( string key ) => With( key, SuperuserPermissionEffect.Unset );
 
+	// Definitions are immutable to callers; copy only lists the new edit changes.
+	SuperuserRankEdit Copy()
+	{
+		var edit = new SuperuserRankEdit( GroupType, _id );
+		edit._immunity = _immunity;
+		edit._displayName = _displayName;
+		edit._colorHex = _colorHex;
+		edit._parents = _parents;
+		edit._allowed = _allowed;
+		edit._denied = _denied;
+		edit._newOnly = _newOnly;
+		edit._withLimits = _withLimits;
+		edit._ban = _ban;
+		edit._gag = _gag;
+		return edit;
+	}
+
 	SuperuserRankEdit With( string key, SuperuserPermissionEffect effect )
 	{
-		var edit = Define( _id, _immunity, _parents, _allowed, _denied );
+		var edit = Copy();
+		edit._allowed = _allowed.ToList();
+		edit._denied = _denied.ToList();
 		edit._allowed.Remove( key );
 		edit._denied.Remove( key );
 		if ( effect == SuperuserPermissionEffect.Allow ) edit._allowed.Add( key );
@@ -96,28 +153,49 @@ public sealed class SuperuserRankEdit
 		return edit;
 	}
 
-	public SuperuserRankEdit WithImmunity( int immunity ) => Define( _id, immunity, _parents, _allowed, _denied );
+	public SuperuserRankEdit WithImmunity( int immunity )
+	{
+		var edit = Copy();
+		edit._immunity = immunity;
+		return edit;
+	}
 
-	public SuperuserRankEdit WithParents( List<string> parents ) => Define( _id, _immunity, parents, _allowed, _denied );
+	public SuperuserRankEdit WithParents( List<string> parents )
+	{
+		var edit = Copy();
+		edit._parents = parents.ToList();
+		return edit;
+	}
 
-	/// <summary>Why the file this edit changes can't be saved now (a newer Superuser's file, or no good copy), or null.</summary>
-	public string WriteProblem( SuperuserData data ) =>
-		data.WriteProblem( _type == LimitType ? SuperuserPunishmentFormat.Kind : SuperuserRanksFormat.Kind );
+	public SuperuserRankEdit WithDisplayName( string name )
+	{
+		var edit = Copy();
+		edit._displayName = name;
+		return edit;
+	}
 
-	/// <summary>Why <see cref="Apply"/> would refuse now, or null; changes nothing (a trial is undone).</summary>
+	public SuperuserRankEdit WithColorHex( string color )
+	{
+		var edit = Copy();
+		edit._colorHex = color?.ToLowerInvariant();
+		return edit;
+	}
+
+	/// <summary>A definition including limits must be writable in both documents before anything changes.</summary>
+	public string WriteProblem( SuperuserData data )
+	{
+		if ( _type == LimitType ) return data.WriteProblem( SuperuserPunishmentFormat.Kind );
+		return data.WriteProblem( SuperuserRanksFormat.Kind ) ?? (_withLimits ? data.WriteProblem( SuperuserPunishmentFormat.Kind ) : null);
+	}
+
+	/// <summary>Why <see cref="Apply"/> would refuse now, or null; changes nothing.</summary>
 	public string Check( SuperuserData data )
 	{
 		var unsaved = WriteProblem( data );
 		if ( unsaved is not null ) return unsaved;
 		if ( _type == LimitType ) return data.Ranks.Group( _id ) is null ? $"There is no rank '{_id}'." : Length() is null && _length != "" ? $"'{_length}' isn't a length." : null;
 		if ( _type == GrantType ) return CheckGrant( data.Ranks );
-		if ( _id == SuperuserGroup.OwnerId || !SuperuserKey.IsValid( _id ) ) return $"'{_id}' can't be a rank's id.";
-		if ( _delete ) return data.Ranks.Group( _id ) is null ? $"There is no rank '{_id}'." : _id == SuperuserRanks.PlayerGroup ? "The player rank can't be deleted." : Used( data.Ranks );
-		var before = data.Ranks.Group( _id );
-		var undo = before is null ? Delete( _id ) : Of( before );
-		var problem = ApplyGroup( data.Ranks );
-		if ( problem is null ) undo.ApplyGroup( data.Ranks );
-		return problem;
+		return _delete ? data.Ranks.RemovalProblem( _id ) : CheckDefinition( data );
 	}
 
 	string CheckGrant( SuperuserRanks ranks )
@@ -129,13 +207,30 @@ public sealed class SuperuserRankEdit
 		return null;
 	}
 
-	string Used( SuperuserRanks ranks )
+	string CheckDefinition( SuperuserData data )
 	{
-		foreach ( var group in ranks.Groups() )
-			if ( group.Parents().Contains( _id ) ) return $"Rank '{group.Id}' inherits '{_id}'; change that first.";
-		foreach ( var user in ranks.Users() )
-			if ( user.Groups().Contains( _id ) ) return $"Players still hold '{_id}'; give them another rank first.";
-		return null;
+		var existing = data.Ranks.Group( _id );
+		if ( _newOnly && existing is not null ) return $"Rank '{_id}' already exists.";
+		if ( existing is null && _id == SuperuserRankResolver.Console ) return "The server console is not a rank.";
+		var problem = data.Ranks.DefinitionProblem( _id, _parents );
+		if ( problem is not null ) return problem;
+		if ( _immunity < 0 || _immunity > SuperuserGroup.MaximumImmunity ) return $"Immunity must be 0-{SuperuserGroup.MaximumImmunity}.";
+		if ( !SuperuserGroup.ValidDisplayName( _displayName ) ) return $"A rank name must be at most {SuperuserGroup.MaximumDisplayNameLength} visible characters.";
+		if ( !SuperuserGroup.ValidColorHex( _colorHex ) ) return "A rank color must be #rrggbb or empty.";
+		if ( _allowed.Count + _denied.Count > SuperuserPermissionEntries.MaximumEntries ) return $"More than {SuperuserPermissionEntries.MaximumEntries} permission entries.";
+		foreach ( var key in _allowed )
+			if ( !SuperuserKey.IsValid( key ) ) return $"'{key}' isn't a permission key.";
+		foreach ( var key in _denied )
+			if ( !SuperuserKey.IsValid( key ) ) return $"'{key}' isn't a permission key.";
+		if ( !_withLimits ) return null;
+
+		var limits = data.Punishment.Limits;
+		var total = limits.Count;
+		if ( limits.Limit( _id, SuperuserModerationKind.Ban ) is not null ) total--;
+		if ( limits.Limit( _id, SuperuserModerationKind.VoiceGag ) is not null ) total--;
+		if ( _ban is not null ) total++;
+		if ( _gag is not null ) total++;
+		return total > SuperuserRankLimits.MaximumLimits ? $"At most {SuperuserRankLimits.MaximumLimits} rank limits." : null;
 	}
 
 	/// <summary>Makes the change and marks what it changed for saving. Null when done or already in place, else why not (nothing changed).</summary>
@@ -144,14 +239,27 @@ public sealed class SuperuserRankEdit
 		try
 		{
 			if ( _type == LimitType ) return ApplyLimit( data );
-			var problem = _type == GrantType ? ApplyGrant( data.Ranks ) : ApplyGroup( data.Ranks );
-			if ( problem is null ) data.MarkRanks();
-			return problem;
+			var problem = _type == GrantType ? ApplyGrant( data.Ranks ) : ApplyGroup( data );
+			if ( problem is not null ) return problem;
+			data.MarkRanks();
+			if ( _withLimits ) ApplyLimits( data );
+			return null;
 		}
 		catch ( Exception e )
 		{
 			return e.Message;
 		}
+	}
+
+	// Clear missing limits first: a replacement at the cap must never need a spare slot.
+	void ApplyLimits( SuperuserData data )
+	{
+		var limits = data.Punishment.Limits;
+		if ( _ban is null ) limits.Clear( _id, SuperuserModerationKind.Ban );
+		if ( _gag is null ) limits.Clear( _id, SuperuserModerationKind.VoiceGag );
+		if ( _ban is not null ) limits.Set( _id, SuperuserModerationKind.Ban, _ban );
+		if ( _gag is not null ) limits.Set( _id, SuperuserModerationKind.VoiceGag, _gag );
+		data.MarkPunishment();
 	}
 
 	string ApplyLimit( SuperuserData data )
@@ -192,8 +300,9 @@ public sealed class SuperuserRankEdit
 	}
 
 	// The group becomes exactly this definition, or stays as it was when the ranks would break
-	string ApplyGroup( SuperuserRanks ranks )
+	string ApplyGroup( SuperuserData data )
 	{
+		var ranks = data.Ranks;
 		var group = ranks.Group( _id );
 		if ( _delete )
 		{
@@ -202,25 +311,22 @@ public sealed class SuperuserRankEdit
 			return refused ?? ranks.Validate();
 		}
 
-		var before = group is null ? null : Of( group );
+		var problem = CheckDefinition( data );
+		if ( problem is not null ) return problem;
 		if ( group is null )
 		{
 			group = new SuperuserGroup( _id, _immunity );
+			Shape( group );
 			ranks.AddGroup( group );
 		}
-
-		Shape( group );
-		var problem = ranks.Validate();
-		if ( problem is null ) return null;
-		if ( before is null ) ranks.RemoveGroup( _id );
-		else before.Shape( group );
-		ranks.Validate();
-		return problem;
+		else Shape( group );
+		return ranks.Validate();
 	}
 
 	void Shape( SuperuserGroup group )
 	{
 		if ( group.Immunity != _immunity ) group.SetImmunity( _immunity );
+		group.SetAppearance( _displayName, _colorHex );
 		foreach ( var parent in group.Parents() )
 			if ( !_parents.Contains( parent ) ) group.RemoveParent( parent );
 		foreach ( var parent in _parents ) group.Inherit( parent );
@@ -244,6 +350,12 @@ public sealed class SuperuserRankEdit
 			json["parents"] = SuperuserJson.TextArray( _parents );
 			json["allowed"] = SuperuserJson.TextArray( _allowed );
 			json["denied"] = SuperuserJson.TextArray( _denied );
+			SuperuserRanksFormat.WriteAppearance( json, _displayName, _colorHex );
+			if ( _withLimits )
+			{
+				json["ban"] = JsonValue.Create( _ban is null ? "" : _ban.Text() );
+				json["gag"] = JsonValue.Create( _gag is null ? "" : _gag.Text() );
+			}
 		}
 
 		if ( _type == GrantType )
@@ -270,13 +382,30 @@ public sealed class SuperuserRankEdit
 		switch ( type )
 		{
 			case GroupType:
-				SuperuserJson.Fields( json, "type,id,delete,immunity,parents,allowed,denied", where );
-				if ( SuperuserJson.Long( json, "delete", where ) == 1 ) return Delete( id );
+				var limits = json.ContainsKey( "ban" );
+				SuperuserJson.Fields( json, "type,id,delete,immunity,parents,allowed,denied" + SuperuserRanksFormat.AppearanceFields( json ) + (limits ? ",ban,gag" : ""), where );
+				if ( SuperuserJson.Long( json, "delete", where ) == 1 )
+				{
+					var deleted = Delete( id );
+					deleted._withLimits = limits;
+					return deleted;
+				}
 				var immunity = SuperuserJson.Long( json, "immunity", where );
 				if ( immunity < 0 || immunity > SuperuserGroup.MaximumImmunity ) throw new Exception( $"{where}: 'immunity' is out of range." );
-				return Define( id, (int)immunity,
-					SuperuserJson.Texts( json, "parents", SuperuserGroup.MaximumParents, SuperuserKey.MaximumLength, where ),
-					SuperuserJson.Texts( json, "allowed", most, SuperuserKey.MaximumLength, where ), SuperuserJson.Texts( json, "denied", most, SuperuserKey.MaximumLength, where ) );
+				var edit = new SuperuserRankEdit( GroupType, id );
+				edit._immunity = (int)immunity;
+				edit._parents = SuperuserJson.Texts( json, "parents", SuperuserGroup.MaximumParents, SuperuserKey.MaximumLength, where );
+				edit._allowed = SuperuserJson.Texts( json, "allowed", most, SuperuserKey.MaximumLength, where );
+				edit._denied = SuperuserJson.Texts( json, "denied", most, SuperuserKey.MaximumLength, where );
+				edit._displayName = SuperuserRanksFormat.ReadDisplayName( json, where );
+				edit._colorHex = SuperuserRanksFormat.ReadColorHex( json, where );
+				if ( limits )
+				{
+					edit._withLimits = true;
+					edit._ban = ReadLimit( json, "ban", where );
+					edit._gag = ReadLimit( json, "gag", where );
+				}
+				return edit;
 			case GrantType:
 				SuperuserJson.Fields( json, "type,id,key,effect", where );
 				var effect = SuperuserJson.Text( json, "effect", 8, where );
@@ -289,5 +418,14 @@ public sealed class SuperuserRankEdit
 		}
 
 		throw new Exception( $"{where}: unknown rank edit '{type}'." );
+	}
+
+	static SuperuserDuration ReadLimit( JsonObject json, string key, string where )
+	{
+		var text = SuperuserJson.Text( json, key, SuperuserKey.MaximumLength, where );
+		if ( text == "" ) return null;
+		var limit = SuperuserDuration.Parse( text );
+		if ( limit is null ) throw new Exception( $"{where}: invalid '{key}' limit." );
+		return limit;
 	}
 }

@@ -11,6 +11,9 @@ public sealed class SuperuserMenuRank
 
 	/// <summary>Its name as shown ("Moderator").</summary>
 	public string Title { get; set; } = "";
+	public string DisplayName { get; set; } = "";
+	public string ColorHex { get; set; } = "";
+	public string AssignProblem { get; set; } = "";
 
 	/// <summary>0-99; owners are 100. Nobody acts on a higher rank.</summary>
 	public int Immunity { get; set; }

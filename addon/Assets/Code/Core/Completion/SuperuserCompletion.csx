@@ -133,7 +133,10 @@ public static class SuperuserCompletion
 		foreach ( var command in catalog )
 		{
 			if ( command.Name == typed ) hint = command.Syntax();
-			if ( Starts( command.Name, typed ) ) names.Add( command.Name );
+			// When two modules define heal, /hea should suggest both full names, but never an unusable /heal.
+			var verb = command.Name.LastIndexOf( '.' ) + 1;
+			if ( Starts( command.Name, typed ) || (verb > 0 && command.Name.Length - verb >= typed.Length
+				&& string.CompareOrdinal( command.Name, verb, typed, 0, typed.Length ) == 0) ) names.Add( command.Name );
 			foreach ( var alias in command.Aliases )
 			{
 				if ( alias == typed ) hint = command.Syntax();

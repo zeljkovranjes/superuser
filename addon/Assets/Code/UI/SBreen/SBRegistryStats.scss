@@ -1,0 +1,43 @@
+@import "/Code/UI/Controls/_tokens.scss";
+
+.sb-stats
+{
+	flex-direction: column;
+	flex-shrink: 0;
+	width: 100%;
+	color: $text;
+	font-size: $fs-kbd;
+
+	.stat-line, .stat-range, .stat-axis
+	{
+		align-items: center;
+		justify-content: space-between;
+		min-height: $row-nav;
+		gap: $s-2;
+	}
+	.stat-line { border-bottom: 1px solid $hairline; }
+	.stat-label { flex-grow: 1; color: $text-strong; }
+	.stat-note, .stat-axis, .stat-date { color: $text-time; font-size: $fs-badge; font-family: $font-ui; }
+	.stat-value { font-family: $font-ui; text-align: right; min-width: 50px; }
+	.stat-range { margin-top: $s-3; }
+	.stat-plots { flex-direction: column; flex-shrink: 0; }
+	.stat-date { margin-top: $s-2; color: $text-soft; }
+	.stat-plot
+	{
+		width: 100%;
+		align-items: flex-end;
+		border-radius: $radius-compact;
+		background-color: $bg-recessed;
+		height: 38px;
+		margin-top: $s-1;
+		margin-bottom: $s-2;
+		gap: 1px;
+		overflow: hidden;
+		.stat-bar { flex-grow: 1; flex-basis: 0; background-color: $accent; opacity: 0.66; pointer-events: none; }
+		.stat-bar.highlight { opacity: 1; }
+		&.total { height: 92px; margin-bottom: $s-4; }
+		&.visits .stat-bar { background-color: $status-info; }
+		&.ratings .stat-bar { background-color: $tag-permissions; }
+		&.positive .stat-bar { background-color: $green; }
+	}
+}

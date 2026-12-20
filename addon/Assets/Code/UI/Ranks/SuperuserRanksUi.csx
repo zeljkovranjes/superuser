@@ -4,13 +4,8 @@ public static class SuperuserRanksUi
 	/// <summary>A search well (icon and field) in <paramref name="parent"/>; returns the field. Its owner reads <c>Text</c> each frame.</summary>
 	public static SuperuserTextField Search( Sandbox.UI.Panel parent, string placeholder )
 	{
-		var well = parent.AddChild<Sandbox.UI.Panel>( "superuser-search-field" );
-		well.AddClass( "ranks-search" );
-		SuperuserIcons.Add( well, "search" );
-		var field = well.AddChild( new SuperuserTextField() );
-		field.AddClass( "superuser-search" );
-		field.Placeholder = placeholder;
-		field.MaxLength = 64;
+		var field = SearchInput.Plain( parent, placeholder, "", SuperuserMenuQuery.MostSearch );
+		field.AddClass( "ranks-search" );
 		return field;
 	}
 

@@ -1,0 +1,123 @@
+@import "/Code/UI/Controls/_tokens.scss";
+
+.server-performance
+{
+	flex-direction: column;
+	gap: $s-3;
+	min-height: 0;
+	font-family: $font-body;
+	font-size: $fs-body;
+	color: $text;
+
+	&.perf-denied, .hidden { display: none; }
+	.ui-nav .superuser-button.ghost { padding: 0 $s-2; height: $row-nav; font-size: $fs-kbd; }
+	.ui-nav .superuser-filter-chip
+	{
+		&.perf-live, &.perf-pin.active
+		{
+			color: $green;
+			border-color: rgba( $green, $status-edge );
+			background-color: rgba( $green, $status-fill );
+			&:hover { background-color: rgba( $green, $tag-edge ); }
+		}
+		&.perf-live.paused
+		{
+			color: $amber;
+			border-color: rgba( $amber, $status-edge );
+			background-color: rgba( $amber, $status-fill );
+			&:hover { background-color: rgba( $amber, $tag-edge ); }
+		}
+	}
+	.perf-page { flex-grow: 1; flex-basis: 0; flex-direction: column; gap: $s-3; min-width: 0; min-height: 0; }
+	.perf-overview { overflow: scroll; }
+	.perf-tools { flex-wrap: wrap; justify-content: space-between; align-items: center; gap: $s-2; flex-shrink: 0; min-height: $row; }
+	.perf-summary { flex-grow: 1; flex-basis: 0; min-width: 0; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+	.perf-note { color: $text-2; font-size: $fs-kbd; font-weight: 400; }
+	.perf-filter
+	{
+		flex-wrap: nowrap;
+		.superuser-field { flex-grow: 1; flex-basis: 180px; min-width: 100px; max-width: 300px; height: $row-nav; border-radius: $radius-compact; }
+		.superuser-segmented { flex-shrink: 1; width: 406px; min-width: 0; height: $row-nav; border-radius: $radius-compact; }
+		.cell { padding: 0 $s-2; flex-basis: auto; min-width: 0; flex-grow: 1; }
+		.cell-label { font-size: $fs-kbd; }
+	}
+	.perf-log-toggle
+	{
+		cursor: pointer;
+		flex-shrink: 0;
+		height: $row-nav;
+		border-top: 1px solid $hairline;
+		.rail-chevron { color: $text-time; font-size: $fs-label; }
+		&:hover .ui-caption { color: $text; }
+		&.expanded .rail-chevron { transform: rotate( 180deg ); }
+	}
+	.perf-spike-log { flex-direction: column; gap: $s-2; flex-shrink: 0; height: 280px; }
+	.superuser-table { flex-grow: 1; min-height: 0; }
+	.perf-cost-block
+	{
+		flex-direction: column;
+		flex-grow: 3;
+		flex-basis: 0;
+		min-height: 0;
+		gap: $s-1;
+		.ui-heading { flex-shrink: 0; justify-content: space-between; gap: $s-3; }
+		.ui-caption { flex-shrink: 0; }
+		.perf-note { min-width: 0; font-family: $font-body; font-size: $fs-badge; color: $text-time; }
+		.table-row { cursor: default; }
+		&.perf-groups { flex-grow: 2; border-top: 1px solid $hairline; padding-top: $s-2; }
+	}
+	.perf-cost-empty { flex-direction: column; flex-grow: 1; align-items: center; justify-content: center; gap: $s-2; }
+	// Center action labels against the same row box as the values, including at fractional UI scale.
+	.perf-settings-cell, .perf-row-tools
+	{
+		align-self: stretch;
+		justify-content: flex-end;
+		.superuser-button.ghost
+		{
+			height: auto;
+			align-self: stretch;
+			align-items: center;
+			font-size: $fs-kbd;
+			border-radius: $radius-compact;
+			.button-label { text-align: center; }
+		}
+	}
+	.superuser-button.ghost.perf-link
+	{
+		&, &:hover, &:focus, &:active { background-color: transparent; }
+		.button-label { color: $text-2; transition: color $t-hover $ease-out; }
+		&:hover .button-label, &:focus .button-label { color: $text-strong; }
+		&:active .button-label { color: $accent; transform: none; }
+	}
+	.perf-costs
+	{
+		.perf-budget { align-items: center; justify-content: center; gap: $s-1; color: $text-soft; }
+		.perf-track { flex-grow: 1; height: $s-1; background-color: $tone-active; border-radius: $radius-compact; }
+		.perf-fill { height: 100%; background-color: $accent; border-radius: $radius-compact; }
+		.perf-fill.warn { background-color: $amber; }
+		.perf-fill.error { background-color: $red; }
+		.perf-link { opacity: 0; padding: 0 $s-1; }
+		.table-row:hover .perf-link, .perf-link:focus { opacity: 1; }
+	}
+	&.compact
+	{
+		.ui-nav { gap: $s-1; }
+		.ui-nav .superuser-filter-chip, .ui-nav .superuser-button.ghost { padding: 0 $s-1; }
+		.perf-filter .cell { padding: 0 $s-1; }
+		.perf-filter .cell-label { font-size: $fs-badge; }
+	}
+	&.short .perf-page { gap: $s-2; }
+}
+
+.perf-overlay
+{
+	flex-direction: column;
+	gap: $s-1;
+	font-family: $font-ui;
+	font-size: $fs-label;
+	line-height: 16px;
+	color: $text;
+	flex-shrink: 0;
+}
+
+@import "/Modules/Performance/UI/_overview.scss";

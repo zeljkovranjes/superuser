@@ -107,6 +107,7 @@ public static class SuperuserMenuHostRows
 		player.GagEndsTicks = Long( json, "gagEnds" );
 		player.GagBy = Text( json, "gagBy" );
 		player.GagReason = Text( json, "gagReason" );
+		player.Flag = Text( json, "flag" );
 		player.Actions = Texts( json, "actions" );
 		player.Refused = Text( json, "refused" );
 		return player;
@@ -127,6 +128,16 @@ public static class SuperuserMenuHostRows
 		restriction.ExpiresTicks = Long( json, "expires" );
 		restriction.Ip = Bool( json, "ip" );
 		restriction.Policy = Bool( json, "policy" );
+		restriction.State = Text( json, "state" );
+		restriction.CanLift = Bool( json, "lift" );
+		restriction.CanEdit = Bool( json, "edit" );
+		restriction.RevokedTicks = Long( json, "revoked" );
+		restriction.RevokedBy = Text( json, "revokedBy" );
+		restriction.RevokeReason = Text( json, "revokeReason" );
+		restriction.Anticheat = Bool( json, "anticheat" );
+		restriction.ClipId = Text( json, "clip" );
+		restriction.BlockedTicks = Long( json, "blockedAt" );
+		restriction.BlockedId = Text( json, "blockedId" );
 		restriction.Edits = Edits( json, "edits" );
 		return restriction;
 	}
@@ -185,6 +196,21 @@ public static class SuperuserMenuHostRows
 		profile.Rank = Text( json, "rank" );
 		profile.RankTitle = Text( json, "rankTitle" );
 		profile.RankEndsTicks = Long( json, "rankEnds" );
+		profile.AllowRank = Bool( json, "allowRank" );
+		profile.RankProtected = Bool( json, "rankProtected" );
+		profile.Prefix = SuperuserMenuProfile.BadgeText( Text( json, "prefix" ) );
+		profile.AllowPrefix = Bool( json, "allowPrefix" );
+		profile.Frozen = Bool( json, "frozen" );
+		if ( json["badges"] is JsonArray badges )
+		{
+			for ( int i = 0; i < badges.Count && i < SuperuserMenuProfile.MaximumBadges; i++ )
+			{
+				if ( badges[i] is not JsonObject badge ) continue;
+				var id = Text( badge, "id" );
+				var text = SuperuserMenuProfile.BadgeText( Text( badge, "text" ) );
+				if ( id != "prefixes" && SuperuserKey.IsValid( id ) && text != "" ) profile.Badges[id] = text;
+			}
+		}
 		profile.Online = Bool( json, "online" );
 		profile.Ping = Int( json, "ping" );
 		profile.FamilyOwner = Text( json, "familyOwner" );
@@ -237,8 +263,17 @@ public static class SuperuserMenuHostRows
 		report.ReporterName = Text( json, "reporterName" );
 		report.TargetSteamId = Text( json, "targetSteamId" );
 		report.TargetName = Text( json, "targetName" );
+		report.StaffTarget = Bool( json, "staffTarget" );
+		report.CanHandle = Bool( json, "canHandle" );
 		report.Text = Text( json, "text" );
 		report.CreatedTicks = Long( json, "created" );
+		report.Category = Text( json, "category" );
+		report.ClaimedTicks = Long( json, "claimed" );
+		report.ClaimedBy = Text( json, "claimedBy" );
+		report.ClosedTicks = Long( json, "closed" );
+		report.ClosedBy = Text( json, "closedBy" );
+		report.Dismissed = Bool( json, "dismissed" );
+		report.Resolution = Text( json, "note" );
 		return report;
 	}
 
@@ -247,6 +282,9 @@ public static class SuperuserMenuHostRows
 		var rank = new SuperuserMenuRank();
 		rank.Id = Text( json, "id" );
 		rank.Title = Text( json, "title" );
+		rank.DisplayName = Text( json, "displayName" );
+		rank.ColorHex = Text( json, "color" );
+		rank.AssignProblem = Text( json, "assignProblem" );
 		rank.Immunity = Int( json, "immunity" );
 		rank.EffectiveImmunity = Int( json, "effectiveImmunity" );
 		rank.Parents = Texts( json, "parents" );
@@ -266,6 +304,9 @@ public static class SuperuserMenuHostRows
 		member.Name = Text( json, "name" );
 		member.Rank = Text( json, "rank" );
 		member.ReleaseOwner = Bool( json, "releaseOwner" );
+		member.AllowRank = Bool( json, "allowRank" );
+		member.Online = Bool( json, "online" );
+		member.Immunity = Int( json, "immunity" );
 		member.ExpiresTicks = Long( json, "expires" );
 		member.Direct = Int( json, "direct" );
 		member.Allowed = Texts( json, "allowed" );
@@ -293,9 +334,11 @@ public static class SuperuserMenuHostRows
 		module.Version = Text( json, "version" );
 		module.Author = Text( json, "author" );
 		module.Running = Bool( json, "running" );
+		module.Sidebar = !json.ContainsKey( "sidebar" ) || Bool( json, "sidebar" );
 		module.Problem = Text( json, "problem" );
 		module.Description = Text( json, "description" );
 		module.Source = Text( json, "source" );
+		module.Package = Text( json, "package" );
 		module.Enabled = Bool( json, "enabled" );
 		module.Requires = Texts( json, "requires" );
 		module.Added = Text( json, "added" );
@@ -390,6 +433,8 @@ public static class SuperuserMenuHostRows
 			return;
 		}
 
+		page.Snapshot = Long( answer, "snapshot" );
+		page.NewCount = Int( answer, "new" );
 		page.Entries.Clear();
 		if ( answer["items"] is JsonArray items )
 			for ( int i = 0; i < items.Count && i < SuperuserMenuLogPage.PageSize; i++ )
@@ -402,12 +447,24 @@ public static class SuperuserMenuHostRows
 	static SuperuserMenuLogEntry LogEntry( JsonObject json )
 	{
 		var entry = new SuperuserMenuLogEntry();
+		entry.Kind = Text( json, "kind" );
+		entry.ClipId = Text( json, "clipId" );
+		entry.ArchiveId = Text( json, "archiveId" );
+		entry.ArchiveCommand = Text( json, "archiveCommand" );
+		entry.Review = Text( json, "review" );
+		entry.Note = Text( json, "note" );
+		entry.Reviewer = Text( json, "reviewer" );
+		entry.GroupId = Text( json, "groupId" );
+		entry.GroupCount = Math.Max( 1, Int( json, "groupCount" ) );
+		entry.GroupIndex = Int( json, "groupIndex" );
 		entry.Id = Text( json, "id" );
 		entry.AtTicks = Long( json, "at" );
 		entry.ActorSteamId = Text( json, "actorSteamId" );
 		entry.ActorName = Text( json, "actorName" );
 		entry.TargetSteamId = Text( json, "targetSteamId" );
 		entry.TargetName = Text( json, "targetName" );
+		entry.ActorRank = Text( json, "actorRank" );
+		entry.TargetRank = Text( json, "targetRank" );
 		entry.Command = Text( json, "command" );
 		entry.Text = Text( json, "text" );
 		entry.Outcome = Text( json, "outcome" );

@@ -7,26 +7,54 @@ public static class SuperuserMenuPlayerLists
 {
 	public static JsonObject Online( SuperuserHostState state, string actor, SuperuserMenuRequest request )
 	{
+		var now = SuperuserHostState.Now();
 		var matches = new List<Connection>();
 		foreach ( var connection in state.Players() )
-			if ( !Hidden( state, actor, SuperuserHostState.PlayerId( connection ) )
-				&& SuperuserMenuJson.Matches( request.Search, connection.DisplayName, SuperuserHostState.PlayerId( connection ) ) ) matches.Add( connection );
+		{
+			var id = SuperuserHostState.PlayerId( connection );
+			if ( !Hidden( state, actor, id ) && SuperuserMenuJson.Matches( request.Search, connection.DisplayName, id )
+				&& MatchesFilter( state, actor, id, request, now ) ) matches.Add( connection );
+		}
 		matches.Sort( ( a, b ) => state.Menu.JoinedAt( SuperuserHostState.PlayerId( a ) ).CompareTo( state.Menu.JoinedAt( SuperuserHostState.PlayerId( b ) ) ) );
 
-		var now = SuperuserHostState.Now();
 		var items = new JsonArray();
 		var first = SuperuserMenuJson.First( matches.Count, request.Page );
 		for ( var i = first; i < matches.Count && i < first + SuperuserMenuHost.PageSize; i++ )
 		{
 			var connection = matches[i];
 			var id = SuperuserHostState.PlayerId( connection );
-			var row = Row( state, actor, id, connection.DisplayName, true, now, state.IsStaff( id ) );
+			var row = Row( state, actor, id, connection.DisplayName, true, now, request.Key == "staff" || state.IsStaff( id ) );
+			var flag = VisibleFlag( state, actor, id );
+			if ( flag != "" ) row["flag"] = JsonValue.Create( flag );
 			row["ping"] = JsonValue.Create( (int)connection.Ping );
 			row["joined"] = JsonValue.Create( SuperuserMenuJson.Ticks( state.Menu.JoinedAt( id ) ) );
 			items.Add( row );
 		}
 
 		return SuperuserMenuJson.Page( items, matches.Count );
+	}
+
+	// The list dispatcher requires History before accepting "warned". Check the same indexed values as Row.
+	static bool MatchesFilter( SuperuserHostState state, string actor, string id, SuperuserMenuRequest request, long now )
+	{
+		switch ( request.Key )
+		{
+			case "staff": return state.IsStaff( id );
+			case "warned": return state.Data.Ledger.WarningPoints( id, 0 ) > 0;
+			case "gagged": return state.Data.Ledger.Active( id, SuperuserModerationKind.VoiceGag, now ) is not null;
+			case "flagged": return request.List == "players" && VisibleFlag( state, actor, id ) != "";
+		}
+		return true;
+	}
+
+	// Only for visible online players on a requested page: the first join-alert line the caller may see on Home.
+	static string VisibleFlag( SuperuserHostState state, string actor, string id )
+	{
+		var alert = state.JoinWatch.Find( id );
+		if ( alert is null ) return "";
+		for ( var i = 0; i < alert.Count; i++ )
+			if ( state.Has( actor, alert.Permission( i ) ) ) return alert.Line( i );
+		return "";
 	}
 
 	/// <summary>
@@ -67,18 +95,19 @@ public static class SuperuserMenuPlayerLists
 
 	public static JsonObject Recent( SuperuserHostState state, SuperuserMenuHost menu, string actor, SuperuserMenuRequest request )
 	{
+		var now = SuperuserHostState.Now();
 		var matches = new List<SuperuserMenuDeparted>();
 		foreach ( var departed in menu.Departed() )
 			if ( (!departed.Vanished || state.Vanish.MayFind( state, actor ))
-				&& SuperuserMenuJson.Matches( request.Search, departed.Name, departed.SteamId ) ) matches.Add( departed );
+				&& SuperuserMenuJson.Matches( request.Search, departed.Name, departed.SteamId )
+				&& MatchesFilter( state, actor, departed.SteamId, request, now ) ) matches.Add( departed );
 
-		var now = SuperuserHostState.Now();
 		var items = new JsonArray();
 		var first = SuperuserMenuJson.First( matches.Count, request.Page );
 		for ( var i = first; i < matches.Count && i < first + SuperuserMenuHost.PageSize; i++ )
 		{
 			var departed = matches[i];
-			var row = Row( state, actor, departed.SteamId, departed.Name, false, now, state.IsStaff( departed.SteamId ) );
+			var row = Row( state, actor, departed.SteamId, departed.Name, false, now, request.Key == "staff" || state.IsStaff( departed.SteamId ) );
 			row["joined"] = JsonValue.Create( SuperuserMenuJson.Ticks( departed.Joined ) );
 			row["left"] = JsonValue.Create( SuperuserMenuJson.Ticks( departed.Left ) );
 			items.Add( row );
@@ -93,23 +122,38 @@ public static class SuperuserMenuPlayerLists
 	/// </summary>
 	public static JsonObject Seen( SuperuserHostState state, SuperuserMenuHost menu, string actor, SuperuserMenuRequest request )
 	{
+		var now = SuperuserHostState.Now();
 		var matches = new List<SuperuserSeenPlayer>();
 		var all = menu.Seen.All();
+		var defaultChecked = false;
+		var defaultStaff = false;
 		for ( int i = 0; i < all.Count && i < SuperuserSeenBook.MaximumPlayers; i++ )
 		{
 			var player = all[i];
 			if ( Hidden( state, actor, player.SteamId ) || state.FindPlayer( player.SteamId ) is not null ) continue;
-			if ( SuperuserMenuJson.Matches( request.Search, player.Name, player.SteamId ) || EarlierName( player, request.Search ) ) matches.Add( player );
+			if ( !SuperuserMenuJson.Matches( request.Search, player.Name, player.SteamId ) && !EarlierName( player, request.Search ) ) continue;
+			// The default group can grant staff keys. Resolve those once rather than filling the permission
+			// cache with identical decisions for every unassigned player in the seen book.
+			if ( request.Key == "staff" && state.Resolver.UsesDefaultPermissions( player.SteamId ) )
+			{
+				if ( !defaultChecked )
+				{
+					defaultStaff = state.IsStaff( player.SteamId );
+					defaultChecked = true;
+				}
+				if ( !defaultStaff ) continue;
+			}
+			else if ( !MatchesFilter( state, actor, player.SteamId, request, now ) ) continue;
+			matches.Add( player );
 		}
 		matches.Sort( ( a, b ) => b.Last != a.Last ? b.Last.CompareTo( a.Last ) : string.CompareOrdinal( a.SteamId, b.SteamId ) );
 
-		var now = SuperuserHostState.Now();
 		var items = new JsonArray();
 		var first = SuperuserMenuJson.First( matches.Count, request.Page );
 		for ( var i = first; i < matches.Count && i < first + SuperuserMenuHost.PageSize; i++ )
 		{
 			var player = matches[i];
-			var row = Row( state, actor, player.SteamId, player.Name, false, now, state.IsStaff( player.SteamId ) );
+			var row = Row( state, actor, player.SteamId, player.Name, false, now, request.Key == "staff" || state.IsStaff( player.SteamId ) );
 			row["left"] = JsonValue.Create( SuperuserMenuJson.Ticks( player.Last ) );
 			items.Add( row );
 		}
@@ -137,7 +181,7 @@ public static class SuperuserMenuPlayerLists
 		json["steamId"] = JsonValue.Create( id );
 		json["name"] = JsonValue.Create( name ?? "" );
 		json["rank"] = JsonValue.Create( rank );
-		json["rankTitle"] = JsonValue.Create( SuperuserMenuJson.Title( rank ) );
+		json["rankTitle"] = JsonValue.Create( SuperuserMenuJson.Title( state, rank ) );
 		json["rankEnds"] = JsonValue.Create( RankEnds( state, id ) );
 		json["staff"] = JsonValue.Create( staff );
 		json["online"] = JsonValue.Create( online );
@@ -206,10 +250,12 @@ public static class SuperuserMenuPlayerLists
 	static void OnlineCommands( SuperuserHostState state, string actor, string target, List<string> actions )
 	{
 		var names = new List<string> { "bring", "goto", "return", "spectate" };
+		if ( state.Has( actor, SuperuserPermissions.AuditRead ) && state.Has( actor, "canticheat.view" ) ) names.Add( "acclip" );
 		for ( var i = 0; i < names.Count; i++ )
 		{
+			// A script shortcut is not a built-in control. Contributed actions go through SBWiring.
 			var command = state.Dispatcher.Find( names[i] );
-			if ( command is null || !state.Has( actor, command.Permission ) ) continue;
+			if ( command is null || command.Name != names[i] || !state.Has( actor, command.Permission ) ) continue;
 			if ( names[i] == "goto" || state.Resolver.MayAct( actor, command.Permission, target ).IsAllowed ) actions.Add( names[i] );
 		}
 	}
@@ -236,7 +282,7 @@ public static class SuperuserMenuPlayerLists
 		json["name"] = JsonValue.Create( SuperuserMenuJson.Name( state, steamId ) );
 		json["names"] = SuperuserMenuJson.Texts( seen is null ? new List<string>() : seen.Names() );
 		json["rank"] = JsonValue.Create( rank );
-		json["rankTitle"] = JsonValue.Create( SuperuserMenuJson.Title( rank ) );
+		json["rankTitle"] = JsonValue.Create( SuperuserMenuJson.Title( state, rank ) );
 		json["rankEnds"] = JsonValue.Create( RankEnds( state, steamId ) );
 		json["online"] = JsonValue.Create( connection is not null );
 		json["ping"] = JsonValue.Create( connection is null ? 0 : (int)connection.Ping );
@@ -254,7 +300,66 @@ public static class SuperuserMenuPlayerLists
 		if ( gag is not null && SuperuserMenuLists.SeesGags( state, actor ) ) restrictions.Add( SuperuserMenuJson.Record( state, gag, now ) );
 		json["restrictions"] = restrictions;
 		Actions( state, actor, steamId, connection is not null, ban, gag is not null, json );
+		ProfileControls( state, actor, steamId, connection is not null, json );
 		return SuperuserMenuJson.One( json );
+	}
+
+	static void ProfileControls( SuperuserHostState state, string actor, string target, bool online, JsonObject json )
+	{
+		var resolver = state.Resolver;
+		var level = resolver.Immunity( target );
+		var own = resolver.Immunity( actor );
+		json["rankProtected"] = JsonValue.Create( actor != target && actor != SuperuserRankResolver.Console &&
+			(level == SuperuserOwners.OwnerImmunity || level > own || (level == own && !resolver.EqualRankMayAct)) );
+		json["allowRank"] = JsonValue.Create( CanChangeRank( state, actor, target ) );
+
+		var contributions = state.Modules.PlayerProfile( state.FindPlayer( actor ), target, online, resolver.SettingRanks( target ) );
+		var prefix = contributions.ContainsKey( "prefixes" ) ? contributions["prefixes"] : null;
+		json["prefix"] = JsonValue.Create( prefix is null ? "" : prefix.Text );
+		json["allowPrefix"] = JsonValue.Create( prefix is not null && prefix.Editable && actor != target
+			&& state.Dispatcher.OwnerOf( "prefix" ) == "prefixes" && resolver.MayAct( actor, "prefixes.assign", target ).IsAllowed );
+
+		var badges = new JsonArray();
+		foreach ( var id in contributions.Keys )
+		{
+			if ( badges.Count >= SuperuserMenuProfile.MaximumBadges ) break;
+			if ( id == "prefixes" || contributions[id].Text == "" ) continue;
+			var badge = new JsonObject();
+			badge["id"] = JsonValue.Create( id );
+			badge["text"] = JsonValue.Create( contributions[id].Text );
+			badges.Add( badge );
+		}
+		json["badges"] = badges;
+
+		var commands = online && contributions.ContainsKey( "playercommands" );
+		var frozen = commands && contributions["playercommands"].Active;
+		json["frozen"] = JsonValue.Create( frozen );
+		if ( !commands || actor == target ) return;
+		var actions = json["actions"] as JsonArray;
+		ProfileCommand( state, actor, target, frozen ? "unfreeze" : "freeze", actions );
+		ProfileCommand( state, actor, target, "slay", actions );
+		ProfileCommand( state, actor, target, "respawn", actions );
+	}
+
+	// Changing a temporary rank also replaces the groups it would restore. Check those just as /rank does.
+	public static bool CanChangeRank( SuperuserHostState state, string actor, string target )
+	{
+		if ( state.Dispatcher.OwnerOf( "rank" ) != SuperuserDispatcher.SuperuserOwner ) return false;
+		if ( state.MayReleaseOwner( actor, target ) ) return true;
+		if ( !state.Resolver.MayChangeRank( actor, target, SuperuserRanks.PlayerGroup ).IsAllowed ) return false;
+		var stored = state.Data.Ranks.User( target );
+		if ( stored is not null && stored.IsTemporary )
+			foreach ( var group in stored.Restore() )
+				if ( !state.Resolver.MayChangeRank( actor, target, group ).IsAllowed ) return false;
+		return true;
+	}
+
+	static void ProfileCommand( SuperuserHostState state, string actor, string target, string name, JsonArray actions )
+	{
+		if ( state.Dispatcher.OwnerOf( name ) != "playercommands" ) return;
+		var command = state.Dispatcher.Find( name );
+		if ( command.Name == name && state.Resolver.MayAct( actor, command.PermissionFor( state.Resolver, actor ), target ).IsAllowed )
+			actions.Add( JsonValue.Create( name ) );
 	}
 
 	// History, notes and warning points with the history permission (else -1); addresses with admin.players.ip (else -1); evasion with admin.evasion.review (else -1)

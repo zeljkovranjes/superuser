@@ -14,14 +14,13 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 	const string SectionKey = "menu/section";
 	const string PoppedKey = "menu/popped";
 	const string ReduceMotionKey = "menu/reduce-motion";
-	const int MostSlots = 32;
+	// Include the built-in sections as well as tools registered by the 128 module catalogue.
+	const int MostSlots = 256;
 	const int MostPending = 16;
 	const int MostAdopted = 8;
 	const int MostLayers = 16;
 	// Panels looked through for a focused text field on a key press (a full menu has some 2000)
 	const int MostPanelsSearched = 4096;
-	const float StatusOkSeconds = 3.5f;
-	const float StatusErrorSeconds = 7f;
 	// A turn of the mouse wheel moves lists this share of the engine's own step (the owner found the full step too far)
 	const float WheelShare = 0.7f;
 	const int MostWheelDepth = 32;
@@ -31,22 +30,17 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 	List<int> _pending = new List<int>();
 	List<SuperuserWindow> _adopted = new List<SuperuserWindow>();
 	List<string> _done = new List<string>();
-	SuperuserTooltip _tooltip;
 	SuperuserWindow _main;
+	bool _closingMain;
+	bool _focusRail;
 	SuperuserMenuRail _rail;
 	Sandbox.UI.Panel _area;
-	Sandbox.UI.Panel _status;
-	Sandbox.UI.Label _statusIcon;
-	Sandbox.UI.Label _statusText;
-	SuperuserButton _statusAction;
-	SuperuserIconButton _statusClose;
-	System.Action _statusCallback;
-	float _statusUntil;
 	Sandbox.UI.Panel _away;
 	Sandbox.UI.Panel _preparing;
 	SuperuserIconButton _popOut;
 	string _current = "";
 	int _dataVersion = -1;
+	int _viewVersion = -1;
 	// A do-nothing callback made with the frame: a script reload makes every callback made before it throw, this one too
 	System.Action _canary;
 
@@ -67,9 +61,20 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 	/// <summary>The section in the main window ("" before it is built).</summary>
 	public string Current => _current;
 
+	public SuperuserMenuRail Rail => _rail;
+
+	// The shape overlay is a sibling so the whole menu can be hidden without unmounting the owning form.
+	public SBShapeEditor Shape { get; set; }
+
+	public override void OnDeleted()
+	{
+		if ( Shape is not null ) Shape.Stop();
+		base.OnDeleted();
+	}
+
 	public SuperuserMenuRoot()
 	{
-		_tooltip = SuperuserUiRoot.Prepare( this );
+		SuperuserUiRoot.Prepare( this );
 		StyleSheet.Load( StyleSheetPath );
 		AddClass( "superuser-menu" );
 		// Escape has one owner: SuperuserMenu reads the game's EscapePressed and calls Back
@@ -80,19 +85,7 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 	/// False once a script reload has made the callbacks of this tree stale (clicks would throw "The script closure is
 	/// no longer current"): the owner then makes the menu again. Cheap; ask about once a second.
 	/// </summary>
-	public bool CallbacksCurrent()
-	{
-		try
-		{
-			var canary = _canary;
-			canary();
-			return true;
-		}
-		catch ( System.Exception )
-		{
-			return false;
-		}
-	}
+	public bool CallbacksCurrent() => SuperuserUiSystem.CurrentCallback( _canary );
 
 	/// <summary>
 	/// While a panel in the menu has the keyboard (a dropdown's list, a context menu, a modal) the game sees no keys, so
@@ -100,11 +93,16 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 	/// </summary>
 	public override void OnButtonEvent( Sandbox.UI.ButtonEvent e )
 	{
-		// The button first: every click bubbles here too, and only these two keys need the focus search
+		// The button first: every click bubbles here too.
 		var button = e.Pressed && IsOpen ? SuperuserMenuKey.Normalize( e.Button ) : "";
 		var menuKey = button != "" && button == SuperuserMenuKey.Key();
 		var palette = button == "k" && e.HasCtrl;
-		if ( (!menuKey && !palette) || TextHasKeys() )
+		if ( button == "/" && !e.HasCtrl && !e.HasAlt && !e.HasShift && SearchShortcut( true ) )
+		{
+			e.StopPropagation = true;
+			return;
+		}
+		if ( (!menuKey && !palette) || (TextHasKeys() && !(palette && _rail is not null && _rail.Searching)) )
 		{
 			base.OnButtonEvent( e );
 			return;
@@ -119,6 +117,35 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		TogglePalette();
 	}
 
+	// The game key and the UI event share this dispatch. Focus next frame, after the slash character.
+	public bool SearchShortcut( bool queue )
+	{
+		if ( Shape is not null && Shape.Editing ) return false;
+		if ( LogSearch( queue ) ) return true;
+		if ( !IsOpen || _rail is null || _main.IsMinimised || _main.Parent != this || SuperuserMenuKey.Key() == "/" ) return false;
+		if ( SuperuserLayer.AnyOpen( this ) || TextHasKeys() ) return false;
+		if ( queue ) _focusRail = true;
+		return true;
+	}
+
+	// Slash belongs to Logs only when it occupies the front window.
+	public bool LogSearch( bool queue )
+	{
+		if ( !IsOpen || SuperuserMenuKey.Key() == "/" || SuperuserLayer.AnyOpen( this ) ) return false;
+		var slot = Find( "logs" );
+		if ( slot is null || !slot.Showing || !slot.Allowed || slot.Broken || slot.Section is not SuperuserLogsSection logs ) return false;
+		var target = slot.PoppedOut ? slot.Window : _main;
+		for ( int i = ChildrenCount - 1; i >= 0; i-- )
+		{
+			var window = GetChild( i, false ) as SuperuserWindow;
+			if ( window is null || window.IsMinimised || window.HasClass( "hidden" ) ) continue;
+			if ( window != target || TextHasKeys() ) return false;
+			if ( queue ) logs.QueueSearch();
+			return true;
+		}
+		return false;
+	}
+
 	// Whether a text field (or the menu-key field) under the menu has the keyboard: it keeps its keys
 	bool TextHasKeys()
 	{
@@ -129,19 +156,6 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 			if ( panel.HasFocus && (panel is Sandbox.UI.TextEntry || panel is SuperuserMenuKeyField) ) return true;
 		}
 		return false;
-	}
-
-	// The focused panel under the menu, if any, gives up the keyboard: the deepest one (its ancestors carry :focus too)
-	void BlurFocused()
-	{
-		Sandbox.UI.Panel focused = null;
-		var seen = 0;
-		foreach ( var panel in Descendants )
-		{
-			if ( ++seen > MostPanelsSearched ) break;
-			if ( panel.HasFocus ) focused = panel;
-		}
-		if ( focused is not null ) focused.Blur();
 	}
 
 	/// <summary>
@@ -180,8 +194,8 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		if ( step == 1 )
 		{
 			// The window alone: its type's first use is the longest part (some 80 ms cold). Its least size leaves a
-			// section room for a list beside its details (the rail takes 176)
-			_main = AddChild( new SuperuserWindow( "Superuser", MainPlace, 720f, 480f, 980f, 620f, true ) );
+			// section room for a list beside its details, even with the 220px rail.
+			_main = AddChild( new SuperuserWindow( "Superuser", MainPlace, 820f, 544f, 1120f, 728f, true ) );
 			_main.SetMenuOpen( IsOpen );
 			return;
 		}
@@ -192,7 +206,7 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		}
 		if ( step == 3 )
 		{
-			_rail.Fill( _slots );
+			SyncPages( true );
 			RefreshAllowed();
 			return;
 		}
@@ -231,7 +245,7 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		for ( int i = 0; i < _slots.Count; i++ )
 		{
 			var slot = _slots[i];
-			if ( !slot.Allowed || slot.Body is not null || slot.Broken ) continue;
+			if ( !slot.Allowed || slot.Body is not null || slot.Broken || slot.Section is SBPageSection ) continue;
 			var started = System.DateTime.UtcNow.Ticks;
 			SuperuserMenuDiscovery.Ensure( slot );
 			Log.Info( "Superuser menu: prewarmed " + slot.Id + " in " + ((System.DateTime.UtcNow.Ticks - started) / 10000.0).ToString( "0" ) + " ms" );
@@ -252,7 +266,7 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		}
 	}
 
-	// What the main window holds: the mark, the palette and pop-out icons, the rail, the section area and the status strip
+	// The title bar names the current tool even when it isn't one of the rail's favourites.
 	void BuildMain()
 	{
 		_main.AddClass( "menu-main" );
@@ -264,97 +278,33 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		var mark = SuperuserIcons.Add( bar, "superuser-mark" );
 		mark.AddClass( "brand-mark" );
 		bar.SetChildIndex( mark, 1 );
-		System.Action palette = () => { TogglePalette(); };
-		_main.Tools.AddChild( new SuperuserIconButton( "search", SuperuserLocale.Text( "Search sections, players, commands and settings" ), "Ctrl+K", palette ) );
 		System.Action popOut = () => { PopOut( _current ); };
 		_popOut = _main.Tools.AddChild( new SuperuserIconButton( "pop-out", SuperuserLocale.Text( "Pop out: this section in its own window" ), "", popOut ) );
 		var row = _main.Body.AddChild<Sandbox.UI.Panel>( "menu-row" );
 		System.Action<string> pick = id => { Go( id, "" ); };
 		_rail = row.AddChild( new SuperuserMenuRail( pick ) );
 		_area = row.AddChild<Sandbox.UI.Panel>( "menu-area" );
-		BuildStatus();
 		// Opened before the section was ready: said quietly until it shows
 		_preparing = _area.AddChild<Sandbox.UI.Panel>( "menu-state" );
 		_preparing.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Preparing" ) ) ).AddClass( "menu-state-text" );
 	}
 
-	void BuildStatus()
-	{
-		_status = _main.Body.AddChild<Sandbox.UI.Panel>( "menu-status idle" );
-		_statusIcon = SuperuserIcons.Add( _status, "check" );
-		_statusIcon.AddClass( "menu-status-icon" );
-		_statusText = SuperuserText.Clip( _status.AddChild( new Sandbox.UI.Label( "" ) ) );
-		_statusText.AddClass( "menu-status-text" );
-		System.Action run = RunStatusAction;
-		_statusAction = _status.AddChild( new SuperuserButton( "", "ghost", run ) );
-		_statusAction.AddClass( "menu-status-action hidden" );
-		System.Action dismiss = ClearStatus;
-		_statusClose = _status.AddChild( new SuperuserIconButton( "close", SuperuserLocale.Text( "Close" ), "", dismiss ) );
-		_statusClose.AddClass( "menu-status-close hidden" );
-	}
-
-	/// <summary>Shows a single quiet status message inside the main menu window's bottom strip.</summary>
-	public bool ShowStatus( string text, string kind, string actionLabel, System.Action action )
-	{
-		if ( _status is null || !_status.IsValid() || !IsOpen ) return false;
-		kind = kind ?? "info";
-		var icon = kind == "ok" ? "check" : kind == "warn" || kind == "error" ? "warning" : "superuser-mark";
-		SuperuserIcons.Set( _statusIcon, icon );
-		_status.SetClass( "idle", false );
-		_status.SetClass( "ok", kind == "ok" );
-		_status.SetClass( "warn", kind == "warn" );
-		_status.SetClass( "error", kind == "error" );
-		_statusText.Text = text ?? "";
-		_statusCallback = action;
-		var hasAction = action is not null && (actionLabel ?? "") != "";
-		if ( hasAction ) _statusAction.Text = actionLabel;
-		_statusAction.SetClass( "hidden", !hasAction );
-		_statusClose.SetClass( "hidden", kind != "error" && kind != "warn" );
-		_statusUntil = RealTime.Now + (kind == "error" || kind == "warn" ? StatusErrorSeconds : StatusOkSeconds);
-		return true;
-	}
-
-	void RunStatusAction()
-	{
-		var callback = _statusCallback;
-		ClearStatus();
-		if ( callback is not null ) callback();
-	}
-
-	void ClearStatus()
-	{
-		if ( _status is null || !_status.IsValid() ) return;
-		_statusUntil = 0f;
-		_statusCallback = null;
-		_statusText.Text = "";
-		_status.SetClass( "idle", true );
-		_status.SetClass( "ok", false );
-		_status.SetClass( "warn", false );
-		_status.SetClass( "error", false );
-		_statusAction.SetClass( "hidden", true );
-		_statusClose.SetClass( "hidden", true );
-	}
-
-	void TickStatus()
-	{
-		if ( _statusUntil <= 0f || _status is null || !_status.IsValid() ) return;
-		if ( RealTime.Now < _statusUntil || _status.HasHovered ) return;
-		ClearStatus();
-	}
 
 	/// <summary>Opens or closes the menu: every window hears it; closing writes what was remembered.</summary>
 	public void SetOpen( bool open )
 	{
 		if ( open && !Built ) BuildWindow();
 		if ( IsOpen == open ) return;
+		if ( !open && Shape is not null ) Shape.Stop();
 		IsOpen = open;
 		SetClass( "open", open );
 		// A field that has the keyboard lets go before its window leaves the tree: the engine keeps a detached focus, and
 		// the game would get no keys (a peek released with the cursor in a field)
 		if ( !open )
 		{
-			BlurFocused();
-			_tooltip.Clear();
+			_focusRail = false;
+			if ( _rail is not null ) _rail.ClearSearch();
+			SuperuserMenuSections.ReleaseKeys( this );
 		}
 		// The menu opening takes the screen: a command bar left open would cover its window
 		else SuperuserCommandBar.CloseIn( Game.ActiveScene );
@@ -365,7 +315,15 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		for ( int i = 0; !open && i < MostLayers && SuperuserLayer.CloseTop( this ); i++ )
 		{
 		}
-		if ( _main is not null ) _main.SetMenuOpen( open );
+		if ( _main is not null )
+		{
+			// The cached window is detached, never deleted, so it doesn't get a native :outro.
+			// Release input now and leave just the picture until its opacity reaches zero.
+			_main.SetClass( "menu-resuming", open && _closingMain );
+			_closingMain = !open && _main.Parent == this && !_main.IsPinned && !_main.HasClass( "placing" );
+			_main.SetClass( "menu-leaving", _closingMain );
+			if ( !_closingMain ) _main.SetMenuOpen( open );
+		}
 		for ( int i = 0; i < _slots.Count; i++ )
 			if ( _slots[i].PoppedOut ) _slots[i].Window.SetMenuOpen( open );
 		for ( int i = _adopted.Count - 1; i >= 0; i-- )
@@ -404,16 +362,28 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 	public void Frame()
 	{
 		if ( !Built ) return;
+		if ( _closingMain && _main.Opacity <= 0f )
+		{
+			_closingMain = false;
+			_main.SetMenuOpen( false );
+		}
 		var version = Data.Version();
 		if ( version != _dataVersion )
 		{
 			_dataVersion = version;
+			if ( _viewVersion != Data.ViewVersion ) SyncPages( false );
 			RefreshAllowed();
 		}
 		for ( int i = 0; i < _slots.Count; i++ ) FrameSlot( _slots[i] );
+		if ( _focusRail )
+		{
+			_focusRail = false;
+			if ( SearchShortcut( false ) && !LogSearch( false ) ) _rail.FocusSearch();
+		}
+		if ( IsOpen && Input.Keyboard.Pressed( "/" ) && !Input.Keyboard.Down( "ctrl" ) && !Input.Keyboard.Down( "rctrl" )
+			&& !Input.Keyboard.Down( "alt" ) && !Input.Keyboard.Down( "ralt" ) && !Input.Keyboard.Down( "shift" ) && !Input.Keyboard.Down( "rshift" ) )
+			SearchShortcut( true );
 		Answers();
-		TickStatus();
-		if ( IsOpen ) _tooltip.Follow();
 		SlowWheel();
 		SuperuserUiMemory.Flush( false );
 	}
@@ -471,7 +441,19 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 	{
 		var popped = slot.PoppedOut;
 		if ( popped && slot.PlaceWanted ) PlaceBeside( slot );
+		var window = popped ? slot.Window : _main;
 		var onScreen = slot.Body is not null && (IsOpen ? popped || slot.Id == _current : popped && slot.Window.IsPinned);
+		if ( onScreen && !window.IsMinimised )
+		{
+			// Respond to the actual host window, including docking and maximizing, not the monitor size.
+			var size = slot.Body.Box.Rect.Size * slot.Body.ScaleFromScreen;
+			if ( size.x > 0f && size.y > 0f )
+			{
+				slot.Body.SetClass( "compact", size.x < 740f );
+				if ( slot.Id == "modules" ) slot.Body.SetClass( "wide", size.x >= 1200f );
+				slot.Body.SetClass( "short", size.y < 480f );
+			}
+		}
 		if ( onScreen != slot.Showing )
 		{
 			slot.Showing = onScreen;
@@ -486,6 +468,7 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 	{
 		var slot = Find( id );
 		if ( slot is null || !slot.Allowed ) return;
+		_rail.ClearSearch();
 		Show( id );
 		if ( (key ?? "") != "" ) SuperuserMenuDiscovery.Open( slot, key );
 	}
@@ -500,6 +483,8 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 			var shown = Find( _current );
 			if ( shown is not null && !shown.PoppedOut && shown.Body is not null ) shown.Body.Parent = null;
 			_current = "";
+			_main.SetChip( "", false, "" );
+			_popOut.SetEnabled( false, "" );
 			return;
 		}
 		if ( _preparing is not null )
@@ -509,12 +494,14 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		}
 		if ( slot.PoppedOut )
 		{
+			if ( slot.Window.IsMinimised ) slot.Window.ToggleMinimised();
 			Front( slot.Window );
 			return;
 		}
 		var old = Find( _current );
 		if ( old is not null && old.Id != id && !old.PoppedOut && old.Body is not null ) old.Body.Parent = null;
 		_current = id;
+		_main.SetChip( slot.Section.Title(), false, "" );
 		if ( _away is not null ) _away.Parent = null;
 		if ( !SuperuserMenuDiscovery.Ensure( slot ) ) return;
 		if ( slot.Body.Parent is null ) slot.Body.Parent = _area;
@@ -532,7 +519,7 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		var section = slot.Section;
 		var place = "superuser/windows/" + id + ".json";
 		slot.PlaceWanted = !FileSystem.Data.FileExists( place );
-		var window = new SuperuserWindow( slot.Section.Title(), place, 360f, 240f, section.PopWidth(), section.PopHeight(), true );
+		var window = new SuperuserWindow( slot.Section.Title(), place, 590f, 410f, section.PopWidth(), section.PopHeight(), true );
 		window.AddClass( "menu-popped" );
 		window.AddClass( "menu-window-" + id );
 		window.Body.AddClass( "flush" );
@@ -569,8 +556,8 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		slot.Window = null;
 		window.Delete( true );
 		RememberPopped();
-		if ( IsOpen ) Show( id );
-		else if ( _current == id ) _current = "";
+		if ( IsOpen && slot.Allowed ) Show( id );
+		else if ( _current == id ) Show( FirstInMain() );
 		_rail.Mark( _current, _slots );
 	}
 
@@ -610,23 +597,27 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 	{
 		if ( !IsOpen ) return;
 		if ( SuperuserLayer.CloseTop( this ) ) return;
-		var slot = FrontSlot();
-		if ( slot is not null && slot.Showing && SuperuserMenuDiscovery.Back( slot ) ) return;
-		SetOpen( false );
-	}
-
-	// The section in the front window: the last window among the root's children draws on top
-	SuperuserMenuSlot FrontSlot()
-	{
+		if ( _rail is not null && _rail.ClearSearch() ) return;
+		// The last window draws on top. Its own close action knows how to handle unsaved work.
 		for ( int i = ChildrenCount - 1; i >= 0; i-- )
 		{
-			var child = GetChild( i, false );
-			if ( child is null || !child.HasClass( "superuser-window" ) ) continue;
-			if ( child.HasClass( "menu-main" ) ) return Find( _current );
-			for ( int s = 0; s < _slots.Count; s++ )
-				if ( _slots[s].PoppedOut && child.HasClass( "menu-window-" + _slots[s].Id ) ) return _slots[s];
+			var window = GetChild( i, false ) as SuperuserWindow;
+			if ( window is null || window.IsMinimised || window.HasClass( "hidden" ) ) continue;
+			if ( _adopted.Contains( window ) )
+			{
+				if ( window.RequestClose() ) return;
+				continue;
+			}
+			var slot = window == _main ? Find( _current ) : null;
+			if ( window != _main )
+			{
+				for ( int s = 0; s < _slots.Count; s++ )
+					if ( _slots[s].Window == window ) { slot = _slots[s]; break; }
+			}
+			if ( slot is not null && slot.Showing && (!slot.PoppedOut || slot.Window == window) && SuperuserMenuDiscovery.Back( slot ) ) return;
+			break;
 		}
-		return Find( _current );
+		SetOpen( false );
 	}
 
 	// A popped-out window is out of the tree while the menu is closed (unless pinned): nothing to bring forward then
@@ -691,11 +682,14 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 
 	void Answered( SuperuserMenuResult result, string done )
 	{
+		var succeeded = result.OnSuccess;
+		result.OnSuccess = null;
 		if ( result.State != "ok" )
 		{
 			SuperuserToasts.Show( this, result.Text != "" ? result.Text : SuperuserLocale.Text( "The server refused it." ), "error", "", null );
 			return;
 		}
+		if ( succeeded is not null ) succeeded();
 		if ( IsOpen && done == "" && SuperuserCommandBrowser.Show( this, Data, result ) is not null ) return;
 		var text = done != "" ? done : result.Text;
 		if ( text != "" ) SuperuserToasts.Show( this, text, "ok", "", null );
@@ -706,6 +700,56 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 	{
 		SetClass( "reduce-motion", on );
 		SuperuserUiMemory.SetFlag( ReduceMotionKey, on );
+	}
+
+	// Preserve the user's windows and inputs when only another module or a player's grants changed.
+	void SyncPages( bool initial )
+	{
+		_viewVersion = Data.ViewVersion;
+		var pending = new Dictionary<string, SBViewWire>();
+		foreach ( var view in Data.Views )
+			if ( view.Page ) pending[view.Id] = view;
+		var changed = initial;
+		for ( int i = _slots.Count - 1; i >= 0; i-- )
+		{
+			var slot = _slots[i];
+			if ( slot.Section is not SBPageSection section ) continue;
+			if ( pending.ContainsKey( slot.Id ) )
+			{
+				var next = pending[slot.Id];
+				pending.Remove( slot.Id );
+				var renamed = section.Replace( next );
+				if ( slot.Broken && section.Reload )
+				{
+					slot.Broken = false;
+					slot.Showing = false;
+					if ( slot.Body is not null ) slot.Body.DeleteChildren( true );
+				}
+				if ( !renamed ) continue;
+				if ( slot.PoppedOut ) slot.Window.Title = section.Title();
+				if ( _current == slot.Id ) _main.SetChip( section.Title(), false, "" );
+			}
+			else
+			{
+				slot.Allowed = false;
+				section.Hidden();
+				if ( slot.PoppedOut ) BringBack( slot.Id );
+				if ( slot.Body is not null ) slot.Body.Delete( true );
+				_slots.RemoveAt( i );
+			}
+			changed = true;
+		}
+		foreach ( var id in pending.Keys )
+		{
+			if ( _slots.Count >= MostSlots ) break;
+			var section = new SBPageSection( pending[id] );
+			_slots.Add( new SuperuserMenuSlot( section, id, section.Order() ) );
+			changed = true;
+		}
+		if ( !changed ) return;
+		_rail.Fill( _slots );
+		if ( !initial ) _rail.Mark( _current, _slots );
+		if ( _current != "" && Find( _current ) is null ) Show( FirstInMain() );
 	}
 
 	// Which sections the admin may see now; the main window leaves one that was taken away
@@ -725,7 +769,7 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		if ( _current != "" && !Allowed( _current ) ) Show( FirstInMain() );
 	}
 
-	bool Allowed( string id )
+	public bool Allowed( string id )
 	{
 		var slot = Find( id );
 		return slot is not null && slot.Allowed;
