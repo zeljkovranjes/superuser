@@ -402,6 +402,7 @@ public sealed class SBHub : Component, Component.INetworkListener
 			result["projects"] = Projects( state, id, index, viewer );
 			if ( op == "projects" && index )
 			{
+				result["publicCatalog"] = JsonValue.Create( !SBRegistryHost.Configured() );
 				var inventory = SBAddons.Get( host, true );
 				result["pins"] = SuperuserJson.TextArray( inventory.Pins );
 				result["features"] = SuperuserJson.TextArray( inventory.ActiveFeatures() );

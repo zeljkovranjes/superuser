@@ -9,6 +9,7 @@ public sealed class SBSubscription
 	string _actor;
 	string _hash;
 	bool _enable;
+	bool _local;
 	string _origin;
 	string _op;
 	System.Action<string> _done;
@@ -26,9 +27,17 @@ public sealed class SBSubscription
 		{
 			if ( old is not null && !old.Registry ) throw new Exception( "A local project uses this ID." );
 			_origin = SBRegistryHost.Origin();
+			_local = SBRegistryHost.PublicCatalog();
 			if ( actor == "" && old.Origin != _origin ) throw new Exception( "Registry changed. Review this subscription again." );
-			if ( !enable ) { _next = old; Send( "subscribe" ); }
-			else Send( "history" );
+			if ( enable ) { Send( "history" ); return; }
+			_next = old;
+			if ( _local )
+			{
+				if ( old is null || !old.Follow ) throw new Exception( "This server is not subscribed." );
+				Check();
+				Commit( null );
+			}
+			else Send( "subscribe" );
 		}
 		catch ( Exception e ) { Fail( e.Message ); }
 	}
@@ -71,33 +80,50 @@ public sealed class SBSubscription
 			{
 				var reviewed = SBRegistryHost.Reviewed( _id, _selected.Hash );
 				if ( reviewed.Version != _selected.Version ) throw new Exception( "Release metadata changed." );
-				var source = SuperuserJson.Text( result, "source", SBRegistryWire.MaxSource, "registry" );
-				_next = new SBProject();
-				_next.Id = _id;
-				_next.Files = SBRegistryWire.Unpack( result, source );
-				_next.Source = source;
-				_next.Hash = reviewed.Hash;
-				_next.Registry = true;
-				_next.ReleaseBuild = reviewed.MinSuperuser;
-				_next.Program = SBCompiler.Compile( source );
-				_next.Program.Version = reviewed.Version;
-				if ( _old is not null )
-				{
-					if ( _old.Program is null ) throw new Exception( "Repair the installed version before subscribing." );
-					var reason = SBUpdates.Review( _old.Program, _next.Program );
-					if ( reason != "" ) throw new Exception( reason + " Review the diff and approve manually." );
-				}
+				_next = Revision( reviewed, result );
 				SBModule.Validate( _host.State, _next.Program );
 				_host.State.Modules.Scripts.CheckPublisher( _id, reviewed.Hash );
 				foreach ( var project in _host.State.Modules.Scripts.Projects.Values )
 					if ( project.Program is not null && project.Program.Imports.ContainsKey( _id ) && project.Program.Imports[_id] != reviewed.Version )
 						throw new Exception( project.Id + " requires a different version. Update it before switching releases." );
-				if ( _actor != "" ) { Send( "subscribe" ); return; }
+				if ( _actor != "" )
+				{
+					if ( _local ) Commit( null );
+					else Send( "subscribe" );
+					return;
+				}
 			}
 			else if ( result["subscribed"].GetValue<bool>() != _enable ) throw new Exception( "Subscription changed. Refresh this module." );
 			Commit( result );
 		}
 		catch ( Exception e ) { Fail( e.Message ); }
+	}
+
+	SBProject Revision( SBRegistryEntry reviewed, JsonObject result )
+	{
+		// Following the installed pin changes consent, not the release. Still verify the publisher before committing.
+		if ( _old is not null && _old.Hash == reviewed.Hash )
+		{
+			if ( _old.Program.Version != reviewed.Version ) throw new Exception( "Release metadata changed." );
+			return _old;
+		}
+		var source = SuperuserJson.Text( result, "source", SBRegistryWire.MaxSource, "registry" );
+		var next = new SBProject();
+		next.Id = _id;
+		next.Files = SBRegistryWire.Unpack( result, source );
+		next.Source = source;
+		next.Hash = reviewed.Hash;
+		next.Registry = true;
+		next.ReleaseBuild = reviewed.MinSuperuser;
+		next.Program = SBCompiler.Compile( source );
+		next.Program.Version = reviewed.Version;
+		if ( _old is not null )
+		{
+			if ( _old.Program is null ) throw new Exception( "Repair the installed version before subscribing." );
+			var reason = SBUpdates.Review( _old.Program, next.Program );
+			if ( reason != "" ) throw new Exception( reason + " Review the diff and approve manually." );
+		}
+		return next;
 	}
 
 	void Latest( JsonObject result )
@@ -106,7 +132,7 @@ public sealed class SBSubscription
 		if ( items.Count == 0 ) throw new Exception( "No published releases." );
 		var row = SuperuserJson.Item( items, 0, "registry" );
 		_selected = new SBRegistryEntry( row );
-		if ( _actor == "" && !row["subscribed"].GetValue<bool>() )
+		if ( _actor == "" && !_local && !row["subscribed"].GetValue<bool>() )
 		{
 			_enable = false;
 			_next = _old;
@@ -128,6 +154,12 @@ public sealed class SBSubscription
 
 	void Commit( JsonObject result )
 	{
+		// A public subscription is server-local. No shared account or subscriber count is changed.
+		if ( result is null )
+		{
+			result = new JsonObject();
+			result["ok"] = JsonValue.Create( true );
+		}
 		if ( _next is not null )
 		{
 			var state = _host.State;

@@ -42,6 +42,7 @@ public sealed class SBRegistryDetail : Sandbox.UI.Panel
  	bool _stack;
  
  	public bool Idle => _pending == "";
+	public bool PublicCatalog => _owner.PublicCatalog;
  
  	public SBRegistryDetail( SBRegistry owner, SBRegistryEntry entry, JsonObject installed )
  	{
@@ -116,6 +117,14 @@ public sealed class SBRegistryDetail : Sandbox.UI.Panel
  		var listing = _owner.Listing;
  		System.Action subscribe = () => Subscribe( !Following() && !listing.Subscribed );
  		_subscribe = Reaction( actions, "registry-subscribe", "add", subscribe );
+		if ( !PublicCatalog ) AccountActions( actions, listing );
+		System.Action close = _owner.Dismiss;
+		header.AddChild( new SuperuserIconButton( "close", "Close", "", close ) ).AddClass( "inline-remove" );
+		_message = SBRegistryRow.Plain( this, "registry-secondary error hidden", "" );
+	}
+
+	void AccountActions( Sandbox.UI.Panel actions, SBRegistryEntry listing )
+	{
  		System.Action favorite = () => Rate( listing.Vote, !listing.Favorite );
 		_favorite = actions.AddChild( new SuperuserIconButton( "star", "Favorite", "", favorite ) );
 		_favorite.AddClass( "registry-reaction registry-favorite" );
@@ -127,9 +136,6 @@ public sealed class SBRegistryDetail : Sandbox.UI.Panel
 		_down = split.AddChild( new SuperuserIconButton( "thumbs-down", "Dislike", "", down ) );
 		_down.AddClass( "registry-reaction registry-down" );
 		_owner.HeroActions( actions );
- 		System.Action close = _owner.Dismiss;
- 		header.AddChild( new SuperuserIconButton( "close", "Close", "", close ) ).AddClass( "inline-remove" );
- 		_message = SBRegistryRow.Plain( this, "registry-secondary error hidden", "" );
  	}
  
 	public void Listed( bool visible )
@@ -156,6 +162,11 @@ public sealed class SBRegistryDetail : Sandbox.UI.Panel
 		SuperuserLatticeLoader.SetBusy( _subscribe, _pending == "registry.subscribe" );
  		_subscribe.Tooltip = subscribed ? "Unsubscribe and keep the installed version" : SubscriptionNotice( Following(), historical );
  		if ( _here is not null ) _here.SetEnabled( Idle && (historical || CanSubscribe()), "" );
+		_message.Text = _accountError;
+		_message.SetClass( "hidden", _accountError == "" );
+		_reviewTab.Text = "Reviews (" + listing.Reviews + ")";
+		_trust.Totals( listing );
+		if ( PublicCatalog ) return;
 		_favorite.Active = listing.Favorite;
 		_favorite.SetIcon( listing.Favorite ? "star-filled" : "star" );
  		_favorite.SetEnabled( Idle, "" );
@@ -166,10 +177,6 @@ public sealed class SBRegistryDetail : Sandbox.UI.Panel
  		_down.SetEnabled( Idle && !listing.Mine, "" );
  		_up.Tooltip = listing.Mine ? "You can’t vote on your own module." : listing.Vote == 1 ? "Remove like" : "Like";
  		_down.Tooltip = listing.Mine ? _up.Tooltip : listing.Vote == -1 ? "Remove dislike" : "Dislike";
- 		_message.Text = _accountError;
- 		_message.SetClass( "hidden", _accountError == "" );
- 		_reviewTab.Text = "Reviews (" + listing.Reviews + ")";
- 		_trust.Totals( listing );
  	}
  
  	void AnalyticsAccess()
