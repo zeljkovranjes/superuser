@@ -11,6 +11,9 @@ public sealed class SBCatalogBinding
 	bool _allowed;
 	int _version = -1;
 	int _cursor;
+	float _retry;
+	int _pages;
+	float _nextPage;
 
 	public SBCatalogBinding( Sandbox.UI.Panel parent, SBViewWire page, SBViewWire node, bool preview )
 	{
@@ -50,6 +53,7 @@ public sealed class SBCatalogBinding
 			if ( !_started ) return;
 			_started = false;
 			_cursor = 0;
+			_retry = 0f;
 			_pending = null;
 			_loaded = null;
 			if ( _view.IsValid && !_view.IsDeleting ) _view.Refresh( null );
@@ -57,7 +61,8 @@ public sealed class SBCatalogBinding
 		}
 		if ( !_view.IsVisible ) return;
 		if ( !_started ) _view.Submit( "list", "", "" );
-		else if ( _cursor != 0 ) Send( "list", new JsonObject(), _cursor, _pending.Revision );
+		else if ( _retry > 0f && RealTime.Now >= _retry ) Send( "list", new JsonObject(), 0, "" );
+		else if ( _cursor != 0 && RealTime.Now >= _nextPage ) Send( "list", new JsonObject(), _cursor, _pending.Revision );
 	}
 
 	void Submit( string action, string id, string value )
@@ -73,6 +78,8 @@ public sealed class SBCatalogBinding
 			catch ( Exception ) { _view.Error( "Paste the JSON exported by a stat editor." ); return; }
 		}
 		_pending = new SBStatSnapshot();
+		_pages = 0;
+		_nextPage = 0f;
 		if ( action != "list" ) _pending.Items = _loaded.Items;
 		Send( action, row, 0, action == "list" ? "" : _loaded.Revision );
 	}
@@ -80,6 +87,7 @@ public sealed class SBCatalogBinding
 	void Send( string action, JsonObject row, int cursor, string revision )
 	{
 		_cursor = 0;
+		_retry = 0f;
 		var hub = SBHub.Find();
 		if ( hub is null ) { _pending = null; _view.Error( "Catalog service disconnected." ); return; }
 		var pending = _pending;
@@ -90,7 +98,20 @@ public sealed class SBCatalogBinding
 			var error = SuperuserMenuHostRows.Text( reply, "error" );
 			if ( error == "" )
 			{
-				try { _cursor = SBStatWire.Append( _pending, reply ); }
+				// Stay in the existing busy state. Never merge an in-progress snapshot or retry a mutation.
+				if ( action == "list" && cursor == 0 && reply["loading"] is not null && reply["loading"].GetValue<bool>() )
+				{
+					_retry = RealTime.Now + 1.1f;
+					return;
+				}
+				try
+				{
+					_cursor = SBStatWire.Append( _pending, reply );
+					if ( action == "list" && SuperuserHost.IsHostMachine() && reply["local"] is not null && reply["local"].GetValue<bool>() )
+						_pending.Items = SBWeaponHost.Catalog();
+					// Leave room in the shared command bucket; it refills at one request per second.
+					if ( _cursor != 0 && ++_pages >= 4 ) _nextPage = RealTime.Now + 1.1f;
+				}
 				catch ( Exception e ) { error = e.Message; }
 			}
 			if ( error != "" ) { _pending = null; _view.Error( error ); return; }

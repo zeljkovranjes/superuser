@@ -8,6 +8,8 @@ public sealed class SBVm
 	public const int MaximumHostCalls = 128;
 
 	Dictionary<string, SBValue> _locals;
+	// Hosts read named arguments; only calls with names need a private table.
+	Dictionary<string, SBValue> _emptyNames;
 	List<string> _declared;
 	SBHost _host;
 	SBToken _site;
@@ -75,12 +77,6 @@ public sealed class SBVm
 		}
 	}
 
-	void Step( SBToken site )
-	{
-		_site = site;
-		Work( 1 );
-	}
-
 	void Work( int steps )
 	{
 		_steps -= steps;
@@ -98,8 +94,9 @@ public sealed class SBVm
 	{
 		if ( value.Text.Length > MaximumText ) throw new Exception( "Value exceeds 4096 characters." );
 		Spend( 16 + value.Text.Length * 2 );
+		if ( value.Kind == "string" ) return;
 		if ( value.Kind == "bool" && value.Text != "true" && value.Text != "false" ) throw new Exception( "Invalid boolean." );
-		if ( value.Kind == "player" && !SuperuserSteamId.IsValid( value.Text ) ) throw new Exception( "Invalid player handle." );
+		if ( value.Kind == "player" && !value.IsPlayer ) throw new Exception( "Invalid player handle." );
 		if ( SBChecker.Number( value.Kind ) )
 		{
 			if ( value.Kind == "int" && !SuperuserArgumentParser.IsInteger( value.Text ) ) throw new Exception( "Invalid integer." );
@@ -146,7 +143,8 @@ public sealed class SBVm
 		var start = _declared is null ? 0 : _declared.Count;
 		foreach ( var node in body )
 		{
-			Step( node.Site );
+			_site = node.Site;
+			Work( 1 );
 			if ( node.Op == "return" )
 			{
 				if ( node.Children is not null ) _result = Evaluate( node.Children[0], 1 );
@@ -182,7 +180,8 @@ public sealed class SBVm
 
 	SBValue Evaluate( SBNode node, int depth )
 	{
-		Step( node.Site );
+		_site = node.Site;
+		Work( 1 );
 		if ( depth > 25 ) throw new Exception( "Expression depth exceeded." );
 		if ( node.Op == "literal" ) return node.Literal;
 		if ( node.Op == "read" )
@@ -291,8 +290,8 @@ public sealed class SBVm
 	SBValue Invoke( SBNode node, int depth )
 	{
 		if ( --_calls < 0 ) throw new Exception( "Host call budget exceeded." );
-		var args = new List<SBValue>();
-		var named = new Dictionary<string, SBValue>();
+		var args = new List<SBValue>( node.Children is null ? 0 : node.Children.Count );
+		Dictionary<string, SBValue> named = null;
 		if ( node.Children is not null )
 		{
 			foreach ( var child in node.Children )
@@ -301,14 +300,18 @@ public sealed class SBVm
 				if ( value.Kind == "nil" && child.Type == "string" ) value = new SBValue( "string", "" );
 				if ( value.Kind == "nil" ) throw new Exception( "This call needs a value for " + child.Name + "." );
 				if ( child.Key == "" ) args.Add( value );
-				else named.Add( child.Key, value );
+				else (named ??= new Dictionary<string, SBValue>()).Add( child.Key, value );
 			}
 		}
 		_site = node.Site;
 		// Charge the digest workspace and UTF-8 copy even when a loop reuses the same input local.
 		if ( node.Name == "text.hash" ) Spend( 1200 + args[0].Text.Length * 3 );
 		SBValue result;
-		if ( node.Library == 0 ) result = _host.Call( node.Name, args, named );
+		if ( node.Library == 0 )
+		{
+			named ??= _emptyNames ??= new Dictionary<string, SBValue>();
+			result = _host.Call( node.Name, args, named );
+		}
 		else
 		{
 			var units = 0;
@@ -389,9 +392,12 @@ public sealed class SBVm
 
 	static double Numeric( SBValue value )
 	{
+		if ( value.HasNumber ) return value.ParsedNumber;
 		if ( !SBChecker.Number( value.Kind ) || !SuperuserArgumentParser.IsNumber( value.Text ) ) throw new Exception( "Expected a number." );
 		var n = SuperuserArgumentParser.ReadNumber( value.Text );
 		if ( !double.IsFinite( n ) || Math.Abs( n ) > SuperuserArgumentParser.MaximumMagnitude ) throw new Exception( "Number out of range." );
+		value.ParsedNumber = n;
+		value.HasNumber = true;
 		return n;
 	}
 

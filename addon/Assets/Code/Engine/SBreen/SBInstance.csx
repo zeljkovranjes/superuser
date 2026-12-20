@@ -55,6 +55,8 @@ public sealed class SBInstance : SBHost
 	public Dictionary<string, string> Shared = new Dictionary<string, string>();
 	string _permission;
 	Dictionary<string, List<SBHandler>> _events = new Dictionary<string, List<SBHandler>>();
+	HashSet<SBHandler> _trainingOnly;
+	readonly Dictionary<string, SBValue> _locals = new Dictionary<string, SBValue>();
 	JsonObject _kv;
 	string _from;
 	JsonObject _previous;
@@ -86,6 +88,7 @@ public sealed class SBInstance : SBHost
 			if ( handler.Name.StartsWith( "editor." ) || handler.Name.StartsWith( "preview." ) ) continue;
 			if ( !_events.ContainsKey( handler.Name ) ) _events[handler.Name] = new List<SBHandler>();
 			_events[handler.Name].Add( handler );
+			if ( SBTrainingHost.Guarded( handler ) ) (_trainingOnly ??= new HashSet<SBHandler>()).Add( handler );
 		}
 		foreach ( var name in _events.Keys ) _events[name].Sort( ( a, b ) => b.Priority.CompareTo( a.Priority ) );
 		foreach ( var capability in program.Capabilities )
@@ -280,8 +283,10 @@ public sealed class SBInstance : SBHost
 	public bool Observer( string name, List<SBValue> args, Connection viewer = null )
 	{
 		if ( !Listens( name ) ) return false;
+		var skipTraining = _trainingOnly is not null && (name == "motion.sample" || name == "motion.tick") && !SBTrainingHost.Available( this );
 		foreach ( var handler in _events[name] )
 		{
+			if ( skipTraining && _trainingOnly.Contains( handler ) ) continue;
 			Run( handler, viewer, args, false );
 			if ( Failed ) break;
 			if ( Cancelled ) return true;
@@ -320,15 +325,16 @@ public sealed class SBInstance : SBHost
 		_cancel = false;
 		try
 		{
-			var locals = new Dictionary<string, SBValue>();
-			if ( command ) locals["caller"] = new SBValue( "player", caller.SteamId.ToString() );
-			for ( int i = 0; i < handler.Args.Count; i++ ) locals[handler.Args[i].Name] = args[i];
-			(budget ?? new SBVm()).Execute( handler, locals, this );
+			// Run is non-reentrant. Reuse the table, never its contents or execution counters.
+			if ( command ) _locals["caller"] = new SBValue( "player", caller.SteamId.ToString() );
+			for ( int i = 0; i < handler.Args.Count; i++ ) _locals[handler.Args[i].Name] = args[i];
+			(budget ?? new SBVm()).Execute( handler, _locals, this );
 			Cancelled = _cancel;
 		}
 		catch ( Exception e ) { Fail( handler.Name + ": " + e.Message ); }
 		finally
 		{
+			_locals.Clear();
 			Caller = null;
 			Gate = "";
 			People = null;
@@ -424,6 +430,8 @@ public sealed class SBInstance : SBHost
 	public override SBValue Call( string name, List<SBValue> args, Dictionary<string, SBValue> named )
 	{
 		if ( !_running || Failed || _retired || ++_calls > SBVm.MaximumHostCalls ) throw new Exception( "Host-call limit reached." );
+		if ( name.StartsWith( "text." ) ) return SBDataText.Call( name, args );
+		if ( name.StartsWith( "math." ) ) return SBMath.Call( name, args );
 		if ( name.StartsWith( "pages." ) || name == "ui.web_view" || name == "ui.html_view" ) return Page( name, args );
 		if ( name == "http.get" || name == "http.head" )
 		{
@@ -478,9 +486,8 @@ public sealed class SBInstance : SBHost
 			_propAction = name;
 			return null;
 		}
-		if ( !_command && Binding is not null && SBRuleBinding.Hook( _event ) && !name.StartsWith( "settings." )
-			&& !name.StartsWith( "math." ) && !name.StartsWith( "text." ) ) return Binding.Call( _event, name, args );
-		if ( name.StartsWith( "math." ) ) return SBMath.Call( name, args );
+		if ( !_command && Binding is not null && SBRuleBinding.Hook( _event ) && !name.StartsWith( "settings." ) )
+			return Binding.Call( _event, name, args );
 		if ( name == "training.key" || name == "training.size" )
 		{
 			if ( _samples is null ) return name == "training.key" ? SBDataValue.Text( "" ) : SBDataValue.Int( 0 );
@@ -566,7 +573,7 @@ public sealed class SBInstance : SBHost
 			if ( host is null || host.State != State || host.Adapter is null || !SuperuserHost.IsHostMachine() ) throw new Exception( "Game queries unavailable." );
 			return host.Adapter.ScriptQuery( this, name, args );
 		}
-		if ( name.StartsWith( "people." ) || name.StartsWith( "metrics." ) || name.StartsWith( "text." )
+		if ( name.StartsWith( "people." ) || name.StartsWith( "metrics." )
 			|| name.StartsWith( "server." ) && name != "server.lock" && name != "server.unlock" ) return SBDataApi.Call( this, name, args );
 		if ( name.StartsWith( "settings." ) )
 		{
@@ -580,11 +587,9 @@ public sealed class SBInstance : SBHost
 		}
 		if ( name.StartsWith( "player." ) )
 		{
-			var id = args[0].Text;
-			if ( args[0].Kind != "player" || !SuperuserSteamId.IsValid( id ) ) throw new Exception( "Player handle required." );
-			var connection = State.FindPlayer( id );
-			if ( name == "player.name" ) return Text( connection is null ? id : connection.DisplayName );
+			var id = SBDataValue.Handle( args[0] );
 			if ( name == "player.id" ) return Text( id );
+			if ( name == "player.name" ) return Text( State.FindPlayer( id )?.DisplayName ?? id );
 			if ( name == "player.rank" ) return Text( State.Resolver.RankGroup( id ) );
 		}
 		if ( name == "hasPerm" ) return SBDataValue.Bool( Caller is not null && SBDataValue.LocalPermission( Program, args[0].Text ) && State.Has( Caller.SteamId.ToString(), args[0].Text ) );

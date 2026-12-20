@@ -275,15 +275,8 @@ public static class SuperuserArgumentParser
 	// The digits of a number from 0 (a long's minimum can't be negated; the parser never reads one)
 	static string Digits( long value )
 	{
-		if ( value <= 0 ) return "0";
-		var text = "";
-		for ( var i = 0; i < 20 && value > 0; i++ )
-		{
-			text = (char)('0' + (int)(value % 10)) + text;
-			value /= 10;
-		}
-
-		return text;
+		// Nonnegative integer formatting emits ASCII digits with no sign or separators.
+		return value <= 0 ? "0" : value.ToString();
 	}
 
 	static SuperuserParseResult Failed( string error, List<SuperuserPlayerCandidate> choices ) => new SuperuserParseResult( null, error, choices );
