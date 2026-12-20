@@ -1,11 +1,10 @@
 /// <summary>
-/// One section of the admin menu (Home, Players, Bans, …, or a module's own): a class with a public parameterless
-/// constructor deriving from this, found among the loaded scripts when the menu is built (no list to edit). The rail
+/// One approved native section of the admin menu, or a host-projected module page. The rail
 /// shows every section whose <see cref="Permission"/> the admin has, in <see cref="Order"/>.
 /// The menu makes one instance per section, the first time it is shown, and calls <see cref="Build"/> once with the
 /// panel to fill; that panel stays the section's for good: popping the section out into its own window moves the
 /// same panel there (nothing is rebuilt, state is kept), closing the window moves it back.
-/// Members name only engine types, so a module in any addon can derive from it. Reach the menu's data and requests
+/// Members name only engine types for Breen inheritance. Reach the menu's data and requests
 /// from any panel inside the section with <see cref="SuperuserMenuSections"/> (Data, Run, Go).
 /// </summary>
 public class SuperuserMenuSection
@@ -36,8 +35,8 @@ public class SuperuserMenuSection
 	}
 
 	/// <summary>
-	/// The permission key it needs (e.g. <c>admin.bans.view</c>), or several separated by '|' of which any one will do
-	/// (at most 8); "" shows it to every admin.
+	/// The permission key it needs (e.g. <c>admin.bans.view</c>), or several separated by '|' of which any one will do;
+	/// "" shows it to every admin.
 	/// </summary>
 	public virtual string Permission() => "";
 
@@ -74,6 +73,9 @@ public class SuperuserMenuSection
 
 	/// <summary>Escape: back out one level inside the section (close a detail, clear a search); false when there is nothing to back out of (the menu then closes).</summary>
 	public virtual bool Back() => false;
+
+	/// <summary>Optional detail window callable before Build, without navigating away from the caller.</summary>
+	public System.Action<Sandbox.UI.Panel, string> Overlay { get; set; }
 
 	/// <summary>Show the thing <paramref name="key"/> names (a player's SteamID, a setting's key), as the palette or another section asks; "" just shows the section.</summary>
 	public virtual void Open( string key )

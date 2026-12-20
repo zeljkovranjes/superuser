@@ -1,0 +1,197 @@
+// The role header and the page controls stay put. The properties and the matching cards share the available height.
+.ranks-permissions
+{
+	flex-direction: column;
+	flex-grow: 1;
+	flex-basis: 0;
+	min-height: 0;
+	min-width: 0;
+
+	.rank-permission-scroll, .rank-permission-cards
+	{
+		flex-direction: column;
+		min-width: 0;
+		gap: $s-2;
+	}
+	.rank-permission-scroll
+	{
+		flex-grow: 1;
+		flex-basis: 0;
+		min-height: 0;
+		overflow-x: hidden;
+		padding-bottom: $s-1;
+	}
+	.rank-permission-cards { flex-shrink: 0; }
+	.ranks-toolbar
+	{
+		.ranks-search { flex-grow: 1; flex-basis: 0; min-width: 128px; }
+		.ranks-scope { width: 164px; max-width: 100%; }
+		.cell { padding: 0 $s-1; }
+	}
+	.ui-empty.error { color: $red-text; }
+	.superuser-pager
+	{
+		.numbers { min-width: 0; flex-shrink: 1; }
+		.number { min-width: 22px; font-size: $fs-kbd; }
+		.gap { min-width: 12px; }
+	}
+
+	.ranks-settings, .rank-permission-card
+	{
+		flex-direction: column;
+		flex-shrink: 0;
+		min-width: 0;
+		background-color: rgba( $text, 0.02 );
+		border: 1px solid $hairline;
+		border-radius: $radius;
+		overflow: hidden;
+	}
+	.rank-permission-card .ui-heading
+	{
+		min-height: 26px;
+		padding: 0 $s-3;
+		color: $text-time;
+	}
+	.rank-permission-row
+	{
+		flex-direction: column;
+		flex-shrink: 0;
+		min-width: 0;
+		padding: $s-1 $s-2 $s-1 $s-3;
+		border-top: 1px solid $hairline;
+		gap: $s-1;
+		&:hover { background-color: $tone-subtle; }
+	}
+	.permission-line
+	{
+		flex-direction: row;
+		flex-wrap: wrap;
+		align-items: center;
+		min-width: 0;
+		gap: $s-1;
+		> .superuser-icon-button .superuser-icon { color: $text-2; }
+	}
+	.permission-words
+	{
+		flex-direction: column;
+		justify-content: center;
+		flex-grow: 1;
+		flex-basis: 128px;
+		min-width: 0;
+	}
+	.permission-title { font-size: $fs-label; font-weight: 600; color: $text-strong; }
+	.permission-key
+	{
+		font-family: $font-ui;
+		font-size: $fs-kbd;
+		line-height: 16px;
+		white-space: normal;
+		color: $text-soft;
+		&:first-child { color: $text; }
+	}
+	.permission-description, .permission-via
+	{
+		white-space: normal;
+		font-size: $fs-label;
+		line-height: 18px;
+		color: $text-2;
+	}
+	.permission-description { padding: 0 $s-1 $s-1 0; }
+	.permission-choice.superuser-jelly-radio
+	{
+		width: 212px;
+		max-width: 100%;
+		margin-left: auto;
+		flex-wrap: nowrap;
+		padding-top: $s-1;
+		padding-bottom: $s-1;
+		gap: $s-1;
+		.jelly-chip { flex-grow: 1; flex-basis: 0; }
+		.jelly-skin { width: 100%; padding: 0 $s-1; height: 22px; }
+		.jelly-label { font-size: $fs-kbd; text-align: center; transform: translateY( 1px ); }
+		&.disabled .jelly-chip.selected .jelly-skin { background-color: $bg-well; }
+		&.disabled .jelly-chip.selected .jelly-label { color: $text-2; }
+	}
+	.permission-origin
+	{
+		flex-direction: row;
+		align-items: center;
+		flex-wrap: wrap;
+		column-gap: $s-2;
+		min-width: 0;
+		margin-top: 2px;
+		.status-badge { height: 18px; font-size: $fs-section; }
+		.permission-via { flex-shrink: 1; min-width: 0; font-size: $fs-kbd; color: $status-ok-soft; }
+		.permission-via.denied { color: $red-text; }
+	}
+}
+
+// The same controls as Settings, paired when space permits. Never compress a label into the adjacent field.
+.ranks-settings
+{
+	.rank-property-pair
+	{
+		flex-direction: row;
+		flex-wrap: wrap;
+		flex-shrink: 0;
+		align-items: center;
+		min-width: 0;
+		border-top: 1px solid $hairline;
+		&:first-child { border-top: 0; }
+	}
+	.superuser-row
+	{
+		flex-grow: 1;
+		flex-basis: 248px;
+		flex-shrink: 1;
+		min-width: 0;
+		column-gap: $s-2;
+		padding: $s-1 $s-2;
+		border-radius: 0;
+		&:hover { background-color: $tone-subtle; }
+		.row-label { width: 36%; }
+		.row-name { white-space: normal; font-size: $fs-label; font-weight: 600; color: $text-soft; }
+		> .superuser-field, > .superuser-slider, > .superuser-dropdown { min-width: 96px; }
+		.superuser-dropdown .field { padding: 0 $s-2; }
+		.superuser-dropdown .text { font-size: $fs-label; }
+		.superuser-slider { gap: $s-1; }
+		.superuser-slider .number, .superuser-slider .number-entry { width: 36px; }
+	}
+	.rank-colour, .rank-inheritance
+	{
+		flex-direction: row;
+		align-items: center;
+		flex-grow: 1;
+		flex-basis: 0;
+		min-width: 120px;
+		gap: $s-1;
+	}
+	.rank-colour
+	{
+		.superuser-swatch { width: $row; height: $row; border-radius: $radius-sm; }
+		.superuser-button { flex-shrink: 1; min-width: 0; padding: 0 $s-1; font-family: $font-ui; font-size: $fs-kbd; }
+		.superuser-icon-button { margin-left: auto; }
+	}
+	.rank-inheritance, .ranks-parents { flex-wrap: wrap; }
+	.rank-inheritance .superuser-dropdown { flex-grow: 1; flex-basis: 64px; min-width: 64px; }
+	.ranks-parents
+	{
+		flex-direction: row;
+		align-items: center;
+		min-width: 0;
+		max-width: 100%;
+		gap: $s-1;
+	}
+	.ranks-parent
+	{
+		flex-direction: row;
+		align-items: center;
+		max-width: 100%;
+		min-width: 0;
+		padding-left: $s-2;
+		background-color: $bg-well;
+		border-radius: $radius-sm;
+		font-size: $fs-label;
+		.superuser-icon-button { width: $s-5; height: $row; }
+	}
+}

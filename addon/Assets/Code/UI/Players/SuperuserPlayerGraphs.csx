@@ -11,56 +11,36 @@ public static class SuperuserPlayerGraphs
 	const int MaxItems = 64;
 
 	/// <summary>Fills the 4 compact KPI metric tiles at the top of the Overview tab.</summary>
-	public static void FillKpis( Sandbox.UI.Panel into, SuperuserMenuProfile head, bool flagsShown, int flagCount, int alertScore )
+	public static void FillKpis( Sandbox.UI.Panel into, SuperuserMenuProfile head )
 	{
 		into.DeleteChildren( true );
 		var playVal = head.Sessions > 0 ? SuperuserPlayersText.Span( head.PlaytimeMinutes ) : SuperuserLocale.Text( "Never seen" );
 		var avgMin = head.Sessions > 0 ? head.PlaytimeMinutes / Math.Max( 1, head.Sessions ) : 0;
 		var playSub = head.Sessions > 0
-			? head.Sessions + (head.Sessions == 1 ? " session" : " sessions") + (avgMin > 0 ? " · " + SuperuserPlayersText.Span( avgMin ) + " avg" : "")
+			? head.Sessions + (head.Sessions == 1 ? " session" : " sessions") + (avgMin > 0 ? " / " + SuperuserPlayersText.Span( avgMin ) + " avg" : "")
 			: SuperuserLocale.Text( "No sessions recorded" );
 		Kpi( into, SuperuserLocale.Text( "Playtime" ), playVal, playSub, "" );
 
 		var hasHist = head.HistoryCount >= 0;
 		var warnVal = !hasHist ? "-" : head.WarningPoints > 0 ? head.WarningPoints + " pts" : "0 pts";
-		var warnTone = !hasHist ? "" : head.WarningPoints > 0 ? "warn" : "ok";
+		var warnTone = hasHist && head.WarningPoints > 0 ? "warn" : "quiet";
 		var warnSub = !hasHist ? SuperuserLocale.Text( "No history access" )
 			: head.HistoryCount == 0 && head.NotesCount <= 0 ? SuperuserLocale.Text( "Clean record" )
-			: head.HistoryCount + " records · " + Math.Max( 0, head.NotesCount ) + " notes";
+			: head.HistoryCount + " records / " + Math.Max( 0, head.NotesCount ) + " notes";
 		Kpi( into, SuperuserLocale.Text( "Warnings" ), warnVal, warnSub, warnTone );
 
-		if ( head.EvasionScore >= 0 )
-		{
-			var scoreTone = head.EvasionScore >= alertScore ? "error" : head.EvasionScore > 0 ? "warn" : "ok";
-			var scoreVal = head.EvasionScore <= 100 ? head.EvasionScore + " / 100" : head.EvasionScore.ToString();
-			var linkedSub = head.LinkedCount > 0 ? head.LinkedCount + " linked" : SuperuserLocale.Text( "No linked accounts" );
-			Kpi( into, SuperuserLocale.Text( "Evasion risk" ), scoreVal, linkedSub, scoreTone );
-		}
-		else
-		{
-			var firstVal = head.FirstSeenTicks > 0 ? SuperuserMenuTime.Ago( head.FirstSeenTicks ) : SuperuserLocale.Text( "Never" );
-			Kpi( into, SuperuserLocale.Text( "First seen" ), firstVal, head.FirstSeenTicks > 0 ? SuperuserPlayersText.Utc( head.FirstSeenTicks ) : "", "" );
-		}
-
-		if ( flagsShown )
-		{
-			var val = flagCount < 0 ? "..." : flagCount.ToString();
-			var tone = flagCount > 0 ? "warn" : flagCount == 0 ? "ok" : "";
-			var sub = flagCount == 0 ? SuperuserLocale.Text( "No flags" ) : SuperuserLocale.Text( "Recent flags" );
-			Kpi( into, SuperuserLocale.Text( "Anticheat" ), val, sub, tone );
-		}
-		else
-		{
-			var seenVal = head.Online ? SuperuserLocale.Text( "Online" ) : head.LastSeenTicks > 0 ? SuperuserMenuTime.Ago( head.LastSeenTicks ) : SuperuserLocale.Text( "Never" );
-			var seenSub = head.Online ? head.Ping + " ms" : head.LastSeenTicks > 0 ? SuperuserPlayersText.Utc( head.LastSeenTicks ) : "";
-			Kpi( into, SuperuserLocale.Text( "Status" ), seenVal, seenSub, head.Online ? "ok" : "" );
-		}
+		var ping = head.Online ? head.Ping + " ms" : "-";
+		var tone = !head.Online ? "quiet" : head.Ping >= 180 ? "error" : head.Ping >= 100 ? "warn" : "";
+		Kpi( into, SuperuserLocale.Text( "Ping" ), ping, SuperuserLocale.Text( head.Online ? "Online" : "Offline" ), tone );
+		var last = head.Online ? SuperuserLocale.Text( "Now" ) : head.LastSeenTicks > 0 ? SuperuserMenuTime.Ago( head.LastSeenTicks ) : "-";
+		var first = head.FirstSeenTicks > 0 ? SuperuserMenuTime.Ago( head.FirstSeenTicks ) : "-";
+		Kpi( into, SuperuserLocale.Text( "Last seen" ), last, SuperuserLocale.Text( "First seen" ) + ": " + first, "" );
 	}
 
 	static void Kpi( Sandbox.UI.Panel into, string label, string value, string sub, string tone )
 	{
 		var card = into.AddChild<Sandbox.UI.Panel>( "profile-kpi" );
-		card.AddChild( new Sandbox.UI.Label( label ) ).AddClass( "profile-kpi-label" );
+		SuperuserText.Clip( card.AddChild( new Sandbox.UI.Label( label ) ) ).AddClass( "profile-kpi-label" );
 		var val = SuperuserText.Clip( card.AddChild( new Sandbox.UI.Label( value ) ) );
 		val.AddClass( "profile-kpi-value" );
 		if ( tone != "" ) val.AddClass( tone );
@@ -120,6 +100,7 @@ public static class SuperuserPlayerGraphs
 			var warn = dayWarn[d];
 			var total = severe + warn;
 			col.Tooltip = $"{date.Year:0000}-{date.Month:00}-{date.Day:00}: " + (total == 0 ? "no events" : total + (total == 1 ? " event" : " events"));
+			col.TooltipClass = "superuser-tooltip";
 			var bar = col.AddChild<Sandbox.UI.Panel>( "profile-bar-fill" );
 			if ( total == 0 )
 			{
@@ -161,9 +142,15 @@ public static class SuperuserPlayerGraphs
 	{
 		into.DeleteChildren( true );
 		var head = into.AddChild<Sandbox.UI.Panel>( "profile-card-head" );
-		head.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Ban-evasion risk" ) ) ).AddClass( "profile-card-title" );
 		var tone = score >= alert ? "error" : score > 0 ? "warn" : "ok";
-		var val = head.AddChild( new Sandbox.UI.Label( (score <= 100 ? score + " / 100" : score.ToString()) + " · alert " + alert ) );
+		if ( into.HasClass( "profile-risk" ) )
+		{
+			into.SetClass( "high", score >= alert );
+			into.SetClass( "suspect", score > 0 && score < alert );
+			StatusBadge.Add( head, SuperuserLocale.Text( score >= alert ? "High risk" : score > 0 ? "Suspicious" : "Clean" ), tone );
+		}
+		else head.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Ban-evasion risk" ) ) ).AddClass( "profile-card-title" );
+		var val = head.AddChild( new Sandbox.UI.Label( (score <= 100 ? score + " / 100" : score.ToString()) + "   Alert " + alert ) );
 		val.AddClass( "profile-card-meta" );
 		val.AddClass( tone );
 

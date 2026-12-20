@@ -33,6 +33,18 @@ public sealed class SuperuserMenuSubscriber
 		return true;
 	}
 
+	/// <summary>Only a visible rule list subscribes to the catalog. Losing the last one drops
+	/// the client's choices, so granting access later must resend even an unchanged catalog.</summary>
+	public bool WantsRegisteredTools( JsonArray changedSettings )
+	{
+		if ( changedSettings is null ) return _sent.ContainsKey( "registeredTools" );
+		foreach ( var node in changedSettings )
+			if ( node is JsonObject item && SuperuserSettings.Text( item, "listUI" ) == "rule_list"
+				&& SuperuserSettings.Text( item, "catalog" ) == "registered_tools" ) return true;
+		_sent.Remove( "registeredTools" );
+		return false;
+	}
+
 	/// <summary>The message with the pending parts went out.</summary>
 	public void Commit()
 	{

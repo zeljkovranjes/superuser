@@ -23,6 +23,14 @@ public sealed class SuperuserMenuPage
 	public int Count { get; set; }
 	public int Pages { get; set; } = 1;
 
+	/// <summary>Outstanding tickets before queue filters, on report pages only.</summary>
+	public int OpenReports { get; set; }
+
+	/// <summary>Unfiltered visible restrictions and the first expiry on any page, on the host clock.</summary>
+	public int ActiveRestrictions { get; set; }
+	public long ServerTicks { get; set; }
+	public long NextExpiryTicks { get; set; }
+
 	/// <summary>
 	/// At most <see cref="PageSize"/> items; cast each with <c>as</c> to the list's row class (restrictions:
 	/// <see cref="SuperuserMenuRestriction"/>; players and recent: SuperuserMenuPlayer; …) or, for a module's own list,

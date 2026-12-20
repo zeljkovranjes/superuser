@@ -1,0 +1,171 @@
+// Only the destination list scrolls; search, All tools and language stay in reach.
+.menu-rail
+{
+	width: 220px;
+	flex-shrink: 0;
+	flex-direction: column;
+	min-height: 0;
+	background-color: $bg-raised;
+	border-right: 1px solid $hairline;
+
+	.rail-top
+	{
+		flex-direction: column;
+		flex-shrink: 0;
+		padding: $s-2 $s-2 6px $s-2;
+		gap: 6px;
+		border-bottom: 1px solid $hairline;
+	}
+
+	.rail-entries
+	{
+		flex-direction: column;
+		flex-grow: 1;
+		flex-basis: 0;
+		min-height: 0;
+		gap: $s-2;
+		padding: $s-2;
+	}
+
+	.rail-empty { padding: $s-2; font-size: $fs-kbd; white-space: normal; }
+	.rail-band, .rail-items { flex-direction: column; flex-shrink: 0; }
+	.hidden, .rail-band.folded .rail-items { display: none; }
+	.rail-band.folded .rail-chevron { transform: rotate( -90deg ); }
+	.rail-band.folded.selected .rail-group { color: $accent; }
+
+	// Reveal matching rows without toggling the group's saved fold.
+	.rail-entries.filtering
+	{
+		.rail-band.folded .rail-items { display: flex; }
+		.rail-group { pointer-events: none; }
+		.rail-chevron { display: none; }
+	}
+
+	.rail-group, .rail-entry
+	{
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 0;
+		gap: $s-2;
+		padding: 0 $s-2;
+		border-radius: $radius-sm;
+		cursor: pointer;
+		transition: background-color $t-hover $ease-out, color $t-hover $ease-out;
+		&:hover, &:focus { background-color: rgba( #ffffff, 0.04 ); color: $text; }
+		&:active { background-color: $tone-press; }
+	}
+
+	.rail-group { height: 24px; color: $text-3; }
+	.ui-caption, .rail-name
+	{
+		flex-grow: 1;
+		height: 100%;
+		align-items: center;
+	}
+	.ui-caption { padding-top: 1px; }
+	.rail-chevron
+	{
+		width: 12px;
+		height: 12px;
+		font-size: 12px;
+		color: $text-3;
+		transition: transform $t-open $ease-out;
+	}
+
+	.rail-entry
+	{
+		position: relative;
+		height: $row-nav;
+		color: $text-soft;
+		.rail-icon { color: $text-2; transition: color $t-hover $ease-out; }
+		&:hover .rail-icon, &:focus .rail-icon { color: $text; }
+		.rail-name { height: $row-nav; padding-top: 1px; font-size: 12px; }
+		&.current
+		{
+			background-image: linear-gradient( to right, rgba( $accent, 0.20 ), rgba( $accent, 0 ) );
+			color: #ffffff;
+			.rail-icon { color: #ffffff; }
+			.rail-name { font-weight: 600; }
+		}
+		.rail-popped { display: none; width: 14px; height: 14px; font-size: 14px; color: $text-2; }
+		&.popped .rail-popped { display: flex; }
+		.rail-count
+		{
+			flex-shrink: 0;
+			align-items: center;
+			text-align: center;
+			min-width: $icon;
+			height: $icon;
+			padding: 0 $s-1;
+			border-radius: $radius-compact;
+			background-color: rgba( $amber, $status-fill );
+			color: $amber;
+			font-family: $font-ui;
+			font-size: 10px;
+			font-variant-numeric: tabular-nums;
+		}
+	}
+
+	.rail-ext
+	{
+		flex-shrink: 0;
+		font-family: $font-ui;
+		font-size: 10px;
+		color: $text-3;
+		pointer-events: none;
+	}
+	.rail-packages .rail-ext { display: none; }
+
+	.rail-launcher
+	{
+		color: $text;
+		.rail-name { font-weight: 600; }
+	}
+}
+
+.superuser-modal.tool-browser
+{
+	height: 552px;
+	.modal-body { min-height: 0; flex-basis: 0; overflow: hidden; }
+	.modal-footer { min-height: 40px; padding: 0 18px; flex-wrap: nowrap; align-items: center; }
+	.tool-help, .tool-count { height: 40px; align-items: center; padding-top: 1px; }
+	.tool-help { flex-grow: 1; min-width: 0; color: $text-2; font-size: $fs-label; }
+	.tool-count { flex-shrink: 0; font-family: $font-ui; font-size: $fs-label; color: $text-2; }
+
+	.tool-directory, .tool-results { flex-direction: column; flex-grow: 1; min-height: 0; }
+	.tool-directory { gap: $s-3; }
+	.tool-results { flex-basis: 0; padding-right: 0; }
+	.tool-spacer { flex-shrink: 0; pointer-events: none; }
+	.tool-empty { padding: $s-3 $s-2; color: $text-2; font-size: $fs-body; }
+	.hidden { display: none; }
+
+	.tool-choice
+	{
+		flex-direction: row;
+		flex-shrink: 0;
+		align-items: center;
+		padding: 0 $s-1 0 $s-3;
+		gap: $s-2;
+		border-radius: $radius;
+		cursor: pointer;
+		color: $text;
+		transition: background-color $t-hover $ease-out;
+		&:hover { background-color: $row-hover; }
+		&.highlight { background-color: $bg-selected; }
+		&.highlight:hover { background-color: $row-selected-hover; }
+		.tool-icon { margin-right: $s-1; color: $text-2; }
+		.tool-title { flex-grow: 1; font-size: $fs-body; }
+		&.current .tool-icon { color: $accent; }
+		&.current .tool-title { font-weight: 600; color: $accent; }
+		.tool-group { max-width: 30%; font-size: $fs-label; color: $text-2; }
+		.tool-star.favorite .superuser-icon { color: $accent; opacity: 1; }
+		.superuser-icon-button.key-focus { background-color: $row-selected-hover; }
+		.superuser-icon-button.unavailable { display: none; }
+	}
+}
+
+.reduce-motion
+{
+	.menu-rail .rail-entry, .menu-rail .rail-group, .menu-rail .rail-chevron,
+	.menu-rail .rail-entry .rail-icon, .tool-browser .tool-choice { transition: none; }
+}

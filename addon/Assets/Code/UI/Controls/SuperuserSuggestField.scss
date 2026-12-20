@@ -1,8 +1,6 @@
-@import "/Code/UI/Controls/SuperuserPalette.scss";
+@import "/Code/UI/Controls/_tokens.scss";
 
-// SuperuserSuggestField: a search well (icon, field) and the rows under it: a 24px picture (round for a player's
-// avatar) or a line icon, the name with the typed part in full text and bold, a mono second line; the highlighted row
-// on a lighter tone.
+// Search, previews and command suggestions. Highlight uses the same tone as a committed selection.
 
 .superuser-suggest
 {
@@ -11,16 +9,13 @@
 	flex-shrink: 0;
 	flex-direction: row;
 	align-items: center;
-	gap: 8px;
-	padding: 0 8px;
-	background-color: $bg-well;
-	transition: background-color $t-hover $ease-out;
+	gap: $s-2;
+	padding: 0 $s-3;
+	&:focus-within .suggest-search-icon { opacity: 1; color: $accent; }
 
-	&:hover { background-color: $bg-well-hover; }
-	&:focus-within { outline: 1px solid $focus-ring; }
-
-	.suggest-search-icon { width: 14px; height: 14px; font-size: 14px; flex-shrink: 0; opacity: 0.6; }
-	.suggest-field { flex-grow: 1; padding: 0; background-color: transparent; }
+	.suggest-search-icon { flex-shrink: 0; opacity: 0.75; }
+	.suggest-field { flex-grow: 1; flex-shrink: 1; min-width: 0; padding: 0; height: 100%; background-color: transparent; }
+	.suggest-field:hover, .suggest-field:focus { background-color: transparent; }
 	.suggest-field:focus { outline: none; }
 }
 
@@ -29,21 +24,24 @@
 	width: 380px;
 	padding: 4px;
 
-	.suggest-list { flex-direction: column; max-height: 320px; flex-shrink: 1; min-height: 0; }
+	.suggest-list { flex-direction: column; max-height: 352px; flex-shrink: 1; min-height: 0; }
 
 	.suggest-row
 	{
 		flex-direction: row;
 		align-items: center;
-		gap: 10px;
-		height: 40px;
+		gap: $s-3;
+		height: 44px;
+		border-radius: $radius-sm;
 		flex-shrink: 0;
 		padding: 0 8px;
 		cursor: pointer;
 		transition: background-color $t-hover $ease-out;
 
-		&:hover { background-color: $tone-hover; }
-		&.highlight { background-color: $tone-active; }
+		&:hover { background-color: $row-hover; }
+		&.highlight { background-color: $bg-selected; .suggest-icon { color: $accent; opacity: 1; } }
+		&.highlight:hover { background-color: $row-selected-hover; }
+		&:active { background-color: $tone-press; }
 	}
 
 	.suggest-picture
@@ -54,24 +52,81 @@
 		background-color: $bg-well;
 		background-size: cover;
 		background-position: center;
+		border-radius: $radius-sm;
 
 		&.round { border-radius: 12px; }
 	}
 
-	.suggest-icon { width: 24px; height: 16px; flex-shrink: 0; text-align: center; opacity: 0.6; }
-	.suggest-words { flex-direction: column; flex-grow: 1; min-width: 0; gap: 2px; }
+	.suggest-icon { width: 24px; height: $icon; flex-shrink: 0; text-align: center; opacity: 0.75; }
+	.suggest-words { flex-direction: column; flex-grow: 1; flex-shrink: 1; min-width: 0; gap: 2px; }
 
 	.suggest-name
 	{
 		flex-direction: row;
 		min-width: 0;
 		font-size: $fs-body;
-		color: $text-2;
+		color: $text;
 		white-space: nowrap;
 		overflow: hidden;
-		.matched { color: $text; font-weight: 700; }
+		> label { flex-shrink: 0; }
+		> label:last-child { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+		.matched { font-weight: 700; }
 	}
 
-	.suggest-sub { min-width: 0; font-family: $font-ui; font-size: $fs-kbd; color: $text-2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.suggest-sub { min-width: 0; font-family: $font-ui; font-size: $fs-label; color: $text-2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.suggest-state { padding: 8px; font-size: $fs-body; color: $text-2; }
+}
+
+// A rule list can have many registered classes. Keep the input visible and the disabled tail browsable.
+.superuser-popover.suggest-popover.rule-popover
+{
+	min-width: 280px;
+	max-height: 220px;
+	padding: $s-1;
+	background-color: $bg-raised;
+	border: 1px solid $hairline;
+	border-radius: $radius-popover;
+
+	.suggest-list
+	{
+		// The shared popover also sets a viewport-dependent outer limit. Reserve padding and border here.
+		max-height: 210px;
+		overflow-x: hidden;
+		overflow-y: scroll;
+		scrollbar-width: thin;
+		scrollbar-thumb-color: $text-3;
+		scrollbar-track-color: transparent;
+		scrollbar { display: flex; pointer-events: all; }
+	}
+
+	.rule-window { flex-direction: column; flex-shrink: 0; min-width: 0; }
+	.rule-spacer { flex-shrink: 0; }
+
+	.suggest-row
+	{
+		padding: 0 $s-2;
+		gap: $s-2;
+		border-left: 2px solid transparent;
+		border-radius: $radius-compact;
+
+		&:hover { background-color: $tone-hover; }
+		&.highlight, &.highlight:hover
+		{
+			background-color: rgba( $accent, $status-fill );
+			border-left-color: $accent;
+		}
+		&.added { opacity: 0.55; cursor: default; background-color: transparent; }
+	}
+
+	.suggest-icon { width: $icon; height: $icon; font-size: $icon; color: $text-2; }
+	.rule-wrench { font-family: "Material Symbols Outlined"; }
+	.suggest-words { flex-direction: row; align-items: center; gap: $s-2; }
+	.suggest-name
+	{
+		flex-shrink: 1;
+		font-size: $fs-label;
+		.matched { color: $accent; }
+	}
+	.suggest-sub { flex-shrink: 1; font-size: $fs-kbd; color: $text-time; }
+	.rule-added { flex-shrink: 0; font-size: $fs-kbd; color: $text-2; }
 }

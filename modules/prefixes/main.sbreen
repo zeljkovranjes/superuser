@@ -1,0 +1,64 @@
+module "prefixes" {
+    title: "Prefixes",
+    author: "chomnr",
+    version: "1.0.0",
+    description: "Style rank and player tags for chat, scoreboards and nameplates. Save reusable presets or follow the current rank."
+}
+
+on("permissions")() {
+    permission.declare("prefixes.manage", "Manage prefixes", "Edit rank prefixes, player overrides and saved presets.", "admin");
+}
+
+// A query always receives the subject, never the viewer or a previous sender.
+// Leave color unbaked so the renderer follows the current role's swatch.
+on("label.resolve")(target:player) {
+    let source = styles.get("player", target.id);
+    if source == "" { source = styles.get("rank", target.rank); }
+    if source == "" {
+        let title = ranks.title(target.rank);
+        source = text.replace(text.replace(title, "[", "[["), "^", "^^");
+    }
+    label.show("tag", source);
+}
+
+ui.playerTag("tag");
+ui.stylePreset("Rank shimmer", "[shimmer color=#ffffff speed=0.8][rank]Staff[/][/]");
+ui.stylePreset("Sunrise", "[gradient:#ff6161:#ffd651 speed=1]VIP[/]");
+ui.stylePreset("Tidal", "[wave amp=2 speed=1][gradient:#4fd4ff:#98f6cc]Guide[/][/]");
+
+ui.stylePreset("Rank bold", "[bold weight=800][rank]Admin[/][/]");
+ui.stylePreset("Rank glow", "[glow color=rank intensity=0.5][rank]Staff[/][/]");
+ui.stylePreset("Rank pulse", "[pulse color=rank speed=0.7 intensity=0.55]Lead[/]");
+ui.stylePreset("Rank frost", "[gradient:#ffffff:rank dir=bottom]Mod[/]");
+ui.stylePreset("Rank shadow", "[shadow color=#131722 amp=2][rank]Guide[/][/]");
+ui.stylePreset("Rank crest", "[gradient:rank:#ffffff:rank]Owner[/]");
+
+ui.stylePreset("Champagne", "[#f8d58a]Founder[/]");
+ui.stylePreset("Mint ink", "[bold weight=700][#82e9bd]Helper[/][/]");
+ui.stylePreset("Orchid", "[italic][#ddadff]Artist[/][/]");
+ui.stylePreset("Signal", "[#ff7676]V[/][#fff1bc]I[/][#81ceff]P[/]");
+ui.stylePreset("Blueprint", "[outline color=#203f79][#a6d9ff]Builder[/][/]");
+ui.stylePreset("Silver foil", "[gradient:#96abcb:#ffffff:#b7c8db dir=top]Dev[/]");
+ui.stylePreset("Rose gold", "[gradient:#fc949e:#ffe4a0 dir=right]Patron[/]");
+ui.stylePreset("Dusk", "[gradient:#a38bff:#ff90bf:#ffc083 dir=left]Host[/]");
+ui.stylePreset("Lagoon", "[gradient:#6de3c4:#60b1ff dir=bottom]Crew[/]");
+
+ui.stylePreset("Aurora", "[scroll:#70f0ac:#6ecbff:#ca91ff speed=0.55 dir=left]Guide[/]");
+ui.stylePreset("Solar flare", "[fire color=#ff6928 amp=1 speed=0.8]Owner[/]");
+ui.stylePreset("Glacier", "[ice color=#8bdcff speed=0.65]Mod[/]");
+ui.stylePreset("Marquee", "[cyln color=#ffb642 speed=0.5][#ffede0]Staff[/][/]");
+ui.stylePreset("Neon sign", "[neon color=#ff69b4 intensity=0.55 speed=0.8]VIP[/]");
+ui.stylePreset("Starlight", "[sparkle color=#fff4bf speed=0.8][#d2baff]Elite[/][/]");
+ui.stylePreset("Heartbeat", "[breathe speed=0.8 amp=1 intensity=0.4][#ffa5b4]Medic[/][/]");
+ui.stylePreset("Sea glass", "[shimmer speed=0.5 dir=left][gradient:#47d3ad:#94f6fe]Crew[/][/]");
+ui.stylePreset("Spectrum", "[rainbow speed=0.6 dir=right]Creator[/]");
+ui.stylePreset("Arcade", "[bounce speed=0.75 amp=2][#f8df79]MVP[/][/]");
+ui.stylePreset("Terminal", "[matrix color=#7dfaa8 speed=0.5]Dev[/]");
+ui.stylePreset("Typewriter", "[typewriter speed=0.7][#c8e1ff]Writer[/][/]");
+ui.stylePreset("Static", "[glitch speed=0.6 amp=1 intensity=0.4][#adadff]Tester[/][/]");
+ui.stylePreset("Violet tide", "[wave speed=0.6 amp=1.5][scroll:#c793ff:#f0b3df speed=0.4]Artist[/][/]");
+ui.stylePreset("Gold rush", "[scroll:#ffa04a:#ffe789:#fff2cd speed=0.7 dir=right]Legend[/]");
+
+ui.page("Prefixes", "edit", perm:"prefixes.manage");
+ui.assignments("save", perm:"prefixes.manage");
+ui.end();

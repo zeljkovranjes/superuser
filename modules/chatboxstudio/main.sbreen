@@ -1,0 +1,44 @@
+module "chatboxstudio" {
+    title: "Chomnr's Chatbox",
+    version: "1.0.0",
+    author: "chomnr",
+    sidebar: false,
+    description: "Choose Chomnr's Chatbox in Active Chatbox. Press Y, U or your chat key to read history, mention players and share reactions. Uses Prefixes when available."
+}
+
+settings {
+    rows: int = 6 @range(1, 16) @group("Messages") @label("Recent messages when closed")
+    hold: number = 9 @range(0, 120) @group("Messages") @label("Seconds before fading")
+        @description("Grouped messages fade together after the last message. Set to 0 to keep recent messages visible.")
+    fade: number = 1.5 @range(0, 10) @group("Messages") @label("Fade duration in seconds")
+    group_seconds: number = 45 @range(0, 300) @group("Messages") @label("Group messages within this many seconds")
+        @description("Show one name and avatar for consecutive messages from the same player in the same channel. Set to 0 to show them every time.")
+    avatars: bool = true @group("Messages") @label("Player avatars")
+    rank_color: bool = true @group("Messages") @label("Use rank colors for player names")
+    rich: bool = true @group("Messages") @label("Markdown, mentions, links and emotes")
+        @description("Use Shift+Enter for a new line and Enter to send. External links ask before opening.")
+    completion: bool = true @group("Input") @label("Suggest names, commands and emotes")
+    wheel_key: string = "" @group("Input") @label("Hold key for quick reactions")
+        @description("Use one letter, number or function key, except Y or U. Leave blank to use only the chat button.")
+    movable: bool = true @group("Layout") @label("Let players move and resize chat")
+        @description("Drag the top bar to move chat or the lower corner to resize it. Right-click the top bar to restore the server layout.")
+    width: int = 760 @range(264, 880) @group("Layout") @label("Width")
+    height: int = 340 @range(144, 420) @group("Layout") @label("Height")
+    size: int = 15 @range(11, 22) @group("Layout") @label("Text size")
+    media: bool = true @group("Media") @label("Allow GIF search and inline previews")
+        @description("Requires the server media gateway. Other links always ask before opening.")
+    hosts: string = "tenor.com,media.tenor.com,giphy.com,media.giphy.com,imgur.com,i.imgur.com,cdn.discordapp.com,media.discordapp.net,steamuserimages-a.akamaihd.net"
+        @group("Media") @label("Allowed media hosts") @description("Comma-separated domain names. Each host must also be enabled on the server gateway.")
+    size_mb: int = 5 @range(1, 10) @group("Media") @label("Maximum media size in MB")
+    cooldown: number = 6 @range(0, 120) @group("Media") @label("Seconds between media posts")
+}
+
+// No label import: follow the current player tag when installed, otherwise use rank colors.
+ui.chatbox(anchor: "platform", margin: 64, width: settings.width, maxHeight: settings.height,
+    background: "glass", radius: 10, fontSize: settings.size, lineSpacing: 4, compact: true,
+    avatar: settings.avatars, rankColor: settings.rank_color, accents: true, tabs: true,
+    placeholder: "Message", counter: true, switcher: true, completion: settings.completion,
+    visibleRows: settings.rows, fade: settings.hold, fadeTime: settings.fade,
+    groupSeconds: settings.group_seconds, movable: settings.movable, rich: settings.rich,
+    media: settings.media, mediaHosts: settings.hosts, mediaMB: settings.size_mb,
+    mediaCooldown: settings.cooldown, wheelKey: settings.wheel_key);

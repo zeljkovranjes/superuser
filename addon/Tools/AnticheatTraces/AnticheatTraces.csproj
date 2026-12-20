@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFramework>net11.0</TargetFramework>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>disable</Nullable>
+		<Core>../../Assets/Code/Core</Core>
+	</PropertyGroup>
+	<!-- Compile the addon interpreter directly. The replay, collision and gameplay types need Sandbox.System;
+	     these traces supply observations at SBHost instead and never construct an engine object. -->
+	<ItemGroup>
+		<Using Include="System.Text.Json.Nodes" />
+		<Using Include="System.Text" />
+		<Compile Include="$(Core)/**/*.csx"
+			Exclude="$(Core)/Logs/SuperuserReplay*.csx;$(Core)/Players/SuperuserCombat.csx;$(Core)/Players/SuperuserFight.csx;
+			         $(Core)/Props/SuperuserPropSafety.csx;$(Core)/SBreen/SBContact*.csx;
+			         $(Core)/SBreen/SBPreviewRun.csx;$(Core)/SBreen/SBPreviewDraw.csx" />
+	</ItemGroup>
+</Project>

@@ -1,75 +1,139 @@
-/// <summary>
-/// Settings. The Menu group is this admin's own (kept on their machine): the menu key, whether holding it peeks,
-/// freezing movement while the menu is open, and reduced motion. Then the server's settings the admin may see (the
-/// data's settings for this section), one group each, shown with <see cref="SuperuserMenuSettingRow"/>; a search field
-/// filters every group. Rebuilt only when the list of settings changes; new values from the host just update the rows.
-/// </summary>
+/// <summary>Local preferences and the host's permission-filtered settings. Search spans every category without changing its saved folds.</summary>
 public sealed class SuperuserSettingsSection : SuperuserMenuSection
 {
 	const string PeekKey = "menu/peek";
 	const string FreezeKey = "menu/freeze";
 	const string ReduceMotionKey = "menu/reduce-motion";
-	const int MostSettings = 512;
+	const string CategoryKey = "settings/category";
+	const string Local = "local";
+	const string ModulePrefix = "module/";
 
 	Sandbox.UI.Panel _body;
-	Sandbox.UI.Panel _server;
-	SuperuserSettingsBar _bar;
+	Sandbox.UI.Panel _rail;
 	Sandbox.UI.Panel _scroll;
-	SuperuserPropertyRow _reveal;
-	SuperuserPropertySection _menu;
-	List<SuperuserPropertySection> _groups = new List<SuperuserPropertySection>();
-	List<SuperuserMenuSetting> _shown = new List<SuperuserMenuSetting>();
-	List<SuperuserPropertyRow> _rows = new List<SuperuserPropertyRow>();
-	string _shape = "";
+	Sandbox.UI.Panel _column;
+	Sandbox.UI.Panel _header;
+	Sandbox.UI.Label _title;
+	Sandbox.UI.Label _description;
+	SuperuserToggle _toggle;
+	SuperuserTextField _search;
+	SuperuserButton _modifiedOnly;
+	SuperuserIconButton _expand;
+	SuperuserIconButton _collapse;
+	SuperuserStatusMark _empty;
+	SuperuserButton _clear;
+	SuperuserSettingsGroup _menu;
+	Sandbox.UI.Panel _reveal;
+	SuperuserButton _revealCategory;
+	Dictionary<string, SuperuserButton> _categories = new Dictionary<string, SuperuserButton>();
+	Dictionary<string, SuperuserMenuModule> _modules = new Dictionary<string, SuperuserMenuModule>();
+	List<SuperuserSettingsGroup> _groups = new List<SuperuserSettingsGroup>();
+	List<SuperuserSettingsItem> _server = new List<SuperuserSettingsItem>();
+	List<SuperuserSettingsItem> _watch = new List<SuperuserSettingsItem>();
+	string _preferred;
+	string _active = Local;
+	string _typed = "";
+	string[] _terms;
+	Vector2 _beforeSearch;
+	bool _modified;
+	bool _canManage;
+	bool _canView;
 	int _version = -1;
+	int _settingsVersion = -1;
 
 	public override string Id() => "settings";
 	public override string Title() => SuperuserLocale.Text( "Settings" );
 	public override string Icon() => "settings";
 	public override int Order() => 40;
-	public override float PopWidth() => 600f;
+	public override float PopWidth() => 900f;
 	public override float PopHeight() => 520f;
 
 	public override void Build( Sandbox.UI.Panel body )
 	{
 		_body = body;
-		body.AddClass( "settings" );
-		_bar = body.AddChild( new SuperuserSettingsBar() );
-		_scroll = body.AddChild<Sandbox.UI.Panel>( "superuser-scroll" );
-		_bar.Bind( _scroll );
-		_menu = _scroll.AddChild( new SuperuserPropertySection( "Menu", false ) );
-		_menu.AsCategory( "local", "", false );
-		_menu.SetTip( SuperuserLocale.Text( "Local preferences for this menu." ) );
-		var key = _menu.Add( new SuperuserPropertyRow( SuperuserLocale.Text( "Menu key" ), "key" ) );
+		body.AddClass( "settings settings-workspace" );
+		body.StyleSheet.Load( "/Code/UI/Settings/SuperuserSettings.scss" );
+		_preferred = SuperuserUiMemory.Get( CategoryKey, Local );
+		var bar = body.AddChild<Sandbox.UI.Panel>( "settings-toolbar" );
+		_search = SearchInput.Plain( bar, SuperuserLocale.Text( "Search settings, ConVars, or modules…" ), "", 128 );
+		_search.AddClass( "settings-search" );
+		System.Action modified = () => { Search( !_modified ); };
+		_modifiedOnly = FilterChip.Add( bar, SuperuserLocale.Text( "Modified only" ), "", modified );
+		System.Action expand = () => { Fold( true ); };
+		System.Action collapse = () => { Fold( false ); };
+		_expand = bar.AddChild( new SuperuserIconButton( "chevron-down", SuperuserLocale.Text( "Expand all" ), "", expand ) );
+		_collapse = bar.AddChild( new SuperuserIconButton( "chevron-up", SuperuserLocale.Text( "Collapse all" ), "", collapse ) );
+
+		var panes = body.AddChild<Sandbox.UI.Panel>( "settings-panes" );
+		_rail = panes.AddChild<Sandbox.UI.Panel>( "settings-rail superuser-scroll" );
+		_scroll = panes.AddChild<Sandbox.UI.Panel>( "settings-content superuser-scroll" );
+		_rail.CanDragScroll = false;
+		_scroll.CanDragScroll = false;
+		_column = _scroll.AddChild<Sandbox.UI.Panel>( "settings-column" );
+		_header = _column.AddChild<Sandbox.UI.Panel>( "settings-module-header hidden" );
+		var words = _header.AddChild<Sandbox.UI.Panel>( "settings-module-words" );
+		_title = words.AddChild( new Sandbox.UI.Label( "", "settings-module-title" ) );
+		_description = words.AddChild( new Sandbox.UI.Label( "", "settings-module-description" ) );
+		_toggle = _header.AddChild( new SuperuserToggle() );
+		System.Action<bool> flip = on => { SwitchModule( on ); };
+		_toggle.Changed = flip;
+		_empty = EmptyState.Add( _column, SuperuserLocale.Text( "No matching settings" ) );
+		_empty.AddClass( "settings-empty hidden" );
+		System.Action clear = () => { Back(); };
+		_clear = EmptyState.Action( _column, SuperuserLocale.Text( "Clear Search" ), clear );
+		_clear.AddClass( "settings-clear hidden" );
+		BuildLocal();
+	}
+
+	void BuildLocal()
+	{
+		_menu = new SuperuserSettingsGroup( _column, Local, "Core", "Menu", Local, "" );
+		_groups.Add( _menu );
+		var key = _menu.LocalRow( "menu.key", "Menu key", "key", "Tap to open or close the menu. Function keys are reserved by the game." );
 		var field = new SuperuserMenuKeyField();
 		key.AddControl( field );
-		System.Func<bool> changed = field.IsCustomized;
-		System.Action reset = field.ResetKey;
+		System.Func<bool> changed = () => field.IsCustomized();
+		System.Action reset = () => { field.ResetKey(); };
 		key.ChangedWhen = changed;
 		key.ResetWith = reset;
-		key.SetTip( SuperuserLocale.Text( "Tap to open or close the menu. Function keys are reserved by the game." ) );
 		if ( SuperuserLocale.IsEnabled() ) AddLanguage();
-		System.Action<bool> commandBar = on => { SuperuserUiMemory.SetFlag( SuperuserCommandBarKey.EnabledKey, on ); };
-		AddToggle( SuperuserLocale.Text( "Command bar shortcut" ), SuperuserCommandBarKey.EnabledKey, true,
-			SuperuserLocale.Text( "Open the command bar with / or your custom key when the server allows it. Chat commands still work when off." ), commandBar );
-		System.Action<bool> peek = on => { SuperuserUiMemory.SetFlag( PeekKey, on ); };
-		AddToggle( SuperuserLocale.Text( "Hold key to peek" ), PeekKey, true, SuperuserLocale.Text( "Hold the menu key to keep the menu open until released." ), peek );
-		System.Action<bool> freeze = on => { SuperuserUiMemory.SetFlag( FreezeKey, on ); };
-		AddToggle( SuperuserLocale.Text( "Freeze movement while open" ), FreezeKey, false, SuperuserLocale.Text( "Lock player movement while the menu is open." ), freeze );
-		System.Action<bool> calm = on =>
+		AddToggle( "Command bar shortcut", SuperuserCommandBarKey.EnabledKey, true,
+			"Open the command bar with / or your custom key when the server allows it. Chat commands still work when off." );
+		AddToggle( "Hold key to peek", PeekKey, true, "Hold the menu key to keep the menu open until released." );
+		AddToggle( "Freeze movement while open", FreezeKey, false, "Lock player movement while the menu is open." );
+		AddToggle( "Reduce motion", ReduceMotionKey, false, "Use simple fades instead of slide animations." );
+		AddAuroraSeed();
+	}
+
+	void AddAuroraSeed()
+	{
+		var system = SuperuserUiSystem.Current();
+		if ( system is null ) return;
+		var palette = system.Aurora;
+		var row = _menu.LocalRow( "menu.aurora_seed", "Aurora seed", "slider",
+			"Sets your Home background and menu colours on this device. Click the number to type a seed. The same seed always gives the same design." );
+		var slider = row.AddSlider();
+		slider.Max = SuperuserAuroraPalette.SeedCount - 1;
+		slider.Step = 1f;
+		slider.Decimals = 0;
+		slider.Default = palette.DefaultSeed;
+		slider.Set( palette.Seed, false );
+		slider.Knob.Style.BackgroundColor = palette.Accent;
+		System.Action<float> change = value =>
 		{
-			var root = SuperuserMenuSections.Root( _body );
-			if ( root is not null ) root.SetReduceMotion( on );
+			var seed = (int)MathF.Round( value );
+			if ( value != seed ) slider.Set( seed, false );
+			palette.Set( seed );
+			slider.Knob.Style.BackgroundColor = palette.Accent;
 		};
-		AddToggle( SuperuserLocale.Text( "Reduce motion" ), ReduceMotionKey, false, SuperuserLocale.Text( "Use simple fades instead of slide animations." ), calm );
-		_server = _scroll.AddChild<Sandbox.UI.Panel>( "settings-categories" );
-		_bar.Refresh();
+		slider.Changed = change;
+		System.Func<bool> customized = () => palette.Seed != palette.DefaultSeed;
+		row.ChangedWhen = customized;
 	}
 
 	void AddLanguage()
 	{
-		var row = _menu.Add( new SuperuserPropertyRow( SuperuserLocale.Text( "Language" ), "dropdown" ) );
-		row.SetTip( SuperuserLocale.Text( "Display language for this admin menu." ) );
+		var row = _menu.LocalRow( "menu.language", "Language", "dropdown", "Display language for this admin menu." );
 		var dropdown = row.AddDropdown();
 		dropdown.Add( "", SuperuserLocale.Format( "Server default ({0})", SuperuserLocale.NativeName( SuperuserLocale.ServerDefault() ), null, null ) );
 		var codes = SuperuserLocale.Codes();
@@ -81,138 +145,519 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 		dropdown.Changed = changed;
 	}
 
-	void AddToggle( string title, string memoryKey, bool fallback, string tip, System.Action<bool> changed )
+	void AddToggle( string title, string memoryKey, bool fallback, string description )
 	{
-		var row = _menu.Add( new SuperuserPropertyRow( title, "toggle" ) );
-		row.SetTip( tip );
+		var row = _menu.LocalRow( memoryKey, title, "toggle", description );
 		var toggle = row.AddToggle();
 		toggle.Default = fallback;
 		toggle.Set( SuperuserUiMemory.GetFlag( memoryKey, fallback ), false );
+		System.Action<bool> changed = on =>
+		{
+			if ( memoryKey != ReduceMotionKey ) SuperuserUiMemory.SetFlag( memoryKey, on );
+			else
+			{
+				var root = SuperuserMenuSections.Root( _body );
+				if ( root is not null ) root.SetReduceMotion( on );
+			}
+		};
 		toggle.Changed = changed;
 	}
 
-	public override void Shown()
-	{
-		_version = -1;
-	}
+	public override void Shown() => _version = -1;
 
 	public override void Update()
 	{
 		if ( _body is null ) return;
+		RefreshRows();
+		if ( (_search.Text ?? "") != _typed ) Search( _modified );
+		var changed = false;
+		for ( int i = 0; i < _watch.Count; i++ )
+			if ( _watch[i].UpdateMarker() ) changed = true;
+		if ( changed && _modified ) Filter();
+		if ( _revealCategory is not null && _revealCategory.Box.Rect.Height > 0f )
+		{
+			_rail.ScrollIntoView( _revealCategory.Box.Rect );
+			_revealCategory = null;
+		}
 		if ( _reveal is not null && _reveal.IsValid() && _reveal.Box.Rect.Height > 0f )
 		{
 			_scroll.ScrollIntoView( _reveal.Box.Rect );
 			SuperuserMotion.Glow( _reveal );
 			_reveal = null;
 		}
+	}
+
+	void RefreshRows()
+	{
 		var data = SuperuserMenuSections.Data( _body );
-		var version = data.Version();
-		if ( version == _version ) return;
-		_version = version;
+		if ( _version == data.Version() ) return;
+		_version = data.Version();
+		var modules = data.Modules();
+		var manage = data.Has( SuperuserPermissions.ModulesManage );
+		var view = manage || data.Has( SuperuserPermissions.ModulesView );
+		var rebuild = _modules.Count != modules.Count || _canView != view || _settingsVersion < 0;
+		var refresh = _canManage != manage;
+		_canManage = manage;
+		_canView = view;
+		for ( int i = 0; !rebuild && i < modules.Count; i++ )
+		{
+			var module = modules[i];
+			if ( !_modules.ContainsKey( module.Id ) ) { rebuild = true; break; }
+			var old = _modules[module.Id];
+			if ( old == module ) continue;
+			rebuild = old.Title != module.Title || old.Running != module.Running;
+			refresh = true;
+			_modules[module.Id] = module;
+		}
 		var settings = data.Settings();
-		var shape = Shape( settings );
-		if ( shape != _shape )
+		var updated = _settingsVersion != data.SettingsVersion || _server.Count != settings.Count;
+		_settingsVersion = data.SettingsVersion;
+		if ( !rebuild && updated )
 		{
-			_shape = shape;
-			BuildServer( settings );
-			_bar.Refresh();
-			return;
+			rebuild = _server.Count != settings.Count;
+			for ( int i = 0; !rebuild && i < settings.Count; i++ )
+				rebuild = _server[i] is null || !_server[i].Refresh( settings[i] );
 		}
-		for ( int i = 0; i < _shown.Count; i++ )
+		if ( rebuild ) BuildServer( settings, modules );
+		else if ( refresh || updated && _modified ) Filter();
+	}
+
+	// A module can register both on its own page and on the shared page. Its declared id wins;
+	// on the shared page use the longest installed key prefix, not a fixed list of bundled modules.
+	string Owner( SuperuserMenuSetting setting )
+	{
+		if ( setting.Module != "" ) return _modules.ContainsKey( setting.Module ) ? setting.Module : "";
+		if ( setting.Section != "settings" && _modules.ContainsKey( setting.Section ) ) return setting.Section;
+		var prefix = setting.Key;
+		var dot = prefix.LastIndexOf( '.' );
+		while ( dot > 0 )
 		{
-			var fresh = Setting( settings, _shown[i].Key );
-			if ( fresh is null ) continue;
-			_shown[i] = fresh;
-			Keeper( _rows[i] )?.Show( fresh.Value );
+			prefix = prefix.Substring( 0, dot );
+			if ( _modules.ContainsKey( prefix ) ) return prefix;
+			dot = prefix.LastIndexOf( '.' );
 		}
+		return "";
 	}
 
-	static SuperuserMenuSetting Setting( List<SuperuserMenuSetting> settings, string key )
+	void BuildServer( List<SuperuserMenuSetting> settings, List<SuperuserMenuModule> modules )
 	{
-		for ( int i = 0; i < settings.Count && i < MostSettings; i++ )
-			if ( settings[i].Key == key ) return settings[i];
-		return null;
-	}
-
-	// Which settings there are, in order (their values aside): a change in it rebuilds the groups
-	static string Shape( List<SuperuserMenuSetting> settings )
-	{
-		var shape = "";
-		for ( int i = 0; i < settings.Count && i < MostSettings; i++ )
-			if ( settings[i].Section == "settings" ) shape += settings[i].Key + "|" + settings[i].Group + "|" + settings[i].Kind + ";";
-		return shape;
-	}
-
-	void BuildServer( List<SuperuserMenuSetting> settings )
-	{
-		_server.DeleteChildren( true );
-		_groups.Clear();
-		_shown.Clear();
-		_rows.Clear();
-		for ( int band = 0; band < 4; band++ )
-			for ( int i = 0; i < settings.Count && i < MostSettings; i++ )
+		// Stop unregisters a module's settings. Keep its switch reachable, never its old values.
+		var registered = new HashSet<string>();
+		_modules.Clear();
+		for ( int i = 0; i < modules.Count; i++ )
+		{
+			var module = modules[i];
+			_modules[module.Id] = module;
+			if ( _canView && !module.Running && _categories.ContainsKey( ModulePrefix + module.Id ) ) registered.Add( module.Id );
+		}
+		_reveal = null;
+		_rail.DeleteChildren( true );
+		_categories.Clear();
+		_server.Clear();
+		for ( int i = _groups.Count - 1; i > 0; i-- )
+		{
+			_groups[i].Panel.Delete( true );
+			_groups.RemoveAt( i );
+		}
+		SectionHeader.Add( _rail, SuperuserLocale.Text( "Core" ) );
+		Category( Local, SuperuserLocale.Text( "Menu" ), null );
+		var groups = new Dictionary<string, SuperuserSettingsGroup>();
+		for ( int i = 0; i < settings.Count; i++ )
+		{
+			var setting = settings[i];
+			var owner = Owner( setting );
+			var title = setting.Group != "" ? setting.Group : setting.Section == "settings" ? "Server" : "Settings";
+			var category = "";
+			var source = "Core";
+			if ( owner != "" )
 			{
-				var setting = settings[i];
-				if ( setting.Section != "settings" || Band( setting.Key ) != band ) continue;
-				var title = setting.Group != "" ? setting.Group : "Server";
-				if ( band == 0 && !title.StartsWith( "Sandbox" ) ) title = SuperuserLocale.Text( "Sandbox" ) + ": " + title;
-				var group = Group( title, setting.Key );
-				_shown.Add( setting );
-				_rows.Add( SuperuserMenuSettingRow.Make( setting, group ) );
+				registered.Add( owner );
+				var module = _modules[owner];
+				if ( !module.Running )
+				{
+					_server.Add( null );
+					continue;
+				}
+				category = ModulePrefix + owner;
+				source = module.Title != "" ? module.Title : module.Id;
 			}
+			else
+			{
+				var core = setting.Key.StartsWith( "sandbox." ) ? "Sandbox" : title;
+				category = "core/" + core;
+				if ( !_categories.ContainsKey( category ) ) Category( category, SuperuserLocale.Text( core ), null );
+			}
+			// The host's category reset is scoped by both Section and Group, even for equal titles.
+			var key = category + "\n" + setting.Section + "\n" + title;
+			if ( setting.ListUI == "rule_list" ) key += "\nrules";
+			if ( !groups.ContainsKey( key ) )
+			{
+				var group = new SuperuserSettingsGroup( _column, category, source, title, setting.Section, setting.Key );
+				groups[key] = group;
+				_groups.Add( group );
+			}
+			_server.Add( groups[key].Register( setting ) );
+		}
+		if ( registered.Count > 0 ) SectionHeader.Add( _rail, SuperuserLocale.Text( "Modules" ) );
+		for ( int i = 0; i < modules.Count; i++ )
+		{
+			var module = modules[i];
+			if ( registered.Contains( module.Id ) ) Category( ModulePrefix + module.Id, module.Title != "" ? module.Title : module.Id, module );
+		}
+		_active = _categories.ContainsKey( _preferred ) ? _preferred : Local;
+		_revealCategory = _categories[_active];
+		Filter();
 	}
 
-	// Sandbox engine, then protection, then gameplay defaults, then the rest. Checks stay on their module page.
-	static int Band( string key )
+	void Category( string id, string title, SuperuserMenuModule module )
 	{
-		key = key ?? "";
-		if ( key.StartsWith( "sandbox." ) ) return 0;
-		if ( key.StartsWith( "propprotection." ) ) return 1;
-		if ( key.StartsWith( "gameplay." ) ) return 2;
-		return 3;
+		System.Action pick = () => { Select( id ); };
+		var button = _rail.AddChild( new SuperuserButton( title, "settings-category", pick ) );
+		button.GetChild( 0, false ).AddClass( "settings-name superuser-clip" );
+		if ( module is not null ) button.AddChild<Sandbox.UI.Panel>( "settings-state" );
+		_categories[id] = button;
 	}
 
-	SuperuserPropertySection Group( string title, string key )
+	void Select( string id )
+	{
+		_preferred = id;
+		_active = id;
+		SuperuserUiMemory.Set( CategoryKey, id );
+		_search.Text = "";
+		Search( false );
+		_scroll.ScrollOffset = Vector2.Zero;
+		_revealCategory = _categories[id];
+	}
+
+	bool Filtering() => _terms is not null || _modified;
+
+	void Search( bool modified )
+	{
+		if ( !Filtering() ) _beforeSearch = _scroll.ScrollOffset;
+		_typed = _search.Text ?? "";
+		var query = _typed.Trim().ToLowerInvariant();
+		_terms = query == "" ? null : query.Split( ' ' );
+		_modified = modified;
+		FilterChip.SetActive( _modifiedOnly, modified );
+		_reveal = null;
+		Filter();
+		_scroll.ScrollOffset = Filtering() ? Vector2.Zero : _beforeSearch;
+	}
+
+	void Filter()
+	{
+		var searching = Filtering();
+		foreach ( var id in _categories.Keys )
+		{
+			var button = _categories[id];
+			button.SetClass( "active", !searching && id == _active );
+			if ( !id.StartsWith( ModulePrefix ) ) continue;
+			var module = _modules[id.Substring( ModulePrefix.Length )];
+			var state = SuperuserModulesRules.State( module );
+			button.SetClass( "enabled", state == "running" );
+			button.SetClass( "disabled-module", state == "off" );
+			button.SetClass( "errored", state == "failed" );
+		}
+		var showHeader = !searching && _active.StartsWith( ModulePrefix );
+		_header.SetClass( "hidden", !showHeader );
+		if ( showHeader )
+		{
+			var module = _modules[_active.Substring( ModulePrefix.Length )];
+			_title.Text = module.Title != "" ? module.Title : module.Id;
+			var description = SuperuserLocale.Text( module.Description );
+			if ( !module.Running ) description = SuperuserModulesRules.StateWords( module ) + (description == "" ? "" : ": " + description);
+			_description.Text = description;
+			_description.SetClass( "hidden", description == "" );
+			_toggle.SetClass( "hidden", !_canManage );
+			_toggle.Set( module.Enabled, false );
+		}
+		_watch.Clear();
+		var count = 0;
+		for ( int i = 0; i < _groups.Count; i++ )
+		{
+			var group = _groups[i];
+			var visible = (searching || group.Category == _active) && group.Show( _terms, _modified, _watch );
+			group.Panel.SetClass( "hidden", !visible );
+			if ( visible ) count++;
+		}
+		_expand.SetClass( "hidden", searching || count < 2 );
+		_collapse.SetClass( "hidden", searching || count < 2 );
+		_empty.SetClass( "hidden", !searching || count > 0 );
+		_clear.SetClass( "hidden", !searching || count > 0 );
+	}
+
+	void Fold( bool open )
 	{
 		for ( int i = 0; i < _groups.Count; i++ )
-			if ( _groups[i].Title == title ) return _groups[i];
-		var group = _server.AddChild( new SuperuserPropertySection( title, false ) );
-		group.AsCategory( "settings", key, false );
-		_groups.Add( group );
-		return group;
+			if ( _groups[i].Category == _active ) _groups[i].Panel.RememberOpen( open );
+		_scroll.ScrollOffset = Vector2.Zero;
 	}
 
-	static SuperuserMenuSettingRow Keeper( SuperuserPropertyRow row )
+	void SwitchModule( bool on )
 	{
-		var count = row.ChildrenCount;
-		for ( int i = 0; i < count; i++ )
-			if ( row.GetChild( i, false ) is SuperuserMenuSettingRow keeper ) return keeper;
-		return null;
+		var data = SuperuserMenuSections.Data( _body );
+		if ( Filtering() || !_active.StartsWith( ModulePrefix ) ) return;
+		var id = _active.Substring( ModulePrefix.Length );
+		var module = SuperuserModulesRules.Find( data, id );
+		if ( module is null ) return;
+		// Show only the authoritative value, including after Cancel or a host refusal.
+		_toggle.Set( module.Enabled, false );
+		if ( !data.Has( SuperuserPermissions.ModulesManage ) || module.Enabled == on ) return;
+		if ( !on )
+		{
+			var dependents = SuperuserModulesRules.Dependents( data, id, true );
+			if ( dependents.Count > 0 )
+			{
+				var names = new List<string>();
+				for ( int i = 0; i < dependents.Count; i++ ) names.Add( dependents[i].Title != "" ? dependents[i].Title : dependents[i].Id );
+				System.Action confirm = () =>
+				{
+					if ( !_body.IsValid() || !data.Has( SuperuserPermissions.ModulesManage ) ) return;
+					var current = SuperuserModulesRules.Find( data, id );
+					if ( current is not null && current.Enabled ) SuperuserModulesRules.Switch( _body, data, current, false );
+				};
+				SuperuserModal.Confirm( _body, SuperuserLocale.Format( "Disable {0}?", _title.Text, null, null ),
+					SuperuserLocale.Format( "This will also stop {0}.", string.Join( ", ", names ), null, null ), SuperuserLocale.Text( "Disable" ), confirm );
+				return;
+			}
+		}
+		SuperuserModulesRules.Switch( _body, data, module, on );
 	}
 
-	/// <summary>Shows the row of setting <paramref name="key"/> (or the Menu row whose title holds its words), with a brief glow.</summary>
+	/// <summary>Palette and log links can arrive before the section's first update.</summary>
 	public override void Open( string key )
 	{
-		if ( _menu is null || (key ?? "") == "" ) return;
-		_bar.Clear();
-		for ( int i = 0; i < _shown.Count; i++ )
-		{
-			if ( _shown[i].Key != key ) continue;
-			var group = _rows[i].Parent.Parent as SuperuserPropertySection;
-			if ( group is not null ) group.SetOpen( true );
-			_reveal = _rows[i];
-			return;
-		}
+		if ( _menu is null || string.IsNullOrEmpty( key ) ) return;
+		RefreshRows();
+		if ( key.StartsWith( ":setting:" ) ) key = key.Substring( 9 );
 		var words = key.Replace( "menu.", "" ).Replace( '_', ' ' ).ToLowerInvariant();
-		for ( int i = 0; i < _menu.Rows.Count; i++ )
+		for ( int i = 0; i < _groups.Count; i++ )
 		{
-			if ( !_menu.Rows[i].Title.ToLowerInvariant().Contains( words ) ) continue;
-			_menu.SetOpen( true );
-			_reveal = _menu.Rows[i];
-			return;
+			var group = _groups[i];
+			for ( int j = 0; j < group.Items.Count; j++ )
+			{
+				var item = group.Items[j];
+				if ( item.Key != key && (group != _menu || !item.Row.Title.ToLowerInvariant().Contains( words )) ) continue;
+				Select( group.Category );
+				group.Panel.SetOpen( true );
+				if ( group.Editor is not null )
+				{
+					group.Editor.Select( key );
+					_reveal = group.Panel;
+				}
+				else _reveal = item.Row;
+				return;
+			}
 		}
 	}
 
-	/// <summary>Escape clears the search first.</summary>
-	public override bool Back() => _bar is not null && _bar.Clear();
+	public override bool Back()
+	{
+		if ( _search is null || !_modified && string.IsNullOrEmpty( _search.Text ) ) return false;
+		_search.Blur();
+		_search.Text = "";
+		Search( false );
+		return true;
+	}
+}
+
+/// <summary>Keep each host reset scope intact. Only build its controls when the category or a search first needs them.</summary>
+public sealed class SuperuserSettingsGroup
+{
+	public string Category;
+	public SuperuserPropertySection Panel;
+	public List<SuperuserSettingsItem> Items = new List<SuperuserSettingsItem>();
+	public RuleListEditor Editor;
+	bool _lists;
+	string _crumb;
+	string _words;
+
+	public SuperuserSettingsGroup( Sandbox.UI.Panel column, string category, string source, string title, string section, string key )
+	{
+		Category = category;
+		_crumb = SuperuserLocale.Text( source ) + " › " + SuperuserLocale.Text( title );
+		_words = (_crumb + " " + category + " " + source + " " + title + " " + section).ToLowerInvariant();
+		Panel = column.AddChild( new SuperuserPropertySection( title, true ) );
+		Panel.AsCategory( section, key, true );
+	}
+
+	public SuperuserPropertyRow LocalRow( string key, string title, string kind, string description )
+	{
+		var item = new SuperuserSettingsItem( key, title, description );
+		Items.Add( item );
+		var row = Panel.Add( new SuperuserPropertyRow( SuperuserLocale.Text( title ), kind ) );
+		item.Bind( row, _crumb );
+		return row;
+	}
+
+	public SuperuserSettingsItem Register( SuperuserMenuSetting setting )
+	{
+		var item = new SuperuserSettingsItem( setting.Key, setting.Title, setting.Description );
+		item.Setting = setting;
+		if ( Items.Count == 0 ) _lists = setting.ListUI == "rule_list";
+		Items.Add( item );
+		return item;
+	}
+
+	// A rule_list opts in explicitly. Naming an ordinary setting group Lists must not change its controls.
+	bool ShowLists( string[] terms, bool modified )
+	{
+		var tabs = new List<RuleListTab>();
+		foreach ( var item in Items )
+		{
+			var setting = item.Setting;
+			if ( modified && (!setting.HasDefault || setting.Value == setting.Default) ) continue;
+			if ( !item.Matches( terms, _words ) ) continue;
+			if ( Editor is null )
+			{
+				Panel.AddClass( "rule-section" );
+				Panel.Content.AddChild( new Sandbox.UI.Label( _crumb, "settings-crumb" ) );
+				Editor = Panel.Content.AddChild( new RuleListEditor( Panel.Header ) );
+				System.Action<string, string, bool> change = (key, entry, add) => { SuperuserMenuSettingRow.ChangeItem( Editor, key, entry, add ); };
+				Editor.Edit = change;
+				System.Action<string> reset = key => { SuperuserMenuSettingRow.ResetList( Editor, key ); };
+				Editor.Reset = reset;
+			}
+			tabs.Add( item.ListTab( Editor ) );
+		}
+		if ( tabs.Count == 0 ) return false;
+		Panel.SetClass( "searching", terms is not null || modified );
+		Editor.SetTabs( tabs );
+		return true;
+	}
+
+	public bool Show( string[] terms, bool modified, List<SuperuserSettingsItem> watch )
+	{
+		if ( _lists ) return ShowLists( terms, modified );
+		if ( Panel.Rows.Count == 0 )
+		{
+			var needed = false;
+			for ( int i = 0; i < Items.Count; i++ )
+			{
+				var setting = Items[i].Setting;
+				if ( modified && (!setting.HasDefault || setting.Value == setting.Default) ) continue;
+				if ( Items[i].Matches( terms, _words ) ) { needed = true; break; }
+			}
+			if ( !needed ) return false;
+			for ( int i = 0; i < Items.Count; i++ )
+				Items[i].Bind( SuperuserMenuSettingRow.Make( Items[i].Setting, Panel ), _crumb );
+		}
+		Panel.SetClass( "searching", terms is not null || modified );
+		var any = false;
+		for ( int i = 0; i < Items.Count; i++ )
+		{
+			var item = Items[i];
+			var match = item.Matches( terms, _words );
+			if ( match )
+			{
+				item.UpdateMarker();
+				watch.Add( item );
+				if ( modified && !item.Modified ) match = false;
+			}
+			item.Row.SetClass( "hidden", !match );
+			if ( match ) any = true;
+		}
+		return any;
+	}
+}
+
+/// <summary>Cached metadata and a single live property row, shared by normal browsing and global results.</summary>
+public sealed class SuperuserSettingsItem
+{
+	public string Key;
+	public SuperuserMenuSetting Setting;
+	public SuperuserPropertyRow Row;
+	public bool Modified;
+	SuperuserMenuSettingRow _keeper;
+	RuleListEditor _editor;
+	RuleListTab _tab;
+	string _description;
+	string _words;
+
+	public RuleListTab ListTab( RuleListEditor editor )
+	{
+		if ( _tab is not null ) return _tab;
+		_editor = editor;
+		_tab = new RuleListTab();
+		_tab.Id = Key;
+		_tab.Suggestions = SuperuserMenuSettingRow.Catalog( Setting ) ?? SuperuserListPicker.Find( Key );
+		_tab.Label = SuperuserLocale.Text( Setting.Title != "" ? Setting.Title : Key );
+		_tab.Description = SuperuserLocale.Text( Setting.Description );
+		_tab.Placeholder = SuperuserLocale.Text( Setting.Placeholder != "" ? Setting.Placeholder : "Add item..." );
+		_tab.Autocomplete = Setting.Autocomplete;
+		_tab.Limit = SuperuserSettingDefinition.ItemLimit( Setting.ListUI, Setting.Catalog );
+		_tab.Default = Setting.HasDefault ? Setting.Default : null;
+		_tab.Read( Setting.Value );
+		return _tab;
+	}
+
+	public SuperuserSettingsItem( string key, string title, string description )
+	{
+		Key = key;
+		_description = SuperuserLocale.Text( description );
+		_words = (key + " " + title + " " + SuperuserLocale.Text( title ) + " " + description + " " + _description).ToLowerInvariant();
+	}
+
+	public bool Matches( string[] terms, string group )
+	{
+		for ( int i = 0; terms is not null && i < terms.Length; i++ )
+			if ( !group.Contains( terms[i] ) && !_words.Contains( terms[i] ) ) return false;
+		return true;
+	}
+
+	public void Bind( SuperuserPropertyRow row, string crumb )
+	{
+		Row = row;
+		var label = row.GetChild( 0, false );
+		label.Tooltip = "";
+		var path = label.AddChild( new Sandbox.UI.Label( crumb, "settings-crumb" ) );
+		label.SetChildIndex( path, 0 );
+		if ( _description != "" ) label.AddChild( new Sandbox.UI.Label( _description, "settings-description" ) );
+		if ( Setting is null ) return;
+		if ( !Setting.HasDefault )
+		{
+			System.Func<bool> unknown = () => false;
+			row.ChangedWhen = unknown;
+		}
+		else if ( row.Slider is not null )
+		{
+			// A wide ConVar range can make the generic track tolerance larger than a whole typed step.
+			var slider = row.Slider;
+			var places = slider.Decimals == 3 ? 1000.0 : 100.0;
+			System.Func<bool> different = () => Math.Round( slider.Value * places ) != Math.Round( slider.Default * places );
+			row.ChangedWhen = different;
+		}
+		for ( int i = 0; i < row.ChildrenCount; i++ )
+			if ( row.GetChild( i, false ) is SuperuserMenuSettingRow keeper ) _keeper = keeper;
+	}
+
+	public bool UpdateMarker()
+	{
+		var modified = Row.IsChanged;
+		if ( modified == Modified || Row.Slider is not null && Row.Slider.IsDragging ) return false;
+		Modified = modified;
+		Row.SetClass( "is-modified", modified );
+		return true;
+	}
+
+	// Snapshots replace setting records. Only a change to the schema, not a new value, invalidates a control.
+	public bool Refresh( SuperuserMenuSetting next )
+	{
+		var old = Setting;
+		if ( Key != next.Key || old.Section != next.Section || old.Group != next.Group || old.Kind != next.Kind ||
+			old.Title != next.Title || old.Description != next.Description || old.Min != next.Min || old.Max != next.Max ||
+			old.Inverted != next.Inverted ||
+			old.ListUI != next.ListUI || old.Placeholder != next.Placeholder || old.AllowManualId != next.AllowManualId || old.PickerLayout != next.PickerLayout ||
+			old.Step != next.Step || old.HasDefault != next.HasDefault || old.Default != next.Default || old.Catalog != next.Catalog || old.Choices.Count != next.Choices.Count ) return false;
+		for ( int i = 0; i < old.Choices.Count; i++ )
+			if ( old.Choices[i] != next.Choices[i] ) return false;
+		Setting = next;
+		if ( _keeper is not null ) _keeper.Show( next.Value );
+		if ( _tab is not null )
+		{
+			_tab.Autocomplete = next.Autocomplete;
+			_editor.Refresh( _tab, next.Value );
+		}
+		return true;
+	}
 }

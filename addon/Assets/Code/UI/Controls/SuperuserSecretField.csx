@@ -6,13 +6,15 @@
 /// off while hidden (its history would hold the typed characters). <see cref="Reveal"/> shows the text as it is.
 /// Same look as a <c>superuser-field</c>.
 /// </summary>
-public sealed class SuperuserSecretField : Sandbox.UI.TextEntry
+public sealed class SuperuserSecretField : SuperuserEntry
 {
 	const char Dot = '•';
 	const int MostLength = 128;
 
 	string _secret = "";
 	bool _revealed;
+	int _visible;
+	float _started;
 
 	public SuperuserSecretField()
 	{
@@ -23,7 +25,7 @@ public sealed class SuperuserSecretField : Sandbox.UI.TextEntry
 	}
 
 	/// <summary>The text typed, whether it is shown or hidden.</summary>
-	public string Secret => _revealed ? Text ?? "" : _secret;
+	public string Secret => _secret;
 
 	/// <summary>Whether the text is shown as it is (else as dots).</summary>
 	public bool IsRevealed => _revealed;
@@ -32,21 +34,38 @@ public sealed class SuperuserSecretField : Sandbox.UI.TextEntry
 	public void Reveal( bool revealed )
 	{
 		if ( revealed == _revealed ) return;
-		var secret = Secret;
+		// The eye owns focus during a reveal. Never read a partly masked display back as the key.
 		_revealed = revealed;
-		_secret = revealed ? "" : secret;
-		Text = revealed ? secret : Dots( secret.Length );
-		CaretPosition = secret.Length;
+		_visible = 0;
+		_started = RealTime.Now;
+		if ( revealed ) Advance();
+		else
+		{
+			Text = Dots( _secret.Length );
+			CaretPosition = _secret.Length;
+			ClearUndoHistory();
+		}
+	}
+
+	public void Advance()
+	{
+		if ( !_revealed || _visible >= _secret.Length ) return;
+		var next = SuperuserMotion.Calm( this ) ? _secret.Length : Math.Min( _secret.Length, 1 + (int)((RealTime.Now - _started) / 0.016f) );
+		if ( next <= _visible ) return;
+		_visible = next;
+		Text = _secret.Substring( 0, next ) + Dots( _secret.Length - next );
+		CaretPosition = 0;
 		ClearUndoHistory();
 	}
 
-	/// <summary>Puts <paramref name="secret"/> in (cut to 128 characters), hidden or shown as the field is.</summary>
+	/// <summary>Replaces the key (cut to 128 characters). A hold can only reveal the previous key.</summary>
 	public void Fill( string secret )
 	{
 		var text = secret ?? "";
 		if ( text.Length > MostLength ) text = text.Substring( 0, MostLength );
-		_secret = _revealed ? "" : text;
-		Text = _revealed ? text : Dots( text.Length );
+		_revealed = false;
+		_secret = text;
+		Text = Dots( text.Length );
 		CaretPosition = text.Length;
 		ClearUndoHistory();
 	}
@@ -54,6 +73,7 @@ public sealed class SuperuserSecretField : Sandbox.UI.TextEntry
 	/// <summary>Empties it: the secret is gone from the field and its history.</summary>
 	public void Forget()
 	{
+		_revealed = false;
 		_secret = "";
 		Text = "";
 		CaretPosition = 0;

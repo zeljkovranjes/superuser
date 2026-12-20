@@ -1,25 +1,17 @@
 /// <summary>
-/// A player's right-click menu (a table row, a linked account): their avatar and name, Open profile, Copy Steam ID and
-/// Copy name, then only the actions this admin may use on them (the host's own list), each command only in its row's
-/// tooltip. Kick, gag, warn, ban and note need a reason, so they open the profile with that action armed; ungag and
-/// unban run at once with Undo; Screenshot and Screenshots open the viewer. When the host refuses every action on them,
-/// one dimmed row says why.
+/// Open profile is navigation. All other choices act directly on the selected player.
 /// </summary>
 public static class SuperuserPlayerMenu
 {
 	const int MostActions = 16;
 
-	/// <summary>
-	/// Fills <paramref name="menu"/> for the player; <paramref name="arm"/> is told an action that needs a reason,
-	/// <paramref name="open"/> the Steam ID to show.
-	/// </summary>
-	public static void Fill( SuperuserContextMenu menu, Sandbox.UI.Panel anyPanel, SuperuserMenuPlayer player, System.Action<string> arm,
+	public static void Fill( SuperuserContextMenu menu, Sandbox.UI.Panel anyPanel, SuperuserMenuPlayer player, System.Action<string> run,
 		System.Action<string> open )
 	{
 		var steamId = player.SteamId;
 		var name = player.Name;
 		var actions = player.Actions;
-		var refused = player.Refused;
+		menu.Parent.AddClass( "player-context" );
 		menu.AddPlayerHeading( steamId, name );
 		System.Action profile = () => { open( steamId ); };
 		menu.Add( "person", SuperuserLocale.Text( "Open profile" ), "", true, "", profile );
@@ -28,52 +20,69 @@ public static class SuperuserPlayerMenu
 		System.Action copyName = () => { Copy( anyPanel, SuperuserLocale.Text( "Name" ), name ); };
 		menu.Add( "copy", SuperuserLocale.Text( "Copy name" ), "", name != "", SuperuserLocale.Text( "No name known" ), copyName );
 		var list = actions ?? new List<string>();
-		if ( list.Count == 0 && (refused ?? "") == "" ) return;
 		menu.AddSeparator();
-		if ( list.Count == 0 )
+		for ( int i = 0; i < list.Count && i < MostActions; i++ ) Action( menu, steamId, list[i], run );
+		// Go to can still be allowed for a protected target: it moves the caller only.
+		if ( list.Count == 0 || (list.Count == 1 && list[0] == "goto") )
 		{
-			menu.Add( "lock", SuperuserLocale.Text( "No actions" ), "", false, SuperuserLocale.Text( "You can't act on this player" ) + ": " + refused, null );
-			return;
+			var status = menu.AddChild<Sandbox.UI.Panel>( "context-locked" );
+			SuperuserIcons.Add( status, "lock" );
+			SuperuserText.Clip( status.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "No moderation actions available" ) ) ) ).AddClass( "item-label" );
 		}
-		for ( int i = 0; i < list.Count && i < MostActions; i++ ) Action( menu, anyPanel, player, list[i], arm );
+		SBPageActions.Context( menu, anyPanel, "players", steamId );
 	}
 
-	static void Action( SuperuserContextMenu menu, Sandbox.UI.Panel anyPanel, SuperuserMenuPlayer player, string action, System.Action<string> arm )
+	static void Action( SuperuserContextMenu menu, string steamId, string action, System.Action<string> run )
 	{
-		var steamId = player.SteamId;
-		var label = SuperuserPlayersText.ActionName( action );
-		var icon = SuperuserPlayersText.ActionIcon( action );
-		if ( action == "spectate" )
+		var stop = action == "spectate" && SuperuserSpectateHud.Watching( steamId );
+		var label = stop ? SuperuserLocale.Text( "Stop spectating" ) : SuperuserPlayersText.ActionName( action );
+		var icon = stop ? "eye-off" : SuperuserPlayersText.ActionIcon( action );
+		if ( NeedsForm( action ) ) label += "…";
+		System.Action choose = () => { run( action ); };
+		menu.Add( icon, label, "", true, "", choose );
+	}
+
+	static bool NeedsForm( string action ) => action == "warn" || action == "kick" || action == "note" || SuperuserPlayersText.TakesLength( action );
+
+	// Re-read the host's allowed actions on choice and again before submitting a draft.
+	public static void Run( Sandbox.UI.Panel parent, string action, System.Func<SuperuserMenuPlayer> current )
+	{
+		var root = SuperuserMenuSections.Root( parent );
+		if ( root is null || !root.Allowed( "players" ) ) return;
+		var player = current();
+		if ( player is null || !player.Actions.Contains( action ) ) return;
+		var id = player.SteamId;
+		if ( action == "acclip" ) SuperuserLogActions.Clip( parent, id );
+		else if ( action == "spectate" ) Spectate( parent, id );
+		else if ( action == "screenshot" || action == "screenshots" ) Shot( parent, action, id, "" );
+		else if ( SuperuserPlayersText.IsTeleport( action ) ) Teleport( parent, action, id, player.Name != "" ? player.Name : id );
+		else if ( action == "ungag" || action == "unban" ) Lift( parent, action, player );
+		else if ( action == "note" && root.Data.Has( SuperuserPermissions.History ) )
+			SuperuserPlayerNotesModal.Open( parent, id, player.Name, true );
+		else if ( NeedsForm( action ) )
 		{
-			var stop = SuperuserSpectateHud.Watching( steamId );
-			System.Action watch = () => { Spectate( anyPanel, steamId ); };
-			menu.Add( stop ? "eye-off" : icon, stop ? SuperuserLocale.Text( "Stop spectating" ) : label,
-				stop ? "/unspectate" : "/spectate " + steamId, true, "", watch );
-			return;
+			var access = root.Data.LogAccessVersion;
+			System.Func<bool> allowed = () =>
+			{
+				if ( !root.Allowed( "players" ) || !root.Data.IsAdmin() || root.Data.LogAccessVersion != access ) return false;
+				var latest = current() ?? SuperuserLogActions.Online( root.Data, id );
+				if ( latest is not null ) return latest.SteamId == id && latest.Actions.Contains( action );
+				if ( action == "kick" ) return false;
+				var profile = Profile( root, id );
+				return profile is not null && profile.Actions.Contains( action );
+			};
+			SuperuserPlayerActions.OpenForm( parent, id, player.Name, action, allowed, null );
 		}
-		// Screenshots open the viewer at once: a new one from their machine, or the kept ones
-		if ( action == "screenshot" || action == "screenshots" )
-		{
-			System.Action shot = () => { Shot( anyPanel, action, steamId, "" ); };
-			menu.Add( icon, label, "/" + action + " " + steamId, true, "", shot );
-			return;
-		}
-		if ( SuperuserPlayersText.IsTeleport( action ) )
-		{
-			var who = player.Name != "" ? player.Name : steamId;
-			System.Action move = () => { Teleport( anyPanel, action, steamId, who ); };
-			menu.Add( icon, label, "/" + action + " " + steamId, true, "", move );
-			return;
-		}
-		if ( action == "ungag" || action == "unban" )
-		{
-			var line = action + " " + steamId;
-			System.Action now = () => { Lift( anyPanel, action, player ); };
-			menu.Add( icon, label, "/" + line, true, "", now );
-			return;
-		}
-		System.Action armed = () => { arm( action ); };
-		menu.Add( icon, label + "…", "/" + SuperuserPlayersText.Command( action, steamId, "<length>", "<reason>" ), true, "", armed );
+	}
+
+	// Read current target grants by Steam ID without opening (or depending on) a profile drawer.
+	public static SuperuserMenuProfile Profile( SuperuserMenuRoot root, string id )
+	{
+		if ( !root.Allowed( "players" ) || !root.Data.IsAdmin() ) return null;
+		var page = root.Data.Page( SuperuserRanksRules.Query( "profile", id, "", 0 ) );
+		if ( page.State != "ok" || page.Items.Count == 0 ) return null;
+		var player = page.Items[0] as SuperuserMenuProfile;
+		return player is not null && player.SteamId == id ? player : null;
 	}
 
 	// The host starts the camera and dismisses the menu only on success.
@@ -114,17 +123,67 @@ public static class SuperuserPlayerMenu
 	/// </summary>
 	public static void Copy( Sandbox.UI.Panel anyPanel, string what, string text )
 	{
-		var popover = SuperuserPopover.At( anyPanel, Mouse.Position );
+		CopyField( SuperuserPopover.At( anyPanel, Mouse.Position ), what, text );
+	}
+
+	/// <summary>An anchored copy chip must go away with the module or window that opened it.</summary>
+	public static void CopyBeside( Sandbox.UI.Panel anchor, string what, string text )
+	{
+		CopyField( SuperuserPopover.Below( anchor ), what, text );
+	}
+
+	static void CopyField( SuperuserPopover popover, string what, string text )
+	{
 		popover.StyleSheet.Load( "/Code/UI/Players/SuperuserPlayers.scss" );
 		popover.AddClass( "players-copy" );
 		popover.AddChild( new Sandbox.UI.Label( what ) ).AddClass( "players-copy-title" );
-		var field = popover.AddChild( new Sandbox.UI.TextEntry() );
+		var field = popover.AddChild( new SuperuserCopyField() );
 		field.AddClass( "superuser-field" );
 		field.AddClass( "players-copy-field" );
 		field.Text = text ?? "";
-		popover.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Press Ctrl+C to copy" ) ) ).AddClass( "players-copy-hint" );
-		field.Focus();
-		var label = field.Children.OfType<Sandbox.UI.Label>().FirstOrDefault();
-		if ( label is not null ) label.SetSelection( 0, field.Text.Length );
+		field.Hint = popover.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Press Ctrl+C to copy" ) ) );
+		field.Hint.AddClass( "players-copy-hint" );
+	}
+}
+
+/// <summary>Only the native copy event can request a clipboard write in Breen. Never show success on selection alone.</summary>
+public sealed class SuperuserCopyField : SuperuserEntry
+{
+	public Sandbox.UI.Label Hint { get; set; }
+	bool _placed;
+	float _copiedUntil;
+
+	public SuperuserCopyField()
+	{
+		ReadOnly = true;
+	}
+
+	public override void Tick()
+	{
+		base.Tick();
+		// Focus before the popup is placed is lost to the window that launched it.
+		if ( !_placed && Parent.HasClass( "placed" ) )
+		{
+			_placed = true;
+			Focus();
+			var label = Children.OfType<Sandbox.UI.Label>().FirstOrDefault();
+			if ( label is not null ) label.SetSelection( 0, Text.Length );
+		}
+		if ( _copiedUntil > 0f && RealTime.Now >= _copiedUntil )
+		{
+			_copiedUntil = 0f;
+			Hint.Text = SuperuserLocale.Text( "Press Ctrl+C to copy" );
+		}
+	}
+
+	public override string GetClipboardValue( bool cut )
+	{
+		var value = base.GetClipboardValue( false );
+		if ( !string.IsNullOrEmpty( value ) )
+		{
+			Hint.Text = SuperuserLocale.Text( "Copied" );
+			_copiedUntil = RealTime.Now + 1.2f;
+		}
+		return value;
 	}
 }

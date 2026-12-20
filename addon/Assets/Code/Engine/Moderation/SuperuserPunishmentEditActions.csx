@@ -28,7 +28,7 @@ public static class SuperuserPunishmentEditActions
 	}
 
 	/// <summary>A punishment's new length (from when it was made) or reason; the old one stays in its history, with Undo.</summary>
-	public static SuperuserCommandResult Amend( SuperuserHostState state, string actor, SuperuserArguments arguments )
+	public static SuperuserCommandResult Amend( SuperuserHostState state, SuperuserHost host, string actor, SuperuserArguments arguments )
 	{
 		var ledger = state.Data.Ledger;
 		var record = ledger.Find( arguments.Text( "id" ) );
@@ -60,6 +60,7 @@ public static class SuperuserPunishmentEditActions
 
 		var unsaved = state.Commit( SuperuserJournalChange.Moderation( SuperuserModerationChanges.Amend( record.Id, edit ) ) );
 		if ( unsaved is not null ) return unsaved;
+		if ( record.Kind == SuperuserModerationKind.VoiceGag ) state.GagsChanged( host );
 		var what = length ? $"length {was} → {LengthText( record )} ({Ends( record )})" : $"reason \"{was}\" → \"{record.Reason}\"";
 		return SuperuserCommandResult.Undoable( $"Changed {Title( record ).ToLowerInvariant()} {record.ShortId} on {state.WhoFor( record.Target, actor )}: {what}.",
 			$"amend {record.ShortId} {field} {was}" );

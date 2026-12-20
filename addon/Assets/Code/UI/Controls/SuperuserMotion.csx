@@ -3,7 +3,7 @@
 /// animates it, so nothing runs per frame and nothing is rebuilt. The root's "reduce-motion" class turns motion into
 /// short fades or off.
 /// - <see cref="Glow"/>: a changed row's brief glow (600ms), restarted by each change.
-/// - <see cref="FadeIn"/>: a section switching in (120ms fade).
+/// - <see cref="FadeIn"/>: a section switching in (75ms fade).
 /// - <see cref="Reopen"/>: a window coming back on screen (150ms fade and rise, SuperuserWindow.scss).
 /// </summary>
 public static class SuperuserMotion
@@ -29,7 +29,7 @@ public static class SuperuserMotion
 		return false;
 	}
 
-	/// <summary><paramref name="section"/> fades in (120ms), as a section switch does. A second call restarts it.</summary>
+	/// <summary><paramref name="section"/> fades in (75ms), as a section switch does. A second call restarts it.</summary>
 	public static void FadeIn( Sandbox.UI.Panel section ) => Restart( section, "fade-in-a", "fade-in-b" );
 
 	/// <summary>A window coming back on screen opens again (150ms fade and rise, as when it was made).</summary>
@@ -46,6 +46,14 @@ public static class SuperuserMotion
 			at = at.Parent;
 		}
 		return false;
+	}
+
+	// Fire only on an actual toggle, never on table row recycling or a registry refresh.
+	public static void Pulse( Sandbox.UI.Panel panel, bool adding )
+	{
+		if ( Calm( panel ) ) return;
+		panel.SetClass( "pulse-add", adding );
+		panel.SetClass( "pulse-remove", !adding );
 	}
 
 	// Two class names for the same animation, so a second call restarts it

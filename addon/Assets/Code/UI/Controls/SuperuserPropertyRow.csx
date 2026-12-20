@@ -1,5 +1,5 @@
 /// <summary>
-/// One property, 28px: its name on the left (about 40%), its control on the right (a slider, a dropdown, a toggle or
+/// One property: its name on the left (about 40%), its control on the right (a slider, a dropdown, a toggle or
 /// any panel), and an optional one-line hint under the name. The row lifts a tone under the mouse; a value changed
 /// from its default lights the section's reset and, on settings pages, the row's own reset.
 /// Right-clicking asks the owner for its menu (Copy, Paste, Reset). Values travel as strings, so one clipboard serves

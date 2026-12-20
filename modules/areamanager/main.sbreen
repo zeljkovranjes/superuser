@@ -1,0 +1,19 @@
+module "areamanager" {
+    title: "Area Manager",
+    author: "chomnr",
+    version: "1.0.0",
+    description: "Draw boxes or polygons on the map or in the world. Attach ordered events for access, combat, building, movement and arrival. The highest priority area wins."
+}
+
+settings {
+    barrier: bool = true @label("Show a barrier on denied entry");
+    barrier_seconds: number = 2 @range(0.5,15) @label("Barrier duration (seconds)");
+    purge: bool = false @label("Purge active")
+        @description("Suspend God Mode and No PvP except in areas with Purge Exempt. Other events still run.");
+}
+
+on("props.presets")() {
+    permission.declare("areamanager.manage", "Manage areas", "Draw areas and change events on this map.", "admin");
+    permission.declare("areamanager.travel", "Send to area", "Move a named player to an area using teleport permissions.", "admin");
+    permission.declare("areamanager.visit", "Area notices", "Receive local commands triggered by area visits.", "player");
+}

@@ -1,0 +1,97 @@
+// Private visit commands run with the visitor's own permissions.
+command "areaecho"(message:string) {
+    perm:"areamanager.visit", description:"Show an area notice."
+    if !hud.notify(caller,text.slice(message,0,120),3) { command.reject("Could not show notice."); }
+}
+command "areahint"(message:string) {
+    perm:"areamanager.visit", description:"Show an area hint."
+    if !hud.banner(caller,"Area hint",text.slice(message,0,160),5) { command.reject("Could not show hint."); }
+}
+command "arealog"(message:string) {
+    perm:"areamanager.visit", description:"Log a visit note under your own name."
+    if !logs.record("visit",text.slice(message,0,160),caller) { command.reject("Area log unavailable."); }
+}
+
+command "areas"(page:int=1) {
+    perm:"areamanager.manage", description:"Area names in priority order, six per page."
+    let total = records.count();
+    if total == 0 { hud.notify(caller,"No areas on this map.",3); return; }
+    if page < 1 || page > math.ceiling(total / 6) { command.reject("No such page."); return; }
+    let i = (page - 1) * 6;
+    let names = "";
+    while i < total && i < page * 6 {
+        if names != "" { names = names + ", "; }
+        names = names + text.slice(records.name(records.id(i)),0,32);
+        i = i + 1;
+    }
+    if !hud.banner(caller,"Areas " + page + "/" + math.ceiling(total / 6),names,10) {
+        command.reject("Could not display the area details. Check the HUD text or notification limit.");
+    }
+}
+command "areainfo"(area:string) {
+    perm:"areamanager.manage", description:"Look up geometry by area name or ID."
+    let id = records.find(area);
+    if id == "" { command.reject("Unknown area."); return; }
+    let shape = records.shape(id);
+    if !hud.banner(caller,text.slice(records.name(id),0,48),id + " | " + space.kind(shape) + " | Z " + space.floor(shape) + " to " + space.ceiling(shape) + " | Center " + records.center(id),10) {
+        command.reject("Could not display the area details. Check the HUD text or notification limit.");
+    }
+}
+command "playerarea"(target:player) {
+    perm:"areamanager.manage", description:"Find a player's highest priority area."
+    let id = records.current(target);
+    if id == "" { hud.notify(caller,"No matching area.",3); return; }
+    if !hud.banner(caller,text.slice(target.name,0,48),records.name(id),5) {
+        command.reject("Could not display the area details. Check the HUD text or notification limit.");
+    }
+}
+command "areaplayers"(area:string,page:int=1) {
+    perm:"areamanager.manage", description:"Show occupants, scanning twelve visible players per page."
+    let id = records.find(area);
+    if id == "" { command.reject("Unknown area."); return; }
+    let total = people.count();
+    if page < 1 || page > math.ceiling(total / 12) { command.reject("No such page."); return; }
+    let names = "";
+    let i = (page - 1) * 12;
+    while i < total && i < page * 12 {
+        let person = people.at(i);
+        if records.current(person) == id {
+            if names != "" { names = names + ", "; }
+            names = names + text.slice(person.name,0,16);
+        }
+        i = i + 1;
+    }
+    if names == "" { names = "No occupants on this page."; }
+    if !hud.banner(caller,text.slice(records.name(id),0,34) + " " + page + "/" + math.ceiling(total / 12),names,10) {
+        command.reject("Could not display the area details. Check the HUD text or notification limit.");
+    }
+}
+command "sendtoarea"(target:player,area:string) {
+    perm:"areamanager.travel", description:"Move an explicit player to an area."
+    let id = records.find(area);
+    if id == "" { command.reject("Unknown area."); return; }
+    let point = records.center(id);
+    if !space.isPoint(point) { command.reject("No destination."); return; }
+    players.teleport(target,space.x(point),space.y(point),space.z(point));
+}
+command "kickfromarea"(target:player,area:string) {
+    perm:"areamanager.travel", immunity:true, description:"Return a named occupant to spawn."
+    let id = records.find(area);
+    if id == "" || records.current(target) != id { command.reject("Not in that area."); return; }
+    players.respawn(target);
+}
+command "deletearea"(area:string) {
+    perm:"areamanager.manage", description:"Delete one area from this map."
+    let id = records.find(area);
+    if id == "" || !records.delete(id) { command.reject("Area not found or could not be deleted."); }
+}
+command "areaevent"(area:string,kind:string,enabled:bool) {
+    perm:"areamanager.manage", description:"Turn a singleton event on or off by ID."
+    let id = records.find(area);
+    if id == "" || !records.toggle(id,kind,enabled) { command.reject("Check the area and event ID."); }
+}
+command "areaconfig"(area:string,kind:string,key:string,value:string) {
+    perm:"areamanager.manage", description:"Set a singleton event field by ID."
+    let id = records.find(area);
+    if id == "" || !records.set(id,kind,key,value) { command.reject("Check the area, event, field and value."); }
+}

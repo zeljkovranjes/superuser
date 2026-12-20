@@ -1,0 +1,164 @@
+/// <summary>Shared inline and picker cell. It never loads the message or search result URL directly.</summary>
+public sealed class SBChatTrayTile : Sandbox.UI.Panel
+{
+	SBChatView _view;
+	SBChatTrayPicker _picker;
+	SBChatTrayPrefs _prefs;
+	string _id;
+	bool _image;
+	bool _gif;
+	bool _collapsed;
+	bool _asked;
+	bool _ready;
+	bool _failed;
+	bool _atlas;
+	float _timeout;
+	int _frame = -1;
+	int _revision = -1;
+	public string GuardedUrl { get; private set; } = "";
+	Sandbox.UI.Panel _picture;
+	Sandbox.UI.Label _notice;
+	SuperuserIconButton _star;
+	public string Caption = "";
+
+	public SBChatTrayTile( SBChatView view, SBChatTrayPicker picker, string id, bool image )
+	{
+		_view = view;
+		_picker = picker;
+		_id = id;
+		_image = image;
+		AddClass( "sb-media" );
+		AddClass( picker is null ? "inline" : "choice" );
+		AddClass( image ? "picture" : "emoji" );
+		if ( image )
+		{
+			var lower = id.ToLowerInvariant();
+			_gif = lower.Contains( ".gif" ) || lower.Contains( "tenor.com/" ) || lower.Contains( "giphy.com/" );
+			_picture = AddChild<Sandbox.UI.Panel>( "sb-media-crop" ).AddChild<Sandbox.UI.Panel>( "sb-media-surface" );
+			_notice = AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Loading" ), "sb-media-notice" ) );
+			_notice.IsRich = false;
+			if ( picker is null ) AddChild( new Sandbox.UI.Label( "[GIF]", "sb-media-badge" ) );
+		}
+		else
+		{
+			_ready = true;
+			SBChatTray.DrawEmote( this, id );
+		}
+		if ( view.Previewing || !image ) return;
+		_prefs = SBChatTrayPrefs.Read();
+		Collapse();
+	}
+
+	// Create the button only on hover: a chat line or a catalog full of emoji does not need a focus target per glyph.
+	void Star()
+	{
+		if ( _star is null )
+		{
+			System.Action toggle = () =>
+			{
+				_prefs.Toggle( _id, Caption );
+				Star();
+				if ( _picker is not null ) _picker.FocusSearch();
+				else if ( _view.Typing ) _view.FocusInput();
+			};
+			_star = AddChild( new SuperuserIconButton( "star", "", "", toggle ) );
+			_star.AcceptsFocus = false;
+			_star.AddClass( "sb-media-star" );
+		}
+		if ( _revision == _prefs.Revision ) return;
+		_revision = _prefs.Revision;
+		var saved = _prefs.Starred( _id );
+		_star.SetIcon( saved ? "star-filled" : "star" );
+		_star.Rename( SuperuserLocale.Text( saved ? "Remove from favorites" : "Add to favorites" ) );
+		_star.SetClass( "saved", saved );
+	}
+
+	public void Pick()
+	{
+		if ( !_view.Typing ) return;
+		if ( _picker is null && _image ) _view.SelectCopy( _id );
+		else if ( _picker is not null && _ready ) _picker.Pick( _id, _image );
+	}
+
+	protected override void OnClick( Sandbox.UI.MousePanelEvent e )
+	{
+		base.OnClick( e );
+		e.StopPropagation();
+		Pick();
+	}
+
+	void Collapse()
+	{
+		var compact = _picker is null && !_view.Typing && _gif && !_failed && _prefs.Collapse;
+		if ( compact == _collapsed ) return;
+		_collapsed = compact;
+		SetClass( "collapsed", compact );
+	}
+
+	public void Receive( Texture texture, bool oversize )
+	{
+		_timeout = 0f;
+		if ( texture is null )
+		{
+			_failed = true;
+			_notice.Text = SuperuserLocale.Text( oversize ? "Image exceeds the media limits." : "Image unavailable" );
+			AddClass( "failed" );
+			Collapse();
+			return;
+		}
+		_ready = true;
+		_notice.AddClass( "hidden" );
+		// The worker reserves this exact geometry for sixteen 240x180 frames in row-major order.
+		_atlas = texture.Width == 960 && texture.Height == 720;
+		_gif = _atlas;
+		_picture.SetClass( "atlas", _atlas );
+		_picture.Style.SetBackgroundImage( texture );
+		Collapse();
+	}
+
+	bool OnScreen()
+	{
+		if ( !IsVisible || Box.Rect.Width <= 0f ) return false;
+		if ( _picker is not null ) return _picker.VisibleTile( this );
+		var rect = Box.Rect;
+		var viewport = _view.Box.Rect;
+		return rect.Bottom > viewport.Top && rect.Top < viewport.Bottom;
+	}
+
+	public override void Tick()
+	{
+		base.Tick();
+		if ( !_image || _view.Previewing ) return;
+		if ( _view.Typing && HasHovered && (_atlas || _prefs.Starred( _id )) ) Star();
+		if ( _failed ) return;
+		if ( _gif ) Collapse();
+		if ( _timeout > 0f && RealTime.Now >= _timeout )
+		{
+			SBChatTrayMedia.Forget( this );
+			Receive( null, false );
+			return;
+		}
+		if ( _collapsed || _asked && !_atlas || !OnScreen() ) return;
+		if ( !_asked )
+		{
+			if ( _timeout == 0f )
+			{
+				GuardedUrl = SBMediaClient.Url( _id, _view.Layout );
+				_timeout = RealTime.Now + 20f;
+			}
+			_asked = SBChatTrayMedia.Start( this );
+			return;
+		}
+		var frame = (int)(RealTime.Now * 8f) % 16;
+		if ( _frame == frame ) return;
+		_frame = frame;
+		_picture.Style.Left = Sandbox.UI.Length.Percent( -(frame % 4) * 100f );
+		_picture.Style.Top = Sandbox.UI.Length.Percent( -(frame / 4) * 100f );
+	}
+
+	public override void OnDeleted()
+	{
+		if ( _timeout > 0f ) SBChatTrayMedia.Forget( this );
+		base.OnDeleted();
+	}
+}

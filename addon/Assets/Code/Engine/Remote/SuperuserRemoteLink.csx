@@ -99,6 +99,7 @@ public sealed class SuperuserRemoteLink
 			_flying.RemoveAt( i );
 			if ( answered ) busy = true;
 			var begun = answered && Begin( flight );
+			if ( begun ) flight.Request.LatencyMs = (int)Math.Round( (now - flight.Started) * 1000.0 );
 			if ( texture.IsValid() ) texture.Dispose();
 			flight.Texture = null;
 			if ( !begun ) Heard( flight, "" );

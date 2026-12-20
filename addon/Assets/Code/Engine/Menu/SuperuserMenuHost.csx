@@ -58,6 +58,8 @@ public sealed class SuperuserMenuHost
 	/// <summary>The audit log as the Logs section reads it.</summary>
 	public SuperuserMenuAudit Audit { get; private set; } = new SuperuserMenuAudit();
 
+	public SBWiring ScriptViews { get; private set; } = new SBWiring();
+
 	/// <summary>Bytes of menu data sent since the start, for measuring.</summary>
 	public long BytesSent { get; private set; }
 
@@ -68,6 +70,11 @@ public sealed class SuperuserMenuHost
 	public void Bump( string list )
 	{
 		_versions[list] = Version( list ) + 1;
+		if ( list == "canticheat.flags" )
+		{
+			_versions["audit"] = Version( "audit" ) + 1;
+			_versions["restrictions"] = Version( "restrictions" ) + 1;
+		}
 		_changed = true;
 	}
 
@@ -94,6 +101,7 @@ public sealed class SuperuserMenuHost
 		Bump( "user" );
 		Bump( "permissions" );
 		Bump( "granted" );
+		Bump( "rankaccess" );
 		Bump( "modules" );
 		Bump( "module" );
 		Bump( "commands" );
@@ -116,6 +124,9 @@ public sealed class SuperuserMenuHost
 		Bump( "recent" );
 		Bump( "seen" );
 		Bump( "profile" );
+		Bump( "members" );
+		Bump( "user" );
+		Bump( "ranks" );
 		Bump( "addresses" );
 		Bump( "reports" );
 		_changed = true;
@@ -137,6 +148,9 @@ public sealed class SuperuserMenuHost
 		Bump( "recent" );
 		Bump( "seen" );
 		Bump( "profile" );
+		Bump( "members" );
+		Bump( "user" );
+		Bump( "ranks" );
 		Bump( "reports" );
 		_changed = true;
 	}
@@ -154,6 +168,7 @@ public sealed class SuperuserMenuHost
 		Audit.Audited( entry );
 		Bump( "audit" );
 		if ( entry.Stage != SuperuserAuditStage.Outcome ) return;
+		if ( (entry.Command == "join" || entry.Command == "evasion") && entry.Arguments != "" ) Bump( "restrictions" );
 		_activity.Insert( 0, entry );
 		if ( _activity.Count > KeptActivity ) _activity.RemoveAt( _activity.Count - 1 );
 	}
@@ -282,7 +297,7 @@ public sealed class SuperuserMenuHost
 		if ( state.JoinWatch.Version != _alertsVersion )
 		{
 			_alertsVersion = state.JoinWatch.Version;
-			_changed = true;
+			Bump( "players" );
 		}
 
 
@@ -401,11 +416,16 @@ public sealed class SuperuserMenuHost
 			return;
 		}
 
-		// Too large as one: each part goes as its own message; only a part over the cap by itself stays unsent (and goes
-		// again with its next change)
+		// Send parts separately. A large settings catalog stays one logical update, even across multiple RPCs.
 		for ( var i = 0; i < subscriber.PendingCount; i++ )
 		{
 			var part = subscriber.PendingMessage( i );
+			if ( part.Length > MaximumMessage && subscriber.PendingPart( i ) == "settings" && part.Length <= SuperuserJson.MaximumLength )
+			{
+				SendSettings( host, subscriber.Connection, part );
+				subscriber.CommitPending( i );
+				continue;
+			}
 			if ( part.Length > MaximumMessage )
 			{
 				var warning = $"Superuser: the menu's {subscriber.PendingPart( i )} part for {subscriber.SteamId} is {part.Length} characters, over {MaximumMessage}; not sent.";
@@ -491,6 +511,19 @@ public sealed class SuperuserMenuHost
 		}
 
 		Send( host, caller, text );
+	}
+
+	// The host-only Menu RPC is reliable and ordered. Frame only oversized settings; ordinary JSON is unchanged.
+	// ToJsonString escapes non-ASCII characters, so a split cannot bisect a UTF-8 character.
+	void SendSettings( SuperuserHost host, Connection to, string json )
+	{
+		const int payload = MaximumMessage - 1;
+		for ( var offset = 0; offset < json.Length; offset += payload )
+		{
+			var remaining = json.Length - offset;
+			var marker = offset == 0 ? "^" : remaining <= payload ? "=" : "+";
+			Send( host, to, marker + json.Substring( offset, Math.Min( payload, remaining ) ) );
+		}
 	}
 
 	void Send( SuperuserHost host, Connection to, string json )

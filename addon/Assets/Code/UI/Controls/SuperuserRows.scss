@@ -5,7 +5,7 @@
 {
 	flex-direction: column;
 	flex-shrink: 0;
-	margin-bottom: $s-3;
+	margin-bottom: $s-4;
 
 	&:last-child { margin-bottom: 0px; }
 
@@ -13,25 +13,26 @@
 	{
 		flex-direction: row;
 		align-items: center;
-		height: $row;
+		min-height: 36px;
 		gap: 8px;
 		padding: 0 4px;
+		border-radius: $radius-sm;
 		cursor: pointer;
 		transition: background-color $t-hover $ease-out;
 
 		&:hover { background-color: $tone-hover; .section-title { color: $text; } }
 	}
 
-	.section-chevron { width: 12px; height: 12px; font-size: 12px; opacity: 0.6; }
+	.section-chevron { width: 12px; height: 12px; font-size: 12px; color: $text-2; transition: transform $t-open $ease-out; }
 
 	.section-title
 	{
 		flex-grow: 1;
 		min-width: 0;
 		font-family: $font-body;
-		font-size: $fs-body;
+		font-size: $fs-title;
 		font-weight: 600;
-		color: $text-2;
+		color: $text;
 		white-space: nowrap;
 		text-overflow: ellipsis;
 		overflow: hidden;
@@ -41,7 +42,7 @@
 
 	.section-reset { display: none; &.shown { display: flex; } }
 
-	.section-rows { display: none; flex-direction: column; padding-top: 2px; }
+	.section-rows { display: none; flex-direction: column; padding-top: $s-1; gap: $s-1; }
 
 	// Row names start under the section title (header padding 4 + chevron 12 + gap 8); the row's tone stays full width
 	.section-rows > .superuser-row { padding-left: 24px; }
@@ -49,7 +50,7 @@
 	&.open
 	{
 		.section-title { color: $text; }
-		.section-chevron { transform: rotate( 90deg ); opacity: 1; }
+		.section-chevron { transform: rotate( 90deg ); color: $accent; }
 		.section-rows { display: flex; animation: superuser-fade $t-section $ease-out 1; }
 	}
 
@@ -64,7 +65,9 @@
 	align-items: center;
 	min-height: $row;
 	column-gap: 12px;
-	padding: 0 4px;
+	row-gap: 2px;
+	padding: 2px 4px;
+	border-radius: $radius-sm;
 	flex-shrink: 0;
 	transition: background-color $t-hover $ease-out;
 
@@ -82,7 +85,7 @@
 	{
 		font-family: $font-body;
 		font-size: $fs-body;
-		color: $text-2;
+		color: $text;
 		white-space: nowrap;
 		text-overflow: ellipsis;
 		overflow: hidden;
@@ -94,14 +97,14 @@
 		width: 100%;
 		padding-bottom: 6px;
 		font-family: $font-body;
-		font-size: $fs-body;
+		font-size: 13px;
 		line-height: 18px;
 		color: $text-2;
 
 		&.hidden { display: none; }
 	}
 
-	&:hover { background-color: $tone-hover; .row-name { color: $text; } }
+	&:hover { background-color: $row-hover; .row-name { color: $text; } }
 	&.with-toggle { cursor: pointer; }
 	&.with-toggle .row-label { width: 75%; flex-shrink: 1; min-width: 0; }
 	&.hidden { display: none; }
@@ -120,7 +123,8 @@
 	.number, .gap
 	{
 		min-width: 28px;
-		height: 24px;
+		height: 28px;
+		border-radius: $radius-sm;
 		justify-content: center;
 		align-items: center;
 		font-family: $font-ui;
@@ -129,16 +133,26 @@
 		color: $text-2;
 	}
 
-	.gap { flex-direction: row; gap: 3px; }
-	.gap .mark { width: 2px; height: 2px; flex-shrink: 0; background-color: $text-2; }
+	.gap .mark { width: 12px; height: 1px; flex-shrink: 0; background-color: $text-2; }
+
+	// Centre the glyphs across the entire button and compensate for the font's left bearing.
+	.number > label
+	{
+		flex-grow: 1;
+		text-align: center;
+		letter-spacing: 0;
+		transform: translateX( 1px );
+		pointer-events: none;
+	}
 
 	.number
 	{
 		cursor: pointer;
 		transition: background-color $t-hover $ease-out;
 
-		&:hover { background-color: $tone-hover; color: $text; }
-		&.current { background-color: $tone-active; color: $text; font-weight: 700; }
+		&:hover { background-color: $row-hover; color: $text; }
+		&.current { background-color: $bg-selected; color: $accent; font-weight: 700; }
+		&.current:hover { background-color: $row-selected-hover; }
 	}
 
 	&.single { display: none; }

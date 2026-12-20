@@ -1,0 +1,85 @@
+on("hook:basicanticheat@1.0.0/flag")(data) {
+    let link=text.part(data,0);
+    let id=text.part(data,1);
+    let check=text.part(data,3);
+    let at=text.number(text.part(data,4));
+    // The flag hook reports total VL, not a per-check increase.
+    let vl=text.number(text.part(data,2));
+    let badge="Flag: "+check+" · "+(math.round(vl*100)/100)+" VL";
+    buffer.push("vl"+id,128,vl,at);
+    buffer.push("a"+id+":events",128,text.pack(text.pack("",badge),"danger"),at);
+    let list=text.replace(text.lower(settings.checks)," ","");
+    if settings.flags && vl>=settings.min_vl && (list=="" || text.contains(","+list+",",","+check+",")) {
+        buffer.push("jobs",256,text.pack(text.pack(text.pack("",id),badge),link),at);
+    }
+}
+on("report.created")(p,id) {
+    if settings.reports { buffer.push("jobs",256,text.pack(text.pack("",p.id),"Report")); }
+}
+on("observe.grab")(p,item,mode) {
+    let id=p.id;
+    let k="grab"+id;
+    let now=server.clock();
+    let changed=buffer.at(k,0)!=item || now-buffer.time(k,0)>0.5;
+    if mode=="hold" {
+        buffer.push(k,1,item);
+        if !changed { return; }
+        if settings.grabs { buffer.push("jobs",256,text.pack(text.pack("",id),"Physgun")); }
+    } else { buffer.clear(k); }
+    buffer.push("a"+id+":events",128,text.pack(text.pack("","Grip: "+mode),"cyan"));
+}
+on("observe.push")(p,item) {
+    let id=p.id;
+    let k="push"+id;
+    let repeat=buffer.count(k,server.clock()-1)>0 && buffer.at(k,0)==item;
+    buffer.push(k,1,item);
+    if repeat { return; }
+    buffer.push("a"+id+":events",128,text.pack(text.pack("","Prop push"),"cyan"));
+    if settings.pushes {
+        let row=text.pack(text.pack(text.pack(text.pack("",id),"Prop push"),""),"");
+        buffer.push("jobs",256,text.pack(row,item));
+    }
+}
+on("combat.died")(victim,killer) {
+    let id=killer;
+    if id=="" { id=victim.id; }
+    let badge="Kill";
+    if id==victim.id { badge="Death"; }
+    let prop=(combat.tag("impact") || combat.tag("crush")) && observe.entity(combat.hit("weapon"),"prop")=="true";
+    let item="";
+    if prop { badge="Prop kill"; item=combat.hit("weapon"); }
+    buffer.push("a"+id+":events",128,text.pack(text.pack("",badge+": "+victim.name),"danger"));
+    if (settings.kills && id!=victim.id) || (settings.prop_kills && prop) {
+        let row=text.pack(text.pack(text.pack(text.pack("",id),badge),""),victim.id);
+        buffer.push("jobs",256,text.pack(row,item));
+    }
+}
+on("observe.hurt")(target,source,amount) {
+    let victim=target.id;
+    let id=source;
+    if id=="" { id=victim; }
+    buffer.push("a"+id+":events",128,text.pack(text.pack("","Damage: "+amount),"warning"));
+    let k="damage"+id;
+    if settings.damage && buffer.count(k,server.clock()-settings.after)==0 {
+        buffer.push(k,1,victim);
+        buffer.push("jobs",256,text.pack(text.pack(text.pack(text.pack("",id),"Damage"),""),victim));
+    }
+}
+on("observe.tool")(p,tool) {
+    let id=p.id;
+    buffer.push("a"+id+":events",128,text.pack(text.pack("","Tool: "+tool),"cyan"));
+    let k="tools"+id;
+    if settings.tools && buffer.push(k,64,1) && buffer.count(k,server.clock()-2)>=settings.burst {
+        buffer.push("jobs",256,text.pack(text.pack("",id),"Tool burst"));
+        buffer.clear(k);
+    }
+}
+on("observe.spawn")(p,count) {
+    let id=p.id;
+    buffer.push("a"+id+":events",128,text.pack(text.pack("","Spawn: "+count),"cyan"));
+    let k="spawn"+id;
+    if settings.spawns && buffer.push(k,64,count) && buffer.stat(k,"sum",server.clock()-2)>=settings.burst {
+        buffer.push("jobs",256,text.pack(text.pack("",id),"Spawn burst"));
+        buffer.clear(k);
+    }
+}

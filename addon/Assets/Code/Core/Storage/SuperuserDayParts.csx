@@ -34,20 +34,20 @@ public static class SuperuserDayParts
 	public static string Prune( SuperuserStore store, string folder, string oldestKept, int keptDays )
 	{
 		var files = store.Files( folder );
-		var days = new List<string>();
-		for ( var i = 0; i < files.Count && i < MaximumListed; i++ )
-		{
-			var day = DayOf( files[i] );
-			if ( day is not null && !days.Contains( day ) ) days.Add( day );
-		}
-
-		days.Sort( ( a, b ) => string.CompareOrdinal( b, a ) );
-		// Days before the newest keptDays present and before the date cutoff go; a listing cut short may miss the newest
-		// days, so then the date cutoff alone decides and pruning never stalls
+		if ( files.Count <= keptDays ) return null;
+		// A truncated listing may miss the newest days, so then the date cutoff alone decides.
 		var cutoff = oldestKept;
 		if ( files.Count <= MaximumListed )
 		{
-			if ( days.Count <= keptDays ) return null;
+			var unique = new HashSet<string>();
+			for ( var i = 0; i < files.Count; i++ )
+			{
+				var day = DayOf( files[i] );
+				if ( day is not null ) unique.Add( day );
+			}
+			if ( unique.Count <= keptDays ) return null;
+			var days = unique.ToList();
+			days.Sort( ( a, b ) => string.CompareOrdinal( b, a ) );
 			if ( string.CompareOrdinal( days[keptDays - 1], cutoff ) < 0 ) cutoff = days[keptDays - 1];
 		}
 

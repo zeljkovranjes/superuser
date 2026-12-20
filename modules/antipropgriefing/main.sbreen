@@ -1,0 +1,115 @@
+// This layer shares the host ownership table. Disabling it leaves the base policy in place.
+module "antipropgriefing" {
+    title: "Anti Prop Griefing",
+    sidebar: false,
+    author: "chomnr",
+    requires: "propprotection@1.0.0",
+    description: "Guards held props, duplications, tool bursts, lights and wire inputs. Requires Prop Protection."
+}
+
+settings {
+    ghost_held: bool = true @group("Physics") @label("Ghost held props")
+        @description("Prevent players from riding props they hold. Held props pass through players.");
+    protect_impacts: bool = true @group("Physics") @label("Prevent prop kills")
+        @description("Block player prop impacts even if the base throw guard is off.");
+    max_paste: int = 24 @range(0, 1024) @group("Physics") @label("Maximum objects per paste")
+        @description("Reject oversized duplicator and tool batches. 0 uses the base limits.");
+    tool_rate: int = 5 @range(0, 128) @group("Tool spam") @label("Tool actions per player")
+        @description("Across all tools, including Wirebox. 0 disables throttling.");
+    tool_window: number = 1 @range(0.1, 10) @group("Tool spam") @label("Rolling window (seconds)");
+    lag_percent: int = 75 @range(0, 500) @group("Server load") @label("Slow frame threshold (%)")
+        @description("Pause new spawns after sustained slow frames or a stall over two seconds. 75 means 75% slower than normal. 0 disables this guard.");
+    lag_frames: int = 8 @range(1, 120) @group("Server load") @label("Consecutive frames")
+        @description("How many slow frames pause spawning and how many healthy frames resume it.");
+    lights: int = 8 @range(0, 256) @group("Lighting") @label("Light limit per player")
+        @description("Counts Sandbox lights and Wirebox lights and lamps. 0 disables the count limit.");
+    radius: int = 2048 @range(0, 10000) @group("Lighting") @label("Maximum light radius")
+        @description("Limit the range of player lights. 0 leaves the original range.");
+    block_strobes: bool = false @group("Signals") @label("Block light controls")
+        @description("Disconnect wire inputs that switch or change lights, including strobe circuits.");
+    block_explosives: bool = true @group("Signals") @label("Block wired explosives");
+    block_igniters: bool = true @group("Signals") @label("Block wired ignition");
+    block_players: bool = true @group("Signals") @label("Protect players from wire inputs");
+    block_tracking: bool = true @group("Signals") @label("Block player tracking")
+        @description("Turn off player tracking on owned cameras, Wirebox rangers and target finders, even when unwired. Turning this off does not restore device settings.");
+    guard_owners: bool = true @group("Signals") @label("Check tool access between wire owners")
+        @description("Disconnect a link if its source owner cannot tool its receiver. Checks the device owners, not the person who wired them.");
+    lock_links: bool = false @group("Signals") @label("Block the Wirebox wiring tool")
+        @description("Stop this tool before it sends a signal. Pasted and restored wires can still fire before a scan disconnects blocked inputs.");
+
+    blocked_inputs: string = "";
+    exempt_tools: string = "";
+}
+
+ui.rule_list("wire", "Blocked Wire Inputs",
+    description: "Disconnect wires to these device inputs on player-owned props.",
+    placeholder: "Add wire input (e.g. PointLightEntity.TurnOn)...", items: "blocked_inputs");
+ui.rule_list("tools", "Exempt Tools",
+    description: "Skip the tool rate limit only. Ownership and safety checks still apply.",
+    placeholder: "Add tool class (e.g. weld, stacker)...", autocompleteSource: "registered_tools", items: "exempt_tools");
+
+on("props.configure")() {
+    if settings.ghost_held { physics.ghost("held"); }
+    if settings.protect_impacts {
+        physics.watch("impact");
+        physics.watch("transfer");
+    }
+    if settings.lag_percent > 0 { performance.sample(settings.lag_percent, settings.lag_frames); }
+}
+
+on("props.impact")(held, recent, blamed, created, transferred) {
+    if settings.ghost_held && held { rule.deny("Held prop."); }
+    if settings.protect_impacts && (recent || blamed || created || transferred) {
+        rule.deny("Protected prop impact.");
+    }
+}
+
+// Reject a paste before the base spawn budget is charged.
+on("props.batch", priority: 10)(count, lagged) {
+    if lagged { rule.deny("Spawning is paused until server performance recovers."); return; }
+    if settings.max_paste > 0 && count > settings.max_paste {
+        rule.deny("That batch is too large. Spawn fewer objects at once.");
+    }
+}
+
+// The wiring tool can fire its first signal before a scan. Only the tool lock precedes it.
+on("props.tool")(tool, label, lagged) {
+    if settings.lock_links && tool == "WireWiringTool" { rule.deny("New Wirebox connections are disabled."); return; }
+    if lagged { rule.deny("Tools are paused until the server recovers."); return; }
+    if settings.tool_rate == 0 || rule.matches("exempt_tools", tool, "exempt") { return; }
+    if !rule.admit(1, settings.tool_rate, settings.tool_window) { rule.deny("Tool rate limit reached. Wait before using another tool."); }
+}
+
+// A radius cap also applies to inactive devices, before they can be switched on.
+on("world.light")(device, count, active) {
+    if settings.radius > 0 { rule.clamp(settings.radius); }
+    if active && settings.lights > 0 && count >= settings.lights { rule.deny("Light limit reached."); }
+}
+
+on("world.tracking")(device) {
+    if settings.block_tracking { rule.deny("Player tracking is disabled."); }
+}
+
+// Inputs are normalized to lowercase. Device IDs are the native or Wirebox class names.
+on("wire.input")(device, port, playerTarget, authorized) {
+    if settings.block_players && playerTarget { rule.deny("Player input."); return; }
+    if settings.guard_owners && !authorized { rule.deny("The source owner cannot tool this receiver."); return; }
+    if rule.matches("blocked_inputs", device + "." + port, "exact") { rule.deny("Blocked wire input."); return; }
+    if settings.block_igniters && device == "WireIgniter" && port == "a" { rule.deny("Wired ignition."); }
+    if settings.block_explosives {
+        if device == "DynamiteEntity" && port == "activate" { rule.deny("Dynamite."); }
+        if (device == "HandGrenadeWeapon" || device == "RpgWeapon") && port == "shootinput" { rule.deny("Explosive weapon."); }
+        if device == "Mp5Weapon" && port == "secondaryinput" { rule.deny("Grenade launcher."); }
+        if (device == "WireExplosive" || device == "WireSimpleExplosive") && port == "detonate" { rule.deny("Wire explosive."); }
+        if device == "WireDetonator" && port == "trigger" { rule.deny("Wire detonator."); }
+    }
+    if !settings.block_strobes { return; }
+    if device == "PointLightEntity" || device == "SpotLightEntity" {
+        if port == "on" || port == "toggle" || port == "turnon" || port == "turnoff" { rule.deny("Light switch."); }
+    }
+    if device == "WireLight" || device == "WireLamp" {
+        if port == "on" || port == "red" || port == "green" || port == "blue" { rule.deny("Wire light color."); }
+        if device == "WireLight" && (port == "rgb" || port == "radius") { rule.deny("Wire light."); }
+        if device == "WireLamp" && (port == "fov" || port == "distance") { rule.deny("Wire lamp."); }
+    }
+}

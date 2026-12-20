@@ -53,6 +53,34 @@ public static class SuperuserDispatcherTests
 			&& Outcome( dispatcher.Prepare( Mod, "/kick", resolver, online ) ) == "invalid" && Outcome( dispatcher.Prepare( Mod, "", resolver, online ) ) == "invalid" );
 		Check( failures, "an open command needs no permission", dispatcher.Prepare( Player, "/claim 1234", resolver, online ).IsReady );
 		Check( failures, "the catalog lists what the caller may run", dispatcher.Catalog( resolver, Player ).Count == 1 && dispatcher.Catalog( resolver, Mod ).Count == 3 );
+		var a = new SuperuserCommandDescriptor( "alpha.heal", SuperuserPermissions.Kick, "Heal", SuperuserExecutionPolicy.ReadOnly );
+		var b = new SuperuserCommandDescriptor( "bravo.heal", SuperuserPermissions.Note, "Heal", SuperuserExecutionPolicy.ReadOnly );
+		dispatcher.Register( a, "alpha", false );
+		Check( failures, "a unique shortcut and its full name resolve to the same command", dispatcher.Find( "heal" ) == a
+			&& a.Aliases.Contains( "heal" ) && dispatcher.ChatCommand( "!HEAL" ) == "alpha.heal" && dispatcher.OwnerOf( "heal" ) == "alpha" );
+		var unique = SuperuserCompletion.Suggest( "/heal ", 6, dispatcher.Catalog( resolver, Mod ), online );
+		Check( failures, "the short form provides the correct command hint", unique.Hint == "alpha.heal" );
+		dispatcher.Register( b, "bravo", false );
+		var conflict = dispatcher.Prepare( Mod, "/heal private", resolver, online );
+		var matches = SuperuserCompletion.Suggest( "/hea", 4, dispatcher.Catalog( resolver, Mod ), online );
+		Check( failures, "conflicting short forms suggest only qualified names", string.Join( ",", matches.Suggestions ) == "alpha.heal,bravo.heal" );
+		var hidden = dispatcher.Prepare( Player, "/heal", resolver, online );
+		Check( failures, "disambiguation never reveals hidden commands", !hidden.IsReady && !hidden.Message.Contains( "alpha" ) && !hidden.Message.Contains( "bravo" ) );
+		Check( failures, "ambiguous input stays out of chat and cannot silently pick the first owner", dispatcher.ChatCommand( "/heal private" ) != ""
+			&& !conflict.IsReady && conflict.Message.Contains( "/alpha.heal" ) && conflict.Message.Contains( "/bravo.heal" )
+			&& dispatcher.Find( "heal" ) is null && !a.Aliases.Contains( "heal" ) && !b.Aliases.Contains( "heal" ) );
+		Check( failures, "each qualified command retains its own permission and owner", dispatcher.Prepare( Mod, "!BRAVO.HEAL", resolver, online ).Owner == "bravo"
+			&& dispatcher.Prepare( Mod, "/alpha.heal", resolver, online ).Owner == "alpha" && dispatcher.Prepare( Player, "/alpha.heal", resolver, online ).Outcome == "denied" );
+		foreach ( var verb in new List<string> { "kick", "boot", "menu", "pm" } )
+			dispatcher.Register( new SuperuserCommandDescriptor( "alpha." + verb, SuperuserPermissions.Note, verb, SuperuserExecutionPolicy.ReadOnly ), "alpha", false );
+		Check( failures, "built-in names, aliases, and private shortcuts are not shadowed", dispatcher.Find( "kick" ) == kick && dispatcher.Find( "boot" ) == kick
+			&& dispatcher.Find( "alpha.boot" ) != kick && dispatcher.Find( "menu" ) is null && dispatcher.Find( "pm" ) is null );
+		dispatcher.Unregister( "alpha" );
+		Check( failures, "unloading restores the surviving shortcut", dispatcher.Find( "heal" ) == b && b.Aliases.Contains( "heal" ) && dispatcher.Find( "alpha.heal" ) is null );
+		dispatcher.Register( a, "alpha", false );
+		Check( failures, "registration order does not break ties", dispatcher.Find( "heal" ) is null && !dispatcher.Prepare( Mod, "heal", resolver, online ).IsReady );
+		dispatcher.Unregister( "bravo" );
+		dispatcher.Unregister( "alpha" );
 		dispatcher.Unregister( "superuser" );
 		Check( failures, "a stopped owner's commands are gone", dispatcher.Count == 0 && dispatcher.Find( "boot" ) is null );
 		return failures;

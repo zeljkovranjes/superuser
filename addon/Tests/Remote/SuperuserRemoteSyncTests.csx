@@ -11,6 +11,9 @@ public static class SuperuserRemoteSyncTests
 	const string Key = "superuser-test-access-key-000000000001";
 	const string Id = "00112233445566778899aabbccddeeff";
 	const string Other = "ffeeddccbbaa99887766554433221100";
+	const long Now = 1797500000L;
+	const string ModuleRecords = "superuser/records/modules/";
+	const string CoreRecord = "superuser/records/new.a.json";
 
 	public static List<string> Run()
 	{
@@ -21,7 +24,10 @@ public static class SuperuserRemoteSyncTests
 		var sync = new SuperuserRemoteSync( store, new SuperuserRemoteText() );
 		var clock = new double[] { 0.0 };
 		FirstUpload( failures, sync, service, table, store, clock );
+		TestConnection( failures, sync, service, table, clock );
 		Incremental( failures, sync, service, table, clock );
+		ModuleUploads( failures, sync, service, table, store, clock );
+		SettingsRollback( failures, store );
 		Remarked( failures, sync, service, table, clock );
 		SeqRefused( failures, sync, service, table, clock );
 		PiecesLost( failures, sync, service, table, clock );
@@ -92,11 +98,29 @@ public static class SuperuserRemoteSyncTests
 		if ( sync.Service != "Fakeservice in memory" ) failures.Add( "service name cleaned: " + sync.Service );
 	}
 
+	static void TestConnection( List<string> failures, SuperuserRemoteSync sync, SuperuserRemoteFakeService service, SuperuserRemoteFakeTable table, double[] clock )
+	{
+		var before = service.Ops.Count;
+		var writer = service.Writer;
+		var sequence = service.Seq;
+		if ( sync.TestConnection() is not null || sync.Test != "testing" || sync.TestConnection() is null ) failures.Add( "connection test should be single-flight" );
+		Pump( sync, service, table, clock, 1 );
+		if ( sync.Test != "ok" || sync.State != "synced" || sync.TestConnection() is null ) failures.Add( "test result or cooldown" );
+		Pump( sync, service, table, clock, 5 );
+		service.Offline = true;
+		if ( sync.TestConnection() is not null ) failures.Add( "test was still throttled" );
+		Pump( sync, service, table, clock, 2 );
+		service.Offline = false;
+		if ( sync.Test != "failed" || sync.State != "synced" || !sync.Config.On || sync.Busy ) failures.Add( "failed test interrupted sync" );
+		if ( service.Ops.Count != before + 2 || service.Ops[before] != "session/init" || service.Ops[before + 1] != "session/init"
+			|| service.Writer != writer || service.Seq != sequence ) failures.Add( "connection test wrote to the service" );
+	}
+
 	static void Incremental( List<string> failures, SuperuserRemoteSync sync, SuperuserRemoteFakeService service, SuperuserRemoteFakeTable table, double[] clock )
 	{
 		var applied = service.Applied;
 		table.Put( "superuser/records/ranks.a.json", "{\"v\":2}" );
-		table.Put( "superuser/records/new.a.json", "{\"new\":true}" );
+		table.Put( CoreRecord, "{\"new\":true}" );
 		table.Remove( "superuser/players/0/0.json" );
 		table.Put( "superuser/backups/2026-12-02/ranks.json", "never sent" );
 		if ( sync.Pending.Count != 3 ) failures.Add( "three mirrored changes pending: " + sync.Pending.Count );
@@ -104,6 +128,93 @@ public static class SuperuserRemoteSyncTests
 		var same = Same( service, table );
 		if ( same is not null || service.Applied != applied + 1 || sync.Pending.Count != 0 ) failures.Add( "incremental push and delete: " + same );
 		if ( service.Records.ContainsKey( "superuser/backups/2026-12-02/ranks.json" ) ) failures.Add( "a backup was sent" );
+	}
+
+	static JsonObject Fields( SuperuserModuleData files, SuperuserMemoryStore store, string module, string name )
+		=> SBFields.Load( files.Read( store, module, name, Now ) );
+
+	static void SaveFields( SuperuserModuleData files, SuperuserMemoryStore store, SuperuserJournal journal, SuperuserRemoteFakeTable table,
+		string module, string name, JsonObject fields )
+	{
+		var json = fields.ToJsonString();
+		var problem = files.Check( store, module, name, json, Now );
+		if ( problem is not null ) throw new Exception( problem );
+		var generation = files.NextGeneration( store, module, name, Now );
+		var change = SuperuserModuleChanges.Data( module, name, generation, json );
+		problem = journal.Commit( store, SuperuserJournalChange.ModuleState( change ) );
+		if ( problem is not null ) throw new Exception( problem );
+		var start = store.Written.Count;
+		problem = files.Apply( store, module, name, json, generation, Now );
+		if ( problem is not null ) throw new Exception( problem );
+
+		// The engine's buffered store puts each changed logical copy in records/modules with a storage version.
+		for ( var i = start; i < store.Written.Count; i++ )
+		{
+			var path = store.Written[i];
+			var document = SuperuserJson.Parse( store.Read( path ) );
+			document["v"] = JsonValue.Create( 1 );
+			table.Put( ModuleRecords + path.Substring( SuperuserSettingsFiles.Folder.Length + 1 ), document.ToJsonString() );
+		}
+	}
+
+	static void ModuleUploads( List<string> failures, SuperuserRemoteSync sync, SuperuserRemoteFakeService service, SuperuserRemoteFakeTable table,
+		SuperuserMemoryStore store, double[] clock )
+	{
+		var files = new SuperuserModuleData();
+		var journal = new SuperuserJournal();
+		journal.Open( store, Now );
+		store.Write( CoreRecord, table.Body( CoreRecord ) );
+		var oldName = SBFields.File( "1.0.0" );
+		var newName = SBFields.File( "2.0.0" );
+		var previous = Fields( files, store, "example", oldName );
+		previous["retired"] = JsonValue.Create( "old" );
+		SaveFields( files, store, journal, table, "example", oldName, previous );
+
+		var current = Fields( files, store, "example", newName );
+		if ( current.Count != 0 ) failures.Add( "A new release inherited fields before migration." );
+		current["retired"] = JsonValue.Create( SBFields.Field( Fields( files, store, "example", oldName ), "retired" ) );
+		current["added"] = JsonValue.Create( "first" );
+		SaveFields( files, store, journal, table, "example", newName, current );
+		SaveFields( files, store, journal, table, "another", newName, SBFields.Load( "{\"added\":\"other\"}" ) );
+		SaveFields( files, store, journal, table, "example", "local-" + newName, SBFields.Load( "{\"added\":\"local\"}" ) );
+		Pump( sync, service, table, clock, 5 );
+		var first = ModuleRecords + "example/" + newName + ".a.json";
+		if ( !service.Records.ContainsKey( ModuleRecords + "example/" + oldName + ".a.json" ) || !service.Records.ContainsKey( first )
+			|| Same( service, table ) is not null ) failures.Add( "A module release did not sync." );
+		var original = table.Body( first );
+
+		current = Fields( files, store, "example", newName );
+		if ( !current.Remove( "retired" ) ) failures.Add( "The migrated field was missing before deletion." );
+		current["added"] = JsonValue.Create( "changed" );
+		current["newfield"] = JsonValue.Create( "yes" );
+		SaveFields( files, store, journal, table, "example", newName, current );
+		Pump( sync, service, table, clock, 5 );
+		if ( !service.Records.ContainsKey( first ) || service.Records[first] != original
+			|| !service.Records.ContainsKey( ModuleRecords + "example/" + newName + ".b.json" ) || Same( service, table ) is not null )
+			failures.Add( "The field deletion should change only the newer module copy." );
+		if ( store.Read( CoreRecord ) != "{\"new\":true}" || service.Records[CoreRecord] != store.Read( CoreRecord ) )
+			failures.Add( "Module writes changed an unrelated core record." );
+	}
+
+	// Settings are shared across releases. An older declaration must not erase an incompatible newer value.
+	static void SettingsRollback( List<string> failures, SuperuserMemoryStore store )
+	{
+		var settings = new SuperuserSettingsFiles();
+		settings.Module( "example" ).Set( "example.limit", "", "75" );
+		settings.Mark( "example" );
+		var problem = settings.Save( store, Now, failures );
+		if ( problem is not null ) failures.Add( problem );
+		var saved = new SuperuserSettingsFiles();
+		saved.Begin( store );
+		if ( !saved.Step( store, Now ) ) failures.Add( "The module settings did not finish loading." );
+		var rollback = new SuperuserSettingRegistry();
+		rollback.Declare( new SuperuserSettingDefinition( "example", "example.limit", "integer", "5", 0, 10, "", "", "", "Limit", "", false ), saved );
+		rollback.Declare( new SuperuserSettingDefinition( "example", "example.retired", "bool", "true", 0, 0, "", "", "", "Retired", "", false ), saved );
+		if ( rollback.Value( "example.limit" ) != "5" || rollback.Value( "example.retired" ) != "true" )
+			failures.Add( "Rollback did not use defaults for incompatible or missing settings." );
+		var upgraded = new SuperuserSettingRegistry();
+		upgraded.Declare( new SuperuserSettingDefinition( "example", "example.limit", "integer", "10", 0, 100, "", "", "", "Limit", "", false ), saved );
+		if ( upgraded.Value( "example.limit" ) != "75" ) failures.Add( "Rollback lost the new release's saved setting." );
 	}
 
 	// A record changed after its batch read it: the batch's answer must not drop it, the next batch sends the new body
@@ -177,6 +288,32 @@ public static class SuperuserRemoteSyncTests
 		if ( sync.Disconnect() is not null || store.Read( SuperuserRemotePaths.Config ) is not null || sync.State != "off" ) failures.Add( "disconnect removes the cfg" );
 	}
 
+	static void RestoredFields( List<string> failures, SuperuserMemoryStore store, SuperuserRemoteFakeTable local )
+	{
+		// Rebuild logical A/B files only from the second server's merged table, never from the writer's cache.
+		for ( var i = 0; i < local.Keys.Count; i++ )
+		{
+			var path = local.Keys[i];
+			if ( !path.StartsWith( ModuleRecords ) ) continue;
+			var document = SuperuserJson.Parse( local.Values[i] );
+			if ( SuperuserJson.Long( document, "v", path ) != 1 ) failures.Add( "Invalid storage version at " + path );
+			document.Remove( "v" );
+			store.Write( SuperuserSettingsFiles.Folder + "/" + path.Substring( ModuleRecords.Length ), document.ToJsonString() );
+		}
+		var files = new SuperuserModuleData();
+		var newName = SBFields.File( "2.0.0" );
+		var current = Fields( files, store, "example", newName );
+		var previous = Fields( files, store, "example", SBFields.File( "1.0.0" ) );
+		if ( SBFields.Field( previous, "retired" ) != "old" || previous.ContainsKey( "newfield" ) || previous.ContainsKey( "added" )
+			|| current.ContainsKey( "retired" ) || SBFields.Field( current, "retired" ) != ""
+			|| SBFields.Field( current, "newfield" ) != "yes" || SBFields.Field( current, "added" ) != "changed" )
+			failures.Add( "Restore mixed module fields across releases." );
+		if ( SBFields.Field( Fields( files, store, "another", newName ), "added" ) != "other"
+			|| SBFields.Field( Fields( files, store, "example", "local-" + newName ), "added" ) != "local" )
+			failures.Add( "Restore mixed fields across module IDs or local and registry copies." );
+		if ( local.Body( CoreRecord ) != "{\"new\":true}" ) failures.Add( "Restoring module records changed a core record." );
+	}
+
 	// A second server with its own data connects to the filled service, restores, applies the staged file at its next
 	// start and comes back up to date
 	static void RestoreAndRestart( List<string> failures, SuperuserRemoteFakeService service )
@@ -212,6 +349,7 @@ public static class SuperuserRemoteSyncTests
 		var keys = local.Keys;
 		var values = local.Values;
 		SuperuserRemoteMerge.Apply( keys, values, stagedKeys, stagedValues, new SuperuserRemoteText() );
+		RestoredFields( failures, store, local );
 		var same = Same( service, local );
 		if ( same is not null || !keys.Contains( "superuser/index_ranks.json.bak" ) || keys.Contains( "superuser/records/only-here.a.json" ) ) failures.Add( "restore merged: " + same );
 		var restarted = new SuperuserRemoteSync( store, new SuperuserRemoteText() );

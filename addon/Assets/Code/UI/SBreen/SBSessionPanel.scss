@@ -1,0 +1,32 @@
+@import "/Code/UI/Controls/_tokens.scss";
+
+.superuser-menu .sb-session-panel
+{
+	position: absolute;
+	top: 64px;
+	right: $s-4;
+	z-index: 70;
+	width: 336px;
+	max-width: 42%;
+	flex-direction: column;
+	gap: $s-2;
+	padding: $s-2 $s-3;
+	background-color: $bg-raised;
+	border: 1px solid $control-edge;
+	border-radius: $radius;
+	font-size: $fs-label;
+
+	&.folded { top: 2px; right: 184px; padding: 0 $s-2; width: 208px; }
+	&.hidden, .session-tools.hidden, .session-names.hidden, .session-buttons.hidden, .superuser-icon-button.hidden { display: none; }
+	.session-header { align-items: center; gap: $s-2; }
+	.session-title { flex-grow: 1; flex-shrink: 1; min-width: 0; font-weight: 600; }
+	.session-timer { font-family: $font-ui; color: $text-soft; flex-shrink: 0; }
+	.session-names { color: $text-2; }
+	.session-tools { flex-direction: column; gap: $s-2; }
+	.superuser-dropdown { width: 100%; }
+	.session-buttons { flex-wrap: wrap; gap: $s-1; }
+	.superuser-button { flex-grow: 1; max-width: 100%; }
+}
+
+.superuser-menu:not(.open) .sb-session-panel,
+.superuser-menu:not(.open) .sb-session-panel * { pointer-events: none; }

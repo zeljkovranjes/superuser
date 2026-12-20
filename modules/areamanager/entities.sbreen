@@ -1,0 +1,19 @@
+// A spawn check cannot see a throw, a vehicle push or an addon teleport.
+// Apply the same filters to authoritative bounds, including ownerless bodies.
+on("contact.entity")(family, asset, kind) {
+    if family == "prop" {
+        if kind != "props" && kind != "models" { return; }
+        if kind == "props" && contact.flag("admins") && contact.admin() { return; }
+    } else {
+        if family != kind || (kind != "npc" && kind != "entity") { return; }
+    }
+    if contact.member("roles") { return; }
+    if kind == "props" || kind == "npc" {
+        if contact.matches("exempt",asset) { return; }
+    } else {
+        let mode = contact.value("mode");
+        if mode != "Block all" && (contact.matches("items",asset) != (mode == "Block listed")) { return; }
+    }
+    if contact.value("action") == "Push Out" { contact.revert(); }
+    else { contact.remove(); }
+}

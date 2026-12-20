@@ -14,6 +14,16 @@ public sealed class SuperuserTableRowView : Sandbox.UI.Panel
 	List<string> _tones = new List<string>();
 	// Per column, the icons of an icon column (null for the others, whose label is in _cells)
 	List<SuperuserTableIconCell> _iconCells = new List<SuperuserTableIconCell>();
+	List<System.Action<SuperuserTableRow>> _bindings;
+
+	/// <summary>An inline action can follow its pooled slot, just like the player menu.</summary>
+	public System.Action CellAction { get; set; }
+
+	/// <summary>Optional click handler for a player cell, told the column under the pointer.</summary>
+	public System.Action<int> PlayerMenu { get; set; }
+
+	/// <summary>Optional multi-selection handler: true for a Shift range, false for a Ctrl toggle.</summary>
+	public System.Action<bool> ModifiedClick { get; set; }
 
 	/// <summary>The key of the row it shows ("" while it shows none).</summary>
 	public string Key { get; private set; } = "";
@@ -32,10 +42,11 @@ public sealed class SuperuserTableRowView : Sandbox.UI.Panel
 	{
 		if ( !player )
 		{
-			var cell = AddChild( new Sandbox.UI.Label( "" ) );
+			var outcome = _table.HeaderCell( _cells.Count ).HasClass( "outcome" );
+			var cell = outcome ? AddChild<Sandbox.UI.Panel>( "outcome-cell" ) : AddChild( new Sandbox.UI.Label( "" ) );
 			cell.AddClass( "table-cell" );
 			SuperuserTable.SizeCell( cell, width, alignRight );
-			_cells.Add( cell );
+			_cells.Add( outcome ? StatusBadge.AddCell( cell ) : cell as Sandbox.UI.Label );
 			_avatars.Add( null );
 			_tones.Add( "" );
 			_iconCells.Add( null );
@@ -50,6 +61,18 @@ public sealed class SuperuserTableRowView : Sandbox.UI.Panel
 		_cells.Add( name );
 		_tones.Add( "" );
 		_iconCells.Add( null );
+	}
+
+	/// <summary>The binding receives null when this slot is cleared.</summary>
+	public void AddCustomCell( Sandbox.UI.Panel cell, System.Action<SuperuserTableRow> bind )
+	{
+		AddChild( cell ).AddClass( "table-cell" );
+		_cells.Add( null );
+		_avatars.Add( null );
+		_tones.Add( "" );
+		_iconCells.Add( null );
+		if ( _bindings is null ) _bindings = new List<System.Action<SuperuserTableRow>>();
+		_bindings.Add( bind );
 	}
 
 	/// <summary>Adds a cell of state icons for an icon column, <paramref name="width"/> UI pixels wide.</summary>
@@ -71,6 +94,10 @@ public sealed class SuperuserTableRowView : Sandbox.UI.Panel
 		SetClass( "hidden", row is null );
 		SetClass( "alt", alternate );
 		SetClass( "selected", selected );
+		if ( _bindings is not null )
+		{
+			foreach ( var bind in _bindings ) bind( row );
+		}
 		if ( row is null ) return;
 		for ( int c = 0; c < _cells.Count; c++ ) ShowCell( c, row );
 	}
@@ -80,6 +107,12 @@ public sealed class SuperuserTableRowView : Sandbox.UI.Panel
 	{
 		if ( steamId != "" || text == "" ) avatar.Show( steamId );
 		else avatar.ShowIcon( text.StartsWith( "Module " ) ? "module" : "settings" );
+	}
+
+	public void MatchNames( string word, int column )
+	{
+		for ( int i = 0; i < _avatars.Count; i++ )
+			if ( _avatars[i] is not null ) SuperuserText.MatchName( _cells[i], column < 0 || i == column ? word : "" );
 	}
 
 	// One cell: its text, avatar, tone and hover words, each set only when it differs
@@ -92,10 +125,16 @@ public sealed class SuperuserTableRowView : Sandbox.UI.Panel
 			return;
 		}
 		var label = _cells[c];
+		if ( label is null ) return;
 		var text = row.CellAt( c );
 		if ( label.Text != text ) label.Text = text;
 		var avatar = _avatars[c];
-		if ( avatar is not null ) ShowAvatar( avatar, row.SteamIdAt( c ), text );
+		if ( avatar is not null )
+		{
+			var id = row.SteamIdAt( c );
+			ShowAvatar( avatar, id, text );
+			avatar.Parent.SetClass( "identified", id != "" );
+		}
 		var tip = row.TipAt( c );
 		if ( (label.Tooltip ?? "") != tip )
 		{
@@ -112,19 +151,41 @@ public sealed class SuperuserTableRowView : Sandbox.UI.Panel
 	protected override void OnClick( Sandbox.UI.MousePanelEvent e )
 	{
 		base.OnClick( e );
-		if ( Key != "" ) _table.RowClicked( Key );
+		if ( Key == "" ) return;
+		var modified = ModifiedClick;
+		if ( modified is not null && (e.HasCtrl || e.HasShift) ) modified( e.HasShift );
+		else if ( !OpenPlayer( e ) ) _table.RowClicked( Key );
 	}
 
 	protected override void OnRightClick( Sandbox.UI.MousePanelEvent e )
 	{
 		base.OnRightClick( e );
 		e.StopPropagation();
-		if ( Key != "" ) _table.RowRightClicked( Key );
+		if ( Key != "" && !OpenPlayer( e ) ) _table.RowRightClicked( Key );
+	}
+
+	bool OpenPlayer( Sandbox.UI.MousePanelEvent e )
+	{
+		var menu = PlayerMenu;
+		if ( menu is null ) return false;
+		for ( int i = 0; i < _avatars.Count; i++ )
+		{
+			if ( _avatars[i] is null ) continue;
+			var holder = _avatars[i].Parent;
+			if ( !holder.HasClass( "identified" ) && !holder.HasClass( "module-link" ) ) continue;
+			if ( e.Target != holder && e.Target != _cells[i] && e.Target != _avatars[i] ) continue;
+			e.StopPropagation();
+			_table.Select( Key );
+			menu( i );
+			return true;
+		}
+		return false;
 	}
 
 	protected override void OnDoubleClick( Sandbox.UI.MousePanelEvent e )
 	{
 		base.OnDoubleClick( e );
+		if ( e.Target is SuperuserButton || e.Target is SuperuserIconButton ) return;
 		if ( Key != "" ) _table.RowDoubleClicked( Key );
 	}
 }

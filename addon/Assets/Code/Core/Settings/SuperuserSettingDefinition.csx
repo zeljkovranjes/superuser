@@ -19,7 +19,7 @@ public sealed class SuperuserSettingDefinition
 	public const int MaximumTextLength = 256;
 	public const int MaximumListItems = 64;
 	public const int MaximumItemLength = 64;
-	const int MaximumBlocklistItemLength = 256;
+	public const int MaximumBlocklistItemLength = 256;
 	public const int MaximumChoices = 64;
 	public const int MaximumGroupLength = 64;
 	public const int MaximumTitleLength = 128;
@@ -28,12 +28,9 @@ public sealed class SuperuserSettingDefinition
 	/// <summary>The longest canonical value of any kind (a full list).</summary>
 	public const int MaximumValueLength = MaximumListItems * (MaximumItemLength + 1);
 
-	/// <summary>These lists hold asset paths or tool names, with case-insensitive matching.</summary>
-	public static bool IsBlocklist( string key ) => key == "propprotection.blocked_models"
-		|| key == "propprotection.blocked_entities" || key == "propprotection.blocked_tools";
+	public static bool RuleList( string ui ) => ui == "asset_picker" || ui == "rule_list";
 
-	/// <summary>Maximum characters in one list entry; the total stored value still has the same cap.</summary>
-	public static int ItemLimit( string key ) => IsBlocklist( key ) ? MaximumBlocklistItemLength : MaximumItemLength;
+	public static int ItemLimit( string ui, string catalog ) => RuleList( ui ) || !string.IsNullOrEmpty( catalog ) ? MaximumBlocklistItemLength : MaximumItemLength;
 
 	const int MaximumNumberLength = 32;
 	const double Steps = 100;
@@ -45,6 +42,17 @@ public sealed class SuperuserSettingDefinition
 
 	/// <summary>bool, number, integer, choice, text or list.</summary>
 	public string Kind { get; private set; }
+	public string Catalog = "";
+	public string ListUI = "";
+	public SBPickerSpec Picker;
+	public string Placeholder = "";
+	public bool AllowManualId = true;
+	public bool Inverted;
+	public string OnAdd = "";
+	public string OnRemove = "";
+	public string OnReset = "";
+	public string OnToggle = "";
+	public string OnClear = "";
 
 	/// <summary>The default, canonical.</summary>
 	public string Default { get; private set; }
@@ -79,7 +87,7 @@ public sealed class SuperuserSettingDefinition
 
 	/// <summary><c>choices</c>: comma-separated single words for a choice setting, "" otherwise. Throws when the declaration is wrong.</summary>
 	public SuperuserSettingDefinition( string module, string key, string kind, string defaultValue, double minimum, double maximum, string choices,
-		string group, string section, string title, string description, bool advanced )
+		string group, string section, string title, string description, bool advanced, string catalog = "", string listUI = "" )
 	{
 		if ( !SuperuserKey.IsValid( module ) || !SuperuserKey.IsValid( key ) || !key.StartsWith( module + "." ) )
 			throw new Exception( $"Setting '{key}' must be a lowercase key starting with '{module}.'." );
@@ -104,6 +112,8 @@ public sealed class SuperuserSettingDefinition
 		if ( place != "" && place != SharedSection && place != module ) throw new Exception( $"Setting '{key}': its section is \"\" (the module's own) or \"{SharedSection}\"." );
 		Section = place == "" ? module : place;
 		Advanced = advanced;
+		Catalog = catalog;
+		ListUI = listUI;
 		var refused = Refusal( defaultValue );
 		if ( refused is not null ) throw new Exception( $"Setting '{key}': its default doesn't fit: {refused}" );
 		Default = Canonical( defaultValue );
@@ -216,7 +226,7 @@ public sealed class SuperuserSettingDefinition
 		if ( items.Length > MaximumListItems * 2 ) return $"{Key} holds at most {MaximumListItems} items.";
 		var unique = Items( value );
 		if ( unique.Count > MaximumListItems ) return $"{Key} holds at most {MaximumListItems} items.";
-		var limit = ItemLimit( Key );
+		var limit = ItemLimit( ListUI, Catalog );
 		foreach ( var item in items )
 			if ( item.Trim().Length > limit ) return $"Each item of {Key} is at most {limit} characters.";
 		if ( value.Length > MaximumValueLength && string.Join( ",", unique ).Length > MaximumValueLength )

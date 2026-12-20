@@ -1,0 +1,50 @@
+ui.page("Basic Anticheat","shield",perm:"basicanticheat.review");
+ui.tabs(["Live Alerts","Checks & Thresholds","Exemptions"]);
+ui.records("alerts",perm:"basicanticheat.review",journal:"anticheat",inspect:"Anticheat",
+    actions:"Reset VL:acreset,Exempt 5m:acexempt",review:"Review:acreview,Link Ban:aclinkban,Send Feedback:acfeedback",
+    placeholder:"Search player, check or measurements...");
+ui.stack();
+ui.settings("Policy");
+ui.settings("Movement");
+ui.settings("Network");
+ui.settings("Combat");
+ui.settings("Training Telemetry");
+ui.end();
+ui.stack();
+ui.settings("Exemptions");
+ui.records("exemptions",perm:"basicanticheat.review",actions:"Reset VL:acreset,Exempt 5m:acexempt",placeholder:"Find an exempt player...");
+ui.end();
+ui.end();
+ui.end();
+
+ui.profileTab("Anticheat",perm:"basicanticheat.review");
+ui.records("risk",perm:"basicanticheat.review",actions:"Reset VL:acreset,Exempt 5m:acexempt,Return:accorrect,Kick:ackick,Ban:acban");
+ui.records("history",perm:"basicanticheat.review",journal:"anticheat",review:"Review:acreview,Link Ban:aclinkban,Send Feedback:acfeedback");
+ui.end();
+
+on("ui.query")(viewer,key,start) {
+    if key!="risk" && key!="exemptions" { return; }
+    let now=server.clock(); let count=people.count(); let i=start; let subject=ui.subject();
+    while i<count && i<start+8 {
+        let p=people.at(i); let id=p.id;
+        if key=="exemptions" || id==subject {
+            let scope="";
+            if buffer.time("x"+id,0)>now { scope=buffer.at("x"+id,0)+" (temporary)"; }
+            if text.contains(","+settings.ranks+",",","+p.rank+",") { scope="Rank: "+p.rank; }
+            if key=="risk" {
+                let vl=text.number(buffer.at("v"+id,0))*math.pow(0.5,math.max(0,now-buffer.time("v"+id,0))/settings.half_life);
+                let ceiling=math.max(settings.high,settings.medium);
+                let tone="success"; let risk="Clean";
+                if vl>=settings.medium { tone="warning"; risk="Elevated"; }
+                if vl>=ceiling { tone="danger"; risk="High Risk"; }
+                if scope=="" { scope="None"; }
+                ui.meter(risk,math.round(vl*10)/10,ceiling,tone);
+                ui.item(id,"Ping: "+metrics.ping(p)+" ms","","Exemption: "+scope);
+                return;
+            }
+            if scope!="" { ui.item(id,p.name,id,scope,"","",id); }
+        }
+        i=i+1;
+    }
+    if i<count { ui.more(); }
+}

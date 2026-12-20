@@ -11,6 +11,7 @@ public sealed class SuperuserBansProblem : Sandbox.UI.Panel
 
 	public SuperuserBansProblem()
 	{
+		StyleSheet.Load( "/Code/UI/Bans/SuperuserBansProblem.scss" );
 		AddClass( "list-problem" );
 		AddClass( "hidden" );
 		_text = SuperuserText.Clip( AddChild( new Sandbox.UI.Label( "" ) ) );

@@ -1,4 +1,4 @@
-// Text roles, icons, scrolling, the wordmark and the tooltip. Imported by SuperuserControls.scss.
+// Text roles, icons, scrolling and the wordmark. Imported by SuperuserControls.scss.
 
 .superuser-ui
 {
@@ -18,6 +18,8 @@
 	.superuser-wordmark, .menu-main .window-name { font-family: $font-ui; }
 }
 
+.superuser-icon.brand-mark { color: #ececee; }
+
 .superuser-wordmark
 {
 	font-family: $font-ui;
@@ -33,8 +35,9 @@
 {
 	flex-shrink: 0;
 	height: 18px;
-	padding: 0 4px;
+	padding: 0 5px;
 	align-items: center;
+	border-radius: $radius-sm;
 	font-family: $font-ui;
 	font-size: $fs-kbd;
 	letter-spacing: 0.04em;
@@ -43,7 +46,7 @@
 	white-space: nowrap;
 }
 
-// Text that could run past its box (SuperuserText): cut with an ellipsis; SuperuserTooltip shows the whole when cut
+// Text that could run past its box (SuperuserText): cut with an ellipsis.
 .superuser-clip
 {
 	min-width: 0;
@@ -61,50 +64,15 @@
 	text-overflow: ellipsis;
 }
 
-// The drawn separator between inline items of a row: no dot characters in UI text
 .superuser-sep
 {
-	width: 4px;
-	height: 4px;
+	width: 1px;
+	height: 12px;
 	flex-shrink: 0;
 	align-self: center;
-	margin: 0 4px;
-	background-color: $text-2;
+	margin: 0 5px;
+	background-color: rgba( #ffffff, 0.22 );
 	pointer-events: none;
-}
-
-// SuperuserTooltip's measure of a hovered label's full text: laid out, never seen
-.superuser-measure
-{
-	position: absolute;
-	left: 0px;
-	top: 0px;
-	opacity: 0;
-	pointer-events: none;
-}
-
-.superuser-tip
-{
-	position: absolute;
-	left: 0px;
-	top: 0px;
-	max-width: 320px;
-	padding: 6px 10px;
-	background-color: $bg-raised;
-	border: 1px solid $line-outline;
-	font-family: $font-body;
-	font-size: $fs-body;
-	line-height: 18px;
-	color: $text;
-	white-space: pre-line;
-	pointer-events: none;
-	z-index: 10000;
-	display: none;
-	opacity: 0;
-	transition: opacity $t-pop $ease-out;
-
-	&.shown { display: flex; }
-	&.placed { opacity: 1; }
 }
 
 // A line icon: one glyph of the icon font filling a square of its font-size, coloured by `color`. Set width, height
@@ -128,46 +96,22 @@
 	pointer-events: none;
 }
 
-// Every scrolling list: a 3px bar over the right padding (no gutter), shown while hovered, scrolled or dragged
-.superuser-scroll
+// Keep native wheel, touchpad and keyboard scrolling without tracks, thumbs or a reserved gutter.
+.superuser-scroll, .superuser-table .table-body
 {
 	overflow-y: scroll;
-	scrollbar-width: 3px;
-	scrollbar-thumb-color: $text-2;
-	scrollbar-track-color: transparent;
+	scrollbar-width: 0px;
 	scrollbar-gutter: auto;
-
-	> scrollbar { opacity: 0; transition: opacity $t-section $ease-out; }
-	&:hover > scrollbar, > scrollbar.visible, > scrollbar:hover, > scrollbar.dragging { opacity: 1; }
-	> scrollbar > .thumb { border-radius: 0px; opacity: 0.5; }
-	> scrollbar > .thumb:hover, > scrollbar.dragging > .thumb { opacity: 1; }
 }
 
-// A status word (SuperuserChip): the words carry the outcome's colour, nothing beside them (no dot, pill or stripe);
-// pending is amber and breathes until its result. Every colour keeps 4.5:1 or more on the window and raised surfaces.
-.superuser-chip
-{
-	flex-shrink: 0;
-	flex-direction: row;
-	align-items: center;
-	height: 20px;
-	font-family: $font-body;
-	font-size: $fs-label;
-	font-weight: 600;
-	color: $text-2;
-	white-space: nowrap;
-	&.pending { color: $amber; animation: superuser-pulse 900ms ease-in-out infinite alternate; }
-	&.ok { color: $green; }
-	&.warn { color: $amber; }
-	&.error { color: $red-text; }
-	&.result { animation: superuser-fade 150ms $ease-out 1; }
-}
+.superuser-ui scrollbar { display: none; pointer-events: none; }
 
-// A player's avatar (SuperuserAvatar): a sharp square on a neutral well that shows while the image loads
+// Keep the fallback glyph visible while the Steam image is loading.
 .superuser-avatar
 {
-	width: 20px;
-	height: 20px;
+	width: 24px;
+	height: 24px;
+	border-radius: 50%;
 	flex-shrink: 0;
 	background-color: $bg-well-hover;
 	background-size: cover;

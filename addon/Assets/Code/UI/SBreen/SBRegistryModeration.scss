@@ -1,0 +1,276 @@
+@import "/Code/UI/Controls/_tokens.scss";
+
+.sb-registry
+{
+	.registry-shield.superuser-button, .registry-mod-actions.superuser-button
+	{
+		border-radius: $radius-compact;
+		font-size: $fs-kbd;
+		gap: $s-1;
+		padding: 0 $s-2;
+		.button-label { text-align: center; }
+	}
+	.registry-shield.superuser-button { height: 26px; .superuser-icon { color: $text-2; } }
+	.registry-mod-actions.superuser-button
+	{
+		color: $red-text;
+		background-color: rgba( $red-text, $status-fill );
+		.superuser-icon { color: $red-text; }
+		&:hover, &:focus { background-color: rgba( $red-text, $tag-edge ); }
+	}
+	.registry-report.superuser-icon-button:hover .superuser-icon { color: $amber; }
+	.registry-blocked
+	{
+		flex-direction: column;
+		align-items: center;
+		align-self: center;
+		max-width: 480px;
+		max-height: 100%;
+		padding: $s-5;
+		gap: $s-3;
+		margin: auto 0;
+		> .superuser-icon { color: $red-text; width: $row; height: $row; font-size: $row; }
+		.mod-copy, .mod-title { text-align: center; }
+	}
+}
+
+.registry-moderation, .registry-blocked, .registry-confirm
+{
+	.hidden { display: none; }
+	.mod-title, .mod-copy, .mod-id
+	{
+		min-width: 0;
+		flex-shrink: 0;
+		max-width: 100%;
+		white-space: pre-wrap;
+		word-break: break-word;
+		font-size: $fs-label;
+		line-height: 145%;
+		color: $text-2;
+	}
+	.mod-title { font-size: $fs-title; font-weight: 600; color: $text-strong; }
+	.mod-id { font-size: $fs-kbd; font-family: $font-ui; word-break: break-all; }
+	.mod-copy.mod-error { color: $red-text; }
+	.superuser-button, .superuser-icon-button { border-radius: $radius-compact; }
+	.button-label, .cell-label { text-align: center; }
+}
+
+.registry-moderation
+{
+	position: relative;
+	flex-grow: 1;
+	flex-basis: 0;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+	gap: $s-2;
+	.ui-nav .ui-tabs .superuser-segmented.tabs .cell-label { font-size: $fs-label; }
+	.mod-line, .mod-tools, .mod-bulk
+	{
+		align-items: center;
+		min-width: 0;
+		flex-shrink: 0;
+		flex-wrap: wrap;
+		gap: $s-2;
+	}
+	.superuser-button
+	{
+		height: 28px;
+		padding: 0 $s-2;
+		font-size: $fs-kbd;
+		gap: $s-1;
+	}
+	.mod-tools
+	{
+		gap: 6px;
+		min-height: $row-nav;
+		.superuser-field { width: 240px; max-width: 100%; flex-grow: 1; min-width: 170px; font-size: $fs-kbd; }
+		.superuser-button.superuser-filter-chip
+		{
+			height: 26px;
+			&.active, &.active:hover, &.active:focus, &.active:active
+			{
+				background-color: $bg-selected;
+				color: $text-strong;
+				border-color: $control-edge;
+			}
+		}
+		.mod-add { margin-left: auto; }
+	}
+	.mod-column, .mod-split, .mod-inspector
+	{
+		position: relative;
+		min-height: 0;
+		min-width: 0;
+		flex-grow: 1;
+		flex-basis: 0;
+		gap: $s-2;
+	}
+	.mod-column, .mod-inspector { flex-direction: column; }
+	.mod-scroll { overflow-x: hidden; }
+	.mod-scroll > .ui-heading { padding-top: $s-2; }
+	.mod-name { font-family: $font-body; font-size: $fs-label; font-weight: 600; color: $text-strong; }
+	.mod-sub { font-family: $font-body; font-size: $fs-kbd; color: $text-2; }
+	.mod-table.superuser-table.dense
+	{
+		min-width: 0;
+		&.mod-rail { width: 38%; flex-grow: 0; flex-shrink: 0; }
+		.mod-words { min-width: 0; flex-grow: 1; flex-basis: 0; flex-direction: column; gap: 2px; }
+		.mod-words, .mod-name, .mod-sub { pointer-events: none; }
+		.table-row { height: 46px; }
+		.table-row > .superuser-icon { margin: 0 $s-2; color: $text-time; }
+		.table-body { overflow-x: hidden; }
+		.table-cell { align-items: center; }
+		.mod-module, .mod-account, .mod-author { min-width: 0; gap: $s-2; flex-grow: 1; flex-basis: 110px; }
+		.mod-module { flex-grow: 1.6; flex-basis: 160px; }
+		.mod-module .mod-sub { font-family: $font-ui; font-size: $fs-badge; }
+		.mod-module .superuser-icon, .mod-account .superuser-icon { color: $text-2; }
+		.mod-module .mod-verified { color: $green; }
+		.mod-author.table-cell { font-family: $font-body; font-size: $fs-label; }
+		.mod-version { width: 78px; flex-shrink: 0; }
+		.mod-date { width: 100px; flex-shrink: 0; }
+		.mod-status { width: 88px; flex-shrink: 0; }
+		.mod-standing { width: 96px; flex-shrink: 0; }
+		.mod-manage { width: 132px; flex-shrink: 0; }
+		.mod-quick
+		{
+			width: 92px;
+			flex-shrink: 0;
+			padding: 0 $s-1;
+			.superuser-icon-button { width: 28px; height: 28px; }
+			.mod-delete:hover .superuser-icon, .mod-delete:focus .superuser-icon { color: $red-text; }
+		}
+		.mod-check
+		{
+			width: $hit;
+			flex-shrink: 0;
+			&.active, &.partial { background-color: transparent; }
+			.superuser-icon
+			{
+				color: transparent;
+				border-radius: $radius-compact;
+				background-color: $bg-well;
+				border: 1px solid $control-edge;
+			}
+			&.active .superuser-icon, &.partial .superuser-icon { color: $text-strong; background-color: $row-hover; opacity: 1; }
+		}
+	}
+	.mod-modules.has-selection .table-body { padding-bottom: $footer-h; }
+	.mod-bulk
+	{
+		position: absolute;
+		bottom: $s-1;
+		left: 50%;
+		transform: translateX( -50% );
+		max-width: 100%;
+		justify-content: center;
+		flex-shrink: 0;
+		padding: $s-1 $s-2 $s-1 $s-3;
+		border-radius: $radius-sm;
+		background-color: $bg-raised;
+		box-shadow: 0px 4px 12px 0px $bg-recessed;
+		border: 1px solid $control-edge;
+	}
+	.mod-inspector
+	{
+		background-color: $bg-raised;
+		border-radius: $radius-sm;
+		padding: $s-3;
+		.mod-reason { padding: $s-2; color: $text; background-color: $tone-subtle; border-radius: $radius-compact; }
+		.mod-tags
+		{
+			gap: $s-1;
+			.tag-pill { flex-shrink: 0; max-width: 100%; height: 22px; cursor: default; }
+			.tag-pill.heavy { color: $red-text; background-color: rgba( $red-text, $tag-fill ); border-color: rgba( $red-text, $tag-edge ); }
+		}
+		.mod-footer { gap: $s-1; border-top: 1px solid $hairline; padding-top: $s-2; justify-content: flex-end; }
+	}
+	.players-drawer > .player-profile.mod-inspector
+	{
+		width: 62%;
+		min-width: 440px;
+		flex-grow: 0;
+		flex-basis: auto;
+		.mod-close { position: absolute; right: $s-2; top: $s-2; z-index: 1; }
+		.mod-scroll > .mod-line:first-child { padding-right: $hit; }
+	}
+	.mod-preview
+	{
+		position: absolute;
+		left: 0; right: 0; top: 0; bottom: 0;
+		z-index: 2;
+		flex-direction: column;
+		padding: $s-2;
+		gap: $s-2;
+		background-color: $bg-raised;
+		border-radius: $radius-sm;
+		pointer-events: all;
+		.mod-reader
+		{
+			min-height: 0;
+			min-width: 0;
+			flex-grow: 1;
+			flex-basis: 0;
+			padding: $s-2;
+			align-items: flex-start;
+			justify-content: flex-start;
+			overflow: scroll;
+			background-color: $bg-recessed;
+			font-family: $font-ui;
+			font-size: $fs-kbd;
+			line-height: 19px;
+			cursor: text;
+		}
+	}
+	.mod-event
+	{
+		min-width: 0;
+		flex-shrink: 0;
+		flex-direction: column;
+		gap: $s-1;
+		padding: $s-2 $s-3;
+		background-color: $tone-subtle;
+		border-radius: $radius-compact;
+		.mod-reverse { margin-left: auto; height: 24px; }
+		.mod-why { color: $text-strong; }
+		.mod-name { max-width: 100%; white-space: normal; word-break: break-word; }
+	}
+	&.mod-narrow
+	{
+		.mod-viewer { display: none; }
+		.ui-nav { gap: $s-1; }
+		.ui-nav .ui-tabs .superuser-segmented.tabs .cell { padding: 0 $s-1; .cell-label { font-size: $fs-kbd; } }
+		.mod-table.superuser-table.dense
+		{
+			.mod-version, .mod-date, .mod-account > .superuser-icon { display: none; }
+			.mod-standing { width: 80px; }
+			.mod-module { flex-basis: 110px; gap: $s-1; }
+			.mod-author { flex-basis: 64px; }
+		}
+		.players-drawer > .player-profile.mod-inspector { width: 100%; min-width: 0; }
+		.mod-inspector { padding: $s-2; }
+	}
+}
+
+.superuser-modal.registry-confirm
+{
+	border-radius: $radius-sm;
+	.modal-body { gap: $s-2; }
+	.ui-heading { margin-top: $s-1; }
+	.superuser-field, .superuser-dropdown { width: 100%; min-width: 0; }
+	.superuser-segmented, .superuser-segmented .selection, .superuser-dropdown .field { border-radius: $radius-compact; }
+	.superuser-segmented .cell { padding: 0 $s-1; }
+	.mod-locked { pointer-events: none; }
+	.mod-cleanup.superuser-button
+	{
+		gap: $s-2;
+		font-size: $fs-label;
+		min-height: $row;
+		height: auto;
+		padding: $s-1;
+		align-self: flex-start;
+		.button-label { white-space: normal; }
+		.superuser-icon { color: transparent; background-color: $bg-well; border-radius: $radius-compact; border: 1px solid $control-edge; }
+		&.checked { color: $red-text; .superuser-icon { color: $red-text; } }
+	}
+}

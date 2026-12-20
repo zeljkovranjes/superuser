@@ -1,5 +1,5 @@
 /// <summary>
-/// A data table: column headers in mono capitals over the one line a table has, rows of 28px on alternating tones, the
+/// A data table: fixed column headers above rows of alternating tones, the
 /// row under the mouse a tone lighter, the selected one lighter still. Click a sortable header to sort by it (again:
 /// the other way). The owner searches from its own field (<see cref="Search"/>), hands the rows over whenever they
 /// change (<see cref="SetRows"/>), and hears <see cref="SelectionChanged"/>, <see cref="RowMenu"/> (right-click: open a
@@ -15,7 +15,7 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 
 	Sandbox.UI.Panel _header;
 	Sandbox.UI.Panel _body;
-	Sandbox.UI.Label _empty;
+	SuperuserStatusMark _empty;
 	List<Sandbox.UI.Panel> _headerCells = new List<Sandbox.UI.Panel>();
 	List<float> _widths = new List<float>();
 	List<bool> _rightAligned = new List<bool>();
@@ -23,6 +23,7 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 	List<bool> _players = new List<bool>();
 	List<bool> _quiet = new List<bool>();
 	List<bool> _iconColumns = new List<bool>();
+	Dictionary<int, System.Action<SuperuserTableRowView>> _custom;
 	List<SuperuserTableRowView> _pool = new List<SuperuserTableRowView>();
 	List<SuperuserTableRow> _rows = new List<SuperuserTableRow>();
 	List<int> _order = new List<int>();
@@ -38,6 +39,12 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 	List<string> _lastKeys = new List<string>();
 	bool _filled;
 	string _query = "";
+
+	/// <summary>The scrollable rows, without the header or pager.</summary>
+	public Sandbox.UI.Panel ScrollBody => _body;
+
+	/// <summary>A pooled display slot after SetRows, for controls that stay attached as the row changes.</summary>
+	public SuperuserTableRowView ViewAt( int slot ) => _pool[slot];
 
 	/// <summary>The pager under the rows (hidden while there is one page).</summary>
 	public SuperuserPager Pager { get; private set; }
@@ -70,11 +77,18 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 		AddClass( "superuser-table" );
 		_header = AddChild<Sandbox.UI.Panel>( "table-header" );
 		_body = AddChild<Sandbox.UI.Panel>( "table-body" );
-		_empty = _body.AddChild( new Sandbox.UI.Label( "" ) );
+		_empty = EmptyState.Add( _body, "" );
 		_empty.AddClass( "table-empty" );
 		Pager = AddChild( new SuperuserPager() );
 		System.Action<int> turned = TurnedTo;
 		Pager.Changed = turned;
+	}
+
+	/// <summary>Retain existing rows during refresh; only show the loader on an empty body.</summary>
+	public void Loading( bool pending )
+	{
+		SetClass( "loading", pending );
+		_empty.Loading( pending );
 	}
 
 	/// <summary>
@@ -88,6 +102,52 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 	/// <c>SteamIds</c> entry for the column). Sorts and searches by the name. Returns its index.
 	/// </summary>
 	public int AddPlayerColumn( string title, float width, bool sortable ) => Column( title, width, sortable, false, true );
+
+	/// <summary>The header of an added column, for section-specific presentation.</summary>
+	public Sandbox.UI.Panel HeaderCell( int column ) => _headerCells[column];
+
+	// Match before the host's debounced search returns. Only the focused field paints text.
+	Sandbox.UI.TextEntry _names;
+	Sandbox.UI.TextEntry _actor;
+	Sandbox.UI.TextEntry _target;
+	string _matching = "";
+	int _column = -1;
+
+	public void SearchNames( Sandbox.UI.TextEntry search, Sandbox.UI.TextEntry actor, Sandbox.UI.TextEntry target )
+	{
+		_names = search;
+		_actor = actor;
+		_target = target;
+	}
+
+	public override void Tick()
+	{
+		base.Tick();
+		if ( _names is null ) return;
+		var field = _names.HasFocus ? _names : _actor is not null && _actor.HasFocus ? _actor : _target is not null && _target.HasFocus ? _target : null;
+		var word = field is null ? "" : field.Text ?? "";
+		var column = field is null || field == _names ? -1 : field == _actor ? _players.IndexOf( true ) : _players.LastIndexOf( true );
+		if ( _matching == word && _column == column ) return;
+		_matching = word;
+		_column = column;
+		for ( int i = 0; i < _pool.Count; i++ ) _pool[i].MatchNames( word, column );
+	}
+
+	/// <summary>Build one custom cell per pooled row. The column's raw text stays available for search.</summary>
+	public void AddCustomColumn( string title, float width, System.Action<SuperuserTableRowView> build )
+	{
+		var index = AddColumn( title, width, false, false );
+		if ( index < 0 ) return;
+		if ( _custom is null ) _custom = new Dictionary<int, System.Action<SuperuserTableRowView>>();
+		_custom[index] = build;
+	}
+
+	/// <summary>Rows get an intrinsic-width status pill inside the column, not a column-wide fill.</summary>
+	public void AddOutcomeColumn( float width )
+	{
+		var column = AddColumn( SuperuserLocale.Text( "Outcome" ), width, false, false );
+		if ( column >= 0 ) _headerCells[column].AddClass( "outcome" );
+	}
 
 	/// <summary>
 	/// Adds a column of state icons (before any rows; <see cref="SuperuserTableIconCell"/>): a player's states as small
@@ -293,6 +353,7 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 			var row = at < _order.Count ? _rows[_order[at]] : null;
 			var view = _pool[i];
 			view.Show( row, i % 2 == 1, row is not null && row.Key == Selected );
+			if ( row is not null && _matching != "" ) view.MatchNames( _matching, _column );
 			if ( row is not null && _changed.Contains( row.Key ) ) SuperuserMotion.Glow( view );
 		}
 		_changed.Clear();
@@ -309,7 +370,13 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 			var view = _body.AddChild( new SuperuserTableRowView( this ) );
 			for ( int c = 0; c < _widths.Count; c++ )
 			{
-				if ( _iconColumns[c] ) view.AddIconCell( _widths[c] );
+				if ( _custom is not null && _custom.ContainsKey( c ) )
+				{
+					var build = _custom[c];
+					build( view );
+					SizeCell( view.GetChild( c, false ), _widths[c], false );
+				}
+				else if ( _iconColumns[c] ) view.AddIconCell( _widths[c] );
 				else view.AddCell( _widths[c], _rightAligned[c], _players[c] );
 			}
 			_pool.Add( view );

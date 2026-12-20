@@ -18,8 +18,8 @@ public static class SuperuserCommandLine
 		for ( int i = 0; i < values.Count && i < arguments.Count; i++ )
 		{
 			line.Append( " " );
-			// A reason goes as typed unless a quote in it would trip the host's tokenizer
-			line.Append( arguments[i].IsRemainder && !HasQuote( values[i] ) ? values[i] : Quote( values[i] ) );
+			// Leave an ordinary reason readable; quote it if tokenizing would alter spacing or exceed the token limit.
+			line.Append( arguments[i].IsRemainder && PlainRemainder( values[i], i + 1 ) ? values[i] : Quote( values[i] ) );
 		}
 		return line.ToString();
 	}
@@ -34,11 +34,16 @@ public static class SuperuserCommandLine
 		return plain ? text : "\"" + text.Replace( "\\", "\\\\" ).Replace( "\"", "\\\"" ) + "\"";
 	}
 
-	static bool HasQuote( string value )
+	static bool PlainRemainder( string value, int preceding )
 	{
+		var space = true;
 		foreach ( var character in value ?? "" )
-			if ( character == '"' || character == '\'' || character == '\\' ) return true;
-		return false;
+		{
+			if ( character == '"' || character == '\'' || character == '\\' ) return false;
+			if ( char.IsWhiteSpace( character ) && (space || character != ' ' || ++preceding >= SuperuserTokenizer.MaximumTokens) ) return false;
+			space = character == ' ';
+		}
+		return !space;
 	}
 
 	/// <summary>
@@ -58,6 +63,25 @@ public static class SuperuserCommandLine
 			if ( duration is not null && duration.IsPermanent ) return true;
 		}
 		return false;
+	}
+
+	/// <summary>Never copy credentials, settings or nested commands into drafts or recents.</summary>
+	public static bool Sensitive( SuperuserCommandDescriptor command )
+	{
+		if ( command.Name == "claim" || command.Name == "storage" || command.Name == "set" ) return true;
+		foreach ( var argument in command.Arguments )
+		{
+			var name = argument.Name;
+			if ( Secret( command.Name, name ) || name == "command" || name == "line" || name == "commands" ) return true;
+		}
+		return false;
+	}
+
+	public static bool Secret( string command, string name )
+	{
+		return command == "claim" || (command == "storage" && name == "key") || name.Contains( "password" )
+			|| name.Contains( "secret" ) || name.Contains( "token" ) || name.Contains( "passphrase" )
+			|| name == "apikey" || name == "api_key" || name == "access_key" || name == "accesskey";
 	}
 
 	/// <summary>A key as words for a title: "kick" → "Kick", "ac.status" → "Ac status", "steam_id" → "Steam id".</summary>

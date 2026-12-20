@@ -1,0 +1,114 @@
+// Real-time grace excludes pauses. A body change also resets combat baselines.
+on("motion.moved")(p) {
+    buffer.clear("m"+p.id); buffer.clear("k"+p.id); buffer.clear("r"+p.id);
+}
+on("combat.blast")(point,radius) {
+    if space.isPoint(point) && radius>0 { buffer.push("blast",4,text.pack(text.pack("",point),math.min(radius,1024)+64)); }
+}
+on("combat.damage")() {
+    if combat.tag("impact") || combat.tag("explosion") {
+        let id=combat.hit("target");
+        if id!="" { buffer.push("p"+id,1,"",server.clock()+5); }
+    }
+}
+// m: body, feet, grace, release, stable landing, denied since, bad samples,
+// ping, recent ping variation, skip travel, latency margin, check, weight, facts, sim, last move, low.
+on("motion.sample",priority:20)(p,now) {
+    let id=p.id;
+    let key="m"+id;
+    let body=motion.read(p,"body");
+    let category=buffer.at("x"+id,0);
+    if body=="" || peers.host(p) || text.contains(","+settings.ranks+",",","+p.rank+",") || (buffer.time("x"+id,0)>now && (category=="all" || category=="movement")) {
+        buffer.clear(key); buffer.clear("k"+id); return;
+    }
+    let prev=buffer.at(key,0);
+    let at=buffer.time(key,0);
+    let fresh=text.part(prev,0)!=body || now<=at;
+    if fresh { prev=""; buffer.clear("k"+id); buffer.clear("r"+id); }
+    let old=text.part(prev,1);
+    let grace=text.number(text.part(prev,2));
+    let sim=clock.simulation();
+    let paused=sim<=text.number(text.part(prev,14),-1);
+    let release=text.number(text.part(prev,3));
+    let landing=text.number(text.part(prev,4));
+    let denied=text.number(text.part(prev,5));
+    let bad=text.number(text.part(prev,6));
+    let ping=math.clamp(metrics.ping(p),0,1500);
+    let jitter=math.max(0.9*text.number(text.part(prev,8)),math.abs(ping-text.number(text.part(prev,7),ping)));
+    let lag=math.min(1.5,(ping+2*jitter)/1000);
+    let mode=motion.read(p,"mode");
+    let clip=motion.read(p,"noclip");
+    let pos=motion.read(p,"position");
+    let moved=text.number(text.part(prev,15),at);
+    let z=space.z(pos);
+    let low=text.number(text.part(prev,16),z);
+    let finite=motion.read(p,"finite");
+    let deny=clip=="true" && motion.read(p,"allowed")=="false";
+    let ground=motion.grounded(p);
+    let check=""; let weight=0.0; let facts="";
+    // Round-robin sampling may take eight 100-150 ms frames on a full host.
+    if fresh || paused || now-at>1.25 || metrics.frameMs()>=100 || text.number(motion.read(p,"movedAt"),-1)>at { grace=now+2; }
+    grace=math.max(grace,buffer.time("p"+id,0));
+    if motion.read(p,"physics")=="true" { grace=now+5; }
+    let i=buffer.count("blast")-1;
+    while i>=0 && buffer.time("blast",i)>at {
+        let blast=buffer.at("blast",i);
+        let d=space.distance(pos,text.part(blast,0));
+        if d>=0 && d<=text.number(text.part(blast,1)) { grace=now+5; }
+        i=i-1;
+    }
+    if mode!="walk" || clip=="true" || motion.read(p,"ladder")=="true" || motion.read(p,"water")=="true" || motion.read(p,"vehicle")=="true" || !motion.root(p) {
+        grace=math.max(grace,now+1.5);
+    }
+    // The clock covers the mode transition, not the fall. Require real downward
+    // travel to extend it. A single stale grounded update cannot end the fall.
+    if (clip=="true" && !deny) || text.number(motion.read(p,"noclipAt"),-1)>at {
+        release=now+1.5+lag; landing=0; low=z;
+    }
+    // A delayed pose may arrive after grace ran out. Only resume an interrupted
+    // descent if the frozen interval began during release and ends lower.
+    if release>0 && release>=moved && old!="" && pos!="" && low-z>=3 {
+        release=now+1.5+lag; low=z;
+    }
+    if old!=pos { moved=now; }
+    if release>at && release>0 && clip!="true" {
+        let drop=space.z(old)-z;
+        if paused {
+            release=now+1.5+lag; landing=0;
+        } else {
+            if ground && math.abs(drop)<16 {
+                if landing==0 { landing=now; }
+                if now-landing>=0.5 { release=0; }
+            } else {
+                landing=0;
+            }
+        }
+        grace=math.max(grace,now+1+lag);
+    }
+    if !deny { denied=0; }
+    else {
+        if denied==0 { denied=now; }
+        if settings.noclip && now-denied>=settings.noclip_limit+lag {
+            check="noclip"; weight=settings.noclip_weight; facts="denied_seconds="+(now-denied); denied=now;
+        }
+    }
+    if finite=="false" {
+        bad=bad+1;
+        if settings.invalid && bad>=settings.invalid_limit {
+            check="invalid"; weight=settings.invalid_weight; facts="nonfinite_samples="+bad; bad=0;
+        }
+    } else { bad=0; }
+    let skip=now<grace || finite!="true" || !space.isPoint(pos);
+    if !skip && settings.pitch {
+        let limit=motion.limit(p);
+        let angle=motion.pitch(p);
+        if limit>0 && math.abs(angle)>limit+settings.pitch_limit {
+            check="pitch"; weight=settings.pitch_weight; facts="pitch="+angle+" clamp="+limit;
+        }
+    }
+    let row=text.pack(text.pack(text.pack(text.pack("",body),pos),grace),release);
+    row=text.pack(text.pack(text.pack(text.pack(row,landing),denied),bad),ping);
+    row=text.pack(text.pack(text.pack(row,jitter),skip),lag);
+    row=text.pack(text.pack(text.pack(row,check),weight),facts);
+    buffer.push(key,1,text.pack(text.pack(text.pack(row,sim),moved),low),now);
+}

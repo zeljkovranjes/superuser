@@ -13,11 +13,8 @@ public sealed class SuperuserColourPanel : Sandbox.UI.Panel
 	Sandbox.UI.Panel _squareMark;
 	Sandbox.UI.Panel _hue;
 	Sandbox.UI.Panel _hueMark;
-	Sandbox.UI.Panel _old;
-	Sandbox.UI.Panel _new;
 	Sandbox.UI.TextEntry _hexField;
-	SuperuserColourSwatch _hexSwatch;
-	Sandbox.UI.Panel _recentRow;
+	List<SuperuserColourSwatch> _swatches = new List<SuperuserColourSwatch>();
 
 	float _h;
 	float _s;
@@ -42,6 +39,7 @@ public sealed class SuperuserColourPanel : Sandbox.UI.Panel
 	{
 		var popover = SuperuserPopover.Below( anchor );
 		popover.AddClass( "colour-popover" );
+		popover.Gap = 6f;
 		var panel = popover.AddChild( new SuperuserColourPanel( hex ) );
 		panel.Changed = changed;
 		panel.Committed = committed;
@@ -60,39 +58,51 @@ public sealed class SuperuserColourPanel : Sandbox.UI.Panel
 	public SuperuserColourPanel( string hex )
 	{
 		AddClass( "superuser-colour-panel" );
+		AcceptsFocus = true;
 		var start = SuperuserColours.Parse( hex ) ?? Color.White;
 		_start = SuperuserColours.Hex( start );
 
-		var top = AddChild<Sandbox.UI.Panel>( "colour-top" );
-		_square = top.AddChild<Sandbox.UI.Panel>( "colour-square" );
+		_square = AddChild<Sandbox.UI.Panel>( "colour-square" );
 		_square.AddChild<Sandbox.UI.Panel>( "square-white" );
 		_square.AddChild<Sandbox.UI.Panel>( "square-black" );
 		_squareMark = _square.AddChild<Sandbox.UI.Panel>( "square-mark" );
-		_hue = top.AddChild<Sandbox.UI.Panel>( "colour-hue" );
+		_hue = AddChild<Sandbox.UI.Panel>( "colour-hue" );
 		_hueMark = _hue.AddChild<Sandbox.UI.Panel>( "hue-mark" );
 
-		var side = top.AddChild<Sandbox.UI.Panel>( "colour-side" );
-		var compare = side.AddChild<Sandbox.UI.Panel>( "colour-compare" );
-		_old = compare.AddChild<Sandbox.UI.Panel>( "compare-old" );
-		_old.Tooltip = "Before: click to go back to it";
-		_old.TooltipClass = "superuser-tooltip";
-		_old.Style.BackgroundColor = start;
-		System.Action back = () => SetHex( _start, true );
-		_old.AddEventListener( "onclick", back );
-		_new = compare.AddChild<Sandbox.UI.Panel>( "compare-new" );
-		var captions = side.AddChild<Sandbox.UI.Panel>( "compare-captions" );
-		captions.AddChild( new Sandbox.UI.Label( "Before" ) ).AddClass( "colour-caption" );
-		captions.AddChild( new Sandbox.UI.Label( "Now" ) ).AddClass( "colour-caption" );
+		var fields = AddChild<Sandbox.UI.Panel>( "colour-fields" );
+		var before = fields.AddChild<Sandbox.UI.Panel>( "colour-channel" );
+		var old = before.AddChild( new SuperuserColourSwatch() );
+		old.AddClass( "compare-old" );
+		old.Show( _start );
+		old.Tooltip = SuperuserLocale.Text( "Before: click to go back to it" );
+		System.Action back = Revert;
+		old.Clicked = back;
+		before.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Before" ) ) ).AddClass( "colour-caption" );
 
-		side.AddChild( new Sandbox.UI.Label( "Hex" ) ).AddClass( "colour-heading" );
-		var field = side.AddChild<Sandbox.UI.Panel>( "colour-hex-field" );
-		_hexSwatch = field.AddChild( new SuperuserColourSwatch() );
-		_hexField = field.AddChild( new Sandbox.UI.TextEntry() );
+		var now = fields.AddChild<Sandbox.UI.Panel>( "colour-channel" );
+		var current = now.AddChild( new SuperuserColourSwatch() );
+		current.AddClass( "compare-new" );
+		now.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Now" ) ) ).AddClass( "colour-caption" );
+
+		var field = fields.AddChild<Sandbox.UI.Panel>( "colour-hex-field" );
+		_hexField = field.AddChild( new SuperuserEntry() );
 		_hexField.AddClass( "colour-hex" );
-		_hexSwatch.Watch( _hexField );
+		current.Watch( _hexField );
+		field.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Hex" ) ) ).AddClass( "colour-caption" );
+		System.Action edit = () =>
+		{
+			RemoveClass( "hue-focus" );
+			AddClass( "with-hex" );
+		};
+		System.Action done = () =>
+		{
+			RemoveClass( "with-hex" );
+			FinishTyping();
+		};
+		_hexField.AddEventListener( "onfocus", edit );
+		_hexField.AddEventListener( "onblur", done );
 		System.Action submit = () =>
 		{
-			TakeTyped();
 			// In a popover, closing it commits
 			var holder = Parent;
 			for ( int level = 0; holder is not null && !(holder is SuperuserPopover) && level < SuperuserUiLimits.MostDepth; level++ ) holder = holder.Parent;
@@ -101,30 +111,39 @@ public sealed class SuperuserColourPanel : Sandbox.UI.Panel
 		};
 		_hexField.AddEventListener( "onsubmit", submit );
 
-		AddChild( new Sandbox.UI.Label( "Palette" ) ).AddClass( "colour-heading" );
-		var palette = AddChild<Sandbox.UI.Panel>( "colour-swatches" );
-		foreach ( var colour in SuperuserColours.Palette() ) Swatch( palette, colour );
-
-		AddChild( new Sandbox.UI.Label( "Recent" ) ).AddClass( "colour-heading" );
-		_recentRow = AddChild<Sandbox.UI.Panel>( "colour-swatches" );
-		var recent = SuperuserColours.Recent();
-		foreach ( var colour in recent ) Swatch( _recentRow, colour );
-		if ( recent.Count == 0 ) _recentRow.AddChild( new Sandbox.UI.Label( "Colours you pick show here" ) ).AddClass( "colour-empty" );
-
+		Swatches( SuperuserLocale.Text( "Palette" ), SuperuserColours.Palette() );
+		Swatches( SuperuserLocale.Text( "Recent" ), SuperuserColours.Recent() );
 		SetHex( _start, false );
+	}
+
+	void Swatches( string heading, List<string> colours )
+	{
+		var group = AddChild<Sandbox.UI.Panel>( "colour-group" );
+		group.AddChild( new Sandbox.UI.Label( heading ) ).AddClass( "colour-heading" );
+		var row = group.AddChild<Sandbox.UI.Panel>( "colour-swatches" );
+		var start = _swatches.Count;
+		foreach ( var hex in colours )
+		{
+			if ( row.ChildrenCount == 9 ) row = group.AddChild<Sandbox.UI.Panel>( "colour-swatches" );
+			Swatch( row, hex );
+			if ( row.ChildrenCount == 9 ) row.AddClass( "full" );
+		}
+		if ( _swatches.Count == start ) row.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Colours you pick show here" ) ) ).AddClass( "colour-empty" );
 	}
 
 	void Swatch( Sandbox.UI.Panel row, string hex )
 	{
-		var colour = SuperuserColours.Parse( hex );
-		if ( !colour.HasValue ) return;
-
-		var swatch = row.AddChild<Sandbox.UI.Panel>( "colour-swatch" );
-		swatch.Style.BackgroundColor = colour.Value;
-		swatch.Tooltip = hex;
-		swatch.TooltipClass = "superuser-tooltip";
-		System.Action pick = () => SetHex( hex, true );
-		swatch.AddEventListener( "onclick", pick );
+		var swatch = row.AddChild( new SuperuserColourSwatch() );
+		swatch.Show( hex );
+		if ( !swatch.IsValidColour )
+		{
+			swatch.Delete( true );
+			return;
+		}
+		swatch.AddClass( "colour-swatch" );
+		System.Action pick = () => SetHex( swatch.Hex, true );
+		swatch.Clicked = pick;
+		_swatches.Add( swatch );
 	}
 
 	/// <summary>Shows a colour; <paramref name="notify"/> also previews it.</summary>
@@ -133,31 +152,39 @@ public sealed class SuperuserColourPanel : Sandbox.UI.Panel
 		var colour = SuperuserColours.Parse( hex );
 		if ( !colour.HasValue ) return;
 
-		var hsv = colour.Value.ToHsv();
+		SetColour( colour.Value, notify, true );
+	}
+
+	void SetColour( Color colour, bool notify, bool writeField )
+	{
+		var hsv = colour.ToHsv();
 		// Grey has no hue of its own: keep the strip where it was
 		if ( hsv.Saturation > 0.001f && hsv.Value > 0.001f ) _h = hsv.Hue;
 		_s = hsv.Saturation;
 		_v = hsv.Value;
-		Apply( notify, true );
+		Apply( notify, writeField );
 	}
 
 	void Apply( bool notify, bool writeField )
 	{
 		var colour = new ColorHsv( _h, _s, _v, 1f ).ToColor();
+		var previous = _hex;
 		_hex = SuperuserColours.Hex( colour );
+		if ( previous != _hex )
+		{
+			foreach ( var cell in _swatches )
+				if ( cell.Hex == previous || cell.Hex == _hex ) cell.SetClass( "selected", cell.Hex == _hex );
+		}
 
-		_square.Style.BackgroundColor = new ColorHsv( _h, 1f, 1f, 1f ).ToColor();
+		var hue = new ColorHsv( _h, 1f, 1f, 1f ).ToColor();
+		_square.Style.BackgroundColor = hue;
 		_squareMark.Style.Left = Sandbox.UI.Length.Percent( _s * 100f );
 		_squareMark.Style.Top = Sandbox.UI.Length.Percent( (1f - _v) * 100f );
 		_squareMark.Style.BackgroundColor = colour;
-		_hueMark.Style.Top = Sandbox.UI.Length.Percent( _h / 360f * 100f );
-		_new.Style.BackgroundColor = colour;
+		_hueMark.Style.Left = Sandbox.UI.Length.Percent( _h / 360f * 100f );
+		_hueMark.Style.BackgroundColor = hue;
 
-		if ( writeField )
-		{
-			_typedShown = _hex;
-			_hexField.Text = _hex;
-		}
+		if ( writeField ) WriteHex();
 
 		var changed = Changed;
 		if ( notify && changed is not null ) changed( _hex );
@@ -172,9 +199,23 @@ public sealed class SuperuserColourPanel : Sandbox.UI.Panel
 	/// <summary>Keeps the colour: tells <see cref="Committed"/> and remembers it.</summary>
 	public void Commit()
 	{
+		FinishTyping();
 		SuperuserColours.Remember( _hex );
 		var committed = Committed;
 		if ( committed is not null ) committed( _hex );
+	}
+
+	void WriteHex()
+	{
+		_typedShown = _hex;
+		_hexField.Text = _hex;
+		_hexField.RemoveClass( "invalid" );
+	}
+
+	void FinishTyping()
+	{
+		TakeTyped();
+		if ( _typedShown != _hex ) WriteHex();
 	}
 
 	// The hex field's text, once it reads as a colour
@@ -184,13 +225,8 @@ public sealed class SuperuserColourPanel : Sandbox.UI.Panel
 		if ( typed == _typedShown ) return;
 		_typedShown = typed;
 		var colour = SuperuserColours.Parse( typed );
-		if ( !colour.HasValue ) return;
-
-		var hsv = colour.Value.ToHsv();
-		if ( hsv.Saturation > 0.001f && hsv.Value > 0.001f ) _h = hsv.Hue;
-		_s = hsv.Saturation;
-		_v = hsv.Value;
-		Apply( true, false );
+		_hexField.SetClass( "invalid", !colour.HasValue );
+		if ( colour.HasValue ) SetColour( colour.Value, true, false );
 	}
 
 	// Claims pointer drags so scrollable ancestors never drag-scroll while picking a colour
@@ -204,8 +240,35 @@ public sealed class SuperuserColourPanel : Sandbox.UI.Panel
 		if ( _dragging != 0 )
 		{
 			e.StopPropagation();
+			Focus();
+			SetClass( "hue-focus", _dragging == 2 );
 			Drag();
 		}
+	}
+
+	// Arrow keys fine-tune the last surface pressed. Hue increases to the right, brightness upward.
+	public override void OnButtonTyped( Sandbox.UI.ButtonEvent e )
+	{
+		var key = e.Button.ToLowerInvariant();
+		var x = key == "left" ? -1 : key == "right" ? 1 : 0;
+		var y = key == "up" ? -1 : key == "down" ? 1 : 0;
+		var hue = HasClass( "hue-focus" );
+		var endpoint = hue && (key == "home" || key == "end");
+		if ( _hexField.HasFocus || (!endpoint && x == 0 && y == 0) )
+		{
+			base.OnButtonTyped( e );
+			return;
+		}
+		e.StopPropagation = true;
+		var step = e.HasShift ? 10f : 1f;
+		if ( endpoint ) _h = key == "home" ? 0f : 359.9f;
+		else if ( hue ) _h = (_h + (x - y) * step).Clamp( 0f, 359.9f );
+		else
+		{
+			_s = (_s + x * step * 0.01f).Clamp( 0f, 1f );
+			_v = (_v - y * step * 0.01f).Clamp( 0f, 1f );
+		}
+		Apply( true, true );
 	}
 
 	protected override void OnMouseMove( Sandbox.UI.MousePanelEvent e )
@@ -225,16 +288,16 @@ public sealed class SuperuserColourPanel : Sandbox.UI.Panel
 		if ( _dragging == 1 )
 		{
 			var size = _square.Box.Rect.Size;
-			if ( size.x <= 0f ) return;
+			if ( size.x <= 0f || size.y <= 0f ) return;
 			var at = _square.MousePosition;
 			_s = (at.x / size.x).Clamp( 0f, 1f );
 			_v = 1f - (at.y / size.y).Clamp( 0f, 1f );
 		}
 		else
 		{
-			var height = _hue.Box.Rect.Height;
-			if ( height <= 0f ) return;
-			_h = (_hue.MousePosition.y / height).Clamp( 0f, 1f ) * 359.9f;
+			var width = _hue.Box.Rect.Width;
+			if ( width <= 0f ) return;
+			_h = (_hue.MousePosition.x / width).Clamp( 0f, 1f ) * 359.9f;
 		}
 		Apply( true, true );
 	}

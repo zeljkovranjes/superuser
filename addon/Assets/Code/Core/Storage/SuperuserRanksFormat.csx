@@ -1,6 +1,6 @@
 /// <summary>
-/// The ranks data (kind "ranks", schema 5): a manifest {"revision":3,"defaulted":[…],"groups":…,"users":…} whose two lists are sharded
-/// (<see cref="SuperuserShardedFile"/>). A group: {"id","immunity","parents":[],"allow":[],"deny":[]}; a stored player:
+/// The ranks data (kind "ranks", schema 6): a manifest {"revision":3,"defaulted":[…],"groups":…,"users":…} whose two lists are sharded
+/// (<see cref="SuperuserShardedFile"/>). A group: {"id","immunity","parents":[],"allow":[],"deny":[]} plus optional "displayName" and "colorHex"; a stored player:
 /// {"steamId","groups":[],"allow":[],"deny":[]}, plus "until" (UTC Unix seconds) and "restore" (groups) while their
 /// groups are temporary (schema 5; older files have no temporary ranks). "defaulted" lists the module permissions whose default grant was applied
 /// once (schema 2 files may have it too; schema 3 manifests and older files lack it). Schemas 1 and 2 were one file with both lists as arrays, read by
@@ -10,8 +10,8 @@
 public static class SuperuserRanksFormat
 {
 	public const string Kind = "ranks";
-	/// <summary>5: stored players may hold temporary groups ("until", "restore"); 4: the manifest's head lists the applied default grants ("defaulted"); 3's has only the revision.</summary>
-	public const int Schema = 5;
+	/// <summary>6: optional group appearance; 5: temporary groups ("until", "restore"); 4: applied default grants ("defaulted"); 3: revision only.</summary>
+	public const int Schema = 6;
 
 	/// <summary>The first schema kept as a manifest and shards.</summary>
 	public const int FirstSharded = 3;
@@ -58,11 +58,28 @@ public static class SuperuserRanksFormat
 	{
 		var json = new JsonObject();
 		json["id"] = JsonValue.Create( group.Id );
+		WriteAppearance( json, group.DisplayName, group.ColorHex );
 		json["immunity"] = JsonValue.Create( group.Immunity );
 		json["parents"] = SuperuserJson.TextArray( group.Parents() );
 		WriteEntries( json, group.Permissions );
 		return json.ToJsonString();
 	}
+
+	// The same optional fields in a shard or journaled definition. Legacy groups have neither.
+	public static string AppearanceFields( JsonObject json ) =>
+		(json.ContainsKey( "displayName" ) ? ",displayName" : "") + (json.ContainsKey( "colorHex" ) ? ",colorHex" : "");
+
+	public static void WriteAppearance( JsonObject json, string name, string color )
+	{
+		if ( name != "" ) json["displayName"] = JsonValue.Create( name );
+		if ( color != "" ) json["colorHex"] = JsonValue.Create( color );
+	}
+
+	public static string ReadDisplayName( JsonObject json, string where ) =>
+		json.ContainsKey( "displayName" ) ? SuperuserJson.Text( json, "displayName", SuperuserGroup.MaximumDisplayNameLength, where ) : "";
+
+	public static string ReadColorHex( JsonObject json, string where ) =>
+		json.ContainsKey( "colorHex" ) ? SuperuserJson.Text( json, "colorHex", 7, where ) : "";
 
 	/// <summary>One stored player as a shard holds it.</summary>
 	public static string UserText( SuperuserRankUser user )
@@ -80,10 +97,11 @@ public static class SuperuserRanksFormat
 	/// <summary>Reads one group of the file (see <see cref="SuperuserRanksReader"/>); throws naming the bad field.</summary>
 	public static SuperuserGroup ReadGroup( JsonObject json, string where )
 	{
-		SuperuserJson.Fields( json, "id,immunity,parents,allow,deny", where );
+		SuperuserJson.Fields( json, "id,immunity,parents,allow,deny" + AppearanceFields( json ), where );
 		var immunity = SuperuserJson.Long( json, "immunity", where );
 		if ( immunity < 0 || immunity > SuperuserGroup.MaximumImmunity ) throw new Exception( $"{where}: immunity must be 0-{SuperuserGroup.MaximumImmunity}." );
 		var group = new SuperuserGroup( SuperuserJson.Text( json, "id", SuperuserKey.MaximumLength, where ), (int)immunity );
+		group.SetAppearance( ReadDisplayName( json, where ), ReadColorHex( json, where ) );
 		foreach ( var parent in SuperuserJson.Texts( json, "parents", SuperuserGroup.MaximumParents, SuperuserKey.MaximumLength, where ) ) group.Inherit( parent );
 		ReadEntries( json, group.Permissions, where );
 		return group;

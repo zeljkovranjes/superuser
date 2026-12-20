@@ -16,6 +16,7 @@ public static class SuperuserMenuCommandsJson
 			json["description"] = JsonValue.Create( command.Description );
 			json["changes"] = JsonValue.Create( command.ExecutionPolicy == SuperuserExecutionPolicy.ChangesState );
 			json["aliases"] = SuperuserMenuJson.Texts( command.Aliases );
+			if ( state.Dispatcher.IsOpen( command.Name ) ) json["open"] = JsonValue.Create( true );
 			var owner = state.Dispatcher.OwnerOf( command.Name );
 			json["module"] = JsonValue.Create( owner == SuperuserDispatcher.SuperuserOwner || owner == SuperuserClaim.Owner ? "" : owner );
 			json["confirm"] = JsonValue.Create( command.Name == "kick" ? "always" : command.Name == "ban" ? "perm" : "" );

@@ -1,7 +1,7 @@
-@import "/Code/UI/Controls/SuperuserPalette.scss";
+@import "/Code/UI/Controls/_tokens.scss";
 
-// SuperuserWindow: a calm neutral surface with the one outline line, a 32px title bar on a tone (no divider under
-// it), a body padded 12, an optional strip and footer told apart by tone. Opens with a 150ms fade and 6px rise.
+// The 40px title bar is the entire folded window. The outside shadow belongs to the frame;
+// clip its contents so a flush section or a footer can't paint across the corners.
 // Pinned while the menu is closed: it stays, ignores the mouse and its title bar's controls go.
 
 $window-grip: 6px;
@@ -14,14 +14,18 @@ $window-grip: 6px;
 	min-width: 0;
 	min-height: 0;
 	background-color: $bg-window;
-	border: 1px solid $line-outline;
+	border-radius: $radius-lg;
+	box-shadow: 0px 16px 48px 0px rgba( #000000, 0.48 );
+	overflow: hidden;
 	color: $text;
 	pointer-events: all;
 	font-family: $font-body;
 	font-size: $fs-body;
 	animation: superuser-rise $t-open $ease-out 1;
 
-	&.maximised { border-width: 0; }
+	&.dragging { box-shadow: 0px 20px 56px 0px rgba( #000000, 0.58 ); }
+	&.menu-main { border-radius: 10px; }
+	&.maximised { border-radius: 0; box-shadow: none; }
 	&.maximised .window-grip.title-grip { cursor: default; }
 	&.placing { opacity: 0; pointer-events: none; }
 	&.hidden { display: none; }
@@ -35,9 +39,34 @@ $window-grip: 6px;
 		.window-controls > * { display: none; }
 		.window-controls > .window-pin-button { display: flex; }
 		.window-body { flex-grow: 0; }
+		.window-chip, .window-controls, .window-body { pointer-events: none; }
 	}
 
-	.window-pin-button.active .superuser-icon { opacity: 1; color: $text; }
+	.window-controls
+	{
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 0;
+		gap: $s-1;
+
+		.superuser-icon-button { border-radius: $radius-sm; }
+		.window-pin-button.active
+		{
+			background-color: $bg-selected;
+			.superuser-icon { opacity: 1; color: $accent; }
+			&:hover { background-color: $tone-active; }
+		}
+
+		.window-size .superuser-icon, .window-size:active .superuser-icon
+		{
+			width: 20px; height: 20px; font-size: 20px;
+			transform: scale(1);
+			transition: opacity $t-hover $ease-out;
+		}
+		.window-size:hover .superuser-icon { color: #ffffff; opacity: 1; }
+		.window-close:hover { background-color: rgba( $red, 0.17 ); .superuser-icon { color: $red-text; } }
+		.window-close:active { background-color: rgba( $red, 0.25 ); }
+	}
 
 	.window-title
 	{
@@ -47,8 +76,8 @@ $window-grip: 6px;
 		flex-shrink: 0;
 		height: $bar-h;
 		gap: $s-2;
-		padding: 0 2px 0 $s-3;
-		background-color: $tone-alt;
+		padding: 0 $s-2 0 $s-4;
+		background-color: $bg-raised;
 	}
 
 	.window-name
@@ -68,11 +97,13 @@ $window-grip: 6px;
 	.window-chip
 	{
 		display: none;
-		flex-shrink: 0;
-		height: 20px;
+		flex-shrink: 1;
+		min-width: 0;
+		height: 24px;
 		padding: 0 $s-2;
 		align-items: center;
-		background-color: $bg-well;
+		border-radius: $radius-sm;
+		background-color: $tone-hover;
 		font-family: $font-body;
 		font-size: $fs-label;
 		max-width: 240px;
@@ -87,8 +118,7 @@ $window-grip: 6px;
 	}
 
 	.window-spacer { flex-grow: 1; pointer-events: none; }
-	.window-tools { flex-direction: row; align-items: center; flex-shrink: 0; gap: 2px; }
-	.window-controls { flex-direction: row; align-items: center; flex-shrink: 0; margin-left: $s-1; }
+	.window-tools { flex-direction: row; align-items: center; flex-shrink: 0; gap: $s-1; }
 
 	.window-strip
 	{
@@ -96,7 +126,7 @@ $window-grip: 6px;
 		align-items: center;
 		flex-shrink: 0;
 		gap: $s-2;
-		min-height: 36px;
+		min-height: $bar-h;
 		padding: $s-1 $s-3;
 
 		&.empty { display: none; }
@@ -124,8 +154,8 @@ $window-grip: 6px;
 		flex-shrink: 0;
 		gap: $s-2;
 		min-height: $footer-h;
-		padding: $s-2 $s-3;
-		background-color: $tone-alt;
+		padding: $s-2 $s-4;
+		background-color: $bg-raised;
 
 		&.empty { display: none; }
 	}
@@ -134,6 +164,8 @@ $window-grip: 6px;
 
 	&.minimised
 	{
+		border-radius: $radius;
+		box-shadow: 0px 4px 16px 0px rgba( #000000, 0.36 );
 		.window-strip, .window-body, .window-footer { display: none; }
 		.window-grip.title-grip { cursor: pointer; }
 	}

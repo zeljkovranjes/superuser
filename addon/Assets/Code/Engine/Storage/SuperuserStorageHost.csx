@@ -7,6 +7,7 @@ public sealed class SuperuserStorageHost
 	string _failure;
 	string _lastWarning;
 	float _due;
+	double _nextBackup;
 	SuperuserRemoteHost _remote;
 	// While remote storage is in use: early checkpoints after staff actions
 	SuperuserRemoteSaveBudget _budget = new SuperuserRemoteSaveBudget();
@@ -25,7 +26,6 @@ public sealed class SuperuserStorageHost
 	{
 		Buffered = store;
 		_due = RealTime.Now + Interval;
-		state.Data.Audit.Daily = entry => store.Logs.Append( entry );
 		if ( !state.IsMigrated ) _remote = SuperuserRemoteHost.Open( store );
 	}
 
@@ -40,11 +40,18 @@ public sealed class SuperuserStorageHost
 			var mode = state.IsMigrated ? "session" : Buffered is not null ? "sharded" : _local is null ? "custom" : _migration is null ? "legacy" : "converting";
 			return SuperuserCommandResult.Success( mode );
 		}
-		if ( action == "flush" )
+		if ( action == "flush" || action == "backup" )
 		{
-			if ( Buffered is null ) return SuperuserCommandResult.Refused( "nochange", "Manual flush requires sharded storage." );
+			if ( Buffered is null || state.IsMigrated ) return SuperuserCommandResult.Refused( "nochange", "Local database maintenance requires the original host using sharded storage." );
+			if ( action == "backup" && RealTime.NowDouble < _nextBackup )
+				return SuperuserCommandResult.Refused( "nochange", "Wait 30 seconds between database backups." );
 			var error = state.Checkpoint();
-			return error is null ? SuperuserCommandResult.Success( "Pending changes saved." ) : SuperuserCommandResult.Refused( "storage", error );
+			if ( error is not null ) return SuperuserCommandResult.Refused( "storage", error );
+			if ( action == "flush" ) return SuperuserCommandResult.Success( "Pending changes saved." );
+			_nextBackup = RealTime.NowDouble + 30.0;
+			var path = "superuser/exports/store-" + DateTime.UtcNow.ToString( "yyyyMMdd-HHmmss-fff" ) + ".db";
+			error = Buffered.Disk.Records.Export( path );
+			return error is null ? SuperuserCommandResult.Success( "Database backup saved to data/" + path ) : SuperuserCommandResult.Refused( "storage", error );
 		}
 		if ( action != "convert" || Buffered is not null || _local is null || _migration is not null )
 			return SuperuserCommandResult.Refused( "nochange", "Only an original host using legacy local storage can convert once." );
@@ -102,7 +109,7 @@ public sealed class SuperuserStorageHost
 		_budget.Ask( RealTime.Now );
 	}
 
-	// Remote storage (storage remote|connect|upload|restore|disconnect|retry): only the original host, only database storage
+	// Remote operations are only available on the original database host.
 	SuperuserCommandResult Remote( SuperuserHostState state, string action, string address, string key )
 	{
 		string why = null;
@@ -131,6 +138,7 @@ public sealed class SuperuserStorageHost
 			return SuperuserCommandResult.Refused( "nochange", _remote is not null && _remote.Sync.Error != "" ? _remote.Sync.Error : "Remote storage isn't connected." );
 		var refused = _remote.Act( action );
 		if ( refused is not null ) return SuperuserCommandResult.Refused( "nochange", refused );
+		if ( action == "test" ) return SuperuserCommandResult.Success( "Testing the storage connection." );
 		if ( action == "upload" ) return SuperuserCommandResult.Success( "Uploading this server's records to the remote database." );
 		if ( action == "restore" ) return SuperuserCommandResult.Success( "Fetching the remote records. Restart the server when it says the restore is ready." );
 		return SuperuserCommandResult.Success( "Trying again." );

@@ -1,0 +1,106 @@
+.ranks-members, .ranks-player-modal
+{
+	.ranks-toolbar { min-width: 0; flex-shrink: 0; flex-wrap: wrap; align-items: center; gap: $s-2; }
+	.ranks-paged { flex-direction: column; flex-grow: 1; flex-basis: 0; min-height: 0; min-width: 0; gap: $s-2; }
+	.superuser-table { min-width: 0; }
+	.superuser-pager { flex-shrink: 0; }
+	.ranks-toolbar .ranks-member-search { flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-width: 130px; }
+	.ranks-toolbar > .superuser-button { font-size: $fs-label; padding: 0 $s-2; border-radius: $radius-compact; }
+	.superuser-table.dense .table-row .player-name { font-family: $font-body; }
+	.superuser-table.dense .header-cell.grow, .superuser-table.dense .table-cell.grow { flex-basis: 112px; }
+	.superuser-table .table-empty { white-space: normal; }
+}
+
+.ranks-members
+{
+	flex-direction: column;
+	flex-grow: 1;
+	flex-basis: 0;
+	min-width: 0;
+	min-height: 0;
+	gap: $s-2;
+	overflow: hidden;
+	.ranks-toolbar > .superuser-button, .ranks-member-search { height: $row; }
+	> .ranks-note { flex-shrink: 0; padding: 0; font-size: $fs-label; line-height: 18px; }
+	> .ui-empty { white-space: normal; }
+	.superuser-table.dense .table-cell.temporary { color: $text-soft; }
+	.superuser-table.dense .roster-id.superuser-button
+	{
+		justify-content: flex-start;
+		height: 26px;
+		padding: 0 $s-1;
+		gap: $s-1;
+		border-radius: $radius-compact;
+		.button-label { font-family: $font-ui; font-size: $fs-kbd; font-weight: 500; color: $text-time; }
+		.superuser-icon { width: $fs-label; height: $fs-label; font-size: $fs-label; opacity: 0; pointer-events: none; }
+		&:hover, &:focus
+		{
+			.button-label { color: $text-strong; }
+			.superuser-icon { opacity: 1; }
+		}
+	}
+
+	// Use the expiry column for the action strip on hover. Names and IDs stay in place.
+	.ranks-member-tools
+	{
+		position: absolute;
+		top: 0;
+		right: $s-1;
+		height: 100%;
+		align-items: center;
+		pointer-events: none;
+		opacity: 0;
+		background-color: $row-hover;
+		.superuser-icon-button { display: none; width: 28px; height: 28px; border-radius: $radius-compact; }
+		.destructive .superuser-icon { color: $red-text; }
+	}
+	&.can-profile .ranks-member-tools .member-profile,
+	&.can-edit-direct .ranks-member-tools .member-direct,
+	&.can-assign .editable .ranks-member-tools .member-edit { display: flex; }
+	&.default-role.can-assign .editable .ranks-member-tools .member-edit.destructive { display: none; }
+	.table-row:hover .ranks-member-tools, .table-row:focus-within .ranks-member-tools { opacity: 1; pointer-events: all; }
+	.table-row.selected .ranks-member-tools { background-color: $row-selected-hover; }
+	&.can-profile .table-row, &.can-edit-direct .table-row, &.can-assign .editable
+	{
+		&:hover .table-cell:nth-child(4), &:focus-within .table-cell:nth-child(4) { opacity: 0; }
+	}
+}
+
+.ranks-player-modal, .ranks-assignment
+{
+	.hidden { display: none; }
+	.ranks-who, .ranks-person { min-width: 0; flex-shrink: 0; align-items: center; gap: $s-2; }
+	.ranks-who-rank { min-width: 0; flex-shrink: 1; color: $text-time; font-size: $fs-kbd; }
+	.ranks-person-words { min-width: 0; flex-grow: 1; flex-direction: column; gap: $s-1; }
+	.ranks-add-key { min-width: 0; flex-grow: 1; }
+	.ranks-problem { white-space: normal; }
+}
+
+.ranks-player-modal
+{
+	height: 486px;
+	.modal-tools .superuser-button { height: 28px; font-size: $fs-label; }
+	.ranks-players, .ranks-directory, .ranks-direct, .ranks-direct-content
+	{
+		flex-direction: column;
+		flex-grow: 1;
+		min-width: 0;
+		min-height: 0;
+		gap: $s-2;
+	}
+	.ranks-find { flex-basis: 0; min-width: 184px; }
+	.ranks-direct-name { font-family: $font-body; font-size: $fs-title; font-weight: 700; color: $text; }
+	.ranks-person .superuser-avatar.large { width: 40px; height: 40px; }
+	.ranks-direct .ranks-actions { margin-top: auto; }
+	.ranks-direct .ranks-actions > .superuser-button:last-child { margin-left: auto; }
+}
+
+.ranks-assignment
+{
+	.ranks-duration { flex-direction: column; gap: $s-2; }
+	.ranks-problem.notice { color: $amber; }
+	.ranks-who .player-name { flex-grow: 1; }
+	.ranks-who .ranks-who-rank { max-width: 55%; }
+	.superuser-segmented .cell { flex-basis: auto; padding: 0 $s-1; }
+	.superuser-segmented .cell-label { font-size: $fs-kbd; }
+}

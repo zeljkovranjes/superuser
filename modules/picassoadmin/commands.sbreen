@@ -1,0 +1,48 @@
+command "resetmodel"(player:player) {
+    perm:"picassoadmin.moderate", immunity:true, description:"Reset to the default model for this session."
+    appearance.reset(player,"Staff reset your model for this session.");
+}
+command "setmodel"(player:player,model:string,source:string?) {
+    perm:"picassoadmin.change", immunity:true, description:"Set a model this session. Use a local path or mount://game/path.vmdl. For Workshop, set Source to the package ident."
+    appearance.apply(player,text.trim(model),text.lower(text.trim(source)));
+}
+command "stripeffects"(player:player) {
+    perm:"picassoadmin.moderate", immunity:true, description:"Remove worn and weapon effects for this session only."
+    appearance.stripEffects(player);
+}
+command "release"(player:player) {
+    perm:"picassoadmin.moderate", immunity:true, description:"Release session overrides. Server restrictions still apply."
+    appearance.release(player);
+}
+
+command "blacklist"() {
+    perm:"picassoadmin.rules", description:"Allow models by default. Explicit blocks and rank controls remain in force."
+    if !ledger.put(2,"mode","blacklist") { command.reject("Could not save the mode. Try again shortly."); return; }
+    appearance.revalidate();
+}
+command "whitelist"(confirm:bool=false) {
+    perm:"picassoadmin.rules", description:"Only approved models and sources will be allowed. An empty whitelist resets every non-exempt custom model."
+    if confirm != true { command.reject("An empty whitelist resets every non-exempt custom model. Confirm with /picassoadmin.whitelist true."); return; }
+    if !ledger.put(2,"mode","whitelist") { command.reject("Could not save the mode. Try again shortly."); return; }
+    appearance.revalidate();
+}
+command "bypass"() {
+    perm:"picassoadmin.rules", description:"Toggle Staff Bypass for ranks with the bypass permission."
+    let state = "on";
+    if ledger.get(2,"bypass") == "on" { state = "off"; }
+    if !ledger.put(2,"bypass",state) { command.reject("Could not save Staff Bypass. Try again shortly."); return; }
+    appearance.revalidate();
+}
+
+command "rankpreset"(rank:string,preset:enum("Original","Strict","Balanced","Creative")) {
+    perm:"picassoadmin.rules", description:"Original: default only. Strict: normal size, no effects. Balanced: 1.15x, 4 effects. Creative: 1.6x, 9 effects and hidden parts. Remove a preset to use server settings."
+    let scope = text.lower(text.trim(rank));
+    if scope == "all" || !ranks.exists(scope) { command.reject("Select one existing rank."); return; }
+    let id = text.slice(text.hash("preset|all|" + scope),0,32);
+    let rule = text.pack(text.pack(text.pack("",preset),"preset"),scope);
+    rule = text.pack(text.pack(text.pack(rule,scope),caller.name),"");
+    if (ledger.count(0) >= 118 && ledger.get(0,id) == "") || !ledger.put(0,id,rule) {
+        command.reject("Could not save the preset. Check the rule limit and write rate."); return;
+    }
+    appearance.revalidate();
+}

@@ -119,6 +119,11 @@ public static class SuperuserRemoteWireTests
 			"superuser/damaged/1-x.a.json", "superuser/index_players.json.bak", "superuser/records/x.corrupt", "other/x.json", "superuser/a/../b.json" } )
 			if ( SuperuserRemotePaths.IsMirrored( path ) ) failures.Add( "mirrored: " + path );
 		if ( SuperuserRemotePaths.IsSafe( "superuser/records/caf\u00E9.json" ) ) failures.Add( "a non-ASCII path from the service is safe" );
+		foreach ( var path in new List<string> { "superuser/private/sbreen/installed.a.json", "superuser/private/sbreen/installed.b.json",
+			"superuser/private/sbreen/hello-" + new string( 'a', 64 ) + ".json", "superuser/private/config.json.bak", "superuser/private/nested/data.row" } )
+			if ( SuperuserRemotePaths.IsRecord( path ) || SuperuserRemotePaths.IsMirrored( path ) || SuperuserRemotePaths.IsSafe( path ) )
+				failures.Add( "private host file selected for import or sync: " + path );
+		if ( !SuperuserRemotePaths.IsSafe( "superuser/records/modules/propprotection.buddies.json" ) ) failures.Add( "module data must still sync" );
 		// Only paths the record table holds (the data store's own rule)
 		foreach ( var path in new List<string> { "superuser/logs/2099-01-01.ndjson", "superuser/screenshots/x.json", "superuser/audit/2026-12-01.json", "superuser/storage.json", "superuser/records/x.txt" } )
 			if ( SuperuserRemotePaths.IsSafe( path ) || SuperuserRemotePaths.IsRecord( path ) ) failures.Add( "a path the record table never holds is safe: " + path );

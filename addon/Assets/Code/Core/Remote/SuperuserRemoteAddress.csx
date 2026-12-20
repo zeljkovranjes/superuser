@@ -74,7 +74,7 @@ public static class SuperuserRemoteAddress
 		var space = text.IndexOf( ' ' );
 		var action = (space < 0 ? text : text.Substring( 0, space )).ToLowerInvariant();
 		// Only a known action is kept: a key typed in its place must not reach the audit
-		if ( ",status,convert,flush,remote,connect,upload,restore,disconnect,retry,".IndexOf( "," + action + "," ) < 0 ) return "";
+		if ( ",status,convert,flush,backup,remote,test,connect,upload,restore,disconnect,retry,".IndexOf( "," + action + "," ) < 0 ) return "";
 		if ( action != "connect" || space < 0 ) return action;
 		var rest = text.Substring( space + 1 ).Trim();
 		var end = rest.IndexOf( ' ' );

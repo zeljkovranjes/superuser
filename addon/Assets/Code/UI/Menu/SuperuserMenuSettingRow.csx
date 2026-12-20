@@ -14,12 +14,32 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 	SuperuserTextField _field;
 	SuperuserStepper _stepper;
 	SuperuserListEditor _list;
+	SuperuserListSuggestions _suggestions;
+	SuperuserSuggestField _suggest;
+	Sandbox.UI.Panel _chips;
+	SuperuserButton _assets;
 	string _hostValue = "";
 	string _sent = "";
 	string _waiting = "";
 	float _changedAt = -1f;
 	int _request;
 	bool _hostUpdated;
+	System.Action DraftChanged;
+	public bool Stage( System.Action changed )
+	{
+		if ( _setting.Kind == "list" || DraftChanged is not null || _row.Parent is null ) return false;
+		DraftChanged = changed;
+		return true;
+	}
+	public bool PendingEdit => _request == 0 && _waiting != _sent;
+
+	public void CommitDraft()
+	{
+		if ( DraftChanged is null || _request != 0 ) return;
+		if ( !IsVisible || _row.IsDeleting ) return;
+		if ( _field is not null ) _waiting = (_field.Text ?? "").Trim();
+		if ( _waiting != _sent ) Send();
+	}
 
 	/// <summary>Adds <paramref name="setting"/>'s row to <paramref name="section"/> and returns it.</summary>
 	public static SuperuserPropertyRow Make( SuperuserMenuSetting setting, SuperuserPropertySection section )
@@ -27,13 +47,17 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 		var title = setting.Title != "" ? SuperuserLocale.Text( setting.Title ) : setting.Key;
 		var description = setting.Description != "" ? SuperuserLocale.Text( setting.Description ) : "";
 		var row = section.Add( new SuperuserPropertyRow( title, "setting-" + setting.Kind ) );
-		row.SetTip( description + (description != "" ? "\n" : "") + "/set " + setting.Key + " <value>" );
-		var keeper = new SuperuserMenuSettingRow( setting, row );
+		row.SetTip( description );
+		var keeper = new SuperuserMenuSettingRow( setting, row, Catalog( setting ) );
+		// Toggle, dropdown and slider controls are direct children of the row. Their binding owns no layout space.
+		if ( row.Toggle is not null || row.Dropdown is not null || row.Slider is not null ) keeper.AddClass( "binding-only" );
 		row.AddControl( keeper );
 		return row;
 	}
 
-	SuperuserMenuSettingRow( SuperuserMenuSetting setting, SuperuserPropertyRow row )
+	public static SuperuserListPicker Catalog( SuperuserMenuSetting setting ) => SuperuserListPicker.Catalog( setting.Catalog );
+
+	SuperuserMenuSettingRow( SuperuserMenuSetting setting, SuperuserPropertyRow row, SuperuserListPicker catalog )
 	{
 		_setting = setting;
 		_row = row;
@@ -42,11 +66,12 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 		_waiting = _hostValue;
 		AddClass( "setting-keeper" );
 		var kind = setting.Kind ?? "text";
-		if ( kind == "bool" ) MakeToggle();
+		if ( setting.ListUI == "asset_picker" ) MakeAssetPicker( setting.Catalog == "" ? null : catalog ?? SuperuserListPicker.Find( setting.Key ) );
+		else if ( kind == "bool" ) MakeToggle();
 		else if ( kind == "number" ) MakeSlider();
 		else if ( kind == "integer" ) MakeStepper();
 		else if ( kind == "choice" ) MakeDropdown();
-		else if ( kind == "list" ) MakeList();
+		else if ( kind == "list" ) MakeList( catalog );
 		else MakeField();
 		System.Action reset = ResetSetting;
 		_row.ResetWith = reset;
@@ -55,9 +80,9 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 	void MakeToggle()
 	{
 		var toggle = _row.AddToggle();
-		toggle.Default = IsTrue( _setting.Default );
-		toggle.Set( IsTrue( _setting.Value ), false );
-		System.Action<bool> changed = on => { Want( on ? "true" : "false", true ); };
+		toggle.Default = IsTrue( _setting.Default ) != _setting.Inverted;
+		toggle.Set( IsTrue( _setting.Value ) != _setting.Inverted, false );
+		System.Action<bool> changed = on => { Want( on != _setting.Inverted ? "true" : "false", true ); };
 		toggle.Changed = changed;
 	}
 
@@ -103,16 +128,32 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 		_row.ChangedWhen = off;
 	}
 
-	void MakeList()
+	void MakeAssetPicker( SuperuserListPicker picker )
+	{
+		System.Action open = () =>
+		{
+			if ( picker is not null ) picker.Open( this, _setting.Key );
+			else AssetPickerModal.Open( this, _setting, _setting.Catalog, new List<SuperuserPropAsset>(), null );
+		};
+		_assets = AddChild( new SuperuserButton( AssetLabel( _hostValue ), "secondary", open ) );
+		System.Func<bool> changed = () => _hostValue != _setting.Default;
+		_row.ChangedWhen = changed;
+	}
+
+	public static string AssetLabel( string value )
+	{
+		var count = 0;
+		foreach ( var part in value.Split( ',', ';', '\n' ) ) if ( !string.IsNullOrWhiteSpace( part ) ) count++;
+		return SuperuserLocale.Text( "Browse" ) + " (" + count + ")";
+	}
+
+	void MakeList( SuperuserListPicker catalog )
 	{
 		AddClass( "with-list" );
-		var picker = SuperuserListPicker.Find( _setting.Key );
+		var picker = catalog ?? SuperuserListPicker.Find( _setting.Key );
 		if ( picker is not null )
 		{
-			System.Action open = () => { picker.Open( this, _setting.Key ); };
-			var button = AddChild( new SuperuserButton( SuperuserLocale.Text( "Open" ), "secondary", open ) );
-			button.Tooltip = SuperuserLocale.Text( _setting.Title );
-			SuperuserIcons.Add( button, "pop-out" ).Style.MarginLeft = 6;
+			MakePicker( picker );
 			System.Func<bool> changedFromDefault = () => _waiting != _setting.Default;
 			_row.ChangedWhen = changedFromDefault;
 			return;
@@ -127,11 +168,100 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 		_row.ChangedWhen = off;
 	}
 
+	void MakePicker( SuperuserListPicker picker )
+	{
+		var editor = AddChild<Sandbox.UI.Panel>( "superuser-list-editor" );
+		_chips = editor.AddChild<Sandbox.UI.Panel>( "list-items" );
+		ShowChips( _hostValue );
+		var controls = editor.AddChild<Sandbox.UI.Panel>( "list-add" );
+		_suggest = controls.AddChild( new SuperuserSuggestField( "" ) );
+		_suggest.Style.FlexGrow = 1;
+		_suggest.Style.FlexShrink = 1;
+		_suggest.Style.MinWidth = 0;
+		System.Func<string> current = () => _hostValue;
+		_suggestions = new SuperuserListSuggestions( picker, _suggest, _setting.Key, current );
+		System.Action<SuperuserSuggestion> pick = item => { EditItem( item.Key, true ); };
+		_suggest.Picked = pick;
+		// Enter before a search finishes must not save part of a name. The browser accepts manual rules.
+		_suggest.Empty = SuperuserLocale.Text( "No matches. Open the browser to enter an ID." );
+		System.Action<string> search = text => { _suggest.Lookup( _suggest.Text.TrimStart() ); };
+		_suggest.Entered = search;
+		System.Action open = () => { _suggest.Close(); picker.Open( this, _setting.Key ); };
+		controls.AddChild( new SuperuserIconButton( "pop-out", SuperuserLocale.Text( _setting.Title ), "", open ) );
+	}
+
+	void ShowChips( string value )
+	{
+		_chips.DeleteChildren( true );
+		var entries = SuperuserSettingDefinition.RuleList( _setting.ListUI ) ? value.Split( ',', ';', '\n' ) : value.Split( ',' );
+		foreach ( var part in entries )
+		{
+			var item = part.Trim();
+			if ( item == "" ) continue;
+			System.Action remove = () => { EditItem( item, false ); };
+			var chip = TagPill.Add( _chips, item, "", remove );
+			SuperuserIcons.Add( chip, "close" );
+		}
+		_chips.SetClass( "hidden", _chips.ChildrenCount == 0 );
+	}
+
+	// Apply one item against the host's current list, never replace another admin's concurrent edits.
+	void EditItem( string item, bool add )
+	{
+		ChangeItem( this, _setting.Key, item, add );
+	}
+
+	public static int ChangeItem( Sandbox.UI.Panel origin, string key, string item, bool add )
+	{
+		var setting = SuperuserModulesDetail.Setting( SuperuserMenuSections.Data( origin ).Settings(), key );
+		if ( setting is null || setting.Kind != "list" ) return 0;
+		var command = "set " + SuperuserMenuLines.Clean( key ) + " " + SuperuserMenuLines.Quote( item ) + (add ? " --add" : " --remove");
+		var callback = setting.ListUI == "asset_picker" ? setting.OnToggle : add ? setting.OnAdd : setting.OnRemove;
+		return ChangeList( origin, setting, command, callback, item );
+	}
+
+	public static int ClearList( Sandbox.UI.Panel origin, SuperuserMenuSetting setting )
+	{
+		return ChangeList( origin, setting, "set " + setting.Key + " \"\"", setting.OnClear, "" );
+	}
+
+	public static void ResetList( Sandbox.UI.Panel origin, string key )
+	{
+		var setting = SuperuserModulesDetail.Setting( SuperuserMenuSections.Data( origin ).Settings(), key );
+		if ( setting is not null ) ChangeList( origin, setting, "reset " + key, setting.OnReset, "" );
+	}
+
+	// The setting write is authoritative. Only offer optional script commands after a successful write,
+	// with the command's real name, arguments and permissions, just like ui.button.
+	static int ChangeList( Sandbox.UI.Panel origin, SuperuserMenuSetting setting, string line, string callback, string item )
+	{
+		var root = SuperuserMenuSections.Root( origin );
+		if ( root is null ) return 0;
+		var id = root.Change( line, "", "" );
+		if ( id == 0 || string.IsNullOrEmpty( callback ) ) return id;
+		var name = setting.Module + "." + callback;
+		System.Action offer = () =>
+		{
+			if ( !root.IsOpen || root.Data.CommandInfo( name ).Module != setting.Module ) return;
+			foreach ( var cmd in root.Data.Commands() )
+			{
+				if ( cmd.Name != name ) continue;
+				var args = new List<string>();
+				if ( item != "" ) args.Add( item );
+				SuperuserCommandForm.Open( root, cmd, args, null, false );
+				break;
+			}
+		};
+		root.Data.Result( id ).OnSuccess = offer;
+		return id;
+	}
+
 	void MakeField()
 	{
 		_field = AddChild( new SuperuserTextField() );
 		_field.AddClass( "superuser-field" );
 		_field.AddClass( "setting-field" );
+		if ( (_setting.Default ?? "").Length > 32 || _hostValue.Length > 32 ) _row.AddClass( "long-value" );
 		_field.Text = _setting.Value ?? "";
 		_field.MaxLength = 256;
 		System.Func<string, bool> keys = button =>
@@ -148,6 +278,14 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 	void ResetSetting()
 	{
 		if ( !_setting.HasDefault || !_row.IsChanged ) return;
+		if ( DraftChanged is not null )
+		{
+			var sent = _sent;
+			Apply( _setting.Default );
+			_sent = sent;
+			DraftChanged();
+			return;
+		}
 		if ( _request == 0 && _hostValue == _setting.Default )
 		{
 			Apply( _hostValue );
@@ -169,6 +307,7 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 	void Want( string value, bool now )
 	{
 		_waiting = value;
+		if ( DraftChanged is not null ) { DraftChanged(); return; }
 		_changedAt = now ? 0f : RealTime.Now;
 		if ( now ) Send();
 	}
@@ -176,8 +315,14 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 	public override void Tick()
 	{
 		base.Tick();
+		if ( DraftChanged is not null && _field is not null && _field.HasFocus && _field.Text != _waiting ) Want( _field.Text ?? "", false );
 		if ( _changedAt > 0f && !Dragging() && RealTime.Now - _changedAt >= SettleSeconds ) Send();
-		if ( _request != 0 ) Follow();
+		if ( _request != 0 )
+		{
+			Follow();
+			if ( _request == 0 && DraftChanged is not null ) DraftChanged();
+		}
+		if ( _suggestions is not null ) _suggestions.Update();
 	}
 
 	bool Dragging() => _row.Slider is not null && _row.Slider.IsDragging;
@@ -228,6 +373,7 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 			return;
 		}
 		Apply( value );
+		if ( DraftChanged is not null ) DraftChanged();
 	}
 
 	void Apply( string value )
@@ -235,11 +381,13 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 		_sent = value;
 		_waiting = value;
 		_changedAt = -1f;
-		if ( _row.Toggle is not null ) _row.Toggle.Set( IsTrue( value ), false );
+		if ( _row.Toggle is not null ) _row.Toggle.Set( IsTrue( value ) != _setting.Inverted, false );
 		else if ( _row.Slider is not null ) _row.Slider.Set( Number( value ), false );
 		else if ( _row.Dropdown is not null ) _row.Dropdown.Set( value, false );
 		else if ( _stepper is not null ) _stepper.Set( Whole( Number( value ) ), false );
 		else if ( _list is not null ) _list.Set( value, false );
+		else if ( _chips is not null ) ShowChips( value );
+		else if ( _assets is not null ) _assets.Text = AssetLabel( value );
 		else if ( _field is not null && !_field.HasFocus ) _field.Text = value;
 	}
 

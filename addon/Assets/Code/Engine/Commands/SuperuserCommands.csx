@@ -18,7 +18,7 @@ public static class SuperuserCommands
 	/// Adds the players a command acts on that no player argument names, so its audit rows name them: /amend's
 	/// punishment ID stands for the punished player.
 	/// </summary>
-	public static void NameTargets( SuperuserHostState state, SuperuserDispatch dispatch )
+	public static void NameTargets( SuperuserHostState state, string actor, SuperuserDispatch dispatch )
 	{
 		if ( dispatch.Targets is null ) return;
 		if ( dispatch.Command.Name == "amend" )
@@ -30,8 +30,8 @@ public static class SuperuserCommands
 
 		if ( dispatch.Command.Name != "reports" || !dispatch.Arguments.Has( "id" ) ) return;
 		var what = dispatch.Arguments.Text( "what" ).Trim().ToLowerInvariant();
-		if ( what != "handle" && what != "dismiss" ) return;
-		var report = state.Data.Reports.Find( dispatch.Arguments.Text( "id" ) );
+		if ( what != "claim" && what != "handle" && what != "dismiss" ) return;
+		var report = state.Data.Reports.Find( dispatch.Arguments.Text( "id" ), state.ReportAccess( actor ) );
 		if ( report is not null && !dispatch.Targets.Contains( report.Target ) ) dispatch.Targets.Add( report.Target );
 	}
 
@@ -43,6 +43,7 @@ public static class SuperuserCommands
 		{
 			case "help": return Help( state, actor, arguments );
 			case "claim": return state.Claim.Run( state, host, actor, arguments.Text( "code" ) );
+			case "testrank": return state.TestRank( host, actor, arguments.Has( "rank" ) ? arguments.Text( "rank" ) : "" );
 			case "rank": return SuperuserRankActions.Rank( state, host, actor, arguments );
 			case "rankof": return SuperuserCommandResult.Success( SuperuserRankActions.Describe( state, arguments.Player( "target" ), SuperuserHostState.Now() ) );
 			case "kick": return SuperuserModerationActions.Kick( state, actor, arguments );
@@ -56,7 +57,7 @@ public static class SuperuserCommands
 			case "unnote": return SuperuserModerationActions.Unnote( state, actor, arguments );
 			case "history": return SuperuserModerationActions.History( state, arguments );
 			case "record": return SuperuserPunishmentEditActions.Show( state, actor, arguments );
-			case "amend": return SuperuserPunishmentEditActions.Amend( state, actor, arguments );
+			case "amend": return SuperuserPunishmentEditActions.Amend( state, host, actor, arguments );
 			case "banip": return SuperuserPunishmentEditActions.BanIp( state, host, actor, arguments );
 			case "rollback": return SuperuserRollbackActions.Run( state, host, actor, arguments );
 			case "recent": return SuperuserCommandResult.Success( string.Join( "\n", state.Departures.Page( arguments.Has( "page" ) ? (int)arguments.Integer( "page" ) - 1 : 0, SuperuserHostState.Now(), state.Vanish.MayFind( state, actor ) ) ) );
@@ -95,6 +96,8 @@ public static class SuperuserCommands
 		return new List<SuperuserCommandDescriptor>
 		{
 			Read( "help", SuperuserPermissions.Help, "List your commands, or explain one." ).Argument( SuperuserArgumentDescriptor.Text( "command", "The command to explain." ).Optional() ),
+			new SuperuserCommandDescriptor( "testrank", SuperuserPermissions.TestRank, "Test a lower rank on yourself for 10 minutes. Commands have real effects. Omit the rank to exit.", SuperuserExecutionPolicy.ChangesState )
+				.Argument( SuperuserArgumentDescriptor.Text( "rank", "Rank ID, such as player or moderator. Leave blank to exit." ).Optional() ),
 			// RankActions checks both the player and the requested rank. Only that path may release a saved owner.
 			Change( "rank", SuperuserPermissions.RanksManage, "Set a player's rank (player, a group, or owner), for good or for a length of time.", SuperuserTargetPolicy.AnyPlayer )
 				.Argument( SuperuserArgumentDescriptor.Text( "rank", "The rank to give." ) )
@@ -146,11 +149,11 @@ public static class SuperuserCommands
 			new SuperuserCommandDescriptor( "report", SuperuserPermissions.Report, "Report a player to staff.", SuperuserExecutionPolicy.ChangesState )
 				.Argument( SuperuserArgumentDescriptor.Player( "target", "The player to report: their exact name, or a Steam ID.", SuperuserTargetPolicy.AnyPlayer ) )
 				.Argument( SuperuserArgumentDescriptor.Remainder( "reason", $"What happened (1-{SuperuserModerationRecord.MaximumReasonLength} characters)." ) ),
-			new SuperuserCommandDescriptor( "reports", SuperuserPermissions.ReportsRead, "List open player reports, or mark one handled or dismissed.",
+			new SuperuserCommandDescriptor( "reports", SuperuserPermissions.ReportsRead, "List, claim, handle or dismiss player reports.",
 					SuperuserExecutionPolicy.ChangesState )
-				.OrNarrow( SuperuserPermissions.ReportsHandle )
-				.Argument( SuperuserArgumentDescriptor.Text( "what", "A page (from 1), or handle or dismiss." ).Optional() )
-				.Argument( SuperuserArgumentDescriptor.Text( "id", "After handle or dismiss: the report ID." ).Optional() ),
+				.Argument( SuperuserArgumentDescriptor.Text( "what", "A page (from 1), or claim, handle or dismiss." ).Optional() )
+				.Argument( SuperuserArgumentDescriptor.Text( "id", "The report ID." ).Optional() )
+				.Argument( SuperuserArgumentDescriptor.Remainder( "note", "Optional resolution note for staff when closing a report." ).Optional() ),
 			Change( "punish", SuperuserPermissions.Punish, "Punish a player by a template: their next step on its ladder, within your rank's limits.", anyone )
 				.Argument( SuperuserArgumentDescriptor.Text( "template", "The template, e.g. harassment (see /punishments)." ) )
 				.Argument( SuperuserArgumentDescriptor.Remainder( "note", "Added to the template's reason." ).Optional() ),
@@ -180,9 +183,9 @@ public static class SuperuserCommands
 				.Argument( SuperuserArgumentDescriptor.Text( "name", "The preset's name." ).Optional() )
 				.Argument( SuperuserArgumentDescriptor.Text( "group", "Load only this settings group." ).Optional() ),
 			new SuperuserCommandDescriptor( "group", SuperuserPermissions.RanksDefine, "Create, change or delete a rank (owners).", SuperuserExecutionPolicy.ChangesState )
-				.Argument( SuperuserArgumentDescriptor.Choice( "action", "What to change.", new List<string> { "create", "delete", "restore", "immunity", "parents", "allow", "deny", "unset", "limit" } ) )
-				.Argument( SuperuserArgumentDescriptor.Text( "rank", "The rank's id." ) )
-				.Argument( SuperuserArgumentDescriptor.Remainder( "value", "Immunity and parents (create), immunity, parents, a permission key, or ban|gag and a length (limit)." ).Optional() ),
+				.Argument( SuperuserArgumentDescriptor.Choice( "action", "What to change.", new List<string> { "create", "duplicate", "delete", "restore", "name", "color", "immunity", "parents", "allow", "deny", "unset", "limit" } ) )
+				.Argument( SuperuserArgumentDescriptor.Text( "rank", "The rank's id (the new id for duplicate)." ) )
+				.Argument( SuperuserArgumentDescriptor.Remainder( "value", "Immunity and parents (create), source rank id (duplicate), quoted display name, #rrggbb or none (color), immunity, parents, permission key, or ban|gag and a length (limit)." ).Optional() ),
 			new SuperuserCommandDescriptor( "user", SuperuserPermissions.RanksDefine, "Allow, deny or unset a permission for one player directly (owners).", SuperuserExecutionPolicy.ChangesState )
 				.Argument( SuperuserArgumentDescriptor.Choice( "action", "allow, deny or unset.", new List<string> { "allow", "deny", "unset" } ) )
 				.Argument( SuperuserArgumentDescriptor.Player( "target", "The player: their exact name, or a Steam ID.", SuperuserTargetPolicy.AnyPlayer ) )
@@ -191,8 +194,8 @@ public static class SuperuserCommands
 				.Argument( SuperuserArgumentDescriptor.Player( "target", "The player: their exact name, or a Steam ID.", SuperuserTargetPolicy.AnyPlayer ) )
 				.Argument( SuperuserArgumentDescriptor.Text( "key", "The permission key." ) ),
 			new SuperuserCommandDescriptor( "storage", SuperuserPermissions.StorageManage, "Check storage, convert legacy files, save pending changes or set up remote storage (owners).", SuperuserExecutionPolicy.ChangesState )
-				.Argument( SuperuserArgumentDescriptor.Choice( "action", "status, convert, flush, remote, connect, upload, restore, disconnect or retry.",
-					new List<string> { "status", "convert", "flush", "remote", "connect", "upload", "restore", "disconnect", "retry" } ) )
+				.Argument( SuperuserArgumentDescriptor.Choice( "action", "status, convert, flush, backup, remote, test, connect, upload, restore, disconnect or retry.",
+					new List<string> { "status", "convert", "flush", "backup", "remote", "test", "connect", "upload", "restore", "disconnect", "retry" } ) )
 				.Argument( SuperuserArgumentDescriptor.Text( "address", "For connect: the storage service's address (https://…)." ).Optional() )
 				.Argument( SuperuserArgumentDescriptor.Text( "key", "For connect: the service's access key." ).Optional() ),
 			new SuperuserCommandDescriptor( "audit", SuperuserPermissions.AuditManage, "Export the audit log to the server's data folder (owners).", SuperuserExecutionPolicy.ChangesState )
@@ -316,7 +319,7 @@ public static class SuperuserCommands
 		foreach ( var command in catalog )
 		{
 			if ( wanted is null || command.Name != wanted.Name ) continue;
-			var lines = new List<string> { "/" + command.Syntax() + " — " + command.Description };
+			var lines = new List<string> { "/" + command.Syntax() + ": " + command.Description };
 			lines.AddRange( command.ArgumentHelp() );
 			return SuperuserCommandResult.Success( string.Join( "\n", lines ) );
 		}

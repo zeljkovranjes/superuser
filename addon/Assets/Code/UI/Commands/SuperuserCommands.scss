@@ -1,167 +1,104 @@
-@import "/Code/UI/Controls/SuperuserPalette.scss";
+@import "/Code/UI/Controls/_tokens.scss";
 
-// Commands: the list (search, groups by module, a row per command) on the left, the picked command's form on the
-// right. Separation by space and tone; the selected row is a lighter tone with its name at a heavier weight.
-
-.commands-columns
+.commands
 {
-	flex-direction: row;
-	flex-grow: 1;
-	min-height: 0;
-	gap: $s-5;
-}
-
-.commands-side
-{
-	width: 260px;
-	flex-shrink: 0;
-	flex-direction: column;
-	min-height: 0;
 	gap: $s-2;
-}
+	.commands-bar-name { font-family: $font-body; font-size: $fs-kbd; color: $text-2; white-space: nowrap; }
+	.ui-nav .menu-key-field { width: 108px; height: 26px; font-size: $fs-kbd; }
 
-.commands-search { flex-shrink: 0; }
-
-.commands-list
-{
-	flex-direction: column;
-	flex-grow: 1;
-	min-height: 0;
-	overflow-y: scroll;
-}
-
-.commands-group
-{
-	flex-shrink: 0;
-	height: $row;
-	align-items: flex-end;
-	padding: 0 $s-2 $s-1 $s-2;
-
-	&.hidden { display: none; }
-}
-
-.commands-group-title
-{
-	font-family: $font-body;
-	font-size: $fs-label;
-	font-weight: 600;
-	color: $text-2;
-}
-
-.commands-row
-{
-	flex-shrink: 0;
-	flex-direction: column;
-	justify-content: center;
-	height: 40px;
-	padding: 0 $s-2;
-	gap: 2px;
-	cursor: pointer;
-	transition: background-color $t-hover $ease-out;
-
-	&:hover { background-color: $tone-hover; }
-	&.selected { background-color: $tone-active; .commands-row-name { color: $text; font-weight: 700; } }
-	&.hidden { display: none; }
-}
-
-.commands-row-name { font-family: $font-body; font-size: $fs-body; color: $text; }
-.commands-row-text { font-family: $font-body; font-size: $fs-kbd; color: $text-2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-.commands-empty { padding: $s-2; font-family: $font-body; font-size: $fs-body; color: $text-2; }
-.commands-empty-row { flex-shrink: 0; }
-.commands-pager { flex-shrink: 0; }
-
-.commands-bar
-{
-	flex-shrink: 0;
-	flex-direction: row;
-	align-items: center;
-	justify-content: space-between;
-	gap: $s-2;
-	padding-left: $s-2;
-
-	.menu-key-field { width: 112px; }
-}
-
-.commands-bar-name { font-family: $font-body; font-size: $fs-label; color: $text-2; }
-
-.commands-detail
-{
-	flex-direction: column;
-	flex-grow: 1;
-	min-width: 0;
-	min-height: 0;
-	overflow-y: scroll;
-}
-
-.command-form
-{
-	flex-direction: column;
-	flex-shrink: 0;
-	gap: $s-4;
-}
-
-.command-head { flex-direction: column; gap: $s-1; flex-shrink: 0; }
-.command-title { font-family: $font-body; font-size: 16px; font-weight: 700; color: $text; }
-.command-description { font-family: $font-body; font-size: $fs-body; line-height: 18px; color: $text-2; }
-
-.command-rows { flex-direction: column; flex-shrink: 0; gap: $s-1; }
-
-.command-field
-{
-	flex-grow: 1;
-	flex-basis: 0;
-	flex-direction: row;
-	align-items: center;
-	gap: $s-2;
-	min-width: 0;
-
-	.superuser-user-picker, .superuser-dropdown, .command-text { flex-grow: 1; flex-basis: 0; min-width: 0; }
-	.command-text.mono { font-family: $font-ui; font-size: $fs-label; }
-	// A duration's presets go under its field when the row is too narrow for both
-	&.duration { flex-wrap: wrap; row-gap: $s-1; padding: 2px 0; }
-	&.duration .command-text { min-width: 72px; }
-	.command-presets { flex-grow: 1; flex-basis: 0; min-width: 200px; }
-	.command-duration-preview
+	// Only the chips wrap. A long registry remains wheel-accessible without displacing the table.
+	.commands-bar
 	{
-		flex-basis: 100%;
+		flex-shrink: 0;
+		align-items: flex-start;
 		min-width: 0;
-		font-family: $font-body;
-		font-size: $fs-label;
-		line-height: 16px;
-		color: $text-2;
-		white-space: normal;
-
-		&.hidden { display: none; }
+		gap: $s-2;
+		.commands-search { width: 266px; min-width: 152px; flex-shrink: 1; font-size: $fs-kbd; }
+		.superuser-button.ghost { height: 26px; padding: 0 $s-1; font-size: $fs-kbd; color: $text-2; }
+		.hidden { display: none; }
 	}
-	&.toggle { justify-content: flex-start; }
-	.superuser-avatar.hidden { display: none; }
-	&.invalid .superuser-field, &.invalid .superuser-dropdown { outline: 1px solid $red; }
+	.commands-filters
+	{
+		flex-grow: 1;
+		flex-basis: 0;
+		min-width: 0;
+		max-height: 92px;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px;
+		padding-top: 2px;
+	}
+
+	.superuser-table.dense
+	{
+		// Size headers and their cells together. Keep the actions reachable in narrow popouts.
+		.grow:nth-child(1) { flex-basis: 294px; flex-grow: 1.2; }
+		.grow:nth-child(2) { flex-basis: 176px; }
+		.grow:nth-child(3) { flex-basis: 156px; flex-grow: 0; min-width: 84px; }
+		.grow:nth-child(4) { flex-basis: 96px; flex-grow: 0; flex-shrink: 0; }
+		.table-row .table-cell:nth-child(2)
+		{
+			font-family: $font-body;
+			font-size: $fs-label;
+			color: $text-time;
+			pointer-events: none;
+		}
+		.commands-syntax, .commands-category, .commands-actions { align-items: center; gap: $s-1; }
+		.commands-name
+		{
+			font-family: $font-ui;
+			font-size: $fs-label;
+			font-weight: 600;
+			color: $text-strong;
+			flex-shrink: 0;
+			max-width: 100%;
+			margin-right: $s-1;
+		}
+		.commands-category .tag-pill { max-width: 100%; }
+		.commands-actions
+		{
+			justify-content: flex-end;
+			.commands-pin, .commands-run
+			{
+				height: 26px;
+				border-radius: $radius-compact;
+				opacity: 0;
+				pointer-events: none;
+				transition: opacity $t-hover $ease-out, background-color $t-hover $ease-out;
+			}
+			.commands-pin { width: 26px; }
+			.commands-pin.active { opacity: 1; pointer-events: all; background-color: transparent; }
+			.commands-pin.active:hover { background-color: $tone-hover; }
+			.commands-run
+			{
+				padding: 0 6px;
+				gap: $s-1;
+				font-family: $font-body;
+				font-size: $fs-kbd;
+				color: $text-strong;
+				background-color: $tone-hover;
+				&:hover, &:focus { color: $accent; background-color: $tone-active; }
+			}
+			.commands-play { font-family: $font-body; font-size: $fs-section; pointer-events: none; }
+		}
+		.table-row:hover, .table-row:focus-within
+		{
+			.commands-actions .commands-pin, .commands-actions .commands-run { opacity: 1; pointer-events: all; }
+		}
+	}
+
+	&.compact
+	{
+		.commands-bar-name { display: none; }
+		.ui-nav .menu-key-field { width: 80px; }
+		.commands-bar .commands-search { width: 188px; }
+		.superuser-table.dense
+		{
+			.grow:nth-child(3) { flex-basis: 112px; }
+			.grow:nth-child(4) { flex-basis: 84px; padding: 0 2px; }
+			.commands-name { margin-right: 0; }
+			.commands-syntax { gap: 2px; }
+		}
+	}
+	&.short .commands-filters { max-height: 60px; }
 }
-
-.command-actions
-{
-	flex-direction: row;
-	align-items: center;
-	flex-shrink: 0;
-	gap: $s-3;
-}
-
-// The answer is its words in the outcome's colour (no dot beside them)
-.command-outcome
-{
-	flex-shrink: 1;
-	min-width: 0;
-	font-family: $font-body;
-	font-size: $fs-body;
-	color: $text-2;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-
-	&.ok { color: $green; }
-	&.error { color: $red-text; }
-	&.pending { color: $text-2; }
-}
-
-.command-table { flex-direction: column; flex-shrink: 0; }

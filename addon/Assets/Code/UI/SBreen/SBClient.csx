@@ -1,0 +1,80 @@
+/// <summary>One in-flight transfer per client. A reply cannot complete a newer request or cross a host migration.</summary>
+public sealed class SBClient
+{
+	int _serial;
+	int _next;
+	int _parts;
+	double _deadline;
+	StringBuilder _text;
+	System.Action<string> _callback;
+	double _registryRetry;
+	public bool RegistryPaused => RealTime.NowDouble < _registryRetry;
+
+	public static bool Unavailable( JsonObject reply )
+	{
+		if ( reply["retryAfter"] is null ) return false;
+		var hub = SBHub.Find();
+		if ( hub is not null ) hub.Client._registryRetry = RealTime.NowDouble + Math.Clamp( reply["retryAfter"].GetValue<int>(), 1, 60 );
+		return true;
+	}
+
+	public static bool Busy()
+	{
+		var hub = SBHub.Find();
+		return hub is not null && hub.Client._callback is not null;
+	}
+	public static bool Allowed( Sandbox.UI.Panel panel ) => SuperuserMenuSections.Data( panel ).IsOwner();
+
+	public static void Send( string op, string json, System.Action<string> result )
+	{
+		var hub = SBHub.Find();
+		if ( hub is null ) { result( SBHub.Failure( "Waiting for the host." ) ); return; }
+		hub.Client.Start( hub, op, json, result );
+	}
+
+	void Start( SBHub hub, string op, string json, System.Action<string> result )
+	{
+		if ( _callback is not null || string.IsNullOrEmpty( json ) || json.Length > SBHub.Chunk * SBHub.MaxParts )
+		{
+			result.Invoke( SBHub.Failure( _callback is not null ? "Another request is in progress." : "Request exceeds the transfer limit." ) );
+			return;
+		}
+		_serial++;
+		_callback = result;
+		_next = 0;
+		_text = new StringBuilder();
+		_deadline = RealTime.NowDouble + 90.0;
+		var parts = SBHub.Pieces( json );
+		if ( parts.Count > SBHub.MaxParts ) { Finish( SBHub.Failure( "Request exceeds the transfer limit." ) ); return; }
+		for ( int i = 0; i < parts.Count; i++ ) hub.Ask( op, _serial, i, parts.Count, parts[i] );
+	}
+
+	public void Receive( int serial, int index, int count, string text )
+	{
+		if ( _callback is null || serial != _serial || index != _next || count < 1 || count > SBHub.MaxParts || text is null || text.Length > SBHub.Chunk ) return;
+		if ( index == 0 ) _parts = count;
+		if ( count != _parts ) return;
+		_next++;
+		_text.Append( text );
+		if ( _next == count ) Finish( _text.ToString() );
+	}
+
+	public void Cancel()
+	{
+		_registryRetry = 0;
+		if ( _callback is not null ) Finish( SBHub.Failure( "Module service disconnected." ) );
+	}
+
+	public void Tick()
+	{
+		if ( _callback is not null && RealTime.NowDouble > _deadline ) Finish( SBHub.Failure( "The module service timed out." ) );
+	}
+
+	void Finish( string text )
+	{
+		var done = _callback;
+		_callback = null;
+		_text = null;
+		done.Invoke( text );
+	}
+}

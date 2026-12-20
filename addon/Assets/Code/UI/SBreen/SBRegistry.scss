@@ -1,0 +1,465 @@
+@import "/Code/UI/Controls/_tokens.scss";
+
+// Inherit the Modules table, Player slide-over, nav, badge, scroll and field treatments.
+.sb-registry
+{
+	position: relative;
+	flex-direction: column;
+	flex-grow: 1;
+	min-width: 0;
+	min-height: 0;
+	.registry-profile
+	{
+		align-items: center;
+		flex-shrink: 0;
+		gap: $s-2;
+		padding: $s-1 $s-3;
+		background-color: $tone-subtle;
+		border-radius: $radius;
+		.registry-profile-title { color: $text; font-size: $fs-title; font-weight: 600; }
+	}
+	.registry-author.superuser-button.ghost.module-link
+	{
+		align-items: center;
+		justify-content: center;
+		min-width: 0;
+		flex-shrink: 1;
+		padding: 0 $s-1;
+		.button-label { text-align: center; }
+		.superuser-icon { color: $text-2; }
+		&:hover, &:focus { .button-label, .superuser-icon { color: $accent; } }
+	}
+	.registry-favorites.superuser-button
+	{
+		gap: $s-1;
+		.superuser-icon { color: $text-2; width: $fs-body; height: $fs-body; font-size: $fs-body; }
+		&.active .superuser-icon { color: $accent; }
+	}
+	.registry-stars
+	{
+		align-items: center;
+		flex-shrink: 0;
+		pointer-events: none;
+		.superuser-icon { color: $text-3; }
+		.superuser-icon.filled { color: $amber; }
+	}
+	.registry-votes { color: $text-2; font-size: $fs-kbd; white-space: nowrap; }
+	.registry-list .registry-table.dense
+	{
+		.registry-trust, .registry-rating, .registry-state
+		{
+			align-items: center;
+			flex-shrink: 0;
+			min-width: 0;
+		}
+		.registry-trust { width: 112px; }
+		.registry-rating
+		{
+			width: 132px;
+			justify-content: center;
+			gap: $s-2;
+			.header-title { text-align: center; }
+			.superuser-icon { width: $fs-body; height: $fs-body; font-size: $fs-body; }
+			.registry-votes { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+		}
+		.registry-unrated
+		{
+			color: $text-time;
+			font-family: $font-body;
+			font-size: $fs-kbd;
+			text-align: center;
+			white-space: normal;
+		}
+		.registry-saved { color: $accent; }
+		.registry-state .header-title { text-align: right; }
+		.registry-state { width: 156px; justify-content: flex-end; }
+		.registry-row .status-badge { pointer-events: none; }
+	}
+ 	.players-drawer > .player-profile.registry-detail
+ 	{
+ 		width: 100%;
+ 		min-width: 0;
+ 		gap: $s-2;
+ 		overflow: hidden;
+ 	}
+ 	.registry-detail
+ 	{
+ 		.module-header { gap: $s-2; padding-bottom: $s-2; }
+ 		.registry-identity, .registry-title, .registry-by, .registry-vote
+ 		{
+ 			align-items: center;
+ 			gap: $s-2;
+ 			min-width: 0;
+ 		}
+ 		.registry-identity, .registry-words { flex-grow: 1; flex-basis: 0; min-width: 0; }
+ 		.registry-words { flex-direction: column; gap: 2px; }
+ 		.registry-title .profile-name { font-weight: 600; }
+ 		.registry-title .status-badge, .registry-by .status-badge { flex-shrink: 0; }
+ 		.registry-by .registry-author.superuser-button.ghost.module-link { padding: 0; height: 20px; }
+ 		.registry-glyph
+ 		{
+ 			width: 42px;
+ 			height: 42px;
+ 			flex-shrink: 0;
+ 			justify-content: center;
+ 			align-items: center;
+ 			border-radius: $radius;
+ 			background-color: rgba( $accent, $tag-fill );
+ 			.superuser-icon { width: 24px; height: 24px; font-size: 24px; color: $accent; }
+ 		}
+ 		.registry-vote
+ 		{
+ 			gap: 1px;
+ 			border-radius: $radius;
+ 			background-color: $control-edge;
+ 			overflow: hidden;
+			.registry-reaction.superuser-icon-button { border-radius: 0; }
+ 		}
+		.module-header .registry-reaction.superuser-icon-button
+		{
+			width: $hit;
+			height: $hit;
+			padding: 0;
+			background-color: $bg-well;
+			&:hover, &:focus { background-color: $bg-selected; }
+			&.registry-favorite
+			{
+				.superuser-icon { width: 18px; height: 18px; font-size: 18px; }
+				&.active { background-color: rgba( $amber, $status-fill ); .superuser-icon { color: $amber; } }
+			}
+			&.registry-up.active { background-color: rgba( $green, $status-fill ); .superuser-icon { color: $green; } }
+			&.registry-down.active { background-color: rgba( $red-text, $status-fill ); .superuser-icon { color: $red-text; } }
+		}
+ 		.registry-reaction.superuser-button
+ 		{
+ 			padding: 0 10px;
+ 			gap: $s-1;
+ 			font-size: $fs-label;
+ 			.button-label { text-align: center; }
+ 			.superuser-icon { color: $text-soft; }
+			&.registry-subscribe.active
+			{
+				background-color: rgba( $green, $status-fill );
+				.superuser-icon, .button-label { color: $green; }
+			}
+			&.registry-subscribe
+			{
+				padding: 0 $s-3;
+				&:hover, &:focus { background-color: $bg-selected; }
+				&.active:hover, &.active:focus { background-color: rgba( $green, $tag-edge ); }
+			}
+ 			&.registry-expand { padding: 0; color: $text-strong; font-family: $font-ui; }
+ 		}
+ 		.registry-columns, .registry-main
+ 		{
+ 			flex-grow: 1;
+ 			flex-basis: 0;
+ 			min-height: 0;
+ 			min-width: 0;
+ 			gap: $s-4;
+ 		}
+ 		.registry-main { flex-direction: column; gap: $s-3; }
+ 		.registry-main > .module-scroll
+ 		{
+ 			flex-basis: 0;
+ 			min-width: 0;
+ 			> .modules-part > .registry-secondary { flex-shrink: 0; }
+ 		}
+ 		.registry-tools
+ 		{
+ 			align-items: center;
+ 			flex-shrink: 0;
+ 			min-width: 0;
+ 			gap: 6px;
+ 			flex-wrap: wrap;
+ 			> .superuser-segmented
+ 			{
+ 				width: auto;
+ 				max-width: 100%;
+ 				.cell { flex-basis: auto; flex-shrink: 1; padding: 0 $s-2; }
+ 				.cell-label { font-size: $fs-kbd; }
+ 			}
+ 		}
+ 		.registry-card
+ 		{
+ 			min-width: 0;
+ 			flex-direction: column;
+ 			flex-shrink: 0;
+ 			gap: $s-2;
+ 			background-color: $tone-subtle;
+ 			padding: $s-3;
+ 			border-radius: $radius;
+ 		}
+ 		.registry-secondary, .registry-prose
+ 		{
+ 			min-width: 0;
+ 			flex-shrink: 1;
+ 			max-width: 100%;
+ 			white-space: pre-wrap;
+ 			word-break: break-word;
+ 			color: $text-2;
+ 			font-size: $fs-label;
+ 			line-height: 145%;
+ 			&.error { color: $red-text; }
+ 		}
+ 		> .registry-secondary { flex-shrink: 0; max-height: 54px; overflow: hidden; }
+ 		.registry-prose
+ 		{
+ 			flex-shrink: 0;
+ 			width: 100%;
+ 			color: $text-strong;
+ 			font-size: $fs-body;
+ 			&.muted { color: $text-2; }
+ 		}
+ 		.registry-trust-column
+ 		{
+ 			position: relative;
+ 			width: 288px;
+ 			flex-shrink: 0;
+ 			min-height: 0;
+ 			border-radius: $radius;
+ 			background-color: $bg-recessed;
+ 			.registry-trust-scroll
+ 			{
+ 				width: 100%;
+ 				flex-direction: column;
+ 				min-height: 0;
+ 				overflow-x: hidden;
+ 				padding: $s-3;
+ 				gap: $s-2;
+ 			}
+ 			.registry-hint
+ 			{
+ 				position: absolute;
+ 				left: $s-2;
+ 				right: $s-2;
+ 				transform: translateY( -100% );
+ 				&.below { transform: translateY( 32px ); }
+ 				background-color: $bg-well;
+ 				border: 1px solid $control-edge;
+ 				border-radius: $radius-sm;
+ 				padding: $s-2;
+ 				font-size: $fs-kbd;
+ 				line-height: 16px;
+ 				white-space: normal;
+ 				word-break: break-word;
+ 				pointer-events: none;
+ 				box-shadow: 0px 4px 12px 0px $bg-recessed;
+ 			}
+ 		}
+ 		.registry-summary
+ 		{
+ 			cursor: pointer;
+ 			&:hover { background-color: $tone-active; }
+ 			.registry-verdict { font-weight: 600; font-size: $fs-body; }
+ 			.registry-percent { margin-left: auto; font-size: $fs-label; font-family: $font-ui; }
+ 			.registry-total { font-size: $fs-kbd; color: $text-2; }
+ 			&.favorable { .registry-verdict, .registry-percent { color: $green; } }
+ 			&.unfavorable { .registry-verdict, .registry-percent { color: $red-text; } }
+ 			.registry-ratio
+ 			{
+ 				background-color: $red;
+ 				width: 100%;
+ 				height: 5px;
+ 				border-radius: $radius-compact;
+ 				overflow: hidden;
+ 				.positive { background-color: $green; }
+ 			}
+ 			&.unrated .registry-ratio { background-color: $control-edge; }
+ 		}
+ 		.registry-metrics
+ 		{
+ 			flex-shrink: 0;
+ 			justify-content: space-between;
+ 			padding: $s-2 0;
+ 			gap: $s-1;
+ 			.registry-metric { flex-direction: column; gap: $s-1; align-items: center; }
+ 			.metric-value { font-size: $fs-kbd; font-family: $font-ui; color: $text-strong; }
+ 			.metric-caption { font-size: $fs-badge; color: $text-2; }
+ 		}
+ 		.registry-facts
+ 		{
+ 			flex-direction: column;
+ 			flex-shrink: 0;
+ 			gap: $s-2;
+ 			> .ui-heading { border-top: 1px solid $hairline; padding-top: $s-3; }
+ 			.registry-secondary { font-size: $fs-kbd; }
+ 		}
+ 		.registry-tags
+ 		{
+ 			flex-wrap: wrap;
+ 			gap: $s-1;
+ 			flex-shrink: 0;
+ 			.tag-pill
+ 			{
+ 				cursor: default;
+ 				flex-shrink: 0;
+ 				max-width: 100%;
+ 				&.moderation { color: $amber; }
+ 				&.heavy
+ 				{
+ 					color: $red-text;
+ 					border-color: rgba( $red-text, $tag-edge );
+ 					background-color: rgba( $red-text, $tag-fill );
+ 				}
+ 			}
+ 		}
+ 		.registry-date, .review-version { color: $text-2; font-size: $fs-kbd; }
+ 		.registry-date { font-family: $font-ui; font-size: $fs-badge; flex-shrink: 0; }
+ 		.registry-release { gap: $s-1; padding: $s-2 $s-3; }
+ 		.registry-notes { flex-direction: column; flex-shrink: 0; gap: $s-2; padding: $s-1 0; }
+ 		.registry-install-release { margin-left: auto; }
+ 		.review-tools
+ 		{
+ 			flex-wrap: wrap;
+ 			gap: $s-1;
+ 			.superuser-filter-chip, .review-write { padding: 1px $s-2 0; }
+ 		}
+ 		.review-sort.superuser-dropdown
+ 		{
+ 			width: 116px;
+ 			min-width: 116px;
+ 			.field { height: 26px; padding: 0 $s-2; }
+ 			.text { font-size: $fs-kbd; }
+ 		}
+ 		.review-write, .review-submit { margin-left: auto; }
+ 		.review-write { height: 26px; font-size: $fs-kbd; border-radius: $radius-compact; }
+ 		.review-composer .review-input
+ 		{
+ 			width: 100%;
+ 			height: 96px;
+ 			flex-shrink: 0;
+ 			overflow-x: hidden;
+ 			align-items: flex-start;
+ 			padding: $s-2;
+ 			.content-label { white-space: pre-wrap; word-break: break-word; }
+ 		}
+ 		.review-card
+ 		{
+ 			.review-author { flex-grow: 1; font-weight: 600; max-width: 100%; }
+ 			.review-version.older { color: $text-time; }
+ 			.review-helpful.superuser-button.ghost.module-link
+ 			{
+ 				align-self: flex-start;
+ 				height: 24px;
+ 				padding: 0;
+ 				&.active, &.active .superuser-icon { color: $accent; }
+ 			}
+ 		}
+ 		.registry-browser
+ 		{
+ 			gap: $s-2;
+ 			min-width: 0;
+ 			min-height: 210px;
+ 			flex-grow: 1;
+ 			flex-basis: 0;
+ 			.registry-tree
+ 			{
+ 				width: 29%;
+ 				max-width: 168px;
+ 				flex-direction: column;
+ 				flex-shrink: 0;
+ 				overflow-x: hidden;
+ 				gap: $s-1;
+ 				.registry-file
+ 				{
+ 					font-family: $font-ui;
+ 					font-size: $fs-kbd;
+ 					height: auto;
+ 					min-height: $row-nav;
+ 					padding: $s-1;
+ 					justify-content: flex-start;
+ 					.button-label { white-space: normal; word-break: break-all; }
+ 					&.active { background-color: $tone-active; color: $accent; }
+ 				}
+ 			}
+ 			.registry-reader
+ 			{
+ 				flex-grow: 1;
+ 				flex-basis: 0;
+ 				min-width: 0;
+ 				min-height: 0;
+ 				overflow: scroll;
+ 				padding: $s-2;
+ 				background-color: $bg-recessed;
+ 				border-radius: $radius-sm;
+ 				font-family: $font-ui;
+ 				font-size: $fs-kbd;
+ 				line-height: 19px;
+ 				align-items: flex-start;
+ 				justify-content: flex-start;
+ 				cursor: text;
+ 			}
+ 		}
+ 		&.registry-narrow
+ 		{
+ 			.registry-columns { gap: $s-2; }
+ 			.registry-trust-column { width: 280px; }
+ 			.registry-actions { gap: $s-1; }
+ 			.registry-reaction.superuser-button { padding: 0 $s-2; font-size: $fs-kbd; }
+ 			.registry-main > .ui-nav .superuser-segmented.tabs
+ 			{
+ 				gap: 0;
+ 				.cell { padding: 0 $s-1; }
+ 				.cell-label { font-size: $fs-kbd; }
+ 			}
+ 		}
+ 		&.registry-stack
+ 		{
+ 			.module-header { flex-wrap: wrap; gap: $s-1; }
+ 			.registry-identity { flex-basis: 100%; padding-right: $hit; }
+ 			.module-header > .inline-remove { position: absolute; right: 0; top: 0; }
+ 			.registry-actions { flex-wrap: wrap; max-width: 100%; }
+ 			.registry-columns { flex-direction: column; }
+ 			.registry-trust-column { width: 100%; height: 32%; }
+ 			.registry-metrics { justify-content: space-around; }
+ 		}
+ 		.registry-pin, .registry-code
+		{
+			font-family: $font-ui;
+			font-size: $fs-kbd;
+			line-height: 19px;
+			white-space: pre-wrap;
+			word-break: break-all;
+			width: 100%;
+			flex-shrink: 0;
+			color: $text-soft;
+		}
+		.registry-code
+		{
+			background-color: $bg-recessed;
+			color: $text;
+			padding: $s-3;
+			border-radius: $radius-sm;
+		}
+		.registry-footer
+		{
+			padding-top: $s-3;
+			border-top: 1px solid $hairline;
+			flex-shrink: 0;
+			align-items: center;
+			gap: $s-2;
+		}
+		.registry-notice
+		{
+			min-width: 0;
+			flex-grow: 1;
+			flex-basis: 0;
+			white-space: normal;
+			word-break: break-all;
+			font-size: $fs-label;
+			line-height: 18px;
+			color: $text-2;
+			&.warning { color: $amber; }
+			&.error { color: $red-text; max-height: 54px; overflow: hidden; }
+		}
+	}
+}
+
+.modules.compact .sb-registry .registry-list .registry-table.dense
+{
+	.registry-trust { display: none; }
+	.registry-rating { width: 84px; .registry-votes { display: none; } }
+	.modules-origin { flex-basis: 112px; }
+	.registry-state { width: 148px; }
+}

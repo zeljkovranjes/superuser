@@ -1,146 +1,160 @@
-/// <summary>
-/// Check access: whether a player has a permission, and which rank or entry decides it. Pick the player (online,
-/// stored, or a Steam id) and the permission, then Check; the host's answer shows under it, allowed in green and
-/// denied in red.
-/// </summary>
+/// <summary>Read-only permission and immunity preview. Only show an answer for the current inputs.</summary>
 public sealed class SuperuserRanksCheck : Sandbox.UI.Panel
 {
 	SuperuserRanksContext _context;
+	SuperuserModal _modal;
 	SuperuserUserPicker _player;
-	Sandbox.UI.Panel _who;
+	SuperuserUserPicker _target;
 	SuperuserSuggestField _key;
-	Sandbox.UI.Label _answer;
-	string _steamId = "";
+	SuperuserChip _badge;
+	SuperuserStatusMark _reason;
+	string _subject = "";
+	string _against = "";
+	string _playerText = "";
+	string _targetText = "";
 	string _permission = "";
-	int _request;
-	string _asked = "-";
-	int _keysStamp = -1;
+	string _asked;
 	int _version = -1;
+	float _due = -1f;
 
-	public SuperuserRanksCheck( SuperuserRanksContext context )
+	public static void Open( Sandbox.UI.Panel parent, SuperuserRanksContext context )
 	{
+		if ( !context.Data.Has( SuperuserPermissions.PermissionsExplain ) ) return;
+		var modal = SuperuserModal.Open( parent, "sm", SuperuserLocale.Text( "Check Access" ), SuperuserLocale.Text( "Choose a permission, a target, or both." ) );
+		modal.StyleSheet.Load( SuperuserRanksSection.StyleSheetPath );
+		var check = modal.Body.AddChild( new SuperuserRanksCheck() );
+		check.Fill( modal, context );
+	}
+
+	void Fill( SuperuserModal modal, SuperuserRanksContext context )
+	{
+		_modal = modal;
 		_context = context;
-		AddClass( "ranks-check" );
-		AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Shows whether a player has a permission, and which rank or entry decides it." ) ) ).AddClass( "ranks-note" );
-		AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Player" ) ) ).AddClass( "ranks-field-title" );
-		_player = AddChild( new SuperuserUserPicker( SuperuserLocale.Text( "Name or Steam ID" ) ) );
-		System.Action<string> asked = Find;
-		_player.Asked = asked;
-		System.Action<SuperuserUserSuggestion> picked = user => { Chosen( user.SteamId ); };
-		_player.Picked = picked;
-		System.Action<string> resolved = id => { Chosen( id ); };
-		_player.Resolved = resolved;
-		_who = AddChild<Sandbox.UI.Panel>( "ranks-who" );
-		AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Permission" ) ) ).AddClass( "ranks-field-title" );
+		AddClass( "rank-check" );
+		_player = Picker( SuperuserLocale.Text( "Player" ), false );
+		SectionHeader.Add( this, SuperuserLocale.Text( "Permission" ) );
 		_key = AddChild( new SuperuserSuggestField( "admin.players.ban" ) );
 		_key.KeepText = true;
-		System.Action<string> keys = text => { _asked = text; _keysStamp = -1; _version = -1; };
+		_key.Limit( SuperuserKey.MaximumLength );
+		System.Action<string> keys = text => { _asked = text; _version = -1; };
 		_key.Asked = keys;
-		System.Action<SuperuserSuggestion> key = item => { _permission = item.Key; };
-		_key.Picked = key;
-		System.Action<string> entered = text => { _permission = text; Check(); };
-		_key.Entered = entered;
-		System.Action check = Check;
-		var button = AddChild( new SuperuserButton( SuperuserLocale.Text( "Check" ), "primary", check ) );
-		button.Tooltip = "/explain <player> <permission>";
-		_answer = AddChild( new Sandbox.UI.Label( "" ) );
-		_answer.AddClass( "ranks-answer" );
+		System.Action<SuperuserSuggestion> picked = item => { _asked = null; CheckNow(); };
+		_key.Picked = picked;
+		System.Action<string> enter = text => { _asked = null; CheckNow(); };
+		_key.Entered = enter;
+		_target = Picker( SuperuserLocale.Text( "Target player" ), true );
+		var result = AddChild<Sandbox.UI.Panel>( "role-result" );
+		_badge = StatusBadge.Add( result, "", "neutral" );
+		_reason = result.AddChild( new SuperuserStatusMark( "" ) );
+		_reason.AddClass( "ranks-note" );
+		Answer( "", SuperuserLocale.Text( "Pick a player first." ) );
+		_player.FocusField();
 	}
 
-	/// <summary>The tab came up: the player field takes the keyboard when nobody is picked yet.</summary>
-	public void Arrived()
+	SuperuserUserPicker Picker( string title, bool target )
 	{
-		if ( _steamId == "" ) _player.FocusField();
+		SectionHeader.Add( this, title );
+		var picker = AddChild( new SuperuserUserPicker( SuperuserLocale.Text( "Name or Steam ID" ) ) );
+		System.Action<string> ask = text => Find( picker, text );
+		picker.Asked = ask;
+		System.Action<string> resolve = id =>
+		{
+			// Identity is explicit even for two online players with the same name.
+			if ( target ) { _against = id; _targetText = picker.Text; }
+			else { _subject = id; _playerText = picker.Text; _key.FocusField(); }
+			CheckNow();
+		};
+		picker.Resolved = resolve;
+		System.Action<SuperuserUserSuggestion> pick = user => resolve.Invoke( user.SteamId );
+		picker.Picked = pick;
+		return picker;
 	}
 
-	void Find( string text )
+	void Find( SuperuserUserPicker picker, string text )
 	{
 		var found = new List<SuperuserUserSuggestion>();
 		var lower = text.ToLowerInvariant();
-		var players = _context.Data.Players();
-		for ( int i = 0; i < players.Count && i < 256 && found.Count < 8; i++ )
+		foreach ( var player in _context.Data.Players() )
 		{
-			if ( !players[i].Name.ToLowerInvariant().Contains( lower ) ) continue;
+			if ( !player.Online || (!player.Name.ToLowerInvariant().Contains( lower ) && !player.SteamId.Contains( lower )) ) continue;
 			var user = new SuperuserUserSuggestion();
-			user.SteamId = players[i].SteamId;
-			user.Name = players[i].Name;
-			user.Role = players[i].RankTitle;
+			user.SteamId = player.SteamId;
+			user.Name = player.Name;
+			user.Role = player.RankTitle;
 			found.Add( user );
+			if ( found.Count == 8 ) break;
 		}
-		_player.Show( text, found, "" );
+		picker.Show( text, found, "" );
 	}
 
-	void Chosen( string steamId )
-	{
-		_steamId = steamId;
-		_player.Text = "";
-		_who.DeleteChildren( true );
-		_who.AddChild( new SuperuserAvatar() ).Show( steamId );
-		_who.AddChild( new Sandbox.UI.Label( Named( steamId ) ) ).AddClass( "player-name" );
-		_who.AddChild( new Sandbox.UI.Label( steamId ) ).AddClass( "ranks-who-rank" );
-		_key.FocusField();
-	}
-
-	// A player online's name, else the Steam id
-	string Named( string steamId )
-	{
-		var players = _context.Data.Players();
-		for ( int i = 0; i < players.Count && i < 256; i++ )
-			if ( players[i].SteamId == steamId ) return players[i].Name;
-		return steamId;
-	}
-
-	// Keys holding the typed text: the host's first page for the search
 	void Keys()
 	{
+		if ( !_key.HasFieldFocus || _key.Text != _asked ) { _asked = null; return; }
 		var page = _context.Data.Page( SuperuserRanksRules.Query( "permissions", "", _asked, 0 ) );
-		if ( page.State == "pending" || page.Stamp == _keysStamp ) return;
-		_keysStamp = page.Stamp;
+		if ( page.State == "pending" ) return;
 		var found = new List<SuperuserSuggestion>();
-		for ( int i = 0; i < page.Items.Count && found.Count < 8; i++ )
+		foreach ( var row in page.Items )
 		{
-			var permission = page.Items[i] as SuperuserMenuPermission;
-			if ( permission is null ) continue;
+			if ( row is not SuperuserMenuPermission permission ) continue;
 			var item = new SuperuserSuggestion();
 			item.Key = permission.Key;
 			item.Name = permission.Key;
 			item.Sub = permission.Description;
 			item.Icon = "lock";
 			found.Add( item );
+			if ( found.Count == 8 ) break;
 		}
 		_key.Show( _asked, found );
+		_asked = null;
 	}
 
-	void Check()
+	void Answer( string tone, string text )
 	{
-		var permission = _permission != "" ? _permission : (_key.Text ?? "").Trim().ToLowerInvariant();
-		if ( !SuperuserSteamId.IsValid( _steamId ) ) { Answer( SuperuserLocale.Text( "Pick a player first." ), "error" ); return; }
-		if ( !SuperuserKey.IsValid( permission ) ) { Answer( SuperuserLocale.Text( "Pick a permission first." ), "error" ); return; }
-		_request = SuperuserMenuSections.Run( this, "explain " + _steamId + " " + permission );
-		_permission = "";
-		Answer( SuperuserLocale.Text( _request == 0 ? "Couldn't send request." : "Checking..." ), _request == 0 ? "error" : "muted" );
+		_badge.SetClass( "hidden", tone == "" );
+		if ( tone != "" ) _badge.Set( SuperuserLocale.Text( tone == "ok" ? "Allowed" : "Denied" ), tone );
+		_reason.Loading( text is null );
+		_reason.Text = text ?? "";
 	}
 
-	void Answer( string text, string tone )
+	void CheckNow()
 	{
-		_answer.Text = text;
-		_answer.SetClass( "ok", tone == "ok" );
-		_answer.SetClass( "error", tone == "error" );
-		_answer.SetClass( "muted", tone == "muted" );
+		_due = -1f;
+		_permission = _key.Text;
+		_version = -1;
+	}
+
+	void Inspect()
+	{
+		if ( !SuperuserSteamId.IsValid( _subject ) ) { Answer( "", SuperuserLocale.Text( "Pick a player first." ) ); return; }
+		var key = _permission.Trim().ToLowerInvariant();
+		if ( _targetText != "" && !SuperuserSteamId.IsValid( _against ) ) { Answer( "", SuperuserLocale.Text( "Choose a target or clear the target field." ) ); return; }
+		if ( key == "" && _against == "" ) { Answer( "", SuperuserLocale.Text( "Choose a permission or a target." ) ); return; }
+		if ( key != "" && !SuperuserKey.IsValid( key ) ) { Answer( "", SuperuserLocale.Text( "Choose a valid permission." ) ); return; }
+		var ids = _against == "" ? _subject : _subject + ":" + _against;
+		var page = _context.Data.Page( SuperuserRanksRules.Query( "rankaccess", ids, key, 0 ) );
+		if ( page.State == "failed" ) { Answer( "", page.Problem ); return; }
+		if ( page.State != "ok" || !page.Sent || page.Items.Count == 0 ) { Answer( "", null ); return; }
+		var result = (JsonObject)page.Items[0];
+		Answer( result["allowed"].GetValue<bool>() ? "ok" : "error", result["reason"].GetValue<string>() );
 	}
 
 	public override void Tick()
 	{
 		base.Tick();
-		if ( _context is null || _context.Data.Version() == _version ) return;
+		if ( _context is null ) return;
+		if ( !_context.Data.Has( SuperuserPermissions.PermissionsExplain ) ) { _modal.Close(); return; }
+		if ( _playerText != _player.Text || _targetText != _target.Text || _permission != _key.Text )
+		{
+			if ( _playerText != _player.Text ) { _playerText = _player.Text; _subject = ""; }
+			if ( _targetText != _target.Text ) { _targetText = _target.Text; _against = ""; }
+			_permission = _key.Text;
+			_due = RealTime.Now + 0.2f;
+			Answer( "", null );
+		}
+		if ( _due >= 0f && RealTime.Now >= _due ) CheckNow();
+		if ( _version == _context.Data.Version() ) return;
 		_version = _context.Data.Version();
-		if ( _asked != "-" ) Keys();
-		if ( _request == 0 ) return;
-		var result = _context.Data.Result( _request );
-		if ( result is not null && result.State == "pending" ) return;
-		_request = 0;
-		if ( result is null ) return;
-		var allowed = result.State == "ok" && result.Text.StartsWith( "Allowed" );
-		Answer( result.Text, allowed ? "ok" : "error" );
+		if ( _asked is not null ) Keys();
+		if ( _due < 0f ) Inspect();
 	}
 }

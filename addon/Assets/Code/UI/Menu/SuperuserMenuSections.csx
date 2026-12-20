@@ -17,6 +17,17 @@ public static class SuperuserMenuSections
 		return null;
 	}
 
+	// The editor may have queued focus this frame, before HasFocus reaches its ancestors.
+	public static void ReleaseKeys( Sandbox.UI.Panel scope )
+	{
+		var release = scope.HasFocus;
+		foreach ( var panel in scope.Descendants )
+		{
+			if ( panel is SuperuserCodeEntry entry && entry.CancelFocus() ) release = true;
+		}
+		if ( release ) scope.Blur();
+	}
+
 	/// <summary>The menu's data; empty data outside a menu (never null).</summary>
 	public static SuperuserMenuData Data( Sandbox.UI.Panel anyPanel )
 	{
@@ -50,7 +61,7 @@ public static class SuperuserMenuSections
 	}
 
 	/// <summary>Show a player's profile above the current section, with the same access as Players.</summary>
-	public static void PlayerWindow( Sandbox.UI.Panel panel, string steamId )
+	public static void PlayerWindow( Sandbox.UI.Panel panel, string steamId, string tab = "" )
 	{
 		var root = Root( panel );
 		if ( root is null ) return;
@@ -58,7 +69,7 @@ public static class SuperuserMenuSections
 		{
 			if ( slot.Allowed && slot.Section is SuperuserPlayersSection players )
 			{
-				players.OpenWindow( panel, steamId );
+				players.OpenWindow( panel, steamId, tab );
 				return;
 			}
 		}

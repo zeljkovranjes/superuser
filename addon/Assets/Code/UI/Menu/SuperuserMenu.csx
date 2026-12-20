@@ -22,8 +22,7 @@ public sealed class SuperuserMenu : PanelComponent
 	const float PrewarmSeconds = 0.25f;
 
 	SuperuserMenuRoot _root;
-	SuperuserMenuFeed _feed;
-	bool _feedFound;
+	SuperuserMenuFeed _feed = SuperuserMenuDiscovery.Feed();
 	string _key = SuperuserMenuKey.Default;
 	bool _freeze;
 	bool _peek = true;
@@ -32,7 +31,6 @@ public sealed class SuperuserMenu : PanelComponent
 	float _startedAt = -1f;
 	float _prewarmedAt;
 	bool _prewarmDone;
-	bool _noFeedSaid;
 	bool _held;
 	// An Escape the game saw (when), backed out on the next frame unless a control kept it meanwhile
 	bool _escapeWaiting;
@@ -94,11 +92,16 @@ public sealed class SuperuserMenu : PanelComponent
 	/// <summary>The menu's root panel; null on machines without admin access.</summary>
 	public SuperuserMenuRoot Root => _root;
 
-	/// <summary>What the menu shows and asks, filled by the best loaded feed every frame (also for non-admins and before the frame is built). Never null.</summary>
+	/// <summary>What the menu shows and asks, filled by the host feed each frame, even before the frame is built.</summary>
 	public SuperuserMenuData Data { get; private set; } = new SuperuserMenuData();
 
 	/// <summary>Whether the menu is open.</summary>
 	public bool IsOpen => _root is not null && _root.IsValid() && _root.IsOpen;
+
+	protected override void OnPreRender()
+	{
+		if ( IsOpen && _root.Shape is not null ) _root.Shape.RenderWorld();
+	}
 
 	protected override void OnTreeFirstBuilt()
 	{
@@ -110,6 +113,7 @@ public sealed class SuperuserMenu : PanelComponent
 	{
 		_localeVersion = SuperuserLocale.Version();
 		_root = Panel.AddChild( new SuperuserMenuRoot() );
+		SuperuserTooltip.Suppress( Panel );
 		_root.Data = Data;
 	}
 	// After a script reload every callback in the old tree is stale: the menu is made again (what it remembers is kept
@@ -119,8 +123,10 @@ public sealed class SuperuserMenu : PanelComponent
 		if ( RealTime.Now - _checkedAt < ReloadCheckSeconds ) return;
 		_checkedAt = RealTime.Now;
 		if ( root.CallbacksCurrent() ) return;
+		SBCatalog.Invalidate();
 		var open = root.IsOpen;
 		root.Delete( true );
+		if ( SuperuserLocale.IsEnabled() ) SuperuserLocalizationPacks.BindLoaders();
 		MakeRoot();
 		_prewarmDone = false;
 		Log.Info( "Superuser menu: made again after a script reload" );
@@ -196,22 +202,11 @@ public sealed class SuperuserMenu : PanelComponent
 		_prewarmDone = !root.Prewarm();
 	}
 
-	// The best loaded feed fills the data (found once; a script reload makes this component's fields fresh anyway)
+	// The native host feed is constructed once per menu.
 	void Feed()
 	{
-		if ( !_feedFound )
-		{
-			_feedFound = true;
-			_feed = SuperuserMenuDiscovery.Feed();
-		}
 		var feed = _feed;
-		if ( feed is null )
-		{
-			// No data, so nobody is an admin here and nothing is built; never made-up data
-			if ( !_noFeedSaid ) Log.Info( "Superuser menu: no data feed is loaded; the menu stays closed." );
-			_noFeedSaid = true;
-			return;
-		}
+		if ( feed is null ) return;
 		try
 		{
 			feed.Update( Data );
@@ -219,6 +214,7 @@ public sealed class SuperuserMenu : PanelComponent
 		catch ( System.Exception e )
 		{
 			_feed = null;
+			Data.Forget();
 			Log.Error( "Superuser menu: the data feed failed and was stopped: " + e.Message );
 		}
 	}
@@ -235,6 +231,12 @@ public sealed class SuperuserMenu : PanelComponent
 	// The menu key, Escape and Ctrl+K, as the game sees them (a focused text field keeps its keys)
 	void Keys( SuperuserMenuRoot root )
 	{
+		if ( root.Shape is not null && root.Shape.Editing )
+		{
+			_held = false;
+			_escapeWaiting = false;
+			return;
+		}
 		if ( Input.Keyboard.Pressed( _key ) ) KeyDown( root );
 		if ( _held && !Input.Keyboard.Down( _key ) ) KeyUp( root );
 		// The press seen last frame backs out one level now, unless a control kept it for itself (SuperuserEscape): the
@@ -288,6 +290,10 @@ public sealed class SuperuserMenu : PanelComponent
 	public void Steer()
 	{
 		if ( !IsOpen ) return;
+		// Release the chat bind before Enter can submit a form and remove its focus this frame.
+		if ( Input.Keyboard.Pressed( "enter" ) || Input.Keyboard.Pressed( "pad_enter" ) ) Input.ReleaseAction( "chat" );
+		if ( SBPreview.Capture( _root ) ) return;
+		if ( _root.Shape is not null && _root.Shape.Capture() ) return;
 		Input.AnalogLook = Angles.Zero;
 		if ( !_freeze ) return;
 		Input.AnalogMove = Vector3.Zero;

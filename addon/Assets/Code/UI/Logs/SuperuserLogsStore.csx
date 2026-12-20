@@ -1,78 +1,108 @@
-/// <summary>
-/// The audit log's storage, for owners, in a modal over the Logs section: how many days are kept (a change waits for
-/// the host and shows Undo in its toast; older days go at the next daily cleanup), what is kept now, and an export of a range to the server's
-/// data folder. Every change is a command the host checks again (owners only).
-/// </summary>
-public static class SuperuserLogsStore
+/// <summary>Owner-only retention draft and independent server-side export. The server rechecks both commands.</summary>
+public sealed class SuperuserLogsStore : Sandbox.UI.Panel
 {
-	const string StyleSheetPath = "/Code/UI/Logs/SuperuserLogs.scss";
-
-	/// <summary>The owners' setting for days of audit log kept (the retention dropdown sets it with <c>set</c>).</summary>
 	public const string RetentionKey = "audit.retention_days";
+
+	SuperuserModal _modal;
+	SuperuserMenuData _data;
+	SuperuserLogsRetention _retention;
+	SuperuserSegmented _range;
+	SuperuserButton _export;
+	Sandbox.UI.Label _status;
+	int _request;
+	long _lastTicks;
+	string _lastFolder;
+	bool _busy;
 
 	public static void Open( Sandbox.UI.Panel anyPanel )
 	{
 		var data = SuperuserMenuSections.Data( anyPanel );
 		if ( !data.IsOwner() ) return;
-		var store = data.AuditStore();
-		var modal = SuperuserModal.Open( anyPanel, "m", SuperuserLocale.Text( "Audit log" ), SuperuserLocale.Text( "Kept on the server" ) );
-		modal.StyleSheet.Load( StyleSheetPath );
-		Retention( modal, anyPanel, store );
-		var range = Export( modal, store );
-		System.Action close = modal.Close;
-		modal.AddAction( SuperuserLocale.Text( "Close" ), "secondary", close );
-		System.Action export = () =>
-		{
-			SuperuserMenuSections.Change( anyPanel, "audit export " + range.Value, "", "" );
-			modal.Close();
-		};
-		modal.AddAction( SuperuserLocale.Text( "Export" ), "primary", export ).Tooltip = "/audit export";
+		var modal = SuperuserModal.Open( anyPanel, "md", SuperuserLocale.Text( "Audit log" ), SuperuserLocale.Text( "Retention and export" ) );
+		modal.AddClass( "audit-settings" );
+		modal.StyleSheet.Load( "/Code/UI/Logs/SuperuserLogs.scss" );
+		modal.Body.AddChild( new SuperuserLogsStore( modal, data ) );
 	}
 
-	static void Retention( SuperuserModal modal, Sandbox.UI.Panel anyPanel, SuperuserMenuAuditStore store )
+	SuperuserLogsStore( SuperuserModal modal, SuperuserMenuData data )
 	{
-		var section = modal.Body.AddChild( new SuperuserPropertySection( "Retention", true ) );
-		var row = section.Add( new SuperuserPropertyRow( SuperuserLocale.Text( "Keep for" ), "days" ) );
-		row.SetTip( SuperuserLocale.Text( "Days older than this are deleted at the next daily cleanup." ) );
-		var days = row.AddDropdown();
-		days.Mono = true;
-		var current = store.RetentionDays.ToString();
-		var choices = new List<int> { 7, 30, 90, 180, 365, 730, 3650 };
-		if ( !choices.Contains( store.RetentionDays ) ) days.Add( current, Days( store.RetentionDays ) );
-		for ( int i = 0; i < choices.Count; i++ )
-			if ( choices[i] >= store.MinimumDays && choices[i] <= store.MaximumDays ) days.Add( choices[i].ToString(), Days( choices[i] ) );
-		days.Default = SuperuserAuditFormat.KeptDays.ToString();
-		days.Set( current, false );
-		section.Content.AddChild( new SuperuserLogsRetention( days, current ) );
-		var facts = section.Content.AddChild( new Sandbox.UI.Label( Facts( store ) ) );
-		facts.AddClass( "logs-store-facts" );
-	}
-
-	static SuperuserDropdown Export( SuperuserModal modal, SuperuserMenuAuditStore store )
-	{
-		var section = modal.Body.AddChild( new SuperuserPropertySection( "Export", true ) );
-		var row = section.Add( new SuperuserPropertyRow( SuperuserLocale.Text( "Range" ), "range" ) );
+		_modal = modal;
+		_data = data;
+		AddClass( "logs-store" );
+		_retention = AddChild( new SuperuserLogsRetention( modal, data ) );
+		var section = AddChild( new SuperuserPropertySection( "Export logs", SuperuserUiMemory.GetFlag( "open/Export", true ) ) );
+		section.AddClass( "export-section" );
+		var row = section.Add( new SuperuserPropertyRow( SuperuserLocale.Text( "Export range" ), "range" ) );
 		row.SetTip( SuperuserLocale.Text( "Writes the entries as JSON to the server's data folder (superuser/exports)." ) );
-		var range = row.AddDropdown();
-		range.Mono = true;
-		range.Add( "24h", SuperuserLocale.Text( "Last 24 hours" ) );
-		range.Add( "7d", SuperuserLocale.Text( "Last 7 days" ) );
-		range.Add( "30d", SuperuserLocale.Text( "Last 30 days" ) );
-		range.Add( "all", SuperuserLocale.Text( "Everything kept" ) );
-		range.Default = "7d";
-		range.Set( "7d", false );
-		if ( store.LastExport != "" )
-			section.Content.AddChild( new Sandbox.UI.Label( "Last export: " + store.LastExport ) ).AddClass( "logs-store-facts" );
-		return range;
+		_range = new SuperuserSegmented();
+		row.AddControl( _range );
+		_range.Add( "24h", "24h", "", SuperuserLocale.Text( "Last 24 hours" ) );
+		_range.Add( "7d", "7d", "", SuperuserLocale.Text( "Last 7 days" ) );
+		_range.Add( "30d", "30d", "", SuperuserLocale.Text( "Last 30 days" ) );
+		_range.Add( "all", SuperuserLocale.Text( "All" ), "", SuperuserLocale.Text( "Everything kept" ) );
+		_range.Set( "7d", false );
+		row.ResetWith = () => { _range.Set( "7d", true ); };
+		row.ChangedWhen = () => _range.Value != "7d";
+
+		var info = section.Content.AddChild<Sandbox.UI.Panel>( "export-info" );
+		info.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Last export" ), "export-caption" ) );
+		_status = SuperuserText.Clip( info.AddChild( new Sandbox.UI.Label( "" ) ) );
+		_status.AddClass( "export-status" );
+		System.Action cancel = modal.Close;
+		modal.AddAction( SuperuserLocale.Text( "Cancel" ), "ghost", cancel );
+		System.Action export = Export;
+		_export = modal.AddAction( SuperuserLocale.Text( "Export" ), "secondary", export );
+		_retention.AddSave();
+		RefreshExport();
+	}
+
+	void Export()
+	{
+		if ( !_data.IsOwner() || _modal.Layer.IsClosing || _request != 0 || _data.AuditStore().Exporting ) return;
+		_request = SuperuserMenuSections.Change( this, "audit export " + _range.Value, "", "" );
+		RefreshExport();
+	}
+
+	void RefreshExport()
+	{
+		var store = _data.AuditStore();
+		var busy = _request != 0 || store.Exporting;
+		if ( _lastFolder == store.LastExport && _lastTicks == store.LastExportTicks && busy == _busy ) return;
+		_lastFolder = store.LastExport;
+		_lastTicks = store.LastExportTicks;
+		_busy = busy;
+		_export.SetEnabled( !busy, "" );
+		SuperuserLatticeLoader.SetBusy( _export, busy );
+		if ( !busy ) _export.Tooltip = SuperuserLocale.Text( "Export the selected range to the server" );
+		var status = _lastFolder == "" ? SuperuserLocale.Text( "No exports yet" ) : _lastFolder;
+		if ( _lastTicks > 0 )
+		{
+			var files = store.LastExportFiles == 1 ? SuperuserLocale.Text( "1 file" ) : SuperuserLocale.Format( "{0} files", store.LastExportFiles.ToString(), null, null );
+			status = SuperuserLogsTime.Exact( _lastTicks ) + "  /  " + files;
+		}
+		_status.Text = status;
+		_status.Tooltip = _lastFolder;
+	}
+
+	public override void Tick()
+	{
+		base.Tick();
+		if ( _modal.Layer.IsClosing ) return;
+		if ( !_data.IsOwner() )
+		{
+			_retention.Dismiss();
+			_modal.Close();
+			return;
+		}
+		if ( _request != 0 )
+		{
+			var result = _data.Result( _request );
+			if ( result is not null && result.State == "pending" ) return;
+			_request = 0;
+		}
+		RefreshExport();
 	}
 
 	/// <summary>"30 days", "1 year", "10 years".</summary>
 	public static string Days( int days ) => days == 1 ? "1 day" : days % 365 == 0 ? (days / 365) + (days == 365 ? " year" : " years") : days + " days";
-
-	static string Facts( SuperuserMenuAuditStore store )
-	{
-		if ( store.OldestTicks <= 0 ) return "Nothing kept yet.";
-		var oldest = SuperuserLogsTime.Exact( store.OldestTicks );
-		return "Oldest entry " + oldest.Substring( 0, Math.Min( 10, oldest.Length ) ) + ", " + SuperuserLogsTime.Size( store.Bytes ) + " kept.";
-	}
 }

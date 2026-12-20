@@ -12,6 +12,8 @@ public sealed class SuperuserDispatcher
 	List<string> _owners = new List<string>();
 	List<bool> _open = new List<bool>();
 	Dictionary<string, int> _names = new Dictionary<string, int>();
+	// A negative index is an ambiguous short form. Never send its arguments to public chat.
+	Dictionary<string, int> _shortcuts = new Dictionary<string, int>();
 
 	public int Count => _commands.Count;
 
@@ -27,7 +29,7 @@ public sealed class SuperuserDispatcher
 		_commands.Add( command );
 		_owners.Add( owner );
 		_open.Add( open );
-		Reindex();
+		Index( _commands.Count - 1 );
 		return null;
 	}
 
@@ -37,6 +39,7 @@ public sealed class SuperuserDispatcher
 		for ( var i = _commands.Count - 1; i >= 0; i-- )
 		{
 			if ( _owners[i] != owner ) continue;
+			_commands[i].Shortcut = "";
 			_commands.RemoveAt( i );
 			_owners.RemoveAt( i );
 			_open.RemoveAt( i );
@@ -46,7 +49,18 @@ public sealed class SuperuserDispatcher
 	}
 
 	/// <summary>A command by name or alias (lowercase), or null.</summary>
-	public SuperuserCommandDescriptor Find( string name ) => name is not null && _names.ContainsKey( name ) ? _commands[_names[name]] : null;
+	public SuperuserCommandDescriptor Find( string name )
+	{
+		var index = Lookup( name );
+		return index < 0 ? null : _commands[index];
+	}
+
+	int Lookup( string name )
+	{
+		if ( name is null ) return -1;
+		if ( _names.ContainsKey( name ) ) return _names[name];
+		return _shortcuts.ContainsKey( name ) ? _shortcuts[name] : -1;
+	}
 
 	/// <summary>Route only our commands and aliases, leaving ordinary chat and other addons' shortcuts alone.
 	/// Recognize the name before parsing arguments so even a mistyped private message stays private.</summary>
@@ -59,13 +73,23 @@ public sealed class SuperuserDispatcher
 		while ( end < text.Length && end - start <= SuperuserTokenizer.MaximumTokenLength && !char.IsWhiteSpace( text[end] ) ) end++;
 		if ( end == start || end - start > SuperuserTokenizer.MaximumTokenLength ) return "";
 		var name = text.Substring( start, end - start ).ToLowerInvariant();
-		if ( name == "menu" || name == "claim" ) return name;
+		if ( name == "menu" || name == "claim" || (_shortcuts.ContainsKey( name ) && _shortcuts[name] < 0) ) return name;
 		var command = Find( name );
 		return command is null ? "" : command.Name;
 	}
 
 	/// <summary>Who registered a command ("superuser", a module id); "" for an unknown name.</summary>
-	public string OwnerOf( string name ) => name is not null && _names.ContainsKey( name ) ? _owners[_names[name]] : "";
+	public string OwnerOf( string name )
+	{
+		var index = Lookup( name );
+		return index < 0 ? "" : _owners[index];
+	}
+
+	public bool IsOpen( string name )
+	{
+		var index = Lookup( name );
+		return index >= 0 && _open[index];
+	}
 
 	/// <summary>The names of an owner's commands, in the order registered.</summary>
 	public List<string> Names( string owner )
@@ -82,6 +106,7 @@ public sealed class SuperuserDispatcher
 		var allowed = new List<SuperuserCommandDescriptor>();
 		for ( var i = 0; i < _commands.Count; i++ )
 		{
+			if ( _commands[i].Disabled ) continue;
 			if ( _commands[i].Name == "storage" && !resolver.MayEditRanks( actor ).IsAllowed ) continue;
 			if ( _open[i] || resolver.Explain( actor, _commands[i].PermissionFor( resolver, actor ) ).IsAllowed ) allowed.Add( _commands[i] );
 		}
@@ -109,9 +134,24 @@ public sealed class SuperuserDispatcher
 		if ( tokens.Count == 0 ) return SuperuserDispatch.Refused( null, "invalid", "Type a command, such as /help.", null );
 
 		var name = tokens[0].ToLowerInvariant();
-		if ( !_names.ContainsKey( name ) ) return SuperuserDispatch.Refused( null, "notfound", $"There is no /{Shorten( name )} command. Type /help for yours.", null );
-		var index = _names[name];
+		var index = Lookup( name );
+		if ( index < 0 )
+		{
+			if ( _shortcuts.ContainsKey( name ) )
+			{
+				var choices = new List<string>();
+				var suffix = "." + name;
+				foreach ( var option in Catalog( resolver, actor ) )
+				{
+					if ( option.Name.EndsWith( suffix ) ) choices.Add( "/" + option.Name );
+					if ( choices.Count == 4 ) break;
+				}
+				if ( choices.Count > 0 ) return SuperuserDispatch.Refused( null, "invalid", $"/{name} is ambiguous. Use " + string.Join( " or ", choices ) + ".", null );
+			}
+			return SuperuserDispatch.Refused( null, "notfound", $"There is no /{Shorten( name )} command. Type /help for yours.", null );
+		}
 		var command = _commands[index];
+		if ( command.Disabled ) return SuperuserDispatch.Refused( command, "unsupported", "This command is disabled.", null );
 		if ( !_open[index] )
 		{
 			var decision = resolver.Explain( actor, command.PermissionFor( resolver, actor ) );
@@ -144,11 +184,38 @@ public sealed class SuperuserDispatcher
 	void Reindex()
 	{
 		_names.Clear();
-		for ( var i = 0; i < _commands.Count; i++ )
+		_shortcuts.Clear();
+		for ( var i = 0; i < _commands.Count; i++ ) Index( i );
+	}
+
+	void Explicit( string name, int index )
+	{
+		_names[name] = index;
+		if ( !_shortcuts.ContainsKey( name ) ) return;
+		var previous = _shortcuts[name];
+		if ( previous >= 0 ) _commands[previous].Shortcut = "";
+		_shortcuts.Remove( name );
+	}
+
+	void Index( int index )
+	{
+		var command = _commands[index];
+		command.Shortcut = "";
+		Explicit( command.Name, index );
+		foreach ( var alias in command.Aliases ) Explicit( alias, index );
+		var owner = _owners[index];
+		if ( owner == SuperuserOwner || !command.Name.StartsWith( owner + "." ) ) return;
+		var verb = command.Name.Substring( owner.Length + 1 );
+		if ( verb.Contains( "." ) || _names.ContainsKey( verb ) || verb == "menu" || verb == "claim" || verb == "pm" || verb == "asay" ) return;
+		if ( _shortcuts.ContainsKey( verb ) )
 		{
-			_names[_commands[i].Name] = i;
-			foreach ( var alias in _commands[i].Aliases ) _names[alias] = i;
+			var previous = _shortcuts[verb];
+			if ( previous >= 0 ) _commands[previous].Shortcut = "";
+			_shortcuts[verb] = -1;
+			return;
 		}
+		_shortcuts[verb] = index;
+		command.Shortcut = verb;
 	}
 
 	static string Shorten( string name ) => name.Length > 32 ? name.Substring( 0, 32 ) + "…" : name;

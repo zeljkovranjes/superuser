@@ -1,6 +1,6 @@
 /// <summary>
 /// A pager: arrows either side of the page numbers (1, 2, a gap, 9), the current page on a lighter tone in full text,
-/// skipped pages a gap of three 2px squares (drawn marks, never a dot character); the ends dim when there is no page
+/// a short line for skipped pages; the ends dim when there is no page
 /// that way. Left and Right turn pages while it (or its list) has the keyboard: the owner passes keys to
 /// <see cref="Key"/>. Pages count from 0. Hidden while there is one page.
 /// </summary>
@@ -44,8 +44,7 @@ public sealed class SuperuserPager : Sandbox.UI.Panel
 		_next.SetEnabled( Page < Count - 1, SuperuserLocale.Text( "This is the last page" ) );
 
 		_numbers.DeleteChildren( true );
-		// The first, the last, and the current one with its neighbours; a gap is three drawn 2px squares, never in
-		// place of a single page (that page shows instead)
+		// Show a single skipped page rather than a gap.
 		var last = -1;
 		for ( int i = 0; i < Count; i++ )
 		{
@@ -54,8 +53,7 @@ public sealed class SuperuserPager : Sandbox.UI.Panel
 
 			if ( last >= 0 && i - last > 1 )
 			{
-				var gap = _numbers.AddChild<Sandbox.UI.Panel>( "gap" );
-				for ( int d = 0; d < 3; d++ ) gap.AddChild<Sandbox.UI.Panel>( "mark" );
+				_numbers.AddChild<Sandbox.UI.Panel>( "gap" ).AddChild<Sandbox.UI.Panel>( "mark" );
 			}
 			// A panel holding the label, not a label: a label with a child (the current page's ::after underline) is
 			// laid out as inline text again every frame, some 580 KB of garbage a frame

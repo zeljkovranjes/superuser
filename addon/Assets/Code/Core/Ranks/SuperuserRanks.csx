@@ -76,16 +76,39 @@ public sealed class SuperuserRanks
 	/// </summary>
 	public string RemoveGroup( string id )
 	{
-		if ( id is null || !_groups.ContainsKey( id ) ) return "Group does not exist.";
-		var used = id == PlayerGroup;
-		foreach ( var group in _groups.Values )
-			if ( group.Parents().Contains( id ) ) used = true;
-		foreach ( var user in _users.Values )
-			if ( user.Groups().Contains( id ) || user.Restore().Contains( id ) ) used = true;
-		if ( used ) return "Cannot delete player or a referenced group; remove explicit references first.";
+		var problem = RemovalProblem( id );
+		if ( problem is not null ) return problem;
 		_groups.Remove( id );
 		_ancestors = null;
 		_reshapes++;
+		return null;
+	}
+
+	public string RemovalProblem( string id )
+	{
+		if ( id is null || !_groups.ContainsKey( id ) ) return "Group does not exist.";
+		if ( id == PlayerGroup ) return "The player rank can't be deleted.";
+		foreach ( var group in _groups.Values )
+			if ( group.Parents().Contains( id ) ) return $"Rank '{group.Id}' inherits '{id}'; change that first.";
+		foreach ( var user in _users.Values )
+			if ( user.Groups().Contains( id ) || user.Restore().Contains( id ) ) return $"Players still hold or return to '{id}'; give them another rank first.";
+		return null;
+	}
+
+	/// <summary>Check a proposed definition without touching the live groups, revisions or cached ancestry.</summary>
+	public string DefinitionProblem( string id, List<string> parents )
+	{
+		if ( !SuperuserKey.IsValid( id ) || id == SuperuserGroup.OwnerId ) return $"'{id}' can't be a rank's id.";
+		if ( !_groups.ContainsKey( id ) && _groups.Count >= MaximumGroups ) return $"At most {MaximumGroups} groups.";
+		if ( parents.Count > SuperuserGroup.MaximumParents ) return $"Group '{id}' has more than {SuperuserGroup.MaximumParents} parents.";
+		foreach ( var parent in parents )
+		{
+			if ( Group( parent ) is null ) return $"Group '{id}' inherits '{parent}', which doesn't exist.";
+			// In a valid graph only a path from a proposed parent back to this group can introduce a cycle.
+			if ( !_groups.ContainsKey( id ) ) continue;
+			var ancestry = _ancestors is null ? Walk( parent ) : _ancestors[parent];
+			if ( ancestry is null || ancestry.Contains( id ) ) return $"Group '{id}' inherits itself through its parents.";
+		}
 		return null;
 	}
 

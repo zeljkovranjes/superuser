@@ -1,0 +1,67 @@
+// Local to this edit. The game owns Noclip and always keeps its permission check.
+on("editor.open")() {
+    editor.bind("snap", "g");
+    editor.bind("details", "tab");
+    editor.bind("map", "m");
+}
+
+on("editor.render")() {
+    let placing = editor.phase() == "placing";
+    let box = editor.kind() == "box";
+    let points = editor.count();
+    let name = editor.name();
+    if text.trim(name) == "" { name = "New Area"; }
+
+    editor.strip("top");
+    editor.swatch();
+    editor.label(name, "primary");
+    editor.divider();
+    let phase = "Editing Bounds";
+    if placing { phase = "Placing Points"; }
+    if editor.phase() == "height" { phase = "Adjusting Height"; }
+    editor.label(phase);
+    if box {
+        if editor.closed() { points = 2; }
+        editor.label(points + " / 2", "mono");
+    } else {
+        editor.label(points + " pts", "mono");
+    }
+    editor.divider();
+    if placing {
+        if box { editor.label("Box", "muted"); }
+        else { editor.label("Polygon", "muted"); }
+    } else {
+        editor.label("Height: " + math.round(editor.height()) + "u", "mono");
+    }
+
+    editor.strip("bottom");
+    if placing {
+        editor.key("primary", editor.primary());
+        editor.key("secondary", editor.secondary());
+        let close = "disabled";
+        if editor.canClose() { close = "normal"; }
+        editor.key("confirm", "Close", close);
+    } else {
+        if editor.dragging() { editor.key("primary", "Release"); }
+        else { editor.key("primary", "Drag"); }
+        editor.key("wheel", "Height");
+    }
+    editor.divider();
+    let grid = editor.snap();
+    if grid > 0 { editor.key("snap", grid + "u", "active"); }
+    else { editor.key("snap", "Snap"); }
+    let flight = "normal";
+    if editor.noclip() { flight = "active"; }
+    editor.key("noclip", "Noclip", flight);
+    editor.divider();
+    let details = "muted";
+    if editor.details() { details = "active"; }
+    editor.key("details", "Details", details);
+    editor.key("map", "Map", "muted");
+    editor.key("cancel", "Cancel");
+    if !placing {
+        let save = "disabled";
+        if editor.canSave() { save = "active"; }
+        editor.key("confirm", "Save", save);
+    }
+}

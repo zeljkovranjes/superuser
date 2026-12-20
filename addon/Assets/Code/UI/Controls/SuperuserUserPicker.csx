@@ -1,7 +1,7 @@
 /// <summary>
 /// A field that finds a player as you type: after 2 characters, 150 ms after the last key, it asks its owner
 /// (<see cref="Asked"/>) for matches and shows up to 8 under the field (avatar, name with the typed part marked, Steam
-/// id in mono, the rank in mono capitals). Answers for older text are ignored. ↑ ↓ move the highlight, Enter or
+/// id in mono, the rank in secondary text). Answers for older text are ignored. ↑ ↓ move the highlight, Enter or
 /// Tab pick it, Escape closes the list (and only that); the mouse picks too. A pasted Steam id or profile link is
 /// handed over at once (<see cref="Resolved"/>); Enter with no list hands over the text (<see cref="Entered"/>).
 /// States: "Searching…", "No players found", the owner's refusal. Avatars are the engine's <c>avatar:&lt;steamid&gt;</c>
@@ -18,6 +18,8 @@ public sealed class SuperuserUserPicker : Sandbox.UI.Panel
 	Sandbox.UI.Panel _list;
 	List<SuperuserUserSuggestion> _users = new List<SuperuserUserSuggestion>();
 	List<Sandbox.UI.Panel> _rows = new List<Sandbox.UI.Panel>();
+	List<Sandbox.UI.Label> _names = new List<Sandbox.UI.Label>();
+	string _match = "";
 	int _highlight = -1;
 	string _typed = "";
 	float _typedAt = -1f;
@@ -78,13 +80,13 @@ public sealed class SuperuserUserPicker : Sandbox.UI.Panel
 	/// </summary>
 	public void Show( string asked, List<SuperuserUserSuggestion> users, string error )
 	{
-		if ( asked != _pending ) return;
+		if ( asked != _pending || _pending == "" || _pending != Text.Trim() ) return;
 		_users.Clear();
 		if ( users is not null )
 		{
 			for ( int i = 0; i < users.Count && i < MostShown; i++ ) _users.Add( users[i] );
 		}
-		_highlight = _users.Count > 0 ? 0 : -1;
+		_highlight = _users.Count > 0 && string.IsNullOrEmpty( error ) ? 0 : -1;
 		_heard = true;
 		Build( error ?? "" );
 	}
@@ -94,6 +96,12 @@ public sealed class SuperuserUserPicker : Sandbox.UI.Panel
 		base.Tick();
 		// Debounced: strings compared, nothing made until typing stops
 		var text = _field.Text ?? "";
+		var match = _field.HasFocus ? text : "";
+		if ( _match != match )
+		{
+			_match = match;
+			for ( int i = 0; i < _names.Count; i++ ) SuperuserText.MatchName( _names[i], match );
+		}
 		if ( text != _typed )
 		{
 			_typed = text;
@@ -110,7 +118,6 @@ public sealed class SuperuserUserPicker : Sandbox.UI.Panel
 		if ( id != "" )
 		{
 			Close();
-			_pending = "";
 			var resolved = Resolved;
 			if ( resolved is not null ) resolved.Invoke( id );
 			return;
@@ -118,7 +125,6 @@ public sealed class SuperuserUserPicker : Sandbox.UI.Panel
 		var typed = text.Trim();
 		if ( typed.Length < 2 )
 		{
-			_pending = "";
 			Close();
 			return;
 		}
@@ -139,9 +145,11 @@ public sealed class SuperuserUserPicker : Sandbox.UI.Panel
 			_popover = SuperuserPopover.Below( _field );
 			_popover.AddClass( "user-picker-popover" );
 			_popover.StyleSheet.Load( StyleSheetPath );
-			_list = _popover.AddChild<Sandbox.UI.Panel>( "user-picker-list" );
+			_list = _popover.AddChild<Sandbox.UI.Panel>( "user-picker-list superuser-scroll" );
 		}
 		_list.DeleteChildren( true );
+		_list.ScrollOffset = Vector2.Zero;
+		_names.Clear();
 		_rows.Clear();
 		var waiting = _pending != "" && !_heard;
 		if ( error != "" )
@@ -163,17 +171,11 @@ public sealed class SuperuserUserPicker : Sandbox.UI.Panel
 		var row = _list.AddChild<Sandbox.UI.Panel>( "user-picker-row" );
 		row.AddChild( new SuperuserAvatar() ).Show( user.SteamId );
 		var words = row.AddChild<Sandbox.UI.Panel>( "user-picker-words" );
-		var name = words.AddChild<Sandbox.UI.Panel>( "user-picker-name" );
+		var name = words.AddChild<Sandbox.UI.Panel>( "user-picker-name superuser-clip-joined" );
 		var text = string.IsNullOrEmpty( user.Name ) ? user.SteamId : user.Name;
-		var at = SuperuserSteamIdText.MatchAt( text, _pending );
-		var length = _pending.Trim().Length;
-		if ( at < 0 ) name.AddChild( new Sandbox.UI.Label( text ) );
-		else
-		{
-			if ( at > 0 ) name.AddChild( new Sandbox.UI.Label( text.Substring( 0, at ) ) );
-			name.AddChild( new Sandbox.UI.Label( text.Substring( at, length ) ) ).AddClass( "matched" );
-			if ( at + length < text.Length ) name.AddChild( new Sandbox.UI.Label( text.Substring( at + length ) ) );
-		}
+		var label = SuperuserText.Clip( name.AddChild( new Sandbox.UI.Label( text ) ) );
+		_names.Add( label );
+		SuperuserText.MatchName( label, _match );
 		words.AddChild( new Sandbox.UI.Label( user.SteamId ) ).AddClass( "user-picker-id" );
 		if ( !string.IsNullOrEmpty( user.Role ) ) row.AddChild( new Sandbox.UI.Label( user.Role ) ).AddClass( "user-picker-role" );
 		System.Action pick = () => Pick( index );
@@ -188,24 +190,31 @@ public sealed class SuperuserUserPicker : Sandbox.UI.Panel
 
 	bool Key( string button )
 	{
+		if ( button == "pad_enter" ) button = "enter";
 		var open = IsOpen;
 		if ( button == "escape" )
 		{
-			if ( !open ) return false;
+			if ( !open && _typedAt < 0f && Text == _typed ) return false;
 			Close();
 			return true;
 		}
 		if ( button == "down" || button == "up" )
 		{
-			if ( !open || _users.Count == 0 ) return open;
+			if ( !open || _highlight < 0 || _pending != Text.Trim() ) return open;
 			var step = button == "down" ? 1 : -1;
 			_highlight = Math.Clamp( _highlight + step, 0, _users.Count - 1 );
 			MarkHighlight();
+			var view = _list.Box.Rect;
+			var rect = _rows[_highlight].Box.Rect;
+			var offset = _list.ScrollOffset;
+			if ( rect.Top < view.Top ) offset.y -= view.Top - rect.Top;
+			else if ( rect.Bottom > view.Bottom ) offset.y += rect.Bottom - view.Bottom;
+			_list.ScrollOffset = offset;
 			return true;
 		}
 		if ( button == "enter" || button == "tab" )
 		{
-			if ( open && _highlight >= 0 && _highlight < _users.Count )
+			if ( open && _highlight >= 0 && _pending == Text.Trim() )
 			{
 				Pick( _highlight );
 				return true;
@@ -230,10 +239,9 @@ public sealed class SuperuserUserPicker : Sandbox.UI.Panel
 
 	void Pick( int index )
 	{
-		if ( index < 0 || index >= _users.Count ) return;
+		if ( !IsOpen || _pending != Text.Trim() || index < 0 || index >= _users.Count ) return;
 		var user = _users[index];
 		Close();
-		_pending = "";
 		_field.Text = string.IsNullOrEmpty( user.Name ) ? user.SteamId : user.Name;
 		_typed = _field.Text;
 		_typedAt = -1f;
@@ -246,6 +254,10 @@ public sealed class SuperuserUserPicker : Sandbox.UI.Panel
 	{
 		if ( IsOpen ) _popover.Close();
 		_popover = null;
+		_pending = "";
+		_typedAt = -1f;
+		_typed = Text;
+		_names.Clear();
 		_rows.Clear();
 		_highlight = -1;
 	}

@@ -1,0 +1,40 @@
+settings {
+    log_pvp: bool = true @group("Warden Logs") @label("Damage between players")
+        @description("Include accepted hits in Logs > Damage. The server's activity retention and audit read permissions apply.");
+    log_self: bool = true @group("Warden Logs") @label("Self-inflicted damage");
+    log_other: bool = true @group("Warden Logs") @label("Damage without a credited player");
+    log_minimum: number = 0 @range(0,1000) @group("Warden Logs") @label("Minimum damage per hit");
+    log_pickups: bool = true @group("Warden Logs") @label("Weapon pickups")
+        @description("Ignore starter loadouts during the first two seconds after spawning and ammo-only pickups.");
+    log_respawns: bool = true @group("Warden Logs") @label("Respawns after joining");
+    log_limit: int = 200 @range(1,200) @group("Warden Logs") @label("Maximum entries per activity category")
+        @description("Applies on the next entry in Damage, Pickups or Respawns. When several modules select an event, the largest requested limit wins.");
+}
+
+on("permissions")() {
+    permission.declare("warden.sitlogs","Open participant logs","Filter Logs by a participant in your own sit. Also requires admin.audit.read.","moderator");
+}
+
+when settings.logs {
+    on("damage.applied")(victim,source,amount) {
+        if amount < settings.log_minimum { return; }
+        if source == "player" && settings.log_pvp || source == "self" && settings.log_self || source == "other" && settings.log_other {
+            logs.include(settings.log_limit);
+        }
+    }
+    on("player.spawned")(who,initial) {
+        if settings.log_respawns && !initial { logs.include(settings.log_limit); }
+    }
+    on("weapon.acquired")(who,asset,age) {
+        if settings.log_pickups && (age < 0 || age >= 2) { logs.include(settings.log_limit); }
+    }
+}
+
+when settings.logs && settings.sits {
+    command "sitlogs"(target:player) {
+        perm:"warden.sitlogs", description:"Open Logs for a participant in your sit."
+        if !session.includes(caller,target) { command.reject("Choose a participant in your active sit."); return; }
+        if !logs.open(target) { command.reject("Participant unavailable or missing audit read access."); return; }
+        hooks.emit("logs.pivot","requested");
+    }
+}

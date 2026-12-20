@@ -1,172 +1,84 @@
-@import "/Code/UI/Controls/SuperuserPalette.scss";
-
-// Modules: a table of modules (a switch per row, the state in coloured words), and a module's details in its place.
+@import "/Code/UI/Controls/_tokens.scss";
+@import "/Code/UI/Modules/SuperuserModuleInfo.scss";
 
 .modules
 {
+	position: relative;
+	flex-direction: column;
+	.module-modes { flex-shrink: 0; }
+	.module-modes .ui-tabs { flex-grow: 1; }
+	.modules-list { flex-grow: 1; flex-basis: 0; min-height: 0; }
+	.module-files { flex-direction: column; gap: $s-3; }
+	.module-files .registry-code { flex-shrink: 0; font-family: $font-ui; font-size: $fs-label; color: $text-soft; padding: $s-3; background-color: $bg-recessed; border-radius: $radius-compact; white-space: pre-wrap; word-break: break-all; }
 	.hidden { display: none; }
-}
-
-.modules-list, .modules-detail
-{
-	flex-direction: column;
-	flex-grow: 1;
-	min-height: 0;
-	gap: $s-2;
-}
-
-.modules-bar
-{
-	flex-direction: row;
-	align-items: center;
-	flex-shrink: 0;
-	gap: $s-3;
-}
-
-.modules-search { flex-grow: 1; max-width: 320px; }
-
-.modules-summary
-{
-	font-family: $font-body;
-	font-size: $fs-label;
-	color: $text-2;
-
-	&.error { color: $red-text; }
-}
-
-// Column widths, shared by the header and the rows; a narrow window takes up to half of each (as SuperuserTable.SizeCell).
-// Doubled class: it outranks the table's own min-width on its cells
-.superuser-table.modules-table
-{
-	.modules-switch { width: 56px; min-width: 48px; flex-shrink: 1; align-items: center; }
-	.modules-author { width: 128px; min-width: 64px; flex-shrink: 1; }
-	.modules-version { width: 72px; min-width: 48px; flex-shrink: 1; }
-	.modules-source { width: 88px; min-width: 48px; flex-shrink: 1; }
-	.modules-state { width: 120px; min-width: 60px; flex-shrink: 1; }
-	.modules-added { width: 110px; min-width: 55px; flex-shrink: 1; }
-	// The module's name and what it does count as wide when the window is narrow (SuperuserTable.scss)
-	.header-cell.grow, .table-cell.grow { flex-basis: 150px; }
-
-	.modules-version, .modules-source, .modules-added { color: $text-2; }
-	.modules-version { font-family: $font-ui; font-size: $fs-label; }
-}
-
-// A row is as tall as its module's description: the name, and under it what it does, whole
-.modules-table .table-row.modules-row
-{
-	height: auto;
-	min-height: 28px;
-	flex-shrink: 0;
-	font-size: $fs-label;
-	line-height: 18px;
-
-	.modules-named
+	.modules-list .cell .players-count.modules-error-count
 	{
-		flex-direction: column;
+		color: $red-text;
+		background-color: rgba( $red, $status-fill );
+	}
+	.superuser-button.ghost.module-link
+	{
+		align-items: center;
 		justify-content: center;
-		gap: 2px;
-		padding: 5px 8px;
-		white-space: normal;
-		overflow: visible;
-		text-overflow: clip;
-	}
-
-	.modules-name { flex-shrink: 0; overflow: visible; text-overflow: clip; font-weight: 600; color: $text; }
-	.modules-description { min-width: 0; color: $text-2; white-space: normal; overflow: visible; }
-
-	// The state: the words in the outcome's colour
-	.modules-state
-	{
-		&.ok { color: $green; }
-		&.error { color: $red-text; }
-		&.muted { color: $text-2; }
-	}
-}
-
-// Details
-.modules-head
-{
-	flex-direction: row;
-	align-items: center;
-	flex-shrink: 0;
-	gap: $s-3;
-
-	.modules-head-words { flex-direction: column; flex-grow: 1; min-width: 0; gap: 2px; }
-	.modules-head-actions { flex-direction: row; align-items: center; flex-shrink: 0; gap: $s-2; }
-	.modules-head-switch { flex-direction: row; align-items: center; flex-shrink: 0; gap: $s-3; }
-}
-
-.modules-title
-{
-	font-family: $font-body;
-	font-size: $fs-title;
-	font-weight: 600;
-	color: $text;
-}
-
-.modules-facts
-{
-	font-family: $font-body;
-	font-size: $fs-body;
-	color: $text-2;
-}
-
-.modules-state-words, .modules-line
-{
-	font-family: $font-body;
-	font-size: $fs-body;
-	color: $text;
-
-	&.ok { color: $green; }
-	&.error { color: $red-text; }
-	&.muted { color: $text-2; }
-}
-
-.modules-info { flex-direction: column; flex-shrink: 0; gap: $s-3; }
-
-.modules-part
-{
-	flex-direction: column;
-	flex-shrink: 0;
-	gap: $s-1;
-
-	.modules-part-title
-	{
-		margin-bottom: $s-1;
-		font-family: $font-body;
-		font-size: $fs-body;
-		font-weight: 600;
+		gap: $s-1;
+		padding: 0 $s-1;
+		height: $row-nav;
+		font-size: $fs-kbd;
 		color: $text-2;
+		transition: color $t-hover $ease-out;
+		&, &:hover, &:focus, &:active { background-color: transparent; }
+		&:hover, &:focus { color: $text-strong; }
+		&:active { color: $accent; }
+		.button-label, &:active .button-label { transform: none; }
+		.superuser-icon { width: $fs-label; height: $fs-label; font-size: $fs-label; }
 	}
-}
-
-.modules-named-line
-{
-	flex-direction: row;
-	align-items: center;
-	gap: $s-3;
-	min-height: 24px;
-}
-
-.modules-keys
-{
-	flex-direction: row;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: $s-2;
-	min-height: $row;
-
-	.modules-keys-name { width: 104px; flex-shrink: 0; font-family: $font-body; font-size: $fs-body; color: $text-2; }
-
-	.modules-key
+	.modules-list .modules-table.dense
 	{
-		padding: 2px $s-2;
-		background-color: $bg-well;
-		font-family: $font-ui;
-		font-size: $fs-label;
-		color: $text;
+		.table-header, .table-row { padding-right: 0; }
+		.modules-named, .modules-origin, .modules-added, .modules-settings, .modules-switch
+		{
+			align-items: center;
+			gap: $s-2;
+			min-width: 0;
+		}
+		.modules-named
+		{
+			flex-grow: 1.15;
+			flex-basis: 172px;
+			align-self: stretch;
+			align-items: center;
+			padding-top: 2px;
+		}
+		.modules-origin { flex-grow: 1; flex-basis: 150px; }
+		.modules-added { width: 21%; min-width: 158px; max-width: 250px; flex-shrink: 0; }
+		.modules-settings { width: $bar-h; padding: 0; flex-shrink: 0; justify-content: center; align-self: stretch; }
+		.modules-switch { width: 58px; flex-shrink: 0; justify-content: center; }
+		.modules-row
+		{
+			background-image: linear-gradient( to right, $tone-subtle, rgba( $text-2, 0 ) 30% );
+			&.running { background-image: linear-gradient( to right, rgba( $green, $tag-fill ), rgba( $green, 0 ) 30% ); }
+			&.failed { background-image: $row-danger; }
+		}
+		.modules-name, .modules-author, .modules-footprint { min-width: 0; flex-shrink: 1; }
+		.modules-name { color: $text-strong; font-family: $font-body; font-size: $fs-label; font-weight: 600; }
+		.modules-version { flex-shrink: 0; max-width: 39%; color: $text-time; font-family: $font-ui; font-size: $fs-badge; }
+		.modules-author { font-family: $font-body; color: $text-time; }
+		.modules-footprint { font-family: $font-ui; color: $text-soft; font-variant-numeric: tabular-nums; }
+		.modules-origin .tag-pill { pointer-events: none; flex-shrink: 0; }
+		.ui-empty { padding: $s-5 $s-2 $s-2; }
+		.ui-empty.error { color: $red-text; }
+	}
+	&.modules-read-only .modules-table .modules-switch { display: none; }
+	&.compact
+	{
+		.players-drawer > .player-profile { min-width: 0; width: 100%; padding: $s-3; }
+		.modules-list .players-search { width: 216px; }
+		.modules-list .modules-table.dense
+		{
+			.modules-author { display: none; }
+			.modules-origin { flex-grow: 0; flex-basis: 94px; flex-shrink: 0; }
+			.modules-named { flex-basis: 0; gap: $s-1; }
+			.modules-switch { width: 48px; }
+		}
 	}
 }
-
-.modules-guide { align-self: flex-start; }
-.modules-website { font-family: $font-ui; font-size: $fs-label; }

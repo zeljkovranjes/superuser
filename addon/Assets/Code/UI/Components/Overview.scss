@@ -1,0 +1,93 @@
+.metric-strip
+{
+	flex-shrink: 0;
+	background-color: $bg-raised;
+	border: 1px solid $hairline;
+	border-radius: $radius;
+	overflow: hidden;
+
+	.metric-cell
+	{
+		position: relative;
+		flex-grow: 1;
+		flex-basis: 0;
+		flex-direction: column;
+		min-width: 0;
+		gap: $s-1;
+		padding: 11px $s-4;
+		border-right: 1px solid $hairline;
+		&:last-child { border-right: 0; }
+		&.interactive { cursor: pointer; &:hover { background-color: $tone-hover; } }
+		&.attention .metric-value { color: $amber; }
+		&.quiet .metric-value { color: $text-2; }
+	}
+	.metric-value
+	{
+		font-family: $font-ui;
+		font-variant-numeric: tabular-nums;
+		font-weight: 500;
+		font-size: 19px;
+		color: $text-strong;
+	}
+}
+
+.metric-trend
+{
+	position: absolute;
+	right: $s-3;
+	bottom: 6px;
+	height: 24px;
+	max-width: 42%;
+	overflow: hidden;
+	align-items: flex-end;
+	justify-content: flex-end;
+	gap: 1px;
+	opacity: 0.14;
+	pointer-events: none;
+	.trend-sample { flex-shrink: 0; width: 3px; background-color: $accent; }
+}
+
+.activity-row
+{
+	flex-shrink: 0;
+	align-items: center;
+	min-width: 0;
+	height: $row-log;
+	gap: $s-2;
+	padding: 0 $s-2;
+	border-bottom: 1px solid $log-divider;
+	&.alt { background-color: $tone-alt; }
+	&.interactive { cursor: pointer; }
+	&.interactive:hover { background-color: $row-hover; border-bottom-color: $log-divider-hover; }
+	&.hidden, .hidden { display: none; }
+	.activity-time { flex-shrink: 0; color: $text-time; font-family: $font-ui; font-size: $fs-kbd; font-variant-numeric: tabular-nums; }
+	.activity-actor { width: 17%; font-size: $fs-label; color: $text-strong; }
+	.superuser-avatar { width: 20px; height: 20px; }
+	.tag-pill { max-width: 25%; }
+	.activity-detail { flex-grow: 1; flex-basis: 0; color: $text-soft; font-family: $font-ui; font-size: $fs-kbd; }
+	.status-badge { max-width: 26%; }
+}
+
+.compact .activity-row
+{
+	gap: $s-1;
+	padding: 0 $s-1;
+	.superuser-avatar { display: none; }
+}
+
+.attention-strip
+{
+	flex-shrink: 0;
+	align-items: center;
+	padding: 2px $s-1 2px $s-3;
+	gap: $s-2;
+	border-radius: $radius-compact;
+	background-color: rgba( $amber, $status-fill );
+	border: 1px solid rgba( $amber, $status-edge );
+	color: $amber;
+	&.danger { color: $red-text; background-color: rgba( $red-text, $status-fill ); border-color: rgba( $red-text, $status-edge ); }
+	&.hidden { display: none; }
+	.attention-message { flex-grow: 1; font-size: $fs-label; font-weight: 600; }
+	.superuser-button { flex-shrink: 0; font-size: $fs-kbd; height: $row-nav; gap: $s-1; }
+	.superuser-icon { width: 12px; height: 12px; font-size: $fs-kbd; }
+}
