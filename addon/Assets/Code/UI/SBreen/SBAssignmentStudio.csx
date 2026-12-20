@@ -58,7 +58,7 @@ public sealed class SBAssignmentStudio : Sandbox.UI.Panel
 		SectionHeader.Add( list, SuperuserLocale.Text( "Presets" ) );
 		_presets = list.AddChild<Sandbox.UI.Panel>( "assignment-group" );
 		_workspace = AddChild<Sandbox.UI.Panel>( "assignment-workspace" );
-		_notice = SBAssignmentItem.Caption( _workspace, SuperuserLocale.Text( "Loading…" ), "assignment-notice" );
+		_notice = SBAssignmentItem.Caption( _workspace, "", "assignment-notice hidden" );
 		var headingBar = _workspace.AddChild<Sandbox.UI.Panel>( "assignment-heading" );
 		var identity = headingBar.AddChild<Sandbox.UI.Panel>( "assignment-identity" );
 		_title = SBAssignmentItem.Caption( identity, "", "assignment-title" );
@@ -98,13 +98,16 @@ public sealed class SBAssignmentStudio : Sandbox.UI.Panel
 		System.Action save = () => { if ( _current is not null ) Send( _current.Scope, _current.Key, Value() ); };
 		_save = SuperuserIconButton.Confirm( actions, "Save", save );
 		Busy();
-		if ( !preview ) return;
+		if ( !preview )
+		{
+			SuperuserLatticeLoader.SetBusy( _workspace, true );
+			return;
+		}
 		AddClass( "sb-passive" );
 		var example = new SBAssignmentItem { Scope = "rank", Key = "moderator", Rank = "moderator", Title = "Moderator", Source = "", Color = "#91c9ff", Inherited = "Moderator" };
 		_items[example.Id] = example;
 		example.Add( _roles, this );
 		_person.Add( "", SuperuserLocale.Text( "Choose a player" ) );
-		_notice.AddClass( "hidden" );
 		Pick( example );
 	}
 
@@ -158,6 +161,7 @@ public sealed class SBAssignmentStudio : Sandbox.UI.Panel
 			if ( !Current() ) { _seen = -1; return; }
 			var error = SuperuserMenuHostRows.Text( reply, "error" );
 			_failed = error != "";
+			SuperuserLatticeLoader.SetBusy( _workspace, false );
 			_notice.Text = error;
 			_notice.SetClass( "hidden", !_failed );
 			if ( !_failed ) Populate( reply["rows"] as JsonArray );

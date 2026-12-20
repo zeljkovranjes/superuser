@@ -22,6 +22,7 @@ public sealed class SuperuserLatticeLoader : Sandbox.UI.Panel
 	{
 		AddClass( "lattice-loader" );
 		_working = status == "working";
+		if ( _working && !HasClass( "lattice-inline" ) ) AddClass( "lattice-working" );
 		_step = step * 0.001f;
 		_start = RealTime.Now - elapsed * 0.001f;
 		if ( !_working )

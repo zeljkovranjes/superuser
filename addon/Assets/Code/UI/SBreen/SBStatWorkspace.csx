@@ -29,7 +29,7 @@ public sealed class SBStatWorkspace : Sandbox.UI.Panel
 		Config = config;
 		_submit = submit;
 		StyleSheet.Load( Sheet );
-		AddClass( "sb-stat-workspace" );
+		AddClass( "sb-stat-workspace stat-busy" );
 		_message = AddChild<Sandbox.UI.Panel>( "ui-action-row stat-message" );
 		_status = SuperuserStatusMark.Waiting( _message, "stat-status" );
 		SBRegistryRow.SetPlain( _status.GetChild( 0, false ) as Sandbox.UI.Label, "" );

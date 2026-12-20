@@ -143,9 +143,10 @@ public sealed class SBChatTrayPicker : Sandbox.UI.Panel
 		_index = 0;
 	}
 
-	void Line( string text )
+	void Line( string text, bool loading = false )
 	{
 		var label = _content.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( text ), "sb-tray-section" ) );
+		if ( loading ) label.AddClass( "sb-tray-wait" );
 		label.IsRich = false;
 		label.Tokenize = false;
 	}
@@ -162,7 +163,7 @@ public sealed class SBChatTrayPicker : Sandbox.UI.Panel
 		else if ( _stars ) Saved();
 		else
 		{
-			Line( _query == "" ? "Loading trending GIFs" : "Searching GIFs" );
+			Line( _query == "" ? "Loading trending GIFs" : "Searching GIFs", true );
 			_pending = true;
 			_due = MathF.Max( _next, RealTime.Now + (_query == "" ? 0.1f : 0.4f) );
 		}

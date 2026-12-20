@@ -2,7 +2,6 @@
 public sealed class SBChatScreen : PanelComponent
 {
 	public SBChatView View { get; private set; }
-	public bool Passive;
 
 	public static SBChatScreen CreateIn( Scene scene )
 	{
@@ -35,7 +34,7 @@ public sealed class SBChatScreen : PanelComponent
 
 	public bool Busy()
 	{
-		if ( Passive || !Sandbox.Platform.Chat.Enabled || Game.IsMainMenuVisible || Game.IsOnMenu || Game.IsPaused ) return true;
+		if ( !Sandbox.Platform.Chat.Enabled || Game.IsMainMenuVisible || Game.IsOnMenu || Game.IsPaused ) return true;
 		var menu = Scene.Get<SuperuserMenu>();
 		if ( menu is not null && menu.IsOpen ) return true;
 		var bar = Scene.Get<SuperuserCommandBar>();
@@ -44,7 +43,7 @@ public sealed class SBChatScreen : PanelComponent
 
 	public void HandleInput()
 	{
-		if ( Passive || View is null || View.IsDeleting || View.Parent is null || !View.Configured ) return;
+		if ( View is null || View.IsDeleting || View.Parent is null || !View.Configured ) return;
 		var action = Input.Pressed( "chat" );
 		if ( action ) Input.ReleaseAction( "chat" );
 		if ( !View.Typing )
