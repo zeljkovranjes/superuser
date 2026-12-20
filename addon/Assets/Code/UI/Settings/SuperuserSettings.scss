@@ -1,25 +1,268 @@
-@import "/Code/UI/Controls/SuperuserPalette.scss";
+@import "/Code/UI/Controls/_tokens.scss";
 
+// The toolbar stays in the menu section's fixed column. Only its two peers below scroll.
+.settings-workspace
+{
+	.hidden { display: none; }
+
+	.settings-toolbar
+	{
+		flex-shrink: 0;
+		align-items: center;
+		gap: $s-2;
+		padding-bottom: $s-2;
+		border-bottom: 1px solid $hairline;
+
+		.settings-search { flex-grow: 1; flex-basis: 0; min-width: 0; }
+	}
+
+	.settings-panes
+	{
+		flex-direction: row;
+		flex-grow: 1;
+		flex-basis: 0;
+		min-height: 0;
+	}
+
+	.settings-rail, .settings-content
+	{
+		flex-direction: column;
+		min-height: 0;
+		overflow-x: hidden;
+	}
+
+	.settings-rail
+	{
+		width: 200px;
+		flex-shrink: 0;
+		padding-right: $s-2;
+		border-right: 1px solid $hairline;
+
+		.ui-heading
+		{
+			height: $s-5;
+			margin-top: $s-3;
+			padding: 0 $s-2;
+			&:first-child { margin-top: 0; }
+		}
+	}
+
+	.settings-category
+	{
+		position: relative;
+		height: $row-nav;
+		justify-content: flex-start;
+		padding: 0 $s-2;
+		gap: $s-2;
+		border-radius: $radius-sm;
+		background-color: transparent;
+		color: $text-soft;
+		font-size: $fs-kbd;
+		font-weight: 400;
+		transition: background-color $t-hover $ease-out, color $t-hover $ease-out;
+
+		.settings-name { height: $row-nav; padding-top: 1px; align-items: center; flex-grow: 1; text-align: left; }
+		&:hover, &:focus { background-color: $tone-subtle; color: $text; }
+		&:active { background-color: $tone-press; }
+		&.active
+		{
+			background-image: linear-gradient( to right, rgba( $accent, 0.20 ), rgba( $accent, 0 ) );
+			color: $text-strong;
+			.settings-name { font-weight: 600; }
+		}
+
+		.settings-state
+		{
+			flex-shrink: 0;
+			width: $s-2;
+			height: 2px;
+			border-radius: 1px;
+			pointer-events: none;
+		}
+		&.enabled .settings-state { background-color: $green; }
+		&.disabled-module .settings-state { background-color: $text-3; }
+		&.errored .settings-state { background-color: $red; }
+	}
+
+	.settings-content
+	{
+		flex-grow: 1;
+		flex-basis: 0;
+		min-width: 0;
+		padding-left: $s-4;
+	}
+
+	.settings-column
+	{
+		flex-direction: column;
+		flex-shrink: 0;
+		width: 100%;
+		gap: $s-3;
+		padding-bottom: $s-3;
+	}
+
+	.settings-module-header
+	{
+		align-items: center;
+		flex-shrink: 0;
+		gap: $s-3;
+		padding: $s-1 $s-3;
+	}
+
+	.settings-module-words
+	{
+		flex-direction: column;
+		flex-grow: 1;
+		flex-basis: 0;
+		min-width: 0;
+		gap: $s-1;
+	}
+
+	.settings-module-title { font-size: $fs-title; font-weight: 600; color: $text-strong; white-space: normal; }
+	.settings-module-description, .settings-description
+	{
+		max-width: 720px;
+		text-align: left;
+		flex-shrink: 1;
+		min-width: 0;
+		font-size: $fs-label;
+		line-height: 18px;
+		white-space: normal;
+		color: $text-time;
+	}
+
+	.superuser-section
+	{
+		margin-bottom: 0;
+		background-color: rgba( $text, 0.02 );
+		border: 1px solid $hairline;
+		border-radius: $radius;
+		overflow: hidden;
+
+		.section-header
+		{
+			min-height: $row;
+			padding: 0 $s-3;
+			border-radius: 0;
+			&:hover { background-color: $tone-subtle; }
+		}
+
+		.section-title
+		{
+			font-size: $fs-section;
+			font-weight: 700;
+			letter-spacing: $track-title;
+			text-transform: uppercase;
+			color: $text-time;
+		}
+		.section-count { font-size: $fs-kbd; color: $text-3; }
+		.section-rows { gap: 0; padding: 0; }
+		.settings-crumb { display: none; font-size: $fs-kbd; color: $text-time; white-space: normal; }
+		&.searching
+		{
+			.section-header { cursor: default; }
+			.section-chevron, .section-count { display: none; }
+			.settings-crumb { display: flex; }
+		}
+	}
+
+	.section-rows > .superuser-row
+	{
+		position: relative;
+		justify-content: flex-end;
+		padding: $s-3;
+		column-gap: $s-4;
+		row-gap: $s-2;
+		border-top: 1px solid $hairline;
+		border-radius: 0;
+		&:hover { background-color: $tone-subtle; }
+		&.is-modified { background-image: linear-gradient( to right, rgba( $accent, 0.10 ), rgba( $accent, 0 ) 55% ); }
+
+		// Keep a readable label beside the field; the row wraps the field below in a narrow popout.
+		.row-label
+		{
+			flex-direction: column;
+			align-items: stretch;
+			justify-content: center;
+			flex-grow: 1;
+			flex-shrink: 1;
+			flex-basis: 200px;
+			width: auto;
+			min-width: 0;
+			gap: 2px;
+		}
+		.row-name
+		{
+			font-weight: 600;
+			line-height: 20px;
+			color: $text-strong;
+			white-space: normal;
+		}
+
+		> .superuser-slider, > .superuser-dropdown, > .setting-keeper, > .menu-key-field
+		{
+			flex-grow: 1;
+			flex-basis: 180px;
+			max-width: 256px;
+		}
+		> .menu-key-field { max-width: 160px; text-align: right; }
+		.setting-field { min-width: 0; width: 100%; font-family: $font-ui; }
+		&.setting-text .row-label, &.setting-string .row-label { gap: $s-1; padding-right: $s-2; }
+		&.long-value > .setting-keeper { flex-basis: 100%; max-width: 100%; }
+	}
+
+	&.compact
+	{
+		.settings-toolbar { gap: $s-1; }
+		.settings-rail { width: 190px; }
+		.settings-content { padding-left: $s-2; }
+		.section-rows > .superuser-row { column-gap: $s-2; }
+	}
+
+	&.short
+	{
+		.settings-column { gap: $s-2; }
+		.section-rows > .superuser-row { padding-top: $s-2; padding-bottom: $s-2; }
+	}
+}
+
+.reduce-motion .settings-workspace .settings-category { transition: none; }
+
+// Put the reset before the control, not in a trailing gutter. Keep the control anchored on hover.
+.settings-workspace .section-rows > .superuser-row, .settings-groups .section-rows > .superuser-row
+{
+	> .row-label { order: -2; }
+	> .row-reset
+	{
+		order: -1;
+		opacity: 0;
+		pointer-events: none;
+		&.hidden, &.disabled { display: none; }
+	}
+	&:hover > .row-reset, > .row-reset:focus { opacity: 1; pointer-events: all; }
+	> .setting-keeper { min-width: 0; justify-content: flex-end; }
+	> .setting-keeper.binding-only { position: absolute; width: 0; height: 0; }
+}
+
+// The Modules detail page still uses SuperuserSettingsBar and its expandable settings groups.
 .settings-bar
 {
 	flex-direction: row;
 	flex-shrink: 0;
 	align-items: center;
-	padding: $s-2 0;
-	gap: $s-1;
+	gap: $s-2;
 
 	.superuser-search-field
 	{
 		flex-grow: 1;
 		flex-basis: 0;
 		min-width: 0;
-		&:focus-within { outline: none; background-color: $bg-well-hover; }
 	}
 
 	&.hidden, .hidden { display: none; }
 }
 
-.settings-empty
+.settings-groups .settings-empty
 {
 	flex-shrink: 0;
 	padding: $s-3;
@@ -33,7 +276,7 @@
 {
 	flex-direction: column;
 	flex-shrink: 0;
-	gap: $s-1;
+	gap: $s-2;
 }
 
 .settings-groups
@@ -41,8 +284,7 @@
 	flex-direction: column;
 	flex-grow: 1;
 	min-height: 0;
-	padding-right: $s-2;
-	gap: $s-1;
+	gap: $s-2;
 }
 
 .settings-groups .superuser-section
@@ -51,24 +293,53 @@
 
 	.section-header
 	{
-		background-color: $bg-well;
+		height: 40px;
+		background-color: $bg-raised;
+		border-radius: $radius;
 		padding: 0 $s-2;
 		&:hover { background-color: $bg-well-hover; }
 	}
 
+	.section-title { color: $text; font-size: $fs-title; font-weight: 600; }
+	&.open .section-chevron { color: $accent; }
 	&.searching .section-header { cursor: default; }
 	&.searching .section-chevron { transform: rotate(90deg); }
 	.section-count { text-align: right; min-width: 20px; }
-	.section-rows { padding: 2px 0; gap: 2px; }
+	.section-rows { padding: $s-2 0; gap: $s-1; }
 
 	.section-rows > .superuser-row
 	{
 		position: relative;
-		padding: 0 44px 0 28px;
-		.row-label { width: 40%; max-width: 320px; }
+		justify-content: flex-end;
+		padding: 0 $s-3;
+		.row-label { flex-grow: 1; flex-shrink: 1; flex-basis: 180px; min-width: 0; width: auto; }
+		.row-name { color: $text; }
+		&.setting-text, &.setting-string
+		{
+			height: 40px;
+			border-radius: 10px;
+			background-color: #151517;
+			transition: background-color $t-open $ease-out;
+			&:hover { background-color: $bg-raised; }
+			&:focus-within { background-color: $bg-well; }
+			.row-name { color: $text-2; font-size: $fs-label; font-weight: 500; letter-spacing: 0.01em; }
+			.setting-field { background-color: transparent; }
+		}
 		> .superuser-toggle { margin-left: 0; }
-		.row-reset { position: absolute; right: 4px; top: 0; opacity: 0.6; }
-		&:hover .row-reset { opacity: 1; }
-		> .superuser-slider, > .superuser-dropdown, > .setting-keeper, > .menu-key-field { max-width: 440px; }
+		> .superuser-slider, > .superuser-dropdown, > .setting-keeper, > .menu-key-field
+		{
+			flex-grow: 1;
+			flex-basis: 180px;
+			max-width: 256px;
+		}
+	}
+}
+
+.compact .settings-groups .superuser-section
+{
+	.section-header { height: 36px; }
+	.section-rows > .superuser-row
+	{
+		column-gap: $s-2;
 	}
 }

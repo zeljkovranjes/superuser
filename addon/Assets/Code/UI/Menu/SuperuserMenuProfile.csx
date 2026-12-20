@@ -19,6 +19,8 @@ public sealed class SuperuserMenuProfile
 
 	public string Rank { get; set; } = "";
 	public bool ReleaseOwner { get; set; }
+	public bool AllowRank { get; set; }
+	public bool RankProtected { get; set; }
 	public string RankTitle { get; set; } = "";
 
 	/// <summary>When a temporary rank ends (UTC ticks); 0 for a rank held for good.</summary>
@@ -26,6 +28,19 @@ public sealed class SuperuserMenuProfile
 
 	/// <summary>The prefix shown before their name ("[MOD]"); "" for none.</summary>
 	public string Prefix { get; set; } = "";
+	public bool AllowPrefix { get; set; }
+	public bool Frozen { get; set; }
+
+	/// <summary>Other modules' plain text badges, keyed by module id. The prefix has its own control.</summary>
+	public Dictionary<string, string> Badges { get; set; } = new Dictionary<string, string>();
+	public const int MaximumBadges = 8;
+	public const int MaximumBadgeLength = 64;
+
+	public static string BadgeText( string text )
+	{
+		if ( string.IsNullOrEmpty( text ) || text.Length > MaximumBadgeLength || SuperuserPrefixTemplate.HasControl( text ) ) return "";
+		return text.Trim();
+	}
 
 	public bool Online { get; set; }
 	public int Ping { get; set; }
@@ -55,7 +70,7 @@ public sealed class SuperuserMenuProfile
 	/// <summary>The ban-evasion score (0-100), its evidence being the "evidence" list; -1 when it was never scored.</summary>
 	public int EvasionScore { get; set; } = -1;
 	public int EvasionThreshold { get; set; }
-	/// <summary>What the admin may do to this player now (the host's permission and immunity check): "kick", "gag", "ungag", "warn", "ban", "unban", "note".</summary>
+	/// <summary>Command ids allowed on this target now, including profile-only online player commands.</summary>
 	public List<string> Actions { get; set; } = new List<string>();
 
 	/// <summary>Why actions the admin's rank has are refused on this player ("Same or higher rank"), "" when none is.</summary>

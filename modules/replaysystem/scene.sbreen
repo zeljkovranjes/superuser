@@ -1,0 +1,158 @@
+on("preview.stream")(key) {
+    let at=text.number(preview.get("time"));
+    if text.contains(key,":shots") {
+        if preview.get("legacy")=="true" && preview.get("hidden")!="true" {
+            let id=archive.current();
+            let end=archive.end(id);
+            if archive.count(key)>32 { end=math.max(archive.time(key,31),at); }
+            preview.each(key,archive.start(id),end);
+        } else { preview.each(key,at-text.number(preview.get("fade")),at); }
+        return;
+    }
+    if text.contains(key,":arc") {
+        preview.each(key,at-text.number(preview.get("fade")),at); return;
+    }
+    let body=text.contains(key,":pose");
+    let beam=text.contains(key,":beam");
+    let gun=text.contains(key,":gun");
+    if !body && !beam && !gun && text.slice(key,0,2)!="p:" { return; }
+    let subject=key==preview.get("subject");
+    let i=archive.index(key,at);
+    if i<0 {
+        if !subject { return; }
+        i=0;
+    }
+    let a=archive.at(key,i); let b=archive.at(key,i+1);
+    if a=="" { return; }
+    let start=archive.time(key,i);
+    let span=archive.time(key,i+1)-start;
+    if !subject && at-start>0.5 && (span<=0 || span>1) { return; }
+    let mix=0.0;
+    if b!="" && span>0 && span<=1 && text.part(a,2)==text.part(b,2) {
+        mix=math.saturate((at-start)/span);
+    } else { b=a; }
+    let u=text.part(a,0); let v=text.part(b,0);
+    if u=="" { return; }
+    if v=="" { v=u; mix=0; }
+    let pos=space.point(math.lerp(space.x(u),space.x(v),mix),math.lerp(space.y(u),space.y(v),mix),math.lerp(space.z(u),space.z(v),mix));
+    u=text.part(a,1); v=text.part(b,1);
+    if u=="" { return; }
+    if v=="" { v=u; }
+    if beam {
+        let tip=space.point(math.lerp(space.x(u),space.x(v),mix),math.lerp(space.y(u),space.y(v),mix),math.lerp(space.z(u),space.z(v),mix));
+        preview.beam(pos,tip,"#68d6ff",2); preview.dot(tip,3,"#baf7ff"); return;
+    }
+    // The IEEE remainder gives the shortest signed arc even across ±180°.
+    let pitch=space.x(u); let yaw=space.y(u); let roll=space.z(u);
+    pitch=pitch+mix*math.remainder(space.x(v)-pitch,360);
+    yaw=yaw+mix*math.remainder(space.y(v)-yaw,360);
+    roll=roll+mix*math.remainder(space.z(v)-roll,360);
+    let scale=text.part(a,3);
+    let hud=subject && preview.get("hidden")!="true";
+    // Raw axis ratios can have more digits than a world point.
+    let vertical="";
+    if subject && scale!="" { vertical=text.slice(scale,text.lastIndex(scale,",")+1,96); }
+    if hud {
+        let id=archive.current();
+        let target=archive.target(id);
+        let stats="hud"+target;
+        let row=archive.at(stats,archive.index(stats,at));
+        let ping=text.part(row,1);
+        if ping=="" { ping="n/a"; } else { ping=ping+" ms"; }
+        let weapon=text.part(a,12);
+        if weapon=="" { weapon="n/a"; }
+        let size="n/a";
+        if vertical!="" {
+            if scale==vertical+","+vertical+","+vertical { size=vertical+"x"; }
+            else { size=text.replace(scale,","," × "); }
+        }
+        let detail="Ping "+ping+"   Weapon "+weapon+"   Scale "+size;
+        preview.card("collapse",archive.title(id),target,text.part(row,0),archive.badge(id),preview.get("tone"),detail,preview.get("collapsed")=="true");
+    }
+    if scale=="" {
+        if !body { return; }
+        // Only the display rig needs a size. No scale was recorded.
+        scale="1,1,1";
+    }
+    if !body {
+        let rot=space.point(pitch,yaw,roll);
+        let model=text.part(a,4);
+        if gun && text.part(a,5)=="true" { preview.model(key,model,pos,rot,scale,text.replace(key,":gun",":pose"),"hold_R"); }
+        else { preview.model(key,model,pos,rot,scale); }
+        return;
+    }
+    let r=math.rad(yaw); let tilt=math.rad(pitch);
+    let dx=math.cos(r); let dy=math.sin(r);
+    let aim=space.point(math.cos(tilt)*dx,math.cos(tilt)*dy,-math.sin(tilt));
+    let eye=text.part(a,8);
+    let cam=preview.get("cameraMode");
+    if subject && (cam!="2" || preview.get("camera")=="") {
+        u=eye; v=text.part(b,8);
+        let point="";
+        if cam=="0" && u!="" && v!="" {
+            point=space.point(math.lerp(space.x(u),space.x(v),mix),math.lerp(space.y(u),space.y(v),mix),math.lerp(space.z(u),space.z(v),mix));
+        } else {
+            if cam=="0" && hud { preview.label("Eye unavailable · showing third person"); }
+            cam="1";
+            // Frame the whole rig above the dock, even when looking straight up or down.
+            let height=math.max(0.1,math.abs(text.number(vertical,1)));
+            point=space.point(space.x(pos)-dx*174*height,space.y(pos)-dy*174*height,space.z(pos)+65*height);
+            pitch=12;
+        }
+        preview.camera(point,pitch,yaw,78);
+        preview.set("camera",point); preview.set("pitch",pitch); preview.set("yaw",yaw);
+        if cam=="0" { return; }
+    }
+    let look=text.replace(key,":pose",":look");
+    let appearance=archive.index(look,at);
+    if appearance<0 { appearance=0; }
+    let outfit=archive.at(look,appearance);
+    let rig=text.part(outfit,0);
+    if rig!="models/citizen/citizen.vmdl" && rig!="models/citizen_human/human.vmdl" { rig="models/citizen/citizen.vmdl"; }
+    preview.avatar(key,rig,pos,space.point(0,yaw,0),scale,text.part(outfit,1));
+    if eye!="" {
+        preview.pose(key,"aim_head",aim); preview.pose(key,"aim_body",aim); preview.pose(key,"aim_eyes",aim);
+    }
+    let hold=text.lower(text.part(a,9));
+    // The Citizen graph has a smaller set of poses than Workshop weapons.
+    if hold=="tool" { hold="physgun"; }
+    if hold=="smg" { hold="rifle"; }
+    if hold=="pistol_two_handed" || hold=="dual_pistols" { hold="pistol"; }
+    if hold=="shoulder" { hold="rpg"; }
+    if hold=="item" || hold=="throwable" { hold="holditem"; }
+    if hold=="fists" { hold="melee_punch"; }
+    if hold=="melee" || hold=="melee_two_handed" || hold=="knife" { hold="melee_weapons"; }
+    if hold=="physgun" || hold=="rifle" || hold=="pistol" || hold=="rpg" || hold=="holditem" || hold=="shotgun" || hold=="melee_punch" || hold=="melee_weapons" || hold=="none" { preview.pose(key,"holdtype",hold); }
+    u=text.part(a,4); v=text.part(b,4);
+    if u!="" {
+        if v=="" { v=u; }
+        let x=math.lerp(space.x(u),space.x(v),mix); let y=math.lerp(space.y(u),space.y(v),mix);
+        preview.param(key,"move_x",x*dx+y*dy); preview.param(key,"move_y",x*dy-y*dx);
+        preview.param(key,"move_z",math.lerp(space.z(u),space.z(v),mix));
+        preview.param(key,"move_groundspeed",math.hypot(x,y));
+    }
+    let duck=text.part(a,5);
+    if duck!="" {
+        let amount=text.number(duck);
+        preview.param(key,"duck",math.lerp(amount,text.number(text.part(b,5),amount),mix));
+    }
+    let ground=text.part(a,6);
+    if ground=="true" { preview.param(key,"b_grounded",1); }
+    if ground=="false" { preview.param(key,"b_grounded",0); }
+    let mode=text.part(a,7);
+    if mode!="" {
+        let swim=0; let ladder=0;
+        if mode=="swim" { swim=1; }
+        if mode=="ladder" { ladder=1; }
+        preview.param(key,"b_swim",swim); preview.param(key,"b_climbing",ladder);
+    }
+    let attack=0;
+    let fire=text.replace(key,":pose",":fire");
+    let j=archive.index(fire,at);
+    if j>=0 && at-archive.time(fire,j)<0.12 { attack=1; }
+    preview.param(key,"b_attack",attack);
+    if at-start>0.5 && (span<=0 || span>1) {
+        if hud { preview.label("Last observed pose"); }
+        preview.advance(key,0);
+    } else { preview.advance(key,text.number(preview.get("step"))); }
+}

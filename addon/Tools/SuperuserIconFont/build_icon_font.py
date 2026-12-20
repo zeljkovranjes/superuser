@@ -8,7 +8,7 @@ but they do receive fonts. So every icon is drawn as a glyph of one TrueType fon
   Assets/ui/branding/superuser-mark.svg   the logo mark, 64 grid
     -> strokes turned into outlines (picosvg, the same caps, joins and widths), overlaps merged (skia-pathops)
     -> Assets/fonts/superuser-icons/SuperuserIcons.ttf   family "Superuser Icons", one glyph per icon at U+E000 + n
-       (Private Use Area, names in alphabetical order), each glyph filling a 1 em square like the SVG's view box
+       (Private Use Area, append-only slots), each glyph filling a 1 em square like the SVG's view box
     -> Assets/Code/UI/Controls/SuperuserIconGlyphs.csx   icon name -> its character, for SuperuserIcons
 
 Run after adding or changing an SVG, and commit the three outputs together:
@@ -62,8 +62,19 @@ LICENCE = (
 )
 
 
+# Keep slots stable across live reloads. A running client may still be drawing with the previous font.
+SLOTS = """
+add arrow-left ban check chevron-down chevron-left chevron-right chevron-up close code copy delete download edit
+eye eye-off filter flag frame globe help home inbox lock message mic-off moderation module more paste person
+pop-out redo remove reply report reset restore save search settings sort star star-filled strike superuser-mark
+thumbs-down thumbs-up timer undo unlock upload warning wifi-off window-maximize window-minimize window-pin
+window-restore wireless
+bell fly grid heart heart-filled height map
+""".split()
+
+
 def sources():
-    """(icon name, svg path), sorted by name; the order fixes each icon's code point."""
+    """(icon name, svg path), in font order."""
     found = {p.stem: p for p in ACTIONS.glob("*.svg")}
     for path in BRANDING:
         if path.stem in found:
@@ -72,7 +83,9 @@ def sources():
     for name in found:
         if not NAME_RE.match(name):
             sys.exit(f"icon name must be lower-case words joined by '-': {name}")
-    return sorted(found.items())
+    if len(set(SLOTS)) != len(SLOTS) or set(SLOTS) != found.keys():
+        sys.exit(f"Append new icons to SLOTS and keep existing slots: {set(SLOTS) ^ found.keys()}")
+    return [(name, found[name]) for name in SLOTS]
 
 
 def outline(path):

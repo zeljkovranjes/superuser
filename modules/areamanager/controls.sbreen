@@ -1,0 +1,60 @@
+// Optional boolean arguments toggle on omission. The positive flags in
+// the command interface invert the corresponding negative event switches.
+command "gotoarea"(area:string) {
+    perm:"areamanager.manage", description:"Travel to an area's center."
+    let id = records.find(area);
+    if id == "" || !records.travel(id) { command.reject("No accessible destination."); }
+}
+command "areagodmode"(area:string,enabled:bool?) {
+    perm:"areamanager.manage", description:"Set or toggle God Mode."
+    let id = records.find(area);
+    if id == "" { command.reject("Unknown area."); return; }
+    let active = records.enabled(id,"god");
+    if enabled == active { return; }
+    if !records.toggle(id,"god",!active) { command.reject("Could not change God Mode."); }
+}
+command "areapvp"(area:string,enabled:bool?) {
+    perm:"areamanager.manage", description:"Allow or block player combat."
+    let id = records.find(area);
+    if id == "" { command.reject("Unknown area."); return; }
+    let active = records.enabled(id,"pvp");
+    if enabled == !active { return; }
+    if !records.toggle(id,"pvp",!active) { command.reject("Could not change PvP."); }
+}
+command "areaentry"(area:string,allowed:bool?) {
+    perm:"areamanager.manage", description:"Allow general entry or close the area to non-admins."
+    let id = records.find(area);
+    if id == "" { command.reject("Unknown area."); return; }
+    let active = records.enabled(id,"admin");
+    if allowed == !active { return; }
+    if !records.toggle(id,"admin",!active) { command.reject("Could not change entry."); }
+}
+command "areaprops"(area:string,allowed:bool?) {
+    perm:"areamanager.manage", description:"Allow props or enable No Props."
+    let id = records.find(area);
+    if id == "" { command.reject("Unknown area."); return; }
+    let active = records.enabled(id,"props");
+    if allowed == !active { return; }
+    if !records.toggle(id,"props",!active) { command.reject("Could not change No Props."); }
+}
+command "areatoolgun"(area:string,allowed:bool?) {
+    perm:"areamanager.manage", description:"Toggle toolgun access without changing selected tools."
+    let id = records.find(area);
+    if id == "" { command.reject("Unknown area."); return; }
+    let active = records.enabled(id,"toolgun");
+    if allowed == !active { return; }
+    if !records.toggle(id,"toolgun",!active) { command.reject("Could not change toolgun access."); }
+}
+command "areawelcome"(area:string,message:string) {
+    perm:"areamanager.manage", description:"Set the HUD Banner title for an area."
+    let id = records.find(area);
+    if id == "" || !records.set(id,"welcome","title",message) { command.reject("Check the area and greeting."); }
+}
+command "areapurgeexempt"(area:string,exempt:bool?) {
+    perm:"areamanager.manage", description:"Keep protections during a purge."
+    let id = records.find(area);
+    if id == "" { command.reject("Unknown area."); return; }
+    let active = records.enabled(id,"exempt");
+    if exempt == active { return; }
+    if !records.toggle(id,"exempt",!active) { command.reject("Could not change purge protection."); }
+}

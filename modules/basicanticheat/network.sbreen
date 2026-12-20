@@ -1,0 +1,31 @@
+// One ten-second burst allowance, continuously replenished. Coalesced requests
+// spend their actual count; a single oversized batch produces one finding.
+on("peers.request")(p,count) {
+    let id=p.id; let now=server.clock(); let key="n"+id;
+    let x=buffer.at("x"+id,0);
+    if !settings.flood || peers.host(p) || text.contains(","+settings.ranks+",",","+p.rank+",") || (buffer.time("x"+id,0)>now && (x=="all" || x=="network")) {
+        buffer.clear(key); return;
+    }
+    let limit=settings.flood_limit;
+    let dt=math.clamp(now-buffer.time(key,0),0,10);
+    let budget=math.min(limit,text.number(buffer.at(key,0),limit)+dt*limit/10);
+    if count<=budget { buffer.push(key,1,budget-count,now); return; }
+    buffer.clear(key);
+    let add=settings.flood_weight;
+    if settings.preset=="lenient" { add=add*0.75; }
+    if settings.preset=="strict" { add=add*1.25; }
+    key="v"+id;
+    let vl=text.number(buffer.at(key,0))*math.pow(0.5,math.max(0,now-buffer.time(key,0))/settings.half_life)+add;
+    let level="low";
+    if vl>=settings.medium { level="medium"; if vl>=settings.high { level="high"; } }
+    let summary="flood | "+(math.round(vl*10)/10)+" VL | "+level;
+    let facts="check_name=flood vl_added="+add+" total_vl="+vl+" ping="+metrics.ping(p)+" tickrate="+metrics.tickRate();
+    let logged=evidence.append(p,"anticheat",summary,facts+" batch="+count+" remaining="+budget+" limit="+limit);
+    if logged!="" {
+        buffer.push(key,1,vl,now);
+        if level!="low" { evidence.alert("basicanticheat.review",p.name+": "+summary); }
+        let flag=text.pack(text.pack(text.pack("",logged),id),vl);
+        hooks.emit("flag",text.pack(text.pack(text.pack(flag,"flood"),now),level));
+        if !settings.training_opt_out && training.enabled() { buffer.push("training:tf"+id,1,text.pack(text.pack(text.pack(text.pack("",logged),"flood"),vl),add),now); }
+    }
+}

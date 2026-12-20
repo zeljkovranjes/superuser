@@ -1,4 +1,4 @@
-@import "/Code/UI/Controls/SuperuserPalette.scss";
+@import "/Code/UI/Controls/_tokens.scss";
 
 // The command bar: a layer over the screen while it is open (a press beside the bar closes it), the bar near the top
 // (the field, then the usage with the argument being typed in full text, and that argument's help). The admin skin:
@@ -14,8 +14,21 @@
 	bottom: 0;
 	pointer-events: none;
 
-	.superuser-toast { pointer-events: none; }
-	&.open .superuser-toast { pointer-events: all; }
+	.superuser-toast, .superuser-toast .toast-action, .superuser-toast .toast-close { pointer-events: none; }
+	&.open .superuser-toast:not(.leaving) { pointer-events: all; .toast-action, .toast-close { pointer-events: all; } }
+
+	// The list hangs off the entire prompt, not the input inside its padding.
+	.superuser-popover.suggest-popover
+	{
+		width: 640px;
+		max-width: 92%;
+		padding: $s-1;
+		.suggest-list { max-height: 352px; }
+		.suggest-row { padding: 0 $s-3; height: 44px; gap: $s-3; }
+		.suggest-name { color: $text; }
+		.suggest-sub { font-family: $font-body; font-size: 13px; }
+		.suggest-row.highlight .suggest-icon { color: $accent; opacity: 1; }
+	}
 }
 
 .command-bar-layer
@@ -27,38 +40,83 @@
 	bottom: 0;
 	flex-direction: column;
 	align-items: center;
-	padding-top: 14%;
 	pointer-events: all;
 }
 
 .command-bar
 {
+	// A vertical offset, not percentage padding (which grows with width on ultrawide displays).
+	position: relative;
+	top: 12%;
 	flex-direction: column;
 	width: 640px;
 	max-width: 92%;
+	max-height: 40%;
 	gap: $s-2;
-	padding: $s-2;
+	padding: $s-3;
 	background-color: $bg-window;
-	border: 1px solid $line-outline;
+	border-radius: $radius-lg;
+	box-shadow: 0px 12px 36px 0px rgba( #000000, 0.48 );
 	animation: superuser-rise $t-open $ease-out 1;
 
-	.command-bar-field { width: 100%; }
-	.command-bar-field .suggest-field { font-family: $font-ui; font-size: $fs-label; }
+	.command-bar-field
+	{
+		position: relative;
+		width: 100%;
+		min-width: 0;
+		height: 44px;
+		gap: $s-3;
+		padding: 0 $s-3;
+		border-radius: $radius;
+
+		.suggest-search-icon { width: $icon; height: $icon; font-size: $icon; }
+		&:focus-within .suggest-search-icon { color: $accent; opacity: 1; }
+		.suggest-field
+		{
+			min-width: 0;
+			flex-shrink: 1;
+			height: 100%;
+			background-color: transparent;
+			padding: 0;
+			.placeholder { font-family: $font-body; font-size: $fs-title; }
+		}
+		.suggest-field, .command-ghost label { font-family: $font-ui; font-size: 16px; white-space: nowrap; }
+	}
+
+	.command-ghost
+	{
+		position: absolute;
+		// Match the field's left inset + search glyph + gap.
+		left: 40px;
+		right: $s-3;
+		top: 0;
+		bottom: 0;
+		align-items: center;
+		overflow: hidden;
+		pointer-events: none;
+
+		.ghost-measure { opacity: 0; flex-shrink: 0; }
+		.ghost-tail { color: $text-2; opacity: 0.72; flex-shrink: 0; }
+	}
 }
 
 .command-bar-hint
 {
 	flex-direction: column;
-	gap: 2px;
+	flex-shrink: 1;
+	gap: $s-1;
 	padding: 0 $s-1;
 	min-width: 0;
+	min-height: 0;
 }
 
 .command-bar-usage
 {
 	flex-direction: row;
 	flex-wrap: wrap;
-	column-gap: 6px;
+	flex-shrink: 0;
+	column-gap: $s-2;
+	row-gap: $s-1;
 
 	&.hidden { display: none; }
 }
@@ -66,21 +124,20 @@
 .command-bar-part
 {
 	font-family: $font-ui;
-	font-size: $fs-kbd;
-	letter-spacing: 0.04em;
+	font-size: 13px;
 	color: $text-2;
 
-	&.current { color: $text; font-weight: 700; }
+	&.current { color: $accent; font-weight: 700; }
 }
 
 .command-bar-help
 {
+	flex-shrink: 0;
 	font-family: $font-body;
-	font-size: $fs-kbd;
+	font-size: 13px;
+	line-height: 20px;
 	color: $text-2;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
+	white-space: normal;
 }
 
 .reduce-motion .command-bar { animation: superuser-fade 80ms linear 1; }

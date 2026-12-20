@@ -16,6 +16,7 @@ public sealed class SuperuserSettings
 	string _gameError = "";
 
 	public SuperuserSettingRegistry Registry => _registry;
+	public SBAssetService Assets = new SBAssetService();
 
 	/// <summary>A new number whenever a setting, an override or the set of settings changed.</summary>
 	public int Version { get; private set; }
@@ -31,6 +32,7 @@ public sealed class SuperuserSettings
 
 	public void Left( Connection connection )
 	{
+		if ( _players.ContainsKey( connection.Id ) ) Assets.Forget( _players[connection.Id] );
 		_players.Remove( connection.Id );
 	}
 
@@ -158,7 +160,7 @@ public sealed class SuperuserSettings
 	public List<string> Keys( SuperuserHost host )
 	{
 		var keys = new List<string>();
-		foreach ( var definition in _registry.Definitions( "" ) ) keys.Add( definition.Key );
+		foreach ( var definition in _registry.Definitions( "" ) ) if ( SBTrainingHost.Visible( definition.Key ) ) keys.Add( definition.Key );
 		foreach ( var item in GameSettings( host ) ) keys.Add( Text( item, "key" ) );
 		return keys;
 	}
@@ -205,7 +207,9 @@ public sealed class SuperuserSettings
 		if ( state.Resolver is null ) return matches;
 		foreach ( var definition in settings._registry.Definitions( "" ) )
 		{
+			if ( !SBTrainingHost.Visible( definition.Key ) ) continue;
 			if ( SuperuserSettingActions.OwnersRefusal( state, actor, definition ) is not null ) continue;
+			if ( !SBAssetService.Allowed( state, actor, definition ) ) continue;
 			if ( !Shows( state, actor, definition.Key, definition.Title, definition.Group, definition.Section, section, search ) ) continue;
 			matches.Add( Item( settings._registry, definition ) );
 		}
@@ -239,7 +243,28 @@ public sealed class SuperuserSettings
 		item["description"] = JsonValue.Create( definition.Description );
 		item["group"] = JsonValue.Create( definition.Group );
 		item["section"] = JsonValue.Create( definition.Section );
+		if ( definition.Section != definition.Module ) item["module"] = JsonValue.Create( definition.Module );
 		item["kind"] = JsonValue.Create( definition.Kind );
+		if ( !string.IsNullOrEmpty( definition.Catalog ) ) item["catalog"] = JsonValue.Create( definition.Catalog );
+		if ( definition.Kind == SuperuserSettingDefinition.List )
+		{
+			if ( definition.ListUI == "rule_list" )
+			{
+				item["listUI"] = JsonValue.Create( definition.ListUI );
+				if ( !string.IsNullOrEmpty( definition.Placeholder ) ) item["placeholder"] = JsonValue.Create( definition.Placeholder );
+				if ( !string.IsNullOrEmpty( definition.OnAdd ) ) item["onAdd"] = JsonValue.Create( definition.OnAdd );
+				if ( !string.IsNullOrEmpty( definition.OnRemove ) ) item["onRemove"] = JsonValue.Create( definition.OnRemove );
+				if ( !string.IsNullOrEmpty( definition.OnReset ) ) item["onReset"] = JsonValue.Create( definition.OnReset );
+			}
+			else if ( definition.ListUI == "asset_picker" )
+			{
+				item["listUI"] = JsonValue.Create( definition.ListUI );
+				if ( definition.AllowManualId ) item["allowManualId"] = JsonValue.Create( true );
+				if ( definition.Picker is not null && definition.Picker.Extended ) item["picker"] = definition.Picker.Presentation();
+				if ( !string.IsNullOrEmpty( definition.OnToggle ) ) item["onToggle"] = JsonValue.Create( definition.OnToggle );
+				if ( !string.IsNullOrEmpty( definition.OnClear ) ) item["onClear"] = JsonValue.Create( definition.OnClear );
+			}
+		}
 		item["min"] = JsonValue.Create( definition.Minimum );
 		item["max"] = JsonValue.Create( definition.Maximum );
 		item["step"] = JsonValue.Create( definition.Step );
@@ -247,6 +272,7 @@ public sealed class SuperuserSettings
 		item["value"] = JsonValue.Create( registry.Value( definition.Key ) );
 		item["default"] = JsonValue.Create( definition.Default );
 		item["advanced"] = JsonValue.Create( definition.Advanced );
+		if ( definition.Inverted ) item["inverted"] = JsonValue.Create( true );
 		var overrides = new JsonArray();
 		var ranks = registry.Overrides( definition.Key );
 		var names = ranks.Keys.ToList();

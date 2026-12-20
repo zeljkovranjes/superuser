@@ -1,9 +1,6 @@
 /// <summary>
-/// The base of every Superuser module: a class with a public parameterless constructor, found in the loaded scripts and
-/// started on the host. Register commands, permissions and settings in <see cref="Start"/> (Superuser.Command,
-/// Superuser.Permission, Superuser.Setting); everything a module registered goes away when it stops (saved setting
-/// values stay). Events run on the host; cancel one with Superuser.Cancel(). Members name only engine types, so a
-/// module in any addon can derive from it.
+/// Host lifecycle for approved sBreen instances. No Breen subclass discovery. Registration ends on stop;
+/// persisted settings remain. The script VM dispatches only declared and validated events.
 /// Call Superuser.Own( go ) on every game object a module creates for itself (holders, helpers), each time it is
 /// created: the game's map cleanup then leaves it, and everything under it, alone.
 /// Superuser.HasPlayer( steamId, permission ) checks an offline player's permission from the saved ranks.
@@ -17,6 +14,9 @@ public class SuperuserModule
 	public virtual string Description() => "";
 	public virtual string Author() => "";
 	public virtual string Version() => "1.0";
+
+	/// <summary>Optional public Workshop ID or package ident to copy from this module's inspector.</summary>
+	public virtual string PackageIdent() => "";
 
 	/// <summary>Return false to require an owner to enable this module on first discovery. Saved switches take precedence.</summary>
 	public virtual bool EnabledByDefault() => true;
@@ -46,8 +46,7 @@ public class SuperuserModule
 	{
 	}
 
-	/// <summary>A player is about to spawn something from the spawn menu, a spawner or the duplicator.</summary>
-	public virtual void OnSpawn( Connection player )
+	public virtual void PlayerEvent( string name, Connection player, GameObject subject, string tool, string asset, string point )
 	{
 	}
 
@@ -62,11 +61,6 @@ public class SuperuserModule
 
 	/// <summary>A player is about to pick up <c>target</c> by hand (objects watched with Superuser.Watch), decided on the host.</summary>
 	public virtual void OnCarry( Connection player, GameObject target )
-	{
-	}
-
-	/// <summary>A player's tool is about to act; <c>target</c> is the tool's object.</summary>
-	public virtual void OnTool( Connection player, GameObject target )
 	{
 	}
 
@@ -112,4 +106,32 @@ public class SuperuserModule
 	/// changes: the staff showing it fetch their page again.
 	/// </summary>
 	public virtual string MenuPage( Connection caller, string list, string key, string search, int page ) => null;
+
+	/// <summary>
+	/// A staff member opened a visible player profile on the host. Return one short, plain text badge under this
+	/// module's id, or null for no contribution. Only return information the caller may see; a hidden player is
+	/// offline here. Cast badge to SuperuserProfileBadge for the target's ranks. Call Superuser.PlayerProfileChanged()
+	/// when the result changes. Keep this read-only and cheap; it never runs for roster rows.
+	/// </summary>
+	public virtual string PlayerProfile( Connection caller, string steamId, bool online, object badge ) => null;
+
+	/// <summary>CAnticheat appends log metadata to the host's list after authorization. Keep the virtual signature engine-only.</summary>
+	public virtual void InvestigationLogs( object rows )
+	{
+	}
+}
+
+/// <summary>Host-only context for one module's profile contribution. Only the text and recognized flags go on the wire.</summary>
+public sealed class SuperuserProfileBadge
+{
+	/// <summary>Same priority as Superuser.RanksOf, including offline players. Shared: don't change or retain it.</summary>
+	public List<string> Ranks { get; private set; }
+	public string Text { get; set; } = "";
+	public bool Editable { get; set; }
+	public bool Active { get; set; }
+
+	public SuperuserProfileBadge( List<string> ranks )
+	{
+		Ranks = ranks;
+	}
 }

@@ -1,8 +1,7 @@
 /// <summary>
 /// Superuser's own settings, declared at start like a module's: the audit log's under superuser/modules/audit/settings,
 /// ban evasion's under superuser/modules/evasion/settings, moderation's under superuser/modules/moderation/settings and
-/// join alerts' under superuser/modules/alerts/settings. Only owners change them (set audit.retention_days 365, set
-/// evasion.action kick, set moderation.appeal "discord.gg/x").
+/// staff alerts' under superuser/modules/alerts/settings. Only owners change definitions marked ForOwners.
 /// </summary>
 public static class SuperuserCoreSettings
 {
@@ -25,7 +24,7 @@ public static class SuperuserCoreSettings
 	public const string StaffEcho = "moderation.staff_echo";
 	public const string CommandBar = "moderation.command_bar";
 
-	/// <summary>Days of audit log kept before older days are deleted.</summary>
+	/// <summary>Days of audit and activity history kept, including public chat.</summary>
 	public const string AuditRetention = "audit.retention_days";
 
 	/// <summary>The ban-evasion score from which staff are alerted.</summary>
@@ -52,6 +51,9 @@ public static class SuperuserCoreSettings
 	/// <summary>Whether Superuser posts alerts and status notices (CAnticheat alerts, join alerts, save notices) to staff chat.</summary>
 	public const string AlertsChat = "alerts.chat";
 
+	/// <summary>One server-wide handoff on Home. Empty removes the pin.</summary>
+	public const string StaffHandoff = "alerts.handoff";
+
 	/// <summary>How far back a join alert looks for an ended ban and kicks, in days.</summary>
 	public const string AlertsDays = "alerts.days";
 
@@ -59,9 +61,10 @@ public static class SuperuserCoreSettings
 	{
 		var retention = new SuperuserSettingDefinition( Module, AuditRetention, "integer", SuperuserArgumentParser.Whole( SuperuserAuditFormat.KeptDays ),
 			SuperuserAuditFormat.MinimumKeptDays, SuperuserAuditFormat.MaximumKeptDays, "", "Audit", SuperuserSettingDefinition.SharedSection,
-			"Days of audit log kept", "Older days of the audit log are deleted.", false ).ForOwners();
+			"Days of logs kept", "Automatically removes older audit logs and activity, including public chat.", false ).ForOwners();
 		state.Settings.Registry.Declare( retention, state.Data.Settings );
 		DeclareEvasion( state );
+		state.RegisterPermission( "chatbox", "chatbox.color", "Color chat text", "Start a message with #RRGGBB and a space to color it in rich chat.", "" );
 		var appeal = new SuperuserSettingDefinition( ModerationModule, Appeal, "text", "", 0, 0, "", "Moderation", SuperuserSettingDefinition.SharedSection,
 			"How to appeal a ban", "Shown to banned players under their punishment ID: a link (a Discord invite, a forum) or a sentence. Empty: they are told to quote the ID if they contact staff.", false ).ForOwners();
 		state.Settings.Registry.Declare( appeal, state.Data.Settings );
@@ -77,6 +80,9 @@ public static class SuperuserCoreSettings
 		var chat = new SuperuserSettingDefinition( AlertsModule, AlertsChat, "bool", "true", 0, 0, "", "Alerts", SuperuserSettingDefinition.SharedSection,
 			"Staff chat alerts", "Send Superuser alerts and status notices (CAnticheat alerts, join alerts, save confirmations) to staff chat. Turn off to keep chat quiet and check them in the menu and logs instead.", false );
 		state.Settings.Registry.Declare( chat, state.Data.Settings );
+		var handoff = new SuperuserSettingDefinition( AlertsModule, StaffHandoff, "text", "", 0, 0, "", "Alerts", SuperuserSettingDefinition.SharedSection,
+			"Staff handoff", "Shown on Home to audit readers and note editors.", false );
+		state.Settings.Registry.Declare( handoff, state.Data.Settings );
 		var alerts = new List<SuperuserSettingDefinition>
 		{
 			new SuperuserSettingDefinition( AlertsModule, AlertsJoin, "bool", "true", 0, 0, "", "Alerts", SuperuserSettingDefinition.SharedSection,

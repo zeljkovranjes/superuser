@@ -17,6 +17,7 @@ public sealed class SuperuserClientState
 
 	List<string> _answers = new List<string>();
 	List<string> _menu = new List<string>();
+	StringBuilder _settingsSnapshot;
 	List<string> _menuAnswers = new List<string>();
 	List<string> _quiet = new List<string>();
 	float _silencedAt = -100f;
@@ -77,10 +78,26 @@ public sealed class SuperuserClientState
 		if ( json is null ) return;
 		if ( json.Length > SuperuserMenuHost.MaximumMessage )
 		{
+			_settingsSnapshot = null;
 			Log.Warning( $"Superuser: menu data from the host was {json.Length} characters, over {SuperuserMenuHost.MaximumMessage}; dropped." );
 			return;
 		}
 
+		// SuperuserMenuHost.SendSettings: never expose a partial catalog to the menu or mix two snapshots.
+		if ( json.Length > 0 && (json[0] == '^' || json[0] == '+' || json[0] == '=') )
+		{
+			if ( json[0] == '^' ) _settingsSnapshot = new StringBuilder();
+			if ( _settingsSnapshot is null ) return;
+			if ( _settingsSnapshot.Length + json.Length - 1 > SuperuserJson.MaximumLength )
+			{
+				_settingsSnapshot = null;
+				return;
+			}
+			_settingsSnapshot.Append( json, 1, json.Length - 1 );
+			if ( json[0] != '=' ) return;
+			json = _settingsSnapshot.ToString();
+		}
+		_settingsSnapshot = null;
 		_menu.Add( json );
 		if ( _menu.Count > KeptMenu ) _menu.RemoveAt( 0 );
 	}
@@ -105,6 +122,7 @@ public sealed class SuperuserClientState
 	public void HostChanged()
 	{
 		_identified = false;
+		_settingsSnapshot = null;
 	}
 
 	/// <summary>Warnings from the host: each as chat lines and on the centre notice, then confirmed back so the host stops keeping them.</summary>

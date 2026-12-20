@@ -1,0 +1,103 @@
+@import "/Code/UI/Controls/_tokens.scss";
+
+// The chrome, dense table, hover strip and slide-over share Players' stylesheet.
+.reports { position: relative; }
+.reports-list
+{
+	.players-bar .players-search { width: 250px; }
+	.superuser-table.dense
+	{
+		.table-header, .table-row { padding-left: 2px; padding-right: 128px; }
+		.table-row
+		{
+			&.urgency-info { background-image: $row-info; }
+			&.urgency-warn { background-image: $row-warning; }
+			&.urgency-error { background-image: $row-danger; }
+			&.staff-target { background-image: linear-gradient( to right, rgba( $tag-permissions, $status-fill ), rgba( $tag-permissions, $tag-fill ) ); }
+			.table-cell.right { color: $text-time; }
+			.table-cell.right.warn { color: $amber; }
+			.table-cell.right.error { color: $red-text; }
+		}
+		.grow:nth-child(3) { flex-grow: 1.4; flex-basis: 240px; }
+		.report-status, .report-names, .report-reason
+		{
+			align-items: center;
+			gap: 6px;
+			font-family: $font-body;
+			font-size: $fs-label;
+			color: $text-time;
+			> label { min-width: 0; flex-shrink: 1; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+			.report-target { font-weight: 600; color: $text-strong; max-width: 61%; }
+			.report-by { flex-shrink: 0; }
+			.report-staff { font-size: $fs-kbd; }
+			.report-preview { flex-basis: 0; flex-grow: 1; color: $text-soft; }
+			.tag-pill { max-width: 54%; }
+		}
+		.player-tools .superuser-button { height: 24px; font-size: $fs-kbd; padding: 0 $s-2; border-radius: $radius-compact; }
+	}
+}
+
+.reports.compact .players-drawer > .player-profile { width: 100%; min-width: 0; padding: $s-3; }
+.reports.compact .reports-list .superuser-table.dense
+{
+	.table-header, .table-row { padding-right: 0; }
+	.player-tools { background-color: $row-hover; }
+	.table-row.selected .player-tools { background-color: $row-selected-hover; }
+}
+
+.report-inspector
+{
+	.report-header, .report-person, .report-punishments, .report-auto
+	{
+		min-width: 0;
+		align-items: center;
+		gap: $s-2;
+		flex-shrink: 0;
+	}
+	.report-space { flex-grow: 1; }
+	.report-header
+	{
+		padding-bottom: $s-3;
+		border-bottom: 1px solid $hairline;
+		.ticket-id { color: $text-strong; font-family: $font-ui; font-weight: 600; font-size: $fs-body; }
+	}
+	.report-header, .report-footer, .report-person
+	{
+		.superuser-button { padding: 0 $s-2; height: 28px; font-size: $fs-kbd; border-radius: $radius-compact; }
+	}
+	.report-body { min-height: 0; flex-grow: 1; flex-shrink: 1; flex-direction: column; gap: $s-3; }
+	.report-people, .report-message, .report-footer { flex-shrink: 0; flex-direction: column; }
+	.report-person
+	{
+		height: $row-log;
+		border-bottom: 1px solid $log-divider;
+		.report-role { width: 66px; flex-shrink: 0; font-size: $fs-kbd; color: $text-time; }
+		.superuser-avatar { width: 25px; height: 25px; }
+		.report-name { min-width: 0; flex-shrink: 1; max-width: 38%; font-size: $fs-label; font-weight: 600; color: $text-strong; }
+		.status-badge { flex-shrink: 1; min-width: 0; max-width: 21%; overflow: hidden; text-transform: none; }
+		.status-mark, .status-mark > label { min-width: 0; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; }
+		.superuser-button { flex-shrink: 0; padding: 0 $s-1; color: $text-soft; &:hover { color: $text-strong; } }
+	}
+	.report-message
+	{
+		padding: $s-3;
+		gap: $s-2;
+		border-radius: $radius-sm;
+		background-color: $bg-recessed;
+		border: 1px solid $hairline;
+		.report-time { font-family: $font-ui; font-size: $fs-badge; color: $text-time; }
+		.report-text { font-size: $fs-body; color: $text-strong; white-space: normal; word-break: break-all; }
+		.report-note { color: $text-soft; padding-top: $s-2; border-top: 1px solid $hairline; }
+	}
+	&.staff-target .report-message { background-color: rgba( $tag-permissions, $status-fill ); }
+	.report-footer
+	{
+		border-top: 1px solid $hairline;
+		padding-top: $s-3;
+		gap: $s-2;
+		.superuser-field { height: $row-nav; font-size: $fs-kbd; }
+		.caution { color: $amber; &:hover { background-color: rgba( $amber, $status-fill ); } }
+		.destructive { color: $red-text; &:hover { background-color: rgba( $red-text, $status-fill ); } }
+		.report-auto { margin-left: auto; color: $text-soft; font-size: $fs-kbd; }
+	}
+}

@@ -29,6 +29,15 @@ public static class SuperuserPlayersText
 		return rank + ", " + (left.StartsWith( "in " ) ? left.Substring( 3 ) + " left" : left);
 	}
 
+	// Display only: never derive ability or immunity from a rank's name or colour.
+	public static string RankTone( string rank )
+	{
+		if ( rank == SuperuserGroup.OwnerId ) return "permissions";
+		if ( rank == "admin" ) return "info";
+		if ( rank == "moderator" ) return "ok";
+		return "muted";
+	}
+
 	/// <summary>The hover words of a temporary rank: when it ends; "" for a rank held for good.</summary>
 	public static string RankTip( long endsTicks )
 		=> endsTicks <= 0 ? "" : "Temporary: ends " + Utc( endsTicks ) + ", then their earlier rank comes back.";
@@ -90,6 +99,10 @@ public static class SuperuserPlayersText
 	{
 		switch ( action )
 		{
+			case "freeze": return SuperuserLocale.Text( "Stop movement, weapons and tools." );
+			case "unfreeze": return SuperuserLocale.Text( "Release this player from the freeze." );
+			case "slay": return SuperuserLocale.Text( "Kill this player now." );
+			case "respawn": return SuperuserLocale.Text( "Respawn this player at a spawn point." );
 			case "kick": return "Disconnect this player now. They can join again.";
 			case "gag": return "Stop their voice, and drop their public chat, for the length.";
 			case "ungag": return "Let them speak again.";
@@ -104,6 +117,7 @@ public static class SuperuserPlayersText
 			case "goto": return "Go to them.";
 			case "return": return "Put them back where they were before their last teleport.";
 			case "spectate": return "Orbit this player with the mouse. Jump or /unspectate to stop.";
+			case "acclip": return SuperuserLocale.Text( "Save the last 10 seconds to Logs." );
 		}
 		return "";
 	}
@@ -133,6 +147,7 @@ public static class SuperuserPlayersText
 			case "goto": return SuperuserLocale.Text( "Go to" );
 			case "return": return SuperuserLocale.Text( "Return" );
 			case "spectate": return SuperuserLocale.Text( "Spectate" );
+			case "acclip": return SuperuserLocale.Text( "Clip" );
 		}
 		return action ?? "";
 	}
@@ -142,6 +157,10 @@ public static class SuperuserPlayersText
 	{
 		switch ( action )
 		{
+			case "freeze": return "lock";
+			case "unfreeze": return "unlock";
+			case "slay": return "strike";
+			case "respawn": return "restore";
 			case "kick": return "remove";
 			case "gag": return "mic-off";
 			case "ungag": return "restore";
@@ -156,6 +175,7 @@ public static class SuperuserPlayersText
 			case "goto": return "upload";
 			case "return": return "undo";
 			case "spectate": return "eye";
+			case "acclip": return "timer";
 		}
 		return "";
 	}

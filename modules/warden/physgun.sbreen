@@ -1,0 +1,41 @@
+settings {
+    grabranks: string = "" @group("Warden Physgun") @label("Allowed staff ranks") @description("Optional comma-separated rank IDs. Empty allows any authorized rank. Include owner to allow owners when filtering.")
+    immune: string = "" @group("Warden Physgun") @label("Immune ranks") @description("Comma-separated rank IDs to protect in addition to owners and equal or higher ranks.")
+    reach: int = 1200 @range(128,4096) @group("Warden Physgun") @label("Maximum pickup distance")
+    quickfreeze: bool = true @group("Warden Physgun") @label("Right-click freeze") @description("While holding, right-click to pin. Aim at your pinned player and right-click to release.")
+    cushion: bool = true @group("Warden Physgun") @label("Protect the first landing after release")
+    brake: bool = true @group("Warden Physgun") @label("Stop momentum on release")
+    disarm: bool = true @group("Warden Physgun") @label("Holster weapons while held or frozen")
+    shield: bool = true @group("Warden Physgun") @label("Prevent damage while held")
+    pinshield: bool = true @group("Warden Physgun") @label("Prevent damage while frozen")
+    pull: bool = true @group("Warden Physgun") @label("Reload to start a Sit") @description("While holding a player, press Reload to bring them into a new Sit. Requires Staff Sits and permission to start one.")
+}
+on("permissions")() {
+    permission.declare("warden.grab", "Pick up players", "Hold lower-ranked players with the physics gun. Also requires Freeze.", "admin")
+    permission.declare("warden.pin", "Freeze held players", "Right-click to freeze a player you are holding.", "admin")
+}
+when settings.physgun {
+    on("grip.input")(actor, target, action) {
+        if (action == "drop") { hooks.emit("drop", actor.id + ":" + target.id) return }
+        if (action == "secondary" && grip.release()) {
+            hooks.emit("unpin", actor.id + ":" + target.id)
+            return
+        }
+        if (!people.hasPerm(actor, "warden.grab")) { return }
+        let ranks = text.replace(text.lower(settings.grabranks), " ", "")
+        if (ranks != "" && !text.contains("," + ranks + ",", "," + actor.rank + ",")) { return }
+        if (action == "grab") {
+            let protected = text.replace(text.lower(settings.immune), " ", "")
+            if (text.contains("," + protected + ",", "," + target.rank + ",")) { return }
+            if (grip.hold("warden.grab", settings.reach, settings.shield, settings.disarm, settings.cushion, settings.brake)) {
+                hooks.emit("pickup", actor.id + ":" + target.id)
+            }
+        }
+        if (action == "secondary" && settings.quickfreeze) {
+            if (grip.pin("warden.pin", settings.pinshield)) { hooks.emit("pin", actor.id + ":" + target.id) }
+        }
+        if (action == "reload" && settings.sits && settings.pull && people.hasPerm(actor, "warden.sit")) {
+            grip.pull("sit")
+        }
+    }
+}

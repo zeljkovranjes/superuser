@@ -44,23 +44,33 @@ public sealed class SuperuserReportBook
 		return null;
 	}
 
+	public string CheckClaim( string id, string staff, long now )
+	{
+		var report = ById( id );
+		if ( report is null || !report.IsOpen ) return "This report is no longer open.";
+		if ( report.ClaimedBy != "" ) return $"Report #{report.ShortId} has already been claimed.";
+		if ( staff != SuperuserRankResolver.Console && !SuperuserSteamId.IsValid( staff ) ) return "Invalid staff member.";
+		return now <= 0 || now > SuperuserUtc.MaximumSeconds ? "The claim time is out of range." : null;
+	}
+
 	/// <summary>Why <see cref="Close"/> would refuse right now, or null; changes nothing.</summary>
-	public string CheckClose( string id, string staff, SuperuserReportState state, long now )
+	public string CheckClose( string id, string staff, SuperuserReportState state, long now, string resolution )
 	{
 		var report = ById( id );
 		if ( report is null ) return $"There is no report {id}.";
 		if ( !report.IsOpen ) return $"Report {report.ShortId} is already {(report.State == SuperuserReportState.Handled ? "handled" : "dismissed")}.";
 		if ( state == SuperuserReportState.Open ) return "Close a report as handled or dismissed.";
 		if ( staff != SuperuserRankResolver.Console && !SuperuserSteamId.IsValid( staff ) ) return "The staff member isn't a valid Steam ID.";
+		if ( resolution != "" && !SuperuserModerationRecord.IsReason( resolution ) ) return $"Use up to {SuperuserModerationRecord.MaximumReasonLength} visible characters for the resolution note.";
 		return now > SuperuserUtc.MaximumSeconds ? "The closing time is out of range." : null;
 	}
 
 	/// <summary>Closes an open report as handled or dismissed.</summary>
-	public string Close( string id, string staff, SuperuserReportState state, long now )
+	public string Close( string id, string staff, SuperuserReportState state, long now, string resolution )
 	{
-		var problem = CheckClose( id, staff, state, now );
+		var problem = CheckClose( id, staff, state, now, resolution );
 		if ( problem is not null ) return problem;
-		ById( id ).Close( staff, state, now );
+		ById( id ).Close( staff, state, now, resolution );
 		return null;
 	}
 
@@ -76,17 +86,29 @@ public sealed class SuperuserReportBook
 		return null;
 	}
 
-	/// <summary>Open reports, newest first, <see cref="SuperuserModerationLedger.PageSize"/> per page.</summary>
-	public List<SuperuserReport> Open( int page )
+	/// <summary>Filter before counting, searching or paging, including closed reports.</summary>
+	public SuperuserReportPage Page( SuperuserReportAccess access, int page, string view, string category, Func<SuperuserReport, bool> search )
 	{
-		var open = new List<SuperuserReport>();
+		var result = new SuperuserReportPage();
+		page = Math.Max( 0, page );
 		for ( var i = _reports.Count - 1; i >= 0; i-- )
-			if ( _reports[i].IsOpen ) open.Add( _reports[i] );
-		var pageSize = SuperuserModerationLedger.PageSize;
-		return open.Skip( Math.Max( 0, page ) * pageSize ).Take( pageSize ).ToList();
+		{
+			var report = _reports[i];
+			if ( !access.Visible( report ) ) continue;
+			if ( report.IsOpen ) result.Open++;
+			if ( !report.Matches( view, category ) || (search is not null && !search( report )) ) continue;
+			result.Add( report, page );
+		}
+		return result;
 	}
 
-	public int OpenCount() => _reports.Count( report => report.IsOpen );
+	public int OpenCount( SuperuserReportAccess access )
+	{
+		var count = 0;
+		foreach ( var report in _reports )
+			if ( report.IsOpen && access.Visible( report ) ) count++;
+		return count;
+	}
 
 	/// <summary>Every report, oldest first (a copy, for saving).</summary>
 	public List<SuperuserReport> All() => _reports.ToList();
@@ -95,17 +117,17 @@ public sealed class SuperuserReportBook
 	public SuperuserReport ById( string id ) => id is not null && _byId.ContainsKey( id ) ? _byId[id] : null;
 
 	/// <summary>Report by exact id or unique prefix of at least <see cref="SuperuserModerationLedger.MinimumPrefix"/> characters; null when missing or ambiguous.</summary>
-	public SuperuserReport Find( string text )
+	public SuperuserReport Find( string text, SuperuserReportAccess access )
 	{
 		var key = (text ?? "").Trim().TrimStart( '#' ).ToLowerInvariant();
 		if ( !SuperuserModerationRecord.IsId( key ) ) return null;
 		var exact = ById( key );
-		if ( exact is not null ) return exact;
+		if ( access.Visible( exact ) ) return exact;
 		if ( key.Length < SuperuserModerationLedger.MinimumPrefix ) return null;
 		SuperuserReport found = null;
 		for ( var i = 0; i < _reports.Count && i < MaximumReports; i++ )
 		{
-			if ( !_reports[i].Id.StartsWith( key ) ) continue;
+			if ( !_reports[i].Id.StartsWith( key ) || !access.Visible( _reports[i] ) ) continue;
 			if ( found is not null ) return null;
 			found = _reports[i];
 		}
@@ -114,14 +136,14 @@ public sealed class SuperuserReportBook
 	}
 
 	/// <summary>Why <see cref="Find"/> found nothing for this text, in plain words; null when it finds a report.</summary>
-	public string LookupProblem( string text )
+	public string LookupProblem( string text, SuperuserReportAccess access )
 	{
-		if ( Find( text ) is not null ) return null;
+		if ( Find( text, access ) is not null ) return null;
 		var key = (text ?? "").Trim().TrimStart( '#' ).ToLowerInvariant();
 		if ( !SuperuserModerationRecord.IsId( key ) ) return "A report ID is hex digits, like 3f2a9c1d.";
 		if ( key.Length < SuperuserModerationLedger.MinimumPrefix ) return $"Type at least {SuperuserModerationLedger.MinimumPrefix} characters of the report ID.";
 		for ( var i = 0; i < _reports.Count && i < MaximumReports; i++ )
-			if ( _reports[i].Id.StartsWith( key ) ) return $"Several reports start with {key}; type more of the ID.";
+			if ( _reports[i].Id.StartsWith( key ) && access.Visible( _reports[i] ) ) return $"Several reports start with {key}; type more of the ID.";
 		return $"There is no report {key}.";
 	}
 

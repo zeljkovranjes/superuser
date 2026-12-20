@@ -144,6 +144,8 @@ public sealed class SuperuserJournal
 	/// <summary>Writes the command's intent alone, before a handler whose effects Superuser can't journal runs.</summary>
 	public string WriteIntent( SuperuserStore store ) => _intentWritten ? null : Write( store, null, null );
 
+	public bool HasWrittenIntent => _intent is not null && _intentWritten;
+
 	/// <summary>The command ended: when it wrote to the journal, its outcome follows. A failure is only a warning.</summary>
 	public void End( SuperuserStore store, SuperuserAuditEntry outcome )
 	{

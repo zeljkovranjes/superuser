@@ -458,12 +458,18 @@ public static class Superuser
 		state.StaffKeysChanged();
 	}
 
+	/// <summary>Stamp a new investigation event once, not when loading history or reviewing an existing event.</summary>
+	public static long LogArrival() => State().Menu.Audit.NextArrival;
+
 	/// <summary>One of the module's menu lists changed (host only, any time): staff showing it fetch their page again.</summary>
 	public static void MenuChanged( string list )
 	{
 		var state = State();
 		if ( state.Menu.ListOwner( list ) is not null ) state.Menu.Bump( list );
 	}
+
+	/// <summary>A module's player badge or profile controls changed. Refresh open profiles, not the roster.</summary>
+	public static void PlayerProfileChanged() => State().Menu.Bump( "profile" );
 
 	/// <summary>
 	/// Puts a problem on Home for staff holding <paramref name="permission"/> ("" any staff member), until cleared or the
@@ -567,10 +573,10 @@ public static class Superuser
 	public static bool HasGamePermission( Connection player, string permission )
 	{
 		if ( !SuperuserHost.IsHostMachine() || player is null || !SuperuserKey.IsValid( "native." + permission ) || permission == "superuser.delegated" ) return false;
-		if ( player.IsHost || player.HasPermission( "admin" ) || player.HasPermission( permission ) ) return true;
 		var host = SuperuserHost.Find( Game.ActiveScene );
 		var state = host is null ? null : host.State;
 		var id = SuperuserHostState.PlayerId( player );
+		if ( (state is null || !state.IsReady || !state.Resolver.Testing( id )) && (player.IsHost || player.HasPermission( "admin" ) || player.HasPermission( permission )) ) return true;
 		return id is not null && state is not null && state.IsReady && (state.Has( id, "native.admin" ) || state.Has( id, "native." + permission ));
 	}
 
@@ -581,7 +587,8 @@ public static class Superuser
 		if ( id is null ) return false;
 		var host = SuperuserHost.Find( Game.ActiveScene );
 		if ( host is null || host.State is null ) throw new Exception( "This part of Superuser runs on the host only." );
-		return host.State.Has( id, permission ) || (host.State.IsPermission( permission ) && host.State.IsRuntimeOwner( host.Adapter, player ));
+		return host.State.Has( id, permission ) || ((host.State.Resolver is null || !host.State.Resolver.Testing( id ))
+			&& host.State.IsPermission( permission ) && host.State.IsRuntimeOwner( host.Adapter, player ));
 	}
 
 	/// <summary>

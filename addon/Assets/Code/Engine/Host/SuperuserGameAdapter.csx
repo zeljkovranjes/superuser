@@ -9,8 +9,31 @@ public class SuperuserGameAdapter : Component
 	/// <summary>On the host: whether the game counts this player as an admin (an owner while online).</summary>
 	public virtual bool IsGameAdmin( Connection connection ) => false;
 
+	/// <summary>On the host, apply one authorized sBreen action to the selected player or map.</summary>
+	public virtual SuperuserCommandResult ScriptAction( Connection caller, string module, string verb, Connection target, string value ) =>
+		SuperuserCommandResult.Refused( "unsupported", "This game does not support that action." );
+
+	/// <summary>Release only the holds and pending actions belonging to this script.</summary>
+	public virtual void ScriptStop( string module )
+	{
+	}
+
 	/// <summary>Whether this game can stop a player's voice reaching everyone.</summary>
 	public virtual bool CanGag() => false;
+
+	/// <summary>Optional game-specific roster and native scoreboard adapter. Other games use the shared renderer.</summary>
+	public virtual SBRosterGame ScriptRoster() => null;
+
+	public virtual Connection ScriptOwner( GameObject target ) => null;
+	public virtual SBHudReadout ScriptHud() => null;
+	public virtual SBPropHost ScriptProtection() => null;
+	public virtual SBWorldSignalGame ScriptWorld() => null;
+	public virtual SBWeaponHost ScriptWeapons() => null;
+	public virtual SBInteractions ScriptInteractions() => null;
+	public virtual SBContactGame ScriptContacts( SBInstance instance ) => null;
+	public virtual bool ScriptTravel( Connection who, string center ) => false;
+	public virtual SBValue ScriptQuery( SBInstance instance, string name, List<SBValue> args ) => throw new Exception( "Game queries are not supported in this game." );
+	public virtual void ScriptExports( SBAddons addons ) { }
 
 	/// <summary>On every machine, about once a second: stop playing these players' voices (comma separated Steam IDs).</summary>
 	public virtual void Silence( string gagged )
@@ -33,6 +56,15 @@ public class SuperuserGameAdapter : Component
 	/// </summary>
 	public virtual string GameSettings() => "";
 
+	/// <summary>Declare game-specific Core policy before the host builds its permissions and starts modules.</summary>
+	public virtual void DeclareGamePolicy( SuperuserHostState state )
+	{
+	}
+
+	/// <summary>Host-only rule list suggestions, as a bounded JSON array of {"key","name","icon"} (icon optional).
+	/// Read only for staff with access to a registered_tools list. Cache the snapshot across subscribers.</summary>
+	public virtual string RegisteredTools() => "[]";
+
 	/// <summary>On the original dedicated host, after journal recovery and before modules start.</summary>
 	public virtual void RestoreGameSettings()
 	{
@@ -54,6 +86,7 @@ public class SuperuserGameAdapter : Component
 	/// this object.
 	/// </summary>
 	public virtual GameObject Body( Connection player ) => null;
+	public virtual bool LocalNoclip() => false;
 
 	/// <summary>
 	/// On the host: the player an object belongs to: the player whose body it is part of, else the owner of its root

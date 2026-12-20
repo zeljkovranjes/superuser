@@ -1,0 +1,143 @@
+@import "/Code/UI/Controls/_tokens.scss";
+
+.sb-style-input
+{
+	flex-direction: column;
+	width: 100%;
+	min-width: 0;
+	height: 88px;
+	flex-shrink: 0;
+	gap: $s-2;
+	.style-measure { display: none; }
+	.style-bar
+	{
+		flex-direction: row;
+		align-items: center;
+		min-width: 0;
+		flex-shrink: 0;
+		height: $bar-h;
+		padding: 0 $s-1 0 $s-3;
+		gap: $s-2;
+		background-color: $bg-well;
+		border-radius: $radius;
+		transition: background-color $t-hover $ease-out;
+		&:hover { background-color: $bg-well-hover; }
+		&:focus-within { outline: 1px solid $accent; }
+	}
+	.style-field
+	{
+		flex-grow: 1;
+		flex-basis: 0;
+		min-width: 0;
+		height: 100%;
+		align-items: center;
+		cursor: text;
+		font-family: $font-ui;
+		font-size: $fs-body;
+		color: $text;
+		caret-color: $accent;
+		background-color: transparent;
+		overflow: hidden;
+		scrollbar-width: 0px;
+		scrollbar-gutter: auto;
+	}
+	.style-tools
+	{
+		flex-shrink: 0;
+		min-width: 0;
+		height: $row;
+		gap: $s-1;
+		.superuser-button
+		{
+			min-width: $hit;
+			flex-shrink: 1;
+			padding: 0 6px;
+			font-size: $fs-kbd;
+			border-radius: $radius-sm;
+			color: $text-soft;
+			&:hover, &:focus { color: $text; }
+			&:last-child { margin-left: auto; color: $accent; }
+		}
+	}
+}
+
+// These use the menu's layer host rather than sitting under a scrollable form.
+.superuser-popover.sb-style-suggest
+{
+	width: 438px;
+	padding: $s-1;
+	border: 1px solid $control-edge;
+	border-radius: $radius-popover;
+	.hidden { display: none; }
+	.style-list
+	{
+		flex-direction: column;
+		min-height: 0;
+		max-height: 240px;
+		flex-shrink: 1;
+		overflow-x: hidden;
+		overflow-y: scroll;
+		scrollbar-width: 0px;
+		scrollbar-gutter: auto;
+		scrollbar { display: none; }
+	}
+	.style-space { flex-shrink: 0; }
+	.style-option
+	{
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 0;
+		gap: $s-2;
+		padding: 0 $s-2;
+		border-radius: $radius-sm;
+		cursor: pointer;
+		transition: background-color $t-hover $ease-out;
+		&:hover { background-color: $row-hover; }
+		&.active { background-color: $bg-selected; .style-name { color: $accent; } }
+		&.active:hover { background-color: $row-selected-hover; }
+		&:active, &.active:active { background-color: $tone-press; }
+		> * { pointer-events: none; }
+	}
+	.style-words { flex-direction: column; min-width: 0; flex-grow: 1; flex-basis: 0; gap: 2px; }
+	.style-title { align-items: center; min-width: 0; gap: $s-2; font-family: $font-ui; }
+	.style-name { flex-shrink: 0; max-width: 60%; font-size: $fs-label; color: $text; }
+	.style-args { min-width: 0; flex-shrink: 1; font-size: $fs-badge; color: $text-time; }
+	.style-help { font-family: $font-body; font-size: $fs-kbd; color: $text-2; }
+	.style-color { width: 24px; height: 16px; flex-shrink: 0; border-radius: $radius-compact; outline: 1px solid $control-edge; }
+}
+
+.sb-style-color .style-actions, .sb-style-gradient .style-stop
+{
+	align-items: center;
+	gap: $s-2;
+	justify-content: space-between;
+}
+
+.superuser-popover.sb-style-gradient
+{
+	width: 320px;
+	.style-caption { width: 42px; font-size: $fs-label; color: $text-2; }
+	.style-stop .superuser-swatch { height: $row; width: $hit; }
+	.style-stop .swatch-hex { flex-grow: 1; }
+	.using-rank { color: $accent; background-color: rgba( $accent, $status-fill ); }
+	.superuser-segmented { width: 100%; min-width: 0; .cell-label { font-size: $fs-kbd; } }
+}
+
+.superuser-popover.sb-style-letters
+{
+	width: 320px;
+	.style-tip { color: $text-2; font-size: $fs-label; white-space: normal; }
+	.style-strip
+	{
+		flex-direction: row;
+		flex-wrap: wrap;
+		max-height: 212px;
+		gap: $s-1;
+		overflow-x: hidden;
+		overflow-y: scroll;
+		scrollbar-width: 0px;
+		scrollbar-gutter: auto;
+		scrollbar { display: none; }
+	}
+	.superuser-button { width: $hit; padding: 0; border-radius: $radius-sm; font-family: $font-ui; }
+}

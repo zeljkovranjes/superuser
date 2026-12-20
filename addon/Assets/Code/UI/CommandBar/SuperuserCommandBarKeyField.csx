@@ -3,7 +3,7 @@
 /// the game keeps or the menu's own key is refused with the reason, any other becomes the command bar's key. A text
 /// field, so the key pressed goes to it and never to the game.
 /// </summary>
-public sealed class SuperuserCommandBarKeyField : Sandbox.UI.TextEntry
+public sealed class SuperuserCommandBarKeyField : SuperuserEntry
 {
 	const string Waiting = "Press a key";
 

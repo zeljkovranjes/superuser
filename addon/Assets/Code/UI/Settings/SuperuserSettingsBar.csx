@@ -55,6 +55,7 @@ public sealed class SuperuserSettingsBar : Sandbox.UI.Panel
 	{
 		_query = _search.Text ?? "";
 		var filter = _query.Trim().ToLowerInvariant();
+		_scroll.SetClass( "filtering", filter != "" );
 		var count = 0;
 		var matches = 0;
 		var seen = 0;

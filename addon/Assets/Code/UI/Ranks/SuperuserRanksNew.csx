@@ -11,11 +11,16 @@ public sealed class SuperuserRanksNew : Sandbox.UI.Panel
 	SuperuserDropdown _parent;
 	Sandbox.UI.Label _problem;
 
-	public static void Open( Sandbox.UI.Panel anyPanel, SuperuserRanksContext context )
+	string _source;
+
+	public static void Open( Sandbox.UI.Panel anyPanel, SuperuserRanksContext context, string source )
 	{
-		if ( !SuperuserRanksRules.MayEdit( context.Data ) ) return;
-		var modal = SuperuserModal.Open( anyPanel, "m", SuperuserLocale.Text( "New rank" ), SuperuserLocale.Text( "Give it permissions and members once it exists." ) );
+		if ( !SuperuserRanksRules.MayEdit( context.Data ) || context.Ranks.Count >= SuperuserRanksRules.MostRanks ) return;
+		if ( source == SuperuserRanksRules.Owner || (source != "" && context.Find( source ) is null) ) return;
+		var title = source == "" ? SuperuserLocale.Text( "New Rank" ) : SuperuserLocale.Text( "Duplicate rank" );
+		var modal = SuperuserModal.Open( anyPanel, "sm", title, source == "" ? SuperuserLocale.Text( "Set the display name and color after creating the rank." ) : context.Title( source ) );
 		var maker = modal.Body.AddChild( new SuperuserRanksNew() );
+		maker._source = source;
 		maker.Fill( modal, context );
 	}
 
@@ -29,36 +34,44 @@ public sealed class SuperuserRanksNew : Sandbox.UI.Panel
 	{
 		_modal = modal;
 		_context = context;
-		AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Name" ) ) ).AddClass( "ranks-field-title" );
+		SectionHeader.Add( this, SuperuserLocale.Text( "Rank ID" ) );
 		_id = AddChild( new SuperuserTextField() );
 		_id.AddClass( "superuser-field" );
 		_id.Placeholder = SuperuserLocale.Text( "Lowercase, e.g. trusted or senior-mod" );
 		_id.MaxLength = 32;
-		AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Immunity" ) ) ).AddClass( "ranks-field-title" );
+		if ( _source == "" ) Defaults( context );
+		else AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Copies immunity, color, inheritance, permissions and punishment limits. Members and gameplay overrides stay with the original." ), "ranks-note" ) );
+		_problem = AddChild( new Sandbox.UI.Label( "", "ranks-problem hidden" ) );
+		System.Action cancel = modal.Close;
+		modal.AddAction( SuperuserLocale.Text( "Cancel" ), "ghost", cancel );
+		System.Action create = Create;
+		modal.AddAction( SuperuserLocale.Text( _source == "" ? "Create rank" : "Duplicate" ), "primary", create );
+		_id.Focus();
+	}
+
+	void Defaults( SuperuserRanksContext context )
+	{
+		SectionHeader.Add( this, SuperuserLocale.Text( "Immunity" ) );
 		_immunity = AddChild( new SuperuserSlider() );
 		_immunity.Min = 0f;
 		_immunity.Max = 99f;
 		_immunity.Step = 1f;
 		_immunity.Decimals = 0;
 		_immunity.Set( 5f, false );
-		AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Inherits" ) ) ).AddClass( "ranks-field-title" );
+		SectionHeader.Add( this, SuperuserLocale.Text( "Inherits" ) );
 		_parent = AddChild( new SuperuserDropdown() );
+		_parent.SearchById = true;
 		_parent.Add( "", SuperuserLocale.Text( "Nothing" ) );
 		var ranks = context.Ranks;
 		for ( int i = 0; i < ranks.Count; i++ )
 			if ( ranks[i].Id != SuperuserRanksRules.Owner ) _parent.Add( ranks[i].Id, SuperuserRanksRules.Title( ranks[i] ) );
 		_parent.Set( SuperuserRanksRules.Player, false );
-		_problem = AddChild( new Sandbox.UI.Label( "" ) );
-		_problem.AddClass( "ranks-problem" );
-		System.Action cancel = modal.Close;
-		modal.AddAction( SuperuserLocale.Text( "Cancel" ), "secondary", cancel );
-		System.Action create = Create;
-		modal.AddAction( SuperuserLocale.Text( "Create rank" ), "primary", create ).Tooltip = "/group create <rank> <immunity> [inherits]";
-		_id.Focus();
 	}
 
 	void Create()
 	{
+		if ( !SuperuserRanksRules.MayEdit( _context.Data ) || (_source != "" && _context.Find( _source ) is null) ) { _modal.Close(); return; }
+		_problem.RemoveClass( "hidden" );
 		var id = (_id.Text ?? "").Trim().ToLowerInvariant();
 		if ( !SuperuserKey.IsValid( id ) || id.Contains( "." ) )
 		{
@@ -70,9 +83,13 @@ public sealed class SuperuserRanksNew : Sandbox.UI.Panel
 			_problem.Text = "There is already a rank called " + id + ".";
 			return;
 		}
-		var immunity = (int)MathF.Round( _immunity.Value );
-		var parent = _parent.Value == "" ? "none" : _parent.Value;
-		var line = "group create " + id + " " + immunity + " " + parent;
-		if ( SuperuserMenuSections.Change( this, line, "Created " + id, "group delete " + id ) != 0 ) _modal.Close();
+		var line = _source != "" ? "group duplicate " + id + " " + _source
+			: "group create " + id + " " + (int)MathF.Round( _immunity.Value ) + " " + (_parent.Value == "" ? "none" : _parent.Value);
+		var request = SuperuserMenuSections.Change( this, line, "Created " + id, "group delete " + id );
+		if ( request == 0 ) return;
+		var context = _context;
+		System.Action select = () => { context.Created = id; };
+		context.Data.Result( request ).OnSuccess = select;
+		_modal.Close();
 	}
 }

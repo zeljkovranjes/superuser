@@ -21,7 +21,9 @@ public static class SuperuserSettingActions
 		var name = dispatch.Command.Name;
 		if ( dispatch.Owner != SuperuserDispatcher.SuperuserOwner || (name != "set" && name != "reset") ) return null;
 		var key = dispatch.Arguments.Text( "key" ).ToLowerInvariant();
-		var owners = OwnersRefusal( state, actor, state.Settings.Registry.Definition( key ) );
+		var definition = state.Settings.Registry.Definition( key );
+		if ( !SBAssetService.Allowed( state, actor, definition ) ) return Refused( "denied", "Permission to edit this picker is required." );
+		var owners = OwnersRefusal( state, actor, definition );
 		if ( owners is not null ) return owners;
 		var decision = state.Resolver.MayChangeSetting( actor, key );
 		return decision.IsAllowed ? null : Refused( "denied", decision.Reason );
@@ -65,15 +67,21 @@ public static class SuperuserSettingActions
 		if ( !decision.IsAllowed ) return Refused( "denied", decision.Reason );
 		var refused = OwnersRefusal( state, actor, definition ) ?? (rank == "" ? null : RankRefusal( state, actor, rank ));
 		if ( refused is not null ) return refused;
-		if ( edit ) return EditList( state, definition, value, flag == AddFlag );
-		return reset ? Reset( state, definition, rank ) : Change( state, definition, rank, value );
+		if ( !SBAssetService.Allowed( state, actor, definition ) ) return Refused( "denied", "Permission to edit this picker is required." );
+		if ( edit ) return EditList( state, actor, definition, value, flag == AddFlag );
+		return reset ? Reset( state, actor, definition, rank ) : Change( state, actor, definition, rank, value );
 	}
 
 	// Read and commit synchronously on the host. Undo also changes just this entry, even after other edits.
-	static SuperuserCommandResult EditList( SuperuserHostState state, SuperuserSettingDefinition definition, string text, bool add )
+	static SuperuserCommandResult EditList( SuperuserHostState state, string actor, SuperuserSettingDefinition definition, string text, bool add )
 	{
 		var edit = new SuperuserSettingListEdit( state.Settings.Registry, definition, text, add );
 		if ( edit.Problem is not null ) return Refused( edit.NoChange ? "nochange" : "invalid", edit.Problem );
+		if ( add )
+		{
+			var problem = state.Settings.Assets.Refusal( state, actor, definition, state.Settings.Registry.Value( definition.Key ), edit.Value );
+			if ( problem is not null ) return Refused( "invalid", problem );
+		}
 		var failed = Commit( state, definition, "", edit.Value );
 		if ( failed is not null ) return failed;
 		var undo = $"set {definition.Key} {Quote( edit.Item )} {(add ? RemoveFlag : AddFlag)}";
@@ -110,6 +118,8 @@ public static class SuperuserSettingActions
 				count++;
 				continue;
 			}
+			var problem = state.Settings.Assets.Refusal( state, actor, definition, value, definition.Default );
+			if ( problem is not null ) return Refused( "invalid", problem );
 			if ( !modules.ContainsKey( definition.Module ) ) modules[definition.Module] = new List<string>();
 			modules[definition.Module].Add( name );
 		}
@@ -134,7 +144,7 @@ public static class SuperuserSettingActions
 		return group != "" ? group : page == "settings" ? "Server" : "Settings";
 	}
 
-	static SuperuserCommandResult Change( SuperuserHostState state, SuperuserSettingDefinition definition, string rank, string value )
+	static SuperuserCommandResult Change( SuperuserHostState state, string actor, SuperuserSettingDefinition definition, string rank, string value )
 	{
 		var problem = definition.Refusal( value );
 		if ( problem is not null ) return Refused( "invalid", problem );
@@ -143,6 +153,8 @@ public static class SuperuserSettingActions
 		var wanted = definition.Canonical( value );
 		var old = rank == "" ? registry.Value( key ) : registry.Override( key, rank );
 		if ( old == wanted ) return Refused( "nochange", $"{Label( definition )} is already {Show( wanted )}{For( rank )}." );
+		problem = state.Settings.Assets.Refusal( state, actor, definition, old, wanted );
+		if ( problem is not null ) return Refused( "invalid", problem );
 		var failed = Commit( state, definition, rank, wanted );
 		if ( failed is not null ) return failed;
 		var undo = old is null ? $"reset {key} {RankFlag} {rank}" : $"set {key} {Quote( old )}{RankSuffix( rank )}";
@@ -150,11 +162,11 @@ public static class SuperuserSettingActions
 		var lowered = key == SuperuserCoreSettings.AuditRetention && old is not null && SuperuserSettingDefinition.NumberOf( wanted ) < SuperuserSettingDefinition.NumberOf( old );
 		// Deleted days can't come back, so no Undo is offered for that
 		if ( lowered )
-			return SuperuserCommandResult.Success( $"{Label( definition )} is now {Show( wanted )} (was {Show( old )}). Audit days older than {Show( wanted )} days are deleted at the next check and can't be brought back." );
+			return SuperuserCommandResult.Success( $"{Label( definition )} is now {Show( wanted )} (was {Show( old )}). Older logs, including public chat, are permanently deleted at the next check." );
 		return SuperuserCommandResult.Undoable( $"{Label( definition )} is now {Show( wanted )}{For( rank )} (was {was}).", undo );
 	}
 
-	static SuperuserCommandResult Reset( SuperuserHostState state, SuperuserSettingDefinition definition, string rank )
+	static SuperuserCommandResult Reset( SuperuserHostState state, string actor, SuperuserSettingDefinition definition, string rank )
 	{
 		var key = definition.Key;
 		var saved = state.Data.Settings.Find( definition.Module );
@@ -162,6 +174,11 @@ public static class SuperuserSettingActions
 		if ( stored is null )
 			return Refused( "nochange", rank == "" ? $"{Label( definition )} is already at its default, {Show( definition.Default )}." : $"{rank} has no value of its own for {key}." );
 		var old = rank == "" ? state.Settings.Registry.Value( key ) : state.Settings.Registry.Override( key, rank ) ?? stored;
+		if ( rank == "" )
+		{
+			var problem = state.Settings.Assets.Refusal( state, actor, definition, old, definition.Default );
+			if ( problem is not null ) return Refused( "invalid", problem );
+		}
 		var failed = Commit( state, definition, rank, null );
 		if ( failed is not null ) return failed;
 		var undo = $"set {key} {Quote( old )}{RankSuffix( rank )}";
@@ -229,7 +246,7 @@ public static class SuperuserSettingActions
 			case "delete": return Delete( state, module, name );
 		}
 
-		return Load( state, module, name, arguments.Has( "group" ) ? arguments.Text( "group" ) : "" );
+		return Load( state, actor, module, name, arguments.Has( "group" ) ? arguments.Text( "group" ) : "" );
 	}
 
 	static SuperuserCommandResult List( SuperuserHostState state, string module )
@@ -270,7 +287,7 @@ public static class SuperuserSettingActions
 
 	// Every setting of the module in the group that the preset sets differently, as one change; the values before go
 	// to the "previous" preset first, so loading that undoes it
-	static SuperuserCommandResult Load( SuperuserHostState state, string module, string name, string group )
+	static SuperuserCommandResult Load( SuperuserHostState state, string actor, string module, string name, string group )
 	{
 		var registry = state.Settings.Registry;
 		var preset = registry.Preset( module, name, state.Data.Settings );
@@ -285,6 +302,8 @@ public static class SuperuserSettingActions
 			if ( !preset.ContainsKey( definition.Key ) || definition.Refusal( preset[definition.Key] ) is not null ) continue;
 			var value = definition.Canonical( preset[definition.Key] );
 			if ( value == registry.Value( definition.Key ) ) continue;
+			var refusal = state.Settings.Assets.Refusal( state, actor, definition, registry.Value( definition.Key ), value );
+			if ( refusal is not null ) return Refused( "invalid", refusal );
 			keys.Add( definition.Key );
 			values.Add( value );
 		}

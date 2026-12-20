@@ -5,7 +5,7 @@
 /// </summary>
 public static class SuperuserMenuParts
 {
-	public const string SuperuserVersion = "0.1.0";
+	public const string SuperuserVersion = "0.1.4";
 	const int MostProblems = 16;
 
 	/// <summary>Sent once to someone who lost every staff permission: the client drops the menu and its data.</summary>
@@ -20,7 +20,8 @@ public static class SuperuserMenuParts
 	}
 
 	// Settings a staff member may change, sent whole (the Settings section searches and groups them itself)
-	public const int MostSettings = 512;
+	public const int MostSettings = SuperuserSettingRegistry.MaximumSettings + SuperuserSettings.MaximumGameSettings;
+	public const int MostTools = 512;
 
 	/// <summary>The parts that changed for <paramref name="subscriber"/> since they last got them; null when none did.</summary>
 	public static string Changes( SuperuserHostState state, SuperuserHost host, SuperuserMenuHost menu, SuperuserMenuSubscriber subscriber )
@@ -29,13 +30,27 @@ public static class SuperuserMenuParts
 		var message = new JsonObject();
 		var any = false;
 		if ( Add( message, subscriber, "access", Access( state, id ) ) ) any = true;
-		if ( Add( message, subscriber, "server", Server( state, menu ) ) ) any = true;
+		if ( Add( message, subscriber, "server", Server( state, menu, id ) ) ) any = true;
 		if ( Add( message, subscriber, "online", SuperuserMenuPlayerLists.Pushed( state, menu, id ) ) ) any = true;
 		if ( Add( message, subscriber, "problems", Problems( state, id ) ) ) any = true;
 		if ( Add( message, subscriber, "activity", Activity( state, menu, id ) ) ) any = true;
 		if ( Add( message, subscriber, "commands", SuperuserMenuCommandsJson.Catalog( state, id ) ) ) any = true;
 		if ( Add( message, subscriber, "modules", Modules( state, id ) ) ) any = true;
-		if ( Add( message, subscriber, "settings", SuperuserSettings.Visible( state, id, MostSettings ) ) ) any = true;
+		if ( Add( message, subscriber, "views", menu.ScriptViews.Views( state, id ) ) ) any = true;
+		var settings = SuperuserSettings.Visible( state, id, MostSettings );
+		var settingsChanged = Add( message, subscriber, "settings", settings );
+		if ( settingsChanged ) any = true;
+		// Keep the catalog after settings, even when a large snapshot is split into separate messages.
+		if ( subscriber.WantsRegisteredTools( settingsChanged ? settings : null ) )
+		{
+			var adapter = host.Adapter;
+			var tools = adapter is null ? "[]" : adapter.RegisteredTools();
+			if ( subscriber.Differs( "registeredTools", tools ) )
+			{
+				message["registeredTools"] = JsonNode.Parse( tools );
+				any = true;
+			}
+		}
 		if ( Add( message, subscriber, "logs", Logs( state, menu, id ) ) ) any = true;
 		if ( Add( message, subscriber, "versions", Versions( menu ) ) ) any = true;
 		if ( !any ) return null;
@@ -68,7 +83,7 @@ public static class SuperuserMenuParts
 		return json;
 	}
 
-	static JsonObject Server( SuperuserHostState state, SuperuserMenuHost menu )
+	static JsonObject Server( SuperuserHostState state, SuperuserMenuHost menu, string id )
 	{
 		var json = new JsonObject();
 		json["name"] = JsonValue.Create( Networking.ServerName ?? "" );
@@ -78,6 +93,13 @@ public static class SuperuserMenuParts
 		json["started"] = JsonValue.Create( SuperuserMenuJson.Ticks( menu.Started ) );
 		json["version"] = JsonValue.Create( SuperuserVersion );
 		json["dedicated"] = JsonValue.Create( Networking.IsDedicatedServer );
+		// The same broad or per-setting grant checked again by set/reset. Other staff need audit access to read it.
+		var edit = state.Resolver.MayChangeSetting( id, SuperuserCoreSettings.StaffHandoff ).IsAllowed;
+		if ( edit || state.Has( id, SuperuserPermissions.AuditRead ) )
+		{
+			json["handoff"] = JsonValue.Create( state.Settings.Registry.Value( SuperuserCoreSettings.StaffHandoff ) );
+			json["editHandoff"] = JsonValue.Create( edit );
+		}
 		return json;
 	}
 
@@ -100,7 +122,7 @@ public static class SuperuserMenuParts
 
 		if ( state.Has( id, SuperuserPermissions.ReportsRead ) && problems.Count < MostProblems )
 		{
-			var waiting = state.Data.Reports.OpenCount();
+			var waiting = state.Data.Reports.OpenCount( state.ReportAccess( id ) );
 			if ( waiting > 0 )
 			{
 				var title = waiting == 1 ? "1 report waiting" : $"{waiting} reports waiting";
@@ -111,6 +133,7 @@ public static class SuperuserMenuParts
 		foreach ( var problem in state.Menu.ModuleProblems() )
 		{
 			if ( problems.Count >= MostProblems ) break;
+			if ( problem.Owner == "canticheat" && (!state.Has( id, SuperuserPermissions.AuditRead ) || !state.Has( id, "canticheat.view" )) ) continue;
 			if ( problem.Permission == "" ? state.SeesPlayers( id ) : state.Has( id, problem.Permission ) )
 				problems.Add( Problem( problem.Id, problem.Severity, problem.Title, problem.Detail, problem.Section, problem.Key ) );
 		}
@@ -150,16 +173,18 @@ public static class SuperuserMenuParts
 	static JsonArray Activity( SuperuserHostState state, SuperuserMenuHost menu, string id )
 	{
 		var all = state.Has( id, SuperuserPermissions.AuditRead );
+		var view = all && state.Has( id, "canticheat.view" );
 		var activity = new JsonArray();
+		var reports = state.ReportAccess( id );
 		foreach ( var entry in menu.Activity() )
 		{
-			if ( !all && entry.Actor != id ) continue;
+			if ( !SuperuserLogFilter.CanReadAudit( id, entry.Actor, entry.Command, all, view ) ) continue;
+			if ( !reports.AuditVisible( entry.Command, entry.Actor, entry.TargetCount == 0 ? "" : entry.TargetAt( 0 ) ) ) continue;
 			var json = new JsonObject();
 			json["at"] = JsonValue.Create( SuperuserMenuJson.Ticks( entry.Time ) );
 			json["actor"] = JsonValue.Create( entry.ActorName );
 			json["actorSteamId"] = JsonValue.Create( entry.Actor == SuperuserRankResolver.Console ? "" : entry.Actor );
 			json["text"] = JsonValue.Create( entry.Message == "" ? entry.Command + " " + entry.Arguments : entry.Message );
-			json["command"] = JsonValue.Create( "/" + entry.Command + (entry.Arguments == "" ? "" : " " + entry.Arguments) );
 			json["outcome"] = JsonValue.Create( entry.Outcome == "success" ? "ok" : "failed" );
 			activity.Add( json );
 		}
@@ -171,18 +196,9 @@ public static class SuperuserMenuParts
 	static JsonArray Modules( SuperuserHostState state, string id )
 	{
 		var modules = new JsonArray();
+		var details = SeesModules( state, id );
 		foreach ( var entry in state.Modules.Entries() )
-		{
-			var json = new JsonObject();
-			json["id"] = JsonValue.Create( entry.Id == "" ? entry.TypeName : entry.Id );
-			json["title"] = JsonValue.Create( entry.Title );
-			json["version"] = JsonValue.Create( entry.Version );
-			json["author"] = JsonValue.Create( entry.Author );
-			json["running"] = JsonValue.Create( entry.IsRunning );
-			// Why a module isn't running only to who may see the modules; the rail needs only its section
-			json["problem"] = JsonValue.Create( !SeesModules( state, id ) || entry.IsRunning || entry.State == "stopped" || entry.State == "disabled" ? "" : entry.Reason );
-			modules.Add( json );
-		}
+			modules.Add( SuperuserMenuModuleLists.Summary( state, entry, details ) );
 
 		return modules;
 	}
@@ -214,15 +230,21 @@ public static class SuperuserMenuParts
 	{
 		var json = new JsonObject();
 		var kinds = new JsonArray();
+		kinds.Add( JsonValue.Create( "all" ) );
 		kinds.Add( JsonValue.Create( "audit" ) );
 		var all = state.Has( id, SuperuserPermissions.AuditRead );
+		if ( all && (state.Has( id, "canticheat.view" ) && menu.ListOwner( "canticheat.flags" ) == "canticheat" || SBEvidence.Stream( state, id, "anticheat", null )) )
+			kinds.Add( JsonValue.Create( "anticheat" ) );
 		if ( all ) kinds.Add( JsonValue.Create( "connections" ) );
 		if ( state.Has( id, SuperuserPermissions.ChatRead ) ) kinds.Add( JsonValue.Create( "chat" ) );
 		if ( all )
 		{
 			kinds.Add( JsonValue.Create( "spawns" ) );
 			kinds.Add( JsonValue.Create( "kills" ) );
+			if ( state.Activity.HasRows( "damage" ) ) kinds.Add( JsonValue.Create( "damage" ) );
 			kinds.Add( JsonValue.Create( "tools" ) );
+			if ( state.Activity.HasRows( "pickups" ) ) kinds.Add( JsonValue.Create( "pickups" ) );
+			if ( state.Activity.HasRows( "respawns" ) ) kinds.Add( JsonValue.Create( "respawns" ) );
 		}
 		json["kinds"] = kinds;
 		if ( state.Resolver.RankGroup( id ) == SuperuserGroup.OwnerId ) json["store"] = menu.Audit.Store( state );

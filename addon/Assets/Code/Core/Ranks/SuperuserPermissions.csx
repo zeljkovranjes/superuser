@@ -88,8 +88,12 @@ public static class SuperuserPermissions
 	/// <summary>See the installed modules and why any isn't running; admins by default.</summary>
 	public const string ModulesView = "admin.modules.view";
 
+	public const string ScriptMap = "admin.world.map";
+	public const string ScriptProps = "admin.world.props";
+
 	/// <summary>Create, change and delete ranks and direct entries; owners only (no group has it by default).</summary>
 	public const string RanksDefine = "admin.ranks.define";
+	public const string TestRank = "admin.ranks.test";
 
 	/// <summary>Set how long the audit log is kept and export it; owners only (no group has it by default).</summary>
 	public const string AuditManage = "admin.audit.manage";
@@ -106,7 +110,10 @@ public static class SuperuserPermissions
 		Help, ResultsOwn, Kick, Warn, Unwarn, Note, Gag, Ungag, Ban, Unban, UnbanOwn, BanIp, Amend, AmendOwn, History, Screenshot, Ip, PlayersView, Punish, PunishmentManage,
 		Rollback, Report, ReportsRead, ReportsHandle,
 		LimitsBypass, EvasionReview, EvasionBypass, ChatRead, AuditRead, PermissionsExplain, SecurityManage, SettingsEdit, SettingsPresets,
-		RanksManage, ModulesManage, ModulesView, Vanish, RanksDefine, AuditManage, StorageManage, StorageRemote,
+		RanksManage, ModulesManage, ModulesView, Vanish, RanksDefine, TestRank, AuditManage, StorageManage, StorageRemote,
+		ScriptMap, ScriptProps, "admin.players.goto", "admin.players.bring", "admin.players.hp", "admin.players.freeze", "admin.players.unfreeze",
+		"admin.players.slay", "admin.players.respawn", "admin.players.god", "admin.players.armor", "admin.players.movement",
+		"admin.players.jail", "admin.players.teleport", "admin.world.lock",
 	};
 
 	/// <summary>
@@ -120,6 +127,9 @@ public static class SuperuserPermissions
 		Punish, PunishmentManage, Rollback, ReportsRead, ReportsHandle, LimitsBypass, EvasionReview, ChatRead, AuditRead,
 		PermissionsExplain, SecurityManage, SettingsEdit, SettingsPresets, RanksManage, ModulesManage, ModulesView, Vanish,
 		RanksDefine, AuditManage, StorageManage, StorageRemote,
+		ScriptMap, ScriptProps, "admin.players.goto", "admin.players.bring", "admin.players.hp", "admin.players.freeze", "admin.players.unfreeze",
+		"admin.players.slay", "admin.players.respawn", "admin.players.god", "admin.players.armor", "admin.players.movement",
+		"admin.players.jail", "admin.players.teleport", "admin.world.lock",
 	};
 
 	/// <summary>The keys that open the players lists and profiles: viewing, or any player action.</summary>

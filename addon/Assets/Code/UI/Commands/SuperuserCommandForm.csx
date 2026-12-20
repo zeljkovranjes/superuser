@@ -1,210 +1,304 @@
-/// <summary>
-/// One command's form, made from its argument descriptors: its name and what it does, a row per argument (a player
-/// picker, a duration with presets, a number, a toggle, a choice or text; the argument's help in the name's tooltip,
-/// optional ones say so), and the button that runs it. The values are checked here as the host will read them
-/// (<see cref="SuperuserArgumentParser"/>: the field at fault gets a red ring and the reason shows under the button);
-/// a change that can't be undone (kick, a permanent ban) asks first, everything else runs at once and offers Undo
-/// when the host says how. The answer shows under the button in its outcome's colour, with the host's rows as a table.
-/// </summary>
+/// <summary>On-demand command runner. The same host request and validation path serves forms, zero-argument actions and recents.</summary>
 public sealed class SuperuserCommandForm : Sandbox.UI.Panel
 {
-	// A listing shows at most this many of the host's rows
+	const string StyleSheetPath = "/Code/UI/Commands/SuperuserCommandForm.scss";
 	const int MostRows = 200;
-
+	SuperuserMenuRoot _root;
+	SuperuserModal _modal;
+	SuperuserModal _question;
 	SuperuserCommandDescriptor _command;
 	List<SuperuserCommandField> _fields = new List<SuperuserCommandField>();
-	List<string> _values = new List<string>();
-	SuperuserButton _run;
-	Sandbox.UI.Label _outcome;
-	Sandbox.UI.Panel _table;
-	int _request;
+	System.Action<string, List<string>> _executed;
+	Sandbox.UI.Label _preview;
+	Sandbox.UI.Label _error;
+	List<string> _direct;
+	List<string> _draft;
+	int _access;
+	bool _sensitive;
+	bool _focusPending;
+	bool _closed;
 
-	/// <summary>The command it runs.</summary>
 	public string CommandName => _command.Name;
+	public bool IsOpen => !_closed && _modal.IsValid() && !_modal.Layer.IsClosing;
 
-	/// <summary>The request out with the host (0: none, or answered).</summary>
-	public int Request => _request;
-
-	public SuperuserCommandForm( SuperuserCommandDescriptor command, string confirm, List<string> kept )
+	/// <summary>Only an explicit Run asks to send now. A deep link or typed prefill always waits for submission.</summary>
+	public static SuperuserCommandForm Open( Sandbox.UI.Panel from, SuperuserCommandDescriptor command, List<string> values,
+		System.Action<string, List<string>> executed, bool runNow )
 	{
+		var root = SuperuserMenuSections.Root( from );
+		if ( root is null || !Allowed( root, command ) ) return null;
+		List<string> direct = null;
+		if ( runNow )
+		{
+			// Own the snapshot: resolving a typed target to its ID must not mutate recents or a caller's draft.
+			direct = values is null ? new List<string>() : values.ToList();
+			var problem = Check( root.Data, command, direct );
+			if ( problem != "" )
+			{
+				SuperuserToasts.Show( root, problem, "error", "", null );
+				return null;
+			}
+			if ( !Confirm( root.Data, command, direct ) )
+			{
+				Send( root, command, direct, executed );
+				return null;
+			}
+		}
+		var modal = SuperuserModal.Open( from, runNow || command.Arguments.Count == 0 ? "sm" : "md", command.Name, command.Description );
+		StyleRunner( modal );
+		var form = modal.Body.AddChild( new SuperuserCommandForm() );
+		form.Build( root, modal, command, values, direct, executed );
+		return form;
+	}
+
+	static void StyleRunner( SuperuserModal modal )
+	{
+		modal.StyleSheet.Load( StyleSheetPath );
+		modal.AddClass( "command-runner" );
+		modal.CloseButton.Tooltip = "";
+	}
+
+	static bool Allowed( SuperuserMenuRoot root, SuperuserCommandDescriptor command )
+	{
+		return root.IsOpen && root.Data.Commands().Contains( command ) && SuperuserMenuCommandPages.Allowed( root.Data, command );
+	}
+
+	static bool Confirm( SuperuserMenuData data, SuperuserCommandDescriptor command, List<string> values )
+	{
+		var confirm = data.CommandInfo( command.Name ).Confirm;
+		if ( command.Arguments.Count == 0 ) return command.ExecutionPolicy == SuperuserExecutionPolicy.ChangesState || !string.IsNullOrEmpty( confirm );
+		return SuperuserCommandLine.CantUndo( command, confirm, values );
+	}
+
+	void Build( SuperuserMenuRoot root, SuperuserModal modal, SuperuserCommandDescriptor command, List<string> values,
+		List<string> direct, System.Action<string, List<string>> executed )
+	{
+		_root = root;
+		_access = root.Data.LogAccessVersion;
+		_modal = modal;
 		_command = command;
+		_executed = executed;
+		_sensitive = SuperuserCommandLine.Sensitive( command );
+		_direct = direct;
 		AddClass( "command-form" );
-		var title = SuperuserCommandLine.Title( command.Name );
-		var head = AddChild<Sandbox.UI.Panel>( "command-head" );
-		head.AddChild( new Sandbox.UI.Label( title ) ).AddClass( "command-title" );
-		SuperuserText.Clamp( head.AddChild( new Sandbox.UI.Label( command.Description ) ), 3, 18f ).AddClass( "command-description" );
-		head.Tooltip = "/" + command.Syntax();
-		head.TooltipClass = "superuser-tooltip";
-		var rows = AddChild<Sandbox.UI.Panel>( "command-rows" );
-		var arguments = command.Arguments;
-		for ( int i = 0; i < arguments.Count; i++ ) AddRow( rows, arguments[i], kept is not null && i < kept.Count ? kept[i] : null );
-		var actions = AddChild<Sandbox.UI.Panel>( "command-actions" );
 		System.Action run = Run;
-		// Kick and ban (the commands that may ask first) are destructive: red
-		var kind = (confirm ?? "") != "" ? "destructive" : "primary";
-		_run = actions.AddChild( new SuperuserButton( title, kind, run ) );
-		_run.Tooltip = "/" + command.Syntax();
-		_run.TooltipClass = "superuser-tooltip";
-		_outcome = actions.AddChild( new Sandbox.UI.Label( "" ) );
-		_outcome.AddClass( "command-outcome" );
-		SuperuserText.Clip( _outcome );
-		_table = AddChild<Sandbox.UI.Panel>( "command-table" );
-		Confirm = confirm ?? "";
+		System.Action cancel = Close;
+		System.Action closed = Closed;
+		modal.Layer.Closed = closed;
+		var arguments = command.Arguments;
+		var compact = direct is not null || arguments.Count == 0;
+		if ( compact )
+		{
+			if ( _direct is null ) _direct = new List<string>();
+			AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Run this command?" ) + Targets( _direct ) ) ).AddClass( "modal-text" );
+		}
+		else
+		{
+			for ( int i = 0; i < arguments.Count; i++ )
+			{
+				var argument = arguments[i];
+				var title = SuperuserCommandLine.Title( argument.Name ) + (argument.IsOptional ? "?" : "");
+				var row = AddChild( new SuperuserPropertyRow( title, "command" ) );
+				row.GetChild( 0, false ).Tooltip = "";
+				System.Action changed = Edited;
+				var field = new SuperuserCommandField( command.Name, argument, run, changed );
+				row.AddControl( field );
+				_fields.Add( field );
+				System.Action reset = field.Clear;
+				row.ResetWith = reset;
+				if ( values is not null && i < values.Count ) field.Restore( values[i] );
+			}
+			_focusPending = true;
+		}
+		_error = AddChild( new Sandbox.UI.Label( "" ) );
+		_error.AddClass( "command-error hidden" );
+		_preview = AddChild( new Sandbox.UI.Label( "" ) );
+		_preview.AddClass( "command-preview" );
+		Edited();
+		modal.AddAction( SuperuserLocale.Text( "Cancel" ), "secondary", cancel );
+		var danger = compact && Confirm( root.Data, command, _direct );
+		modal.AddAction( SuperuserLocale.Text( "Run" ), danger ? "destructive danger" : "primary", run );
 	}
 
-	/// <summary>When it asks first (<see cref="SuperuserMenuCommandInfo.Confirm"/>).</summary>
-	public string Confirm { get; set; } = "";
-
-	void AddRow( Sandbox.UI.Panel rows, SuperuserArgumentDescriptor argument, string kept )
+	public void Refresh()
 	{
-		var row = rows.AddChild( new SuperuserPropertyRow( SuperuserCommandLine.Title( argument.Name ), "command" ) );
-		row.SetTip( argument.Description + (argument.IsOptional ? " Optional." : "") + "\nTakes " + SuperuserArgumentParser.Expected( argument ) + "." );
-		var field = new SuperuserCommandField( argument );
-		row.AddControl( field );
-		if ( kept is not null ) field.Restore( kept );
-		System.Action reset = field.Clear;
-		row.ResetWith = reset;
-		_fields.Add( field );
+		if ( IsOpen && (_access != _root.Data.LogAccessVersion || !Allowed( _root, _command )) ) Close();
 	}
 
-	/// <summary>The first field takes the keyboard.</summary>
-	public void FocusFirst()
+	public void Close()
 	{
-		if ( _fields.Count > 0 ) _fields[0].FocusFirst();
+		if ( _question is not null ) _question.Close();
+		_modal.Close();
 	}
 
-	/// <summary>What each field holds, for <see cref="SuperuserCommandField.Restore"/> when the command is shown again.</summary>
+	void Closed()
+	{
+		_draft = Keep();
+		_closed = true;
+		for ( int i = 0; i < _fields.Count; i++ ) _fields[i].Close();
+	}
+
+	/// <summary>Capture before the layer's outro deletes its controls. Quick runs and credentials never become drafts.</summary>
 	public List<string> Keep()
 	{
-		var kept = new List<string>();
-		for ( int i = 0; i < _fields.Count; i++ ) kept.Add( _fields[i].Keep() );
-		return kept;
+		if ( _direct is not null || _sensitive ) return null;
+		if ( _closed ) return _draft;
+		return ReadValues();
 	}
 
-	// Checked here first, as the host will read it; then asked about (only what can't be undone) and sent
-	void Run()
+	List<string> ReadValues()
 	{
-		var problem = Collect();
-		if ( problem != "" )
-		{
-			Say( problem, "error" );
-			return;
-		}
-		var line = SuperuserCommandLine.Build( _command, _values );
-		if ( !SuperuserCommandLine.CantUndo( _command, Confirm, _values ) )
-		{
-			Send( line );
-			return;
-		}
-		// The last refusal doesn't stay beside the question
-		Say( "", "" );
-		var title = SuperuserCommandLine.Title( _command.Name );
-		System.Action yes = () => { Send( line ); };
-		SuperuserModal.Confirm( this, title + "?", Summary() + "\nThis can't be undone.", title, yes );
+		var values = new List<string>();
+		for ( int i = 0; i < _fields.Count; i++ ) values.Add( _fields[i].Typed() );
+		while ( values.Count > 0 && values[values.Count - 1] == "" ) values.RemoveAt( values.Count - 1 );
+		return values;
 	}
 
-	// The values in argument order, stopping at the first left-out optional one; "" when they read as the host will
-	// read them, else what is wrong (the field at fault ringed)
-	string Collect()
+	void Edited()
 	{
-		_values.Clear();
-		var gap = "";
-		for ( int i = 0; i < _fields.Count; i++ )
-		{
-			var field = _fields[i];
-			field.MarkInvalid( false );
-			var value = field.Typed();
-			var name = SuperuserCommandLine.Title( field.Argument.Name );
-			if ( value == "" && field.Argument.IsOptional && gap == "" ) gap = name;
-			if ( value == "" && field.Argument.IsOptional ) continue;
-			if ( value == "" ) return Fault( field, "Fill in " + name + "." );
-			if ( gap != "" ) return Fault( field, "Fill in " + gap + " too: " + name + " comes after it." );
-			_values.Add( value );
-		}
-		return Check();
+		if ( _preview is null || _closed ) return;
+		_error.AddClass( "hidden" );
+		var values = _direct ?? ReadValues();
+		_preview.Text = Preview( values );
 	}
 
-	string Check()
+	string Preview( List<string> values )
 	{
-		var candidates = new List<SuperuserPlayerCandidate>();
-		var players = SuperuserMenuSections.Data( this ).Players();
-		for ( int i = 0; i < players.Count && i < SuperuserArgumentParser.MaximumOnlinePlayers; i++ )
-			candidates.Add( new SuperuserPlayerCandidate( players[i].SteamId, players[i].Name ) );
-		var parsed = SuperuserArgumentParser.Parse( _command, _values, candidates );
-		if ( parsed.IsSuccess ) return "";
-		for ( int i = 0; i < _fields.Count; i++ )
-			if ( parsed.Error.Contains( "'" + _fields[i].Argument.Name + "'" ) ) _fields[i].MarkInvalid( true );
-		return parsed.Error;
+		if ( _sensitive && values.Count != 0 ) return _command.Name + "  " + SuperuserLocale.Text( "[arguments hidden]" );
+		return SuperuserCommandLine.Build( _command, values );
 	}
 
-	string Fault( SuperuserCommandField field, string problem )
-	{
-		field.MarkInvalid( true );
-		return problem;
-	}
-
-	// "Target: Moe   Length: perm" for the question before a change that can't be undone
-	string Summary()
+	string Targets( List<string> values )
 	{
 		var text = "";
-		for ( int i = 0; i < _values.Count && i < _fields.Count; i++ )
+		var arguments = _command.Arguments;
+		for ( int i = 0; i < arguments.Count && i < values.Count; i++ )
 		{
-			var shown = Shown( _fields[i], _values[i] );
-			text += (text == "" ? "" : "   ") + SuperuserCommandLine.Title( _fields[i].Argument.Name ) + ": " + shown;
+			if ( arguments[i].Kind != SuperuserArgumentKind.Player ) continue;
+			var player = SuperuserLogActions.Online( _root.Data, values[i] );
+			if ( player is not null ) text += "\n" + SuperuserCommandLine.Title( arguments[i].Name ) + ": " + player.Name;
 		}
 		return text;
 	}
 
-	// A Steam id as the player's name when they are online
-	string Shown( SuperuserCommandField field, string value )
+	public override void Tick()
 	{
-		if ( field.Argument.Kind != SuperuserArgumentKind.Player ) return value;
-		var players = SuperuserMenuSections.Data( this ).Players();
-		for ( int i = 0; i < players.Count && i < SuperuserArgumentParser.MaximumOnlinePlayers; i++ )
-			if ( players[i].SteamId == value ) return players[i].Name;
-		return value;
+		base.Tick();
+		if ( !_focusPending || !IsOpen || Box.Rect.Width <= 0f ) return;
+		_focusPending = false;
+		_fields[0].FocusFirst();
 	}
 
-	void Send( string line )
+	public override void OnButtonTyped( Sandbox.UI.ButtonEvent e )
 	{
-		_request = SuperuserMenuSections.Run( this, line );
-		ShowTable( null );
-		if ( _request == 0 ) Say( "Couldn't send it: the command is too long or empty.", "error" );
-		else Say( SuperuserLocale.Text( "Running…" ), "pending" );
-	}
-
-	/// <summary>The host's answer to <see cref="Request"/>, once it came: its words in the outcome's colour, its rows as a table, and Undo when the host says how.</summary>
-	public void Answered( SuperuserMenuResult result )
-	{
-		_request = 0;
-		if ( result is null ) return;
-		var ok = result.State == "ok";
-		var root = SuperuserMenuSections.Root( this );
-		if ( ok && root is not null && root.IsOpen && SuperuserCommandBrowser.Show( root, root.Data, result ) is not null )
+		var key = e.Button.ToLowerInvariant();
+		if ( key == "enter" || key == "pad_enter" )
 		{
-			Say( "", "ok" );
+			e.StopPropagation = true;
+			Run();
 			return;
 		}
-		Say( result.Text != "" ? result.Text : SuperuserLocale.Text( ok ? "Done." : "Command failed." ), ok ? "ok" : "error" );
-		ShowTable( result );
+		base.OnButtonTyped( e );
 	}
 
-	void Say( string text, string tone )
+	void Run()
 	{
-		_outcome.Text = text;
-		_outcome.SetClass( "ok", tone == "ok" );
-		_outcome.SetClass( "error", tone == "error" );
-		_outcome.SetClass( "pending", tone == "pending" );
+		if ( !IsOpen || (_question is not null && _question.IsValid() && !_question.Layer.IsClosing) ) return;
+		var values = _direct ?? ReadValues();
+		if ( !Ready( values ) ) return;
+		if ( _direct is null && Confirm( _root.Data, _command, values ) )
+		{
+			System.Action yes = () => { if ( Ready( values ) ) Dispatch( values ); };
+			_question = SuperuserModal.Confirm( this, _command.Name + "?", Preview( values ) + Targets( values ) + "\n" + SuperuserLocale.Text( "This can't be undone." ), SuperuserLocale.Text( "Run" ), yes );
+			StyleRunner( _question );
+			return;
+		}
+		Dispatch( values );
 	}
 
-	// A listing's rows: a table made for this answer (a player column where the rows name players)
-	void ShowTable( SuperuserMenuResult result )
+	bool Ready( List<string> values )
 	{
-		_table.DeleteChildren( true );
-		if ( result is null || result.Columns is null || result.Columns.Count == 0 ) return;
-		var table = _table.AddChild( new SuperuserTable() );
+		Refresh();
+		if ( !IsOpen ) return false;
+		var problem = Check( _root.Data, _command, values );
+		if ( problem == "" ) return true;
+		_error.Text = problem;
+		_error.RemoveClass( "hidden" );
+		for ( int i = 0; i < _fields.Count; i++ )
+		{
+			var field = _fields[i];
+			var invalid = problem.Contains( "'" + field.Argument.Name + "'" );
+			field.SetClass( "invalid", invalid );
+			if ( invalid ) field.FocusFirst();
+		}
+		return false;
+	}
+
+	static string Check( SuperuserMenuData data, SuperuserCommandDescriptor command, List<string> values )
+	{
+		var arguments = command.Arguments;
+		if ( values.Count > arguments.Count ) return "Too many arguments. Usage: " + command.Syntax();
+		var candidates = new List<SuperuserPlayerCandidate>();
+		var players = data.Players();
+		for ( int i = 0; i < values.Count && i < arguments.Count; i++ )
+		{
+			if ( values[i] == "" ) return "Fill in '" + arguments[i].Name + "' first.";
+			if ( arguments[i].Kind != SuperuserArgumentKind.Player || candidates.Count != 0 ) continue;
+			for ( int j = 0; j < players.Count && j < SuperuserArgumentParser.MaximumOnlinePlayers; j++ )
+				if ( players[j].Online ) candidates.Add( new SuperuserPlayerCandidate( players[j].SteamId, players[j].Name ) );
+		}
+		var parsed = SuperuserArgumentParser.Parse( command, values, candidates );
+		if ( !parsed.IsSuccess ) return parsed.Error;
+		var resolved = false;
+		for ( int i = 0; i < values.Count && i < arguments.Count; i++ )
+		{
+			var argument = arguments[i];
+			if ( argument.Kind != SuperuserArgumentKind.Player ) continue;
+			var id = parsed.Arguments.Player( argument.Name );
+			var refusal = SuperuserCommandField.Refusal( argument, data, id, SuperuserLogActions.Online( data, id ) );
+			if ( refusal != "" ) return "'" + argument.Name + "': " + refusal;
+			if ( values[i] == id ) continue;
+			values[i] = id;
+			resolved = true;
+		}
+		// A numeric Steam ID can itself be another player's name. Validate the exact tokens the host will see.
+		if ( resolved ) return SuperuserArgumentParser.Parse( command, values, candidates ).Error ?? "";
+		return "";
+	}
+
+	void Dispatch( List<string> values )
+	{
+		if ( Send( _root, _command, values, _executed ) ) Close();
+	}
+
+	// Root owns pending requests and the host's feedback, even if this layer or the section has since gone away.
+	static bool Send( SuperuserMenuRoot root, SuperuserCommandDescriptor command, List<string> values, System.Action<string, List<string>> executed )
+	{
+		var line = SuperuserCommandLine.Build( command, values );
+		var request = root.Change( line, "", "" );
+		if ( request == 0 ) return false;
+		var access = root.Data.LogAccessVersion;
+		var result = root.Data.Result( request );
+		System.Action success = () =>
+		{
+			if ( access != root.Data.LogAccessVersion || !root.Data.Commands().Contains( command ) || !SuperuserMenuCommandPages.Allowed( root.Data, command ) ) return;
+			if ( !SuperuserCommandLine.Sensitive( command ) && executed is not null ) executed( line, values );
+			if ( root.IsOpen && result.Columns is not null && result.Columns.Count > 0 ) ShowTable( root, command, result );
+		};
+		result.OnSuccess = success;
+		return true;
+	}
+
+	static void ShowTable( SuperuserMenuRoot root, SuperuserCommandDescriptor command, SuperuserMenuResult result )
+	{
+		var modal = SuperuserModal.Open( root, "lg", command.Name, command.Description );
+		StyleRunner( modal );
+		var listing = modal.Body.AddChild<Sandbox.UI.Panel>( "command-table" );
+		var table = listing.AddChild( new SuperuserTable() );
 		table.Empty = SuperuserLocale.Text( "Nothing to list." );
-		for ( int c = 0; c < result.Columns.Count && c < SuperuserUiLimits.MostColumns; c++ )
+		var columns = Math.Min( result.Columns.Count, SuperuserUiLimits.MostColumns );
+		table.Style.MinWidth = Sandbox.UI.Length.Pixels( 96f * columns );
+		for ( int c = 0; c < columns; c++ )
 		{
 			if ( NamesPlayers( result.Rows, c ) ) table.AddPlayerColumn( result.Columns[c], c == 0 ? 0f : 160f, true );
 			else table.AddColumn( result.Columns[c], c == 0 ? 0f : 120f, true, false );

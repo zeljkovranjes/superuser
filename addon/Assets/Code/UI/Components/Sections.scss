@@ -1,0 +1,83 @@
+.ui-heading
+{
+	flex-direction: row;
+	align-items: center;
+	flex-shrink: 0;
+	gap: $s-2;
+	min-width: 0;
+	color: $text-3;
+}
+
+.ui-heading .ui-caption, .audit-settings .ui-heading .section-title
+{
+	flex-grow: 1;
+	font-size: $fs-section;
+	font-weight: 700;
+	letter-spacing: 0.8px;
+	text-transform: uppercase;
+}
+
+.ui-empty
+{
+	flex-shrink: 0;
+	justify-content: center;
+	text-align: center;
+	padding: $s-5 $s-3;
+	font-size: $fs-body;
+	color: $text-2;
+}
+.superuser-button.ui-empty-action { align-self: center; font-size: $fs-label; }
+
+.rule-section
+{
+	.section-count { display: none; }
+	.superuser-button.ghost.rule-reset
+	{
+		height: $row-nav;
+		color: $text-2;
+		font-size: $fs-kbd;
+		padding: 0;
+		&:hover, &:focus { background-color: transparent; color: $text-strong; }
+	}
+	.rule-reset { display: none; }
+	&.open .rule-reset, &.searching .rule-reset { display: flex; }
+	.settings-crumb { padding: 0 $s-3; }
+}
+
+.superuser-list-editor.rule-lists
+{
+	flex-shrink: 0;
+	gap: $s-2;
+	padding: 0 $s-3 $s-3 $s-3;
+	.ui-nav { min-width: 0; padding: 0; }
+	.ui-tabs { min-width: 0; flex-shrink: 1; }
+	.rule-hint
+	{
+		font-size: $fs-kbd;
+		color: $text-time;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.rule-controls { flex-direction: row; align-items: center; gap: $s-2; min-width: 0; }
+	.superuser-suggest { flex-grow: 1; flex-shrink: 1; min-width: 0; flex-basis: 0; }
+	.superuser-suggest .suggest-field { font-family: $font-ui; font-size: $fs-kbd; }
+	.superuser-suggest.raw .suggest-search-icon { display: none; }
+	.superuser-suggest.invalid { border: 1px solid rgba( $amber, $tag-edge ); }
+	.rule-add, .rule-filter { height: $row; font-size: $fs-label; border-radius: $radius-compact; }
+	.rule-filter { width: 25%; flex-shrink: 0; max-width: 210px; }
+	.list-item
+	{
+		height: 26px;
+		border-radius: $radius-compact;
+		background-color: $tone-subtle;
+		border: 1px solid $hairline;
+		&.hidden { display: none; }
+		.list-item-text { color: $text-2; font-size: $fs-kbd; }
+		.superuser-icon-button { height: 24px; width: 24px; background-color: transparent; }
+		.superuser-icon { width: 12px; height: 12px; font-size: 12px; color: $text-time; }
+		.superuser-icon-button:hover .superuser-icon { color: $text-strong; }
+	}
+	.ui-empty { padding: $s-2; font-size: $fs-label; color: $text-time; }
+}
+.ui-empty.hidden, .superuser-button.ui-empty-action.hidden { display: none; }

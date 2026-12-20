@@ -72,7 +72,7 @@ public static class SuperuserSandboxSettings
 	{
 		var group = string.IsNullOrEmpty( setting.Group ) ? "Other" : setting.Group;
 		var section = setting.Section;
-		return string.IsNullOrEmpty( section ) ? "Sandbox: " + group : "Sandbox: " + group + " · " + section;
+		return string.IsNullOrEmpty( section ) ? "Sandbox: " + group : "Sandbox: " + group + " / " + section;
 	}
 
 	// Start with the game's live allowlist, never a file's keys. An absent or obsolete setting leaves the

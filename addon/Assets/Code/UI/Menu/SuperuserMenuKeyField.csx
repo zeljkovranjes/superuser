@@ -3,7 +3,7 @@
 /// function key or other key that can't open the menu is refused with the reason, any other becomes the menu key. A
 /// text field, so the key pressed goes to it and never to the game.
 /// </summary>
-public sealed class SuperuserMenuKeyField : Sandbox.UI.TextEntry
+public sealed class SuperuserMenuKeyField : SuperuserEntry
 {
 	const string Waiting = "Press a key";
 

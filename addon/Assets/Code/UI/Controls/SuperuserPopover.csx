@@ -9,12 +9,14 @@ public sealed class SuperuserPopover : Sandbox.UI.Panel
 	Sandbox.UI.Panel _anchor;
 	Vector2 _point;
 	Vector2 _placed = new Vector2( -1f, -1f );
+	float _heightLimit;
 
 	/// <summary>The layer it lives in.</summary>
 	public SuperuserLayer Layer { get; private set; }
 
 	/// <summary>The gap to its anchor, in screen pixels.</summary>
 	public float Gap { get; set; } = 8f;
+	public bool PreferAbove { get; set; }
 
 	/// <summary>How far (UI pixels) it stands left of its anchor's left edge (a dropdown's list, so its rows' text lines up with the control's); kept on screen.</summary>
 	public float Indent { get; set; }
@@ -70,6 +72,25 @@ public sealed class SuperuserPopover : Sandbox.UI.Panel
 		if ( Layer is not null && Layer.IsValid() ) Layer.Close();
 	}
 
+	// Keep a list's field (or the whole command prompt) visible even when the list won't fit on either side.
+	// Only scrolling lists can shrink like this; a colour picker needs its full canvas.
+	void FitList()
+	{
+		var dropdown = HasClass( "dropdown-popover" );
+		if ( !dropdown && !HasClass( "suggest-popover" ) && !HasClass( "user-picker-popover" ) ) return;
+		var screen = Layer.Box.Rect;
+		var anchor = _anchor.Box.Rect;
+		if ( screen.Height <= 0f || anchor.Height <= 0f ) return;
+		var above = anchor.Top - screen.Top - 2f * Gap;
+		var space = PreferAbove && above * Layer.ScaleFromScreen >= 84f ? above : MathF.Max( above, screen.Bottom - anchor.Bottom - 2f * Gap );
+		var limit = MathF.Min( space, screen.Height * 0.8f ) * Layer.ScaleFromScreen;
+		if ( dropdown ) limit = MathF.Min( limit, 400f );
+		limit = MathF.Max( limit, 84f );
+		if ( MathF.Abs( _heightLimit - limit ) < 0.5f ) return;
+		_heightLimit = limit;
+		Style.MaxHeight = Sandbox.UI.Length.Pixels( limit );
+	}
+
 	public override void Tick()
 	{
 		base.Tick();
@@ -85,11 +106,18 @@ public sealed class SuperuserPopover : Sandbox.UI.Panel
 			return;
 		}
 
+		if ( _anchor is not null ) FitList();
 		var at = _anchor is not null ? Layer.PlaceBeside( _anchor.Box.Rect, size, Gap ) : Layer.PlaceAt( _point, size, Gap, FlipX >= 0f ? FlipX : _point.x );
+		if ( PreferAbove && _anchor is not null )
+		{
+			var top = _anchor.Box.Rect.Top - Layer.Box.Rect.Top - Gap - size.y;
+			if ( top >= Gap ) at.y = top * Layer.ScaleFromScreen;
+		}
 		if ( Indent > 0f ) at.x = MathF.Max( at.x - Indent, Gap * Layer.ScaleFromScreen );
 		if ( MathF.Abs( at.x - _placed.x ) < 0.5f && MathF.Abs( at.y - _placed.y ) < 0.5f ) return;
 
 		_placed = at;
+		SetClass( "above", _anchor is not null && at.y < (_anchor.Box.Rect.Top - Layer.Box.Rect.Top) * Layer.ScaleFromScreen );
 		Style.Left = Sandbox.UI.Length.Pixels( at.x );
 		Style.Top = Sandbox.UI.Length.Pixels( at.y );
 		AddClass( "placed" );

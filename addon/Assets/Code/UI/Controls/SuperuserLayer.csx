@@ -12,12 +12,16 @@ public sealed class SuperuserLayer : Sandbox.UI.Panel
 	const float ExitSeconds = 0.15f;
 
 	float _closedAt = -1f;
+	Sandbox.UI.Panel _returnFocus;
 
 	/// <summary>Told once when the layer starts closing.</summary>
 	public System.Action Closed { get; set; }
 
 	/// <summary>Told before <see cref="Closed"/> when Escape closed it (a colour picker reverts then).</summary>
 	public System.Action Escaped { get; set; }
+
+	/// <summary>May consume Escape while the menu is open (e.g. ask about an unsaved draft). Never vetoes menu teardown.</summary>
+	public System.Func<bool> KeepOpenOnEscape { get; set; }
 
 	/// <summary>Whether a press on the scrim (or outside a popover) closes it.</summary>
 	public bool ScrimCloses { get; set; } = true;
@@ -62,6 +66,8 @@ public sealed class SuperuserLayer : Sandbox.UI.Panel
 		}
 		if ( top is null ) return false;
 
+		var keep = top.KeepOpenOnEscape;
+		if ( keep is not null && root is SuperuserMenuRoot menu && menu.IsOpen && keep() ) return true;
 		var escaped = top.Escaped;
 		if ( escaped is not null ) escaped();
 		top.Close();
@@ -84,6 +90,24 @@ public sealed class SuperuserLayer : Sandbox.UI.Panel
 		AddClass( "superuser-layer" );
 	}
 
+	/// <summary>Before moving focus into the layer, remember the previous field on this UI root.</summary>
+	public void RememberFocus()
+	{
+		foreach ( var panel in Parent.Descendants )
+		{
+			if ( panel.AcceptsFocus && panel.HasFocus ) _returnFocus = panel;
+		}
+	}
+
+	// A detached field would keep taking game keys. Only hand focus back inside the same, still-open root.
+	void ReturnFocus()
+	{
+		var panel = _returnFocus;
+		if ( panel is null || !panel.IsValid() || Parent is null ) return;
+		if ( Parent is SuperuserMenuRoot menu && !menu.IsOpen ) return;
+		if ( Host( panel ) == Parent ) panel.Focus();
+	}
+
 	/// <summary>Plays the exit and deletes the layer.</summary>
 	public void Close()
 	{
@@ -91,8 +115,11 @@ public sealed class SuperuserLayer : Sandbox.UI.Panel
 
 		_closedAt = RealTime.Now;
 		AddClass( "closing" );
+		ReturnFocus();
 		var closed = Closed;
 		if ( closed is not null ) closed();
+		// A modal has a native :outro. Popovers still need their class-driven exit.
+		if ( HasClass( "modal-layer" ) ) Delete( false );
 	}
 
 	// A press that lands on the layer itself, not on the popup it holds
@@ -113,7 +140,7 @@ public sealed class SuperuserLayer : Sandbox.UI.Panel
 	{
 		base.Tick();
 		// Deferred: deleting itself immediately here would let the engine's tick go on with a dead panel this frame
-		if ( IsClosing && RealTime.Now - _closedAt > ExitSeconds ) Delete( false );
+		if ( IsClosing && !IsDeleting && RealTime.Now - _closedAt > ExitSeconds ) Delete( false );
 	}
 
 	/// <summary>

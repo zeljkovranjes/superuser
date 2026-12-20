@@ -5,6 +5,8 @@
 /// </summary>
 public static class SuperuserDefaultRanks
 {
+	public static bool Protected( string id ) => id == SuperuserGroup.OwnerId || id == SuperuserRanks.PlayerGroup || id == "admin" || id == "moderator";
+
 	public static SuperuserRanks Create()
 	{
 		var ranks = new SuperuserRanks( 0 );

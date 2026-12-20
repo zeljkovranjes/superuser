@@ -15,11 +15,20 @@ preview=$("${cli[@]}" --call publishing_preview)
 report=$(jq -er '.ReportPath' <<<"$preview")
 jq -e 'if (.Errors | length) > 0 then error(.Errors | join("\n")) else .IncludedCount > 0 end' "$report" >/dev/null
 
-# Workshop lowercases paths. Check sizes too: an older file with the same name can otherwise look current.
-expected=$(find Assets -type f \( -iname '*.csx' -o -iname '*.scss' \) -printf '%P\t%s\n' | tr '[:upper:]' '[:lower:]' | sort)
-included=$(jq -r '.Included[] | select(.Path | test("\\.(csx|scss)$"; "i")) | [(.Path | ascii_downcase), .Bytes] | @tsv' "$report" | sort)
-if ! diff -u --label 'local scripts and styles' --label 'publish preview' <(printf '%s\n' "$expected") <(printf '%s\n' "$included"); then
-	echo 'Do not publish. Restart the editor to rebuild its asset list, then check again.' >&2
+# Match the actual upload, not FileSystem.Mounted: loose editor assets can mask a missing file.
+# Scenes ship compiled; their editor metadata and intermediate scene_d files do not.
+jq -e --arg project "$(realpath superuser.sbproj)" '
+  .Project == $project and .WarningCount == 0 and .EstimateIssueCount == 0 and
+  all(.Included[]; .Bytes > 0) and
+  ([.Included[].Path | ascii_downcase] | length == (unique | length))
+' "$report" >/dev/null || { echo "Check the open project, package warnings and duplicate or empty assets in $report." >&2; exit 1; }
+
+expected=$(find Assets -type f ! -name '*.meta' ! -name '*.scene_d' ! -name '*.scene_c' -printf '%P\t%s\n' |
+  awk -F '\t' 'BEGIN {OFS="\t"} {path=tolower($1); if(path ~ /\.scene$/) print path "_c","compiled"; else print path,$2}' | sort)
+included=$(jq -r '.Included[] | (.Path | ascii_downcase) as $p |
+  [$p, (if ($p | endswith(".scene_c")) then "compiled" else .Bytes end)] | @tsv' "$report" | sort)
+if ! diff -u --label 'project assets' --label 'publish preview' <(printf '%s\n' "$expected") <(printf '%s\n' "$included"); then
+	echo 'Do not publish. Check the resource rules and refresh the editor asset list, then run this check again.' >&2
 	exit 1
 fi
-echo "Publish preview matches all $(wc -l <<<"$expected") scripts and styles."
+echo "Publish preview matches all $(wc -l <<<"$expected") files ($(jq -r '.IncludedBytes' "$report") bytes)."

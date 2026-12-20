@@ -1,120 +1,161 @@
-/// <summary>The titled parts of a module's details: what it needs and what needs it, what it added, and its documentation.</summary>
+/// <summary>Read-only module facts, contributions and links into the menu's authorized sections.</summary>
 public static class SuperuserModulesParts
 {
-	/// <summary>Reference rows put their content beside the title; problems stack beneath it.</summary>
-	public static Sandbox.UI.Panel Part( Sandbox.UI.Panel parent, string title )
+	public static SuperuserButton Link( Sandbox.UI.Panel parent, string text, string icon, System.Action click )
+	{
+		var link = parent.AddChild( new SuperuserButton( text, "ghost module-link", click ) );
+		link.GetChild( 0, false ).AddClass( "no-clip-tip" );
+		if ( icon != "" ) SuperuserIcons.Add( link, icon );
+		return link;
+	}
+
+	static Sandbox.UI.Panel Part( Sandbox.UI.Panel parent, string title )
 	{
 		var part = parent.AddChild<Sandbox.UI.Panel>( "modules-part" );
-		part.AddChild( new Sandbox.UI.Label( title ) ).AddClass( "modules-part-title" );
-		return parent.HasClass( "modules-reference" ) ? part.AddChild<Sandbox.UI.Panel>( "modules-values" ) : part;
+		SectionHeader.Add( part, SuperuserLocale.Text( title ) );
+		return part;
 	}
 
-	/// <summary>A line of text in a part, in a tone ("" plain, ok, error, muted).</summary>
-	public static Sandbox.UI.Label Line( Sandbox.UI.Panel part, string text, string tone )
+	static void Status( Sandbox.UI.Panel parent, SuperuserMenuModule module )
 	{
-		var line = part.AddChild( new Sandbox.UI.Label( text ) );
-		line.AddClass( "modules-line" );
-		if ( tone != "" ) line.AddClass( tone );
-		return line;
+		if ( module is null )
+		{
+			StatusBadge.Add( parent, SuperuserLocale.Text( "Not installed" ), "error" );
+			return;
+		}
+		var state = SuperuserModulesRules.State( module ) == "failed" ? SuperuserLocale.Text( "Failed" ) : SuperuserModulesRules.StateWords( module );
+		StatusBadge.Add( parent, state, SuperuserModulesRules.Tone( module ) );
 	}
 
-	// A module named with its state after it: "Prefixes  Running"
-	static void Named( Sandbox.UI.Panel part, SuperuserMenuData data, string id )
+	public static void Overview( Sandbox.UI.Panel parent, SuperuserMenuModule module, SuperuserMenuPage page )
 	{
-		var row = part.AddChild<Sandbox.UI.Panel>( "modules-named-line" );
-		row.AddChild( new Sandbox.UI.Label( SuperuserModulesRules.Title( data, id ) ) ).AddClass( "modules-line" );
-		var module = SuperuserModulesRules.Find( data, id );
-		var state = row.AddChild( new Sandbox.UI.Label( module is null ? SuperuserLocale.Text( "Not installed" ) : SuperuserModulesRules.StateWords( module ) ) );
-		state.AddClass( "modules-line" );
-		state.AddClass( module is null ? "error" : SuperuserModulesRules.Tone( module ) );
+		var heading = SectionHeader.Add( parent, SuperuserLocale.Text( "Overview" ) );
+		Status( heading, module );
+		var description = module.Description != "" ? module.Description : "The author has not provided a description.";
+		parent.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( description ), "module-purpose" ) );
+		var facts = parent.AddChild<Sandbox.UI.Panel>( "module-facts" );
+		facts.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Author" ), "module-key" ) );
+		var author = module.Author == "" ? SuperuserLocale.Text( "Unknown" ) : module.Author;
+		SuperuserText.Clip( facts.AddChild( new Sandbox.UI.Label( author, "module-author no-clip-tip" ) ) );
+		Package( facts, module );
+		Problems( parent, module, page );
+		if ( module.Running ) Actions( parent, module.Id );
+		if ( page.State == "pending" ) EmptyState.Add( parent, "" ).Loading( true );
 	}
 
-	/// <summary>The modules it needs, and the ones that need it (they stop when it is turned off).</summary>
+	static void Package( Sandbox.UI.Panel facts, SuperuserMenuModule module )
+	{
+		var known = !string.IsNullOrWhiteSpace( module.Package );
+		var value = known ? module.Package : module.Id;
+		var title = SuperuserLocale.Text( module.Source == "registry" ? "Registry version" : "Module ID" );
+		var row = facts.AddChild<Sandbox.UI.Panel>( "module-package" );
+		row.AddChild( new Sandbox.UI.Label( title, "module-key" ) );
+		System.Action copy = () => { SuperuserPlayerMenu.Copy( row, title, value ); };
+		Link( row, value, "copy", copy ).AddClass( "module-copy" );
+	}
+
+	static void Problems( Sandbox.UI.Panel parent, SuperuserMenuModule module, SuperuserMenuPage page )
+	{
+		var failed = page.State == "failed";
+		if ( module.Problem == "" && module.Errors.Count == 0 && !failed ) return;
+		var note = !module.Enabled && module.Problem == "" && !failed;
+		var box = parent.AddChild<Sandbox.UI.Panel>( "module-problems" );
+		box.SetClass( "danger", !note );
+		SectionHeader.Add( box, SuperuserLocale.Text( note ? "Status" : "Error details" ) );
+		if ( module.Problem != "" ) box.AddChild( new Sandbox.UI.Label( module.Problem, "module-error" ) );
+		for ( int i = 0; i < module.Errors.Count && i < 16; i++ )
+			if ( module.Errors[i] != module.Problem ) box.AddChild( new Sandbox.UI.Label( module.Errors[i], "module-error" ) );
+		if ( failed ) box.AddChild( new Sandbox.UI.Label( page.Problem, "module-error" ) );
+	}
+
+	static void Actions( Sandbox.UI.Panel parent, string moduleId )
+	{
+		var root = SuperuserMenuSections.Root( parent );
+		Sandbox.UI.Panel actions = null;
+		foreach ( var slot in root.Slots )
+		{
+			if ( !slot.Allowed || slot.Broken || slot.Section.Module() != moduleId ) continue;
+			if ( actions is null ) actions = parent.AddChild<Sandbox.UI.Panel>( "module-actions" );
+			var title = SuperuserLocale.Format( "Open {0}", slot.Section.Title(), null, null );
+			Open( actions, title, slot.Id, "" );
+		}
+	}
+
+	static void Open( Sandbox.UI.Panel parent, string title, string section, string key )
+	{
+		System.Action go = () => { SuperuserMenuSections.Go( parent, section, key ); };
+		Link( parent, title, "chevron-right", go );
+	}
+
+	static void Named( Sandbox.UI.Panel part, SuperuserMenuModule module, string id )
+	{
+		var row = part.AddChild<Sandbox.UI.Panel>( "module-dependency" );
+		var name = module is null || module.Title == "" ? id : module.Title;
+		SuperuserText.Clip( row.AddChild( new Sandbox.UI.Label( name, "no-clip-tip" ) ) );
+		Status( row, module );
+	}
+
 	public static void Needs( Sandbox.UI.Panel parent, SuperuserMenuData data, SuperuserMenuModule module )
 	{
 		if ( module.Requires.Count > 0 )
 		{
-			var part = Part( parent, SuperuserLocale.Text( "Needs" ) );
-			for ( int i = 0; i < module.Requires.Count && i < 32; i++ ) Named( part, data, module.Requires[i] );
+			var part = Part( parent, "Needs" );
+			foreach ( var id in module.Requires ) Named( part, SuperuserModulesRules.Find( data, id ), id );
 		}
 		var dependents = SuperuserModulesRules.Dependents( data, module.Id, false );
 		if ( dependents.Count == 0 ) return;
-		var needed = Part( parent, SuperuserLocale.Text( "Needed by" ) );
-		for ( int i = 0; i < dependents.Count && i < 32; i++ ) Named( needed, data, dependents[i].Id );
+		var needed = Part( parent, "Needed by" );
+		foreach ( var dependent in dependents ) Named( needed, dependent, dependent.Id );
 	}
 
-	/// <summary>Real menu sections belonging to <paramref name="moduleId"/> that this admin may open.</summary>
-	public static List<SuperuserMenuSlot> ModuleSections( Sandbox.UI.Panel anyPanel, string moduleId )
+	/// <summary>The module page names every contribution. Only the permitted command registry supplies syntax and links.</summary>
+	public static void Added( Sandbox.UI.Panel parent, SuperuserMenuData data, SuperuserMenuModule module, Dictionary<string, SuperuserCommandDescriptor> commands )
 	{
-		var found = new List<SuperuserMenuSlot>();
-		if ( string.IsNullOrEmpty( moduleId ) ) return found;
-		var root = SuperuserMenuSections.Root( anyPanel );
-		if ( root is null ) return found;
-		var slots = root.Slots;
-		for ( int i = 0; i < slots.Count && i < 64; i++ )
+		if ( module.Commands.Count > 0 )
 		{
-			var slot = slots[i];
-			if ( slot.Allowed && slot.Section.Module() == moduleId ) found.Add( slot );
+			foreach ( var command in data.Commands() )
+				if ( data.CommandInfo( command.Name ).Module == module.Id && SuperuserMenuCommandPages.Allowed( data, command ) ) commands[command.Name] = command;
+			var part = Part( parent, "Added commands" );
+			var canOpen = SuperuserMenuSections.Root( parent ).Allowed( "commands" );
+			foreach ( var name in module.Commands )
+			{
+				var row = part.AddChild<Sandbox.UI.Panel>( "module-signature" );
+				if ( !canOpen || !commands.ContainsKey( name ) )
+				{
+					SuperuserText.Clip( row.AddChild( new Sandbox.UI.Label( name, "module-command no-clip-tip" ) ) );
+					continue;
+				}
+				Command( row, module.Id, commands[name] );
+			}
 		}
-		return found;
+		if ( module.Permissions.Count == 0 ) return;
+		var permissions = Part( parent, "Added permissions" );
+		foreach ( var key in module.Permissions )
+			SuperuserText.Clip( permissions.AddChild( new Sandbox.UI.Label( key, "module-permission no-clip-tip" ) ) );
 	}
 
-	/// <summary>What it added while running: its menu sections (each opens), commands and permission keys.</summary>
-	public static void Added( Sandbox.UI.Panel parent, Sandbox.UI.Panel anyPanel, SuperuserMenuModule module )
+	static void Command( Sandbox.UI.Panel row, string id, SuperuserCommandDescriptor command )
 	{
-		if ( !module.Running ) return;
-		var sections = ModuleSections( anyPanel, module.Id );
-		if ( module.Commands.Count + module.Permissions.Count + sections.Count == 0 ) return;
-		var part = Part( parent, SuperuserLocale.Text( "Added" ) );
-		Sections( part, anyPanel, sections );
-		if ( module.Commands.Count > 0 ) Keys( part, SuperuserLocale.Text( "Commands" ), module.Commands );
-		if ( module.Permissions.Count > 0 ) Keys( part, SuperuserLocale.Text( "Permissions" ), module.Permissions );
-	}
-
-	static void Sections( Sandbox.UI.Panel part, Sandbox.UI.Panel anyPanel, List<SuperuserMenuSlot> sections )
-	{
-		if ( sections.Count == 0 ) return;
-		var row = part.AddChild<Sandbox.UI.Panel>( "modules-keys" );
-		row.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Sections" ) ) ).AddClass( "modules-keys-name" );
-		for ( int i = 0; i < sections.Count && i < 16; i++ )
+		System.Action go = () =>
 		{
-			var id = sections[i].Id;
-			System.Action go = () => { SuperuserMenuSections.Go( anyPanel, id, "" ); };
-			row.AddChild( new SuperuserButton( sections[i].Section.Title(), "secondary", go ) );
-		}
+			var root = SuperuserMenuSections.Root( row );
+			if ( root is null || !root.Allowed( "commands" ) ) return;
+			var data = root.Data;
+			var module = SuperuserModulesRules.Find( data, id );
+			if ( module is null || !module.Running || data.CommandInfo( command.Name ).Module != id ) return;
+			// The Commands deep link opens its form without submitting, even for zero-argument commands.
+			if ( data.Commands().Contains( command ) && SuperuserMenuCommandPages.Allowed( data, command ) ) root.Go( "commands", command.Name );
+		};
+		Link( row, command.Name, "chevron-right", go ).AddClass( "module-command" );
+		foreach ( var argument in command.Arguments ) SuperuserCommandsSection.Argument( row, argument );
 	}
 
-	static SuperuserMenuSlot Slot( Sandbox.UI.Panel anyPanel, string id )
+	public static void Docs( Sandbox.UI.Panel parent, SuperuserMenuModule module )
 	{
-		var root = SuperuserMenuSections.Root( anyPanel );
-		if ( root is null ) return null;
-		var slots = root.Slots;
-		for ( int i = 0; i < slots.Count && i < 64; i++ )
-			if ( slots[i].Id == id ) return slots[i];
-		return null;
-	}
-
-	// "Commands  canticheat  ac.flags": names in mono, wrapping
-	static void Keys( Sandbox.UI.Panel part, string title, List<string> keys )
-	{
-		var row = part.AddChild<Sandbox.UI.Panel>( "modules-keys" );
-		row.AddChild( new Sandbox.UI.Label( title ) ).AddClass( "modules-keys-name" );
-		for ( int i = 0; i < keys.Count && i < 64; i++ ) row.AddChild( new Sandbox.UI.Label( keys[i] ) ).AddClass( "modules-key" );
-	}
-
-	/// <summary>Where it is documented: its guide in the menu's Documentation section, and its author's site.</summary>
-	public static void Docs( Sandbox.UI.Panel parent, Sandbox.UI.Panel anyPanel, SuperuserMenuModule module )
-	{
-		var docs = Slot( anyPanel, "docs" );
-		var guide = docs is not null && docs.Allowed;
+		var guide = SuperuserMenuSections.Root( parent ).Allowed( "docs" );
 		if ( !guide && module.Website == "" ) return;
-		var part = Part( parent, SuperuserLocale.Text( "Documentation" ) );
-		if ( guide )
-		{
-			var id = module.Id;
-			System.Action read = () => { SuperuserMenuSections.Go( anyPanel, "docs", id ); };
-			part.AddChild( new SuperuserButton( SuperuserLocale.Text( "Read its guide" ), "secondary", read ) ).AddClass( "modules-guide" );
-		}
-		if ( module.Website != "" ) Line( part, module.Website, "" ).AddClass( "modules-website" );
+		var part = Part( parent, "Documentation" );
+		if ( guide ) Open( part, SuperuserLocale.Text( "Read its guide" ), "docs", module.Id );
+		if ( module.Website != "" ) part.AddChild( new Sandbox.UI.Label( module.Website, "module-website" ) );
 	}
 }

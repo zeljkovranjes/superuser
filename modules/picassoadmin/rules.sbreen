@@ -1,0 +1,108 @@
+// A packed row stores decision, kind, target, scope, actor and reason. One key per
+// kind/scope/target: changing a decision is one journaled replacement, not delete + add.
+command "addrule"(model:string,action:enum("auto","block","allow")="auto",kind:enum("auto","model","mount","workshop")="auto",rank:string="all",reason:string?) {
+    perm:"picassoadmin.rules", description:"Paste a .vmdl path, trailing * prefix, mount ID or package ident. Auto blocks in Blacklist and approves in Whitelist."
+    let target = text.replace(text.lower(text.trim(model)),"\\","/");
+    let scope = text.lower(text.trim(rank));
+    if scope == "" { scope = "all"; }
+    if scope != "all" && !ranks.exists(scope) { command.reject("Unknown rank."); return; }
+    let note = text.trim(reason);
+    if text.length(note) > 160 { command.reject("Use a reason of up to 160 characters."); return; }
+    let n = text.length(target);
+    if n == 0 || n > 512 || text.contains(target,"..") || text.contains(target,"\n") || text.contains(target,"\r") {
+        command.reject("Enter a valid path, mount ID or Workshop ident."); return;
+    }
+    // Match the host's canonical asset path, including compiled and animated variants.
+    if text.slice(target,0,1) == "/" { target = text.slice(target,1,512); n = n - 1; }
+    if text.slice(target,n - 7,7) == ".vmdl_c" { n = n - 2; target = text.slice(target,0,n); }
+    if text.index(target,"mount://") == 0 && text.slice(target,n - 18,18) == ".mdl.animated.vmdl" {
+        target = text.slice(target,0,n - 14) + ".vmdl"; n = text.length(target);
+    }
+    let type = text.string(kind);
+    let star = text.index(target,"*");
+    let exact = n > 5 && text.slice(target,n - 5,5) == ".vmdl";
+    if type == "auto" {
+        type = "mount";
+        if text.contains(target,".") { type = "workshop"; }
+        if exact || star >= 0 || text.contains(target,"/") { type = "model"; }
+    }
+    let page = 0;
+    if type == "model" {
+        if star > 0 && star == n - 1 { type = "prefix"; target = text.slice(target,0,star); page = 1; }
+        else { if star >= 0 || !exact { command.reject("Use a .vmdl path or a nonempty prefix ending in *."); return; } }
+    } else {
+        if n == 0 || n > 64 || star >= 0 || text.contains(target,"/") || text.contains(target,":") || text.contains(target,",") || text.contains(target," ") {
+            command.reject("Use the mount ID or package ident, not its display name."); return;
+        }
+    }
+    let decision = text.string(action);
+    if decision == "auto" {
+        decision = "block";
+        if ledger.get(2,"mode") == "whitelist" { decision = "allow"; }
+    }
+    let id = text.slice(text.hash(type + "|" + scope + "|" + target),0,32);
+    let rule = text.pack(text.pack(text.pack("",decision),type),target);
+    rule = text.pack(text.pack(text.pack(rule,scope),caller.name),note);
+    if ledger.get(page,id) == "" && ((page == 1 && ledger.count(1) >= 10) || (page == 0 && ledger.count(0) >= 118)) {
+        command.reject("Maximum 10 path prefixes and 118 other rules. Remove an existing rule first."); return;
+    }
+    if !ledger.put(page,id,rule) { command.reject("Could not save. Check available space and write rate."); return; }
+    appearance.revalidate();
+}
+
+command "fromplayer"(player:player,action:enum("auto","block","allow")="auto",target:enum("model","source")="model",rank:string="all",reason:string?) {
+    perm:"picassoadmin.rules", description:"Pick a player's current model or source and add a rank or global rule."
+    let look = appearance.get(player);
+    let value = text.replace(text.lower(text.trim(look.model_path)),"\\","/");
+    let kind = "model";
+    if target == "source" { kind = look.source_type; value = text.lower(look.source_id); }
+    if look.source_type == "default" || value == "" || (target == "source" && kind != "mount" && kind != "workshop") {
+        command.reject("Choose a non-default model, mounted game or Workshop package."); return;
+    }
+    let decision = text.string(action);
+    if decision == "auto" {
+        decision = "block";
+        if ledger.get(2,"mode") == "whitelist" { decision = "allow"; }
+    }
+    let scope = text.lower(text.trim(rank));
+    if scope == "" { scope = "all"; }
+    if scope != "all" && !ranks.exists(scope) { command.reject("Unknown rank."); return; }
+    let note = text.trim(reason);
+    if text.length(note) > 160 { command.reject("Use a reason of up to 160 characters."); return; }
+    let id = text.slice(text.hash(kind + "|" + scope + "|" + value),0,32);
+    let rule = text.pack(text.pack(text.pack("",decision),kind),value);
+    rule = text.pack(text.pack(text.pack(rule,scope),caller.name),note);
+    if (ledger.count(0) >= 118 && ledger.get(0,id) == "") || !ledger.put(0,id,rule) {
+        command.reject("Could not save. Check available space and write rate."); return;
+    }
+    appearance.revalidate();
+}
+
+// Include a row revision in each UI selection. A stale removal cannot delete a
+// replacement rule. Only rule pages are addressable, never the mode or bypass.
+command "remove"(ids:string) {
+    perm:"picassoadmin.rules", description:"Remove selected model rules, mount controls or rank presets."
+    let remaining = ids;
+    let removed = 0;
+    let stale = false;
+    if text.length(remaining) > 240 { command.reject("Select up to five rules at once."); return; }
+    while remaining != "" && removed < 5 && !stale {
+        let next = text.index(remaining,",");
+        let item = remaining;
+        remaining = "";
+        if next >= 0 { remaining = text.slice(item,next + 1,240); item = text.slice(item,0,next); }
+        let prefix = text.slice(item,0,1);
+        let page = 0;
+        if prefix == "p" { page = 1; }
+        let id = text.slice(item,1,32);
+        if (prefix != "e" && prefix != "p") || text.length(item) != 46 { stale = true; }
+        else {
+            let rule = ledger.get(page,id);
+            if rule == "" || text.slice(text.hash(rule),0,12) != text.slice(item,34,12) || !ledger.remove(page,id) { stale = true; }
+            else { removed = removed + 1; }
+        }
+    }
+    if removed == 0 { command.reject("Couldn't remove the selection. Refresh the rules and check the write rate."); return; }
+    if stale { chat.sendTo(caller,"Removed " + removed + " before the list changed or a write was refused. Refresh before retrying."); }
+    appearance.revalidate();
+}

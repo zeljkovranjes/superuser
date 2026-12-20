@@ -1,5 +1,4 @@
-// SuperuserTable: headers in mono capitals over the one line under a table header, rows of 28px on alternating tones,
-// hover a tone lighter, the selected row lighter still at full text. Imported by SuperuserControls.scss.
+// Fixed headers, scrollable data, and a single distinction between hovering and selecting a row.
 
 // A growing column counts as this wide when the table is too narrow for its columns: then every column gives way in
 // proportion to its width (the sized ones down to half, SuperuserTable.SizeCell; a growing one down to 48px). With room
@@ -22,7 +21,9 @@ $table-grow-share: 160px;
 		flex-shrink: 0;
 		height: $row;
 		overflow: hidden;
-		border-bottom: 1px solid $line-header;
+		background-color: $bg-raised;
+		border-radius: $radius-sm;
+		margin-bottom: $s-1;
 	}
 
 	.header-cell
@@ -59,12 +60,12 @@ $table-grow-share: 160px;
 		.sort-mark { width: 10px; height: 10px; font-size: 10px; display: none; }
 
 		&.sorted .header-title { color: $text; }
-		&.sorted .sort-mark { display: flex; transform: rotate( 180deg ); }
+		&.sorted .sort-mark { display: flex; color: $accent; transform: rotate( 180deg ); }
 		&.sorted.descending .sort-mark { transform: rotate( 0deg ); }
 	}
 
 	// Rows scroll under the header when the page doesn't fit; the pager stays below them
-	.table-body { flex-direction: column; flex-grow: 1; flex-shrink: 1; min-height: 0; overflow: scroll; }
+	.table-body { flex-direction: column; flex-grow: 1; flex-shrink: 1; min-height: 0; overflow-y: scroll; }
 
 	.table-row
 	{
@@ -73,13 +74,15 @@ $table-grow-share: 160px;
 		align-items: center;
 		flex-shrink: 0;
 		height: $row;
+		border-radius: $radius-sm;
 		cursor: pointer;
 		transition: background-color $t-hover $ease-out;
 
 		&.alt { background-color: $tone-alt; }
-		&:hover { background-color: $tone-hover; }
-		&.selected { background-color: $tone-active; .table-cell { color: $text; } }
-		&:active { background-color: $tone-press; }
+		&:hover { background-color: $row-hover; }
+		&.selected { background-color: $bg-selected; .table-cell { color: $text; } }
+		&.selected:hover { background-color: $row-selected-hover; }
+		&:active, &.selected:active { background-color: $bg-well-hover; }
 		&.hidden { display: none; }
 	}
 
@@ -118,6 +121,12 @@ $table-grow-share: 160px;
 		&.muted { color: $text-2; }
 	}
 
+	.outcome-cell
+	{
+		align-items: center;
+		.outcome-pill { max-width: 100%; min-width: 0; text-align: center; font-size: $fs-label; font-weight: 600; }
+	}
+
 	// An icon column: a player's states as small line icons side by side, each in its status colour (never words)
 	.icon-cell
 	{
@@ -133,13 +142,20 @@ $table-grow-share: 160px;
 		.state-icon.muted { color: $text-2; }
 	}
 
-	.table-empty
+	&.dense
 	{
-		padding: 12px 8px;
-		font-size: $fs-body;
-		color: $text-2;
-
-		&.hidden { display: none; }
+		.header-cell, .table-cell { padding: 0 6px; }
+		.header-title, .table-cell { font-family: $font-ui; font-size: $fs-kbd; }
+		.table-row
+		{
+			height: $row-log;
+			border-radius: 0;
+			border-bottom: 1px solid $log-divider;
+			&:hover { border-bottom-color: $log-divider-hover; }
+			.table-cell { font-variant-numeric: tabular-nums; }
+			.player-name { font-size: $fs-label; color: $text-strong; }
+		}
+		.player-cell { gap: 6px; }
 	}
 
 	> .superuser-pager { margin-top: 4px; }

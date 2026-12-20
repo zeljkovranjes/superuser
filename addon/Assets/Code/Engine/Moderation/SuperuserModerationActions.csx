@@ -24,8 +24,8 @@ public static class SuperuserModerationActions
 	public static SuperuserCommandResult Restrict( SuperuserHostState state, SuperuserHost host, string actor, SuperuserArguments arguments, SuperuserModerationKind kind )
 	{
 		var adapter = host.Adapter;
-		if ( kind == SuperuserModerationKind.VoiceGag && (adapter is null || !adapter.CanGag()) )
-			return SuperuserCommandResult.Refused( "unsupported", "This game has no voice gag Superuser can enforce." );
+		if ( kind == SuperuserModerationKind.VoiceGag && (adapter is null || !adapter.CanGag()) && !Sandbox.Platform.Chat.Enabled )
+			return SuperuserCommandResult.Refused( "unsupported", "This game has no chat or voice gag Superuser can enforce." );
 		var step = SuperuserPunishmentStep.Restrict( kind, arguments.Duration( "length" ) );
 		var limit = state.Data.Punishment.Limits.Check( state.Resolver, actor, step );
 		if ( !limit.IsAllowed ) return SuperuserCommandResult.Refused( "denied", limit.Reason );
@@ -95,7 +95,9 @@ public static class SuperuserModerationActions
 		var policy = $"Policy escalation triggered by {state.Who( actor )}: {escalation.Reason}";
 		var applied = Applied( state, host, actor, target, escalation.Step, Fit( policy ), "", true );
 		state.Audit( Id(), SuperuserAuditStage.Outcome, actor, Name( state, actor ), "escalate", "", new List<string> { target }, applied.Outcome, policy + " " + applied.Message );
-		return new SuperuserCommandResult( applied.Outcome == "success" ? "success" : "failed", message + "\n" + policy + " " + applied.Message );
+		// The warning is committed. A failed policy action must not invite a retry that adds points twice.
+		if ( applied.Outcome != "success" ) return SuperuserCommandResult.Undoable( message + "\nEscalation failed: " + applied.Message, undo );
+		return SuperuserCommandResult.Success( message + "\n" + policy + " " + applied.Message );
 	}
 
 	/// <summary>Removes one warning by its id (its points stop counting); the record stays in the player's history.</summary>
@@ -103,11 +105,14 @@ public static class SuperuserModerationActions
 	{
 		var target = arguments.Player( "target" );
 		var id = arguments.Text( "warning" ).Trim();
+		var ledger = state.Data.Ledger;
+		var record = ledger.Find( id );
+		if ( record is null ) return SuperuserCommandResult.Refused( "notfound", ledger.LookupProblem( id ) );
 		var reason = Reason( arguments, "reason" );
 		var now = SuperuserHostState.Now();
-		var problem = state.Data.Ledger.CheckUnwarn( target, id, actor, reason );
+		var problem = ledger.CheckUnwarn( target, record.Id, actor, reason );
 		if ( problem is not null ) return SuperuserCommandResult.Refused( "nochange", problem );
-		var refused = state.Commit( SuperuserJournalChange.Unwarn( target, id, actor, reason, now ) );
+		var refused = state.Commit( SuperuserJournalChange.Unwarn( target, record.Id, actor, reason, now ) );
 		if ( refused is not null ) return refused;
 		return SuperuserCommandResult.Success( $"Removed a warning from {state.Who( target )}: {reason}" );
 	}
@@ -197,8 +202,9 @@ public static class SuperuserModerationActions
 		}
 
 		state.GagsChanged( host );
-		state.Notify( host, connection, $"You are gagged {SuperuserHostState.Until( record )}: {reason}. Other players can't hear your voice or read your public chat." );
-		return SuperuserCommandResult.Success( $"Gagged {who} {SuperuserHostState.Until( record )}: {reason}" );
+		state.Notify( host, connection, SBChatText.Muted( reason ) );
+		var action = host.Adapter is not null && host.Adapter.CanGag() ? "Gagged" : "Muted in text chat only:";
+		return SuperuserCommandResult.Success( $"{action} {who} {SuperuserHostState.Until( record )}: {reason}" );
 	}
 
 	// A warning, note or kick: drafted, journaled, then in the ledger. Null when recorded, else the refusal

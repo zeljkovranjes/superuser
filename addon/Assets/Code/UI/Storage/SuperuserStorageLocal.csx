@@ -1,110 +1,122 @@
-/// <summary>
-/// The Storage page's "This server" card: the local database (its kind, records, size and how often it saves), the
-/// outcome of the last status, flush or convert request, its one action (Save now, or Convert for legacy files) and
-/// a quiet footnote on what a crash can lose.
-/// </summary>
+/// <summary>The mirror covers eligible records as one store. The host doesn't report per-domain timestamps.</summary>
 public sealed class SuperuserStorageLocal
 {
-	Sandbox.UI.Panel _card;
-	Sandbox.UI.Label _about;
-	Sandbox.UI.Panel _file;
-	Sandbox.UI.Panel _records;
-	Sandbox.UI.Panel _size;
-	Sandbox.UI.Panel _saves;
-	Sandbox.UI.Panel _line;
-	Sandbox.UI.Panel _buttons;
-	SuperuserButton _action;
+	SuperuserStorageSection _section;
+	List<Sandbox.UI.Label> _domains = new List<Sandbox.UI.Label>();
+	Sandbox.UI.Label _scope;
+	Sandbox.UI.Label _skipped;
+	Sandbox.UI.Label _path;
+	Sandbox.UI.Label _volume;
 	Sandbox.UI.Label _foot;
-	string _mode = "";
-	bool _remote;
+	SuperuserStatusMark _message;
+	SuperuserButton _convert;
+	SuperuserButton _flush;
+	SuperuserButton _backup;
+	long _flushed;
 
-	/// <summary>The card, for the page to mark it in use.</summary>
-	public Sandbox.UI.Panel Card => _card;
-
-	public void Build( Sandbox.UI.Panel parent, System.Action act )
+	public void Build( Sandbox.UI.Panel parent, SuperuserStorageSection section )
 	{
-		_card = SuperuserStorageParts.Card( parent, "save", "This server" );
-		SuperuserStorageParts.InUse( _card, true );
-		_about = SuperuserStorageParts.Text( _card, "", "storage-card-about" );
-		var facts = _card.AddChild<Sandbox.UI.Panel>( "storage-facts" );
-		_file = SuperuserStorageParts.Fact( facts, "Kept in" );
-		_records = SuperuserStorageParts.Fact( facts, "Records" );
-		_size = SuperuserStorageParts.Fact( facts, "Size" );
-		_saves = SuperuserStorageParts.Fact( facts, "Saves" );
-		_line = SuperuserStorageParts.Line( _card, "storage-card-state" );
-		_buttons = _card.AddChild<Sandbox.UI.Panel>( "storage-buttons" );
-		_action = _buttons.AddChild( new SuperuserButton( "", "secondary", act ) );
-		_foot = SuperuserStorageParts.Text( _card, "", "storage-foot" );
-		Show( "", "", "", false );
+		_section = section;
+		var scope = parent.AddChild<Sandbox.UI.Panel>( "storage-group" );
+		var header = SectionHeader.Add( scope, SuperuserLocale.Text( "What syncs" ) );
+		_scope = SuperuserStorageParts.Text( header, "", "storage-meta" );
+		Domain( scope, "Ranks & Permissions", "Rank definitions, assignments and grants" );
+		Domain( scope, "Bans & Evasion", "Moderation records and evasion identities" );
+		Domain( scope, "Player Records", "Player profiles, playtime and last visits" );
+		Domain( scope, "Settings & Config", "Module settings, presets and rank overrides" );
+		SuperuserStorageParts.Text( scope, "Eligible records sync together. Logs, screenshots, backups and private files stay on the server.", "storage-hint storage-note" );
+		_skipped = SuperuserStorageParts.Text( scope, "", "storage-message storage-note hidden" );
+
+		var local = parent.AddChild<Sandbox.UI.Panel>( "storage-group" );
+		SectionHeader.Add( local, SuperuserLocale.Text( "Local data" ) );
+		var row = local.AddChild<Sandbox.UI.Panel>( "superuser-row storage-maintenance" );
+		var words = row.AddChild<Sandbox.UI.Panel>( "row-label" );
+		_path = SuperuserStorageParts.Text( words, "", "storage-path" );
+		_volume = SuperuserStorageParts.Text( words, "", "storage-meta" );
+		System.Action convert = Convert;
+		_convert = SuperuserStorageParts.Button( row, "Convert to Database", "secondary", convert );
+		System.Action flush = () => { _section.LocalAction( "flush" ); };
+		_flush = SuperuserStorageParts.Button( row, "Flush to Disk", "secondary", flush );
+		System.Action backup = () => { _section.LocalAction( "backup" ); };
+		_backup = SuperuserStorageParts.Button( row, "Export Backup", "secondary", backup );
+		_foot = SuperuserStorageParts.Text( local, "", "storage-hint storage-note" );
+		_message = local.AddChild( new SuperuserStatusMark( "" ) );
+		_message.AddClass( "storage-message storage-note storage-result hidden" );
 	}
 
-	/// <summary>Shows storage <paramref name="mode"/> and the last request's <paramref name="message"/> in <paramref name="tone"/>.</summary>
-	public void Show( string mode, string message, string tone, bool busy )
+	void Domain( Sandbox.UI.Panel parent, string title, string about )
 	{
-		_mode = mode;
-		_about.Text = SuperuserLocale.Text( About( mode ) );
-		SuperuserStorageParts.Value( _file, SuperuserLocale.Text( Kind( mode ) ) );
-		SuperuserStorageParts.State( _line, message, tone );
+		var row = SuperuserStorageParts.Row( parent, title, about );
+		_domains.Add( SuperuserStorageParts.Text( row, "", "storage-domain" ) );
+	}
+
+	void Convert()
+	{
+		System.Action yes = () => { _section.LocalAction( "convert" ); };
+		_section.Confirm( false, "Convert legacy files?", "Back up the entire superuser folder first. Converted JSON files may be removed. There is no automatic rollback.",
+			"The server switches to store.db without restarting. A crash can lose up to 45 seconds of buffered changes.", "Convert", yes );
+	}
+
+	public void Result( string message, string tone )
+	{
+		SuperuserStorageParts.Result( _message, message, tone );
+	}
+
+	public void Flushed()
+	{
+		_flushed = DateTime.UtcNow.Ticks;
+	}
+
+	public string Detail( string mode, SuperuserStorageRemoteStatus status )
+	{
+		if ( mode == "legacy" ) return SuperuserLocale.Text( "Writes on each change" );
+		if ( mode == "converting" ) return SuperuserLocale.Text( "Copying records into store.db…" );
+		if ( mode == "session" ) return SuperuserLocale.Text( "No disk writes on this host" );
+		if ( mode == "custom" ) return SuperuserLocale.Text( "Storage managed by a provider" );
+		if ( mode != "sharded" ) return "";
+		var saves = _flushed == 0 ? SuperuserLocale.Text( "Auto-flush every 45s" ) : SuperuserLocale.Text( "Manual flush" ) + " " + SuperuserMenuTime.Ago( _flushed );
+		if ( status is null ) return saves;
+		if ( status.State == "uploading" || status.State == "restoring" ) return status.Done.ToString( "N0" ) + " / " + status.Total.ToString( "N0" ) + " " + SuperuserLocale.Text( "records" );
+		if ( status.Mode != "remote" ) return saves + " · " + SuperuserStorageRemoteWords.Volume( status.LocalRecords, status.LocalBytes );
+		if ( status.LastOk <= 0 ) return saves + " · " + SuperuserLocale.Text( "No remote reply yet" );
+		var answer = SuperuserLocale.Text( "Last reply" ) + " " + SuperuserStorageRemoteWords.Ago( status.LastOk );
+		var queue = status.Pending > 0 ? SuperuserStorageRemoteWords.Count( status.Pending, "change", "changes" ) + " " + SuperuserLocale.Text( "queued" ) : SuperuserStorageRemoteWords.Volume( status.RemoteRecords, status.RemoteBytes );
+		return answer + " · " + queue;
+	}
+
+	public void Show( string mode, SuperuserStorageRemoteStatus status, string state, bool busy )
+	{
 		var sharded = mode == "sharded";
-		_buttons.SetClass( "hidden", !sharded && mode != "legacy" );
-		_action.Text = SuperuserLocale.Text( sharded ? "Save now" : "Convert" );
-		_action.SetEnabled( !busy, message );
-		if ( !busy ) _action.Tooltip = sharded ? "/storage flush" : "/storage convert";
-		if ( !sharded )
-		{
-			SuperuserStorageParts.Value( _records, "" );
-			SuperuserStorageParts.Value( _size, "" );
-		}
-		Saves();
+		var legacy = mode == "legacy";
+		var remote = status is not null && status.Mode == "remote";
+		var route = legacy || (sharded && status is not null && !remote) ? "Local only" : state;
+		var label = SuperuserLocale.Text( route );
+		for ( int i = 0; i < _domains.Count; i++ ) _domains[i].Text = label;
+		_scope.Text = remote && status.LastOk > 0 ? SuperuserLocale.Text( "Store reply" ) + " · " + SuperuserStorageRemoteWords.Ago( status.LastOk ) : SuperuserLocale.Text( "Whole store" );
+		var skipped = status is not null && status.Skipped > 0 ? SuperuserStorageRemoteWords.Count( status.Skipped, "record", "records" ) + " · " + SuperuserLocale.Text( "Local only: too large or unsupported." ) : "";
+		SuperuserStorageParts.Message( _skipped, skipped, "pending" );
+		_path.Text = sharded ? SuperuserRecordFile.Path : legacy ? "superuser/" : SuperuserLocale.Text( SuperuserStorageRemoteWords.Where( mode, null ) );
+		_volume.SetClass( "hidden", !sharded || status is null );
+		if ( sharded && status is not null ) _volume.Text = SuperuserStorageRemoteWords.Volume( status.LocalRecords, status.LocalBytes ) + " " + SuperuserLocale.Text( "eligible" );
+		_foot.Text = SuperuserLocale.Text( Foot( mode ) );
+		_convert.SetClass( "hidden", !legacy );
+		_convert.SetEnabled( !busy && legacy, "" );
+		_flush.SetEnabled( !busy && sharded, "" );
+		_backup.SetEnabled( !busy && sharded, "" );
+		_flush.SetClass( "hidden", legacy );
+		_backup.SetClass( "hidden", legacy );
 	}
 
-	/// <summary>The local database's mirrored records and their size, from the remote storage status.</summary>
-	/// <param name="sending">Whether changes go to a remote database in use (the footnote says how fast).</param>
-	public void Counts( long records, long bytes, bool sending )
-	{
-		_remote = sending;
-		var known = _mode == "sharded" && records > 0;
-		SuperuserStorageParts.Value( _records, known ? records.ToString( "N0" ) : "" );
-		SuperuserStorageParts.Value( _size, known ? SuperuserLogsTime.Size( bytes ) : "" );
-		Saves();
-	}
-
-	void Saves()
-	{
-		var sharded = _mode == "sharded";
-		var saves = sharded ? "Every 45 seconds" : _mode == "legacy" ? "Each change, at once" : "";
-		SuperuserStorageParts.Value( _saves, SuperuserLocale.Text( saves ) );
-		var foot = "";
-		if ( sharded && _remote ) foot = "Staff actions reach the remote database within seconds, other changes every 45 seconds. A crash can lose up to 45 seconds of changes.";
-		else if ( sharded ) foot = "A crash can lose up to 45 seconds of changes. A clean shutdown saves everything.";
-		else if ( _mode == "legacy" ) foot = "Convert to keep everything in one database file. Remote storage needs it.";
-		_foot.Text = SuperuserLocale.Text( foot );
-		_foot.SetClass( "hidden", foot == "" );
-	}
-
-	static string About( string mode )
+	static string Foot( string mode )
 	{
 		switch ( mode )
 		{
-			case "sharded": return "The database file on this server's disk.";
-			case "legacy": return "Separate files on this server's disk.";
-			case "converting": return "Copying the files into one database...";
-			case "custom": return "A custom provider manages this server's data.";
-			case "session": return "Kept in memory. Nothing is written to this host's disk.";
+			case "sharded": return "Auto-flush every 45 seconds. A crash can lose that interval. Backups are saved on the host.";
+			case "legacy": return "Legacy files save immediately. Back up the folder before converting to enable remote storage and database backups.";
+			case "session": return "This host took over a session. There is no local database to flush or export.";
+			case "custom": return "Use the provider's own save and backup tools.";
+			case "converting": return "Copying legacy files. Large histories may take some time.";
 		}
-		return "Checking...";
-	}
-
-	static string Kind( string mode )
-	{
-		switch ( mode )
-		{
-			case "sharded": return "superuser/store.db";
-			case "legacy": return "Legacy files";
-			case "converting": return "Moving to store.db";
-			case "custom": return "Custom provider";
-			case "session": return "Memory, this session";
-		}
-		return "";
+		return "Local database status unavailable.";
 	}
 }

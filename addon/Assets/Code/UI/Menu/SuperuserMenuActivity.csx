@@ -13,9 +13,6 @@ public sealed class SuperuserMenuActivity
 	/// <summary>What happened, one line ("kicked Ralph: afk").</summary>
 	public string Text { get; set; } = "";
 
-	/// <summary>The command it ran ("/kick Ralph afk"); "" for an event.</summary>
-	public string Command { get; set; } = "";
-
 	/// <summary>"ok", "failed" or "" (an event).</summary>
 	public string Outcome { get; set; } = "";
 }

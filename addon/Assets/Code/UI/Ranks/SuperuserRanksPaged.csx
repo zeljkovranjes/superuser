@@ -8,7 +8,7 @@
 public sealed class SuperuserRanksPaged : Sandbox.UI.Panel
 {
 	SuperuserPager _pager;
-	Sandbox.UI.Label _state;
+	SuperuserStatusMark _state;
 	List<SuperuserTableRow> _rows = new List<SuperuserTableRow>();
 	List<object> _items = new List<object>();
 	SuperuserMenuQuery _query = new SuperuserMenuQuery();
@@ -19,6 +19,7 @@ public sealed class SuperuserRanksPaged : Sandbox.UI.Panel
 	bool _asked;
 
 	public SuperuserTable Table { get; private set; }
+	public SuperuserMenuPage Page => _page;
 
 	/// <summary>Makes the row for one item of the page (its key: what <see cref="Item"/> finds it by).</summary>
 	public System.Func<object, SuperuserTableRow> MakeRow { get; set; }
@@ -30,7 +31,7 @@ public sealed class SuperuserRanksPaged : Sandbox.UI.Panel
 	{
 		AddClass( "ranks-paged" );
 		Table = AddChild( new SuperuserTable() );
-		_state = AddChild( new Sandbox.UI.Label( "" ) );
+		_state = AddChild( new SuperuserStatusMark( "" ) );
 		_state.AddClass( "ranks-note" );
 		_state.AddClass( "hidden" );
 		_pager = AddChild( new SuperuserPager() );
@@ -77,6 +78,7 @@ public sealed class SuperuserRanksPaged : Sandbox.UI.Panel
 		var failed = _page.State == "failed";
 		var waiting = _page.State == "pending";
 		_state.Text = failed ? (_page.Problem != "" ? _page.Problem : SuperuserLocale.Text( "The server couldn't send this list." )) : SuperuserLocale.Text( "Loading" );
+		_state.Loading( waiting && _rows.Count == 0 );
 		_state.SetClass( "hidden", !failed && !(waiting && _rows.Count == 0) );
 		_state.SetClass( "error", failed );
 		if ( waiting ) return;

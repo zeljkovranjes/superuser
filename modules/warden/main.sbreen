@@ -1,0 +1,12 @@
+module "warden" {
+    title: "Warden"
+    version: "1.0.0"
+    author: "chomnr"
+    description: "Staff physics gun, protected player meetings and activity logging. Switch each tool on or off independently in Settings."
+    sidebar: false
+}
+settings {
+    physgun: bool = true @group("Warden Physgun") @label("Staff physics gun") @description("Replace player grabs with staff-only holds. Requires Freeze access and the Warden pickup permission. Props are unaffected.")
+    sits: bool = true @group("Warden Sits") @label("Staff Sits") @description("Use /sit player to open a protected meeting. Staff need Bring and Teleport access. Switching this off returns everyone.")
+    logs: bool = true @group("Warden Logs") @label("Warden Logs") @description("Enable additional activity tracking and participant log shortcuts. Core moderation and audit records are unaffected.")
+}

@@ -1,0 +1,33 @@
+module "scoreboardstudio" {
+    title: "Scoreboard Studio",
+    version: "1.0.0",
+    author: "chomnr",
+    description: "Start with the game's scoreboard. Edit layouts, sort and group players, try HTML and CSS, or share a preset. Uses player tags when available."
+}
+
+settings {
+    replace: bool = true @group("Scoreboard") @label("Replace the game scoreboard") @description("Turn off to use the game's scoreboard without deleting your saved layouts.")
+    effects: bool = true @group("Scoreboard") @label("Allow background particles") @description("Permit layouts to request adaptive particles. The default layout leaves them off.")
+    templates: bool = true @group("Scoreboard") @label("Allow custom HTML and CSS") @description("Turn off to show only visual settings. Saved template source is kept, but not sent to players.")
+}
+
+on("permissions")() {
+    permission.declare("scoreboardstudio.manage", "Manage scoreboard", "Edit the shared roster, publish layouts and manage server presets.", "admin");
+}
+
+// The custom column is plain text. Replace this query to show another per-player value.
+on("label.resolve")(target:player) {
+    label.show("visits", text.string(people.sessions(target)));
+}
+
+// Follow the active player-tag provider without importing it. If none is installed,
+// auto uses the player's Superuser role; choose plain in the editor to hide tags.
+ui.scoreboard("{server}", theme: "native", columns: "avatar,name,kills,deaths,ping,mute",
+    sort: "native", width: 700, rowHeight: 40, spacing: 2, padding: 8, radius: 8,
+    font: "Inter", fontSize: 13, weight: 600, blur: 6, mode: "hold", cursor: "auto",
+    left: "card", right: "menu", prefixes: "auto", enabled: settings.replace,
+    allowEffects: settings.effects, allowMarkup: settings.templates, custom: "visits");
+
+ui.page("Scoreboard Studio", "grid", perm: "scoreboardstudio.manage");
+    ui.layoutEditor(perm: "scoreboardstudio.manage");
+ui.end();

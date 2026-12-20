@@ -1,0 +1,20 @@
+@import "/Code/UI/Controls/_tokens.scss";
+
+.sb-styled-text
+{
+	min-width: 0;
+	max-width: 100%;
+	align-items: center;
+	font-family: $font-ui;
+	font-weight: 600;
+	padding: $s-1 2px;
+	overflow: hidden;
+	pointer-events: none;
+
+	&.sb-style-empty { display: none; }
+	* { pointer-events: none; }
+	.sb-style-field { min-width: 0; flex-shrink: 1; align-items: center; }
+	.sb-style-track, .sb-style-glyph { position: relative; flex-shrink: 0; }
+	.sb-style-glyph { white-space: pre; }
+	.sb-style-slant { font-style: italic; }
+}

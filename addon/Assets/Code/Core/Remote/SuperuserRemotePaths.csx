@@ -41,7 +41,7 @@ public static class SuperuserRemotePaths
 	/// True for a path superuser/store.db keeps as a record instead of a file of its own (the one rule: the engine's
 	/// data store asks this too). Documents (.json, .json.bak) and player rows (.row) under superuser/, except the
 	/// storage marker, the owners import, UI memory, windows, logs, audit and chat days, backups, damaged copies and
-	/// screenshots.
+	/// screenshots and the host's private files (including installed sBreen source and its A/B catalog).
 	/// </summary>
 	public static bool IsRecord( string path )
 	{
@@ -49,7 +49,7 @@ public static class SuperuserRemotePaths
 		if ( path == "superuser/storage.json" || path == "superuser/owners.json" || path == "superuser/ui.json" ) return false;
 		if ( path.StartsWith( "superuser/windows/" ) || path.StartsWith( "superuser/logs/" ) || path.StartsWith( "superuser/audit/" ) ) return false;
 		if ( path.StartsWith( "superuser/chat/" ) || path.StartsWith( "superuser/backups/" ) || path.StartsWith( "superuser/damaged/" ) ) return false;
-		if ( path.StartsWith( "superuser/screenshots/" ) ) return false;
+		if ( path.StartsWith( "superuser/screenshots/" ) || path.StartsWith( "superuser/private/" ) ) return false;
 		if ( path.EndsWith( ".corrupt" ) || path.EndsWith( ".ndjson" ) || path.EndsWith( ".rec" ) ) return false;
 		return path.EndsWith( ".json" ) || path.EndsWith( ".json.bak" ) || path.EndsWith( ".row" );
 	}

@@ -1,0 +1,103 @@
+@import "/Code/UI/Controls/_tokens.scss";
+
+.performance-props.superuser-table.dense
+{
+	flex-basis: 0;
+	min-width: 0;
+	min-height: 0;
+	&.hidden, .hidden { display: none; }
+	.table-body { flex-basis: 0; }
+	.perf-rows { flex-direction: column; flex-shrink: 0; }
+	.header-cell, .table-cell { padding: 0 $s-2; }
+	.perf-number, .perf-rate { flex-shrink: 0; }
+	.perf-number { width: 10%; min-width: 72px; max-width: 104px; }
+	.perf-rate { width: 14%; min-width: 108px; max-width: 132px; }
+	// Only the trailing text gives up space for actions. Header, identities and counts stay put.
+	&.perf-players .perf-identity.grow { flex: 0 0 21%; min-width: 112px; max-width: 248px; }
+	&.perf-models .perf-identity.grow { flex: 0 0 46%; }
+	.perf-trailing.grow { flex-grow: 1; flex-basis: 0; min-width: 0; }
+	.perf-top-model { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.perf-path { flex-grow: 1; flex-basis: 0; min-width: 0; font-family: $font-ui; font-size: $fs-kbd; }
+	.table-row
+	{
+		cursor: default;
+		.player-name { font-family: $font-body; }
+		.player-name.online { color: $status-ok-soft; }
+		.perf-profile { cursor: pointer; }
+		&:hover .perf-row-tools, &:focus-within .perf-row-tools { max-width: 46%; opacity: 1; pointer-events: all; }
+	}
+	&.perf-players .table-row { cursor: pointer; }
+	&.perf-paused
+	{
+		.table-row, .header-cell.sortable { cursor: default; }
+		.header-cell.sortable, .superuser-pager { pointer-events: none; }
+		.superuser-pager { opacity: 0.55; }
+	}
+
+	.perf-thumbnail
+	{
+		width: $s-5;
+		height: $s-5;
+		border-radius: $radius-compact;
+		flex-shrink: 0;
+		justify-content: center;
+		align-items: center;
+		background-color: $bg-well;
+		background-size: contain;
+		background-position: center;
+		background-repeat: no-repeat;
+		color: $text-2;
+		font-size: $icon;
+	}
+
+	.perf-row-tools
+	{
+		flex-shrink: 1;
+		max-width: 0;
+		min-width: 0;
+		overflow: hidden;
+		opacity: 0;
+		pointer-events: none;
+	}
+	.superuser-button.ghost
+	{
+		padding: 0 $s-2;
+		min-width: 0;
+		flex-shrink: 1;
+	}
+	.perf-footprint-footer
+	{
+		.superuser-button.ghost { height: $row-nav; font-size: $fs-kbd; border-radius: $radius-compact; }
+		flex-shrink: 0;
+		align-items: center;
+		min-height: $row;
+		padding-left: $s-2;
+		gap: $s-1;
+		.perf-footprint-summary
+		{
+			flex-grow: 1;
+			flex-basis: 0;
+			min-width: 0;
+			font-family: $font-ui;
+			font-size: $fs-kbd;
+			color: $text-time;
+		}
+	}
+}
+
+.server-performance.compact .performance-props.superuser-table.dense
+{
+	.header-cell, .table-cell { padding: 0 $s-1; }
+	.perf-number { min-width: 64px; }
+	.perf-rate { min-width: 96px; }
+	.superuser-button.ghost { padding: 0 $s-1; }
+}
+
+.perf-inspector .modal-body { padding: $s-2; overflow: hidden; }
+.perf-target
+{
+	align-items: center;
+	gap: $s-2;
+	min-width: 0;
+	.modal-text { flex-shrink: 1; min-width: 0; }
+}

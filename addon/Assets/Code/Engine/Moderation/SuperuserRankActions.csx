@@ -108,6 +108,7 @@ public static class SuperuserRankActions
 	public static string Describe( SuperuserHostState state, string target, long now )
 	{
 		var who = state.Who( target );
+		if ( state.Resolver.Testing( target ) ) return $"{who} is testing {state.Resolver.RankGroup( target )}.";
 		if ( state.Data.Owners.Contains( target ) ) return $"{who} is an owner.";
 		// The listen server's host and the game's admins are owners while connected
 		if ( state.Resolver.RankGroup( target ) == SuperuserGroup.OwnerId ) return $"{who} is an owner while connected.";

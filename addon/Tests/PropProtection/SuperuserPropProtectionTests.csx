@@ -10,6 +10,10 @@ public static class SuperuserPropProtectionTests
 		Blocklists( failures );
 		Buddies( failures );
 		Departures( failures );
+		Footprints( failures );
+		SpawnSafety( failures );
+		PhysicsSafety( failures );
+		ToolLoad( failures );
 		return failures;
 	}
 
@@ -25,6 +29,10 @@ public static class SuperuserPropProtectionTests
 		var tools = SuperuserPropProtectionBlocklist.Parse( "remover, BalloonTool" );
 		Check( failures, "tools by short or type name", SuperuserPropProtectionBlocklist.BlocksTool( tools, "RemoverTool" )
 			&& SuperuserPropProtectionBlocklist.BlocksTool( tools, "BalloonTool" ) && !SuperuserPropProtectionBlocklist.BlocksTool( tools, "WeldTool" ) );
+		var exempt = SuperuserPropProtectionBlocklist.Parse( "builder.CloneTool,remover,wire*" );
+		Check( failures, "rate exemptions preserve namespaces and never interpret wildcards",
+			SuperuserPropProtectionBlocklist.ExemptsTool( exempt, "builder.CloneTool" ) && SuperuserPropProtectionBlocklist.ExemptsTool( exempt, "RemoverTool" )
+			&& !SuperuserPropProtectionBlocklist.ExemptsTool( exempt, "other.CloneTool" ) && !SuperuserPropProtectionBlocklist.ExemptsTool( exempt, "WireWiringTool" ) );
 		var entities = SuperuserPropProtectionBlocklist.Parse( "dynamite.sent, entities/sents/lights/*" );
 		Check( failures, "a pasted entity by its prefab", SuperuserPropProtectionBlocklist.BlocksPrefab( entities, "entities/sents/dynamite.prefab" )
 			&& SuperuserPropProtectionBlocklist.BlocksPrefab( entities, "entities/sents/lights/spotlight.prefab" )
@@ -39,20 +47,73 @@ public static class SuperuserPropProtectionTests
 		var buddies = new SuperuserPropProtectionBuddies();
 		Check( failures, "a buddy is added once", buddies.Add( Owner, Friend ) is null && buddies.Add( Owner, Friend ) is not null );
 		Check( failures, "buddies are one way", buddies.Has( Owner, Friend ) && !buddies.Has( Friend, Owner ) );
-		foreach ( var action in new[] { "physgun", "tool", "use", "damage" } )
+		var actions = new[] { "physgun", "tool", "use", "damage" };
+		var online = new HashSet<string> { Owner, Friend };
+		var away = new List<string>();
+		var saved = "";
+		Func<string, string> write = text => { saved = text; return null; };
+		Func<string, string> full = text => "Disk full";
+		foreach ( var bad in new[] { "", " ", "all,use", "all+use", "tool,", "tool,,damage", "use+Use", "tools", "physgun,unknown", "damage++tool", "use+tool,damage" } )
+			Check( failures, "invalid rights rejected: " + bad, SuperuserPropProtectionBuddies.ParseAccess( bad ) == 0 );
+		Check( failures, "all never grants an unknown action", !SuperuserPropProtectionBuddies.Shares( "all", "bypass" ) );
+		for ( var mask = 1; mask < 16; mask++ )
 		{
-			Check( failures, "all shares " + action, SuperuserPropProtectionBuddies.Shares( "all", action ) );
-			Check( failures, "no access while buddies are off", !SuperuserPropProtectionBuddies.Shares( "", action ) );
-			foreach ( var share in new[] { "physgun", "tool", "use" } )
-				Check( failures, share + " buddy access for " + action, SuperuserPropProtectionBuddies.Shares( share, action ) == (share == action) );
+			var names = new List<string>();
+			for ( var i = 0; i < actions.Length; i++ )
+				if ( (mask & (1 << i)) != 0 ) names.Add( actions[i] );
+			var choice = names.Count == actions.Length ? "all" : string.Join( "+", names );
+			var rights = SuperuserPropProtectionBuddies.ParseAccess( choice );
+			Check( failures, "restore with the matching picker choice " + choice, buddies.SaveChange( Owner, Friend, rights, write ) is null
+				&& SuperuserPropProtectionBuddies.Describe( rights ) == choice );
+			var restored = SuperuserPropProtectionBuddies.Read( saved );
+			foreach ( var share in new[] { "", "all", "physgun", "tool", "use", "damage", "use,tool" } )
+			{
+				var pairs = restored.Pairs( online, away, share );
+				foreach ( var action in actions )
+				{
+					var allowed = names.Contains( action ) && (share == "all" || share.Contains( action ));
+					Check( failures, $"host and prediction: {mask}, {share}, {action}",
+						restored.Allows( Owner, Friend, share, action ) == allowed
+						&& SuperuserPropProtectionBuddies.AllowsPair( pairs, Owner, Friend, action ) == allowed
+						&& !SuperuserPropProtectionBuddies.AllowsPair( pairs, Friend, Owner, action ) );
+				}
+			}
 		}
+		var limited = SuperuserPropProtectionBuddies.ParseAccess( " DAMAGE, Tool " );
+		Check( failures, "updating replaces previous access; /buddy cannot widen it", buddies.SaveChange( Owner, Friend, limited, write ) is null
+			&& buddies.Add( Owner, Friend ) is not null && buddies.Allows( Owner, Friend, "all", "damage" )
+			&& buddies.Allows( Owner, Friend, "all", "tool" ) && !buddies.Allows( Owner, Friend, "all", "use" ) );
+		var other = "76561198000000003";
+		Check( failures, "failed new grant has no effect", buddies.SaveChange( Owner, other, limited, full ) is not null && !buddies.Has( Owner, other ) );
+		Check( failures, "different owners' grants are independent", buddies.Add( other, Friend ) is null
+			&& buddies.Allows( other, Friend, "all", "use" ) && !buddies.Allows( Owner, Friend, "all", "use" ) );
+		Check( failures, "different buddies have independent access", buddies.Add( Owner, other ) is null
+			&& buddies.Allows( Owner, other, "all", "use" ) && !buddies.Allows( Owner, Friend, "all", "use" ) );
+		var before = buddies.Write();
+		Check( failures, "failed broadening restores old rights", buddies.SaveChange( Owner, Friend, SuperuserPropProtectionBuddies.All, full ) is not null && buddies.Write() == before );
+		Check( failures, "failed removal restores rights and list order", buddies.SaveChange( Owner, Friend, 0, full ) is not null && buddies.Write() == before );
+		online.Remove( Owner );
+		away.Add( Owner );
+		var departing = buddies.Pairs( online, away, "all" );
+		Check( failures, "departed owner, online buddy only", SuperuserPropProtectionBuddies.AllowsPair( departing, Owner, Friend, "tool" )
+			&& !SuperuserPropProtectionBuddies.AllowsPair( departing, Owner, other, "tool" ) );
+		Check( failures, "revoke on host, wire and disk", buddies.SaveChange( Owner, Friend, 0, write ) is null
+			&& !buddies.Allows( Owner, Friend, "all", "tool" )
+			&& !SuperuserPropProtectionBuddies.AllowsPair( buddies.Pairs( online, away, "all" ), Owner, Friend, "tool" )
+			&& !SuperuserPropProtectionBuddies.Read( saved ).Has( Owner, Friend ) );
+		buddies = SuperuserPropProtectionBuddies.Read( "{\"version\":1,\"owners\":[{\"steamId\":\"" + Owner + "\",\"buddies\":[\"" + Friend + "\"]}]}" );
+		Check( failures, "legacy buddies retain server-capped all", buddies.Allows( Owner, Friend, "all", "damage" )
+			&& buddies.Allows( Owner, Friend, "physgun", "physgun" ) && !buddies.Allows( Owner, Friend, "physgun", "damage" ) );
 		Check( failures, "not yourself", buddies.Add( Owner, Owner ) is not null );
 		for ( var i = 0; i < SuperuserPropProtectionBuddies.MaximumBuddies; i++ ) buddies.Add( Owner, "7656119810000" + (1000 + i) );
 		Check( failures, "a list is capped", buddies.Of( Owner ).Count == SuperuserPropProtectionBuddies.MaximumBuddies );
 		var read = SuperuserPropProtectionBuddies.Read( buddies.Write() );
 		Check( failures, "the file round-trips", read.Has( Owner, Friend ) && read.Of( Owner ).Count == SuperuserPropProtectionBuddies.MaximumBuddies );
-		Check( failures, "removing the last buddy", read.Remove( Owner, Friend ) && !read.Has( Owner, Friend ) );
-		Check( failures, "a newer file is refused", Throws( "{\"version\":2,\"owners\":[]}" ) );
+		Check( failures, "update at buddy cap", read.SaveChange( Owner, Friend, limited, write ) is null && read.Access( Owner, Friend ) == limited );
+		Check( failures, "removing a buddy", read.Remove( Owner, Friend ) && !read.Has( Owner, Friend ) );
+		Check( failures, "a newer file is refused", Throws( "{\"version\":3,\"owners\":[]}" ) );
+		foreach ( var grant in new[] { Friend, Friend + ":0", Friend + ":x", Friend + ":ff", Friend + ":1," + Friend + ":f", Owner + ":f" } )
+			Check( failures, "bad grant refused: " + grant, Throws( "{\"version\":2,\"owners\":[{\"steamId\":\"" + Owner + "\",\"buddies\":\"" + grant + "\"}]}" ) );
 		Check( failures, "a bad Steam ID is refused", Throws( "{\"version\":1,\"owners\":[{\"steamId\":\"x\",\"buddies\":[\"" + Friend + "\"]}]}" ) );
 	}
 
@@ -68,6 +129,83 @@ public static class SuperuserPropProtectionTests
 		Check( failures, "a returning player isn't due", away.TakeDue( 99999, 600 ).Count == 0 );
 		away.Left( Owner, 1000 );
 		Check( failures, "0 minutes never cleans", away.TakeDue( 99999, 0 ).Count == 0 && away.IsAway( Owner ) );
+	}
+
+	static void Footprints( List<string> failures )
+	{
+		var owned = new SuperuserPropProtectionFootprint();
+		var chair = "models/studio/wood_chair.vmdl";
+		var barrel = "models/props/barrel.vmdl";
+		owned.Add( "LightEntity", false, 0 );
+		owned.Add( "LightEntity", false, 1 );
+		Check( failures, "a class is not a model cleanup target", owned.TopModel == "" && !owned.Models.ContainsKey( "LightEntity" ) );
+		owned.Add( chair, true, 3 );
+		owned.Add( barrel, true, 0 );
+		Check( failures, "top model breaks ties by full path, not insertion order or body count", owned.TopModel == barrel );
+		owned.Add( chair, true, 2 );
+		Check( failures, "top model follows copy count", owned.TopModel == chair && owned.Models[chair] == 2 );
+		Check( failures, "awake bodies and standalone roots count separately", owned.Count == 5 && owned.Awake == 6
+			&& owned.AwakeFor( chair ) == 5 && owned.AwakeFor( barrel ) == 0 && owned.AwakeFor( "LightEntity" ) == 1 );
+		Check( failures, "owner searches include non-leading paths, titles and classes",
+			owned.Matches( "props/barrel.vmdl" ) && owned.Matches( "wood chair" ) && owned.Matches( "lightentity" ) && !owned.Matches( "table" ) );
+	}
+
+	static void SpawnSafety( List<string> failures )
+	{
+		var budget = new SuperuserPropSafety();
+		Check( failures, "a paste uses one slot per object", budget.Admit( Owner, 0.9f, 3, 4 ) && !budget.Admit( Owner, 1.1f, 2, 4 ) );
+		Check( failures, "a rejected batch costs nothing and the clock doesn't reset at a second boundary",
+			budget.Admit( Owner, 1.2f, 1, 4 ) && !budget.Admit( Owner, 1.3f, 1, 4 ) );
+		Check( failures, "one owner's burst doesn't block another", budget.Admit( Friend, 1.3f, 4, 4 ) );
+		Check( failures, "only expired slots are returned", !budget.Admit( Owner, 2f, 4, 4 ) && budget.Admit( Owner, 2f, 3, 4 ) );
+		Check( failures, "a disabled burst check has no effect", budget.Admit( Owner, 2f, 100, 0 ) );
+		budget.Reset();
+		Check( failures, "teardown releases the budget", budget.Admit( Owner, 2f, 4, 4 ) );
+	}
+
+	static void PhysicsSafety( List<string> failures )
+	{
+		var box = new BBox( Vector3.Zero, new Vector3( 10f, 10f, 10f ) );
+		var shift = new Vector3( 1f, 0f, 0f );
+		Check( failures, "nearly coincident copies are a stack", SuperuserPropSafety.Embedded( box, new BBox( shift, box.Maxs + shift ) ) );
+		Check( failures, "adjacent props and thin contacts aren't a stack",
+			!SuperuserPropSafety.Embedded( box, new BBox( shift * 9f, box.Maxs + shift * 9f ) ) );
+		Check( failures, "a small nested part isn't a copy", !SuperuserPropSafety.Embedded( box, new BBox( Vector3.Zero, box.Maxs * 0.25f ) ) );
+		var velocity = new Vector3( 300f, -400f, 0f );
+		var limited = SuperuserPropSafety.Limited( velocity, 250f );
+		Check( failures, "the cap preserves direction", limited.x == 150f && limited.y == -200f && limited.z == 0f );
+		Check( failures, "slow and uncapped bodies retain velocity",
+			SuperuserPropSafety.Limited( velocity, 501f ).y == -400f && SuperuserPropSafety.Limited( velocity, 0f ).x == 300f );
+		Check( failures, "invalid and overflowing speeds never enter the solver",
+			SuperuserPropSafety.Limited( new Vector3( float.NaN, 1f, 0f ), 100f ).LengthSquared == 0f
+			&& SuperuserPropSafety.Limited( new Vector3( float.MaxValue, 0f, 1f ), 100f ).LengthSquared == 0f );
+		var result = new SBPropDecision();
+		result.Clamp( 32 );
+		result.Deny( "protected" );
+		result.Clamp( 64 );
+		result.Deny( "other" );
+		Check( failures, "a competing rule cannot hide a veto or loosen the light limit", result.Denied && result.Reason == "protected" && result.Maximum == 32 );
+		var policy = new SBPropPolicy();
+		policy.Apply( "physics.limit", new List<SBValue> { new SBValue( "string", "speed" ), new SBValue( "number", "600" ) } );
+		policy.Apply( "physics.limit", new List<SBValue> { new SBValue( "string", "speed" ), new SBValue( "number", "1800" ) } );
+		Check( failures, "combined speed limit", SuperuserPropSafety.Limited( new Vector3( 700, 0, 0 ), policy.MaxSpeed ).x == 600 );
+	}
+
+	static void ToolLoad( List<string> failures )
+	{
+		var budget = new SuperuserPropSafety();
+		Check( failures, "rolling windows isolate owners and recover on the boundary", budget.Admit( Owner, 1f, 2, 2, 2f )
+			&& !budget.Admit( Owner, 2.5f, 1, 2, 2f ) && budget.Admit( "76561198001230001", 2.5f, 1, 2, 2f ) && budget.Admit( Owner, 3f, 1, 2, 2f ) );
+		var guard = new SBFrameLoad( 75, 8 );
+		for ( var i = 0; i <= 12; i++ ) guard.SampleLoad( i * 0.02f );
+		for ( var i = 1; i < 8; i++ ) guard.SampleLoad( 0.24f + i * 0.04f );
+		Check( failures, "a short spike does not stop legitimate work", !guard.Lagging );
+		guard.SampleLoad( 0.56f );
+		Check( failures, "sustained frame pressure pauses work", guard.Lagging );
+		for ( var i = 1; i <= 8; i++ ) guard.SampleLoad( 0.56f + i * 0.02f );
+		Check( failures, "a full window of normal frames resumes work", !guard.Lagging );
+		guard.SampleLoad( 3f );
+		Check( failures, "a standalone two-second stall pauses immediately", guard.Lagging );
 	}
 
 	static bool Throws( string text )

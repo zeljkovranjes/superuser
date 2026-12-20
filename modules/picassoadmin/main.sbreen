@@ -1,0 +1,107 @@
+module "picassoadmin" {
+    title: "Picasso Admin",
+    required_addons: [{ident:"chomnr.picasso",name:"Picasso"}],
+    author: "chomnr",
+    version: "1.0.0",
+    description: "Monitor Picasso models and effects. Control allowed models, mounts, Workshop packs and rank limits. Staff changes last only on this server until released or disconnected."
+}
+
+settings {
+    scale: number = 1.15 @range(1,1.6) @label("Maximum body scale") @group("Appearance limits")
+        @description("1 is normal height. Applies to ranks following server settings.");
+    opacity: number = 1 @range(0,1) @label("Minimum opacity") @group("Appearance limits")
+        @description("Picasso parts are visible or hidden. Any positive value restores hidden parts.");
+    effects: int = 4 @range(0,9) @label("Maximum effects") @group("Appearance limits")
+        @description("Combined worn and weapon effects. Set to 0 to disable effects.");
+}
+
+on("permissions")() {
+    permission.declare("picassoadmin.view","View models","See online models, sources and moderation rules.","moderator");
+    permission.declare("picassoadmin.rules","Manage model rules","Edit model and source rules, switch mode and toggle Staff Bypass.","admin");
+    permission.declare("picassoadmin.moderate","Moderate appearances","Reset models, strip effects and release staff changes.","moderator");
+    permission.declare("picassoadmin.change","Change models","Set another player's model for this session.","admin");
+    permission.declare("picassoadmin.bypass","Bypass appearance restrictions","Ignore this module's limits and model rules when Staff Bypass is on.","admin");
+    permission.declare("picassoadmin.models","Custom models","Wear non-default models subject to the server rules.","player");
+    permission.declare("picassoadmin.mounts","Mounted models","Wear models from mounted games.","player");
+    permission.declare("picassoadmin.workshop","Workshop models","Wear models from Workshop packages.","player");
+    permission.declare("picassoadmin.effects","Wear effects","Show effects within the rank limit.","player");
+}
+
+// Page 0: exact rules, source controls and rank presets. Page 1: bounded prefix scan.
+// Page 2: mode and bypass. Load indexes before the first network callback.
+on("start")() {
+    ledger.count(0);
+    ledger.count(1);
+    ledger.count(2);
+}
+
+on("appearance.applying")(player,candidate) {
+    if ledger.get(2,"bypass") == "on" && people.hasPerm(player,"picassoadmin.bypass") { return; }
+    let rank = player.rank;
+    let indexed = ledger.count(0);
+    let preset = "";
+    if indexed > 0 { preset = text.part(ledger.get(0,text.slice(text.hash("preset|all|" + rank),0,32)),0); }
+    let scale = settings.scale;
+    let opacity = settings.opacity;
+    let effects = settings.effects;
+    if preset == "Original" || preset == "Strict" { scale = 1.0; opacity = 1.0; effects = 0; }
+    if preset == "Balanced" { scale = 1.15; opacity = 1.0; effects = 4; }
+    if preset == "Creative" { scale = 1.6; opacity = 0.0; effects = 9; }
+    if !people.hasPerm(player,"picassoadmin.effects") { effects = 0; }
+    appearance.limit(player,scale,opacity,effects);
+
+    // The default body is always available as the safe reset destination.
+    let source = candidate.source_type;
+    if source == "default" { return; }
+    if preset == "Original" || !people.hasPerm(player,"picassoadmin.models") {
+        appearance.deny("Your rank can use the default model only."); return;
+    }
+    if source == "mount" && !people.hasPerm(player,"picassoadmin.mounts") {
+        appearance.deny("Mounted models are disabled for your rank."); return;
+    }
+    if source == "workshop" && !people.hasPerm(player,"picassoadmin.workshop") {
+        appearance.deny("Workshop models are disabled for your rank."); return;
+    }
+
+    // A matching block always wins, including over a more general approval.
+    // Lookup cost is independent of the number of exact models and sources.
+    let approved = false;
+    let model = text.replace(text.lower(text.trim(candidate.model_path)),"\\","/");
+    let i = 0;
+    while indexed > 0 && i < 4 {
+        let scope = "all";
+        if i % 2 == 1 { scope = rank; }
+        let key = "";
+        if i < 2 { key = "model|" + scope + "|" + model; }
+        else { key = source + "|" + scope + "|" + text.lower(candidate.source_id); }
+        let rule = ledger.get(0,text.slice(text.hash(key),0,32));
+        if rule != "" {
+            let action = text.part(rule,0);
+            if action == "block" || (action == "only" && text.part(rule,3) != rank) {
+                let reason = text.part(rule,5);
+                if reason == "" { reason = "This model or source is restricted by the server."; }
+                appearance.deny(reason); return;
+            }
+            approved = true;
+        }
+        i = i + 1;
+    }
+    let count = ledger.count(1);
+    i = 0;
+    while i < count {
+        let rule = ledger.get(1,ledger.key(1,i));
+        let scope = text.part(rule,3);
+        if (scope == "all" || scope == rank) && text.index(model,text.part(rule,2)) == 0 {
+            if text.part(rule,0) == "block" {
+                let reason = text.part(rule,5);
+                if reason == "" { reason = "This model matches a blocked path."; }
+                appearance.deny(reason); return;
+            }
+            approved = true;
+        }
+        i = i + 1;
+    }
+    if !approved && ledger.get(2,"mode") == "whitelist" {
+        appearance.deny("This model is not on the server whitelist for your rank.");
+    }
+}

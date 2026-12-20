@@ -7,8 +7,12 @@
 /// </summary>
 public sealed class SuperuserMenuPalette : Sandbox.UI.Panel
 {
-	const int MostPerKind = 3;
-	const int MostSections = 8;
+	const int MostPerKind = 5;
+	const int MostSections = 12;
+	List<SuperuserMenuTool> _tools = new List<SuperuserMenuTool>();
+	int _revision = -1;
+	int _accessVersion;
+	int _settingsVersion;
 
 	SuperuserMenuRoot _root;
 	SuperuserSuggestField _field;
@@ -25,6 +29,8 @@ public sealed class SuperuserMenuPalette : Sandbox.UI.Panel
 		var layer = SuperuserLayer.Open( root, true );
 		layer.AddClass( "palette-layer" );
 		var palette = layer.AddChild( new SuperuserMenuPalette( root ) );
+		System.Action closed = palette.Dismiss;
+		layer.Closed = closed;
 		palette.FocusField();
 	}
 
@@ -61,9 +67,25 @@ public sealed class SuperuserMenuPalette : Sandbox.UI.Panel
 		_field.Picked = picked;
 		System.Action<string> entered = Enter;
 		_field.Entered = entered;
+		System.Action escape = () => { CloseOpen( _root ); };
+		_field.Escaped = escape;
 	}
 
 	public void FocusField() => _field.FocusField();
+
+	void Dismiss()
+	{
+		_field.Close();
+		_field.BlurField();
+	}
+
+	public override void Tick()
+	{
+		base.Tick();
+		if ( !_field.IsOpen || _root.Rail is null ) return;
+		if ( _revision != _root.Rail.Revision || _accessVersion != _root.Data.LogAccessVersion || _settingsVersion != _root.Data.SettingsVersion )
+			_field.Lookup( _field.Text.TrimStart() );
+	}
 
 	void ShowHint( string text )
 	{
@@ -77,11 +99,21 @@ public sealed class SuperuserMenuPalette : Sandbox.UI.Panel
 		var items = new List<SuperuserSuggestion>();
 		var line = _field.Text ?? "";
 		_field.EnterPicks = true;
-		if ( IsCommandLine( line, data ) ) CompleteLine( line, data, items );
+		var query = typed.Trim().ToLowerInvariant();
+		var rail = _root.Rail;
+		_tools.Clear();
+		if ( rail is not null && !line.StartsWith( "/" ) ) rail.Find( query, _tools );
+		_revision = rail is null ? -1 : rail.Revision;
+		_accessVersion = data.LogAccessVersion;
+		_settingsVersion = data.SettingsVersion;
+		// A real multi-word title such as Area Manager wins over a bare command of the same first word.
+		// Slash syntax and the trailing space after a command still always request argument completion.
+		var title = query.Contains( " " ) && _tools.Count > 0 && _tools[0].Match( query ) <= 1;
+		if ( !title && IsCommandLine( line, data ) ) CompleteLine( line, data, items );
 		else
 		{
 			ShowHint( "" );
-			Find( typed.ToLowerInvariant(), data, items );
+			Find( query, data, items );
 		}
 		_field.Show( typed, items );
 	}
@@ -175,16 +207,14 @@ public sealed class SuperuserMenuPalette : Sandbox.UI.Panel
 	// Sections first, then players, commands and settings, each kind's best few
 	void Find( string typed, SuperuserMenuData data, List<SuperuserSuggestion> items )
 	{
-		var slots = _root.Slots;
-		var sections = 0;
-		for ( int i = 0; i < slots.Count && sections < (typed == "" ? MostSections : MostPerKind); i++ )
+		for ( int i = 0; i < _tools.Count && i < MostSections; i++ )
 		{
-			if ( !slots[i].Allowed ) continue;
-			var title = slots[i].Section.Title() ?? slots[i].Id;
-			if ( !Matches( title, typed ) ) continue;
-			items.Add( Item( "section", slots[i].Id, title, SuperuserLocale.Text( "Section" ), slots[i].Section.Icon() ) );
-			sections++;
+			var tool = _tools[i];
+			var sub = typed == "" && tool.Recent >= 0 && !tool.Slot.PoppedOut ? SuperuserLocale.Text( "Recent" ) : tool.Hint();
+			items.Add( Item( "section", tool.Id, tool.Title, sub, tool.Icon ) );
 		}
+		if ( _tools.Count > MostSections )
+			items.Add( Item( "browse", typed, SuperuserLocale.Text( "All tools" ), _tools.Count.ToString(), "module" ) );
 		if ( typed == "" ) return;
 		FindPlayers( typed, data, items );
 		FindCommands( typed, data, items );
@@ -193,6 +223,7 @@ public sealed class SuperuserMenuPalette : Sandbox.UI.Panel
 
 	void FindPlayers( string typed, SuperuserMenuData data, List<SuperuserSuggestion> items )
 	{
+		if ( !_root.Allowed( "players" ) ) return;
 		var players = data.Players();
 		var found = 0;
 		for ( int i = 0; i < players.Count && found < MostPerKind; i++ )
@@ -252,9 +283,29 @@ public sealed class SuperuserMenuPalette : Sandbox.UI.Panel
 		var kind = item.Kind ?? "";
 		if ( kind == "command" ) Continue( "/" + item.Key + " " );
 		else if ( kind == "complete" ) Continue( (item.Key.StartsWith( "/" ) ? "" : "/") + item.Key + " " );
-		else if ( kind == "section" ) Leave( item.Key, "" );
+		else if ( kind == "section" )
+		{
+			for ( int i = 0; i < _tools.Count; i++ )
+			{
+				if ( _tools[i].Id != item.Key ) continue;
+				CloseOpen( _root );
+				_root.Rail.Visit( _tools[i] );
+				return;
+			}
+		}
+		else if ( kind == "browse" )
+		{
+			CloseOpen( _root );
+			SuperuserToolBrowser.Open( _root, item.Key );
+		}
 		else if ( kind == "player" ) Leave( "players", item.Key );
-		else if ( kind.StartsWith( "setting:" ) ) Leave( kind.Substring( 8 ), item.Key );
+		else if ( kind.StartsWith( "setting:" ) )
+		{
+			var section = kind.Substring( 8 );
+			if ( _root.Rail is not null && _root.Rail.HasModules && SuperuserModulesRules.Find( _root.Data, section ) is not null )
+				Leave( "modules", ":setting:" + item.Key );
+			else Leave( section, item.Key );
+		}
 	}
 
 	// The line goes on: the field keeps it and the keyboard, the hint names the next argument
@@ -276,6 +327,12 @@ public sealed class SuperuserMenuPalette : Sandbox.UI.Panel
 	void Enter( string text )
 	{
 		if ( !IsCommandLine( (text ?? "") + " ", _root.Data ) ) return;
+		if ( !text.StartsWith( "/" ) && text.Contains( " " ) && _tools.Count > 0 && _tools[0].Match( text.ToLowerInvariant() ) == 0 )
+		{
+			CloseOpen( _root );
+			_root.Rail.Visit( _tools[0] );
+			return;
+		}
 		var line = text.StartsWith( "/" ) ? text.Substring( 1 ).Trim() : text.Trim();
 		if ( line == "" ) return;
 		var root = _root;

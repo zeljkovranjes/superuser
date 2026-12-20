@@ -8,11 +8,11 @@
 /// </summary>
 public static class SuperuserSandboxSettingTable
 {
-	const string Players = "Sandbox: Gameplay · Players";
-	const string World = "Sandbox: Gameplay · World";
-	const string Props = "Sandbox: Gameplay · Props";
-	const string Driving = "Sandbox: Gameplay · Prop Driving";
-	const string Limits = "Sandbox: Limits · Per-player ceilings for all ranks";
+	const string Players = "Sandbox: Gameplay / Players";
+	const string World = "Sandbox: Gameplay / World";
+	const string Props = "Sandbox: Gameplay / Props";
+	const string Driving = "Sandbox: Gameplay / Prop Driving";
+	const string Limits = "Sandbox: Limits / Per-player ceilings for all ranks";
 	const string Other = "Sandbox: Other";
 	const int ReadPlaces = 5;
 

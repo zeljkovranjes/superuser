@@ -475,6 +475,7 @@ public sealed class SuperuserJournalChange
 			case "revoke":
 			case "rollback": return Moderation( SuperuserModerationChanges.Read( json, where ) );
 			case "report-file":
+			case "report-claim":
 			case "report-close": return Report( SuperuserReportChanges.Read( json, where ) );
 			case EditType: return Edit( SuperuserRankEdit.Read( SuperuserJson.Object( json, "edit", where ), where ) );
 		}

@@ -1,0 +1,161 @@
+.server-performance .perf-page.perf-overview
+{
+	gap: $s-2;
+	overflow-x: hidden;
+
+	.metric-strip
+	{
+		height: 70px;
+		.metric-cell { gap: 0; justify-content: center; padding: $s-1 $s-3; }
+		.ui-heading { color: $text-time; height: 14px; }
+		.metric-value
+		{
+			&.ok { color: $green; }
+			&.warn { color: $amber; }
+			&.danger { color: $red-text; }
+		}
+		.metric-note { color: $text-2; font-size: $fs-kbd; font-variant-numeric: tabular-nums; }
+	}
+
+	.perf-timeline
+	{
+		flex-direction: column;
+		flex-shrink: 0;
+		gap: $s-2;
+		padding: $s-2 $s-3;
+		background-color: $bg-recessed;
+		border: 1px solid $hairline;
+		border-radius: $radius-popover;
+		font-family: $font-ui;
+		font-size: $fs-kbd;
+		font-variant-numeric: tabular-nums;
+		color: $text-time;
+	}
+
+	.perf-plot-tools
+	{
+		align-items: center;
+		gap: $s-2;
+		.superuser-segmented
+		{
+			width: auto;
+			height: $row-nav;
+			min-width: 0;
+			flex-shrink: 1;
+			.cell { flex-basis: auto; flex-shrink: 1; }
+			.cell-label { font-size: $fs-kbd; }
+		}
+		.superuser-segmented.perf-windows
+		{
+			width: 124px;
+			flex-shrink: 0;
+			.cell { flex-basis: 0; padding: 0 $s-1; }
+			.cell-label { font-family: $font-ui; }
+		}
+		.perf-budget { flex-grow: 1; flex-basis: 0; text-align: right; color: $amber; }
+	}
+
+	.perf-plot
+	{
+		position: relative;
+		height: 176px;
+		flex-shrink: 0;
+		.perf-column
+		{
+			flex-grow: 1;
+			flex-basis: 0;
+			align-items: flex-end;
+			padding: 0 1px;
+			&:hover { background-color: $tone-hover; }
+			&:hover .perf-fill { opacity: 1; }
+		}
+		.perf-fill
+		{
+			width: 100%;
+			background-color: $accent;
+			opacity: 0.56;
+			border-radius: 2px;
+			pointer-events: none;
+			&.measured { min-height: 1px; }
+			&.over-budget { background-color: $red-text; opacity: 0.82; }
+		}
+		.perf-budget-line
+		{
+			position: absolute;
+			left: 0;
+			right: 0;
+			height: 1px;
+			gap: $s-1;
+			pointer-events: none;
+			.dash { flex-grow: 1; flex-basis: 0; background-color: rgba( $amber, 0.8 ); pointer-events: none; }
+		}
+	}
+
+	.perf-axis
+	{
+		align-items: center;
+		gap: $s-2;
+		.perf-readout { flex-grow: 1; flex-basis: 0; text-align: center; color: $text-2; }
+		.perf-readout.scrubbing { color: $accent; }
+	}
+
+	.perf-leaders
+	{
+		flex-direction: column;
+		flex-shrink: 0;
+		.ui-heading { padding-left: $s-2; color: $text-time; }
+		.ui-caption { flex-grow: 0; }
+		.perf-ranking { flex-grow: 1; flex-basis: 0; font-size: $fs-kbd; }
+		.superuser-button.ghost
+		{
+			height: $row-nav;
+			gap: $s-1;
+			padding: 0 $s-2;
+			font-size: $fs-label;
+			.superuser-icon { color: $text-2; width: $s-3; height: $s-3; font-size: $fs-kbd; }
+		}
+		.ui-empty { padding: $s-3; font-size: $fs-label; }
+		.perf-leader
+		{
+			.activity-actor { width: 23%; }
+			.activity-detail { color: $text-time; }
+			.leader-total, .leader-awake
+			{
+				text-align: right;
+				font-family: $font-ui;
+				font-size: $fs-kbd;
+				font-variant-numeric: tabular-nums;
+			}
+			.leader-total { width: 120px; }
+			.leader-awake { width: 86px; color: $text-2; }
+		}
+	}
+
+	.perf-vitals
+	{
+		flex-shrink: 0;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: $s-1;
+		padding: 0 $s-2;
+		font-family: $font-ui;
+		font-size: $fs-badge;
+		font-variant-numeric: tabular-nums;
+		color: $text-time;
+		.warn { color: $amber; }
+	}
+}
+
+.server-performance.compact .perf-page.perf-overview
+{
+	.metric-strip .metric-cell { padding: $s-1 $s-2; }
+	.metric-strip .metric-value { font-size: 16px; }
+	.metric-strip .metric-note { font-size: $fs-badge; }
+	.perf-timeline { padding: $s-2; }
+	.perf-plot-tools .superuser-segmented .cell { padding: 0 $s-1; }
+	.perf-plot-tools .superuser-segmented.perf-windows { width: 110px; }
+	.perf-leader .activity-detail { display: none; }
+	.perf-leaders .perf-leader .activity-actor { flex-grow: 1; flex-basis: 0; }
+}
+
+.server-performance.short .perf-page.perf-overview .perf-plot { height: 160px; }

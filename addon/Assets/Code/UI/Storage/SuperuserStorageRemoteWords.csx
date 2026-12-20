@@ -1,4 +1,4 @@
-/// <summary>What the Storage page says: the one-line answer to "where is my data?", its pill, and remote storage's state line.</summary>
+/// <summary>The live store, independent of which setup card the owner is looking at.</summary>
 public static class SuperuserStorageRemoteWords
 {
 	const long TicksAt1970 = 621355968000000000L;
@@ -10,59 +10,65 @@ public static class SuperuserStorageRemoteWords
 		return status is not null && status.CanUse && status.State != "off";
 	}
 
-	/// <summary>The header's line: where this server's data is, for local storage <paramref name="mode"/> and the remote status (may be null).</summary>
-	public static string Where( string mode, SuperuserStorageRemoteStatus status )
+	public static bool Moving( SuperuserStorageRemoteStatus status )
 	{
-		if ( status is not null && status.Mode == "remote" )
-		{
-			var service = status.Service != "" ? status.Service : "the remote database";
-			if ( status.State == "paused" ) return "Your data is on this server. Sending it to " + service + " is paused.";
-			if ( status.State == "restart" ) return "Your data is on this server. A restore from " + service + " is ready.";
-			if ( Unanswered( status ) ) return "Your data is on this server. " + service + " isn't answering right now.";
-			return "Your data is on this server, with a live copy in " + service + ".";
-		}
-		switch ( mode )
-		{
-			case "sharded":
-			case "legacy":
-				return "Your data is kept on this server.";
-			case "converting": return "Your data is moving into this server's database.";
-			case "custom": return "A custom provider keeps your data.";
-			case "session": return "Your data is kept in memory for this session only.";
-		}
-		return "Checking where your data is kept...";
+		return status is not null && (status.State == "connecting" || status.State == "uploading" || status.State == "restoring");
 	}
 
-	/// <summary>The header pill's words; its tone is <see cref="PillTone"/>.</summary>
+	public static string Where( string mode, SuperuserStorageRemoteStatus status )
+	{
+		if ( status is not null && status.Mode == "remote" ) return "Remote Database";
+		switch ( mode )
+		{
+			case "sharded": return "Local Disk";
+			case "legacy": return "Local Disk · Legacy files";
+			case "converting": return "Local Disk · Conversion";
+			case "custom": return "Custom provider";
+			case "session": return "Session memory";
+		}
+		return "Server storage";
+	}
+
 	public static string Pill( string mode, SuperuserStorageRemoteStatus status )
 	{
 		if ( Connected( status ) )
 		{
-			string state = status.State;
-			switch ( state )
+			switch ( status.State )
 			{
 				case "connecting": return "Connecting";
-				case "failed": return "Can't connect";
 				case "choose": return "Choose a copy";
 				case "uploading": return "Uploading";
 				case "restoring": return "Restoring";
 				case "restart": return "Restart needed";
-				case "paused": return "Paused";
-				case "synced": return status.Pending > 0 ? "Sending" : "Up to date";
-				case "pending": return Unanswered( status ) ? "Not answering" : Differs( status ) ? "Needs upload" : "Sending";
+				case "paused": return "Fallback · Local";
+				case "failed": return status.Mode == "remote" ? "Fallback · Local" : "Error";
+				case "synced": return status.Pending > 0 ? "Syncing" : "Connected";
+				case "pending": return Unanswered( status ) ? "Fallback · Local" : Differs( status ) ? "Copies differ" : "Syncing";
 			}
+			return "Unknown";
 		}
 		if ( mode == "session" ) return "Session only";
 		if ( mode == "converting" ) return "Converting";
-		return mode == "" ? "Checking" : "On this server";
+		if ( mode == "custom" ) return "Managed";
+		return mode == "" || (mode == "sharded" && status is null) ? "Checking" : "Local only";
 	}
 
-	/// <summary>"ok", "pending", "error" or "" for the header pill.</summary>
 	public static string PillTone( string mode, SuperuserStorageRemoteStatus status )
 	{
-		if ( Connected( status ) ) return Tone( status );
-		if ( mode == "session" || mode == "converting" ) return "pending";
-		return mode == "" ? "" : "ok";
+		if ( Connected( status ) )
+		{
+			if ( status.State == "choose" || status.State == "restart" || Unanswered( status ) || Differs( status ) ) return "warn";
+			return Tone( status );
+		}
+		if ( mode == "session" ) return "warn";
+		if ( mode == "converting" || mode == "" || (mode == "sharded" && status is null) ) return "pending";
+		return "ok";
+	}
+
+	/// <summary>Volume counts eligible record bodies, not the database file or its backups.</summary>
+	public static string Volume( long records, long bytes )
+	{
+		return Count( records, "record", "records" ) + " · " + SuperuserLogsTime.Size( bytes );
 	}
 
 	/// <summary>Remote storage's state line, short; "" when there is nothing to say (not connected).</summary>
@@ -74,7 +80,7 @@ public static class SuperuserStorageRemoteWords
 			case "off": return "";
 			case "connecting": return "Connecting to the storage service...";
 			case "failed": return status.Error != "" ? status.Error : "Couldn't connect to the storage service.";
-			case "choose": return "This database already holds another server's records.";
+			case "choose": return "This database already has records. Choose which copy to keep.";
 			case "uploading": return "Sending this server's records.";
 			case "restoring": return "Fetching the remote records.";
 			case "restart": return "The restore is ready. Restart the server to load it.";
@@ -82,7 +88,7 @@ public static class SuperuserStorageRemoteWords
 			case "synced": return status.Pending > 0 ? Sending( status ) : "Up to date.";
 			case "pending": return Waiting( status );
 		}
-		return "Unknown state: " + status.State + ".";
+		return "Unknown remote storage state.";
 	}
 
 	/// <summary>"ok" (green), "pending" (amber), "error" (red) or "" (plain), for <see cref="Doing"/>.</summary>
@@ -131,8 +137,8 @@ public static class SuperuserStorageRemoteWords
 
 	static string Waiting( SuperuserStorageRemoteStatus status )
 	{
-		if ( Unanswered( status ) ) return "Not answering. Changes wait here and are sent later.";
 		if ( status.Error != "" ) return status.Error;
+		if ( Unanswered( status ) ) return "Not answering. Changes wait here and are sent later.";
 		return status.Pending > 0 ? Sending( status ) : "Changes are waiting to be sent.";
 	}
 }

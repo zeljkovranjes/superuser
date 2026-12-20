@@ -1,0 +1,279 @@
+/// <summary>
+/// Owner RPCs are authorized by SBHub before entry and before delivery. Only the host reads the private
+/// FileSystem.Data config. One rate-limited link signs every lookup and every publication piece.
+/// No storage connection, mirror, retry loop, or background refresh is involved.
+/// </summary>
+public sealed class SBRegistryHost
+{
+	public const string DefaultUrl = "https://api.chomnr.com/sbox/superuser";
+	const string OriginalUrl = "https://sbox-superuser-server.pointless-ai-business.workers.dev";
+	const string Config = "superuser/private/registry.cfg";
+	static readonly List<SBRegistryHost> Sessions = new List<SBRegistryHost>();
+	SuperuserRemoteNativeText _text = new SuperuserRemoteNativeText();
+	string _url = "";
+	string _author = "";
+	SBRegistryWire _active;
+	string _activeKey;
+	SuperuserRemoteLink _link;
+	List<System.Action<string>> _waiting;
+	double _retryAt;
+
+	public static bool Paused() => Sessions.Count != 0 && RealTime.NowDouble < Sessions[0]._retryAt;
+
+	string Pause( bool steam )
+	{
+		_verified.Clear();
+		var seconds = steam ? 15 : 60;
+		_retryAt = RealTime.NowDouble + seconds;
+		return SBRegistryWire.Unavailable( seconds, steam );
+	}
+
+	// Dedicated servers have no local Steam user. Their interactive requests still require a real viewer.
+	static bool HostIdentified() => Networking.IsDedicatedServer || SBRegistryWire.Identified( Game.SteamId.ToString() );
+
+	static SBRegistryHost Session()
+	{
+		if ( Sessions.Count == 0 ) Sessions.Add( new SBRegistryHost() );
+		return Sessions[0];
+	}
+
+	public static string Hash( string source ) => SBRegistryWire.Hash( Session()._text, source );
+	public static bool Busy() => Session()._active is not null;
+	public static string Origin()
+	{
+		var session = Session();
+		try { session.Configure(); }
+		catch ( Exception ) { throw new Exception( "Check the host's private registry configuration." ); }
+		// Preserve opted-in subscriptions across the first-party hostname change only.
+		return Hash( (session._url == DefaultUrl ? OriginalUrl : session._url) + ":" + session._author );
+	}
+
+	static string Error( string message ) => SBHub.Failure( message );
+
+	// Re-read on a user request so a host can provision or rotate credentials without restarting.
+	// Parse failures never leave this boundary: even a malformed JSON exception can include private text.
+	void Configure()
+	{
+		if ( !FileSystem.Data.FileExists( Config ) ) throw new Exception( "Missing config." );
+		var config = SuperuserJson.Parse( FileSystem.Data.ReadAllText( Config ) );
+		var url = DefaultUrl;
+		if ( config["url"] is not null ) url = SuperuserRemoteAddress.Tidy( SuperuserJson.Text( config, "url", 200, "registry" ) );
+		if ( url == OriginalUrl ) url = DefaultUrl;
+		var key = SuperuserJson.Text( config, "key", 128, "registry" );
+		if ( !url.StartsWith( "https://" ) || SuperuserRemoteAddress.KeyProblem( key ) is not null ) throw new Exception( "Invalid config." );
+		var author = Hash( key );
+		if ( _url == url && _author == author ) return;
+		_verified.Clear();
+		_url = url;
+		_author = author;
+		_link = new SuperuserRemoteLink( url, _text.Utf8( key ) );
+	}
+
+	// Independent queue for signed searches. No publication state, callbacks or credentials cross the wire.
+	public static SBRegistryHost Transport()
+	{
+		var transport = new SBRegistryHost();
+		transport.Configure();
+		return transport;
+	}
+
+	public SuperuserRemoteLink Link => _link;
+	public string Selector => _author.Substring( 0, 16 );
+
+	public static void Request( string op, string json, string viewer, System.Action<string> callback )
+	{
+		if ( !SuperuserHost.IsHostMachine() ) { callback( Error( "The registry is host-only." ) ); return; }
+		Session().Begin( op, json, viewer, callback );
+	}
+
+	void Begin( string op, string json, string viewer, System.Action<string> callback )
+	{
+		if ( viewer != "" && !SBRegistryWire.Identified( viewer ) ) { callback( SBRegistryWire.Unavailable( 15, true ) ); return; }
+		var remaining = _retryAt - RealTime.NowDouble;
+		if ( remaining > 0 ) { callback( SBRegistryWire.Unavailable( (int)Math.Ceiling( remaining ), false ) ); return; }
+		if ( !HostIdentified() ) { callback( Pause( true ) ); return; }
+		var publishing = op == "registry.publish";
+		var write = publishing || op == "registry.mod" || op == "registry.rate" || op == "registry.subscribe" || op == "registry.review" || op == "registry.helpful";
+		if ( _active is null )
+		{
+			try { Configure(); }
+			catch ( Exception )
+			{
+				_verified.Clear();
+				_link = null;
+				_author = "";
+				callback( Error( "Set a private registry key on the host in " + Config + "." ) );
+				return;
+			}
+		}
+		SBRegistryWire wire;
+		SuperuserRemoteRequest request;
+		try
+		{
+			var input = SuperuserJson.Parse( json );
+			wire = new SBRegistryWire( op, input, _text, _author, viewer );
+			if ( publishing )
+			{
+				var program = SBCompiler.Compile( wire.Source );
+				if ( SBPropContract.Official( program.Id ) && _url != DefaultUrl ) throw new Exception( "Use the official registry for prop modules." );
+				var problem = SBAddons.Problem( program, true );
+				if ( problem == "" )
+				{
+					var host = SuperuserHost.Find( Game.ActiveScene );
+					var projects = host.State.Modules.Scripts.Projects;
+					foreach ( var id in program.Imports.Keys )
+					{
+						problem = SBHooks.Problem( program, id, projects.ContainsKey( id ) ? projects[id].Program : null );
+						if ( problem != "" ) break;
+					}
+				}
+				if ( problem != "" ) { callback( Error( problem ) ); return; }
+			}
+			if ( publishing && input["files"] is not null )
+				wire.Map( Json.Deserialize<Dictionary<string, string>>( input["files"].ToJsonString() ) );
+			request = Next( wire );
+		}
+		catch ( Exception ) { callback( Error( "Invalid registry request or project bundle." ) ); return; }
+
+		// Only coalesce identical in-flight reads. Cached answers could outlive bans, deletions or a role change.
+		var key = op + "?" + request.Query;
+		if ( _active is not null )
+		{
+			// Never share diagnostic maps between two projects whose joined source happens to be identical.
+			if ( !write && _activeKey == key && _waiting.Count < 8 ) _waiting.Add( callback );
+			else callback( Error( "A registry request is still in progress." ) );
+			return;
+		}
+		_waiting = new List<System.Action<string>>();
+		_waiting.Add( callback );
+		_active = wire;
+		_activeKey = key;
+		_link.Send( request );
+	}
+
+	// Only a version fetched, recompiled and hash-checked on this host may be installed as a registry release.
+	Dictionary<string, SBRegistryEntry> _verified = new Dictionary<string, SBRegistryEntry>();
+	public static SBRegistryEntry Reviewed( string id, string hash )
+	{
+		var verified = Session()._verified;
+		if ( !verified.ContainsKey( id ) || verified[id].Hash != hash ) throw new Exception( "Reopen this registry version before installing it." );
+		var build = verified[id].MinSuperuser;
+		if ( SBRegistryWire.Newer( build, SuperuserMenuParts.SuperuserVersion ) ) throw new Exception( "Update Superuser to " + build + " or choose an older release." );
+		return verified[id];
+	}
+
+	static SuperuserRemoteRequest Next( SBRegistryWire wire )
+	{
+		var request = wire.Next();
+		if ( wire.Operation == "get" || wire.Operation == "publish" ) request.Query += "&su=" + SuperuserMenuParts.SuperuserVersion.Replace( '.', '_' );
+		return request;
+	}
+
+	public static void Tick()
+	{
+		if ( Sessions.Count != 0 ) Sessions[0].Pump();
+	}
+
+	void Pump()
+	{
+		if ( _active is null ) return;
+		string reply;
+		try
+		{
+			if ( !SuperuserHost.IsHostMachine() )
+			{
+				_link.Clear();
+				reply = Error( "Registry request interrupted by host change." );
+			}
+			else
+			{
+				_link.Tick( RealTime.Now );
+				var received = _link.Next();
+				if ( received is null ) return;
+				reply = Receive( received.Answer );
+				if ( reply is null ) return;
+			}
+		}
+		catch ( Exception )
+		{
+			_link.Clear();
+			reply = Error( "Registry response failed validation. Nothing was installed." );
+		}
+		// A completion can synchronously send the next request.
+		var callbacks = _waiting;
+		_waiting = null;
+		_active = null;
+		_activeKey = null;
+		foreach ( var callback in callbacks ) callback( reply );
+	}
+
+	string Receive( string answer )
+	{
+		if ( string.IsNullOrEmpty( answer ) ) return Pause( false );
+		if ( !HostIdentified() ) return Pause( true );
+		if ( answer.Length > 196608 ) return Error( "Registry response is too large." );
+		var result = SuperuserJson.Parse( answer );
+		if ( !result["ok"].GetValue<bool>() )
+		{
+			if ( result["unavailable"] is not null && result["unavailable"].GetValue<bool>() ) return Pause( false );
+			if ( result["banned"] is not null && result["banned"].GetValue<bool>() ) _verified.Clear();
+			return _active.Refusal( result ).ToJsonString();
+		}
+		if ( _active.Operation == "mod" ) return answer;
+		if ( _active.Operation == "publish" )
+		{
+			if ( !_active.Published( result ) )
+			{
+				_link.Send( Next( _active ) );
+				return null;
+			}
+			_verified.Clear();
+			var published = SBCompiler.Compile( _active.Source );
+			if ( published.Id != _active.Id ) return Error( "Publisher receipt does not match this project." );
+			return answer;
+		}
+ 		var op = _active.Operation;
+ 		if ( op == "rate" || op == "subscribe" || op == "stats" || op == "visit" || op == "reviews" || op == "review" || op == "helpful" )
+ 		{
+ 			if ( op == "reviews" || op == "review" || op == "helpful" ) _active.CheckReviews( result );
+ 			else if ( result["id"].GetValue<string>() != _active.Id ) return Error( "Unexpected module ID." );
+ 			if ( op == "rate" ) SBRegistryEntry.CheckRating( result );
+ 			if ( op == "subscribe" || op == "visit" ) SBRegistryEntry.CheckSubscription( result );
+ 			if ( op == "stats" ) new SBRegistrySeries( result );
+			return answer;
+		}
+		if ( _active.Operation == "list" )
+		{
+			var count = result["count"].GetValue<int>();
+			var items = SuperuserJson.Array( result, "items", SBRegistryWire.PageSize, "registry" );
+			if ( count < 0 || count > 1000000 || items.Count != Math.Clamp( count - _active.Page * SBRegistryWire.PageSize, 0, SBRegistryWire.PageSize ) )
+				return Error( "Registry returned an inconsistent page." );
+			for ( var i = 0; i < items.Count; i++ )
+			{
+				var entry = new SBRegistryEntry( SuperuserJson.Item( items, i, "registry" ) );
+				if ( !string.IsNullOrEmpty( _active.Id ) && entry.Id != _active.Id ) return Error( "Unexpected release in version history." );
+			}
+		}
+		else
+		{
+			_active.CheckPin( result );
+			var item = new SBRegistryEntry( result );
+			// Only the official registry can attest to the account behind a release. Display names are mutable.
+			if ( SBPropContract.Official( item.Id ) && (_url != DefaultUrl || !item.Verified || item.Publisher == ""
+				|| !result.ContainsKey( "official" ) || !result["official"].GetValue<bool>()) )
+				return Error( "Prop modules require a verified release from the official registry." );
+			var source = SuperuserJson.Text( result, "source", SBRegistryWire.MaxSource, "registry" );
+			if ( source == "" || Hash( source ) != _active.Pin ) return Error( "Source does not match the requested SHA-256 pin." );
+			// Never run registry code. Replace remote claims with the compiler's own inferred capability set.
+			SBRegistryWire.Unpack( result, source );
+			var program = SBCompiler.Compile( source );
+			if ( program.Id != item.Id ) return Error( "Source does not match the requested release." );
+			if ( SBRegistryWire.Newer( item.MinSuperuser, SuperuserMenuParts.SuperuserVersion ) ) return Error( "Update Superuser to " + item.MinSuperuser + " or choose an older release." );
+			if ( _verified.Count >= 128 ) _verified.Clear();
+			_verified[_active.Id] = item;
+			result["capabilities"] = SuperuserJson.TextArray( program.Capabilities );
+			answer = result.ToJsonString();
+		}
+		return answer;
+	}
+}

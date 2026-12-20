@@ -111,6 +111,15 @@ public static class SuperuserRemoteFilesTests
 		var json = SuperuserRemoteStatus.Json( sync, 1, 2, 0, false, "Convert first." );
 		if ( json.Contains( Key ) || !json.Contains( "\"hasKey\":true" ) || !json.Contains( "\"state\":\"connecting\"" ) || !json.Contains( "\"why\":\"Convert first.\"" ) )
 			failures.Add( "status while connecting: " + json );
+		var request = sync.TakeOutgoing();
+		request.Answer = new SuperuserRemoteFakeService().Answer( request );
+		request.LatencyMs = 136;
+		sync.Heard( request, new SuperuserRemoteFakeTable(), 2.0, 2000 );
+		json = SuperuserRemoteStatus.Json( sync, 0, 0, 0, true, "" );
+		if ( json.Contains( Key ) || SuperuserRemoteReply.Number( SuperuserRemoteReply.Parse( json ), "latencyMs" ) != 136 )
+			failures.Add( "remote reply latency missing or key exposed" );
+		sync.Disconnect();
+		if ( SuperuserRemoteStatus.Json( sync, 0, 0, 0, true, "" ).Contains( "latencyMs" ) ) failures.Add( "disconnected service kept its latency" );
 	}
 
 	static void Merge( List<string> failures )

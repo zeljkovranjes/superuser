@@ -7,8 +7,9 @@
 public sealed class SuperuserPlayerList : Sandbox.UI.Panel
 {
 	SuperuserMenuQuery _query = new SuperuserMenuQuery();
-	Sandbox.UI.Label _quiet;
-	SuperuserPager _pager;
+	SuperuserStatusMark _quiet;
+	public SuperuserPager Pager { get; private set; }
+	public System.Action PageChanged { get; set; }
 	string _empty;
 	int _stamp = -1;
 
@@ -30,12 +31,12 @@ public sealed class SuperuserPlayerList : Sandbox.UI.Panel
 		AddClass( "player-list" );
 		_query.List = list;
 		_empty = empty ?? "";
-		_quiet = AddChild( new Sandbox.UI.Label( "" ) );
+		_quiet = EmptyState.Add( this, "" );
 		_quiet.AddClass( "player-quiet" );
 		Rows = AddChild<Sandbox.UI.Panel>( "player-list-rows" );
-		_pager = AddChild( new SuperuserPager() );
+		Pager = AddChild( new SuperuserPager() );
 		System.Action<int> turned = page => { Turn( page ); };
-		_pager.Changed = turned;
+		Pager.Changed = turned;
 	}
 
 	/// <summary>The list is about <paramref name="steamId"/> now (page 1, nothing shown until it is asked).</summary>
@@ -46,13 +47,15 @@ public sealed class SuperuserPlayerList : Sandbox.UI.Panel
 		_stamp = -1;
 		if ( !KeepsRows ) Rows.DeleteChildren( true );
 		Quiet( "" );
-		_pager.Set( 0, 1 );
+		Pager.Set( 0, 1 );
 	}
 
 	void Turn( int page )
 	{
 		_query.Page = page;
 		_stamp = -1;
+		var changed = PageChanged;
+		if ( changed is not null ) changed();
 	}
 
 	/// <summary>
@@ -66,7 +69,7 @@ public sealed class SuperuserPlayerList : Sandbox.UI.Panel
 		if ( page is null || page.Stamp == _stamp && _stamp >= 0 ) return;
 		if ( page.State == "pending" )
 		{
-			if ( _stamp < 0 ) Quiet( SuperuserLocale.Text( "Loading" ) );
+			if ( _stamp < 0 ) Quiet( SuperuserLocale.Text( "Loading" ), true );
 			return;
 		}
 		_stamp = page.Stamp;
@@ -74,17 +77,18 @@ public sealed class SuperuserPlayerList : Sandbox.UI.Panel
 		{
 			if ( !KeepsRows ) Rows.DeleteChildren( true );
 			Quiet( page.Problem != "" ? page.Problem : "The server couldn't send this list." );
-			_pager.Set( 0, 1 );
+			Pager.Set( 0, 1 );
 			return;
 		}
 		Quiet( page.Count == 0 ? _empty : "" );
 		var filled = Filled;
 		if ( filled is not null ) filled.Invoke( page );
-		_pager.Set( page.Query.Page, Math.Max( 1, page.Pages ) );
+		Pager.Set( page.Query.Page, Math.Max( 1, page.Pages ) );
 	}
 
-	void Quiet( string text )
+	void Quiet( string text, bool loading = false )
 	{
+		_quiet.Loading( loading );
 		_quiet.Text = text;
 		_quiet.SetClass( "hidden", text == "" );
 	}

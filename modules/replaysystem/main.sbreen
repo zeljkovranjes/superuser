@@ -1,0 +1,120 @@
+module "replaysystem" {
+    title:"Replay System", version:"1.0.0", author:"chomnr", requires:"basicanticheat@1.0.0",
+    description:"Review host observations around incidents. Coverage depends on the game's available signals. Use !replaysystem.record <player> or !recordme to save a clip."
+}
+settings {
+    flags:bool=true @group("Anticheat Flags") @label("Record flags") @description("Save incidents at or above the VL threshold.");
+    min_vl:number=6 @range(0,1000) @group("Anticheat Flags") @label("Minimum total VL");
+    checks:string="" @group("Anticheat Flags") @label("Checks") @description("Comma-separated names. Leave blank for all.");
+    grabs:bool=false @group("Physgun / Prop-Pushing") @label("Physgun grabs") @description("Record the start of a new grip.");
+    pushes:bool=true @group("Physgun / Prop-Pushing") @label("Prop pushes") @description("Save pushes with the prop in view.");
+    prop_kills:bool=true @group("Kills & Damage") @label("Prop kills") @description("Capture fatal impacts from props.");
+    kills:bool=false @group("Kills & Damage") @label("Player kills") @description("Record the killer and the victim.");
+    damage:bool=false @group("Kills & Damage") @label("Damage") @description("Group repeated hits during post-roll.");
+    tools:bool=true @group("Tool / Prop Spam") @label("Tool bursts") @description("Count repeated tool actions.");
+    spawns:bool=true @group("Tool / Prop Spam") @label("Spawn bursts") @description("Count objects spawned in quick succession.");
+    burst:int=8 @range(2,64) @group("Tool / Prop Spam") @label("Actions or objects in 2 seconds");
+    reports:bool=true @group("Manual / Reports") @label("Player reports") @description("Record the reported player.");
+    manual:bool=true @group("Manual / Reports") @label("Staff recordings") @description("Allow !recordme and !replaysystem.record.");
+    before:int=12 @range(10,15) @group("Retention & Storage") @label("Pre-roll (seconds)");
+    after:int=6 @range(5,10) @group("Retention & Storage") @label("Post-roll (seconds)");
+    days:int=7 @range(1,365) @group("Retention & Storage") @label("Auto-purge after (days)");
+    count:int=64 @range(1,128) @group("Retention & Storage") @label("Maximum clips");
+    quota:int=32 @range(1,64) @group("Retention & Storage") @label("Storage quota (MiB)") @description("Oldest clips are removed first.");
+    radius:int=1024 @range(0,2048) @group("Scene Context") @label("Radius (units)") @description("Up to 10 players and 24 props. Zero disables nearby context.");
+    fade:number=2.5 @range(0.5,5) @group("Scene Context") @label("Shot trail lifetime (seconds)");
+}
+on("permissions")() {
+    permission.declare("replaysystem.view","Watch replays","Browse and play recorded incidents.","moderator");
+    permission.declare("replaysystem.record","Record a player","Save a clip around the current moment.","moderator");
+    permission.declare("replaysystem.manage","Delete replays","Delete individual clips or purge stored recordings.","admin");
+}
+ui.page("Replays","timer",perm:"replaysystem.view");
+ui.tabs(["Saved Clips","Listeners & Retention"]);
+ui.records("library",archive:"playclip",layout:"inspector",perm:"replaysystem.view",
+    actions:"Watch Replay:playclip,Delete:deleteclip",icons:"playclip:play,deleteclip:delete",
+    toolbar:"Purge Now:purgeexpired,Purge All:purgeall",
+    confirm:"deleteclip:Delete this clip permanently?;purgeexpired:Delete expired clips and enforce storage limits?;purgeall:Delete all saved clips permanently?",
+    placeholder:"Search player, trigger, or map...",filters:"All,Anticheat,Prop-Push,Kills,Manual",
+    tones:"Anticheat:danger,Prop-Push:info,Kills:danger,Manual:success",
+    groups:"Flag*:Anticheat,Prop push:Prop-Push,Kill:Kills,Prop kill:Kills",
+    fields:"Player:title,Map:0,Trigger:badge,Peak VL:1,Ping:2,Recorded At:date",
+    events:"Events",cue:"cue",eventSource:"a{target}:events",jump:"jumpclip",storage:"Storage",
+    empty:"No saved clips yet",emptyTab:"Listener Settings:Listeners & Retention");
+ui.stack();
+    ui.grid(2);
+        ui.stack();
+            ui.settings("Anticheat Flags");
+            ui.settings("Physgun / Prop-Pushing");
+            ui.settings("Kills & Damage");
+            ui.settings("Scene Context");
+        ui.end();
+        ui.stack();
+            ui.settings("Tool / Prop Spam");
+            ui.settings("Manual / Reports");
+            ui.settings("Retention & Storage");
+        ui.end();
+    ui.end();
+    ui.settingsSave("Save Changes");
+ui.end();
+ui.end();
+ui.end();
+
+on("start")() {
+    buffer.spatial("a*:pose",0);
+    buffer.spatial("p:*",0);
+    buffer.push("window",64,text.pack(text.pack("",settings.before),settings.after));
+    archive.limit(settings.count,settings.days,settings.quota);
+    timers.every(900,"expiry");
+}
+on("setting.changed")(key) {
+    if key=="" || key=="replaysystem.before" || key=="replaysystem.after" {
+        buffer.push("window",64,text.pack(text.pack("",settings.before),settings.after));
+    }
+    if key=="" || key=="replaysystem.count" || key=="replaysystem.days" || key=="replaysystem.quota" {
+        archive.limit(settings.count,settings.days,settings.quota);
+    }
+}
+on("timer")(key) { archive.limit(settings.count,settings.days,settings.quota); }
+command "playclip"(id:string) {
+    perm:"replaysystem.view", description:"Open a clip in an isolated 3D view."
+    if !archive.open(id) { command.reject("Cannot open this clip. Check access and retention."); }
+}
+command "jumpclip"(id:string,offset:number) {
+    perm:"replaysystem.view", description:"Watch a recorded event at its offset in seconds."
+    if offset<0 || !archive.open(id,offset) {
+        command.reject("This clip or event is no longer available.");
+    }
+}
+command "deleteclip"(id:string) {
+    perm:"replaysystem.manage", description:"Delete one recording."
+    if !archive.delete(id) { command.reject("Could not delete this recording."); }
+}
+command "purgeexpired"(confirm:bool) {
+    perm:"replaysystem.manage", description:"Enforce expiry, count and disk limits now."
+    if !confirm || !archive.limit(settings.count,settings.days,settings.quota) { command.reject("Purge not completed."); }
+}
+command "purgeall"(confirm:bool) {
+    perm:"replaysystem.manage", description:"Permanently delete all saved recordings."
+    if !confirm || archive.purge()<0 { command.reject("Purge not completed."); }
+}
+command "recordme"() {
+    perm:"replaysystem.record", description:"Save the current incident from your own point of view."
+    let id=caller.id;
+    if !settings.manual || buffer.count("a"+id+":pose",server.clock()-1)==0 {
+        command.reject("Manual recording is off or no recent body was observed."); return;
+    }
+    if buffer.count("jobs")>=256 || !buffer.push("jobs",256,text.pack(text.pack("",id),"Manual")) {
+        command.reject("Recording queue is full.");
+    }
+}
+command "record"(target:player) {
+    perm:"replaysystem.record", immunity:true, description:"Save a clip around this moment."
+    let id=target.id;
+    if !settings.manual || buffer.count("a"+id+":pose",server.clock()-1)==0 {
+        command.reject("Manual recording is off or no recent body was observed."); return;
+    }
+    if buffer.count("jobs")>=256 || !buffer.push("jobs",256,text.pack(text.pack("",id),"Manual")) {
+        command.reject("Recording queue is full.");
+    }
+}

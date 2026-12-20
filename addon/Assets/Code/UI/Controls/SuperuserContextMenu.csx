@@ -1,9 +1,8 @@
 /// <summary>
 /// A right-click menu: rows of actions, each an optional icon on the left (a fixed column, so labels line up) and its
-/// name (the /command it runs only in its tooltip), headings, separators and submenus (a chevron; they open beside
-/// their row on hover, click or Right, on the other side of the menu when there is no room). Picking an action closes
-/// the whole menu, then runs it;
-/// a disabled one is dimmed and says why in its tooltip; one with the delete or ban icon is destructive and shows red. The
+/// name, headings, separators and submenus (a chevron; they open beside their row on click or Right).
+/// Picking an action closes the whole menu, then runs it.
+/// A disabled entry is dimmed; one with the delete or ban icon is destructive and shows red. The
 /// same menu serves rows and players picked in the world.
 /// - <see cref="OpenAt"/> opens it at the cursor in its own layer, kept on screen (a press outside or Escape closes).
 ///   It has the keyboard while open (Up, Down, Enter, Right into a submenu, Left out of it) and gives it back to
@@ -17,8 +16,6 @@ public sealed class SuperuserContextMenu : Sandbox.UI.Panel
 	int _submenuId;
 	int _nextSubmenuId;
 	Sandbox.UI.Panel _submenuRow;
-	// Had the keyboard before the menu opened: it gets it back when the menu closes
-	Sandbox.UI.Panel _focused;
 
 	// The rows in order and what Enter does on each (null on a disabled row); the row the keys are on
 	List<Sandbox.UI.Panel> _rows = new List<Sandbox.UI.Panel>();
@@ -30,17 +27,16 @@ public sealed class SuperuserContextMenu : Sandbox.UI.Panel
 
 	public SuperuserContextMenu()
 	{
-		AddClass( "superuser-context" );
+		AddClass( "superuser-context superuser-scroll" );
 	}
 
 	/// <summary>Opens an empty menu at <paramref name="screenPoint"/> (screen pixels) over the menu <paramref name="anyPanel"/> is in.</summary>
 	public static SuperuserContextMenu OpenAt( Sandbox.UI.Panel anyPanel, Vector2 screenPoint )
 	{
-		var focused = FocusedUnder( anyPanel.FindRootPanel() );
 		var popover = SuperuserPopover.At( anyPanel, screenPoint );
+		popover.Layer.RememberFocus();
 		var menu = Fill( popover );
-		menu._focused = focused;
-		System.Action closed = menu.Gone;
+		System.Action closed = menu.CloseSubmenu;
 		popover.Layer.Closed = closed;
 		return menu;
 	}
@@ -57,18 +53,6 @@ public sealed class SuperuserContextMenu : Sandbox.UI.Panel
 		popover.AcceptsFocus = true;
 		popover.Focus();
 		return menu;
-	}
-
-	// The panel that has the keyboard, if any (searched once, as the menu opens; the deepest one that takes it)
-	static Sandbox.UI.Panel FocusedUnder( Sandbox.UI.Panel root )
-	{
-		if ( root is null ) return null;
-		Sandbox.UI.Panel found = null;
-		foreach ( var panel in root.Descendants )
-		{
-			if ( panel.AcceptsFocus && panel.HasFocus ) found = panel;
-		}
-		return found;
 	}
 
 	/// <summary>
@@ -114,10 +98,9 @@ public sealed class SuperuserContextMenu : Sandbox.UI.Panel
 		SuperuserIcons.Add( row, "chevron-right" ).AddClass( "submenu-mark" );
 		System.Action open = () => OpenSubmenu( row, fill, false );
 		row.AddEventListener( "onclick", open );
-		row.AddEventListener( "onmouseover", open );
 	}
 
-	/// <summary>A small caption in mono capitals over the rows after it.</summary>
+	/// <summary>A small caption over the rows after it.</summary>
 	public void AddHeading( string text )
 	{
 		AddChild( new Sandbox.UI.Label( text ) ).AddClass( "context-heading" );
@@ -200,6 +183,14 @@ public sealed class SuperuserContextMenu : Sandbox.UI.Panel
 	void Mark( bool keyed )
 	{
 		for ( int i = 0; i < _rows.Count; i++ ) _rows[i].SetClass( "highlight", keyed && i == _highlight );
+		if ( !keyed ) return;
+		var view = Box.Rect;
+		var row = _rows[_highlight].Box.Rect;
+		var offset = ScrollOffset;
+		if ( row.Top < view.Top ) offset.y -= view.Top - row.Top;
+		else if ( row.Bottom > view.Bottom ) offset.y += row.Bottom - view.Bottom;
+		else return;
+		ScrollOffset = offset;
 	}
 
 	void OpenSubmenu( Sandbox.UI.Panel row, System.Action<SuperuserContextMenu> fill, bool keyed )
@@ -215,8 +206,8 @@ public sealed class SuperuserContextMenu : Sandbox.UI.Panel
 		// Beside the row, its first row level with it; without room on the right, on the menu's left
 		var rect = row.Box.Rect;
 		var frame = _popover is not null ? _popover.Box.Rect : Box.Rect;
-		var popover = SuperuserPopover.At( this, new Vector2( frame.Right + 2f, rect.Top - 5f ) );
-		popover.FlipX = frame.Left - 2f;
+		var popover = SuperuserPopover.At( this, new Vector2( frame.Right + 2f * ScaleToScreen, rect.Top - 5f * ScaleToScreen ) );
+		popover.FlipX = frame.Left - 2f * ScaleToScreen;
 		popover.Layer.AddClass( "submenu-layer" );
 		var submenu = Fill( popover );
 		System.Action picked = Finish;
@@ -259,14 +250,6 @@ public sealed class SuperuserContextMenu : Sandbox.UI.Panel
 		_submenu = null;
 		if ( _submenuRow is not null && _submenuRow.IsValid() ) _submenuRow.RemoveClass( "open" );
 		_submenuRow = null;
-	}
-
-	// The menu's layer closed: its submenu goes, and the keyboard goes back to whatever had it (an action that runs
-	// next may take it)
-	void Gone()
-	{
-		CloseSubmenu();
-		if ( _focused is not null && _focused.IsValid() ) _focused.Focus();
 	}
 
 	/// <summary>Closes it (and any submenu) without running anything.</summary>

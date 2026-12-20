@@ -1,0 +1,191 @@
+// Pose, equipment and prop rows share position, Euler angles, lifetime ID and scale.
+// Never interpolate across a respawn, item change or gap in observations.
+on("motion.sample")(p,now) {
+    let feet=observe.read(p,"position");
+    if !space.isPoint(feet) { return; }
+    let actor="a"+p.id+":";
+    let angles=""; let eye=""; let ground=""; let duck="";
+    if motion.finite(p) {
+        angles=space.point(motion.pitch(p),motion.yaw(p),0);
+        eye=motion.eye(p);
+        duck="0";
+        if motion.crouched(p) { duck="1"; }
+        ground=text.string(motion.grounded(p));
+    } else { angles=observe.read(p,"rotation"); }
+    if angles=="" { return; }
+    let row=text.pack(text.pack(text.pack(text.pack("",feet),angles),observe.read(p,"body")),observe.read(p,"scaleRaw"));
+    row=text.pack(text.pack(text.pack(text.pack(row,motion.velocity(p)),duck),ground),motion.read(p,"mode"));
+    let gun=observe.read(p,"weapon");
+    row=text.pack(text.pack(text.pack(text.pack(row,eye),observe.read(p,"weaponHold")),p.name),gun);
+    // Append display observations; never show the private weapon handle as its name.
+    let name="";
+    if gun!="" {
+        name=combat.read(gun,"name");
+        if name=="" { name=combat.read(gun,"id"); }
+    }
+    row=text.pack(row,name);
+    if !buffer.push(actor+"pose",256,row,now) {
+        evidence.problem("replaysystem.view","full","amber","Recording capacity reached","Some body samples could not be retained."); return;
+    }
+    let look=actor+"look";
+    let last=buffer.count(look)-1;
+    if last<0 || now-buffer.time(look,last)>=1 {
+        let model=observe.read(p,"appearance");
+        let clothes="";
+        if model=="models/citizen/citizen.vmdl" || model=="models/citizen_human/human.vmdl" { clothes=observe.read(p,"clothing"); }
+        buffer.push(look,32,text.pack(text.pack("",model),clothes),now);
+        // Keep network and rank metadata out of bystanders' wildcard streams.
+        buffer.push("hud"+p.id,32,text.pack(text.pack("",ranks.color(p.rank)),metrics.ping(p)),now);
+    }
+    let weapon=actor+"gun";
+    let prev=text.part(buffer.at(weapon,buffer.count(weapon)-1),2);
+    if gun!=prev {
+        let label="";
+        if gun=="" { label="Holster"; }
+        if name!="" { label="Equip: "+name; }
+        if label!="" { buffer.push(actor+"events",128,text.pack(text.pack("",label),"muted"),now); }
+    }
+    if gun!="" || prev!="" {
+        let item=text.pack(text.pack(text.pack("",observe.read(p,"weaponPosition")),observe.read(p,"weaponRotation")),gun);
+        buffer.push(weapon,256,text.pack(text.pack(text.pack(item,observe.read(p,"weaponScaleRaw")),observe.read(p,"weaponModel")),observe.read(p,"weaponRelative")),now);
+    }
+    let held=observe.read(p,"held");
+    let beam=actor+"beam";
+    if observe.read(p,"beam")=="true" {
+        let origin=observe.read(p,"beamStart");
+        let contact=observe.read(p,"contact");
+        if space.isPoint(origin) && space.isPoint(contact) {
+            buffer.push(beam,256,text.pack(text.pack(text.pack("",origin),contact),held),now);
+        } else { buffer.push(beam,256,"",now); }
+    } else {
+        if buffer.at(beam,buffer.count(beam)-1)!="" { buffer.push(beam,256,"",now); }
+    }
+}
+
+// Always sample held geometry. Rotate through nearby rigid bodies without
+// sampling the same prop once per spectator in a crowded room.
+on("motion.sample")(p,now) {
+    let held=observe.read(p,"held");
+    let history="held"+p.id;
+    let previous=buffer.count(history)-1;
+    if held!=buffer.at(history,previous) || (held!="" && now-buffer.time(history,previous)>=5) {
+        buffer.push(history,64,held,now);
+    }
+    let center=observe.read(p,"position");
+    let n=0;
+    if settings.radius>0 && space.isPoint(center) { n=observe.near(center,settings.radius); }
+    let start=math.floor(now*10)*4;
+    let push="push"+p.id;
+    let i=-1;
+    if buffer.count(push,now-settings.after)>0 { i=-2; }
+    while i<4 && i<n {
+        let item=held;
+        if i==-2 { item=buffer.at(push,0); }
+        if i>=0 { item=observe.at(text.integer(text.string((start+i)%n))); }
+        i=i+1;
+        if item!="" {
+            let key="p:"+item;
+            let last=buffer.count(key)-1;
+            if last<0 || now-buffer.time(key,last)>=0.09 {
+                let point=observe.entity(item,"modelPosition");
+                let model=observe.entity(item,"model");
+                if space.isPoint(point) && model!="" {
+                    let row=text.pack(text.pack(text.pack("",point),observe.entity(item,"modelRotation")),item);
+                    buffer.push(key,256,text.pack(text.pack(row,observe.entity(item,"modelScaleRaw")),model),now);
+                }
+            }
+        }
+    }
+}
+
+// Sweep inactive streams incrementally; keep departing players through the post-roll.
+on("motion.tick")(now) {
+    let i=text.integer(buffer.at("sweep",0));
+    let n=0;
+    while n<8 && i<buffer.size() {
+        let key=buffer.key(i);
+        if key!="window" && key!="jobs" && now-buffer.time(key,buffer.count(key)-1)>28 { buffer.clear(key); }
+        else { i=i+1; }
+        n=n+1;
+    }
+    if i>=buffer.size() { i=0; }
+    buffer.push("sweep",1,i);
+}
+
+// A pending row is [subject, badge, evidence ID?, other participant?, prop?].
+// Freeze the interval at the trigger, not at the tick which commits it.
+on("motion.tick")(now) {
+    if buffer.count("jobs")==0 { return; }
+    let n=0;
+    let radius=settings.radius;
+    let before=settings.before;
+    let after=settings.after;
+    let fade=settings.fade;
+    let map="";
+    let mapKey="";
+    while n<2 && buffer.count("jobs")>0 {
+        let at=buffer.time("jobs",0);
+        let window=buffer.at("window",buffer.index("window",at));
+        let end=at+text.number(text.part(window,1),after);
+        if end>now { return; }
+        if n==0 {
+            map=game.map();
+            if map=="" { map=server.map(); }
+            map=text.slice(map,0,96);
+            mapKey=game.mapKey();
+        }
+        let start=math.max(0,at-text.number(text.part(window,0),before));
+        let job=buffer.shift("jobs");
+        let id=text.part(job,0);
+        let badge=text.part(job,1);
+        let actor="a"+id+":";
+        let key=actor+"pose";
+        let index=buffer.index(key,at);
+        if index<0 { index=0; }
+        let pose=buffer.at(key,index);
+        let center=text.part(pose,0);
+        if !space.isPoint(center) || buffer.time(key,index)<start || buffer.time(key,index)>end {
+            evidence.alert("replaysystem.view","No body samples for "+badge+". Clip skipped.");
+        } else {
+            let hud="hud"+id;
+            let keys="cue,studio,"+hud+","+actor+"*";
+            let other=text.part(job,3);
+            if other!="" { keys=keys+",a"+other+":*"; }
+            let prop=text.part(job,4);
+            if prop!="" { keys=keys+",p:"+prop; }
+            start=math.max(start,math.min(at,buffer.time(key,0)));
+            let held="held"+id;
+            // Include props picked up before or after the trigger even at radius zero.
+            let j=buffer.index(held,end);
+            let first=math.max(0,math.max(j-9,buffer.index(held,start)));
+            while j>=first {
+                let item=buffer.at(held,j);
+                if item!="" { keys=keys+",p:"+item; }
+                j=j-1;
+            }
+            if radius>0 {
+                let near=buffer.near("a*:pose",0,center,radius,start,10,end);
+                if near!="" { keys=keys+","+text.replace(near,":pose",":*"); }
+                let bodies=buffer.near("p:*",0,center,radius,start,24,end);
+                if bodies!="" { keys=keys+","+bodies; }
+            }
+            let group=badge;
+            if text.part(job,2)!="" { group="Anticheat"; }
+            if badge=="Prop push" { group="Prop-Push"; }
+            if badge=="Kill" || badge=="Prop kill" { group="Kills"; }
+            let peak="";
+            if buffer.count("vl"+id,start,end)>0 {
+                peak=text.string(math.round(buffer.stat("vl"+id,"max",start,end)*100)/100);
+            }
+            let ping=text.part(buffer.at(hud,buffer.index(hud,at)),1);
+            if ping!="" { ping=ping+" ms"; }
+            let fields=text.pack(text.pack(text.pack("",map),peak),ping);
+            buffer.push("cue",1,fade,at);
+            buffer.push("studio",1,mapKey,at);
+            if archive.save(text.part(pose,10),text.part(job,2),id,start,end,keys,badge,group,fields,actor+"events")=="" {
+                evidence.alert("replaysystem.view","Could not save "+badge+". Check archive space and recording size.");
+            }
+        }
+        n=n+1;
+    }
+}

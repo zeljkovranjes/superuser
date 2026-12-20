@@ -29,7 +29,7 @@ public sealed class SuperuserMenuBoot : GameObjectSystem, Component.ISceneStage
 		SuperuserMenuRoot root = null;
 		try
 		{
-			if ( scene.IsEditor || AlreadyWarmed() || !FileSystem.Data.FileExists( "superuser/ui.json" ) ) return;
+			if ( scene.IsEditor || !scene.WantsSystemScene || AlreadyWarmed() || !FileSystem.Data.FileExists( "superuser/ui.json" ) ) return;
 			var data = new SuperuserMenuData();
 			data.SetAccess( true, true, null );
 			root = new SuperuserMenuRoot();
@@ -58,7 +58,15 @@ public sealed class SuperuserMenuBoot : GameObjectSystem, Component.ISceneStage
 
 	public void Start()
 	{
-		// Scenes made for a moment (a dupe's icon render ticks 0.9 s, a 3D skybox) never get a menu: it boots 3 s in
+		// A long-lived preview also ticks with Game.ActiveScene set to itself. Its invisible
+		// screen panels still participate in the game's pointer hit tests.
+		if ( !Scene.WantsSystemScene )
+		{
+			if ( _holder.IsValid() ) _holder.Destroy();
+			_holder = null;
+			_menu = null;
+			return;
+		}
 		if ( SuperuserHost.IsEditing( Scene ) || Time.Now < SettleSeconds ) return;
 		if ( !_holder.IsValid() )
 		{

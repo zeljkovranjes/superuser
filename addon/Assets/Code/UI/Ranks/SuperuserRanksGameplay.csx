@@ -3,11 +3,15 @@ public sealed class SuperuserRanksGameplay : Sandbox.UI.Panel
 {
 	SuperuserRanksContext _context;
 	SuperuserTextField _search;
-	SuperuserSegmented _scope;
-	SuperuserTable _table;
-	List<SuperuserTableRow> _rows = new List<SuperuserTableRow>();
-	List<SuperuserTableRow> _matches = new List<SuperuserTableRow>();
-	string _rank = "";
+	SuperuserButton _overrides;
+	Sandbox.UI.Panel _scroll;
+	Sandbox.UI.Panel _column;
+	Sandbox.UI.Panel _note;
+	SuperuserStatusMark _empty;
+	SuperuserButton _clear;
+	Dictionary<string, SuperuserPropertySection> _groups = new Dictionary<string, SuperuserPropertySection>();
+	List<SuperuserRankRuleRow> _rows = new List<SuperuserRankRuleRow>();
+	bool _own;
 	string _typed = "";
 	int _version = -1;
 	SuperuserMenuRank _shown;
@@ -15,38 +19,32 @@ public sealed class SuperuserRanksGameplay : Sandbox.UI.Panel
 	public SuperuserRanksGameplay( SuperuserRanksContext context )
 	{
 		_context = context;
-		AddClass( "ranks-gameplay" );
-		var bar = AddChild<Sandbox.UI.Panel>( "ranks-toolbar" );
-		_search = SuperuserRanksUi.Search( bar, SuperuserLocale.Text( "Search tools, items, limits…" ) );
-		_scope = bar.AddChild( new SuperuserSegmented() );
-		_scope.AddClass( "ranks-scope" );
-		_scope.Add( "all", SuperuserLocale.Text( "All" ), "", SuperuserLocale.Text( "All editable gameplay rules." ) );
-		_scope.Add( "own", SuperuserLocale.Text( "Overrides" ), "", SuperuserLocale.Text( "Only rules set on this rank." ) );
-		_scope.Set( "all", false );
-		System.Action<string> filter = value => { _version = -1; };
-		_scope.Changed = filter;
-		AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Specific overrides take priority over inherited rules and bypasses. Owners bypass restrictions and limits by default. For rank exceptions, leave Sandbox switches on and set limits high enough." ) ) ).AddClass( "ranks-note" );
-		_table = AddChild( new SuperuserTable() );
-		_table.AddColumn( SuperuserLocale.Text( "Rule" ), 0f, true, false );
-		_table.AddColumn( SuperuserLocale.Text( "Group" ), 126f, true, false );
-		_table.AddColumn( SuperuserLocale.Text( "Value" ), 0f, true, false );
-		_table.AddColumn( SuperuserLocale.Text( "Source" ), 100f, true, false );
-		_table.ActivateOnClick = true;
-		System.Action<string> edit = Edit;
-		_table.RowActivated = edit;
+		AddClass( "ranks-gameplay settings-workspace" );
+		var bar = AddChild<Sandbox.UI.Panel>( "settings-toolbar" );
+		_search = SearchInput.Plain( bar, SuperuserLocale.Text( "Search tools, items, limits…" ), "", SuperuserMenuQuery.MostSearch );
+		_search.AddClass( "settings-search" );
+		System.Action filter = () => { Search( !_own ); };
+		_overrides = FilterChip.Add( bar, SuperuserLocale.Text( "Overrides" ), "", filter );
+		_scroll = AddChild<Sandbox.UI.Panel>( "gameplay-scroll superuser-scroll" );
+		_scroll.CanDragScroll = false;
+		_note = _scroll.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Specific overrides take priority over inherited rules and bypasses. Owners bypass restrictions and limits by default. For rank exceptions, leave Sandbox switches on and set limits high enough." ), "settings-description gameplay-note" ) );
+		_column = _scroll.AddChild<Sandbox.UI.Panel>( "settings-column" );
+		_empty = EmptyState.Add( _scroll, "" );
+		System.Action clear = () => { Back(); };
+		_clear = EmptyState.Action( _scroll, SuperuserLocale.Text( "Clear filters" ), clear );
 	}
 
-	// These two gameplay settings are read once per world. Prop Protection reads only its lists per player.
+	// Scripts resolve list settings against the original actor's rank, even after disconnect.
 	public static bool IsRule( SuperuserMenuSetting setting )
 	{
 		var key = setting.Key;
 		if ( key.StartsWith( "gameplay." ) ) return key != "gameplay.game_speed" && key != "gameplay.equal_rank_may_act" && key != "gameplay.defaults_revision";
-		return setting.Kind == "list" && SuperuserSettingDefinition.IsBlocklist( key );
+		return setting.Kind == "list" && SuperuserSettingDefinition.RuleList( setting.ListUI );
 	}
 
 	public static bool MayEdit( SuperuserMenuData data, SuperuserMenuRank rank )
 	{
-		if ( rank is null ) return false;
+		if ( rank is null || string.IsNullOrEmpty( rank.Id ) ) return false;
 		if ( data.IsOwner() ) return true;
 		return data.Has( SuperuserPermissions.RanksManage ) && rank.Id != SuperuserRanksRules.Owner
 			&& Math.Max( rank.Immunity, rank.EffectiveImmunity ) < data.Immunity();
@@ -54,67 +52,112 @@ public sealed class SuperuserRanksGameplay : Sandbox.UI.Panel
 
 	public bool Available( SuperuserMenuRank rank )
 	{
-		if ( !MayEdit( _context.Data, rank ) ) return false;
-		var settings = _context.Data.Settings();
-		for ( int i = 0; i < settings.Count; i++ )
-			if ( IsRule( settings[i] ) ) return true;
+		if ( MayEdit( _context.Data, rank ) )
+		{
+			var settings = _context.Data.Settings();
+			for ( int i = 0; i < settings.Count; i++ )
+				if ( IsRule( settings[i] ) ) return true;
+		}
+		// The parent stops pulsing a hidden tab. Drop its controls, including any settling edits, now.
+		if ( _shown is not null )
+		{
+			_shown = null;
+			ClearRows();
+		}
 		return false;
 	}
 
 	public void Pulse( SuperuserMenuRank rank )
 	{
-		var typed = _search.Text ?? "";
 		var data = _context.Data;
-		var refresh = _shown != rank || _version != data.SettingsVersion;
-		if ( !refresh && typed == _typed ) return;
-		if ( typed != _typed ) _table.Pager.Set( 0, _table.Pager.Count );
-		_typed = typed;
-		if ( refresh ) BuildRows( data, rank );
-		var query = typed.Trim().ToLowerInvariant();
-		if ( query == "" )
+		if ( !MayEdit( data, rank ) ) return;
+		if ( _shown != rank || _version != data.SettingsVersion )
 		{
-			_table.Empty = SuperuserLocale.Text( _scope.Value == "own" ? "This rank has no overrides." : "No editable gameplay rules." );
-			_table.SetRows( _rows );
-			return;
+			var fresh = _shown is null || _shown.Id != rank.Id;
+			_shown = rank;
+			_version = data.SettingsVersion;
+			if ( fresh ) _scroll.ScrollOffset = Vector2.Zero;
+			if ( fresh || !RefreshRows( data.Settings(), rank ) ) BuildRows( data.Settings(), rank );
+			Filter();
 		}
-
-		// Also match exact keys and examples such as Inflator, even when a list is empty.
-		_matches.Clear();
-		foreach ( SuperuserTableRow row in _rows )
-			if ( SuperuserTableView.Matches( row, query ) || row.Key.Contains( query )
-				|| row.TipAt( 0 ).IndexOf( query, System.StringComparison.OrdinalIgnoreCase ) >= 0 ) _matches.Add( row );
-		_table.Empty = SuperuserLocale.Format( "No matches for \"{0}\"", typed, null, null );
-		_table.SetRows( _matches );
+		if ( (_search.Text ?? "") != _typed ) Search( _own );
 	}
 
-	void BuildRows( SuperuserMenuData data, SuperuserMenuRank rank )
+	// Keep the active field, folds and scroll offset when a host snapshot changes only values.
+	bool RefreshRows( List<SuperuserMenuSetting> settings, SuperuserMenuRank rank )
 	{
-		_rank = rank.Id;
-		_shown = rank;
-		_version = data.SettingsVersion;
-		var own = _scope.Value == "own";
+		var index = 0;
+		for ( int i = 0; i < settings.Count; i++ )
+		{
+			var setting = settings[i];
+			if ( !IsRule( setting ) ) continue;
+			if ( index == _rows.Count || !_rows[index].Refresh( rank, setting ) ) return false;
+			index++;
+		}
+		return index == _rows.Count;
+	}
+
+	void ClearRows()
+	{
+		_column.DeleteChildren( true );
+		_groups.Clear();
 		_rows.Clear();
-		foreach ( SuperuserMenuSetting setting in data.Settings() )
+	}
+
+	void BuildRows( List<SuperuserMenuSetting> settings, SuperuserMenuRank rank )
+	{
+		ClearRows();
+		foreach ( var setting in settings )
 		{
 			if ( !IsRule( setting ) ) continue;
-			var source = SourceRank( rank, setting );
-			if ( own && source != rank.Id ) continue;
-			var row = new SuperuserTableRow();
-			row.Key = setting.Key;
-			row.Cells.Add( SuperuserLocale.Text( setting.Title ) );
-			row.Cells.Add( SuperuserLocale.Text( setting.Key.StartsWith( "propprotection." ) ? "Prop Protection" : setting.Group ) );
-			row.Cells.Add( Display( ValueAt( setting, source ) ) );
-			row.Cells.Add( SourceLabel( _context, rank.Id, source ) );
-			row.Tones.Add( "" );
-			row.Tones.Add( "muted" );
-			row.Tones.Add( "" );
-			row.Tones.Add( source == rank.Id ? "ok" : "muted" );
-			row.Tips.Add( SuperuserLocale.Text( setting.Description ) );
-			row.Tips.Add( setting.Key );
-			row.Tips.Add( row.Cells[2] );
-			row.Tips.Add( SuperuserLocale.Text( "Server" ) + ": " + Display( setting.Value ) );
-			_rows.Add( row );
+			var title = setting.Group;
+			if ( SuperuserSettingDefinition.RuleList( setting.ListUI ) )
+			{
+				title = setting.Module;
+				foreach ( var module in _context.Data.Modules() )
+					if ( module.Id == setting.Module ) { title = module.Title; break; }
+			}
+			if ( title == "" ) title = "Gameplay";
+			if ( !_groups.ContainsKey( title ) )
+			{
+				var section = _column.AddChild( new SuperuserPropertySection( title, true ) );
+				// Use independent folds and row resets, never the server-wide category reset.
+				section.AsCategory( "ranks/gameplay", "", true );
+				_groups[title] = section;
+			}
+			_rows.Add( SuperuserRankRuleRow.Make( _groups[title], _context, rank, setting ) );
 		}
+	}
+
+	void Search( bool own )
+	{
+		_own = own;
+		_typed = _search.Text ?? "";
+		FilterChip.SetActive( _overrides, own );
+		Filter();
+		_scroll.ScrollOffset = Vector2.Zero;
+	}
+
+	void Filter()
+	{
+		var query = _typed.Trim().ToLowerInvariant();
+		var terms = query == "" ? null : query.Split( ' ' );
+		var filtering = _own || terms is not null;
+		foreach ( var section in _groups.Values )
+		{
+			section.SetClass( "searching", filtering );
+			section.AddClass( "hidden" );
+		}
+		var any = false;
+		for ( int i = 0; i < _rows.Count; i++ )
+			if ( _rows[i].Show( terms, _own ) ) any = true;
+		_column.SetClass( "hidden", !any );
+		_note.SetClass( "hidden", !any || filtering );
+		_empty.SetClass( "hidden", any );
+		_clear.SetClass( "hidden", any || !filtering );
+		if ( !any )
+			_empty.Text = terms is not null ? SuperuserLocale.Format( "No matches for \"{0}\"", _typed, null, null )
+				: SuperuserLocale.Text( _own ? "This rank has no overrides." : "No editable gameplay rules." );
 	}
 
 	const string OwnerDefault = "@owner";
@@ -122,7 +165,12 @@ public sealed class SuperuserRanksGameplay : Sandbox.UI.Panel
 	/// <summary>The first rank with an override (including an empty list), the implicit owner exemption, or "" for the server value.</summary>
 	public static string SourceRank( SuperuserMenuRank rank, SuperuserMenuSetting setting )
 	{
-		if ( setting.Override( rank.Id ) is not null ) return rank.Id;
+		return setting.Override( rank.Id ) is not null ? rank.Id : InheritedRank( rank, setting );
+	}
+
+	/// <summary>The actual source after removing this rank's own override.</summary>
+	public static string InheritedRank( SuperuserMenuRank rank, SuperuserMenuSetting setting )
+	{
 		if ( rank.Id == SuperuserRanksRules.Owner && (setting.Key == "gameplay.bypass_rules" || setting.Key == "gameplay.bypass_limits") ) return OwnerDefault;
 		foreach ( var id in rank.SettingRanks )
 			if ( id != rank.Id && setting.Override( id ) is not null ) return id;
@@ -157,18 +205,12 @@ public sealed class SuperuserRanksGameplay : Sandbox.UI.Panel
 		return null;
 	}
 
-	void Edit( string key )
-	{
-		var rank = _context.Find( _rank );
-		if ( !MayEdit( _context.Data, rank ) ) return;
-		var rule = Find( _context.Data, key );
-		if ( rule is not null ) SuperuserRanksRule.Open( this, _context, rank, rule );
-	}
-
 	public bool Back()
 	{
-		if ( (_search.Text ?? "") == "" ) return false;
+		if ( !_own && string.IsNullOrEmpty( _search.Text ) ) return false;
+		_search.Blur();
 		_search.Text = "";
+		Search( false );
 		return true;
 	}
 }

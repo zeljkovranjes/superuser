@@ -1,8 +1,5 @@
 /// <summary>
-/// Compact icon-button action toolbar placed on a player profile's header (kick, gag/ungag, warn, ban/unban, IP ban,
-/// screenshot, screenshots, and staff notes with count badge). Clicking a punitive action opens a clean modal with
-/// preset or custom duration and a reason field (with recent reasons); clicking Notes opens the staff notes modal to
-/// view, add or delete notes. When no actions are allowed, the refused banner sits cleanly below the header.
+/// The Moderation tab's quick actions and the shared reason/duration form for any player entry point.
 /// </summary>
 public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
 {
@@ -13,59 +10,57 @@ public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
 	const int MostActions = 16;
 	const string Unknown = "?";
 
-	Sandbox.UI.Panel _icons;
-	Sandbox.UI.Panel _notesWrap;
-	SuperuserIconButton _notesButton;
-	SuperuserIconButton _watchButton;
+	Sandbox.UI.Panel _controls;
+	Sandbox.UI.Panel _punishments;
+	Sandbox.UI.Panel _tools;
+	SuperuserButton _notesButton;
+	SuperuserButton _watchButton;
+	Sandbox.UI.Label _watchIcon;
 	float _watchCheck;
-	Sandbox.UI.Label _notesBadge;
 	List<string> _actions = new List<string>();
-	List<SuperuserMenuRecord> _restrictions = new List<SuperuserMenuRecord>();
 	string _steamId = "";
 	string _name = "";
 	string _actionsText = Unknown;
-	string _armed = "";
 	bool _canNote;
 	bool _canViewNotes;
-	int _notesCount = -1;
 
 	public SuperuserPlayerActions()
 	{
-		AddClass( "player-action-icons" );
-		_icons = AddChild<Sandbox.UI.Panel>( "player-action-row" );
-		_notesWrap = AddChild<Sandbox.UI.Panel>( "player-notes-trigger hidden" );
-		System.Action openNotes = OpenNotes;
-		_notesButton = _notesWrap.AddChild( new SuperuserIconButton( "message", SuperuserLocale.Text( "Staff notes" ), "", openNotes ) );
-		_notesBadge = _notesWrap.AddChild( new Sandbox.UI.Label( "" ) );
-		_notesBadge.AddClass( "player-notes-badge hidden" );
+		AddClass( "player-actions hidden" );
+		_controls = Group( SuperuserLocale.Text( "Movement & control" ) );
+		_punishments = Group( SuperuserLocale.Text( "Punishments" ) );
+		_tools = Group( SuperuserLocale.Text( "Tools" ) );
+	}
+
+	Sandbox.UI.Panel Group( string title )
+	{
+		var block = AddChild<Sandbox.UI.Panel>( "player-action-group" );
+		SectionHeader.Add( block, title );
+		return block.AddChild<Sandbox.UI.Panel>( "player-action-grid" );
 	}
 
 	/// <summary>
-	/// Updates the action icons for this player; returns the refused message when no actions may be taken ("" otherwise).
+	/// Updates the action grid for this player; returns the refused message when no actions may be taken ("" otherwise).
 	/// </summary>
 	public string Set( string steamId, string name, List<string> actions, string refused, List<SuperuserMenuRecord> restrictions, int notesCount )
 	{
 		if ( steamId != _steamId ) Clear( steamId );
 		_name = name ?? "";
-		_restrictions = restrictions ?? new List<SuperuserMenuRecord>();
-		_notesCount = notesCount;
 		var list = actions ?? new List<string>();
-		_canNote = list.Contains( "note" );
-		_canViewNotes = _canNote || notesCount >= 0;
-		UpdateNotesBadge();
+		var canViewNotes = notesCount >= 0;
 		var text = string.Join( ",", list );
-		if ( text != _actionsText )
+		if ( text != _actionsText || _canViewNotes != canViewNotes )
 		{
 			_actionsText = text;
 			_actions = list;
-			RebuildIcons( list );
+			_canNote = list.Contains( "note" );
+			_canViewNotes = canViewNotes;
+			Rebuild();
 		}
-
-		if ( _armed != "" )
+		if ( _canViewNotes )
 		{
-			var pending = _armed;
-			_armed = "";
-			if ( list.Contains( pending ) ) Trigger( pending );
+			_notesButton.Text = SuperuserLocale.Text( "Notes" ) + (notesCount > 0 ? " (" + notesCount + ")" : "");
+			_notesButton.Tooltip = SuperuserLocale.Text( "Staff notes" );
 		}
 
 		if ( list.Count == 0 && (refused ?? "") != "" )
@@ -81,85 +76,77 @@ public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
 		_steamId = steamId ?? "";
 		_name = "";
 		_actionsText = Unknown;
-		_armed = "";
 		_canNote = false;
 		_canViewNotes = false;
-		_notesCount = -1;
 		_actions = new List<string>();
-		_restrictions = new List<SuperuserMenuRecord>();
-		_icons.DeleteChildren( true );
-		_watchButton = null;
-		_notesWrap.AddClass( "hidden" );
+		ClearGrid();
+		AddClass( "hidden" );
 	}
 
-	/// <summary>Arms an action from the Players right-click menu: opens its modal now or once actions arrive.</summary>
+	/// <summary>Only run actions available on the currently loaded profile.</summary>
 	public void Arm( string action )
 	{
-		action = action ?? "";
-		if ( action == "" ) return;
-		if ( _actionsText == Unknown )
-		{
-			_armed = action;
-			return;
-		}
-		if ( action == "note" && _canViewNotes )
-		{
-			OpenNotes();
-			return;
-		}
-		if ( _actions.Contains( action ) ) Trigger( action );
+		if ( _actions.Contains( action ) || (action == "note" && _canViewNotes) ) Trigger( action );
 	}
 
-	/// <summary>Escape: nothing inline is armed.</summary>
-	public bool Disarm()
+	void ClearGrid()
 	{
-		var had = _armed != "";
-		_armed = "";
-		return had;
-	}
-
-	void UpdateNotesBadge()
-	{
-		_notesWrap.SetClass( "hidden", !_canViewNotes );
-		if ( !_canViewNotes ) return;
-		var hasCount = _notesCount > 0;
-		_notesBadge.Text = _notesCount > 99 ? "99+" : _notesCount.ToString();
-		_notesBadge.SetClass( "hidden", !hasCount );
-		_notesButton.Tooltip = hasCount
-			? SuperuserLocale.Format( "Staff notes ({0}): view, add or delete", _notesCount.ToString(), null, null )
-			: SuperuserLocale.Text( "Staff notes: view or add a note" );
-	}
-
-	void RebuildIcons( List<string> actions )
-	{
-		_icons.DeleteChildren( true );
+		_controls.DeleteChildren( true );
+		_punishments.DeleteChildren( true );
+		_tools.DeleteChildren( true );
 		_watchButton = null;
-		for ( int i = 0; i < actions.Count && i < MostActions; i++ )
-		{
-			var action = actions[i];
-			if ( action == "note" ) continue;
-			AddIcon( action );
-		}
+		_watchIcon = null;
+		_notesButton = null;
 	}
 
-	void AddIcon( string action )
+	void Rebuild()
 	{
-		var icon = SuperuserPlayersText.ActionIcon( action );
-		if ( icon == "" ) icon = "more";
+		ClearGrid();
+		for ( int i = 0; i < _actions.Count && i < MostActions; i++ )
+		{
+			var action = _actions[i];
+			if ( action == "note" ) continue;
+			if ( action == "warn" || action == "kick" || action == "ban" || action == "banip" || action == "unban" )
+			{
+				var kind = action == "warn" ? "warn" : action == "unban" ? "secondary" : "destructive";
+				var button = AddButton( _punishments, action, kind );
+				if ( action == "warn" ) _punishments.SetChildIndex( button, 0 );
+			}
+			else if ( action == "screenshot" || action == "screenshots" || action == "acclip" )
+			{
+				AddButton( _tools, action, "secondary" );
+			}
+			else
+			{
+				var control = AddButton( _controls, action, action == "slay" ? "destructive" : "secondary" );
+				if ( action == "spectate" ) _controls.SetChildIndex( control, 0 );
+				if ( action == "ungag" || action == "unfreeze" ) control.AddClass( "active" );
+			}
+		}
+		if ( _canViewNotes || _canNote ) _notesButton = AddButton( _tools, "note", "secondary" );
+		_controls.Parent.SetClass( "hidden", _controls.ChildrenCount == 0 );
+		_punishments.Parent.SetClass( "hidden", _punishments.ChildrenCount == 0 );
+		_tools.Parent.SetClass( "hidden", _tools.ChildrenCount == 0 );
+		SetClass( "hidden", _actions.Count == 0 && !_canViewNotes );
+	}
+
+	SuperuserButton AddButton( Sandbox.UI.Panel into, string action, string kind )
+	{
 		var name = SuperuserPlayersText.ActionName( action );
 		var hint = SuperuserPlayersText.ActionHint( action );
-		var command = "/" + SuperuserPlayersText.Command( action, _steamId, "<length>", "<reason>" );
-		var tip = name + (hint != "" ? "\n" + hint : "") + "\n" + command;
-		System.Action click = () => { Trigger( action ); };
-		var button = _icons.AddChild( new SuperuserIconButton( icon, tip, "", click ) );
-		button.AddClass( "player-action-icon" );
+		System.Action click = () => { Arm( action ); };
+		var button = into.AddChild( new SuperuserButton( name, kind, click ) );
+		button.Tooltip = name + (hint != "" ? "\n" + hint : "");
+		var icon = SuperuserPlayersText.ActionIcon( action );
+		var glyph = SuperuserIcons.Add( button, icon != "" ? icon : "more" );
+		button.SetChildIndex( glyph, 0 );
 		if ( action == "spectate" )
 		{
 			_watchButton = button;
+			_watchIcon = glyph;
 			_watchCheck = 0f;
 		}
-		if ( action == "ban" || action == "banip" || action == "kick" ) button.AddClass( "destructive" );
-		else if ( action == "gag" || action == "warn" ) button.AddClass( "warn" );
+		return button;
 	}
 
 	public override void Tick()
@@ -168,34 +155,51 @@ public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
 		if ( _watchButton is null || RealTime.Now < _watchCheck ) return;
 		_watchCheck = RealTime.Now + 0.25f;
 		var stop = SuperuserSpectateHud.Watching( _steamId );
-		if ( stop == _watchButton.Active ) return;
-		_watchButton.Active = stop;
-		_watchButton.SetIcon( stop ? "eye-off" : "eye" );
-		_watchButton.Rename( stop ? SuperuserLocale.Text( "Stop spectating" ) + "\n/unspectate"
-			: SuperuserPlayersText.ActionName( "spectate" ) + "\n" + SuperuserPlayersText.ActionHint( "spectate" ) + "\n/spectate " + _steamId );
-	}
-
-	void OpenNotes()
-	{
-		if ( _steamId == "" ) return;
-		SuperuserPlayerNotesModal.Open( this, _steamId, _name, _canNote );
+		if ( stop == _watchButton.HasClass( "active" ) ) return;
+		_watchButton.SetClass( "active", stop );
+		SuperuserIcons.Set( _watchIcon, stop ? "eye-off" : "eye" );
+		_watchButton.Text = stop ? SuperuserLocale.Text( "Stop spectating" ) : SuperuserPlayersText.ActionName( "spectate" );
+		_watchButton.Tooltip = _watchButton.Text + (stop ? "" : "\n" + SuperuserPlayersText.ActionHint( "spectate" ));
 	}
 
 	void Trigger( string action )
 	{
+		if ( action == "acclip" )
+		{
+			SuperuserLogActions.Clip( this, _steamId );
+			return;
+		}
 		if ( action == "spectate" )
 		{
 			SuperuserPlayerMenu.Spectate( this, _steamId );
 			return;
 		}
-		if ( action == "note" )
+		if ( action == "note" && _canViewNotes )
 		{
-			OpenNotes();
+			SuperuserPlayerNotesModal.Open( this, _steamId, _name, _canNote );
 			return;
 		}
 		if ( action == "screenshot" || action == "screenshots" )
 		{
 			SuperuserPlayerMenu.Shot( this, action, _steamId, "" );
+			return;
+		}
+		if ( action == "freeze" || action == "unfreeze" || action == "respawn" )
+		{
+			SuperuserMenuSections.Change( this, action + " " + _steamId, "", "" );
+			return;
+		}
+		if ( action == "slay" )
+		{
+			var target = _steamId;
+			var label = SuperuserPlayersText.ActionName( action );
+			var title = label + " " + (_name != "" ? _name : target);
+			System.Action confirm = () =>
+			{
+				if ( _steamId == target && _actions.Contains( action ) )
+					SuperuserMenuSections.Change( this, action + " " + target, "", "" );
+			};
+			SuperuserModal.Confirm( this, title, SuperuserPlayersText.ActionHint( action ), label, confirm );
 			return;
 		}
 		if ( SuperuserPlayersText.IsTeleport( action ) )
@@ -209,37 +213,73 @@ public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
 			SuperuserMenuSections.Change( this, line, "", "" );
 			return;
 		}
-		OpenActionModal( action );
+		var id = _steamId;
+		System.Func<bool> allowed = () => _steamId == id && _actions.Contains( action );
+		OpenForm( this, id, _name, action, allowed, null );
 	}
 
-	void OpenActionModal( string action )
+	public static void OpenForm( Sandbox.UI.Panel parent, string target, string name, string action, System.Func<bool> allowed, System.Action<int> submitted )
 	{
-		var who = _name != "" ? _name : _steamId;
-		var title = SuperuserPlayersText.ActionName( action ) + " " + who;
-		var modal = SuperuserModal.Open( this, "m", title, _steamId );
+		var manual = action == "ban" && target == "";
+		var who = string.IsNullOrEmpty( name ) ? target : name;
+		var title = manual ? SuperuserLocale.Text( "Add Ban" ) : SuperuserPlayersText.ActionName( action ) + " " + who;
+		var modal = SuperuserModal.Open( parent, manual ? "md" : "m", title, target );
 		modal.StyleSheet.Load( "/Code/UI/Players/SuperuserPlayers.scss" );
 		var form = modal.Body.AddChild<Sandbox.UI.Panel>( "player-modal-form" );
+		SuperuserTextField steam = null;
+		if ( manual )
+		{
+			form.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Steam ID" ), "player-modal-label" ) );
+			steam = SearchInput.Plain( form, SuperuserLocale.Text( "17-digit Steam ID, online or offline" ), "", 32 );
+		}
 		var takesLength = SuperuserPlayersText.TakesLength( action );
 		SuperuserSegmented lengthSeg = null;
 		SuperuserTextField customField = null;
 		if ( takesLength ) BuildLengthControls( form, out lengthSeg, out customField );
 
-		form.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Reason" ) ) ).AddClass( "player-modal-label" );
+		// Staff who can add a note but not read history must not open the notes list or save private text as a reason.
+		var noteOnly = action == "note";
+		form.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( noteOnly ? "Note" : "Reason" ) ) ).AddClass( "player-modal-label" );
 		var reasonRow = form.AddChild<Sandbox.UI.Panel>( "player-reason-row" );
 		var reasonField = reasonRow.AddChild( new SuperuserTextField() );
 		reasonField.AddClass( "superuser-field" );
 		reasonField.AddClass( "player-reason" );
-		reasonField.Placeholder = SuperuserLocale.Text( "Reason: they see it, and it stays in their history" );
+		reasonField.Placeholder = SuperuserLocale.Text( noteOnly ? "A note for staff: the player isn't told" : "Reason: they see it, and it stays in their history" );
 		reasonField.MaxLength = MostReason;
-		System.Action recent = () => { ShowRecent( reasonField ); };
-		reasonRow.AddChild( new SuperuserIconButton( "restore", SuperuserLocale.Text( "Recent reasons" ), "", recent ) );
+		if ( !noteOnly )
+		{
+			System.Action recent = () => { ShowRecent( reasonField ); };
+			reasonRow.AddChild( new SuperuserIconButton( "restore", SuperuserLocale.Text( "Recent reasons" ), "", recent ) );
+		}
 
 		var error = form.AddChild( new Sandbox.UI.Label( "" ) );
 		error.AddClass( "player-modal-error hidden" );
 		var note = ActionDisclaimer( action, who );
 		if ( note != "" ) form.AddChild( new Sandbox.UI.Label( note ) ).AddClass( "player-modal-note" );
 
-		System.Action submit = () => { SubmitModal( modal, action, lengthSeg, customField, reasonField, error ); };
+		System.Action submit = () =>
+		{
+			var id = manual ? (steam.Text ?? "").Trim() : target;
+			if ( manual && (id.Length != 17 || !SuperuserSteamId.IsValid( id )) )
+			{
+				steam.Focus();
+				ShowError( error, SuperuserLocale.Text( "Enter a valid 17-digit Steam ID." ) );
+				return;
+			}
+			if ( !allowed() ) { ShowError( error, SuperuserLocale.Text( "Player or permissions changed. Check the target and try again." ) ); return; }
+			if ( manual )
+			{
+				var root = SuperuserMenuSections.Root( parent );
+				var profile = SuperuserPlayerMenu.Profile( root, id );
+				// Unknown offline IDs may have no cached profile. The dispatcher always rechecks rank and limits.
+				if ( id == root.Data.SteamId() || (profile is not null && !profile.Actions.Contains( "ban" )) )
+				{
+					ShowError( error, SuperuserLocale.Text( "You cannot ban this player." ) );
+					return;
+				}
+			}
+			SubmitModal( modal, id, action, lengthSeg, customField, reasonField, error, submitted );
+		};
 		System.Func<string, bool> enter = button =>
 		{
 			if ( button != "enter" && button != "pad_enter" ) return false;
@@ -253,7 +293,8 @@ public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
 		modal.AddAction( SuperuserLocale.Text( "Cancel" ), "secondary", cancel );
 		var destructive = action == "ban" || action == "banip" || action == "kick";
 		modal.AddAction( SuperuserPlayersText.ActionName( action ), destructive ? "destructive danger" : "primary", submit );
-		reasonField.Focus();
+		if ( manual ) { steam.Keys = enter; steam.Focus(); }
+		else reasonField.Focus();
 	}
 
 	static void BuildLengthControls( Sandbox.UI.Panel form, out SuperuserSegmented lengthSeg, out SuperuserTextField customField )
@@ -289,15 +330,15 @@ public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
 		customField = custom;
 	}
 
-	void SubmitModal( SuperuserModal modal, string action, SuperuserSegmented lengthSeg, SuperuserTextField customField,
-		SuperuserTextField reasonField, Sandbox.UI.Label error )
+	static void SubmitModal( SuperuserModal modal, string target, string action, SuperuserSegmented lengthSeg, SuperuserTextField customField,
+		SuperuserTextField reasonField, Sandbox.UI.Label error, System.Action<int> submitted )
 	{
 		var reason = (reasonField.Text ?? "").Trim();
 		if ( reason == "" )
 		{
 			reasonField.AddClass( "invalid" );
 			reasonField.Focus();
-			ShowError( error, SuperuserLocale.Text( "Type a reason first: they see it, and it stays in their history." ) );
+			if ( action != "note" ) ShowError( error, SuperuserLocale.Text( "Type a reason first: they see it, and it stays in their history." ) );
 			return;
 		}
 		reasonField.RemoveClass( "invalid" );
@@ -317,10 +358,11 @@ public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
 			SuperuserUiMemory.Set( LengthKey, length );
 		}
 
-		var line = SuperuserPlayersText.Command( action, _steamId, length, SuperuserMenuLines.Clean( reason ) );
-		var request = SuperuserMenuSections.Change( this, line, "", "" );
+		var line = SuperuserPlayersText.Command( action, target, length, SuperuserMenuLines.Quote( reason ) );
+		var request = SuperuserMenuSections.Change( modal, line, "", "" );
 		if ( request == 0 ) return;
-		Remember( reason );
+		if ( submitted is not null ) submitted( request );
+		if ( action != "note" ) Remember( reason );
 		modal.Close();
 	}
 
@@ -367,10 +409,10 @@ public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
 		SuperuserUiMemory.Set( ReasonsKey, string.Join( "\n", list ) );
 	}
 
-	void ShowRecent( SuperuserTextField targetField )
+	static void ShowRecent( SuperuserTextField targetField )
 	{
 		var reasons = Reasons();
-		var menu = SuperuserContextMenu.OpenAt( this, Mouse.Position );
+		var menu = SuperuserContextMenu.OpenAt( targetField, Mouse.Position );
 		menu.AddHeading( SuperuserLocale.Text( "Recent reasons" ) );
 		if ( reasons.Count == 0 )
 		{

@@ -6,7 +6,7 @@
   "Ident": "superuser",
   "Schema": 1,
   "IncludeSourceFiles": false,
-  "Resources": "*.scss\nfonts/gothic-a1/*.ttf\nfonts/gothic-a1/OFL.txt\nfonts/roboto-mono/*.ttf\nfonts/roboto-mono/OFL.txt\nfonts/superuser-cjk/*.otf\nfonts/superuser-cjk/OFL.txt\nfonts/superuser-icons/*.ttf\nfonts/superuser-icons/LICENSES.md",
+  "Resources": "*.scss\nfonts/gothic-a1/*.ttf\nfonts/gothic-a1/OFL.txt\nfonts/roboto-mono/*.ttf\nfonts/roboto-mono/OFL.txt\nfonts/superuser-cjk/*.otf\nfonts/superuser-cjk/OFL.txt\nfonts/superuser-icons/*.ttf\nfonts/superuser-icons/LICENSES.md\nui/actions/*.svg\nui/actions/LICENSES.md\nui/branding/*.svg\nui/superuser/twemoji.png",
   "PublishUsedAssetsOnly": false,
   "PackageReferences": [],
   "EditorReferences": null,
@@ -18,6 +18,8 @@
   "Metadata": {
     "StartupScene": "scenes/testing_scene.scene",
     "ParentPackage": "facepunch.sandbox",
-    "Summary": "Server administration for Sandbox: ranks, moderation, gameplay settings and add-ons such as CAnticheat."
+    "Summary": "Server administration for Sandbox with ranks, moderation, reports, logs, and optional sBreen modules.",
+    "WorkshopId": 3852182886,
+    "WorkshopTags": []
   }
 }
