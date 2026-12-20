@@ -26,6 +26,7 @@
 // Only the catalog and the fields scroll. Identity, derived values and actions stay above the field viewport.
 .sb-stat-workspace
 {
+	position: relative;
 	flex-direction: column;
 	width: 100%;
 	min-width: 0;
@@ -40,6 +41,17 @@
 		flex-shrink: 1;
 		min-width: 0;
 		> label { white-space: normal; word-break: break-all; color: $red-text; }
+	}
+	// First load and refresh share the whole workspace. Only errors take up a row.
+	&.stat-busy > .stat-message
+	{
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		left: 0;
+		right: 0;
+		z-index: 1;
+		pointer-events: none;
 	}
 	&.stat-busy .stat-columns, &.stat-busy .stat-columns * { pointer-events: none; }
 	&.stat-busy .stat-columns { opacity: 0.55; }

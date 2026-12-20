@@ -56,7 +56,8 @@
 		min-width: 0;
 		overflow: scroll;
 	}
-	.sb-tray-content { flex-direction: column; flex-shrink: 0; width: 100%; }
+	.sb-tray-content { flex-direction: column; flex-grow: 1; flex-shrink: 0; width: 100%; }
+	.sb-tray-wait { align-self: center; margin-top: auto; margin-bottom: auto; }
 	.sb-tray-section
 	{
 		flex-shrink: 0;
