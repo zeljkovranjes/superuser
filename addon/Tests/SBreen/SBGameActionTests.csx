@@ -12,7 +12,8 @@ public static class SBGameActionTests
 			"players.slay(target)", "players.respawn(target)", "players.armor(target, 0)", "players.god(target, false)",
 			"players.jail(target, 128)", "players.release(target)", "players.teleport(target, -42, 12, 0)", "players.return(target)",
 			"players.unstuck(target)", "players.movement(target, \"walk\", 200)", "players.resetMovement(target)",
-			"props.freeze(target)", "maps.cancel()", "server.lock(30)", "server.unlock()"
+			"players.teleport(target, 0, 0, 0, 0.5)", "players.collision(target, false, 1)", "players.collision(target, true)",
+			"players.exitNoclip(target)", "props.freeze(target)", "maps.cancel()", "server.lock(30)", "server.unlock()"
 		} )
 		{
 			var program = SBCompiler.Compile( Module + Command + action + "; }" );
@@ -22,6 +23,8 @@ public static class SBGameActionTests
 		foreach ( var action in new[]
 		{
 			"players.god(target, 1)", "players.armor(target.id, 100)", "players.teleport(target, 1, 2)",
+			"players.exitNoclip(target.id)", "players.exitNoclip(target, true)",
+			"players.collision(target, 0)", "players.collision(target.id, false)", "players.teleport(target, 1, 2, 3, true)",
 			"players.jail(target, \"large\")", "props.freeze(target.name)", "maps.change(destination, true)",
 			"maps.change(game.map(), 20)", "game.propCount(target.id)", "game.movement(target, 1)", "server.lock(\"open\")"
 		} ) Deny( failures, Command + action + "; }" );

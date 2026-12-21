@@ -23,6 +23,7 @@ public static class SuperuserCoreSettings
 	/// <summary>off, anonymous or named. Live chat line after a successful staff command.</summary>
 	public const string StaffEcho = "moderation.staff_echo";
 	public const string CommandBar = "moderation.command_bar";
+	public const string InstantBulk = "moderation.instant_bulk";
 
 	/// <summary>Days of audit and activity history kept, including public chat.</summary>
 	public const string AuditRetention = "audit.retention_days";
@@ -77,6 +78,9 @@ public static class SuperuserCoreSettings
 		var bar = new SuperuserSettingDefinition( ModerationModule, CommandBar, "bool", "true", 0, 0, "", "Moderation", SuperuserSettingDefinition.SharedSection,
 			"Command bar for players", "Allow the command bar shortcut on this server. Chat commands and the admin menu still work when turned off.", false ).ForOwners();
 		state.Settings.Registry.Declare( bar, state.Data.Settings );
+		var instant = new SuperuserSettingDefinition( ModerationModule, InstantBulk, "bool", "false", 0, 0, "", "Moderation", SuperuserSettingDefinition.SharedSection,
+			"Run bulk commands immediately", "Skip the preview and code for authorized staff, including for kicks and prop cleanup. Use a rank override to limit this to trusted ranks. Permissions and immunity still apply.", false ).ForOwners();
+		state.Settings.Registry.Declare( instant, state.Data.Settings );
 		state.Settings.Registry.Declare( SBTrustedList.Definition(), state.Data.Settings );
 		var chat = new SuperuserSettingDefinition( AlertsModule, AlertsChat, "bool", "true", 0, 0, "", "Alerts", SuperuserSettingDefinition.SharedSection,
 			"Staff chat alerts", "Send Superuser alerts and status notices (CAnticheat alerts, join alerts, save confirmations) to staff chat. Turn off to keep chat quiet and check them in the menu and logs instead.", false );

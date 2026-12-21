@@ -157,6 +157,7 @@ public sealed class SBWorldSignalScene
 			case "maxs": return SBWorldSignalSandbox.Point( go.GetBounds().Maxs );
 			case "prefab": return SBWorldSignalSandbox.Bool( go.IsPrefabInstance );
 			case "world": return SBWorldSignalSandbox.Bool( go.Root.Tags.Has( "world" ) );
+			case "map": return SBWorldSignalSandbox.Bool( MapFixture( go ) );
 			case "jail": return SBWorldSignalSandbox.Bool( go.Root.Tags.Has( "superuser_jail" ) );
 			case "noclip": return SBWorldSignalSandbox.Bool( go.Tags.Has( "noclip" ) );
 			case "flung": return SBWorldSignalSandbox.Bool( go.Root.Tags.Has( "superuser_flung" ) );
@@ -401,6 +402,17 @@ public sealed class SBWorldSignalScene
 	}
 
 	// A map root can contain both static collision and unrelated props on sibling branches.
+	public static bool MapFixture( GameObject go )
+	{
+		var root = go.Root;
+		if ( root.Tags.Has( "world" ) || go.Tags.Has( "world" ) || root.Components.Get<MapInstance>( FindMode.EverythingInSelf ) is not null
+			|| go.Components.Get<MapObjectComponent>( FindMode.EverythingInSelfAndAncestors ) is not null ) return true;
+		// A freshly created weld adds Ownable children even to an unowned, static floor.
+		var up = FindMode.EverythingInSelfAndAncestors;
+		return go.Components.Get<Ownable>( up ) is null && go.Components.Get<Rigidbody>( up ) is null
+			&& go.Components.Get<Player>( up ) is null && go.Components.Get<Prop>( up ) is null && !root.Tags.Has( "removable" );
+	}
+
 	public static bool MapSolid( GameObject go )
 	{
 		if ( go is null ) return true;

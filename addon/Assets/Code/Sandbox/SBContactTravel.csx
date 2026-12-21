@@ -15,7 +15,7 @@ public static class SBContactTravel
 		if ( !SuperuserHost.IsHostMachine() || adapter.Scene.IsLoading || actor is null || actor.IsDedicatedServer || Connection.Find( actor.Id ) != actor || SBGeometry.Single( point ) is null ) return false;
 		var body = Player.FindForConnection( actor );
 		if ( !Free( adapter, body, actor ) || body.Scene != adapter.Scene ) return false;
-		return SBGameTravel.Move( adapter, actor, body, null, "contact", point, null ).Outcome == "success";
+		return SBGameTravel.Move( adapter, actor, body, null, "contact", point, null, null ).Outcome == "success";
 	}
 
 	public static void Spawn( SuperuserSandboxAdapter adapter, Connection actor )

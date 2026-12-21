@@ -458,6 +458,38 @@ public sealed class SBWorldSignalFeed
 		return "";
 	}
 
+	public bool DenyWeld( Connection actor, string tool, GameObject first, GameObject second, Vector3 start, Vector3 end )
+	{
+		const string name = "toolInfo.weld";
+		for ( int i = _readers.Count - 1; i >= 0; i-- )
+		{
+			var view = _readers[i];
+			if ( !view.Script.Listens( name ) ) continue;
+			var id = view.Id( actor );
+			if ( id == "" ) continue;
+			if ( !view.Listening( name ) ) return true;
+			var a = view.Objects.Observe( first );
+			var b = view.Objects.Observe( second );
+			// Flatgrass and other compiled maps hide their world collision objects. Expose
+			// the public surface hit, not a handle or the position of an arbitrary hidden entity.
+			var firstMap = MapSelection( first, a );
+			var secondMap = MapSelection( second, b );
+			if ( view.Emit( name, new List<SBValue> {
+				new SBValue( "player", id ), SBDataValue.Text( a ), SBDataValue.Text( b ),
+				SBDataValue.Text( a != "" || firstMap ? SBWorldSignalSandbox.Point( start ) : "" ),
+				SBDataValue.Text( b != "" || secondMap ? SBWorldSignalSandbox.Point( end ) : "" ),
+				SBDataValue.Bool( firstMap ), SBDataValue.Bool( secondMap )
+			}, a == "" ? null : first, tool ) ) return true;
+		}
+		return false;
+	}
+
+	static bool MapSelection( GameObject item, string key )
+	{
+		if ( key != "" ) return SBWorldSignalScene.MapFixture( item );
+		return !item.Network.Active && (item.Tags.Has( "world" ) || item.Root.Tags.Has( "world" ));
+	}
+
 	public void Placed( Connection actor, List<GameObject> objects, ISpawner source, ToolMode tool )
 	{
 		var count = objects is null ? 0 : objects.Count;

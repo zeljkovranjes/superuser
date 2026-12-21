@@ -11,7 +11,7 @@ public static class SBBulkTests
 		var approved = SBCompiler.Compile( Module + Header + Bring + "}" );
 		if ( !approved.Capabilities.Contains( "commands.bulk" ) || !approved.Capabilities.Contains( "players.bring" ) )
 			failures.Add( "Registry review did not disclose both the fan-out and the affected action." );
-		foreach ( var action in new[] { "props.clear(p)", "props.freeze(p)", "players.kick(p,\"Spam\")", "players.gag(p,\"2m\",\"Spam\")", "players.ungag(p,\"Clear\")", "players.warn(p,\"Warning\")", "players.health(p,25)", "players.respawn(p)", "players.teleport(p,1,2,3)" } )
+		foreach ( var action in new[] { "props.clear(p)", "props.freeze(p)", "players.kick(p,\"Spam\")", "players.gag(p,\"2m\",\"Spam\")", "players.ungag(p,\"Clear\")", "players.warn(p,\"Warning\")", "players.health(p,25)", "players.respawn(p)", "players.teleport(p,1,2,3)", "players.teleport(p,1,2,3,2)" } )
 		{
 			var program = SBCompiler.Compile( Module + Header + "let p=people.at(0);" + action + ";" + action + ";}" );
 			if ( !program.Capabilities.Contains( "commands.bulk" ) ) failures.Add( "Undisclosed bulk action: " + action );

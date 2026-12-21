@@ -212,7 +212,7 @@ public sealed class SuperuserCommandBar : PanelComponent
 			_directory = SuperuserCommandBrowser.Show( Panel, Data(), result );
 			if ( _directory is not null ) return;
 		}
-		var text = result.Text != "" ? result.Text : ok ? SuperuserLocale.Text( "Done." ) : SuperuserLocale.Text( "Command failed." );
+		var text = result.Text != "" ? result.Feedback : ok ? SuperuserLocale.Text( "Done." ) : SuperuserLocale.Text( "Command failed." );
 		SuperuserToasts.Show( Panel, text, ok ? "ok" : "error", "", null );
 	}
 

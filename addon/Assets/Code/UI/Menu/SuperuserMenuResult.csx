@@ -17,6 +17,11 @@ public sealed class SuperuserMenuResult
 
 	public JsonObject Listing { get; set; }
 
+	public string BulkCode => SuperuserMenuHostRows.Text( Listing, "bulkCode" );
+
+	// When a different window owns focus, a toast can only fit the short prompt.
+	public string Feedback => BulkCode == "" ? Text : SBBulkPolicy.Prompt( BulkCode );
+
 	/// <summary>When it was asked (RealTime.Now).</summary>
 	public float AskedAt { get; set; }
 

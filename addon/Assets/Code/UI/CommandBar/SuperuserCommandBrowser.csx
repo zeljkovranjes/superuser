@@ -28,6 +28,7 @@ public sealed class SuperuserCommandBrowser : Sandbox.UI.Panel
 	public static SuperuserModal Show( Sandbox.UI.Panel parent, SuperuserMenuData data, SuperuserMenuResult result )
 	{
 		if ( result.State != "ok" ) return null;
+		if ( result.BulkCode != "" ) return BulkPreview( parent, result );
 		var line = result.Command.TrimStart( '/', '!' ).ToLowerInvariant();
 		if ( !line.StartsWith( "help" ) && !line.StartsWith( "propzone" ) && result.Listing is null ) return null;
 		var words = SuperuserTokenizer.Tokenize( line ).Tokens;
@@ -47,6 +48,30 @@ public sealed class SuperuserCommandBrowser : Sandbox.UI.Panel
 		browser.Build( modal, areas ? result.Listing : null );
 		if ( areas ) browser.Zones( result.Listing["zones"] as JsonArray );
 		else browser.Help( data, words.Count > 1 ? words[1].TrimStart( '/', '!' ) : "" );
+		return modal;
+	}
+
+	static SuperuserModal BulkPreview( Sandbox.UI.Panel parent, SuperuserMenuResult result )
+	{
+		var code = result.BulkCode;
+		var modal = SuperuserModal.Open( parent, "lg", SuperuserLocale.Text( "Bulk command preview" ), "" );
+		var details = Label( modal.Body, result.Text, "modal-text" );
+		details.Tokenize = false;
+		details.IsRich = false;
+
+		// The footer stays visible while the target list scrolls. Only Enter in the bar sends the command.
+		SuperuserButton copy = null;
+		System.Action select = () => SuperuserPlayerMenu.CopyBeside( copy, "Confirmation code", code );
+		copy = modal.AddAction( SuperuserLocale.Text( "Copy code" ) + ": " + code, "secondary", select );
+		var line = result.Command + " " + code;
+		if ( line.Length <= SuperuserTokenizer.MaximumTextLength && SuperuserCommandBarKey.Enabled( Game.ActiveScene ) )
+		{
+			System.Action prepare = () =>
+			{
+				if ( SuperuserCommandBar.Open( Game.ActiveScene, line ) ) modal.Close();
+			};
+			modal.AddAction( SuperuserLocale.Text( "Use command" ), "primary", prepare );
+		}
 		return modal;
 	}
 

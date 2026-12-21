@@ -691,7 +691,7 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		}
 		if ( succeeded is not null ) succeeded();
 		if ( IsOpen && done == "" && SuperuserCommandBrowser.Show( this, Data, result ) is not null ) return;
-		var text = done != "" ? done : result.Text;
+		var text = done != "" ? done : result.Feedback;
 		if ( text != "" ) SuperuserToasts.Show( this, text, "ok", "", null );
 	}
 

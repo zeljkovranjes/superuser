@@ -70,7 +70,7 @@ public sealed class SBModule : SuperuserModule
 			}
 			descriptor.Argument( arg.Optional ? item.Optional() : item );
 		}
-		if ( command.Bulk ) descriptor.Argument( SuperuserArgumentDescriptor.Text( "confirm", "Leave empty to preview. Enter the review code to apply." ).Optional() );
+		if ( command.Bulk ) descriptor.Argument( SuperuserArgumentDescriptor.Text( "confirm", "Enter the code if prompted. Leaving this blank runs immediately when instant bulk commands are enabled for your rank." ).Optional() );
 		return descriptor;
 	}
 
@@ -200,8 +200,11 @@ public sealed class SBModule : SuperuserModule
 			Connection other = null;
 			if ( subject is not null && subject.IsValid() && !subject.IsDestroyed && (name == "tool" || name == "carry" || name == "physgun") )
 			{
-				var location = subject.WorldPosition;
-				position = SBGeometry.Point( location.x, location.y, location.z );
+				if ( position == "" )
+				{
+					var location = subject.WorldPosition;
+					position = SBGeometry.Point( location.x, location.y, location.z );
+				}
 				other = SuperuserHost.Find( Game.ActiveScene )?.Adapter?.PlayerOf( subject );
 				if ( name != "tool" )
 				{

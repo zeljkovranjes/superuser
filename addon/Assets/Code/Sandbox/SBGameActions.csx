@@ -60,6 +60,17 @@ public sealed class SBGameActions
 			return Begin( adapter, module, caller, target, player, verb, value );
 		}
 		if ( !Movable( player, target ) ) return SuperuserCommandResult.Refused( "conflict", "The player must be on foot." );
+		if ( verb == "collision" )
+		{
+			if ( value != "on" && Confined( player ) ) return SuperuserCommandResult.Refused( "conflict", "The player is confined." );
+			return adapter.ScriptCollision( module, player.GameObject, value );
+		}
+		if ( verb == "exitnoclip" )
+		{
+			if ( !player.IsNoclipping ) return SuperuserCommandResult.Refused( "nochange", $"{target.DisplayName} is not in noclip." );
+			adapter.SendMotion( target, player.GameObject.Id, verb, Vector3.Zero, 0f );
+			return SuperuserCommandResult.Success( $"Sent {target.DisplayName} a request to exit noclip." );
+		}
 		if ( verb == "freeze" || verb == "jail" || verb == "movement" ) return Begin( adapter, module, caller, target, player, verb, value );
 		if ( verb != "goto" && verb != "bring" && verb != "teleport" && verb != "return" && verb != "unstuck" )
 			return SuperuserCommandResult.Refused( "unsupported", "Unknown game action." );
@@ -75,7 +86,7 @@ public sealed class SBGameActions
 			return SuperuserCommandResult.Refused( "conflict", "Cannot save another return position." );
 		var origin = body.WorldPosition;
 		_nextMove = RealTime.Now + 0.1f;
-		var result = SBGameTravel.Move( adapter, body.Network.Owner, body, verb == "goto" ? player : admin, verb, value, previous );
+		var result = SBGameTravel.Move( adapter, body.Network.Owner, body, verb == "goto" ? player : admin, verb, value, previous, module );
 		if ( result.Outcome != "success" ) return result;
 		if ( previous is not null ) _holds.Remove( previous );
 		if ( remember )

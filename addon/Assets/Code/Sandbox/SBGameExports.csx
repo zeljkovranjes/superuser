@@ -124,14 +124,13 @@ public static class SBGameExports
 		return (source ?? "").TrimStart( '/' ).ToLowerInvariant();
 	}
 
-	public static GameObject Aim( SuperuserSandboxAdapter adapter, Connection player )
+	public static SceneTraceResult Aim( SuperuserSandboxAdapter adapter, Connection player )
 	{
 		var body = adapter.Body( player );
-		if ( body is null || !body.IsValid() ) return null;
+		if ( body is null || !body.IsValid() ) return default;
 		var controller = body.Components.Get<PlayerController>( FindMode.EnabledInSelfAndDescendants );
-		if ( controller is null ) return null;
+		if ( controller is null ) return default;
 		var start = controller.EyePosition;
-		var trace = body.Scene.Trace.Ray( start, start + controller.EyeAngles.ToRotation().Forward * 65536f ).IgnoreGameObjectHierarchy( body ).WithoutTags( "trigger" ).Run();
-		return trace.Hit && !trace.StartedSolid ? trace.GameObject : null;
+		return body.Scene.Trace.Ray( start, start + controller.EyeAngles.ToRotation().Forward * 4096f ).IgnoreGameObjectHierarchy( body ).WithoutTags( "trigger" ).Run();
 	}
 }

@@ -82,8 +82,9 @@ public sealed class SBContactMotion
 			{
 				Input.Clear( "attack1" );
 				Input.Clear( "attack2" );
-				if ( weapon.NextPrimaryFire <= 0f ) weapon.SetNextPrimaryFire( 0.1f );
-				if ( weapon.NextSecondaryFire <= 0f ) weapon.SetNextSecondaryFire( 0.1f );
+				if ( weapon is Toolgun ) Input.Clear( "reload" );
+				if ( weapon.CanPrimaryAttack() ) weapon.SetNextPrimaryFire( 0.1f );
+				if ( weapon.CanSecondaryAttack() ) weapon.SetNextSecondaryFire( 0.1f );
 			}
 		}
 		if ( RealTime.Now < FrozenUntil )

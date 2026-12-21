@@ -108,6 +108,11 @@ public sealed class SBContactLease
 		var hooks = Script.Contacts;
 		Holster = hooks.Probe( Pawn.Owner, "weapon.equip", path );
 		if ( !Script.Failed && !Holster ) Fire = hooks.Probe( Pawn.Owner, "weapon.fire", path );
+		if ( !Script.Failed && !Holster && !Fire && weapon is Toolgun gun )
+		{
+			var mode = gun.GetCurrentMode();
+			if ( mode is not null ) Fire = hooks.Probe( Pawn.Owner, "tool", mode.TypeDescription.ToString() );
+		}
 	}
 
 	public bool Denies( string path )
