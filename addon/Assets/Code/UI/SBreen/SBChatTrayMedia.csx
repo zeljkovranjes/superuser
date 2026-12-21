@@ -3,54 +3,64 @@ public sealed class SBChatTrayMedia
 {
 	static readonly Dictionary<string, SBChatTrayMedia> Flying = new Dictionary<string, SBChatTrayMedia>();
 	static readonly float[] Next = new float[1];
-	List<SBChatTrayTile> _tiles = new List<SBChatTrayTile>();
+	Texture _texture;
+	Dictionary<Sandbox.UI.Panel, System.Action<Texture, bool>> _tiles = new Dictionary<Sandbox.UI.Panel, System.Action<Texture, bool>>();
 
-	public static bool Start( SBChatTrayTile tile )
+	public static bool Start( Sandbox.UI.Panel tile, string safe, System.Action<Texture, bool> receive )
 	{
-		var safe = tile.GuardedUrl;
-		if ( safe == "" ) { tile.Receive( null, false ); return true; }
+		if ( safe == "" ) { receive( null, false ); return true; }
 		if ( Flying.ContainsKey( safe ) )
 		{
-			Flying[safe]._tiles.Add( tile );
+			Flying[safe]._tiles[tile] = receive;
 			return true;
 		}
 		if ( Flying.Count >= 3 || RealTime.Now < Next[0] ) return false;
 		Next[0] = RealTime.Now + 0.2f;
 		var flight = new SBChatTrayMedia();
 		Flying[safe] = flight;
-		flight._tiles.Add( tile );
-		flight.Load( safe );
+		flight._tiles[tile] = receive;
+		// As with the signed registry transport, the engine loads in the background.
+		// Breen cannot resume an await inside an exception handler.
+		try { flight._texture = Texture.Load( safe ); }
+		catch ( Exception )
+		{
+			Flying.Remove( safe );
+			receive( null, false );
+		}
 		return true;
 	}
 
-	public static void Forget( SBChatTrayTile tile )
+	public static void Forget( Sandbox.UI.Panel tile, string safe )
 	{
-		var safe = tile.GuardedUrl;
-		if ( Flying.ContainsKey( safe ) ) Flying[safe]._tiles.Remove( tile );
+		if ( !Flying.ContainsKey( safe ) ) return;
+		var flight = Flying[safe];
+		flight._tiles.Remove( tile );
+		if ( flight._tiles.Count == 0 ) Flying.Remove( safe );
 	}
 
-	async Task Load( string safe )
+	// Called only by pending tiles. The first to see completion wakes all waiters for this URL.
+	public static void Poll( string safe )
 	{
+		if ( !Flying.ContainsKey( safe ) ) return;
+		var flight = Flying[safe];
+		var result = flight._texture;
+		if ( result.IsValid() && !result.IsLoaded ) return;
+		Flying.Remove( safe );
 		Texture texture = null;
 		var oversize = false;
-		try
+		if ( result.IsValid() && !result.IsError )
 		{
-			var result = await Texture.LoadAsync( safe );
-			if ( result.IsValid() && !result.IsError && _tiles.Count > 0 )
+			if ( result.Width == SuperuserRemoteFrame.Width && result.Height == 1 )
 			{
-				if ( result.Width == SuperuserRemoteFrame.Width && result.Height == 1 ) oversize = TooLarge( result );
-				else if ( result.Width > 2048 || result.Height > 2048 ) oversize = true;
-				else texture = result;
+				// Never interpret a malformed proxy error as an image.
+				try { oversize = TooLarge( result ); }
+				catch ( Exception ) { oversize = false; }
 			}
+			else if ( result.Width > 2048 || result.Height > 2048 ) oversize = true;
+			else texture = result;
 		}
-		catch ( Exception )
-		{
-			// A failed web texture or malformed error envelope gets the same private fallback, never a direct load.
-			texture = null;
-		}
-		Flying.Remove( safe );
-		foreach ( var tile in _tiles )
-			if ( tile.IsValid && !tile.IsDeleting ) tile.Receive( texture, oversize );
+		foreach ( var tile in flight._tiles.Keys )
+			if ( tile.IsValid && !tile.IsDeleting ) flight._tiles[tile]( texture, oversize );
 	}
 
 	// Only error responses need readback. The worker reserves a single 256px RGB row for the standard packed JSON.

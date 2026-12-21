@@ -1,13 +1,14 @@
 public static class SBChatLayoutTests
 {
-	public static void Run( List<string> failures )
+	public static List<string> Run()
 	{
+		var failures = new List<string>();
 		var source = "module \"conversation\" {} settings { rows:int=6 hosts:string=\"\" } "
 			+ "ui.chatbox(visibleRows:settings.rows,fade:9,fadeTime:1.5,groupSeconds:45,movable:true,rich:true,completion:true,"
 			+ "media:true,mediaHosts:settings.hosts,mediaMB:4,mediaCooldown:2.5,wheelKey:\"F6\",rankColor:true)";
 		var provider = SBCompiler.Compile( source );
 		if ( provider.Requires != "" ) failures.Add( "Following the active player tag must not require its module to be installed." );
-		var hosts = "media.tenor.com,media.giphy.com,media.discordapp.net,i.imgur.com,steamuserimages-a.akamaihd.net";
+		var hosts = "media.giphy.com,media.discordapp.net,i.imgur.com,steamuserimages-a.akamaihd.net";
 		var values = new Dictionary<string, string>();
 		values["settings.rows"] = "8";
 		values["settings.hosts"] = hosts;
@@ -40,6 +41,7 @@ public static class SBChatLayoutTests
 		Reject( failures, "ui.chatbox(visibleRows:true)" );
 		Reject( failures, "ui.chatbox(wheelKey:1)" );
 		Reject( failures, "chat.channel(\"private\",\"$\")" );
+		return failures;
 	}
 
 	static void Reject( List<string> failures, string declaration )

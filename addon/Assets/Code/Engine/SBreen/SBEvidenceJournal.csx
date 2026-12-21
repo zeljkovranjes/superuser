@@ -139,7 +139,17 @@ public sealed class SBEvidenceJournal
 		}
 		_arrival[id] = _script.State.Menu.Audit.NextArrival;
 		_script.State.Menu.Bump( "audit" );
+		_script.State.Menu.Bump( "profile" );
 		return id;
+	}
+
+	// At most one notification receipt per successful append. Leave the original observation intact on storage failure.
+	public void Subtitle( string id, string value )
+	{
+		var row = Find( id );
+		if ( row is null || _script.State.IsMigrated || value == "" || row["subtitle"] is not null ) return;
+		row["subtitle"] = JsonValue.Create( SBChatText.Clean( value, 48 ) );
+		if ( !Commit() ) row.Remove( "subtitle" );
 	}
 
 	public bool Replace( JsonObject row, JsonObject next )
@@ -155,6 +165,8 @@ public sealed class SBEvidenceJournal
 		}
 		var clip = Get( row, "clip" );
 		if ( next is null || clip != Get( next, "clip" ) ) Retire( clip );
+		_script.State.Menu.Bump( "audit" );
+		_script.State.Menu.Bump( "profile" );
 		return true;
 	}
 

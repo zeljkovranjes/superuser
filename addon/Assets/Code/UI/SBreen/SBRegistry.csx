@@ -18,12 +18,16 @@ public sealed class SBRegistry : Sandbox.UI.Panel
 	string _role = "";
 	public bool Staff => _role == "admin" || _role == "moderator";
 	public bool Admin => _role == "admin";
+	public bool CanApprove { get; private set; }
 	public bool PublicCatalog { get; private set; }
 	public bool DialogOpen => _form is not null;
 	public bool Pending => _op != "";
 	SuperuserTextField _search;
 	SuperuserButton _verified;
 	SuperuserButton _favorites;
+	SuperuserButton _signIn;
+	SBSteamAccount _steam;
+	int _accountRevision;
 	Sandbox.UI.Label _favoriteIcon;
 	SuperuserButton _clear;
 	Dictionary<string, SuperuserButton> _categories = new Dictionary<string, SuperuserButton>();
@@ -74,7 +78,7 @@ public sealed class SBRegistry : Sandbox.UI.Panel
 		_profile = list.AddChild<Sandbox.UI.Panel>( "registry-profile hidden" );
 		System.Action back = BackToRegistry;
 		var previous = _profile.AddChild( new SuperuserButton( SuperuserLocale.Text( "Back" ), "ghost module-link", back ) );
-		previous.SetChildIndex( SuperuserIcons.Add( previous, "arrow-left" ), 0 );
+		previous.LeadingIcon( "arrow-left" );
 		SuperuserIcons.Add( _profile, "person" );
 		_author = SuperuserText.Clip( SBRegistryRow.Plain( _profile, "registry-profile-title", "" ) );
 		_trust = StatusBadge.Add( _profile, "", "" );
@@ -94,8 +98,8 @@ public sealed class SBRegistry : Sandbox.UI.Panel
 		System.Action favorites = () => { _onlyFavorites = !_onlyFavorites; SuperuserMotion.Pulse( _favorites, _onlyFavorites ); Ask( 0 ); };
 		_favorites = FilterChip.Add( bar, SuperuserLocale.Text( "Favorites" ), "", favorites );
 		_favorites.AddClass( "registry-favorites" );
-		_favoriteIcon = SuperuserIcons.Add( _favorites, "star" );
-		_favorites.SetChildIndex( _favoriteIcon, 0 );
+		_favoriteIcon = _favorites.LeadingIcon( "star" );
+		_signIn = SBSteamAccount.Button( bar );
 		Category( bar, "moderation", "Moderation" );
 		Category( bar, "gameplay", "Gameplay" );
 		Category( bar, "utility", "Utility" );
@@ -137,11 +141,22 @@ public sealed class SBRegistry : Sandbox.UI.Panel
 		_categories[name] = FilterChip.Add( bar, SuperuserLocale.Text( label ), "", choose );
 	}
 
+	void Account( SBSteamAccount steam )
+	{
+		_steam = steam;
+		_accountRevision = steam is null ? 0 : steam.Revision;
+		PublicCatalog = steam is null || steam.PublicHost && !steam.SignedIn;
+		_signIn.SetClass( "hidden", steam is null || !PublicCatalog );
+		_favorites.SetClass( "hidden", PublicCatalog );
+		if ( steam is not null && PublicCatalog ) { _onlyFavorites = false; _previousFavorites = false; }
+	}
+
 	public void Open( string id )
 	{
 		if ( !SBClient.Allowed( this ) ) { Close(); return; }
 		if ( _open && string.IsNullOrEmpty( id ) ) return;
 		_open = true;
+		Account( null );
 		RemoveClass( "hidden" );
 		ClearViews();
 		Access( "" );
@@ -162,6 +177,7 @@ public sealed class SBRegistry : Sandbox.UI.Panel
 	public void Close()
 	{
 		_open = false;
+		Account( null );
 		AddClass( "hidden" );
 		ClearViews();
 		ClearBan();
@@ -302,7 +318,7 @@ public sealed class SBRegistry : Sandbox.UI.Panel
 	void Show( JsonObject reply )
 	{
 		ClearBan();
-		Access( SuperuserMenuHostRows.Text( reply, "role" ) );
+		Access( SuperuserMenuHostRows.Text( reply, "role" ), SuperuserMenuHostRows.Bool( reply, "canApprove" ) );
 		var count = reply["count"].GetValue<int>();
 		var pages = Math.Max( 1, (count + SBRegistryWire.PageSize - 1) / SBRegistryWire.PageSize );
 		if ( _page >= pages ) { Ask( pages - 1 ); return; }
@@ -346,14 +362,15 @@ public sealed class SBRegistry : Sandbox.UI.Panel
 
 	bool Writing() => _changing || _op == "registry.install" || _op == "registry.rate" || _op == "registry.subscribe" || _op == "registry.review" || _op == "registry.helpful";
 
-	void Access( string role )
+	void Access( string role, bool canApprove = false )
 	{
 		_role = role;
+		CanApprove = Admin && canApprove;
 		if ( Staff && _shield is null )
 		{
 			System.Action open = Moderate;
 			_shield = _bar.AddChild( new SuperuserButton( "Moderation", "secondary registry-shield", open ) );
-			_shield.SetChildIndex( SuperuserIcons.Add( _shield, "moderation" ), 0 );
+			_shield.LeadingIcon( "moderation" );
 		}
 		if ( !Staff && _shield is not null ) { _shield.Delete( true ); _shield = null; }
 	}
@@ -431,11 +448,18 @@ public sealed class SBRegistry : Sandbox.UI.Panel
 		Retry();
 	}
 
+	bool CanModerate( string action )
+	{
+		if ( action == "submissions" || action == "submissionSource" || action == "approve" || action == "reject" ) return CanApprove;
+		if ( action == "verify" || action == "unverify" || action == "purge" || action == "reverse" || action == "role" || action == "staff" ) return Admin;
+		return Staff || action == "report";
+	}
+
 	// All reads and writes share the registry ticket. A newer query supersedes a read, never a write.
 	public void ModRequest( JsonObject input, bool write, System.Action<JsonObject> receive )
 	{
 		if ( !_open || _ban is not null || Writing() || !SBClient.Allowed( this ) ) return;
-		if ( !Staff && SuperuserMenuHostRows.Text( input, "action" ) != "report" ) return;
+		if ( !CanModerate( SuperuserMenuHostRows.Text( input, "action" ) ) ) return;
 		Cancel();
 		Queue( "registry.mod", input.ToJsonString() );
 		_modReply = receive;
@@ -468,16 +492,17 @@ public sealed class SBRegistry : Sandbox.UI.Panel
 	public void Prompt( JsonObject input, string caption )
 	{
 		if ( !_open || _form is not null || Writing() || _ban is not null || !SBClient.Allowed( this ) ) return;
-		var action = SuperuserMenuHostRows.Text( input, "action" );
-		if ( !Staff && action != "report" ) return;
-		if ( !Admin && (action == "verify" || action == "unverify" || action == "purge" || action == "reverse" || action == "role") ) return;
+		if ( !CanModerate( SuperuserMenuHostRows.Text( input, "action" ) ) ) return;
 		System.Action closed = () => { _form = null; };
 		_form = new SBRegistryAction( this, input, caption, closed );
 	}
 
 	public void Changed( string action )
 	{
-		SuperuserToasts.Show( this, action == "report" ? "Report sent to registry staff." : "Registry updated.", "ok", "", null );
+		var message = action == "report" ? "Report sent to registry staff." : "Registry updated.";
+		if ( action == "approve" ) message = "First release published.";
+		if ( action == "reject" ) message = "Submission rejected.";
+		SuperuserToasts.Show( this, message, "ok", "", null );
 		if ( _moderation is not null ) { _moderation.Refresh(); return; }
 		if ( action == "report" ) return;
 		if ( action == "unlist" || action == "relist" )
@@ -626,6 +651,17 @@ public sealed class SBRegistry : Sandbox.UI.Panel
 		base.Tick();
 		if ( !_open ) return;
 		if ( !SBClient.Allowed( this ) ) { Close(); return; }
+		if ( _steam is not null && _accountRevision != _steam.Revision )
+		{
+			var expired = !PublicCatalog && _steam.PublicHost && !_steam.SignedIn;
+			ClearViews();
+			ClearBan();
+			Access( "" );
+			if ( !_steam.Indexed ) _indexed = false;
+			Account( _indexed ? _steam : null );
+			if ( expired ) SuperuserToasts.Show( this, "Sign in with Steam again to use your Registry account.", "info", "", null );
+			Retry();
+		}
 		if ( _retryAt > 0 && RealTime.NowDouble >= _retryAt )
 		{
 			_retryAt = 0;
@@ -668,12 +704,18 @@ public sealed class SBRegistry : Sandbox.UI.Panel
 			else Empty( error, false, true );
 			return;
 		}
-		if ( op == "registry.list" ) { Show( reply ); return; }
+		if ( op == "registry.list" )
+		{
+			if ( PublicCatalog ) reply.Remove( "role" );
+			Show( reply );
+			return;
+		}
 		if ( op == "projects" && _detail is null )
 		{
-			PublicCatalog = SuperuserMenuHostRows.Bool( reply, "publicCatalog" );
-			_favorites.SetClass( "hidden", PublicCatalog );
-			if ( PublicCatalog ) { _onlyFavorites = false; _previousFavorites = false; }
+			var hub = SBHub.Find();
+			if ( hub is null ) { Close(); return; }
+			hub.Client.Steam.Use( reply );
+			Account( hub.Client.Steam );
 			_index.Clear();
 			_features = reply["features"] is JsonArray ? SuperuserJson.Texts( reply, "features", 512, 256, "projects" ) : null;
 			_pins = reply["pins"] is JsonArray ? SuperuserJson.Texts( reply, "pins", 512, 160, "projects" ) : null;

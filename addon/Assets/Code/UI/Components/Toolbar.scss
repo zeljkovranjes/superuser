@@ -6,8 +6,16 @@
 	flex-shrink: 0;
 	min-width: 0;
 	gap: $s-2;
+}
 
-	> .superuser-button .button-label, > .superuser-segmented .cell-label { text-align: center; }
+.ui-action-row > .ui-action-status
+{
+	flex-grow: 1;
+	flex-basis: 0;
+	min-width: 0;
+	font-size: $fs-label;
+	color: $text-2;
+	&.error { color: $red-text; }
 }
 
 // Both rows live outside the table scroll body. Only the filter row can wrap.
@@ -91,17 +99,17 @@
 .superuser-button.superuser-filter-chip
 {
 	height: 26px;
-	padding: 1px 10px 0 10px;
+	padding: 0 10px;
 	border-radius: $radius-compact;
 	background-color: $tone-subtle;
 	border: 1px solid $chip-edge;
 	color: $text-2;
 	font-size: $fs-kbd;
-	.button-label, &:active .button-label { text-align: center; transform: none; transition: none; }
+	.button-label, &:active .button-label { transform: none; transition: none; }
 	&.removable
 	{
 		// The close glyph has a quarter-em of blank space on each side.
-		padding: 1px $s-1 0 $s-2;
+		padding: 0 $s-1 0 $s-2;
 		gap: $s-1;
 		.superuser-icon { width: $icon; height: $icon; font-size: $icon; color: $accent; }
 	}

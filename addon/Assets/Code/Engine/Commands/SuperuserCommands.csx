@@ -8,6 +8,14 @@ public static class SuperuserCommands
 		foreach ( var command in SettingDescriptors() ) Add( state, command, true );
 	}
 
+	// Only adapters with an eye camera register these. Stopping is always allowed, even after a demotion.
+	public static void RegisterSpectating( SuperuserHostState state )
+	{
+		if ( state.Dispatcher.Find( "spectate" ) is not null ) return;
+		Add( state, Change( "spectate", SuperuserPermissions.Spectate, "Watch through a player's eyes until you jump or stop.", SuperuserTargetPolicy.PunitiveOnlinePlayer ), false );
+		Add( state, new SuperuserCommandDescriptor( "unspectate", SuperuserPermissions.Spectate, "Return to your own camera.", SuperuserExecutionPolicy.ChangesState ), true );
+	}
+
 	static void Add( SuperuserHostState state, SuperuserCommandDescriptor command, bool open )
 	{
 		var problem = state.Dispatcher.Register( command, SuperuserDispatcher.SuperuserOwner, open );
@@ -42,10 +50,16 @@ public static class SuperuserCommands
 		switch ( name )
 		{
 			case "help": return Help( state, actor, arguments );
+			case "version": return host.Versions.Request( caller );
 			case "claim": return state.Claim.Run( state, host, actor, arguments.Text( "code" ) );
 			case "testrank": return state.TestRank( host, actor, arguments.Has( "rank" ) ? arguments.Text( "rank" ) : "" );
 			case "rank": return SuperuserRankActions.Rank( state, host, actor, arguments );
 			case "rankof": return SuperuserCommandResult.Success( SuperuserRankActions.Describe( state, arguments.Player( "target" ), SuperuserHostState.Now() ) );
+			case "spectate":
+				var observed = state.FindPlayer( arguments.Player( "target" ) );
+				if ( observed is null ) return SuperuserCommandResult.Refused( "offline", "The player has left." );
+				return host.Adapter.Spectate( caller, observed );
+			case "unspectate": return host.Adapter.Spectate( caller, null );
 			case "kick": return SuperuserModerationActions.Kick( state, actor, arguments );
 			case "ban": return SuperuserModerationActions.Restrict( state, host, actor, arguments, SuperuserModerationKind.Ban );
 			case "gag": return SuperuserModerationActions.Restrict( state, host, actor, arguments, SuperuserModerationKind.VoiceGag );
@@ -96,6 +110,7 @@ public static class SuperuserCommands
 		return new List<SuperuserCommandDescriptor>
 		{
 			Read( "help", SuperuserPermissions.Help, "List your commands, or explain one." ).Argument( SuperuserArgumentDescriptor.Text( "command", "The command to explain." ).Optional() ),
+			Read( "version", SuperuserPermissions.Help, "Show the installed Superuser version and the latest Steam Workshop release." ),
 			new SuperuserCommandDescriptor( "testrank", SuperuserPermissions.TestRank, "Test a lower rank on yourself for 10 minutes. Commands have real effects. Omit the rank to exit.", SuperuserExecutionPolicy.ChangesState )
 				.Argument( SuperuserArgumentDescriptor.Text( "rank", "Rank ID, such as player or moderator. Leave blank to exit." ).Optional() ),
 			// RankActions checks both the player and the requested rank. Only that path may release a saved owner.

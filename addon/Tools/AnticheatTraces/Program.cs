@@ -2,9 +2,9 @@ using System.Globalization;
 using System.Security.Cryptography;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
-if ( args is not ["--pulse"] && args.Any( a => a is not ("--matrix" or "--presets" or "--details") && !a.StartsWith( "--case=" ) ) )
+if ( args is not ["--pulse" or "--profile"] && args.Any( a => a is not ("--matrix" or "--presets" or "--details") && !a.StartsWith( "--case=" ) ) )
 {
-	Console.Error.WriteLine( "Usage: dotnet run -c Release --project addon/Tools/AnticheatTraces -- [--matrix] [--presets] [--details] [--case=prefix,...] or --pulse" );
+	Console.Error.WriteLine( "Usage: dotnet run -c Release --project addon/Tools/AnticheatTraces -- [--matrix] [--presets] [--details] [--case=prefix,...] or --pulse or --profile" );
 	return 2;
 }
 var folder = Path.GetFullPath( "../../../../../../modules/basicanticheat", AppContext.BaseDirectory );
@@ -14,6 +14,11 @@ foreach ( var d in compiled.Diagnostics ) Console.Error.WriteLine( $"{d.File}:{d
 if ( compiled.Program is not { Id: "basicanticheat" } program ) return 2;
 var bytes = Encoding.UTF8.GetBytes( SBCompiler.Join( sources ) );
 Console.WriteLine( $"{program.Id}@{program.Version} {bytes.Length} bytes sha256={Convert.ToHexStringLower( SHA256.HashData( bytes ) )}" );
+if ( args is ["--profile"] )
+{
+	TraceHost.ProfileGuards( program );
+	return 0;
+}
 if ( args is ["--pulse"] )
 {
 	TraceHost.PulseGuards( program );
@@ -83,6 +88,7 @@ static void Print( string label, IEnumerable<Score> group )
 static void Guards( SBProgram program )
 {
 	TraceHost.PulseGuards( program );
+	TraceHost.ProfileGuards( program );
 	// Repeated identical invalid observations exactly one configured half-life apart. Compare
 	// evidence visible to reviewers, not the module's internal buffer keys or field offsets.
 	var host = new TraceHost( program, new( "decay", t => new( 0 ) ), new( 60, 8 ), null );

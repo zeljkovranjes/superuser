@@ -168,10 +168,10 @@ public sealed class SBScoreboardRow : Sandbox.UI.Panel
 		Muted = muted;
 		if ( _friend is not null ) _friend.SetClass( "hidden", !friend );
 		if ( _mute is not null ) _mute.SetClass( "hidden", !muted );
-		if ( _prefix is not null ) _prefix.Show( source, ink );
 		var automatic = _layout.Prefixes == "auto";
 		var tagged = automatic && source != "";
-		if ( _fallback is not null ) _fallback.SetClass( "hidden", tagged || rank == "" || automatic && !_board.HasPrefix && (_cells.ContainsKey( "rank" ) || RankId == SuperuserRanks.PlayerGroup) );
+		var rankColumn = _cells.ContainsKey( "rank" );
+		if ( _fallback is not null ) _fallback.SetClass( "hidden", tagged || rank == "" || rankColumn || automatic && !_board.HasPrefix && RankId == SuperuserRanks.PlayerGroup );
 		var identity = _raw != name || Rank != rank || Team != team || _ink != ink || _source != source || _custom != custom;
 		if ( identity )
 		{
@@ -193,6 +193,12 @@ public sealed class SBScoreboardRow : Sandbox.UI.Panel
 				foreach ( var glyph in line.Glyphs ) text.Append( glyph.Text );
 				_tagKey = text.ToString();
 			}
+			// Compare the visible text, not the style markup. A distinct player tag still belongs beside the name.
+			if ( _prefix is not null )
+			{
+				var repeated = rankColumn && string.Equals( _tagKey.Trim(), rank.Trim(), System.StringComparison.OrdinalIgnoreCase );
+				_prefix.Show( repeated ? "" : source, ink );
+			}
 			_search = _nameKey + "\n" + rank.ToLowerInvariant() + "\n" + team.ToLowerInvariant() + "\n" + SteamId
 				+ "\n" + _custom.ToLowerInvariant() + "\n" + _tagKey.ToLowerInvariant();
 			UpdateCell( "custom" );
@@ -201,7 +207,7 @@ public sealed class SBScoreboardRow : Sandbox.UI.Panel
 			UpdateCell( "team" );
 			UpdateCell( "steamid" );
 			var color = string.IsNullOrEmpty( ink ) ? _board.Ink : SuperuserColours.Parse( ink ) ?? _board.Ink;
-			if ( _cells.ContainsKey( "rank" ) && _layout.Prefixes != "plain" ) _cells["rank"].Style.FontColor = color;
+			if ( rankColumn && _layout.Prefixes != "plain" ) _cells["rank"].Style.FontColor = color;
 			if ( _fallback is not null )
 			{
 				_fallback.Text = rank;

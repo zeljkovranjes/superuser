@@ -9,6 +9,9 @@ public class SuperuserGameAdapter : Component
 	/// <summary>On the host: whether the game counts this player as an admin (an owner while online).</summary>
 	public virtual bool IsGameAdmin( Connection connection ) => false;
 
+	public virtual SuperuserCommandResult Spectate( Connection viewer, Connection target ) =>
+		SuperuserCommandResult.Refused( "unsupported", "This game has no spectator camera." );
+
 	/// <summary>On the host, apply one authorized sBreen action to the selected player or map.</summary>
 	public virtual SuperuserCommandResult ScriptAction( Connection caller, string module, string verb, Connection target, string value ) =>
 		SuperuserCommandResult.Refused( "unsupported", "This game does not support that action." );

@@ -1,5 +1,5 @@
 module "basicanticheat" {
-    title:"Basic Anticheat", version:"1.0.0", author:"chomnr",
+    title:"Basic Anticheat", version:"1.0.1", author:"chomnr",
     description:"Review server-observed movement, requests and weapon hits. Unknown signals are skipped. Only staff can correct, kick or ban."
 }
 settings {

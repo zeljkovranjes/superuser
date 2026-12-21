@@ -24,7 +24,7 @@ public static class SBArchiveCatalog
 		SBCatalog.Add( "archive.end", "id:string", "number", "command", "Inclusive end of the saved time range." );
 		SBCatalog.Add( "archive.created", "id:string", "int", "command", "Save time in UTC seconds." );
 		SBCatalog.Add( "archive.bytes", "id:string", "int", "command", "Stored stream payload size in bytes." );
-		SBCatalog.Add( "archive.open", "id:string offset?:number", "bool", "command", "Open a private preview for this staff caller only. Requires module permission and audit access. Optional initial offset in seconds from the start, clamped to the saved range." );
+		SBCatalog.Add( "archive.open", "id:string offset?:number cue?:string", "bool", "command", "Open a private preview for this staff caller only. Requires module permission and audit access. Initial offset in seconds from the start, or from the first sample of the named cue stream, clamped to the saved range. Returns false if a requested cue is missing." );
 		SBCatalog.Add( "archive.delete", "id:string", "bool", "command", "Delete one visible range. Requires staff, module permission and audit access." );
 		SBCatalog.Add( "archive.purge", "", "int", "command", "Delete this module's entire archive as owner. Returns number removed, -1 if refused." );
 		SBCatalog.Add( "archive.current", "", "string", "preview", "Current private range ID." );

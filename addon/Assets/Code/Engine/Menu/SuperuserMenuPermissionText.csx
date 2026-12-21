@@ -9,6 +9,7 @@ public static class SuperuserMenuPermissionText
 			case "admin.help": return "List your commands and read their help.";
 			case "admin.results.own": return "See the results of your own commands.";
 			case "admin.players.kick": return "Remove a player from the server.";
+			case "admin.players.spectate": return "View another player's first-person camera until you stop.";
 			case "admin.players.warn": return "Warn a player; warnings add up to the escalation rules.";
 			case "admin.players.note": return "Leave staff notes on players.";
 			case "admin.players.gag": return "Stop a player's voice and drop their public chat.";

@@ -213,9 +213,9 @@ public sealed class SBScoreboard : Sandbox.UI.Panel
 		else if ( key == "columns" )
 		{
 			var bar = parent.AddChild<Sandbox.UI.Panel>( "sb-score-line sb-score-labels" );
-			foreach ( var field in Fields ) field.Header( bar, this );
-			if ( Layout.Theme != "custom" && Fields.Count > 1 && Fields[0].Key == "avatar" && Fields[1].Key == "name"
-				&& Layout.Columns[0] == "avatar" ) bar.GetChild( 0, false ).AddClass( "hidden" );
+			var combined = Fields.Count > 1 && Layout.Columns[0] == "avatar" && Fields[1].Key == "name";
+			if ( combined ) bar.AddClass( "combined-avatar" );
+			for ( var i = combined ? 1 : 0; i < Fields.Count; i++ ) Fields[i].Header( bar, this );
 			Arrows();
 		}
 		else if ( key == "footer" && Layout.Footer != "" ) _footer = Literal( parent, "sb-score-footer", "" );

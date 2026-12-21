@@ -146,7 +146,7 @@ public sealed class SBRegistryDetail : Sandbox.UI.Panel
  	static SuperuserButton Reaction( Sandbox.UI.Panel parent, string kind, string icon, System.Action click )
  	{
  		var button = parent.AddChild( new SuperuserButton( "", "registry-reaction " + kind, click ) );
- 		button.SetChildIndex( SuperuserIcons.Add( button, icon ), 0 );
+ 		button.LeadingIcon( icon );
  		return button;
  	}
  

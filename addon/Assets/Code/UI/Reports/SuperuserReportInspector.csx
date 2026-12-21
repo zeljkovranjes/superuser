@@ -42,7 +42,7 @@ public sealed class SuperuserReportInspector : Sandbox.UI.Panel
 		_claim = Decision( header, "Claim", "claim", "primary" );
 		_resolve = Decision( header, "Resolve", "handle", "primary" );
 		_dismiss = Decision( header, "Dismiss", "dismiss", "secondary" );
-		header.AddChild( new SuperuserIconButton( "close", SuperuserLocale.Text( "Close" ), "Esc", close ) ).AddClass( "player-close" );
+		SuperuserIconButton.Close( header, close );
 
 		var body = AddChild<Sandbox.UI.Panel>( "report-body superuser-scroll" );
 		var people = body.AddChild<Sandbox.UI.Panel>( "report-people" );

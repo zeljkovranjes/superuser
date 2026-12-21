@@ -84,6 +84,7 @@ public static class SBUpdates
 	{
 		if ( old.Name != next.Name || old.Picker != next.Picker || old.Priority != next.Priority || old.Gate != next.Gate
 			|| old.Perm != next.Perm || old.Immunity != next.Immunity || old.PropAction != next.PropAction || old.SessionAction != next.SessionAction
+			|| old.Bulk != next.Bulk || old.BulkAction != next.BulkAction
 			|| old.OpensLogs != next.OpensLogs || old.SendsPrivate != next.SendsPrivate || old.WritesStyle != next.WritesStyle
 			|| old.WritesStats != next.WritesStats || old.ObservationAction != next.ObservationAction || old.Args.Count != next.Args.Count ) return false;
 		for ( int i = 0; i < next.Args.Count; i++ )

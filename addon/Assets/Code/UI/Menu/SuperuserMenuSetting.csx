@@ -25,6 +25,7 @@ public sealed class SuperuserMenuSetting
 	public bool AllowManualId { get; set; }
 	public bool Inverted { get; set; }
 	public bool Document { get; set; }
+	public bool RankRule { get; set; }
 	public JsonObject Picker { get; set; }
 	public string PickerLayout { get; set; } = "";
 	public string OnAdd { get; set; } = "";

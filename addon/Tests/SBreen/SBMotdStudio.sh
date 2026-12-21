@@ -7,16 +7,16 @@ trap 'rm -rf "$root"' EXIT
 mkdir -p "$root/Assets/Code" "$root/Tests"
 ln -s "$addon/superuser.sbproj" "$root/"
 ln -s "$addon/Assets/Code/Core" "$root/Assets/Code/"
-ln -s "$addon/Tests/SBreen/SBWelcomeScenario.csx" "$root/Tests/"
+ln -s "$addon/Tests/SBreen/SBMotdStudioScenario.csx" "$root/Tests/"
 {
-    echo 'public static class SBWelcomeTests {'
+    echo 'public static class SBMotdStudioTests {'
     echo 'public static List<string> Run() {'
     echo 'var files = new Dictionary<string,string>();'
-    for path in "$addon"/../modules/welcome/*.sbreen; do
+    for path in "$addon"/../modules/motdstudio/*.sbreen; do
         printf 'files["%s"] = %s;\n' "${path##*/}" "$(jq -Rs . < "$path")"
     done
-    echo 'return new SBWelcomeScenario().Check(files); } }'
-} > "$root/Tests/SBWelcomeTests.csx"
+    echo 'return new SBMotdStudioScenario().Check(files); } }'
+} > "$root/Tests/SBMotdStudioTests.csx"
 cd "$root"
 runner="$addon/Tools/SuperuserTests/bin/Debug/net11.0/SuperuserTests.dll"
 dotnet=${DOTNET:-dotnet}

@@ -99,7 +99,7 @@ public sealed class SBSessionHud
 
 	public void Receive( SBHub hub, string module, string title, string people, string actions, float elapsed )
 	{
-		if ( hub != SBHub.Find() || Networking.IsDedicatedServer ) return;
+		if ( hub != SBHub.Find() || !SuperuserHost.HasLocalPlayer() ) return;
 		if ( title == "" && _module != module ) return;
 		Reset();
 		if ( title == "" ) return;

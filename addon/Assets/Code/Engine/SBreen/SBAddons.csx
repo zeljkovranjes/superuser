@@ -33,6 +33,8 @@ public sealed class SBAddons
 
 	public static string LiveProblem( SBProgram program )
 	{
+		if ( program.Game != "" && !string.Equals( program.Game, Game.Ident, System.StringComparison.OrdinalIgnoreCase ) )
+			return "This module requires " + program.Game + ".";
 		if ( program.RequiredAddons.Count == 0 && !program.NeedsAppearance ) return "";
 		System.Func<string, bool> active = ident => IsActive( ident );
 		System.Func<string, bool> appearance = ident => SBAppearance.Available( ident );

@@ -42,7 +42,6 @@
 		gap: $s-2;
 		padding: $s-3 $s-3 $s-3 18px;
 		border-bottom: 1px solid $hairline;
-		.modal-close:hover { background-color: rgba( $red, 0.17 ); .superuser-icon { color: $red-text; } }
 	}
 	.modal-titles { flex-grow: 1; flex-shrink: 1; min-width: 0; flex-direction: column; gap: 2px; overflow: hidden; }
 	.modal-title { font-family: $font-body; font-size: $fs-body; font-weight: 600; color: $text; }

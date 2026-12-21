@@ -296,19 +296,32 @@ public sealed class SBRegistryWire
 	public bool Published( JsonObject result )
 	{
 		var done = result["done"].GetValue<bool>();
+		var pending = result.ContainsKey( "pending" ) && result["pending"].GetValue<bool>();
 		if ( !done )
 		{
-			if ( ++_piece >= _pieces ) throw new Exception( "Missing publication receipt." );
+			if ( pending || ++_piece >= _pieces ) throw new Exception( "Missing publication receipt." );
 			return false;
 		}
-		CheckPin( result );
+		if ( _piece != _pieces - 1 ) throw new Exception( "Premature publication receipt." );
+		if ( pending )
+		{
+			CheckIdentity( result );
+			if ( result.ContainsKey( "version" ) ) throw new Exception( "A pending submission cannot have a release number." );
+		}
+		else CheckPin( result );
 		return true;
+	}
+
+	void CheckIdentity( JsonObject result )
+	{
+		if ( result["id"].GetValue<string>() != Id || result["hash"].GetValue<string>() != Pin )
+			throw new Exception( "Unexpected registry revision." );
 	}
 
 	public void CheckPin( JsonObject result )
 	{
-		if ( result["id"].GetValue<string>() != Id || result["hash"].GetValue<string>() != Pin || !Version( result["version"].GetValue<string>() ) )
-			throw new Exception( "Unexpected registry version." );
+		CheckIdentity( result );
+		if ( !Version( result["version"].GetValue<string>() ) ) throw new Exception( "Unexpected registry version." );
 	}
 
  	static string CheckHelpful( JsonObject item )

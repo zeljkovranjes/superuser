@@ -34,10 +34,10 @@ public sealed class SBChatClient
 
 	public void Channels( string json )
 	{
-		if ( string.IsNullOrEmpty( json ) || json.Length > SBMediaClient.MaxReply ) return;
+		if ( string.IsNullOrEmpty( json ) || json.Length > 2048 ) return;
 		if ( json[0] == '[' )
 		{
-			if ( json.Length <= 2048 ) _channels = json;
+			_channels = json;
 			return;
 		}
 		if ( json[0] != '{' ) return;
@@ -46,7 +46,6 @@ public sealed class SBChatClient
 			var packet = SuperuserJson.Parse( json );
 			if ( packet.ContainsKey( "muted" ) )
 				SetMuted( packet["muted"].GetValue<bool>(), SuperuserJson.Text( packet, "reason", SuperuserModerationRecord.MaximumReasonLength, "chat" ) );
-			else if ( Ready() && packet.ContainsKey( "provider" ) ) _screen.View.MediaReply( json );
 		}
 		catch ( Exception ) { Log.Warning( "Superuser: invalid chat control packet." ); }
 	}
@@ -67,7 +66,7 @@ public sealed class SBChatClient
 			_checked = RealTime.Now + 0.5f;
 			if ( SuperuserUiSystem.CurrentCallback( _canary ) ) return;
 		}
-		if ( Connection.Local is null || Connection.Local.IsDedicatedServer || SuperuserHost.IsEditing( host.Scene ) ) return;
+		if ( !SuperuserHost.HasLocalPlayer() || SuperuserHost.IsEditing( host.Scene ) ) return;
 		if ( _screen is null || !_screen.IsValid() ) _screen = SBChatScreen.CreateIn( host.Scene );
 		if ( _screen.View is null ) return;
 		try
@@ -102,9 +101,11 @@ public sealed class SBChatClient
 
 	// AddText (private notices, replies and PMs) is a *local* event. Only draw it, never send it back to the host
 	// or enter the VM. The same applies to a client receiving a native game broadcast.
-	public void Native( ChatMessageEvent e )
+	public void Native( SuperuserHost host, ChatMessageEvent e )
 	{
-		if ( !Ready() || string.IsNullOrEmpty( e.Message ) ) return;
+		if ( string.IsNullOrEmpty( e.Message ) ) return;
+		Update( host );
+		if ( !Ready() ) return;
 		var id = SuperuserHostState.PlayerId( e.Sender ) ?? "";
 		var name = e.Sender is null ? "" : SBChatText.Clean( e.Sender.DisplayName, 64 );
 		_screen.View.Line( id, name, "", "", SBChatText.Plain( SBChatText.Message( e.Message, SBChatText.MaxText ) ) );
@@ -113,7 +114,7 @@ public sealed class SBChatClient
 
 	public void Receive( SuperuserHost host, string json )
 	{
-		if ( json is null || json.Length > SBChatText.MaxPacket || Connection.Local is null || Connection.Local.IsDedicatedServer || !Sandbox.Platform.Chat.Enabled ) return;
+		if ( json is null || json.Length > SBChatText.MaxPacket || !SuperuserHost.HasLocalPlayer() || !Sandbox.Platform.Chat.Enabled ) return;
 		try
 		{
 			var root = SuperuserJson.Parse( json );

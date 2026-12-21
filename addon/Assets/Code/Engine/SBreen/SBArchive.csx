@@ -97,13 +97,13 @@ public sealed class SBArchive
 		return SBArchiveSnapshot.Events( entry, Book.Payload( entry, now ), fallback, cue );
 	}
 
-	bool Open( SuperuserHost host, SBArchiveEntry entry, long now, double offset )
+	bool Open( SuperuserHost host, SBArchiveEntry entry, long now, double offset, string cue )
 	{
 		var viewer = _script.Caller;
 		if ( _script.Program.PreviewSource == "" || !_views.Allow( "module", RealTime.NowDouble, 1 ) ) return false;
 		foreach ( var item in _outgoing ) if ( item.Viewer == viewer ) return false;
 		if ( _outgoing.Count >= 3 ) return false;
-		var text = SBArchiveWire.Encode( _script.Program.Id, _script.Permission, _script.Program.PreviewSource, entry, Book.Payload( entry, now ), offset );
+		var text = SBArchiveWire.Encode( _script.Program.Id, _script.Permission, _script.Program.PreviewSource, entry, Book.Payload( entry, now ), offset, cue );
 		if ( text is null ) return false;
 		if ( Connection.Local is not null && viewer.Id == Connection.Local.Id ) return SBArchiveTransfer.Show( host.Scene, text );
 		_outgoing.Add( new SBArchiveTransfer { Viewer = viewer, Permission = _script.Permission, Gate = _script.Gate, Entry = entry, Payload = text } );
@@ -157,7 +157,8 @@ public sealed class SBArchive
 		var row = actor is null ? null : Find( args[0].Text, now );
 		if ( SBArchiveCatalog.Metadata( name ) ) return SBArchiveEntry.Field( name, row );
 		if ( !command || row is null ) return SBDataValue.Bool( false );
-		if ( name == "archive.open" ) return SBDataValue.Bool( Open( host, row, now, args.Count > 1 ? SuperuserArgumentParser.ReadNumber( args[1].Text ) : 0 ) );
+		if ( name == "archive.open" ) return SBDataValue.Bool( Open( host, row, now, args.Count > 1 ? SuperuserArgumentParser.ReadNumber( args[1].Text ) : 0,
+			args.Count > 2 ? args[2].Text : "" ) );
 		if ( name == "archive.delete" )
 		{
 			var removed = _writes.Allow( "manage", RealTime.NowDouble, 1 ) && Book.Delete( row, now );

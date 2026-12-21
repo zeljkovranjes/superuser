@@ -61,7 +61,7 @@ public sealed class AssetPickerToolbar : Sandbox.UI.Panel
 		_search.MaxLength = SuperuserSettingDefinition.MaximumBlocklistItemLength;
 		System.Action toggle = ToggleManual;
 		_toggle = FilterChip.Add( controls, SuperuserLocale.Text( custom || kind == "" || SuperuserMenuHostRows.Text( picker, "add" ) != "" ? "Add by ID" : exempt ? "Exempt by ID" : "Block by ID" ), "", toggle );
-		_toggle.SetChildIndex( SuperuserIcons.Add( _toggle, "add" ), 0 );
+		_toggle.LeadingIcon( "add" );
 
 		_manual = AddChild<Sandbox.UI.Panel>( "asset-controls hidden" );
 		_entry = _manual.AddChild( new SuperuserUserPickerField() );

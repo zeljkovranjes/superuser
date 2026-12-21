@@ -75,6 +75,28 @@ public sealed class SBWiring
 		return slots.Contains( surface );
 	}
 
+	// Called only for otherwise unclaimed shortcuts. Never reroute arguments or shadow another command.
+	public static string ReaderAlias( SuperuserHostState state, string line )
+	{
+		if ( line is null || line.Length < 2 || line.Length > 25 || line[0] != '!' && line[0] != '/' ) return "";
+		var alias = line.Substring( 1 ).ToLowerInvariant();
+		if ( !SBParser.IsId( alias ) || alias[0] < 'a' || alias[0] > 'z' ) return "";
+		var found = "";
+		foreach ( var script in state.Modules.Scripts.Active )
+		{
+			if ( !script.Program.Capabilities.Contains( "pages.show" ) || !script.Enabled( "" ) ) continue;
+			foreach ( var handler in script.Program.Commands )
+			{
+				if ( handler.Args.Count != 0 ) continue;
+				var key = script.Program.Id + ".alias_" + handler.Name;
+				if ( state.Settings.Registry.Definition( key )?.Kind != "text" || state.Settings.Registry.Value( key ) != alias || !ReaderOnly( handler.Body ) ) continue;
+				if ( found != "" ) return "";
+				found = handler.QualifiedName;
+			}
+		}
+		return found;
+	}
+
 	// Only local, parameterless, self-display commands can bypass the ordinary confirmation form.
 	static bool ReaderOnly( List<SBNode> nodes )
 	{
@@ -82,6 +104,7 @@ public sealed class SBWiring
 		foreach ( var n in nodes )
 		{
 			if ( (n.Op == "host" || n.Op == "call") && n.Library == 0 && !n.Name.StartsWith( "settings." ) && !n.Name.StartsWith( "pages." )
+				&& n.Name != "text.slice" && n.Name != "text.length" && n.Name != "text.contains"
 				&& n.Name != "ui.web_view" && n.Name != "ui.html_view" && n.Name != "command.reject" ) return false;
 			if ( !ReaderOnly( n.Children ) || !ReaderOnly( n.Body ) || !ReaderOnly( n.Otherwise ) ) return false;
 		}

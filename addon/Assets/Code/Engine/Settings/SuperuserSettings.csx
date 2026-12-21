@@ -24,6 +24,19 @@ public sealed class SuperuserSettings
 	/// <summary>Something changed the settings (here, a module starting or stopping, or the game's own settings page).</summary>
 	public void Changed() => Version++;
 
+	public const string NoclipProvider = "sandboxextra";
+
+	// A stored override is inert unless the optional, game-pinned provider is running.
+	public static bool RankNoclip( SuperuserHostState state )
+	{
+		const string key = NoclipProvider + ".rank_noclip";
+		if ( Game.Ident != "facepunch.sandbox" || state.Settings.Registry.Definition( key )?.Kind != "bool"
+			|| state.Settings.Registry.Value( key ) != "true" ) return false;
+		foreach ( var instance in state.Modules.Scripts.Active )
+			if ( instance.Program.Id == NoclipProvider && instance.Program.Game == Game.Ident && instance.Enabled( "" ) ) return true;
+		return false;
+	}
+
 	/// <summary>A player is online: their Steam ID, kept by connection for per-player reads.</summary>
 	public void Joined( Connection connection, string steamId )
 	{
@@ -228,7 +241,21 @@ public sealed class SuperuserSettings
 			var item = (JsonObject)game.DeepClone();
 			item["section"] = JsonValue.Create( place );
 			item["advanced"] = JsonValue.Create( false );
-			item["overrides"] = new JsonArray();
+			var overrides = new JsonArray();
+			if ( Text( game, "key" ) == SuperuserSettingsFiles.AllowNoclip && Text( game, "kind" ) == "bool" && RankNoclip( state ) )
+			{
+				item["rankRule"] = JsonValue.Create( true );
+				item["description"] = JsonValue.Create( "Server default for noclip. Ranks > Gameplay can allow it when off or deny it when on. Inherit keeps Sandbox permissions." );
+				var files = state.Data.Settings;
+				var saved = files.Find( SuperuserSettingsFiles.GameModule );
+				if ( saved is not null && saved.HasOverrides( SuperuserSettingsFiles.AllowNoclip ) )
+					foreach ( var rank in saved.OverrideRanks( SuperuserSettingsFiles.AllowNoclip ) )
+					{
+						var value = files.NoclipOverride( rank );
+						if ( value is not null ) AddOverride( overrides, rank, value );
+					}
+			}
+			item["overrides"] = overrides;
 			matches.Add( item );
 		}
 
@@ -285,16 +312,17 @@ public sealed class SuperuserSettings
 		var ranks = registry.Overrides( definition.Key );
 		var names = ranks.Keys.ToList();
 		names.Sort( ( a, b ) => string.CompareOrdinal( a, b ) );
-		foreach ( var rank in names )
-		{
-			var entry = new JsonObject();
-			entry["rank"] = JsonValue.Create( rank );
-			entry["value"] = JsonValue.Create( ranks[rank] );
-			overrides.Add( entry );
-		}
-
+		foreach ( var rank in names ) AddOverride( overrides, rank, ranks[rank] );
 		item["overrides"] = overrides;
 		return item;
+	}
+
+	static void AddOverride( JsonArray overrides, string rank, string value )
+	{
+		var entry = new JsonObject();
+		entry["rank"] = JsonValue.Create( rank );
+		entry["value"] = JsonValue.Create( value );
+		overrides.Add( entry );
 	}
 
 	/// <summary>A text field of a game setting, "" when missing or not text.</summary>

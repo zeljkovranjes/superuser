@@ -400,17 +400,11 @@ textentry { position: relative; }
 		min-width: 0;
 		height: 100%;
 		border-radius: $radius-sm;
-		flex-direction: row;
-		justify-content: center;
-		align-items: center;
-		gap: 4px;
-		padding: 0 8px;
-		cursor: pointer;
-		transition: background-color $t-hover $ease-out, transform 160ms cubic-bezier(0.23,1,0.32,1);
+		padding: 0 $s-2;
 		.superuser-icon { opacity: 0.75; }
-		&:hover { background-color: $tone-hover; .cell-label { color: $text; } }
-		&.active { background-color: transparent; transform: none; .superuser-icon { opacity: 1; color: $accent; } .cell-label { color: $text; } }
-		&.disabled { opacity: 0.5; cursor: default; background-color: transparent; }
+		&:hover .cell-label { color: $text; }
+		&.active { background-color: transparent; .superuser-icon { opacity: 1; color: $accent; } .cell-label { color: $text; } }
+		&.disabled { opacity: 0.55; background-color: transparent; }
 	}
 
 	.cell-label
@@ -421,12 +415,11 @@ textentry { position: relative; }
 		color: $text-2;
 	}
 
-	&.rubber .cell:active { transform: scale( 0.96 ); }
-
 	&.disabled, &.locked
 	{
 		opacity: 0.55;
 		.cell { cursor: default; background-color: transparent; }
+		.cell:active > .button-label { transform: none; }
 	}
 }
 
@@ -437,8 +430,7 @@ textentry { position: relative; }
 	.superuser-dropdown .field, .superuser-dropdown .chevron,
 	.dropdown-list .option-glide, .dropdown-list .option-glide.moving { transition: none; }
 	.superuser-slider.dragging .knob { animation: none; transform: none; transition: none; }
-	.superuser-segmented .cell:active { transform: none; }
-	.superuser-segmented .cell,
+	.superuser-action,
 	.superuser-slider .bar, .superuser-slider .knob { transition: none; }
 }
 

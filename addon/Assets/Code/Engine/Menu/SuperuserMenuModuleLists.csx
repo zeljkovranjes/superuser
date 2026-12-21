@@ -95,6 +95,9 @@ public static class SuperuserMenuModuleLists
 		var json = Summary( state, entry, true );
 		var commands = state.Dispatcher.Names( entry.Id );
 		var permissions = state.ModulePermissions( entry.Id );
+		// Gameplay overrides extend native rules rather than registering a second grant.
+		if ( entry.Id == SuperuserSettings.NoclipProvider && SuperuserSettings.RankNoclip( state ) )
+			permissions.Add( SuperuserSettingsFiles.AllowNoclip );
 		json["added"] = JsonValue.Create( Added( commands.Count, permissions.Count ) );
 		if ( !full ) return json;
 		json["package"] = JsonValue.Create( state.Modules.PackageIdent( entry.Id ) );

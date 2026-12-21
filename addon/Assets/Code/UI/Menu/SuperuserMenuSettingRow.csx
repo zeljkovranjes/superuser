@@ -278,7 +278,7 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 			_waiting = _document.Source;
 			Send();
 		};
-		_saveDocument = AddChild( new SuperuserButton( "Save document", "secondary", save ) );
+		_saveDocument = AddChild( new SuperuserButton( "Save document", "primary", save ) );
 		_saveDocument.SetEnabled( false, "" );
 		System.Func<bool> off = () => _setting.HasDefault && _waiting != _setting.Default;
 		_row.ChangedWhen = off;

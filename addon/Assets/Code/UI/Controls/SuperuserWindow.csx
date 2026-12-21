@@ -116,8 +116,7 @@ public sealed class SuperuserWindow : Sandbox.UI.Panel
 		_maximise.AddClass( "window-size" );
 		_maximise.SetClass( "hidden", !_resizable );
 		System.Action close = Close;
-		_close = controls.AddChild( new SuperuserIconButton( "close", SuperuserLocale.Text( "Close" ), "Esc", close ) );
-		_close.AddClass( "window-close" );
+		_close = SuperuserIconButton.Close( controls, close );
 		_close.AddClass( "hidden" );
 	}
 

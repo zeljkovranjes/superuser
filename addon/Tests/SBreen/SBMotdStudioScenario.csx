@@ -1,5 +1,5 @@
-/// <summary>Run with SBWelcome.sh. Observe document requests before client consent, network or rendering.</summary>
-public sealed class SBWelcomeScenario : SBHost
+/// <summary>Run with SBMotdStudio.sh. Observe document requests before client consent, network or rendering.</summary>
+public sealed class SBMotdStudioScenario : SBHost
 {
     List<string> _failures = new List<string>();
     Dictionary<string,SuperuserSettingDefinition> _definitions = new Dictionary<string,SuperuserSettingDefinition>();
@@ -27,7 +27,7 @@ public sealed class SBWelcomeScenario : SBHost
         if ( name.StartsWith( "buffer." ) ) return _buffers.Call( name, args, _now );
         if ( name == "server.now" ) return SBDataValue.Int( _now );
         if ( name == "server.rejoining" ) return SBDataValue.Bool( _replay );
-        if ( name == "people.hasPerm" ) return SBDataValue.Bool( _allowed && args[1].Text == "welcome.view" );
+        if ( name == "people.hasPerm" ) return SBDataValue.Bool( _allowed && args[1].Text == "motdstudio.view" );
         if ( name == "player.id" ) return SBDataValue.Text( SBDataValue.Handle( args[0] ) );
         if ( name == "ledger.get" || name == "ledger.put" )
         {
@@ -51,7 +51,7 @@ public sealed class SBWelcomeScenario : SBHost
         }
         else if ( name == "pages.show" )
         {
-            if ( _shown || _title == "" || _pages.Count < 1 || _pages.Count > 4 ) throw new Exception( "Invalid document request." );
+            if ( _shown || _title == "" || _pages.Count < 1 || _pages.Count > SBPageBundle.MaximumTabs ) throw new Exception( "Invalid document request." );
             _shown = _available;
             return SBDataValue.Bool( _shown );
         }
@@ -115,7 +115,9 @@ public sealed class SBWelcomeScenario : SBHost
         Set( "label4", "Support" ); Set( "source4", "Website" ); Set( "url4", "https://help.example.com/" );
         Set( "format4", "html" ); Set( "body4", "<p>Ask staff</p>" );
         var expected = new List<string> { "News||html|<h1>Offline news</h1>", "Rules|https://rules.example.com/|markdown|**Play fair**", "Meetups||markdown|Tonight", "Support|https://help.example.com/|html|<p>Ask staff</p>" };
-        foreach ( var count in new List<int> { 4, 2, 3 } )
+        Set( "label5", "Visit" ); Set( "source5", "Local" ); Set( "format5", "markdown" ); Set( "body5", "Join us" );
+        expected.Add( "Visit||markdown|Join us" );
+        foreach ( var count in new List<int> { 5, 4, 2, 3 } )
         {
             Set( "tabs", count.ToString() );
             foreach ( var handler in new List<SBHandler> { _command, _join } )
@@ -124,6 +126,9 @@ public sealed class SBWelcomeScenario : SBHost
                 for ( int i = 0; i < count && i < _pages.Count; i++ ) Expect( _pages[i] == expected[i], handler.Name + " mixed up page " + (i + 1) );
             }
         }
+        Set( "reader_order", "52143" );
+        Expect( Open( _command, "42" ) && _pages[0] == expected[4] && _pages[2] == expected[0], "Moving a page discarded its contents or fallback." );
+        Set( "reader_order", "12345" );
         Set( "source", "Website" );
         Expect( Open( _command, "42" ) && _pages[0] == "News|https://news.example.com/read|html|<h1>Offline news</h1>", "The first tab could not switch to a website." );
         _available = false;
@@ -148,6 +153,8 @@ public sealed class SBWelcomeScenario : SBHost
         Open( _join, "42" );
         _available = true;
         Expect( Open( _join, "42" ) && !Open( _join, "42" ) && Open( _join, "43" ) && Open( _command, "42" ), "Session cooldown counted manual/failed opens, leaked across players or blocked !motd." );
+        Set( "reader_revision", "1" );
+        Expect( Open( _join, "42" ) && !Open( _join, "42" ), "A new revision must override the session dismissal exactly once." );
         _buffers = new SBBuffers();
         Expect( Open( _join, "42" ), "Session cooldown survived a fresh server session." );
         Set( "frequency", "Daily" );
@@ -157,6 +164,8 @@ public sealed class SBWelcomeScenario : SBHost
         Expect( Open( _command, "42" ) && Open( _join, "42" ) && !Open( _join, "42" ) && Open( _join, "43" ), "Daily cooldown was not per-player and per-successful join." );
         _buffers = new SBBuffers();
         Expect( !Open( _join, "42" ) && Open( _command, "42" ), "Daily cooldown did not persist across sessions or blocked !motd." );
+        Set( "reader_revision", "2" );
+        Expect( Open( _join, "42" ) && !Open( _join, "42" ), "A new revision must override the daily dismissal exactly once." );
         _now++;
         Expect( Open( _join, "42" ) && !Open( _join, "42" ), "Daily cooldown did not reset at midnight UTC." );
         _writable = false;
@@ -178,11 +187,18 @@ public sealed class SBWelcomeScenario : SBHost
         }
         foreach ( var command in program.Commands ) if ( command.Name == "motd" ) _command = command;
         foreach ( var handler in program.Events ) if ( handler.Name == "join" ) _join = handler;
-        Expect( _command is not null && _command.Args.Count == 0 && program.PermissionRanks[_command.Perm] == "player", "Ordinary players cannot invoke !motd without a target." );
+        Expect( _command is not null && _command.QualifiedName == "motdstudio.motd" && _command.Args.Count == 0
+            && _command.Perm == "motdstudio.view" && program.PermissionRanks[_command.Perm] == "player", "Ordinary players cannot invoke !motd without a target." );
         var editor = SBViewWire.Tree( program, new Dictionary<string,string>() )[0];
-        Expect( program.PermissionRanks[editor.Arg( "perm", -1, "" )] == "admin", "The editor is not restricted to administrators." );
+        Expect( editor.Arg( "perm", -1, "" ) == "motdstudio.edit" && program.PermissionRanks["motdstudio.edit"] == "admin", "The editor is not restricted to administrators." );
         Content();
         Triggers();
+        var markup = new SBReaderMarkup();
+        var document = SBHtmlDocument.Local( "<style>h1 {color:#123456;font-size:26px}</style><h1>Welcome</h1>", markup );
+        Expect( document.Error == "" && document.Runs[0].Text == "Welcome" && markup.Styles["h1"]["color"] == "#123456", "Safe local typography was not parsed." );
+        foreach ( var broken in new List<string> { "<h1>Unclosed", "<p></h2>", "<p title='broken>Title", "<style>p{position:absolute}</style><p>Text</p>", "<style>body{color:url(https://example.com/)}</style>Text", "<script>alert(1)</script>" } )
+            Expect( SBReaderMarkup.Problem( broken ) != "", "Unsafe or malformed content did not report a problem: " + broken );
+        Expect( SBReaderMarkup.Problem( "<p>Fixed.</p>" ) == "", "Corrected markup did not recover." );
         return _failures;
     }
 }

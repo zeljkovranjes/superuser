@@ -2,6 +2,7 @@
 public sealed class SuperuserAuroraPalette
 {
 	public const int SeedCount = 10000;
+	public const string ShuffleKey = "menu/shuffle-aurora";
 	SuperuserUiMemory _memory;
 	string _key;
 	List<Sandbox.UI.Panel> _roots = new List<Sandbox.UI.Panel>();
@@ -24,14 +25,29 @@ public sealed class SuperuserAuroraPalette
 		Set( saved >= 0 && saved < SeedCount ? saved : DefaultSeed );
 	}
 
+	static int PatternFor( int seed ) => ((seed * 6719 + 1373) % SeedCount) * 6 / SeedCount;
+	static float HueFor( int seed ) => (seed * 3819 % SeedCount) * (360f / SeedCount);
+
+	public void Shuffle()
+	{
+		// Don't consume game RNG. Skip similar colours across the hue seam as well as repeated patterns.
+		var next = (Guid.NewGuid().GetHashCode() & 0x7fffffff) % SeedCount;
+		var hue = HueFor( Seed );
+		for ( int i = 0; i < SeedCount; i++ )
+		{
+			var distance = MathF.Abs( HueFor( next ) - hue );
+			if ( distance >= 60f && distance <= 300f && PatternFor( next ) != Pattern ) break;
+			next = (next + 1) % SeedCount;
+		}
+		Set( next );
+	}
+
 	public void Set( int seed )
 	{
 		if ( seed == Seed ) return;
 		Seed = seed;
-		// Permute all 10,000 seeds independently of the hue step, without consuming game RNG.
-		Pattern = ((seed * 6719 + 1373) % SeedCount) * 6 / SeedCount;
-		// A golden-angle step makes neighbouring seeds visibly different. Vary the spread, not the brightness.
-		var hue = (seed * 3819 % SeedCount) * (360f / SeedCount);
+		Pattern = PatternFor( seed );
+		var hue = HueFor( seed );
 		var spread = 36f + seed % 29;
 		Left = new ColorHsv( (hue + spread) % 360f, 0.64f, 1f, 1f ).ToColor();
 		Middle = new ColorHsv( hue, 0.75f, 1f, 1f ).ToColor();

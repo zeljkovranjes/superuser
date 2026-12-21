@@ -25,7 +25,7 @@ public class ModalShell : Sandbox.UI.Panel
 		SuperuserText.Clip( titles.AddChild( new Sandbox.UI.Label( title ) ) ).AddClass( "modal-title" );
 		if ( !string.IsNullOrEmpty( subtitle ) ) SuperuserText.Clip( titles.AddChild( new Sandbox.UI.Label( subtitle ) ) ).AddClass( "modal-subtitle" );
 		Tools = header.AddChild<Sandbox.UI.Panel>( "modal-tools" );
-		CloseButton = header.AddChild( new SuperuserIconButton( "close", SuperuserLocale.Text( "Close" ), "Esc", close ) );
+		CloseButton = SuperuserIconButton.Close( header, close );
 		CloseButton.AddClass( "modal-close" );
 		Body = AddChild<Sandbox.UI.Panel>( "modal-body superuser-scroll" );
 	}

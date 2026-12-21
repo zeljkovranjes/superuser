@@ -263,14 +263,12 @@
 	.mod-locked { pointer-events: none; }
 	.mod-cleanup.superuser-button
 	{
-		gap: $s-2;
 		font-size: $fs-label;
 		min-height: $row;
 		height: auto;
-		padding: $s-1;
+		padding: $s-1 $s-2;
 		align-self: flex-start;
 		.button-label { white-space: normal; }
-		.superuser-icon { color: transparent; background-color: $bg-well; border-radius: $radius-compact; border: 1px solid $control-edge; }
-		&.checked { color: $red-text; .superuser-icon { color: $red-text; } }
+		&.checked { color: $red-text; .ui-check-box { background-color: $red; } }
 	}
 }

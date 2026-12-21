@@ -3,7 +3,7 @@ public sealed class SBChatLayout
 {
 	public const string Keys = "anchor,margin,width,maxHeight,background,opacity,border,radius,font,fontSize,lineSpacing,fade,avatar,compact,accents,tabs,placeholder,counter,switcher,visibleRows,fadeTime,groupSeconds,movable,rich,completion,media,mediaHosts,mediaMB,mediaCooldown,wheelKey,rankColor";
 	const int Positional = 19;
-	public const string DefaultMediaHosts = "tenor.com,media.tenor.com,giphy.com,media.giphy.com,imgur.com,i.imgur.com,cdn.discordapp.com,media.discordapp.net,steamuserimages-a.akamaihd.net";
+	public const string DefaultMediaHosts = "giphy.com,media.giphy.com,imgur.com,i.imgur.com,cdn.discordapp.com,media.discordapp.net,steamuserimages-a.akamaihd.net";
 	public const int MaxChannels = 16;
 	public const int MaxPanelWidth = 880;
 	public const int MaxPanelHeight = 420;

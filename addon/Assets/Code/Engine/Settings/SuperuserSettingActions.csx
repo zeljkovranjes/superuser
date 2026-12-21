@@ -213,7 +213,7 @@ public static class SuperuserSettingActions
 		return null;
 	}
 
-	// The game's adapter handles persistence; there are no rank overrides. A setting the
+	// The game's adapter handles the global value. Rank exceptions never write a ConVar. A setting the
 	// adapter lists without a value (it can't read it) is never refused as unchanged; its Undo goes back to the value the
 	// adapter last saw applied ("last"), or there is none.
 	static SuperuserCommandResult Game( SuperuserHostState state, SuperuserHost host, Connection caller, string actor, string key, string value, string rank )
@@ -222,7 +222,12 @@ public static class SuperuserSettingActions
 		if ( item is null ) return Refused( "notfound", $"There is no setting '{key}'. Search the menu's Settings for its name." );
 		var decision = state.Resolver.MayChangeSetting( actor, key );
 		if ( !decision.IsAllowed ) return Refused( "denied", decision.Reason );
-		if ( rank != "" ) return Refused( "invalid", $"{key} is the game's own setting: it has one value for everyone, so ranks can't have their own." );
+		if ( rank != "" )
+		{
+			if ( key != SuperuserSettingsFiles.AllowNoclip || SuperuserSettings.Text( item, "kind" ) != "bool" || !SuperuserSettings.RankNoclip( state ) )
+				return Refused( "invalid", $"{key} is the game's own setting: it has one value for everyone, so ranks can't have their own." );
+			return RankRefusal( state, actor, rank ) ?? Noclip( state, rank, value, SuperuserSettings.GameDefinition( item ) );
+		}
 		var known = item["value"] is not null;
 		var old = SuperuserSettings.Text( item, known ? "value" : "last" );
 		var undoable = known || item["last"] is not null;
@@ -242,6 +247,24 @@ public static class SuperuserSettingActions
 		if ( !undoable ) return SuperuserCommandResult.Success( $"{key} is now {Show( wanted )}. The game doesn't say what it was before, so there's no Undo." );
 		var was = known ? Show( old ) : Show( old ) + " when Superuser last saw it";
 		return SuperuserCommandResult.Undoable( $"{key} is now {Show( wanted )} (was {was}).", $"set {key} {Quote( old )}" );
+	}
+
+	static SuperuserCommandResult Noclip( SuperuserHostState state, string rank, string value, SuperuserSettingDefinition definition )
+	{
+		if ( definition is null ) return Refused( "invalid", "The game's noclip setting is unavailable." );
+		if ( value is not null )
+		{
+			var problem = definition.Refusal( value );
+			if ( problem is not null ) return Refused( "invalid", problem );
+			value = definition.Canonical( value );
+		}
+		var old = state.Data.Settings.NoclipOverride( rank );
+		if ( old == value ) return Refused( "nochange", $"Noclip is already {Show( value ?? "inherited" )} for {rank}." );
+		var failed = state.Commit( SuperuserSettingsFiles.GameChange( definition.Key, value, rank ) );
+		if ( failed is not null ) return failed;
+		state.Settings.Changed();
+		var rule = value is null ? "inherited" : value == "true" ? "allowed" : "denied";
+		return SuperuserCommandResult.Undoable( $"Noclip is now {rule} for {rank}.", Restore( definition, rank, old ) );
 	}
 
 	// ---- Presets

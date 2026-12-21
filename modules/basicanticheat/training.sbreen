@@ -1,381 +1,381 @@
 settings {
-    training_opt_out:bool=false @group("Training Telemetry") @inverted(true) @label("Share training data") @description("Enrolled servers share pseudonymous movement, aim, weapon, network and review data to train Basic Anticheat. No names, raw IDs, addresses or chat. Turn this off to stop collection and uploads and clear pending data.");
+	training_opt_out:bool=false @group("Training Telemetry") @inverted(true) @label("Share training data") @description("Enrolled servers share pseudonymous movement, aim, weapon, network and review data to train Basic Anticheat. No names, raw IDs, addresses or chat. Turn this off to stop collection and uploads and clear pending data.");
 }
 on("permissions")() {
-    permission.declare("basicanticheat.feedback","Review training outcomes","Record an explicit staff decision on a finding and share that decision. Requires audit access.","admin");
+	permission.declare("basicanticheat.feedback","Review training outcomes","Record an explicit staff decision on a finding and share that decision. Requires audit access.","admin");
 }
 // Keep each mutation behind its normal journal authorization and immunity checks.
 command "aclinkban"(ref:string) {
-    perm:"basicanticheat.feedback", description:"Link the existing active ban to this finding after review. Requires ban access."
-    if evidence.field(ref,"category")!="anticheat" || !evidence.linkBan(ref) { command.reject("Could not link an active ban to that finding."); }
+	perm:"basicanticheat.feedback", description:"Link the existing active ban to this finding after review. Requires ban access."
+	if evidence.field(ref,"category")!="anticheat" || evidence.field(ref,"target")==caller.id || !evidence.linkBan(ref) { command.reject("Could not link an active ban to that finding."); }
 }
 command "acreview"(ref:string,decision:enum("confirmed_kick","confirmed_ban","staff_dismissed_false_positive")) {
-    perm:"basicanticheat.feedback", description:"Attest to an actual kick, linked ban or false positive. Does not punish or submit feedback."
-    if evidence.field(ref,"category")!="anticheat" || evidence.field(ref,"actor")!="" || (decision=="confirmed_ban" && evidence.field(ref,"banned")!="true") || !evidence.review(ref,decision,evidence.field(ref,"note")) {
-        command.reject("Review unavailable. Link an active ban first for ban decisions.");
-    }
+	perm:"basicanticheat.feedback", description:"Attest to an actual kick, linked ban or false positive. Does not punish or submit feedback."
+	if evidence.field(ref,"category")!="anticheat" || evidence.field(ref,"target")==caller.id || evidence.field(ref,"actor")!="" || (decision=="confirmed_ban" && evidence.field(ref,"banned")!="true") || !evidence.review(ref,decision,evidence.field(ref,"note")) {
+		command.reject("Review unavailable. Link an active ban first for ban decisions.");
+	}
 }
 command "acfeedback"(ref:string) {
-    perm:"basicanticheat.feedback", description:"Send your recorded review for an enrolled training window. No notes are sent."
-    if settings.training_opt_out || !training.enabled() || evidence.field(ref,"category")!="anticheat" || evidence.field(ref,"reviewer")!=caller.id { command.reject("Requires telemetry and your own completed review."); return; }
-    let decision=evidence.field(ref,"status");
-    if decision!="confirmed_kick" && decision!="staff_dismissed_false_positive" && (decision!="confirmed_ban" || evidence.field(ref,"banned")!="true") { command.reject("No confirmed outcome."); return; }
-    if !training.outcome(ref,decision) { command.reject("No matching pending training window."); }
+	perm:"basicanticheat.feedback", description:"Send your recorded review for an enrolled training window. No notes are sent."
+	if settings.training_opt_out || !training.enabled() || evidence.field(ref,"category")!="anticheat" || evidence.field(ref,"target")==caller.id || evidence.field(ref,"reviewer")!=caller.id { command.reject("Requires telemetry and your own completed review."); return; }
+	let decision=evidence.field(ref,"status");
+	if decision!="confirmed_kick" && decision!="staff_dismissed_false_positive" && (decision!="confirmed_ban" || evidence.field(ref,"banned")!="true") { command.reject("No confirmed outcome."); return; }
+	if !training.outcome(ref,decision) { command.reject("No matching pending training window."); }
 }
 
 // Host-observed volleys, not inferred pellets. Most recent interval and state in each bin.
 on("combat.fired",priority:-10)(p,gun) {
-    if settings.training_opt_out || !training.enabled() || gun=="" { return; }
-    let id=p.id; let now=server.clock(); let key="training:q"+id;
-    let prev=buffer.at(key,0); let last=buffer.time(key,0); let at=buffer.time("training:a"+id,0);
-    if at<=0 || now-at>0.9 { return; }
-    let sim=clock.simulation(); let dt=-1.0; let n=1.0; let fired=1.0; let bits=0;
-    if text.part(prev,0)==gun && now>=last {
-        if now-last<=600 { dt=math.round((now-last)*1000); }
-        if last>at { n=n+text.number(text.part(prev,1)); }
-        if buffer.time("training:reload"+id,0)<last { fired=fired+text.number(text.part(prev,5)); }
-        let clockdt=sim-text.number(text.part(prev,6));
-        let delay=text.number(combat.read(gun,"delay"));
-        let ping=text.number(motion.read(p,"ping"),-1);
-        if delay>0 && clockdt>=0 && ping>=0 && clockdt+ping/1000+0.02<delay { bits=bits+16; }
-    } else { if prev!="" { bits=bits+4; } }
-    if combat.read(gun,"reloading")=="true" { bits=bits+1; fired=0; }
-    let active=combat.active(p);
-    if active=="" { bits=bits+2; }
-    if active!="" && active!=gun { bits=bits+32; }
-    let cap=text.number(combat.read(gun,"max1"));
-    if cap>0 && combat.read(gun,"usesClip1")=="true" && fired>cap { bits=bits+8; }
-    if combat.read(gun,"aiming")=="true" { bits=bits+64; }
-    if combat.read(gun,"primaryDown")=="true" { bits=bits+128; }
-    if combat.read(gun,"secondaryDown")=="true" { bits=bits+256; }
-    let spread=combat.read(gun,"spreadCurrent"); let cone=-1.0;
-    if space.isPoint(spread) { cone=math.max(math.abs(space.x(spread)),math.abs(space.y(spread))); }
-    let shot=text.pack(text.pack(text.pack(text.pack("",gun),n),dt),bits);
-    shot=text.pack(text.pack(text.pack(shot,cone),fired),sim);
-    if motion.finite(p) && math.abs(motion.pitch(p))<=360 { shot=text.pack(text.pack(shot,motion.pitch(p)),math.remainder(motion.yaw(p),360)); }
-    buffer.push(key,1,shot,now);
+	if settings.training_opt_out || !training.enabled() || gun=="" { return; }
+	let id=p.id; let now=server.clock(); let key="training:q"+id;
+	let prev=buffer.at(key,0); let last=buffer.time(key,0); let at=buffer.time("training:a"+id,0);
+	if at<=0 || now-at>0.9 { return; }
+	let sim=clock.simulation(); let dt=-1.0; let n=1.0; let fired=1.0; let bits=0;
+	if text.part(prev,0)==gun && now>=last {
+		if now-last<=600 { dt=math.round((now-last)*1000); }
+		if last>at { n=n+text.number(text.part(prev,1)); }
+		if buffer.time("training:reload"+id,0)<last { fired=fired+text.number(text.part(prev,5)); }
+		let clockdt=sim-text.number(text.part(prev,6));
+		let delay=text.number(combat.read(gun,"delay"));
+		let ping=text.number(motion.read(p,"ping"),-1);
+		if delay>0 && clockdt>=0 && ping>=0 && clockdt+ping/1000+0.02<delay { bits=bits+16; }
+	} else { if prev!="" { bits=bits+4; } }
+	if combat.read(gun,"reloading")=="true" { bits=bits+1; fired=0; }
+	let active=combat.active(p);
+	if active=="" { bits=bits+2; }
+	if active!="" && active!=gun { bits=bits+32; }
+	let cap=text.number(combat.read(gun,"max1"));
+	if cap>0 && combat.read(gun,"usesClip1")=="true" && fired>cap { bits=bits+8; }
+	if combat.read(gun,"aiming")=="true" { bits=bits+64; }
+	if combat.read(gun,"primaryDown")=="true" { bits=bits+128; }
+	if combat.read(gun,"secondaryDown")=="true" { bits=bits+256; }
+	let spread=combat.read(gun,"spreadCurrent"); let cone=-1.0;
+	if space.isPoint(spread) { cone=math.max(math.abs(space.x(spread)),math.abs(space.y(spread))); }
+	let shot=text.pack(text.pack(text.pack(text.pack("",gun),n),dt),bits);
+	shot=text.pack(text.pack(text.pack(shot,cone),fired),sim);
+	if motion.finite(p) && math.abs(motion.pitch(p))<=360 { shot=text.pack(text.pack(shot,motion.pitch(p)),math.remainder(motion.yaw(p),360)); }
+	buffer.push(key,1,shot,now);
 }
 on("observe.trace",priority:-10)(p,from,to,kind) {
-    if settings.training_opt_out || !training.enabled() || kind!="miss" { return; }
-    buffer.push("training:miss"+p.id,1,combat.active(p),server.clock());
+	if settings.training_opt_out || !training.enabled() || kind!="miss" { return; }
+	buffer.push("training:miss"+p.id,1,combat.active(p),server.clock());
 }
 on("combat.ammo",priority:-10)(p,gun) {
-    if settings.training_opt_out || !training.enabled() { return; }
-    let key="training:q"+p.id;
-    if combat.read(gun,"reloading")=="true" && text.part(buffer.at(key,0),0)==gun { buffer.push("training:reload"+p.id,1,gun,server.clock()); }
+	if settings.training_opt_out || !training.enabled() { return; }
+	let key="training:q"+p.id;
+	if combat.read(gun,"reloading")=="true" && text.part(buffer.at(key,0),0)==gun { buffer.push("training:reload"+p.id,1,gun,server.clock()); }
 }
 
 // Sample the host pose stream. Discard discontinuities instead of inventing a bridge
 // across a consent change, respawn, missing controller or long observer stall.
 on("motion.sample",priority:-10)(p,now) {
-    if settings.training_opt_out || !training.enabled() { return; }
-    let epoch=training.epoch(); if epoch=="" { return; }
-    let id=p.id; let key="training:a"+id; let m="training:m"+id;
-    let body=motion.read(p,"body"); let at=buffer.time(key,0); let dt=now-at;
-    let anchor=buffer.at(key,0); let prev=buffer.at(m,0);
-    let valid=body!="" && motion.read(p,"finite")=="true" && math.abs(motion.pitch(p))<=360;
-    let fresh=!valid || text.part(anchor,0)!=epoch || text.part(anchor,1)!=body || dt<=0 || dt>0.9;
-    if fresh {
-        buffer.clear("training:r"+id); buffer.clear("training:q"+id); buffer.clear("training:h"+id);
-        buffer.clear("training:reload"+id); buffer.clear("training:tf"+id); buffer.clear(m); buffer.clear(key);
-        if !valid { return; }
-        prev="";
-    }
-    let pitch=motion.pitch(p); let yaw=math.remainder(motion.yaw(p),360); let ground=motion.grounded(p);
-    let jump=motion.read(p,"jumpDown");
-    let landing=text.number(text.part(prev,4),-10);
-    let jumps=0.0; let lands=0.0; let delay=-1.0; let turns=0.0; let sync=0.0;
-    let spiny=0.0; let spinp=0.0; let peak=0.0;
-    let afterp=-999.0; let aftery=-999.0;
-    if !fresh {
-        if buffer.time(m,0)>at {
-            jumps=text.number(text.part(prev,5)); lands=text.number(text.part(prev,6)); delay=text.number(text.part(prev,7));
-            turns=text.number(text.part(prev,8)); sync=text.number(text.part(prev,9));
-            spiny=text.number(text.part(prev,10)); spinp=text.number(text.part(prev,11)); peak=text.number(text.part(prev,12));
-            afterp=text.number(text.part(prev,13)); aftery=text.number(text.part(prev,14));
-        }
-        if ground && text.part(prev,2)=="false" { landing=now; lands=lands+1; }
-        if jumps>=0 && jump=="true" && text.part(prev,3)=="false" {
-            jumps=jumps+1; delay=-1;
-            if now-landing<=2 { delay=math.round(1000*(now-landing)); }
-        }
-        let turn=math.remainder(yaw-text.number(text.part(prev,1)),360);
-        spiny=spiny+math.abs(turn); spinp=spinp+math.abs(pitch-text.number(text.part(prev,0))); peak=math.max(peak,math.abs(turn));
-        if !ground && math.abs(turn)>0.1 {
-            let left=motion.read(p,"leftDown"); let right=motion.read(p,"rightDown");
-            if (left=="true" && right=="false") || (right=="true" && left=="false") {
-                turns=turns+1;
-                if (turn>0 && left=="true") || (turn<0 && right=="true") { sync=sync+1; }
-            }
-        }
-        let shot=buffer.time("training:q"+id,0);
-        if shot>buffer.time(m,0) && now-shot<=0.2 {
-            let q=buffer.at("training:q"+id,0);
-            if text.part(q,7)!="" {
-                afterp=math.round(100*(pitch-text.number(text.part(q,7))))/100;
-                aftery=math.round(100*math.remainder(yaw-text.number(text.part(q,8)),360))/100;
-            }
-        }
-    }
-    if jump=="" || (!fresh && text.part(prev,3)=="") { jumps=-1; }
-    let row=text.pack(text.pack(text.pack(text.pack("",pitch),yaw),ground),jump);
-    row=text.pack(text.pack(text.pack(text.pack(row,landing),jumps),lands),delay);
-    row=text.pack(text.pack(text.pack(text.pack(row,turns),sync),spiny),spinp);
-    if !buffer.push(m,1,text.pack(text.pack(text.pack(row,peak),afterp),aftery),now) { buffer.clear(key); return; }
-    if !fresh && dt<0.45 { return; }
-    let pos=motion.read(p,"position"); let vel=motion.velocity(p);
-    if !space.isPoint(pos) || !space.isPoint(vel) { buffer.clear(key); return; }
-    let next=text.pack(text.pack(text.pack(text.pack("",epoch),body),pos),vel);
-    next=text.pack(text.pack(text.pack(next,pitch),yaw),motion.read(p,"changes"));
-    if !fresh && !buffer.push("training:prev"+id,1,anchor,at) { buffer.clear(key); return; }
-    if fresh { buffer.clear("training:prev"+id); }
-    buffer.push(key,1,next,now);
+	if settings.training_opt_out || !training.enabled() { return; }
+	let epoch=training.epoch(); if epoch=="" { return; }
+	let id=p.id; let key="training:a"+id; let m="training:m"+id;
+	let body=motion.read(p,"body"); let at=buffer.time(key,0); let dt=now-at;
+	let anchor=buffer.at(key,0); let prev=buffer.at(m,0);
+	let valid=body!="" && motion.read(p,"finite")=="true" && math.abs(motion.pitch(p))<=360;
+	let fresh=!valid || text.part(anchor,0)!=epoch || text.part(anchor,1)!=body || dt<=0 || dt>0.9;
+	if fresh {
+		buffer.clear("training:r"+id); buffer.clear("training:q"+id); buffer.clear("training:h"+id);
+		buffer.clear("training:reload"+id); buffer.clear("training:tf"+id); buffer.clear(m); buffer.clear(key);
+		if !valid { return; }
+		prev="";
+	}
+	let pitch=motion.pitch(p); let yaw=math.remainder(motion.yaw(p),360); let ground=motion.grounded(p);
+	let jump=motion.read(p,"jumpDown");
+	let landing=text.number(text.part(prev,4),-10);
+	let jumps=0.0; let lands=0.0; let delay=-1.0; let turns=0.0; let sync=0.0;
+	let spiny=0.0; let spinp=0.0; let peak=0.0;
+	let afterp=-999.0; let aftery=-999.0;
+	if !fresh {
+		if buffer.time(m,0)>at {
+			jumps=text.number(text.part(prev,5)); lands=text.number(text.part(prev,6)); delay=text.number(text.part(prev,7));
+			turns=text.number(text.part(prev,8)); sync=text.number(text.part(prev,9));
+			spiny=text.number(text.part(prev,10)); spinp=text.number(text.part(prev,11)); peak=text.number(text.part(prev,12));
+			afterp=text.number(text.part(prev,13)); aftery=text.number(text.part(prev,14));
+		}
+		if ground && text.part(prev,2)=="false" { landing=now; lands=lands+1; }
+		if jumps>=0 && jump=="true" && text.part(prev,3)=="false" {
+			jumps=jumps+1; delay=-1;
+			if now-landing<=2 { delay=math.round(1000*(now-landing)); }
+		}
+		let turn=math.remainder(yaw-text.number(text.part(prev,1)),360);
+		spiny=spiny+math.abs(turn); spinp=spinp+math.abs(pitch-text.number(text.part(prev,0))); peak=math.max(peak,math.abs(turn));
+		if !ground && math.abs(turn)>0.1 {
+			let left=motion.read(p,"leftDown"); let right=motion.read(p,"rightDown");
+			if (left=="true" && right=="false") || (right=="true" && left=="false") {
+				turns=turns+1;
+				if (turn>0 && left=="true") || (turn<0 && right=="true") { sync=sync+1; }
+			}
+		}
+		let shot=buffer.time("training:q"+id,0);
+		if shot>buffer.time(m,0) && now-shot<=0.2 {
+			let q=buffer.at("training:q"+id,0);
+			if text.part(q,7)!="" {
+				afterp=math.round(100*(pitch-text.number(text.part(q,7))))/100;
+				aftery=math.round(100*math.remainder(yaw-text.number(text.part(q,8)),360))/100;
+			}
+		}
+	}
+	if jump=="" || (!fresh && text.part(prev,3)=="") { jumps=-1; }
+	let row=text.pack(text.pack(text.pack(text.pack("",pitch),yaw),ground),jump);
+	row=text.pack(text.pack(text.pack(text.pack(row,landing),jumps),lands),delay);
+	row=text.pack(text.pack(text.pack(text.pack(row,turns),sync),spiny),spinp);
+	if !buffer.push(m,1,text.pack(text.pack(text.pack(row,peak),afterp),aftery),now) { buffer.clear(key); return; }
+	if !fresh && dt<0.45 { return; }
+	let pos=motion.read(p,"position"); let vel=motion.velocity(p);
+	if !space.isPoint(pos) || !space.isPoint(vel) { buffer.clear(key); return; }
+	let next=text.pack(text.pack(text.pack(text.pack("",epoch),body),pos),vel);
+	next=text.pack(text.pack(text.pack(next,pitch),yaw),motion.read(p,"changes"));
+	if !fresh && !buffer.push("training:prev"+id,1,anchor,at) { buffer.clear(key); return; }
+	if fresh { buffer.clear("training:prev"+id); }
+	buffer.push(key,1,next,now);
 }
 
 // Only the post-acceptance observation below counts damage. A request is useful
 // for its shooter pose, but on its own can neither establish a hit nor a miss.
 on("combat.strike",priority:-10)(p) {
-    if settings.training_opt_out || !training.enabled() || !motion.finite(p) { return; }
-    let ray=text.pack(text.pack(text.pack("",combat.hit("weapon")),combat.hit("victim")),combat.hit("position"));
-    buffer.push("training:u"+p.id,1,text.pack(text.pack(ray,motion.pitch(p)),motion.yaw(p)),server.clock());
+	if settings.training_opt_out || !training.enabled() || !motion.finite(p) { return; }
+	let ray=text.pack(text.pack(text.pack("",combat.hit("weapon")),combat.hit("victim")),combat.hit("position"));
+	buffer.push("training:u"+p.id,1,text.pack(text.pack(ray,motion.pitch(p)),motion.yaw(p)),server.clock());
 }
 on("observe.hurt",priority:50)(victim,source,amount) {
-    if settings.training_opt_out || !training.enabled() || source=="" || source==victim.id || amount<=0 || combat.hit("shooter")!=source { return; }
-    let gun=combat.hit("weapon"); let now=server.clock(); let at=buffer.time("training:a"+source,0);
-    if gun=="" || at<=0 || now-at>0.9 || (!combat.tag("bullet") && !combat.tag("melee")) { return; }
-    let key="training:h"+source; let h=buffer.at(key,0); let count=1.0;
-    if buffer.time(key,0)>at && text.part(h,0)==gun { count=count+text.number(text.part(h,1)); }
-    let from=combat.hit("origin"); let to=combat.hit("position");
-    let d=space.distance(from,to); let angle=-1.0; let depth=-1.0; let reach=-1.0;
-    if d>0 {
-        let range=text.number(combat.read(gun,"range"));
-        if range>0 { reach=math.round(math.max(0,d-range)); }
-        let ray=buffer.at("training:u"+source,0);
-        if buffer.time("training:u"+source,0)==now && text.part(ray,0)==gun && text.part(ray,1)==combat.hit("victim") && text.part(ray,2)==to {
-            let dx=space.x(to)-space.x(from); let dy=space.y(to)-space.y(from);
-            let pitch=math.deg(math.atan2(space.z(from)-space.z(to),math.hypot(dx,dy)));
-            angle=math.round(100*sight.angle(text.number(text.part(ray,3)),text.number(text.part(ray,4)),pitch,math.deg(math.atan2(dy,dx))))/100;
-        }
-        if sight.ray(from,to,victim,"walls",true) && !sight.solid() && !sight.dynamic() {
-            if !sight.hit() { depth=0; }
-            else { if sight.fraction()>=0 { depth=math.round(d*(1-sight.fraction())); } }
-        }
-    }
-    let part=-1;
-    if buffer.time("training:twpart"+source,0)==now {
-        let index=text.integer(buffer.at("training:twpart"+source,0),-1);
-        if index==0 { part=1; }
-        if index>=1 && index<=3 { part=2; }
-        if index>=4 && index<=7 { part=3; }
-        if index==8 { part=0; }
-    }
-    let hit=text.pack(text.pack(text.pack(text.pack("",gun),count),angle),math.round(d));
-    buffer.push(key,1,text.pack(text.pack(text.pack(hit,depth),reach),part),now);
+	if settings.training_opt_out || !training.enabled() || source=="" || source==victim.id || amount<=0 || combat.hit("shooter")!=source { return; }
+	let gun=combat.hit("weapon"); let now=server.clock(); let at=buffer.time("training:a"+source,0);
+	if gun=="" || at<=0 || now-at>0.9 || (!combat.tag("bullet") && !combat.tag("melee")) { return; }
+	let key="training:h"+source; let h=buffer.at(key,0); let count=1.0;
+	if buffer.time(key,0)>at && text.part(h,0)==gun { count=count+text.number(text.part(h,1)); }
+	let from=combat.hit("origin"); let to=combat.hit("position");
+	let d=space.distance(from,to); let angle=-1.0; let depth=-1.0; let reach=-1.0;
+	if d>0 {
+		let range=text.number(combat.read(gun,"range"));
+		if range>0 { reach=math.round(math.max(0,d-range)); }
+		let ray=buffer.at("training:u"+source,0);
+		if buffer.time("training:u"+source,0)==now && text.part(ray,0)==gun && text.part(ray,1)==combat.hit("victim") && text.part(ray,2)==to {
+			let dx=space.x(to)-space.x(from); let dy=space.y(to)-space.y(from);
+			let pitch=math.deg(math.atan2(space.z(from)-space.z(to),math.hypot(dx,dy)));
+			angle=math.round(100*sight.angle(text.number(text.part(ray,3)),text.number(text.part(ray,4)),pitch,math.deg(math.atan2(dy,dx))))/100;
+		}
+		if sight.ray(from,to,victim,"walls",true) && !sight.solid() && !sight.dynamic() {
+			if !sight.hit() { depth=0; }
+			else { if sight.fraction()>=0 { depth=math.round(d*(1-sight.fraction())); } }
+		}
+	}
+	let part=-1;
+	if buffer.time("training:twpart"+source,0)==now {
+		let index=text.integer(buffer.at("training:twpart"+source,0),-1);
+		if index==0 { part=1; }
+		if index>=1 && index<=3 { part=2; }
+		if index>=4 && index<=7 { part=3; }
+		if index==8 { part=0; }
+	}
+	let hit=text.pack(text.pack(text.pack(text.pack("",gun),count),angle),math.round(d));
+	buffer.push(key,1,text.pack(text.pack(text.pack(hit,depth),reach),part),now);
 }
 
 // Reduce 10 Hz annotations into ~0.5 s bins, retaining peaks and wrapped angles.
 // The bin contains relative motion only. Never serialize a position or object key.
 on("motion.sample",priority:-20)(p,now) {
-    if settings.training_opt_out || !training.enabled() { return; }
-    let id=p.id; let key="training:a"+id;
-    if buffer.time(key,0)!=now { return; }
-    let a=buffer.at(key,0); let b=buffer.at("training:prev"+id,0);
-    if b=="" || text.part(a,0)!=training.epoch() { return; }
-    let at=buffer.time("training:prev"+id,0); let dt=now-at;
-    let pos=text.part(a,2); let old=text.part(b,2); let vel=text.part(a,3); let prior=text.part(b,3);
-    let dx=space.x(pos)-space.x(old); let dy=space.y(pos)-space.y(old); let dz=space.z(pos)-space.z(old);
-    let ax=math.round((space.x(vel)-space.x(prior))/dt); let ay=math.round((space.y(vel)-space.y(prior))/dt);
-    let az=math.round((space.z(vel)-space.z(prior))/dt);
-    let pitch=text.number(text.part(a,4)); let yaw=text.number(text.part(a,5));
-    let dp=math.round(100*(pitch-text.number(text.part(b,4))))/100;
-    let dyaw=math.round(100*math.remainder(yaw-text.number(text.part(b,5)),360))/100;
-    let mismatch=-1.0;
-    if math.hypot(dx,dy)>0.01 { mismatch=math.round(math.abs(math.remainder(math.deg(math.atan2(dy,dx))-yaw,360))); }
-    let bits=0;
-    if motion.grounded(p) { bits=bits+1; }
-    if motion.read(p,"water")=="true" { bits=bits+2; }
-    if motion.read(p,"ladder")=="true" { bits=bits+4; }
-    let vehicle=motion.read(p,"vehicle"); let clip=motion.read(p,"noclip");
-    if vehicle=="true" { bits=bits+8; }
-    if clip=="true" { bits=bits+16; }
-    if motion.crouched(p) { bits=bits+32; }
-    if vehicle=="" { bits=bits+64; }
-    if clip=="" { bits=bits+128; }
-    let tick=metrics.tickRate(); let jitter=-1.0;
-    let t=clock.fixed(0); let last=clock.fixed(1);
-    if tick>0 && last>=0 && t>last { jitter=math.round(100*math.abs(1000*(t-last)-1000/tick))/100; }
-    let ping=text.number(motion.read(p,"ping"),-1);
-    let flags=0;
-    if peers.host(p) || text.contains(","+settings.ranks+",",","+p.rank+",") { flags=7; }
-    if flags==0 && buffer.time("x"+id,0)>now {
-        let x=buffer.at("x"+id,0);
-        if x=="all" { flags=7; }
-        if x=="movement" { flags=1; }
-        if x=="combat" { flags=2; }
-        if x=="network" { flags=4; }
-    }
-    let trajectory=math.round(dx*100)/100+","+math.round(dy*100)/100+","+math.round(dz*100)/100+","+vel;
-    let delta=math.round(1000*dt)+","+trajectory+","+ax+","+ay+","+az+","+dp+","+dyaw+","+bits;
-    delta=delta+","+math.round(metrics.frameMs()*100)/100+","+tick+","+jitter+","+ping+",-1,"+flags;
-    let m=buffer.at("training:m"+id,0);
-    let turns=text.number(text.part(m,8)); let sync=-1.0;
-    if turns>0 { sync=math.round(100*text.number(text.part(m,9))/turns); }
-    let changes=-1.0;
-    if text.part(a,6)!="" && text.part(b,6)!="" { changes=text.number(text.part(a,6))-text.number(text.part(b,6)); }
-    let movement=text.part(m,5)+","+text.part(m,6)+","+sync+","+changes+",-1,"+math.round(text.number(text.part(m,10))*100)/100;
-    movement=movement+","+math.round(text.number(text.part(m,11))*100)/100+","+mismatch;
-    let tail=text.part(m,7)+","+math.round(pitch*100)/100+","+math.round(text.number(text.part(m,12))*100)/100;
-    let row=text.pack(text.pack(text.pack("",delta),movement),tail);
-    row=text.pack(text.pack(row,text.part(m,13)),text.part(m,14));
-    buffer.push("training:bin"+id,1,text.pack(row,trajectory),now);
+	if settings.training_opt_out || !training.enabled() { return; }
+	let id=p.id; let key="training:a"+id;
+	if buffer.time(key,0)!=now { return; }
+	let a=buffer.at(key,0); let b=buffer.at("training:prev"+id,0);
+	if b=="" || text.part(a,0)!=training.epoch() { return; }
+	let at=buffer.time("training:prev"+id,0); let dt=now-at;
+	let pos=text.part(a,2); let old=text.part(b,2); let vel=text.part(a,3); let prior=text.part(b,3);
+	let dx=space.x(pos)-space.x(old); let dy=space.y(pos)-space.y(old); let dz=space.z(pos)-space.z(old);
+	let ax=math.round((space.x(vel)-space.x(prior))/dt); let ay=math.round((space.y(vel)-space.y(prior))/dt);
+	let az=math.round((space.z(vel)-space.z(prior))/dt);
+	let pitch=text.number(text.part(a,4)); let yaw=text.number(text.part(a,5));
+	let dp=math.round(100*(pitch-text.number(text.part(b,4))))/100;
+	let dyaw=math.round(100*math.remainder(yaw-text.number(text.part(b,5)),360))/100;
+	let mismatch=-1.0;
+	if math.hypot(dx,dy)>0.01 { mismatch=math.round(math.abs(math.remainder(math.deg(math.atan2(dy,dx))-yaw,360))); }
+	let bits=0;
+	if motion.grounded(p) { bits=bits+1; }
+	if motion.read(p,"water")=="true" { bits=bits+2; }
+	if motion.read(p,"ladder")=="true" { bits=bits+4; }
+	let vehicle=motion.read(p,"vehicle"); let clip=motion.read(p,"noclip");
+	if vehicle=="true" { bits=bits+8; }
+	if clip=="true" { bits=bits+16; }
+	if motion.crouched(p) { bits=bits+32; }
+	if vehicle=="" { bits=bits+64; }
+	if clip=="" { bits=bits+128; }
+	let tick=metrics.tickRate(); let jitter=-1.0;
+	let t=clock.fixed(0); let last=clock.fixed(1);
+	if tick>0 && last>=0 && t>last { jitter=math.round(100*math.abs(1000*(t-last)-1000/tick))/100; }
+	let ping=text.number(motion.read(p,"ping"),-1);
+	let flags=0;
+	if peers.host(p) || text.contains(","+settings.ranks+",",","+p.rank+",") { flags=7; }
+	if flags==0 && buffer.time("x"+id,0)>now {
+		let x=text.part(buffer.at("x"+id,0),0);
+		if x=="all" { flags=7; }
+		if x=="movement" { flags=1; }
+		if x=="combat" { flags=2; }
+		if x=="network" { flags=4; }
+	}
+	let trajectory=math.round(dx*100)/100+","+math.round(dy*100)/100+","+math.round(dz*100)/100+","+vel;
+	let delta=math.round(1000*dt)+","+trajectory+","+ax+","+ay+","+az+","+dp+","+dyaw+","+bits;
+	delta=delta+","+math.round(metrics.frameMs()*100)/100+","+tick+","+jitter+","+ping+",-1,"+flags;
+	let m=buffer.at("training:m"+id,0);
+	let turns=text.number(text.part(m,8)); let sync=-1.0;
+	if turns>0 { sync=math.round(100*text.number(text.part(m,9))/turns); }
+	let changes=-1.0;
+	if text.part(a,6)!="" && text.part(b,6)!="" { changes=text.number(text.part(a,6))-text.number(text.part(b,6)); }
+	let movement=text.part(m,5)+","+text.part(m,6)+","+sync+","+changes+",-1,"+math.round(text.number(text.part(m,10))*100)/100;
+	movement=movement+","+math.round(text.number(text.part(m,11))*100)/100+","+mismatch;
+	let tail=text.part(m,7)+","+math.round(pitch*100)/100+","+math.round(text.number(text.part(m,12))*100)/100;
+	let row=text.pack(text.pack(text.pack("",delta),movement),tail);
+	row=text.pack(text.pack(row,text.part(m,13)),text.part(m,14));
+	buffer.push("training:bin"+id,1,text.pack(row,trajectory),now);
 }
 
 on("motion.sample",priority:-30)(p,now) {
-    if settings.training_opt_out || !training.enabled() { return; }
-    let id=p.id; let key="training:bin"+id;
-    if buffer.time(key,0)!=now { return; }
-    let bin=buffer.at(key,0); let at=buffer.time("training:prev"+id,0);
-    let q=buffer.at("training:q"+id,0); let h=buffer.at("training:h"+id,0);
-    let shot=buffer.time("training:q"+id,0); let hit=buffer.time("training:h"+id,0);
-    let gun=""; let group="-1";
-    let shots="0"; let hits="0"; let interval="-1"; let geom="-1,-1"; let walls="-1,-1"; let state="-1,-1,-999,-999";
-    if shot>at {
-        gun=text.part(q,0); shots=text.part(q,1); interval=text.part(q,2);
-        let bits=text.integer(text.part(q,3));
-        if buffer.time("training:miss"+id,0)>at && buffer.at("training:miss"+id,0)==gun { bits=bits+512; }
-        state=bits+","+text.part(q,4)+","+text.part(bin,3)+","+text.part(bin,4);
-    }
-    if hit>at && (gun=="" || text.part(h,0)==gun) {
-        gun=text.part(h,0); hits=text.part(h,1); geom=text.part(h,2)+","+text.part(h,3);
-        walls=text.part(h,4)+","+text.part(h,5); group=text.part(h,6);
-    }
-    let counts=shots+","+hits+","+interval+","+geom;
-    let results=walls+","+state;
-    let motion=text.part(bin,0); let states=text.part(bin,1); let angles=text.part(bin,2);
-    let line=motion+","+counts+","+states+","+results+","+angles+","+group;
-    let ring="training:r"+id;
-    if buffer.count(ring)>0 && buffer.time(ring,buffer.count(ring)-1)!=at { buffer.clear(ring); }
-    let item=text.pack(text.pack(text.pack(text.pack("",gun),line),at),text.part(bin,5));
-    // The catalog key belongs to the most recent weapon in the window. Preserve
-    // movement across switches, but never attribute another gun's hits to it.
-    if gun!="" { item=text.pack(item,motion+",-1,-1,-1,-1,-1,"+states+",-1,-1,-1,-1,-999,-999,"+angles+",-1"); }
-    if !buffer.push(ring,10,item,now) { buffer.clear(ring); return; }
-    let n=buffer.count(ring);
-    if n<6 { return; }
-    let start=text.number(text.part(buffer.at(ring,0),2));
-    if now-start<3.6 { return; }
-    if now-start>4.99 { buffer.shift(ring); return; }
-    let flag=buffer.at("training:tf"+id,0);
-    if flag!="" && buffer.time("training:tf"+id,0)<start { flag=""; }
-    // Never present an unresolved, elevated VL as a clean example.
-    if flag=="" {
-        let scored=buffer.time("v"+id,0);
-        if scored>=start || clock.random()>=0.05 || text.number(buffer.at("v"+id,0))*math.pow(0.5,math.max(0,now-scored)/settings.half_life)>=0.1 {
-            buffer.clear(ring); return;
-        }
-    }
-    if gun=="" && shot>=start { gun=text.part(q,0); }
-    if hit>shot && hit>=start { gun=text.part(h,0); }
-    let frames=""; let i=0; let first=""; let varied=false;
-    while i<n {
-        let sample=buffer.at(ring,i); let weapon=text.part(sample,0);
-        let field=1;
-        if weapon!="" && weapon!=gun { field=4; }
-        let frame=text.part(sample,field);
-        if i==0 { first=text.part(sample,3); }
-        else { if !varied && text.part(sample,3)!=first { varied=true; } }
-        if text.length(frames)+text.length(frame)>4095 { buffer.clear(ring); return; }
-        if i>0 { frames=frames+(";"+frame); } else { frames=frame; }
-        i=i+1;
-    }
-    buffer.clear(ring);
-    if !varied { return; }
-    if gun=="" { gun=combat.active(p); }
-    if buffer.push("training:data"+id,1,frames,now) && buffer.push("training:tag"+id,1,flag,now) { buffer.push("training:ts"+id,1,gun,now); }
+	if settings.training_opt_out || !training.enabled() { return; }
+	let id=p.id; let key="training:bin"+id;
+	if buffer.time(key,0)!=now { return; }
+	let bin=buffer.at(key,0); let at=buffer.time("training:prev"+id,0);
+	let q=buffer.at("training:q"+id,0); let h=buffer.at("training:h"+id,0);
+	let shot=buffer.time("training:q"+id,0); let hit=buffer.time("training:h"+id,0);
+	let gun=""; let group="-1";
+	let shots="0"; let hits="0"; let interval="-1"; let geom="-1,-1"; let walls="-1,-1"; let state="-1,-1,-999,-999";
+	if shot>at {
+		gun=text.part(q,0); shots=text.part(q,1); interval=text.part(q,2);
+		let bits=text.integer(text.part(q,3));
+		if buffer.time("training:miss"+id,0)>at && buffer.at("training:miss"+id,0)==gun { bits=bits+512; }
+		state=bits+","+text.part(q,4)+","+text.part(bin,3)+","+text.part(bin,4);
+	}
+	if hit>at && (gun=="" || text.part(h,0)==gun) {
+		gun=text.part(h,0); hits=text.part(h,1); geom=text.part(h,2)+","+text.part(h,3);
+		walls=text.part(h,4)+","+text.part(h,5); group=text.part(h,6);
+	}
+	let counts=shots+","+hits+","+interval+","+geom;
+	let results=walls+","+state;
+	let motion=text.part(bin,0); let states=text.part(bin,1); let angles=text.part(bin,2);
+	let line=motion+","+counts+","+states+","+results+","+angles+","+group;
+	let ring="training:r"+id;
+	if buffer.count(ring)>0 && buffer.time(ring,buffer.count(ring)-1)!=at { buffer.clear(ring); }
+	let item=text.pack(text.pack(text.pack(text.pack("",gun),line),at),text.part(bin,5));
+	// The catalog key belongs to the most recent weapon in the window. Preserve
+	// movement across switches, but never attribute another gun's hits to it.
+	if gun!="" { item=text.pack(item,motion+",-1,-1,-1,-1,-1,"+states+",-1,-1,-1,-1,-999,-999,"+angles+",-1"); }
+	if !buffer.push(ring,10,item,now) { buffer.clear(ring); return; }
+	let n=buffer.count(ring);
+	if n<6 { return; }
+	let start=text.number(text.part(buffer.at(ring,0),2));
+	if now-start<3.6 { return; }
+	if now-start>4.99 { buffer.shift(ring); return; }
+	let flag=buffer.at("training:tf"+id,0);
+	if flag!="" && buffer.time("training:tf"+id,0)<start { flag=""; }
+	// Never present an unresolved, elevated VL as a clean example.
+	if flag=="" {
+		let scored=buffer.time("v"+id,0);
+		if scored>=start || clock.random()>=0.05 || text.number(buffer.at("v"+id,0))*math.pow(0.5,math.max(0,now-scored)/settings.half_life)>=0.1 {
+			buffer.clear(ring); return;
+		}
+	}
+	if gun=="" && shot>=start { gun=text.part(q,0); }
+	if hit>shot && hit>=start { gun=text.part(h,0); }
+	let frames=""; let i=0; let first=""; let varied=false;
+	while i<n {
+		let sample=buffer.at(ring,i); let weapon=text.part(sample,0);
+		let field=1;
+		if weapon!="" && weapon!=gun { field=4; }
+		let frame=text.part(sample,field);
+		if i==0 { first=text.part(sample,3); }
+		else { if !varied && text.part(sample,3)!=first { varied=true; } }
+		if text.length(frames)+text.length(frame)>4095 { buffer.clear(ring); return; }
+		if i>0 { frames=frames+(";"+frame); } else { frames=frame; }
+		i=i+1;
+	}
+	buffer.clear(ring);
+	if !varied { return; }
+	if gun=="" { gun=combat.active(p); }
+	if buffer.push("training:data"+id,1,frames,now) && buffer.push("training:tag"+id,1,flag,now) { buffer.push("training:ts"+id,1,gun,now); }
 }
 
 // Per-window spec snapshot. Identity fields cross the host boundary as hashes
 // only. Mechanical fields are numbers, -1 if the adapter cannot observe them.
 // For a vector spread use its larger half-angle; for recoil, peak absolute kick.
 on("motion.sample",priority:-60)(p,now) {
-    if settings.training_opt_out || !training.enabled() { return; }
-    let id=p.id;
-    if buffer.time("training:ts"+id,0)!=now { return; }
-    let gun=buffer.at("training:ts"+id,0);
-    if gun=="" { return; }
-    let ident=combat.read(gun,"id"); let package=combat.read(gun,"package"); let kind=combat.read(gun,"kind");
-    if ident=="" { ident=combat.read(gun,"class"); }
-    if ident=="" { ident=combat.read(gun,"path"); }
-    if ident=="" { return; }
-    if package!="" { package=text.hash(package); }
-    if kind=="hitscan" || kind=="projectile" || kind=="melee" || kind=="tool" { kind=text.hash(kind); } else { kind=""; }
-    let delay=text.number(combat.read(gun,"delay"),-1); let rpm=-1.0;
-    if delay>=0.001 && delay<=600 { rpm=math.round(60000/delay)/1000; delay=math.round(1000*delay); } else { delay=-1; }
-    let auto=-1; let mode=combat.read(gun,"automatic");
-    if mode=="true" { auto=1; }
-    if mode=="false" { auto=0; }
-    let pellets=text.number(combat.read(gun,"pellets"),-1);
-    if pellets<=0 { pellets=-1; }
-    let base=combat.read(gun,"spreadBase"); let grow=combat.read(gun,"spreadGrowth");
-    let hip=-1.0; let growth=-1.0; let ads=-1.0;
-    if space.isPoint(base) {
-        hip=math.max(math.abs(space.x(base)),math.abs(space.y(base)));
-        let scale=text.number(combat.read(gun,"adsScale"),-1);
-        if scale>=0 && scale<=1000 { ads=math.round(hip*scale*1000)/1000; }
-    }
-    if space.isPoint(grow) { growth=math.max(math.abs(space.x(grow)),math.abs(space.y(grow))); }
-    let horiz=combat.read(gun,"recoilYaw"); let vert=combat.read(gun,"recoil"); let rx=-1.0; let ry=-1.0;
-    if space.isPoint(horiz) { rx=math.max(math.abs(space.x(horiz)),math.abs(space.y(horiz))); }
-    if space.isPoint(vert) { ry=math.max(math.abs(space.x(vert)),math.abs(space.y(vert))); }
-    let dmg=text.number(combat.read(gun,"damage"),-1); let head=text.number(combat.read(gun,"headMultiplier"),-1);
-    let range=text.number(combat.read(gun,"range"),-1); let speed=text.number(combat.read(gun,"speed"),-1);
-    let clip=text.number(combat.read(gun,"max1"),-1);
-    let reload=text.number(combat.read(gun,"reloadTime"),-1);
-    if reload>=0 && reload<=600 { reload=math.round(reload*1000); } else { reload=-1; }
-    // SpreadScale and bloom vary during play. Only the live sample may reflect them.
-    let penetration=-1;
-    if combat.read(gun,"penetration")=="true" { penetration=1; }
-    let recovery=text.number(combat.read(gun,"spreadRecovery"),-1);
-    let bits=0;
-    if combat.read(gun,"usesAmmo")=="true" { bits=bits+1; }
-    if combat.read(gun,"usesClip1")=="true" { bits=bits+2; }
-    if combat.read(gun,"usesClip2")=="true" { bits=bits+4; }
-    if combat.read(gun,"secondaryAutomatic")=="true" { bits=bits+8; }
-    let csv=text.hash(ident)+","+package+","+kind+","+delay+","+rpm+","+auto+","+pellets;
-    csv=csv+","+hip+",-1,"+ads+","+rx+","+ry+",-1,"+dmg+","+head+","+range;
-    csv=csv+","+speed+","+penetration+","+clip+","+reload+","+growth+",-1,"+recovery+","+bits;
-    buffer.push("training:spec"+id,1,csv,now);
+	if settings.training_opt_out || !training.enabled() { return; }
+	let id=p.id;
+	if buffer.time("training:ts"+id,0)!=now { return; }
+	let gun=buffer.at("training:ts"+id,0);
+	if gun=="" { return; }
+	let ident=combat.read(gun,"id"); let package=combat.read(gun,"package"); let kind=combat.read(gun,"kind");
+	if ident=="" { ident=combat.read(gun,"class"); }
+	if ident=="" { ident=combat.read(gun,"path"); }
+	if ident=="" { return; }
+	if package!="" { package=text.hash(package); }
+	if kind=="hitscan" || kind=="projectile" || kind=="melee" || kind=="tool" { kind=text.hash(kind); } else { kind=""; }
+	let delay=text.number(combat.read(gun,"delay"),-1); let rpm=-1.0;
+	if delay>=0.001 && delay<=600 { rpm=math.round(60000/delay)/1000; delay=math.round(1000*delay); } else { delay=-1; }
+	let auto=-1; let mode=combat.read(gun,"automatic");
+	if mode=="true" { auto=1; }
+	if mode=="false" { auto=0; }
+	let pellets=text.number(combat.read(gun,"pellets"),-1);
+	if pellets<=0 { pellets=-1; }
+	let base=combat.read(gun,"spreadBase"); let grow=combat.read(gun,"spreadGrowth");
+	let hip=-1.0; let growth=-1.0; let ads=-1.0;
+	if space.isPoint(base) {
+		hip=math.max(math.abs(space.x(base)),math.abs(space.y(base)));
+		let scale=text.number(combat.read(gun,"adsScale"),-1);
+		if scale>=0 && scale<=1000 { ads=math.round(hip*scale*1000)/1000; }
+	}
+	if space.isPoint(grow) { growth=math.max(math.abs(space.x(grow)),math.abs(space.y(grow))); }
+	let horiz=combat.read(gun,"recoilYaw"); let vert=combat.read(gun,"recoil"); let rx=-1.0; let ry=-1.0;
+	if space.isPoint(horiz) { rx=math.max(math.abs(space.x(horiz)),math.abs(space.y(horiz))); }
+	if space.isPoint(vert) { ry=math.max(math.abs(space.x(vert)),math.abs(space.y(vert))); }
+	let dmg=text.number(combat.read(gun,"damage"),-1); let head=text.number(combat.read(gun,"headMultiplier"),-1);
+	let range=text.number(combat.read(gun,"range"),-1); let speed=text.number(combat.read(gun,"speed"),-1);
+	let clip=text.number(combat.read(gun,"max1"),-1);
+	let reload=text.number(combat.read(gun,"reloadTime"),-1);
+	if reload>=0 && reload<=600 { reload=math.round(reload*1000); } else { reload=-1; }
+	// SpreadScale and bloom vary during play. Only the live sample may reflect them.
+	let penetration=-1;
+	if combat.read(gun,"penetration")=="true" { penetration=1; }
+	let recovery=text.number(combat.read(gun,"spreadRecovery"),-1);
+	let bits=0;
+	if combat.read(gun,"usesAmmo")=="true" { bits=bits+1; }
+	if combat.read(gun,"usesClip1")=="true" { bits=bits+2; }
+	if combat.read(gun,"usesClip2")=="true" { bits=bits+4; }
+	if combat.read(gun,"secondaryAutomatic")=="true" { bits=bits+8; }
+	let csv=text.hash(ident)+","+package+","+kind+","+delay+","+rpm+","+auto+","+pellets;
+	csv=csv+","+hip+",-1,"+ads+","+rx+","+ry+",-1,"+dmg+","+head+","+range;
+	csv=csv+","+speed+","+penetration+","+clip+","+reload+","+growth+",-1,"+recovery+","+bits;
+	buffer.push("training:spec"+id,1,csv,now);
 }
 
 // One submission attempt, no retries or per-peer queue walk. Profile deltas
 // advance only after the outbox accepted this exact snapshot.
 on("motion.sample",priority:-90)(p,now) {
-    if settings.training_opt_out || !training.enabled() { return; }
-    let id=p.id;
-    if buffer.time("training:ts"+id,0)!=now || buffer.time("training:data"+id,0)!=now || text.part(buffer.at("training:a"+id,0),0)!=training.epoch() { return; }
-    let tag=buffer.at("training:tag"+id,0); let check="baseline"; let add=0.0; let vl=0.0;
-    if tag!="" {
-        check=text.part(tag,1); vl=text.number(text.part(tag,2)); add=text.number(text.part(tag,3));
-    } else {
-        vl=text.number(buffer.at("v"+id,0))*math.pow(0.5,math.max(0,now-buffer.time("v"+id,0))/settings.half_life);
-    }
-    let spec=""; let profile="";
-    if buffer.time("training:spec"+id,0)==now {
-        spec=buffer.at("training:spec"+id,0);
-        if buffer.time("training:tp"+id,0)==now { profile=buffer.at("training:tp"+id,0); }
-    }
-    if training.submit(p,text.part(tag,0),check,math.round(add*1000)/1000,buffer.at("training:data"+id,0),spec,profile,math.round(vl*1000)/1000) && profile!="" {
-        buffer.push("training:tok"+id,1,buffer.at("training:ts"+id,0),now);
-    }
-    buffer.clear("training:data"+id); buffer.clear("training:tag"+id); buffer.clear("training:tf"+id);
-    buffer.clear("training:spec"+id); buffer.clear("training:tp"+id); buffer.clear("training:ts"+id);
+	if settings.training_opt_out || !training.enabled() { return; }
+	let id=p.id;
+	if buffer.time("training:ts"+id,0)!=now || buffer.time("training:data"+id,0)!=now || text.part(buffer.at("training:a"+id,0),0)!=training.epoch() { return; }
+	let tag=buffer.at("training:tag"+id,0); let check="baseline"; let add=0.0; let vl=0.0;
+	if tag!="" {
+		check=text.part(tag,1); vl=text.number(text.part(tag,2)); add=text.number(text.part(tag,3));
+	} else {
+		vl=text.number(buffer.at("v"+id,0))*math.pow(0.5,math.max(0,now-buffer.time("v"+id,0))/settings.half_life);
+	}
+	let spec=""; let profile="";
+	if buffer.time("training:spec"+id,0)==now {
+		spec=buffer.at("training:spec"+id,0);
+		if buffer.time("training:tp"+id,0)==now { profile=buffer.at("training:tp"+id,0); }
+	}
+	if training.submit(p,text.part(tag,0),check,math.round(add*1000)/1000,buffer.at("training:data"+id,0),spec,profile,math.round(vl*1000)/1000) && profile!="" {
+		buffer.push("training:tok"+id,1,buffer.at("training:ts"+id,0),now);
+	}
+	buffer.clear("training:data"+id); buffer.clear("training:tag"+id); buffer.clear("training:tf"+id);
+	buffer.clear("training:spec"+id); buffer.clear("training:tp"+id); buffer.clear("training:ts"+id);
 }
 on("leave",priority:-10)(p) {
-    let id=p.id;
-    buffer.clear("training:q"+id); buffer.clear("training:h"+id); buffer.clear("training:u"+id);
-    buffer.clear("training:reload"+id); buffer.clear("training:miss"+id);
-    buffer.clear("training:a"+id); buffer.clear("training:m"+id); buffer.clear("training:prev"+id);
-    buffer.clear("training:bin"+id); buffer.clear("training:r"+id); buffer.clear("training:tf"+id);
-    buffer.clear("training:data"+id); buffer.clear("training:tag"+id); buffer.clear("training:spec"+id);
-    buffer.clear("training:tp"+id); buffer.clear("training:ts"+id); buffer.clear("training:tok"+id);
+	let id=p.id;
+	buffer.clear("training:q"+id); buffer.clear("training:h"+id); buffer.clear("training:u"+id);
+	buffer.clear("training:reload"+id); buffer.clear("training:miss"+id);
+	buffer.clear("training:a"+id); buffer.clear("training:m"+id); buffer.clear("training:prev"+id);
+	buffer.clear("training:bin"+id); buffer.clear("training:r"+id); buffer.clear("training:tf"+id);
+	buffer.clear("training:data"+id); buffer.clear("training:tag"+id); buffer.clear("training:spec"+id);
+	buffer.clear("training:tp"+id); buffer.clear("training:ts"+id); buffer.clear("training:tok"+id);
 }

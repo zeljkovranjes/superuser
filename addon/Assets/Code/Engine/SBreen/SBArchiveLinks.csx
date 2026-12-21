@@ -5,7 +5,7 @@ public sealed class SBArchiveLinks
 	public string Target;
 	public string Command;
 
-	public static Dictionary<string, SBArchiveLinks> For( SuperuserHostState state, Connection viewer, string producer )
+	public static Dictionary<string, SBArchiveLinks> For( SuperuserHostState state, Connection viewer, string producer, bool linked = false )
 	{
 		if ( viewer is null ) return null;
 		Dictionary<string, SBArchiveLinks> links = null;
@@ -18,6 +18,7 @@ public sealed class SBArchiveLinks
 				var table = new SBViewWire { Spec = spec };
 				var local = table.Arg( "archive", -1, "" );
 				if ( local == "" ) continue;
+				if ( linked ) local = table.Arg( "linked", -1, local );
 				foreach ( var handler in script.Program.Commands )
 				{
 					if ( handler.Name != local || handler.ObservationAction != "archive.open" || !script.Enabled( handler.Gate ) ) continue;

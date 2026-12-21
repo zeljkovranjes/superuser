@@ -65,7 +65,6 @@ public static class SBChatTests
 		var gradient = SBChatText.Segment( "gradient", "123456789012345678901234567890123456789012345", args );
 		for ( int i = 0; i < 3; i++ ) gradients.Items.Add( gradient );
 		if ( !Rejected( gradients, Player ) ) failures.Add( "Splitting gradients must not bypass the total glyph budget." );
-		SBChatLayoutTests.Run( failures );
 		var multiline = "first **bold**\n> quote\n`x_y` and \\n";
 		var relay = SBChatText.ForRelay( multiline );
 		if ( relay.Contains( '\n' ) || SBChatText.FromRelay( relay ) != multiline || SBChatText.Message( "1\r\n2\r3\n4\n5\n6\n7", 64 ) != "1\n2\n3\n4\n5\n6 7"

@@ -7,9 +7,15 @@ public sealed class SBArchiveWire
 	public SBProgram Program;
 	public SBArchiveSnapshot Snapshot;
 
-	public static string Encode( string module, string permission, string source, SBArchiveEntry entry, string payload, double offset = 0 )
+	public static string Encode( string module, string permission, string source, SBArchiveEntry entry, string payload, double offset = 0, string cue = "" )
 	{
 		if ( string.IsNullOrEmpty( source ) || source.Length > SBCompiler.MaximumBytes || string.IsNullOrEmpty( payload ) || payload.Length != entry.Bytes ) return null;
+		if ( cue != "" )
+		{
+			var position = SBArchiveSnapshot.CueOffset( entry, payload, cue );
+			if ( position < 0 ) return null;
+			offset += position;
+		}
 		var header = new JsonObject();
 		header["module"] = JsonValue.Create( module );
 		header["permission"] = JsonValue.Create( permission );

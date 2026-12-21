@@ -66,6 +66,18 @@ public sealed class SBArchiveSnapshot
 		return rows;
 	}
 
+	// Resolve only the selected clip on demand. A trigger need not be a fixed pre-roll from the first retained pose.
+	public static double CueOffset( SBArchiveEntry entry, string text, string cue )
+	{
+		var rows = Rows( entry, text );
+		for ( int i = 0; i < rows.Count; i++ )
+		{
+			var row = (JsonArray)rows[i];
+			if ( row[0].GetValue<string>() == cue ) return new SBArchiveStream( row, entry ).Time( 0 ) - entry.Start;
+		}
+		return -1;
+	}
+
 	public static SBArchiveSnapshot Decode( SBArchiveEntry entry, string text )
 	{
 		var rows = Rows( entry, text );

@@ -64,13 +64,31 @@
 	.sb-score-line { padding: 0 $s-2; flex-shrink: 0; }
 	.sb-score-columns { flex-grow: 1; flex-basis: 0; }
 	.sb-score-labels { min-height: 30px; font-size: $fs-kbd; font-weight: 600; }
+	// The Players header spans the avatar (28px), gutter (8px) and name (124px) so it wraps with the rows.
+	.sb-score-labels.combined-avatar .sb-score-name { flex-basis: 160px; }
 	.sb-score-labels .sb-score-cell
 	{
 		min-height: 26px;
 		border-radius: $radius-sm;
 		&.sortable { cursor: pointer; }
-		&.sortable:hover { background-color: $tone-hover; }
 		.superuser-icon { width: 12px; height: 12px; font-size: 12px; }
+	}
+	// Paint into the line's gutters without moving the captions or changing where columns wrap.
+	&:not(.sandbox) .sb-score-labels .sortable
+	{
+		position: relative;
+		&:hover::before
+		{
+			content: "";
+			position: absolute;
+			top: 0;
+			bottom: 0;
+			left: -8px;
+			right: -8px;
+			border-radius: $radius-sm;
+			background-color: $tone-hover;
+			pointer-events: none;
+		}
 	}
 	.sb-score-cell
 	{
@@ -144,8 +162,9 @@
 	.sb-score-title { color: #f1f5f2; }
 	.sb-score-map, .sb-score-stat { color: #c2cac7; }
 	.sb-score-labels { color: #acb6b2; }
+	.sb-score-labels .sortable:hover { background-color: $tone-hover; }
 	.sb-score-section, .sb-score-footer { background-color: rgba(#191e20, 0.93); }
-	.sb-score-body { max-height: 64vh; }
+	.sb-score-body, .sb-markup-list { max-height: 64vh; }
 	.sb-score-player
 	{
 		.superuser-avatar { width: 28px; height: 28px; border-radius: $radius-sm; }

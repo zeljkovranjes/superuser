@@ -5,6 +5,34 @@ public sealed class SBWebAccess
 	Sandbox.UI.Panel _source;
 	string _address;
 	double _until;
+	SBReaderDomain _draft;
+
+	// Authoring checks cannot open a URL, consume link consent or broadcast the domain list.
+	public void Inspect( SBHub hub, SBReaderDomain draft, Guid ticket, string domain )
+	{
+		_draft = draft;
+		if ( SuperuserHost.IsHostMachine() ) CheckDraft( hub, Connection.Local, ticket, domain );
+		else hub.InspectSite( ticket, domain );
+	}
+
+	public void CheckDraft( SBHub hub, Connection caller, Guid ticket, string domain )
+	{
+		if ( !SuperuserHost.IsHostMachine() || caller is null || hub.GameObject.Network.Owner is not null || ticket == Guid.Empty
+			|| string.IsNullOrEmpty( domain ) || domain.Length > 253 ) return;
+		var state = SuperuserHost.Find( hub.Scene )?.State;
+		if ( state is null || !state.IsReady || !state.SpendRequest( caller ) ) return;
+		var actor = SuperuserHostState.PlayerId( caller );
+		if ( actor is null || !state.IsStaff( actor ) ) return;
+		var allowed = !state.IsMigrated && SBTrustedList.TrustedHost( domain, SBTrustedDomains.Read( state ) );
+		var manage = !state.IsMigrated && SBTrustedList.CanManage( state.Resolver, actor );
+		if ( caller == Connection.Local ) DraftResult( ticket, allowed, manage );
+		else using ( Rpc.FilterInclude( caller ) ) hub.DraftSiteResult( ticket, allowed, manage );
+	}
+
+	public void DraftResult( Guid ticket, bool allowed, bool manage )
+	{
+		if ( _draft is not null && _draft.IsValid() ) _draft.Reply( ticket, allowed, manage );
+	}
 
 	public static void Prompt( Sandbox.UI.Panel source, string address )
 	{

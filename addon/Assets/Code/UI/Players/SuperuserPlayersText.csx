@@ -116,7 +116,7 @@ public static class SuperuserPlayersText
 			case "bring": return "Bring them to you.";
 			case "goto": return "Go to them.";
 			case "return": return "Put them back where they were before their last teleport.";
-			case "spectate": return "Orbit this player with the mouse. Jump or /unspectate to stop.";
+			case "spectate": return "Watch through this player's eyes. Jump or /unspectate to stop.";
 			case "acclip": return SuperuserLocale.Text( "Save the last 10 seconds to Logs." );
 		}
 		return "";

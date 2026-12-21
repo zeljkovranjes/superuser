@@ -1,108 +1,116 @@
 // Count attack volleys, never pellets. Simulation time follows weapon cooldowns.
 on("combat.fired")(p,weapon) {
-    let id=p.id; let now=server.clock(); let key="r"+id;
-    let x=buffer.at("x"+id,0);
-    let delay=text.number(combat.read(weapon,"delay"));
-    if !settings.rapid || delay<0.01 || delay>10 || peers.host(p) || metrics.frameMs()>=100 || text.contains(","+settings.ranks+",",","+p.rank+",") || (buffer.time("x"+id,0)>now && (x=="all" || x=="combat")) {
-        buffer.clear(key); return;
-    }
-    let t=clock.simulation();
-    let row=buffer.at(key,0);
-    let dt=t-buffer.time(key,0);
-    let lag=text.number(text.part(buffer.at("m"+id,0),10));
-    // Preserve unused cooldown across sample boundaries and bunched deliveries.
-    let cap=2+lag+settings.rapid_limit*delay;
-    let bank=cap;
-    if text.part(row,0)==weapon && dt>=0 && text.number(text.part(row,2))==delay {
-        bank=math.min(cap,text.number(text.part(row,1))+dt);
-    }
-    if bank>=delay-0.001 {
-        buffer.push(key,1,text.pack(text.pack(text.pack("",weapon),bank-delay),delay),t); return;
-    }
-    buffer.clear(key);
-    let add=settings.rapid_weight;
-    if settings.preset=="lenient" { add=add*0.75; }
-    if settings.preset=="strict" { add=add*1.25; }
-    key="v"+id;
-    let vl=text.number(buffer.at(key,0))*math.pow(0.5,math.max(0,now-buffer.time(key,0))/settings.half_life)+add;
-    let level="low";
-    if vl>=settings.medium { level="medium"; if vl>=settings.high { level="high"; } }
-    let summary="rapid | "+(math.round(vl*10)/10)+" VL | "+level;
-    let facts="check_name=rapid vl_added="+add+" total_vl="+vl+" ping="+metrics.ping(p)+" tickrate="+metrics.tickRate();
-    let logged=evidence.append(p,"anticheat",summary,facts+" credit="+bank+" delay="+delay+" cap_seconds="+cap);
-    if logged!="" {
-        buffer.push(key,1,vl,now);
-        if level!="low" { evidence.alert("basicanticheat.review",p.name+": "+summary); }
-        let flag=text.pack(text.pack(text.pack("",logged),id),vl);
-        hooks.emit("flag",text.pack(text.pack(text.pack(flag,"rapid"),now),level));
-        if !settings.training_opt_out && training.enabled() { buffer.push("training:tf"+id,1,text.pack(text.pack(text.pack(text.pack("",logged),"rapid"),vl),add),now); }
-    }
+	let id=p.id; let now=server.clock(); let key="r"+id;
+	let x=text.part(buffer.at("x"+id,0),0);
+	let delay=text.number(combat.read(weapon,"delay"));
+	if !settings.rapid || delay<0.01 || delay>10 || peers.host(p) || metrics.frameMs()>=100 || text.contains(","+settings.ranks+",",","+p.rank+",") || (buffer.time("x"+id,0)>now && (x=="all" || x=="combat")) {
+		buffer.clear(key); return;
+	}
+	let t=clock.simulation();
+	let row=buffer.at(key,0);
+	let dt=t-buffer.time(key,0);
+	let lag=text.number(text.part(buffer.at("m"+id,0),10));
+	// Preserve unused cooldown across sample boundaries and bunched deliveries.
+	let cap=2+lag+settings.rapid_limit*delay;
+	let bank=cap;
+	if text.part(row,0)==weapon && dt>=0 && text.number(text.part(row,2))==delay {
+		bank=math.min(cap,text.number(text.part(row,1))+dt);
+	}
+	if bank>=delay-0.001 {
+		buffer.push(key,1,text.pack(text.pack(text.pack("",weapon),bank-delay),delay),t); return;
+	}
+	buffer.clear(key);
+	let add=settings.rapid_weight;
+	if settings.preset=="lenient" { add=add*0.75; }
+	if settings.preset=="strict" { add=add*1.25; }
+	key="v"+id;
+	let vl=text.number(buffer.at(key,0))*math.pow(0.5,math.max(0,now-buffer.time(key,0))/settings.half_life)+add;
+	let level="low";
+	if vl>=settings.medium { level="medium"; if vl>=settings.high { level="high"; } }
+	let summary="rapid | "+(math.round(vl*10)/10)+" VL | "+level;
+	let facts="check_name=rapid category=combat action=Logged vl_added="+add+" total_vl="+vl+" ping="+metrics.ping(p)+" tickrate="+metrics.tickRate();
+	let gun=combat.read(weapon,"id");
+	if gun=="" { gun="Unknown"; }
+	let logged=evidence.append(p,"anticheat",summary,facts+" credit="+bank+" delay="+delay+" cap_seconds="+cap+" weapon="+gun);
+	if logged!="" {
+		buffer.push(key,1,vl,now);
+		if level!="low" { evidence.alert("basicanticheat.review",p.name+": "+summary,logged,"Alerted"); }
+		let flag=text.pack(text.pack(text.pack("",logged),id),vl);
+		hooks.emit("flag",text.pack(text.pack(text.pack(flag,"rapid"),now),level));
+		if !settings.training_opt_out && training.enabled() { buffer.push("training:tf"+id,1,text.pack(text.pack(text.pack(text.pack("",logged),"rapid"),vl),add),now); }
+	}
 }
 
 // Only a matched visible weapon owner can enter this synchronous damage veto.
 on("combat.strike")(p) {
-    let id=p.id; let now=server.clock(); let x=buffer.at("x"+id,0);
-    if peers.host(p) || metrics.frameMs()>=100 || text.contains(","+settings.ranks+",",","+p.rank+",") || (buffer.time("x"+id,0)>now && (x=="all" || x=="combat")) { return; }
-    let victim=combat.hit("target");
-    if victim=="" || victim==id || combat.tag("explosion") || (!combat.tag("bullet") && !combat.tag("melee")) { return; }
-    let weapon=combat.hit("weapon");
-    let from=combat.hit("origin"); let to=combat.hit("position");
-    let d=space.distance(from,to);
-    if weapon=="" || d<=0 { return; }
-    let check=""; let add=0.0; let facts="";
-    let range=math.min(400000,text.number(combat.read(weapon,"range")));
-    let ping=metrics.ping(p);
-    let lag=text.number(text.part(buffer.at("m"+id,0),10),math.min(1,ping/1000));
-    let limit=range+settings.reach_limit+320*lag;
-    if settings.reach && range>0 && d>limit {
-        check="reach"; add=settings.reach_weight; facts="distance="+d+" limit="+limit;
-    }
-    if settings.wall && check=="" && combat.tag("bullet") {
-        let gun=combat.read(weapon,"id");
-        if gun!="" && !text.contains(gun,",") && text.contains(","+settings.solid_weapons+",",","+gun+",") && sight.ray(from,to,p,"walls",true) && sight.hit() && !sight.solid() && !sight.dynamic() {
-            let fraction=sight.fraction();
-            let depth=d*(1-fraction);
-            if fraction>=0 && depth>settings.wall_limit {
-                check="wall"; add=settings.wall_weight; facts="weapon="+gun+" beyond_wall="+depth;
-            }
-        }
-    }
-    if check=="" && settings.snap && d>96 && combat.tag("bullet") {
-        let t=motion.at(p,0);
-        if t>=0.1 && now>=t && now-t<0.12 && motion.finite(p,t) && motion.finite(p,t-0.1) {
-            let pitch=motion.pitch(p,t); let yaw=motion.yaw(p,t);
-            let turn=sight.angle(pitch,yaw,motion.pitch(p,t-0.1),motion.yaw(p,t-0.1));
-            let dx=space.x(to)-space.x(from); let dy=space.y(to)-space.y(from);
-            let cone=sight.angle(pitch,yaw,math.deg(math.atan2(space.z(from)-space.z(to),math.hypot(dx,dy))),math.deg(math.atan2(dy,dx)));
-            // Bunching can hide an ordinary turn: allow another half-turn per second of uncertainty.
-            if turn>=settings.snap_limit+180*lag && cone<=2/(1+lag) {
-                check="snap"; add=settings.snap_weight; facts="turn="+turn+" cone="+cone;
-            }
-        }
-    }
-    if check=="" { return; }
-    // Same-volley pellet hits share one score. No veto before staff have an alert.
-    let key="v"+id; let hit="h"+id;
-    let before=text.number(buffer.at(key,0))*math.pow(0.5,math.max(0,now-buffer.time(key,0))/settings.half_life);
-    let previous=buffer.at(hit,0);
-    let repeat=text.part(previous,0)==check;
-    let block=settings.cancel && check!="snap" && repeat && text.part(previous,1)=="true" && before>=math.max(settings.medium,settings.high);
-    if repeat && now-buffer.time(hit,0)<0.25 { if text.part(previous,2)=="true" && block { event.cancel(); } return; }
-    if settings.preset=="lenient" { add=add*0.75; }
-    if settings.preset=="strict" { add=add*1.25; }
-    let vl=before+add;
-    let level="low";
-    if vl>=settings.medium { level="medium"; if vl>=settings.high { level="high"; } }
-    let summary=check+" | "+(math.round(vl*10)/10)+" VL | "+level;
-    let details="check_name="+check+" vl_added="+add+" total_vl="+vl+" ping="+ping+" tickrate="+metrics.tickRate()+" "+facts+" cancelled="+block;
-    let logged=evidence.append(p,"anticheat",summary,details);
-    if logged!="" {
-        buffer.push(key,1,vl,now);
-        let alerted=level!="low" && evidence.alert("basicanticheat.review",p.name+": "+summary);
-        let flag=text.pack(text.pack(text.pack("",logged),id),vl);
-        hooks.emit("flag",text.pack(text.pack(text.pack(flag,check),now),level));
-        if !settings.training_opt_out && training.enabled() { buffer.push("training:tf"+id,1,text.pack(text.pack(text.pack(text.pack("",logged),check),vl),add),now); }
-        buffer.push(hit,1,text.pack(text.pack(text.pack("",check),alerted || block),block),now);
-        if block { event.cancel(); }
-    }
+	let id=p.id; let now=server.clock(); let x=text.part(buffer.at("x"+id,0),0);
+	if peers.host(p) || metrics.frameMs()>=100 || text.contains(","+settings.ranks+",",","+p.rank+",") || (buffer.time("x"+id,0)>now && (x=="all" || x=="combat")) { return; }
+	let victim=combat.hit("target");
+	if victim=="" || victim==id || combat.tag("explosion") || (!combat.tag("bullet") && !combat.tag("melee")) { return; }
+	let weapon=combat.hit("weapon");
+	let from=combat.hit("origin"); let to=combat.hit("position");
+	let d=space.distance(from,to);
+	if weapon=="" || d<=0 { return; }
+	let check=""; let add=0.0; let facts="";
+	let range=math.min(400000,text.number(combat.read(weapon,"range")));
+	let ping=metrics.ping(p);
+	let lag=text.number(text.part(buffer.at("m"+id,0),10),math.min(1,ping/1000));
+	let limit=range+settings.reach_limit+320*lag;
+	if settings.reach && range>0 && d>limit {
+		check="reach"; add=settings.reach_weight; facts="distance="+d+" limit="+limit;
+	}
+	if settings.wall && check=="" && combat.tag("bullet") {
+		let gun=combat.read(weapon,"id");
+		if gun!="" && !text.contains(gun,",") && text.contains(","+settings.solid_weapons+",",","+gun+",") && sight.ray(from,to,p,"walls",true) && sight.hit() && !sight.solid() && !sight.dynamic() {
+			let fraction=sight.fraction();
+			let depth=d*(1-fraction);
+			if fraction>=0 && depth>settings.wall_limit {
+				check="wall"; add=settings.wall_weight; facts="beyond_wall="+depth+" limit="+settings.wall_limit;
+			}
+		}
+	}
+	if check=="" && settings.snap && d>96 && combat.tag("bullet") {
+		let t=motion.at(p,0);
+		if t>=0.1 && now>=t && now-t<0.12 && motion.finite(p,t) && motion.finite(p,t-0.1) {
+			let pitch=motion.pitch(p,t); let yaw=motion.yaw(p,t);
+			let turn=sight.angle(pitch,yaw,motion.pitch(p,t-0.1),motion.yaw(p,t-0.1));
+			let dx=space.x(to)-space.x(from); let dy=space.y(to)-space.y(from);
+			let cone=sight.angle(pitch,yaw,math.deg(math.atan2(space.z(from)-space.z(to),math.hypot(dx,dy))),math.deg(math.atan2(dy,dx)));
+			// Bunching can hide an ordinary turn: allow another half-turn per second of uncertainty.
+			if turn>=settings.snap_limit+180*lag && cone<=2/(1+lag) {
+				check="snap"; add=settings.snap_weight; facts="turn="+turn+" limit="+(settings.snap_limit+180*lag)+" cone="+cone+" cone_max="+(2/(1+lag));
+			}
+		}
+	}
+	if check=="" { return; }
+	// Same-volley pellet hits share one score. No veto before staff have an alert.
+	let key="v"+id; let hit="h"+id;
+	let before=text.number(buffer.at(key,0))*math.pow(0.5,math.max(0,now-buffer.time(key,0))/settings.half_life);
+	let previous=buffer.at(hit,0);
+	let repeat=text.part(previous,0)==check;
+	let block=settings.cancel && check!="snap" && repeat && text.part(previous,1)=="true" && before>=math.max(settings.medium,settings.high);
+	if repeat && now-buffer.time(hit,0)<0.25 { if text.part(previous,2)=="true" && block { event.cancel(); } return; }
+	if settings.preset=="lenient" { add=add*0.75; }
+	if settings.preset=="strict" { add=add*1.25; }
+	let vl=before+add;
+	let level="low";
+	if vl>=settings.medium { level="medium"; if vl>=settings.high { level="high"; } }
+	let summary=check+" | "+(math.round(vl*10)/10)+" VL | "+level;
+	let gun=combat.read(weapon,"id");
+	if gun=="" { gun="Unknown"; }
+	let action="Logged";
+	if block { action="Blocked"; }
+	let details="check_name="+check+" category=combat action="+action+" vl_added="+add+" total_vl="+vl+" ping="+ping+" tickrate="+metrics.tickRate()+" "+facts+" cancelled="+block+" weapon="+gun;
+	let logged=evidence.append(p,"anticheat",summary,details);
+	if logged!="" {
+		buffer.push(key,1,vl,now);
+		let alerted=false;
+		if block { evidence.alert("basicanticheat.review",p.name+": "+summary); }
+		else { alerted=level!="low" && evidence.alert("basicanticheat.review",p.name+": "+summary,logged,"Alerted"); }
+		let flag=text.pack(text.pack(text.pack("",logged),id),vl);
+		hooks.emit("flag",text.pack(text.pack(text.pack(flag,check),now),level));
+		if !settings.training_opt_out && training.enabled() { buffer.push("training:tf"+id,1,text.pack(text.pack(text.pack(text.pack("",logged),check),vl),add),now); }
+		buffer.push(hit,1,text.pack(text.pack(text.pack("",check),alerted || block),block),now);
+		if block { event.cancel(); }
+	}
 }

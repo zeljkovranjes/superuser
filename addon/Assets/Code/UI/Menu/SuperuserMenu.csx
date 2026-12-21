@@ -79,6 +79,8 @@ public sealed class SuperuserMenu : PanelComponent
 			if ( Panel is null ) return false;
 			MakeRoot();
 		}
+		if ( !_root.IsOpen && SuperuserUiMemory.GetFlag( SuperuserAuroraPalette.ShuffleKey, false ) )
+			SuperuserUiSystem.Current().Aurora.Shuffle();
 		_root.SetOpen( true );
 		return true;
 	}
@@ -268,10 +270,7 @@ public sealed class SuperuserMenu : PanelComponent
 			root.SetOpen( false );
 			return;
 		}
-		// Asked on each press: only an admin ever gets the frame built
-		if ( !root.Data.IsAdmin() ) return;
-		_openedByPress = true;
-		root.SetOpen( true );
+		_openedByPress = OpenNow();
 	}
 
 	// A held key peeked: the menu closes as the key comes up; a tap leaves it open

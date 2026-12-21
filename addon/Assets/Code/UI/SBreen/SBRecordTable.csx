@@ -27,8 +27,14 @@ public sealed class SBRecordTable : Sandbox.UI.Panel
 	int _page;
 	int _access = -1;
 	int _requestedAccess;
-	bool _archive;
-	int Access() => _archive ? _root.Data.LogAccessVersion : _root.Data.ViewerVersion;
+	bool _audited;
+	bool _summary;
+	bool _feed;
+	Dictionary<string, Sandbox.UI.Label> _counts;
+	List<Sandbox.UI.Label> _ages;
+	List<long> _times;
+	Sandbox.UI.Panel _openRow;
+	int Access() => _audited ? _root.Data.LogAccessVersion : _root.Data.ViewerVersion;
 
 	string Option( string key ) => _node.Arg( key, -1, "" );
 	public SBRecordTable( SBViewWire source, SBViewWire node, bool preview, string subject )
@@ -39,34 +45,58 @@ public sealed class SBRecordTable : Sandbox.UI.Panel
 		_preview = preview;
 		StyleSheet.Load( "/Code/UI/SBreen/SBRecordTable.scss" );
 		AddClass( "sb-live-table sb-stack" );
-		_archive = Option( "archive" ) != "";
-		var inspector = _archive && Option( "layout" ) == "inspector";
-		var tools = AddChild<Sandbox.UI.Panel>( "live-tools hidden" );
+		var layout = Option( "layout" );
+		var inspector = Option( "archive" ) != "" && layout == "inspector";
+		_summary = layout == "summary";
+		_feed = layout == "feed";
+		_audited = Option( "archive" ) != "" || _feed && Option( "journal" ) != "";
+		if ( _summary ) AddClass( "live-summary" );
+		if ( _feed )
+		{
+			AddClass( "live-feed" );
+			_counts = new Dictionary<string, Sandbox.UI.Label>();
+			_ages = new List<Sandbox.UI.Label>();
+			_times = new List<long>();
+		}
+		_head = AddChild<Sandbox.UI.Panel>( "live-tools hidden" );
+		if ( _summary ) _head.AddClass( "live-strip" );
 		_bar = AddChild<Sandbox.UI.Panel>( "live-tools hidden" );
 		var placeholder = Option( "placeholder" );
-		var search = (inspector ? tools : _bar).AddChild<Sandbox.UI.Panel>( "superuser-search-field live-search" );
-		if ( inspector )
+		if ( inspector || _subject == "" && (!_summary && !_feed || placeholder != "") )
 		{
-			AddClass( "live-browser" );
-			tools.AddClass( "file-tools" );
-			SuperuserIcons.Add( search, "search" );
-			_head = tools.AddChild<Sandbox.UI.Panel>( "live-tools file-usage" );
+			var search = (inspector ? _head : _bar).AddChild<Sandbox.UI.Panel>( "superuser-search-field live-search" );
+			if ( inspector )
+			{
+				AddClass( "live-browser" );
+				_head.AddClass( "file-tools" );
+				SuperuserIcons.Add( search, "search" );
+				_head = _head.AddChild<Sandbox.UI.Panel>( "live-tools file-usage" );
+			}
+			_search = SearchInput.Plain( search, placeholder == "" ? "Search" : placeholder, "", 128 );
+			_search.RemoveClass( "superuser-field" );
+			_search.AddClass( "superuser-search" );
 		}
-		else _head = tools;
-		_search = SearchInput.Plain( search, placeholder == "" ? "Search" : placeholder, "", 128 );
-		_search.RemoveClass( "superuser-field" );
-		_search.AddClass( "superuser-search" );
 		foreach ( var key in Option( "filters" ).Split( ',' ) )
 		{
 			if ( key == "" || _chips.ContainsKey( key ) || _chips.Count == 8 ) continue;
 			var value = key;
 			System.Action pick = () => { _filter = value == "All" || _filter == value ? "" : value; Show( 0 ); };
 			_chips[key] = FilterChip.Add( _bar, key, "", pick );
+			if ( _feed ) _counts[key] = _chips[key].AddChild( new Sandbox.UI.Label( "", "live-count" ) );
 		}
-		_actions = _bar.AddChild<Sandbox.UI.Panel>( "live-actions" );
+		if ( Option( "add" ) != "" || Option( "bulk" ) != "" ) _actions = _bar.AddChild<Sandbox.UI.Panel>( "live-actions" );
 		if ( inspector ) _browser = AddChild( new SBRecordBrowser( this, node, _subject ) );
 		else _rows = AddChild<Sandbox.UI.Panel>( "live-rows" );
 		_empty = EmptyState.Add( this, preview ? "Host data is available on the installed page." : "" );
+		var icon = Option( "emptyIcon" );
+		if ( SuperuserIcons.Glyph( icon ) != "" )
+		{
+			var glyph = SuperuserIcons.Add( _empty, icon );
+			glyph.AddClass( "live-empty-extra" );
+			_empty.SetChildIndex( glyph, 0 );
+		}
+		var hint = Option( "emptyHint" );
+		if ( hint != "" ) _empty.AddChild( new Sandbox.UI.Label( hint, "live-empty-extra live-empty-hint" ) ).Tokenize = false;
 		_empty.Loading( !preview );
 		var tab = Option( "emptyTab" ).Split( ':' );
 		if ( !preview && tab.Length == 2 )
@@ -91,7 +121,7 @@ public sealed class SBRecordTable : Sandbox.UI.Panel
 		if ( !IsValid || IsDeleting || Parent is null || _preview ) return false;
 		_root ??= SuperuserMenuSections.Root( this );
 		return _root is not null && _root.IsOpen && _root.Data.Has( Option( "perm" ) )
-			&& (!_archive || _root.Data.Has( SuperuserPermissions.AuditRead ) && (_items is null || _access == Access())) && SBPageActions.Current( _root.Data, _source );
+			&& (!_audited || _root.Data.Has( SuperuserPermissions.AuditRead ) && (_items is null || _access == Access())) && SBPageActions.Current( _root.Data, _source );
 	}
 
 	public override void Tick()
@@ -99,9 +129,9 @@ public sealed class SBRecordTable : Sandbox.UI.Panel
 		base.Tick();
 		if ( _preview ) return;
 		// Changes to another subject's visibility invalidate the selection too, even on an inactive tab.
-		if ( _archive && _items is not null && _access != Access() ) { Clear( "" ); _next = 0; }
+		if ( _audited && _items is not null && _access != Access() ) { Clear( "" ); _next = 0; }
 		if ( !IsVisible ) return;
-		if ( _items is not null && _query != _search.Text ) { _query = _search.Text ?? ""; Show( 0 ); }
+		if ( _search is not null && _items is not null && _query != _search.Text ) { _query = _search.Text ?? ""; Show( 0 ); }
 		if ( _pending || RealTime.Now < _next ) return;
 		_next = RealTime.Now + 4f;
 		if ( !Current() ) { Clear( "" ); return; }
@@ -113,6 +143,14 @@ public sealed class SBRecordTable : Sandbox.UI.Panel
 		hub.Records.RequestSnapshot( hub, _node.Module, _node.Arg( "key", 0, "" ), done, _subject );
 	}
 
+	void ResetRows()
+	{
+		_rows.DeleteChildren( true );
+		_openRow = null;
+		_ages?.Clear();
+		_times?.Clear();
+	}
+
 	void Clear( string notice )
 	{
 		_snapshot = null;
@@ -120,7 +158,8 @@ public sealed class SBRecordTable : Sandbox.UI.Panel
 		_selected.Clear();
 		_head.DeleteChildren( true );
 		if ( _browser is not null ) { _head.Parent.AddClass( "hidden" ); _browser.Clear(); }
-		else _rows.DeleteChildren( true );
+		else { ResetRows(); _head.AddClass( "hidden" ); }
+		_empty.RemoveClass( "live-empty" );
 		_emptyAction?.AddClass( "hidden" );
 		_bar.AddClass( "hidden" );
 		_pager.AddClass( "hidden" );
@@ -133,11 +172,16 @@ public sealed class SBRecordTable : Sandbox.UI.Panel
 	{
 		_pending = false;
 		if ( !Current() ) return;
-		if ( _archive && _requestedAccess != Access() ) { _next = 0; return; }
+		if ( _audited && _requestedAccess != Access() ) { _next = 0; return; }
 		var error = Read( reply, "error" );
 		if ( error != "" ) { Clear( error ); return; }
 		var snapshot = reply.ToJsonString();
-		if ( snapshot == _snapshot && _access == Access() ) { _browser?.RefreshTimes(); return; }
+		if ( snapshot == _snapshot && _access == Access() )
+		{
+			_browser?.RefreshTimes();
+			if ( _feed ) for ( int i = 0; i < _ages.Count; i++ ) _ages[i].Text = SuperuserMenuTime.Ago( _times[i] );
+			return;
+		}
 		_snapshot = snapshot;
 		_access = Access();
 		_items = reply["rows"] as JsonArray;
@@ -159,26 +203,45 @@ public sealed class SBRecordTable : Sandbox.UI.Panel
 		{
 			var tone = Read( meter, "tone" );
 			if ( tone != "success" && tone != "warning" && tone != "danger" ) tone = "info";
-			StatusBadge.Add( _head, Read( meter, "label" ) + "  " + Read( meter, "value" ), tone );
-			var track = _head.AddChild<Sandbox.UI.Panel>( "live-meter" );
+			var line = _summary ? _head.AddChild<Sandbox.UI.Panel>( "live-level" ) : _head;
+			var value = Read( meter, "value" );
+			if ( _summary ) Pill( line, Read( meter, "label" ), tone );
+			else StatusBadge.Add( line, Read( meter, "label" ) + "  " + value, tone );
+			var track = line.AddChild<Sandbox.UI.Panel>( "live-meter" );
 			var fill = track.AddChild<Sandbox.UI.Panel>( "live-fill" );
 			fill.AddClass( tone );
 			fill.Style.Width = Sandbox.UI.Length.Percent( Math.Clamp( meter["percent"].GetValue<int>(), 0, 100 ) );
+			if ( _summary )
+			{
+				var maximum = Read( meter, "maximum" );
+				if ( maximum != "" ) value += " / " + maximum;
+				if ( Option( "unit" ) != "" ) value += " " + Option( "unit" );
+				Caption( line, value, "live-amount" );
+			}
 		}
 		var tools = Option( "toolbar" );
+		MetricStrip strip = null;
 		foreach ( var pair in metrics )
 		{
 			var text = pair.Value;
 			if ( tools.Contains( text + ":" ) || tools.Contains( pair.Key + ":" ) ) continue;
-			StatusBadge.Add( _head, pair.Key + "  " + text, "muted" );
+			if ( _summary )
+			{
+				strip ??= _head.AddChild( new MetricStrip() );
+				var value = new Sandbox.UI.Label( text );
+				value.Tokenize = false;
+				strip.AddMetric( pair.Key, value ).Tooltip = pair.Key + ": " + text;
+			}
+			else StatusBadge.Add( _head, pair.Key + "  " + text, "muted" );
 		}
 		Buttons( _head, tools, "", "", metrics );
 		_head.SetClass( "hidden", _head.ChildrenCount == 0 );
 		if ( _browser is not null ) _head.Parent.RemoveClass( "hidden" );
-		var summary = _browser is null && _items.Count == 0 && metrics.Count > 0 && Option( "actions" ) == "" && Option( "placeholder" ) == "";
-		_bar.SetClass( "hidden", summary || _subject != "" );
+		var onlyMetrics = _browser is null && !_feed && _items.Count == 0 && (_summary ? _head.ChildrenCount > 0 : metrics.Count > 0 && Option( "actions" ) == "" && Option( "placeholder" ) == "");
+		_bar.SetClass( "hidden", onlyMetrics || _bar.ChildrenCount == 0 || _subject != "" && !_feed );
 		_empty.Loading( false );
-		if ( summary ) { _rows.DeleteChildren( true ); _empty.AddClass( "hidden" ); _pager.AddClass( "hidden" ); return; }
+		if ( onlyMetrics ) { ResetRows(); _rows.AddClass( "hidden" ); _empty.AddClass( "hidden" ); _pager.AddClass( "hidden" ); return; }
+		if ( _feed ) CountGroups();
 		for ( int i = _selected.Count - 1; i >= 0; i-- )
 		{
 			var found = false;
@@ -189,6 +252,36 @@ public sealed class SBRecordTable : Sandbox.UI.Panel
 	}
 
 	static string Read( JsonObject item, string key ) => item[key] is null ? "" : item[key].GetValue<string>();
+
+	static Sandbox.UI.Label Caption( Sandbox.UI.Panel parent, string text, string style )
+	{
+		var label = SuperuserText.Clip( parent.AddChild( new Sandbox.UI.Label( text, style ) ) );
+		label.Tokenize = false;
+		label.Tooltip = text;
+		return label;
+	}
+
+	static void Pill( Sandbox.UI.Panel parent, string text, string tone )
+	{
+		var pill = StatusBadge.AddCell( parent );
+		pill.AddClass( SBPageActions.Tone( tone ) );
+		pill.Tokenize = false;
+		pill.Text = text;
+		pill.Tooltip = text;
+	}
+
+	void CountGroups()
+	{
+		if ( _counts.Count == 0 ) return;
+		var totals = new Dictionary<string, int>();
+		foreach ( var key in _counts.Keys ) totals[key] = 0;
+		foreach ( var item in _items )
+		{
+			var group = Read( item as JsonObject, "group" );
+			if ( totals.ContainsKey( group ) ) totals[group]++;
+		}
+		foreach ( var key in _counts.Keys ) _counts[key].Text = (key == "All" ? _items.Count : totals[key]).ToString();
+	}
 
 	SuperuserCommandDescriptor Command( string local )
 	{
@@ -217,9 +310,12 @@ public sealed class SBRecordTable : Sandbox.UI.Panel
 		var args = new List<string>();
 		if ( id != "" ) args.Add( id );
 		if ( value != "" ) args.Add( value );
-		if ( confirmed && command.Arguments.Count == args.Count + 1 && command.Arguments[args.Count].Kind == SuperuserArgumentKind.Boolean ) args.Add( "true" );
+		var arguments = command.Arguments;
+		if ( confirmed && arguments.Count == args.Count + 1 && arguments[args.Count].Kind == SuperuserArgumentKind.Boolean ) args.Add( "true" );
+		// Summary shortcuts use the declared defaults. Required trailing arguments still open the command form.
+		var ready = args.Count == arguments.Count || _summary && args.Count < arguments.Count && arguments[args.Count].IsOptional;
 		System.Action<string, List<string>> sent = (name, values) => { _next = RealTime.Now + 0.35f; _selected.Clear(); };
-		var form = SuperuserCommandForm.Open( this, command, args, sent, args.Count == command.Arguments.Count );
+		var form = SuperuserCommandForm.Open( this, command, args, sent, ready );
 		if ( form is not null ) form.AddChild( new SBPageGuard( _root, form, null, _source ) );
 	}
 
@@ -235,6 +331,13 @@ public sealed class SBRecordTable : Sandbox.UI.Panel
 		Run( Option( "events" ), Option( "jump" ), id, false, SuperuserArgumentParser.Format( offset ) );
 	}
 
+	bool CanSpectate( string id )
+	{
+		if ( !_summary || id != _subject || !_root.Allowed( "players" ) || id == _root.Data.SteamId() ) return false;
+		var player = SuperuserLogActions.Online( _root.Data, id );
+		return player is not null && player.Actions.Contains( "spectate" );
+	}
+
 	void Buttons( Sandbox.UI.Panel parent, string declared, string id, string permitted, Dictionary<string, string> metrics, string format = "" )
 	{
 		if ( declared == "" ) return;
@@ -245,15 +348,43 @@ public sealed class SBRecordTable : Sandbox.UI.Panel
 			if ( parts.Length != 2 ) continue;
 			var local = parts[1];
 			var label = parts[0];
+			if ( local == "@spectate" )
+			{
+				if ( !CanSpectate( id ) ) continue;
+				System.Action watch = () => { if ( Current() && CanSpectate( id ) ) SuperuserPlayerMenu.Spectate( this, id ); };
+				if ( SuperuserSpectateHud.Watching( id ) ) label = SuperuserLocale.Text( "Stop spectating" );
+				parent.AddChild( new SuperuserButton( label, "secondary", watch ) );
+				continue;
+			}
 			var command = Command( local );
 			if ( command is null ) continue;
-			if ( id != "" && command.Arguments.Count > 0 && command.Arguments[0].Kind == SuperuserArgumentKind.Player )
+			if ( id != "" )
 			{
-				var player = SuperuserLogActions.Online( _root.Data, id );
-				if ( player is null || !string.IsNullOrEmpty( SuperuserCommandField.Refusal( command.Arguments[0], _root.Data, id, player ) ) ) continue;
+				var arguments = command.Arguments;
+				if ( arguments.Count > 0 && arguments[0].Kind == SuperuserArgumentKind.Player )
+				{
+					var player = SuperuserLogActions.Online( _root.Data, id );
+					if ( player is null || !string.IsNullOrEmpty( SuperuserCommandField.Refusal( arguments[0], _root.Data, id, player ) ) ) continue;
+				}
 			}
 			System.Action run = () => { Run( label, local, id, false ); };
-			if ( format != "" ) _browser.AddAction( parent, local, label, run, format == "icons" );
+			if ( format == "danger" )
+			{
+				// Only offer the menu if at least one declared action is currently available.
+				System.Action open = () =>
+				{
+					if ( !Current() ) return;
+					var menu = SuperuserContextMenu.OpenAt( this, Mouse.Position );
+					Buttons( menu, declared, id, permitted, null, "menu" );
+					if ( menu.ChildrenCount == 0 ) menu.Close();
+					else menu.AddChild( new SBPageGuard( _root, null, menu, _source ) );
+				};
+				parent.AddChild( new SuperuserButton( Option( "dangerMenu" ), "destructive", open ) );
+				return;
+			}
+			if ( parent is SuperuserContextMenu context ) context.Add( "", label, "/" + command.Name, true, "", run ).AddClass( "destructive" );
+			else if ( format != "" ) _browser.AddAction( parent, local, label, run, format == "icons" );
+			else if ( _summary ) parent.AddChild( new SuperuserButton( label, "secondary", run ) );
 			else if ( metrics is null ) parent.AddChild( new SuperuserButton( label, "ghost live-action", run ) );
 			else
 			{
@@ -271,12 +402,15 @@ public sealed class SBRecordTable : Sandbox.UI.Panel
 	{
 		if ( _items is null || !Current() ) return;
 		foreach ( var key in _chips.Keys ) FilterChip.SetActive( _chips[key], key == _filter || _filter == "" && key == "All" );
-		_actions.DeleteChildren( true );
-		Buttons( _actions, Option( "add" ), "", "", null );
-		if ( _selected.Count > 0 ) Buttons( _actions, Option( "bulk" ), string.Join( ",", _selected ), "", null );
+		if ( _actions is not null )
+		{
+			_actions.DeleteChildren( true );
+			Buttons( _actions, Option( "add" ), "", "", null );
+			if ( _selected.Count > 0 ) Buttons( _actions, Option( "bulk" ), string.Join( ",", _selected ), "", null );
+		}
 		List<JsonObject> visible = null;
 		if ( _browser is not null ) visible = new List<JsonObject>();
-		else _rows.DeleteChildren( true );
+		else ResetRows();
 		var query = _query.Trim().ToLowerInvariant();
 		int count = 0;
 		foreach ( var item in _items )
@@ -285,7 +419,9 @@ public sealed class SBRecordTable : Sandbox.UI.Panel
 			if ( _filter != "" && Read( row, "group" ) != _filter ) continue;
 			if ( query != "" && !Matches( row, query ) ) continue;
 			if ( count++ / 10 != page ) continue;
-			if ( visible is null ) Row( row );
+			if ( _summary ) SummaryRow( row );
+			else if ( _feed ) FeedRow( row );
+			else if ( visible is null ) Row( row );
 			else visible.Add( row );
 		}
 		if ( page > 0 && count <= page * 10 ) { Show( 0 ); return; }
@@ -293,7 +429,9 @@ public sealed class SBRecordTable : Sandbox.UI.Panel
 		_browser?.ShowRows( visible );
 		_pager.Set( page, Math.Max( 1, (count + 9) / 10 ) );
 		_pager.SetClass( "hidden", count <= 10 );
+		if ( _rows is not null ) _rows.SetClass( "hidden", _rows.ChildrenCount == 0 );
 		_empty.SetClass( "hidden", count > 0 );
+		_empty.SetClass( "live-empty", _items.Count == 0 && (Option( "emptyIcon" ) != "" || Option( "emptyHint" ) != "") );
 		_empty.Text = _items.Count == 0 ? _node.Arg( "empty", -1, "Nothing here yet" ) : "No matching entries";
 		_emptyAction?.SetClass( "hidden", _items.Count != 0 );
 	}
@@ -314,6 +452,77 @@ public sealed class SBRecordTable : Sandbox.UI.Panel
 			_selected.Add( id );
 		}
 		Show( _page );
+	}
+
+	void SummaryRow( JsonObject item )
+	{
+		var id = Read( item, "id" );
+		var permitted = Read( item, "actions" );
+		var readOnly = _subject != "" && (id != _subject || id == _root.Data.SteamId());
+		var text = Read( item, "label" );
+		if ( text != "" )
+		{
+			var banner = _rows.AddChild<Sandbox.UI.Panel>( "live-banner" );
+			banner.AddChild( new Sandbox.UI.Label( text, "live-message" ) ).Tokenize = false;
+			if ( !readOnly ) Buttons( banner, Option( "bannerAction" ), id, permitted, null );
+		}
+		if ( readOnly ) return;
+		var actions = _rows.AddChild<Sandbox.UI.Panel>( "live-quick" );
+		Buttons( actions, Option( "actions" ), id, permitted, null );
+		if ( Option( "dangerMenu" ) != "" ) Buttons( actions, Option( "dangerActions" ), id, permitted, null, "danger" );
+		if ( actions.ChildrenCount == 0 ) actions.Delete( true );
+	}
+
+	void FeedRow( JsonObject item )
+	{
+		var id = Read( item, "id" );
+		var entry = _rows.AddChild<Sandbox.UI.Panel>( "superuser-section live-entry" );
+		var header = entry.AddChild<Sandbox.UI.Panel>( "live-header" );
+		System.Action toggle = () =>
+		{
+			if ( !Current() ) return;
+			if ( _openRow is not null ) _openRow.RemoveClass( "open" );
+			if ( _expanded == id ) { _expanded = ""; _openRow = null; }
+			else Expand( entry, item );
+		};
+		var button = header.AddChild( new SuperuserButton( "", "ghost live-trigger", toggle ) );
+		SuperuserIcons.Add( button, "chevron-right" ).AddClass( "section-chevron" );
+		if ( item["at"] is not null )
+		{
+			var ticks = item["at"].GetValue<long>();
+			var age = Caption( button, SuperuserMenuTime.Ago( ticks ), "live-time" );
+			age.Tooltip = SuperuserLogsTime.Exact( ticks );
+			_times.Add( ticks );
+			_ages.Add( age );
+		}
+		var badge = Read( item, "badge" );
+		if ( badge != "" ) Pill( button.AddChild<Sandbox.UI.Panel>( "live-pill" ), badge, Read( item, "tone" ) );
+		Caption( button, Read( item, "label" ), "live-amount" );
+		Caption( button, Read( item, "subtitle" ), "live-result" );
+
+		var clip = Read( item, "archiveId" );
+		var play = Read( item, "archiveCommand" );
+		if ( SBArchiveEntry.ValidId( clip ) && SuperuserLogActions.Playback( this, play ) is not null )
+		{
+			System.Action watch = () => { if ( Current() ) SuperuserLogActions.Play( this, play, clip ); };
+			var link = header.AddChild( new SuperuserButton( _node.Arg( "events", -1, "Watch" ), "ghost live-watch", watch ) );
+			link.SetChildIndex( link.AddChild( new Sandbox.UI.Label( "\uE037", "file-play-glyph" ) ), 0 );
+		}
+		if ( _expanded == id ) Expand( entry, item );
+	}
+
+	void Expand( Sandbox.UI.Panel entry, JsonObject item )
+	{
+		_openRow = entry;
+		_expanded = Read( item, "id" );
+		entry.AddClass( "open" );
+		if ( entry.ChildrenCount > 1 ) return;
+		var body = entry.AddChild<Sandbox.UI.Panel>( "section-rows" );
+		body.AddChild( new Sandbox.UI.Label( Read( item, "detail" ), "live-details" ) ).Tokenize = false;
+		if ( Option( "review" ) == "" || _subject == _root.Data.SteamId() ) return;
+		var actions = body.AddChild<Sandbox.UI.Panel>( "live-quick" );
+		Buttons( actions, Option( "review" ), _expanded, "", null );
+		if ( actions.ChildrenCount == 0 ) actions.Delete( true );
 	}
 
 	void Row( JsonObject item )

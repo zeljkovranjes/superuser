@@ -1,5 +1,5 @@
 module "replaysystem" {
-    title:"Replay System", version:"1.0.0", author:"chomnr", requires:"basicanticheat@1.0.0",
+    title:"Replay System", version:"1.0.2", author:"chomnr", requires:"basicanticheat@1.0.1",
     description:"Review host observations around incidents. Coverage depends on the game's available signals. Use !replaysystem.record <player> or !recordme to save a clip."
 }
 settings {
@@ -31,7 +31,7 @@ on("permissions")() {
 }
 ui.page("Replays","timer",perm:"replaysystem.view");
 ui.tabs(["Saved Clips","Listeners & Retention"]);
-ui.records("library",archive:"playclip",layout:"inspector",perm:"replaysystem.view",
+ui.records("library",archive:"playclip",linked:"watchlinked",layout:"inspector",perm:"replaysystem.view",
     actions:"Watch Replay:playclip,Delete:deleteclip",icons:"playclip:play,deleteclip:delete",
     toolbar:"Purge Now:purgeexpired,Purge All:purgeall",
     confirm:"deleteclip:Delete this clip permanently?;purgeexpired:Delete expired clips and enforce storage limits?;purgeall:Delete all saved clips permanently?",
@@ -79,6 +79,10 @@ on("timer")(key) { archive.limit(settings.count,settings.days,settings.quota); }
 command "playclip"(id:string) {
     perm:"replaysystem.view", description:"Open a clip in an isolated 3D view."
     if !archive.open(id) { command.reject("Cannot open this clip. Check access and retention."); }
+}
+command "watchlinked"(id:string) {
+    perm:"replaysystem.view", description:"Watch a linked recording at its event."
+    if !archive.open(id,0,"cue") { command.reject("This clip or event is no longer available."); }
 }
 command "jumpclip"(id:string,offset:number) {
     perm:"replaysystem.view", description:"Watch a recorded event at its offset in seconds."

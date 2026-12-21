@@ -31,6 +31,10 @@ DEVLOG.md
 !addon/Tools/**/*.csproj
 docs-dev/
 
+# Local registry projects
+/modules/motdstudio/
+/modules/sandboxextra/
+
 # example projects (carried over from garrys mod)
 exampleaddons/
 exampleaddons/**

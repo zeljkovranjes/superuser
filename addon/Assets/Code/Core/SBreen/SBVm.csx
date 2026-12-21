@@ -287,6 +287,20 @@ public sealed class SBVm
 		if ( name == "bounds.corners" ) PointOutputCost( 8 );
 	}
 
+	// Charge data-dependent work not represented by the byte length of the arguments.
+	void HelperCost( string name, List<SBValue> args )
+	{
+		if ( name == "zonecalc.point_in_any" || name == "zonecalc.nearest_zone" )
+		{
+			foreach ( var shape in SBDatasets.Fields( args[0].Text ) ) GeometryCost( shape, shape.StartsWith( "prism:" ) );
+		}
+		else if ( name.StartsWith( "zonecalc." ) && args.Count > 0 && args[0].Text.StartsWith( "prism:" ) ) GeometryCost( args[0].Text, true );
+		else if ( name.StartsWith( "trajectory.platform_" ) ) GeometryCost( args[0].Text, false );
+		else if ( name.EndsWith( "_array" ) || name == "trajectory.arc_points" || name == "zonecalc.tile_box" ) PointOutputCost( SBGeometry.MaxPoints );
+		else if ( name == "bracket.swiss_pairings" || name == "ballot.irv_winner" || name == "teams.best_swap" ) Work( 1024 );
+		else if ( name == "color.ensure_contrast" || name == "palette.surface_pair" || name == "inventory.carry_max" ) Work( 50 );
+	}
+
 	SBValue Invoke( SBNode node, int depth )
 	{
 		if ( --_calls < 0 ) throw new Exception( "Host call budget exceeded." );
@@ -316,10 +330,13 @@ public sealed class SBVm
 		{
 			var units = 0;
 			foreach ( var arg in args ) units += arg.Text.Length;
-			var scratch = node.Library == 7 || node.Library == 2 || node.Library == 6;
+			var scratch = node.Library == 7 || node.Library == 2 || node.Library == 6 || node.Library == 9
+				|| node.Library == 12 || node.Library == 13 || node.Library == 15 || node.Library == 16
+				|| node.Library == 17 || node.Name.StartsWith( "palette." );
 			Spend( (scratch ? 1024 : 128) + units * (scratch || node.Library == 1 ? 6 : 3) );
 			Work( 2 + units / 16 );
 			if ( node.Library == 3 ) SpatialCost( node.Name, args );
+			if ( node.Library >= 9 ) HelperCost( node.Name, args );
 			if ( node.Name == "ease.bezier" ) Work( 48 ); // fixed bisection limit
 			switch ( node.Library )
 			{
@@ -331,6 +348,16 @@ public sealed class SBVm
 				case 6: result = SBAnalytics.Call( node.Name, args ); break;
 				case 7: result = SBHtml.Call( node.Name, args ); break;
 				case 8: result = SBNoise.Call( node.Name, args ); break;
+				case 9: result = SBQueueKit.Call( node.Name, args ); break;
+				case 10: result = SBPalette.Call( node.Name, args ); break;
+				case 11: result = SBHudMath.Call( node.Name, args ); break;
+				case 12: result = SBRoundKit.Call( node.Name, args ); break;
+				case 13: result = SBRoleplay.Call( node.Name, args ); break;
+				case 14: result = SBKinematics.Call( node.Name, args ); break;
+				case 15: result = SBSchedule.Call( node.Name, args ); break;
+				case 16: result = SBChatTools.Call( node.Name, args ); break;
+				case 17: result = SBMapKit.Call( node.Name, args ); break;
+				case 18: result = SBBuildKit.Call( node.Name, args ); break;
 				default: throw new Exception( "Unknown standard library operation." );
 			}
 		}

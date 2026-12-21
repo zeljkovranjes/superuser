@@ -63,7 +63,7 @@ public sealed class SBChatTray
 
 	public static bool Attach( SBChatView view, Sandbox.UI.Panel parent, string url )
 	{
-		if ( view.Previewing || !view.Layout.Media || !SBMediaClient.Allowed( url, view.Layout ) ) return false;
+		if ( view.Previewing || !SBMediaPolicy.Allowed( url, view.Layout ) ) return false;
 		parent.AddChild( new SBChatTrayTile( view, null, url, true ) );
 		return true;
 	}
@@ -77,11 +77,6 @@ public sealed class SBChatTray
 	}
 
 	public bool ContainsFocus() => _held || _wheel is not null || _picker is not null;
-
-	public void Reply( string json )
-	{
-		if ( _picker is not null && _view.Typing && !_view.Muted ) _picker.Reply( json );
-	}
 
 	void Toggle()
 	{

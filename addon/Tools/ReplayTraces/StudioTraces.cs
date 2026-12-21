@@ -18,6 +18,11 @@ static class StudioTraces
 		var events = SBArchiveSnapshot.Events( entry, reopened.Payload( entry, host.Epoch ), "", "cue" );
 		var row = events.Single( r => r["label"].GetValue<string>() == "Head · 45 dmg · 100 u" );
 		Check( row["tone"].GetValue<string>() == "danger" && events.Count( e => e["label"].GetValue<string>() == flag.Badge ) == 1, "Incorrect headshot tone or duplicated flag cue" );
+		host.Command( "watchlinked", Text( flag.Id ) );
+		var linked = host.Viewer;
+		Check( linked is not null && linked.Frame( 0, "", 0 ) && linked.Draws.Single( d => d.Name == "preview.scrub" ).Number( 1 ) == 30,
+			"Linked recording opened at the start or end instead of the trigger" );
+		linked.Close();
 		var offset = row["offset"].GetValue<double>();
 		var view = host.Open( flag, offset );
 		Check( view.Frame( 0.2, "", 0 ) && view.Draws.Single( d => d.Name == "preview.scrub" ).Number( 1 ) == 30 && view.Draws.Any( d => d.Name == "preview.ring" ), "Event jump missed the recorded hit" );
@@ -28,7 +33,7 @@ static class StudioTraces
 		view = host.Open( flag, 500 );
 		Check( view.Frame( 0, "", 0 ) && view.Draws.Single( d => d.Name == "preview.scrub" ).Number( 1 ) == flag.End, "Jump escaped the stored interval" );
 		view.Close();
-		Console.WriteLine( "Saved index, trigger vs peak VL, exact inspector jump, marker labels, colors and transport bounds passed." );
+		Console.WriteLine( "Saved index, trigger vs peak VL, exact linked and inspector jumps, marker labels, colors and transport bounds passed." );
 	}
 
 	public static void SparseFrames( SBProgram module )

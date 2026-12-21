@@ -1,8 +1,7 @@
-/// <summary>Shared by chat delivery, history, picker results and saved links. Never pass the supplied URL to a decoder.</summary>
+/// <summary>Shared by chat delivery, history and saved links. Never pass the supplied URL to a decoder.</summary>
 public static class SBMediaPolicy
 {
 	public const int QueryLimit = 64;
-	public const int Results = 8;
 	public const int MaxUrl = 1024;
 	const string Hex = "0123456789ABCDEF";
 
@@ -19,7 +18,17 @@ public static class SBMediaPolicy
 	// Percent-encode the entire nested URL, including any query and signature. No secondary parameters may escape.
 	public static string Path( string url, SBChatLayout layout, SuperuserRemoteText text )
 	{
-		if ( !Allowed( url, layout ) ) return "";
+		return Allowed( url, layout ) ? Proxy( url, layout.MediaMB, text ) : "";
+	}
+
+	public static string DocumentPath( string url, List<string> approved, SuperuserRemoteText text )
+	{
+		if ( approved is null || !approved.Contains( url ) || SBWebPolicy.DocumentHost( url ) == "" ) return "";
+		return Proxy( url, 2, text );
+	}
+
+	static string Proxy( string url, int megabytes, SuperuserRemoteText text )
+	{
 		var path = new StringBuilder( "/media/v1/image?url=" );
 		foreach ( var octet in text.Utf8( url ) )
 		{
@@ -27,7 +36,7 @@ public static class SBMediaPolicy
 			if ( char.IsAsciiLetterOrDigit( c ) || c == '-' || c == '.' || c == '_' || c == '~' ) path.Append( c );
 			else path.Append( '%' ).Append( Hex[octet >> 4] ).Append( Hex[octet & 15] );
 		}
-		return path.Append( "&mb=" ).Append( layout.MediaMB ).ToString();
+		return path.Append( "&mb=" ).Append( megabytes ).ToString();
 	}
 
 	public static string Link( string text, int start )

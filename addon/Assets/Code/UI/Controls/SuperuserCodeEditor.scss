@@ -25,14 +25,7 @@
 		background-color: $bg-raised;
 
 		.tool-gap { width: $s-2; }
-		.code-save
-		{
-			margin-left: auto;
-			background-color: $text;
-			.superuser-icon { color: $on-light; opacity: 1; }
-			&:hover { background-color: #ffffff; }
-			&:active { background-color: $text-2; }
-		}
+		.superuser-icon-button.primary { margin-left: auto; }
 	}
 
 	.find-bar

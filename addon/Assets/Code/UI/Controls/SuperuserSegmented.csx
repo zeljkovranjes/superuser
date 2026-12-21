@@ -41,13 +41,11 @@ public sealed class SuperuserSegmented : Sandbox.UI.Panel
 	/// <summary>Adds an option; <paramref name="icon"/> ("" for none) goes before its label, <paramref name="hint"/> in its tooltip.</summary>
 	public Sandbox.UI.Panel Add( string value, string label, string icon, string hint )
 	{
-		var cell = AddChild<Sandbox.UI.Panel>( "cell" );
-		if ( icon != "" ) SuperuserIcons.Add( cell, icon );
-		if ( label != "" ) SuperuserText.Clip( cell.AddChild( new Sandbox.UI.Label( label ) ) ).AddClass( "cell-label" );
-		if ( hint != "" ) cell.Tooltip = hint;
 		var index = _cells.Count;
 		System.Action pick = () => { if ( !_dragged ) Pick( index ); };
-		cell.AddEventListener( "onclick", pick );
+		var cell = AddChild( new SuperuserButton( label, "cell", pick ) );
+		if ( icon != "" ) cell.LeadingIcon( icon );
+		if ( hint != "" ) cell.Tooltip = hint;
 		_values.Add( value );
 		_cells.Add( cell );
 		if ( value == Value && _index < 0 ) Show( index, false );
@@ -199,8 +197,12 @@ public sealed class SuperuserSegmented : Sandbox.UI.Panel
 		}
 		_dragged = true;
 		var cell = _cells[_index].Box.Rect;
-		var min = _cells[0].Box.Rect.Left;
-		var max = _cells[_cells.Count - 1].Box.Rect.Right;
+		var first = 0;
+		var last = _cells.Count - 1;
+		while ( first < _index && _cells[first].Box.Rect.Width <= 0f ) first++;
+		while ( last > _index && _cells[last].Box.Rect.Width <= 0f ) last--;
+		var min = _cells[first].Box.Rect.Left;
+		var max = _cells[last].Box.Rect.Right;
 		var left = (cell.Left + dx).Clamp( min, MathF.Max( min, max - cell.Width ) );
 		var right = left + cell.Width;
 		_center = (left + right) * 0.5f;

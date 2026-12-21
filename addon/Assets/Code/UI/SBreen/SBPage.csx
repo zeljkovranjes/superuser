@@ -174,6 +174,7 @@ public sealed class SBPage : Sandbox.UI.Panel
 		else if ( kind == "ui.collection" ) parent.AddChild( new SBRecordCollection( _source, node, _preview ) );
 		else if ( kind == "ui.markup" ) SBMarkupView.Add( parent, node.Arg( "html", 0, "" ), node.Arg( "css", 1, "" ) );
 		else if ( kind == "ui.layoutEditor" ) parent.AddChild( new SBLayoutSession( _source, node, _preview, PreviewProgram ) );
+		else if ( kind == "ui.readerEditor" ) parent.AddChild( new SBReaderEditor() ).Build( _source, node, _preview, PreviewProgram );
 		else if ( kind == "ui.assignments" ) parent.AddChild( new SBAssignmentStudio( _source, node, _preview ) );
 		else if ( kind == "ui.statEditor" ) _catalog = new SBCatalogBinding( parent, _source, node, _preview );
 		else if ( kind == "ui.assetList" || kind == "ui.asset_picker" ) AssetList( parent, node );
@@ -248,7 +249,7 @@ public sealed class SBPage : Sandbox.UI.Panel
 			else
 			{
 				var button = parent.AddChild( new SuperuserButton( node.Label, SBPageActions.Style( node ), click ) );
-				if ( SuperuserIcons.Glyph( icon ) != "" ) button.SetChildIndex( SuperuserIcons.Add( button, icon ), 0 );
+				if ( SuperuserIcons.Glyph( icon ) != "" ) button.LeadingIcon( icon );
 			}
 		}
 		else if ( kind == "ui.copyChip" )

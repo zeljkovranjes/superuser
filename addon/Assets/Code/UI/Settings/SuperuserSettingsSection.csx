@@ -23,6 +23,8 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 	SuperuserStatusMark _empty;
 	SuperuserButton _clear;
 	SuperuserSettingsGroup _menu;
+	SuperuserAuroraPalette _palette;
+	SuperuserSlider _seed;
 	Sandbox.UI.Panel _reveal;
 	SuperuserButton _revealCategory;
 	Dictionary<string, SuperuserButton> _categories = new Dictionary<string, SuperuserButton>();
@@ -103,32 +105,39 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 		AddToggle( "Freeze movement while open", FreezeKey, false, "Lock player movement while the menu is open." );
 		AddToggle( "Reduce motion", ReduceMotionKey, false, "Use simple fades instead of slide animations." );
 		AddAuroraSeed();
+		AddToggle( "Shuffle Aurora on open", SuperuserAuroraPalette.ShuffleKey, false,
+			"Pick a new pattern and colours each time you open the menu. Turn off to keep the current seed." );
 	}
 
 	void AddAuroraSeed()
 	{
 		var system = SuperuserUiSystem.Current();
 		if ( system is null ) return;
-		var palette = system.Aurora;
+		_palette = system.Aurora;
 		var row = _menu.LocalRow( "menu.aurora_seed", "Aurora seed", "slider",
-			"Sets your Home background and menu colours on this device. Click the number to type a seed. The same seed always gives the same design." );
-		var slider = row.AddSlider();
-		slider.Max = SuperuserAuroraPalette.SeedCount - 1;
-		slider.Step = 1f;
-		slider.Decimals = 0;
-		slider.Default = palette.DefaultSeed;
-		slider.Set( palette.Seed, false );
-		slider.Knob.Style.BackgroundColor = palette.Accent;
+			"Set your Home background and menu colours. Click the number to type a seed or shuffle for a new design." );
+		_seed = row.AddSlider();
+		_seed.Max = SuperuserAuroraPalette.SeedCount - 1;
+		_seed.Step = 1f;
+		_seed.Decimals = 0;
+		_seed.Default = _palette.DefaultSeed;
+		ShowSeed();
 		System.Action<float> change = value =>
 		{
-			var seed = (int)MathF.Round( value );
-			if ( value != seed ) slider.Set( seed, false );
-			palette.Set( seed );
-			slider.Knob.Style.BackgroundColor = palette.Accent;
+			_palette.Set( (int)MathF.Round( value ) );
+			ShowSeed();
 		};
-		slider.Changed = change;
-		System.Func<bool> customized = () => palette.Seed != palette.DefaultSeed;
+		_seed.Changed = change;
+		System.Action shuffle = () => { _palette.Shuffle(); ShowSeed(); };
+		row.AddControl( new SuperuserButton( SuperuserLocale.Text( "Shuffle" ), "secondary", shuffle ) );
+		System.Func<bool> customized = () => _palette.Seed != _palette.DefaultSeed;
 		row.ChangedWhen = customized;
+	}
+
+	void ShowSeed()
+	{
+		if ( _seed.Value != _palette.Seed ) _seed.Set( _palette.Seed, false );
+		_seed.Knob.Style.BackgroundColor = _palette.Accent;
 	}
 
 	void AddLanguage()
@@ -168,6 +177,7 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 	public override void Update()
 	{
 		if ( _body is null ) return;
+		if ( _seed is not null && _seed.Value != _palette.Seed ) ShowSeed();
 		RefreshRows();
 		if ( (_search.Text ?? "") != _typed ) Search( _modified );
 		var changed = false;

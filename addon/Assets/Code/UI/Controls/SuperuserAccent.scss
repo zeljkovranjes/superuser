@@ -29,11 +29,20 @@
 	.superuser-button.superuser-filter-chip.active,
 	.superuser-button.superuser-filter-chip.active .superuser-icon { color: $seed; }
 
-	.superuser-modal .modal-footer .superuser-button.primary
+	.superuser-icon-button.ui-close:hover .superuser-icon { color: $red-text; }
+
+	.superuser-action.primary
 	{
 		background-color: $seed;
 		&:hover, &:focus { background-color: $seed-ink; }
-		&.disabled { color: $seed-ink; background-color: rgba( $seed, 0.16 ); }
+		&:active { background-color: $seed; }
+		.superuser-icon, &:hover .superuser-icon { color: $on-light; opacity: 1; }
+		&.disabled, &.disabled:hover, &.disabled:active
+		{
+			color: $seed-ink;
+			background-color: rgba( $seed, 0.16 );
+			.superuser-icon { color: $seed-ink; opacity: 0.55; }
+		}
 	}
 
 	.menu-rail .rail-entry.current, .settings-workspace .settings-category.active, .ranks .role-entry.active
@@ -50,6 +59,7 @@
 
 	.superuser-jelly-radio .jelly-chip.selected .jelly-skin, .lattice-loader .lattice-cell, .status-mark .status-tick.filled,
 	.ui-tabs .superuser-segmented.tabs .selection, .ui-tabs .superuser-segmented.tabs:focus .selection,
+	.player-profile .profile-nav .ui-tabs .player-tabs.tabs .cell .tab-hover,
 	.home-population .home-fill, .metric-trend .trend-sample, .superuser-toggle.on .track, .superuser-slider.dragging .fill, .superuser-slider:focus .fill,
 	.logs .logs-branch .branch-stem, .logs .logs-branch .branch-arm,
 	.replay-bar .superuser-slider .fill, .area-atlas .atlas-pin.selected, .area-atlas .atlas-pin.first.active,

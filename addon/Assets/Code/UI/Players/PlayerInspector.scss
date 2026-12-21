@@ -13,7 +13,6 @@
 		background-color: $text-2;
 		&.online { background-color: $green; }
 	}
-	.player-close:hover { background-color: rgba( $red, $status-fill ); .superuser-icon { color: $red-text; } }
 	.profile-logs
 	{
 		min-width: 0; flex-shrink: 1;
@@ -110,9 +109,47 @@
 	.player-refused, .player-quiet { font-size: $fs-label; }
 
 	.player-body, .player-pane { gap: $s-2; }
-	.ui-tabs { flex-shrink: 0; min-width: 0; }
-	.player-tabs .cell.hidden { display: none; }
-	.player-tab-scroll { overflow-x: hidden; }
+	.profile-nav
+	{
+		min-width: 0;
+		gap: $s-1;
+		> .ui-tabs { min-width: 0; flex-shrink: 1; overflow: hidden; }
+		> .superuser-dropdown
+		{
+			width: 124px;
+			min-width: 0;
+			max-width: 24%;
+			> .field { height: 26px; padding: 0 $s-2; }
+			.text { font-size: $fs-kbd; }
+		}
+	}
+	.profile-nav .ui-tabs .player-tabs.tabs .cell
+	{
+		position: relative;
+		&.hidden { display: none; }
+		// A hover shouldn't move the selected underline or reflow its neighbours.
+		.cell-label, &.active .cell-label { font-weight: 600; }
+		.tab-hover
+		{
+			position: absolute;
+			left: 0; right: 0; bottom: 0; height: 2px;
+			pointer-events: none;
+			background-color: $accent;
+			opacity: 0;
+		}
+		&:hover .tab-hover { opacity: 0.5; }
+		&.active .tab-hover, &.disabled .tab-hover { display: none; }
+	}
+	.player-tab-scroll
+	{
+		overflow-x: hidden;
+		// Profile pages share the native viewport, not the short extension preview above a list.
+		> .sb-page
+		{
+			flex-shrink: 0;
+			> .sb-page-content { padding: 0; gap: $s-2; overflow: visible; flex-shrink: 0; }
+		}
+	}
 	.profile-flag-pager
 	{
 		flex-shrink: 0;

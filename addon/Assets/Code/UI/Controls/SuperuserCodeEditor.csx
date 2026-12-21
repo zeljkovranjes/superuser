@@ -107,7 +107,7 @@ public sealed class SuperuserCodeEditor : Sandbox.UI.Panel
 		_comment = tools.AddChild( new SuperuserIconButton( "code", SuperuserLocale.Text( "Comment the lines out, or back in" ), "Ctrl+/", comment ) );
 		System.Action save = Save;
 		_save = tools.AddChild( new SuperuserIconButton( "save", SuperuserLocale.Text( "Save" ), "Ctrl+S", save ) );
-		_save.AddClass( "code-save" );
+		_save.AddClass( "primary" );
 		_save.SetClass( "hidden", true );
 		_undo.SetEnabled( false, "Nothing to undo" );
 		_redo.SetEnabled( false, "Nothing to redo" );

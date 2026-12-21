@@ -1,65 +1,66 @@
 settings {
-    heartbeat:bool=true @group("Network") @label("Heartbeat") @description("Private echo requests. Repeated silence during play notifies staff only. An echo cannot attest client integrity.");
-    heartbeat_interval:int=10 @range(4,60) @group("Network") @label("Heartbeat interval (seconds, randomized)");
-    heartbeat_timeout:int=12 @range(3,60) @group("Network") @label("Seconds to answer, plus network allowance");
-    heartbeat_misses:int=3 @range(2,20) @group("Network") @label("Consecutive unanswered heartbeats");
-    heartbeat_grace:int=120 @range(120,600) @group("Network") @label("Grace after loading (seconds)");
+	heartbeat:bool=true @group("Network") @label("Heartbeat") @description("Private echo requests. Repeated silence during play notifies staff only. An echo cannot attest client integrity.");
+	heartbeat_interval:int=10 @range(4,60) @group("Network") @label("Heartbeat interval (seconds, randomized)");
+	heartbeat_timeout:int=12 @range(3,60) @group("Network") @label("Seconds to answer, plus network allowance");
+	heartbeat_misses:int=3 @range(2,20) @group("Network") @label("Consecutive unanswered heartbeats");
+	heartbeat_grace:int=120 @range(120,600) @group("Network") @label("Grace after loading (seconds)");
 }
 on("setting.changed")(key) {
-    if key=="" || text.index(key,"basicanticheat.heartbeat")==0 { buffer.push("heartbeat",1,"",server.clock()); }
+	if key=="" || text.index(key,"basicanticheat.heartbeat")==0 { buffer.push("heartbeat",1,"",server.clock()); }
 }
 when settings.heartbeat {
-    on("motion.sample",priority:5)(p,now) {
-        let id=p.id; let key="hb"+id;
-        if buffer.time(key,0)>now { return; }
-        let body=motion.read(p,"body"); let session=peers.session(p);
-        let open="hd"+id; let count="hc"+id;
-        if session=="" || body=="" || peers.host(p) || text.contains(","+settings.ranks+",",","+p.rank+",") {
-            buffer.clear(key); buffer.clear(count); buffer.clear(open); return;
-        }
-        // Separate opaque IDs so adjacent decimal runs cannot form a synthetic Steam ID.
-        let scope=session+":"+body+":"+buffer.time("heartbeat",0);
-        let delay=settings.heartbeat_interval*(0.8+clock.random()*0.4);
-        if buffer.at(key,0)!=scope {
-            buffer.clear(count); buffer.clear(open);
-            buffer.push(key,1,scope,now+settings.heartbeat_grace+clock.random()*settings.heartbeat_interval); return;
-        }
-        let x=buffer.at("x"+id,0);
-        let ping=text.number(motion.read(p,"ping"),-1);
-        if ping<0 || ping>800 || metrics.frameMs()>=150 || (buffer.time("x"+id,0)>now && (x=="network" || x=="all")) {
-            buffer.clear(count); buffer.clear(open);
-        } else {
-            if pulse.send(p,settings.heartbeat_timeout) {
-                // An abandoned observation (e.g. a host stall) breaks the streak.
-                if buffer.count(open)>0 { buffer.clear(count); }
-                let data=text.pack(text.pack("",motion.read(p,"changes")),motion.read(p,"position"));
-                buffer.push(open,1,text.pack(data,clock.simulation()),now);
-            } else { delay=1; }
-        }
-        buffer.push(key,1,scope,now+delay);
-    }
-    on("pulse.result")(p,status,sent,rtt,jitter,timeout) {
-        let id=p.id; let now=server.clock(); let count="hc"+id; let open="hd"+id;
-        let data=buffer.at(open,0); buffer.clear(open);
-        let scope=peers.session(p)+":"+motion.read(p,"body")+":"+buffer.time("heartbeat",0);
-        let x=buffer.at("x"+id,0); let ping=text.number(motion.read(p,"ping"),-1);
-        // Require continuing play. A stationary, loading, paused or lagging client is inconclusive.
-        if status!="unanswered" || data=="" || buffer.at("hb"+id,0)!=scope || now-sent>timeout+3 || metrics.frameMs()>=150 || ping<0 || ping>800
-            || text.contains(","+settings.ranks+",",","+p.rank+",") || (buffer.time("x"+id,0)>now && (x=="network" || x=="all"))
-            || clock.simulation()<=text.number(text.part(data,2)) || text.number(motion.read(p,"changes"))-text.number(text.part(data,0))<2
-            || space.distance(text.part(data,1),motion.read(p,"position"))<4 {
-            buffer.clear(count); return;
-        }
-        if buffer.time(count,0)>now { return; }
-        let misses=text.integer(buffer.at(count,0))+1;
-        if misses>=settings.heartbeat_misses {
-            let summary="heartbeat | 0 VL | "+misses+" unanswered during play";
-            let facts="check_name=heartbeat vl_added=0 missed="+misses+" ping="+ping+" jitter_s="+jitter+" timeout_s="+timeout+" liveness only; cannot attest client integrity";
-            if evidence.append(p,"anticheat",summary,facts)!="" {
-                evidence.alert("basicanticheat.review",p.name+": "+summary+". Check connection and client loading.");
-                buffer.push(count,1,0,now+300); return;
-            }
-        }
-        buffer.push(count,1,misses,now);
-    }
+	on("motion.sample",priority:5)(p,now) {
+		let id=p.id; let key="hb"+id;
+		if buffer.time(key,0)>now { return; }
+		let body=motion.read(p,"body"); let session=peers.session(p);
+		let open="hd"+id; let count="hc"+id;
+		if session=="" || body=="" || peers.host(p) || text.contains(","+settings.ranks+",",","+p.rank+",") {
+			buffer.clear(key); buffer.clear(count); buffer.clear(open); return;
+		}
+		// Separate opaque IDs so adjacent decimal runs cannot form a synthetic Steam ID.
+		let scope=session+":"+body+":"+buffer.time("heartbeat",0);
+		let delay=settings.heartbeat_interval*(0.8+clock.random()*0.4);
+		if buffer.at(key,0)!=scope {
+			buffer.clear(count); buffer.clear(open);
+			buffer.push(key,1,scope,now+settings.heartbeat_grace+clock.random()*settings.heartbeat_interval); return;
+		}
+		let x=text.part(buffer.at("x"+id,0),0);
+		let ping=text.number(motion.read(p,"ping"),-1);
+		if ping<0 || ping>800 || metrics.frameMs()>=150 || (buffer.time("x"+id,0)>now && (x=="network" || x=="all")) {
+			buffer.clear(count); buffer.clear(open);
+		} else {
+			if pulse.send(p,settings.heartbeat_timeout) {
+				// An abandoned observation (e.g. a host stall) breaks the streak.
+				if buffer.count(open)>0 { buffer.clear(count); }
+				let data=text.pack(text.pack("",motion.read(p,"changes")),motion.read(p,"position"));
+				buffer.push(open,1,text.pack(data,clock.simulation()),now);
+			} else { delay=1; }
+		}
+		buffer.push(key,1,scope,now+delay);
+	}
+	on("pulse.result")(p,status,sent,rtt,jitter,timeout) {
+		let id=p.id; let now=server.clock(); let count="hc"+id; let open="hd"+id;
+		let data=buffer.at(open,0); buffer.clear(open);
+		let scope=peers.session(p)+":"+motion.read(p,"body")+":"+buffer.time("heartbeat",0);
+		let x=text.part(buffer.at("x"+id,0),0); let ping=text.number(motion.read(p,"ping"),-1);
+		// Require continuing play. A stationary, loading, paused or lagging client is inconclusive.
+		if status!="unanswered" || data=="" || buffer.at("hb"+id,0)!=scope || now-sent>timeout+3 || metrics.frameMs()>=150 || ping<0 || ping>800
+			|| text.contains(","+settings.ranks+",",","+p.rank+",") || (buffer.time("x"+id,0)>now && (x=="network" || x=="all"))
+			|| clock.simulation()<=text.number(text.part(data,2)) || text.number(motion.read(p,"changes"))-text.number(text.part(data,0))<2
+			|| space.distance(text.part(data,1),motion.read(p,"position"))<4 {
+			buffer.clear(count); return;
+		}
+		if buffer.time(count,0)>now { return; }
+		let misses=text.integer(buffer.at(count,0))+1;
+		if misses>=settings.heartbeat_misses {
+			let summary="heartbeat | 0 VL | "+misses+" unanswered during play";
+			let facts="check_name=heartbeat category=network action=Logged vl_added=0 missed="+misses+" limit="+settings.heartbeat_misses+" tickrate="+metrics.tickRate()+" ping="+ping+" mode="+motion.read(p,"mode")+" jitter_s="+jitter+" timeout_s="+timeout+" liveness only; cannot attest client integrity";
+			let logged=evidence.append(p,"anticheat",summary,facts);
+			if logged!="" {
+				evidence.alert("basicanticheat.review",p.name+": "+summary+". Check connection and client loading.",logged,"Alerted");
+				buffer.push(count,1,0,now+300); return;
+			}
+		}
+		buffer.push(count,1,misses,now);
+	}
 }

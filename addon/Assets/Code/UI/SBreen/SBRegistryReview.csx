@@ -1,4 +1,4 @@
-/// <summary>Reports and the full module table inspect the same registry snapshot, not an installed project.</summary>
+/// <summary>Inspect a registry snapshot, never an installed project. Submission actions bind to the selected ticket.</summary>
 public sealed class SBRegistryReview : Sandbox.UI.Panel
 {
 	SBRegistry _owner;
@@ -13,14 +13,16 @@ public sealed class SBRegistryReview : Sandbox.UI.Panel
 	Dictionary<string, SuperuserIconButton> _checks = new Dictionary<string, SuperuserIconButton>();
 	List<string> _active = new List<string>();
 	bool _queue;
+	bool _submissions;
 
-	public SBRegistryReview( SBRegistry owner, JsonArray rows, bool queue )
+	public SBRegistryReview( SBRegistry owner, JsonArray rows, string view )
 	{
 		_owner = owner;
-		_queue = queue;
-		AddClass( queue ? "mod-split" : "mod-column mod-modules" );
+		_queue = view == "queue";
+		_submissions = view == "submissions";
+		AddClass( _queue || _submissions ? "mod-split" : "mod-column mod-modules" );
 		var table = AddChild<Sandbox.UI.Panel>( "superuser-table dense mod-table" );
-		if ( queue )
+		if ( _queue || _submissions )
 		{
 			table.AddClass( "mod-rail" );
 			_inspector = AddChild<Sandbox.UI.Panel>( "mod-inspector" );
@@ -39,7 +41,7 @@ public sealed class SBRegistryReview : Sandbox.UI.Panel
 		}
 		var body = table.AddChild<Sandbox.UI.Panel>( "table-body superuser-scroll" );
 		for ( int i = 0; i < rows.Count; i++ ) Module( body, rows[i] as JsonObject, i );
-		if ( queue ) return;
+		if ( _queue || _submissions ) return;
 		_pickAll.SetEnabled( _checks.Count > 0, "Deleted modules cannot be selected." );
 		_bulk = AddChild<Sandbox.UI.Panel>( "mod-bulk hidden" );
 		_count = SBRegistryRow.Plain( _bulk, "mod-name", "" );
@@ -104,7 +106,8 @@ public sealed class SBRegistryReview : Sandbox.UI.Panel
 	static void Status( Sandbox.UI.Panel parent, JsonObject item )
 	{
 		var status = Text( item, "status" );
-		if ( status == "deleted" ) StatusBadge.Add( parent, "Deleted", "error" );
+		if ( status == "pending" ) StatusBadge.Add( parent, "Pending", "warn" );
+		else if ( status == "deleted" ) StatusBadge.Add( parent, "Deleted", "error" );
 		else if ( status == "unlisted" ) StatusBadge.Add( parent, "Unlisted", "warn" );
 		else StatusBadge.Add( parent, "Active", "ok" );
 	}
@@ -119,11 +122,19 @@ public sealed class SBRegistryReview : Sandbox.UI.Panel
 		Sandbox.UI.Panel row = null;
 		System.Action inspect = () => Inspect( row, item );
 		row = SBRegistryModeration.Row( body, index, inspect );
-		if ( _queue )
+		if ( _queue || _submissions )
 		{
-			var automatic = Text( item, "origin" ) == "automatic";
-			SuperuserIcons.Add( row, automatic ? "warning" : "flag" );
-			SBRegistryModeration.Words( row, title, author + "  ·  " + Text( item, "reason" ) );
+			if ( _submissions )
+			{
+				SuperuserIcons.Add( row, "module" );
+				SBRegistryModeration.Words( row, id, author + "  ·  " + Text( item, "category" ) );
+			}
+			else
+			{
+				var automatic = Text( item, "origin" ) == "automatic";
+				SuperuserIcons.Add( row, automatic ? "warning" : "flag" );
+				SBRegistryModeration.Words( row, title, author + "  ·  " + Text( item, "reason" ) );
+			}
 			if ( index == 0 ) inspect();
 			return;
 		}
@@ -176,13 +187,15 @@ public sealed class SBRegistryReview : Sandbox.UI.Panel
 		if ( _selected is not null ) _selected.RemoveClass( "selected" );
 		_selected = row;
 		row.AddClass( "selected" );
-		if ( !_queue )
+		if ( !_queue && !_submissions )
 		{
 			_drawer = AddChild<Sandbox.UI.Panel>( "players-drawer" );
 			System.Action dismiss = Dismiss;
 			_drawer.AddChild<Sandbox.UI.Panel>( "drawer-shade" ).AddEventListener( "onclick", dismiss );
 			_inspector = _drawer.AddChild<Sandbox.UI.Panel>( "player-profile mod-inspector" );
-			_inspector.AddChild( new SuperuserIconButton( "close", "Close inspector", "Esc", dismiss ) ).AddClass( "mod-close" );
+			var exit = SuperuserIconButton.Close( _inspector, dismiss );
+			exit.Rename( "Close inspector" );
+			exit.AddClass( "mod-close" );
 		}
 		else _inspector.DeleteChildren( true );
 		var scroll = _inspector.AddChild<Sandbox.UI.Panel>( "mod-column mod-scroll superuser-scroll" );
@@ -194,10 +207,17 @@ public sealed class SBRegistryReview : Sandbox.UI.Panel
 		var heading = scroll.AddChild<Sandbox.UI.Panel>( "mod-line" );
 		Status( heading, item );
 		if ( verified ) StatusBadge.Add( heading, "Verified", "ok" );
-		SBRegistryRow.Plain( heading, "mod-sub", "v" + Text( item, "version" ) + "  ·  " + SuperuserUtc.Day( SuperuserMenuHostRows.Long( item, "published" ) ) );
+		var prefix = _submissions ? "Submitted " : "v" + Text( item, "version" ) + "  ·  ";
+		SBRegistryRow.Plain( heading, "mod-sub", prefix + SuperuserUtc.Day( SuperuserMenuHostRows.Long( item, "published" ) ) );
 		SBRegistryRow.Plain( scroll, "mod-title", title == "" ? id : title );
 		SBRegistryRow.Plain( scroll, "mod-id", id ).Selectable = true;
 		SBRegistryRow.Plain( scroll, "mod-copy", "By " + author );
+		if ( _submissions )
+		{
+			SBRegistryRow.Plain( scroll, "mod-copy", "Category: " + Text( item, "category" ) );
+			var description = Text( item, "description" );
+			if ( description != "" ) SBRegistryRow.Plain( scroll, "mod-copy", description ).Selectable = true;
+		}
 		if ( _queue )
 		{
 			SectionHeader.Add( scroll, Text( item, "origin" ) == "automatic" ? "Automatic flag" : "User report" );
@@ -221,13 +241,23 @@ public sealed class SBRegistryReview : Sandbox.UI.Panel
 		var tools = scroll.AddChild<Sandbox.UI.Panel>( "mod-line" );
 		System.Action preview = () => Preview( item );
 		var source = tools.AddChild( new SuperuserButton( "Source Preview", "secondary", preview ) );
-		source.SetChildIndex( SuperuserIcons.Add( source, "code" ), 0 );
+		source.LeadingIcon( "code" );
+		var footer = _inspector.AddChild<Sandbox.UI.Panel>( "mod-line mod-footer" );
+		if ( _submissions )
+		{
+			var ticket = Text( item, "ticket" );
+			var caption = id + "  ·  " + author;
+			System.Action reject = () => _owner.Change( "reject", ticket, caption );
+			System.Action approve = () => _owner.Change( "approve", ticket, caption );
+			footer.AddChild( new SuperuserButton( "Reject", "destructive", reject ) );
+			footer.AddChild( new SuperuserButton( "Approve", "primary", approve ) );
+			return;
+		}
 		if ( _owner.Admin && status != "deleted" )
 		{
 			System.Action verify = () => _owner.Change( verified ? "unverify" : "verify", id, title );
 			tools.AddChild( new SuperuserButton( verified ? "Unverify" : "Verify", "ghost", verify ) );
 		}
-		var footer = _inspector.AddChild<Sandbox.UI.Panel>( "mod-line mod-footer" );
 		if ( _queue )
 		{
 			System.Action dismiss = () => _owner.Change( "dismiss", Text( item, "flag" ), id + ": " + Text( item, "reason" ) );
@@ -266,8 +296,9 @@ public sealed class SBRegistryReview : Sandbox.UI.Panel
 		_preview = _inspector.AddChild<Sandbox.UI.Panel>( "mod-preview" );
 		var head = _preview.AddChild<Sandbox.UI.Panel>( "mod-line" );
 		System.Action close = ClosePreview;
-		head.AddChild( new SuperuserIconButton( "arrow-left", "Back to module", "Esc", close ) ).Focus();
-		SuperuserText.Clip( SBRegistryRow.Plain( head, "mod-name", Text( item, "id" ) + "  ·  v" + Text( item, "version" ) ) );
+		head.AddChild( new SuperuserIconButton( "arrow-left", _submissions ? "Back to submission" : "Back to module", "Esc", close ) ).Focus();
+		var revision = _submissions ? "Pending" : "v" + Text( item, "version" );
+		SuperuserText.Clip( SBRegistryRow.Plain( head, "mod-name", Text( item, "id" ) + "  ·  " + revision ) );
 		var body = _preview.AddChild<Sandbox.UI.Panel>( "mod-column" );
 		EmptyState.Add( body, "Loading source…" ).Loading( true );
 		System.Action<JsonObject> received = reply =>
@@ -280,18 +311,44 @@ public sealed class SBRegistryReview : Sandbox.UI.Panel
 				return;
 			}
 			var source = Text( reply, "source" );
-			if ( SBRegistryHost.Hash( source ) != Text( item, "hash" ) )
+			var pin = Text( item, "hash" );
+			if ( source == "" || source.Length > SBRegistryWire.MaxSource || _submissions && Text( reply, "hash" ) != pin || SBRegistryHost.Hash( source ) != pin )
 			{
-				SBRegistryRow.Plain( body, "mod-copy mod-error", "Source does not match the selected version. Refresh the list and inspect it again." );
+				SBRegistryRow.Plain( body, "mod-copy mod-error", "Source does not match the selection. Refresh the list and inspect it again." );
 				return;
 			}
-			var reader = body.AddChild( new SuperuserCodeEntry() );
-			reader.AddClass( "mod-reader superuser-scroll" );
-			reader.MakeCode();
-			reader.ReadOnly = true;
-			reader.LoadText( source );
-			reader.Paint( SBStudioHints.Highlight( reader.Source ), 0 );
+			ReadSource( body, source );
 		};
-		_owner.ModRequest( SBRegistryAction.Request( "source", Text( item, "id" ) ), false, received );
+		var request = _submissions ? SBRegistryAction.Request( "submissionSource", Text( item, "ticket" ) ) : SBRegistryAction.Request( "source", Text( item, "id" ) );
+		_owner.ModRequest( request, false, received );
+	}
+
+	static void ReadSource( Sandbox.UI.Panel body, string source )
+	{
+		var reader = body.AddChild( new SuperuserCodeEntry() );
+		reader.AddClass( "mod-reader superuser-scroll" );
+		reader.MakeCode();
+		reader.ReadOnly = true;
+		// A joined 96 KiB bundle can exceed the editor's 64 Ki-character limit. Never hide its tail.
+		var limit = SuperuserUiLimits.MostCodeLength;
+		if ( source.Length <= limit ) { LoadSource( reader, source ); return; }
+		var split = SuperuserCodeText.LineStart( source, limit );
+		if ( source.Length - split > limit )
+		{
+			split = limit;
+			if ( char.IsHighSurrogate( source[split - 1] ) || source[split - 1] == '\r' ) split--;
+		}
+		var pager = body.AddChild( new SuperuserPager() );
+		pager.Set( 0, 2 );
+		System.Action<int> turn = page => LoadSource( reader, page == 0 ? source.Substring( 0, split ) : source.Substring( split ) );
+		pager.Changed = turn;
+		turn( 0 );
+	}
+
+	static void LoadSource( SuperuserCodeEntry reader, string text )
+	{
+		reader.LoadText( text );
+		reader.ScrollOffset = Vector2.Zero;
+		reader.Paint( SBStudioHints.Highlight( reader.Source ), 0 );
 	}
 }

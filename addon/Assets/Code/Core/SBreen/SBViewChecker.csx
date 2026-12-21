@@ -89,7 +89,7 @@ public sealed class SBViewChecker
 				else if ( child.Op != "literal" && !(type == "number" && child.Op == "unary" && child.Name == "-") )
 					throw new Exception( child.Site.At + "Stat editor settings must be literal." );
 			}
-			if ( (list || record || kind == "ui.records") && child.Op != "literal" && !(record && child.Op == "unary" && child.Name == "-") )
+			if ( (list || record || kind == "ui.records" || kind == "ui.readerEditor") && child.Op != "literal" && !(record && child.Op == "unary" && child.Name == "-") )
 				throw new Exception( child.Site.At + field + " requires a literal." );
 			if ( record ) key = field;
 			var value = Value( child, field, spec.Types[slot] );
@@ -203,6 +203,8 @@ public sealed class SBViewChecker
 		}
 		if ( picker is not null ) picker.Bind( _checker.Program, node.Site, view.Args );
 		if ( kind == "ui.page" || kind == "ui.profileTab" ) _pagePermission = view.Args.ContainsKey( "perm" ) ? view.Args["perm"] : "";
+		if ( kind == "ui.readerEditor" && (_containers.Count == 0 || _containers[0] != "ui.page") )
+			throw new Exception( node.Site.At + "A reader editor belongs on a settings page." );
 		if ( kind == "ui.records" )
 		{
 			var wire = new SBViewWire { Module = _checker.Program.Id, Spec = view };
@@ -211,15 +213,25 @@ public sealed class SBViewChecker
 				|| _containers.Count == 0 || (_containers[0] != "ui.page" && _containers[0] != "ui.profileTab") || !_pagePermission.StartsWith( wire.Module + "." ) || wire.Arg( "perm", -1, "" ) != _pagePermission )
 				throw new Exception( node.Site.At + "Use a unique query key, on(\"ui.query\") and the same local perm: as the enclosing page." );
 			var archive = wire.Arg( "archive", -1, "" );
-			if ( archive != "" )
+			var linked = wire.Arg( "linked", -1, "" );
+			if ( linked != "" && archive == "" ) throw new Exception( node.Site.At + "A linked action requires an archive." );
+			foreach ( var name in new List<string> { archive, linked } )
 			{
-				var open = Command( node.Site, archive );
+				if ( name == "" ) continue;
+				var open = Command( node.Site, name );
 				if ( open.Perm != _pagePermission || open.Args.Count != 1 || open.Args[0].Type != "string" || open.ObservationAction != "archive.open" )
 					throw new Exception( node.Site.At + "Use an archive.open command with one string argument and the page permission." );
 			}
 			var layout = wire.Arg( "layout", -1, "" );
 			var jump = wire.Arg( "jump", -1, "" );
-			if ( layout != "" && (layout != "inspector" || archive == "") || jump != "" && layout == "" )
+			if ( layout == "feed" || layout == "summary" )
+			{
+				if ( _containers[0] != "ui.profileTab" || archive != "" || layout == "feed" && wire.Arg( "journal", -1, "" ) == "" )
+					throw new Exception( node.Site.At + "Use summary and journal feed layouts in a profile tab." );
+			}
+			else if ( layout != "" && (layout != "inspector" || archive == "") )
+				throw new Exception( node.Site.At + "Expected a valid table layout." );
+			if ( jump != "" && layout != "inspector" )
 				throw new Exception( node.Site.At + "Select an archive inspector to open indexed events." );
 			if ( jump != "" )
 			{
@@ -242,18 +254,20 @@ public sealed class SBViewChecker
 					if ( field == "icons" ) Command( node.Site, parts[0] );
 				}
 			}
-			foreach ( var field in new List<string> { "toolbar", "add", "actions", "bulk", "review" } )
+			foreach ( var field in new List<string> { "toolbar", "add", "actions", "bulk", "review", "dangerActions", "bannerAction" } )
 			{
 				var actions = wire.Arg( field, -1, "" );
 				if ( actions == "" ) continue;
 				var pairs = actions.Split( ',' );
-				if ( pairs.Length > (field == "bulk" ? 1 : 8) ) throw new Exception( node.Site.At + "Too many table actions." );
+				var rowAction = field == "actions" || field == "dangerActions" || field == "bannerAction";
+				if ( pairs.Length > (field == "bulk" || field == "bannerAction" ? 1 : 8) ) throw new Exception( node.Site.At + "Too many table actions." );
 				foreach ( var pair in pairs )
 				{
 					var parts = pair.Split( ':' );
 					if ( parts.Length != 2 || string.IsNullOrWhiteSpace( parts[0] ) || parts[0].Length > 40 ) throw new Exception( node.Site.At + "Expected Label:command." );
+					if ( layout == "summary" && field == "actions" && parts[1] == "@spectate" ) continue;
 					var action = Command( node.Site, parts[1] );
-					if ( (field == "bulk" || field == "actions" || field == "review") && (action.Args.Count == 0 || action.Args[0].Type != "string" && (field != "actions" || action.Args[0].Type != "player")) )
+					if ( (field == "bulk" || rowAction || field == "review") && (action.Args.Count == 0 || action.Args[0].Type != "string" && (!rowAction || action.Args[0].Type != "player")) )
 						throw new Exception( node.Site.At + "A row action needs a player or string id. Bulk actions take a string." );
 				}
 			}

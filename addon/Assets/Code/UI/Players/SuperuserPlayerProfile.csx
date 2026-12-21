@@ -52,8 +52,15 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 
 	Sandbox.UI.Panel _body;
 	Sandbox.UI.Panel _scroll;
+	Sandbox.UI.Panel _nav;
 	SuperuserSegmented _tabs;
-	SBExtensionTabs _extensions;
+	SuperuserDropdown _more;
+	List<SBViewWire> _extensions = new List<SBViewWire>();
+	List<SBViewWire> _incoming = new List<SBViewWire>();
+	int _inline;
+	string _inspect = "";
+	SBViewWire _active;
+	SBPage _page;
 	Sandbox.UI.Panel _acTabBtn;
 	Sandbox.UI.Panel _linkedTabBtn;
 	SuperuserChip _linkedCount;
@@ -147,6 +154,13 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 		_statesStrip = words.AddChild( new SuperuserPlayerStates( false ) );
 		_badges = words.AddChild<Sandbox.UI.Panel>( "player-badges superuser-scroll hidden" );
 		var tools = header.AddChild<Sandbox.UI.Panel>( "player-header-tools" );
+		System.Action watch = () =>
+		{
+			if ( _head is not null && _head.Online && !_head.RankProtected && _head.SteamId != _data.SteamId() && _head.Actions.Contains( "spectate" ) )
+				SuperuserPlayerMenu.Spectate( this, _head.SteamId );
+		};
+		_spectate = tools.AddChild( new SuperuserIconButton( "eye", SuperuserPlayersText.ActionName( "spectate" ), "", watch ) );
+		_spectate.AddClass( "hidden" );
 		if ( !_windowed )
 		{
 			System.Action pop = () => { var fn = PopOutTo; if ( fn is not null ) fn.Invoke(); };
@@ -156,7 +170,7 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 			_previous = tools.AddChild( new SuperuserIconButton( "chevron-left", SuperuserLocale.Text( "Previous player" ), "↑", previous ) );
 			_next = tools.AddChild( new SuperuserIconButton( "chevron-right", SuperuserLocale.Text( "Next player" ), "↓", next ) );
 			System.Action back = () => { var fn = BackTo; if ( fn is not null ) fn.Invoke(); };
-			tools.AddChild( new SuperuserIconButton( "close", SuperuserLocale.Text( "Back to players" ), "Esc", back ) ).AddClass( "player-close" );
+			SuperuserIconButton.Close( tools, back ).Rename( SuperuserLocale.Text( "Back to players" ) );
 		}
 	}
 
@@ -204,11 +218,11 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 	{
 		var actions = head.Actions;
 		var freeze = head.Frozen ? "unfreeze" : "freeze";
-		var shown = head.Online && !head.RankProtected && head.SteamId != _data.SteamId() &&
-			(actions.Contains( "spectate" ) || actions.Contains( "goto" ) || actions.Contains( "bring" ) || actions.Contains( freeze ));
+		var canTarget = head.Online && !head.RankProtected && head.SteamId != _data.SteamId();
+		_spectate.SetClass( "hidden", !canTarget || !actions.Contains( "spectate" ) );
+		var shown = canTarget && (actions.Contains( "goto" ) || actions.Contains( "bring" ) || actions.Contains( freeze ));
 		_utilities.SetClass( "hidden", !shown );
 		if ( !shown ) return;
-		_spectate.SetClass( "hidden", !actions.Contains( "spectate" ) );
 		_go.SetClass( "hidden", !actions.Contains( "goto" ) );
 		_bring.SetClass( "hidden", !actions.Contains( "bring" ) );
 		_freeze.SetClass( "hidden", !actions.Contains( freeze ) );
@@ -246,28 +260,11 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 	{
 		_body = AddChild<Sandbox.UI.Panel>( "player-body hidden" );
 		_utilities = _body.AddChild<Sandbox.UI.Panel>( "profile-utilities hidden" );
-		_spectate = Shortcut( "spectate" );
 		_go = Shortcut( "goto" );
 		_bring = Shortcut( "bring" );
 		_freeze = Shortcut( "freeze" );
-		var nav = _body.AddChild<Sandbox.UI.Panel>( "ui-nav" ).AddChild<Sandbox.UI.Panel>( "ui-tabs" );
-		_tabs = nav.AddChild( new SuperuserSegmented() );
-		_tabs.AddClass( "player-tabs tabs" );
-		_tabs.Add( "overview", SuperuserLocale.Text( "Overview" ), "", "" );
-		_tabs.Add( "moderation", SuperuserLocale.Text( "Moderation" ), "", "" );
-		_linkedTabBtn = _tabs.Add( "linked", SuperuserLocale.Text( "Evasion" ), "", "" );
-		_linkedCount = StatusBadge.Add( _linkedTabBtn, "", "" );
-		_linkedCount.AddClass( "hidden" );
-		_linkedCount.Tooltip = SuperuserLocale.Text( "Linked accounts" );
-		_acTabBtn = _tabs.Add( "anticheat", SuperuserLocale.Text( "Anticheat" ), "", "" );
-		_acCount = StatusBadge.Add( _acTabBtn, "", "" );
-		_acCount.AddClass( "hidden" );
-		_acCount.Tooltip = SuperuserLocale.Text( "Flags" );
-		_tabs.Set( "overview", false );
-		System.Action<string> picked = SwitchTab;
-		_tabs.Changed = picked;
-
-		_extensions = _body.AddChild( new SBExtensionTabs( "profile", nav ) );
+		_nav = _body.AddChild<Sandbox.UI.Panel>( "ui-nav profile-nav" );
+		BuildTabs();
 		_scroll = _body.AddChild<Sandbox.UI.Panel>( "player-tab-scroll superuser-scroll" );
 		_moderation = new SuperuserPlayerModeration();
 		BuildOverview( _scroll );
@@ -277,6 +274,93 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 		BuildFlags( _scroll );
 		BuildLinked( _scroll );
 		BuildConnection( _linkedPane );
+	}
+
+	// Keep the first contribution beside Evasion even in the small standalone window.
+	int InlineCount()
+	{
+		if ( _extensions.Count <= 1 ) return _extensions.Count;
+		var width = _nav.Box.Rect.Width * ScaleFromScreen;
+		var available = width - (_flagsShown ? 400f : 308f);
+		if ( _extensions.Count <= 4 && _extensions.Count * 116f <= available ) return _extensions.Count;
+		return Math.Clamp( (int)((available - 132f) / 116f), 1, 4 );
+	}
+
+	void BuildTabs()
+	{
+		// Keep the live counts when resizing moves an extension into or out of More.
+		var previous = _tabs;
+		if ( _more is not null )
+		{
+			_more.Close();
+			_more.Delete( true );
+			_more = null;
+		}
+		_tabs = _nav.AddChild<Sandbox.UI.Panel>( "ui-tabs" ).AddChild( new SuperuserSegmented() );
+		_tabs.AddClass( "player-tabs tabs" );
+		System.Action<string> picked = SwitchTab;
+		_tabs.Changed = picked;
+		var labels = new SBLabels();
+		_tabs.Add( "overview", labels.Take( SuperuserLocale.Text( "Overview" ) ), "", "" );
+		_tabs.Add( "moderation", labels.Take( SuperuserLocale.Text( "Moderation" ) ), "", "" );
+		_linkedTabBtn = _tabs.Add( "linked", labels.Take( SuperuserLocale.Text( "Evasion" ) ), "", "" );
+		var flags = labels.Take( SuperuserLocale.Text( "Flags" ) );
+		_inline = InlineCount();
+		if ( _extensions.Count > _inline )
+		{
+			_more = _nav.AddChild( new SuperuserDropdown() );
+			_more.SearchById = true;
+			_more.Changed = picked;
+			_more.Placeholder = labels.Take( SuperuserLocale.Text( "More" ) );
+		}
+		for ( int i = 0; i < _extensions.Count; i++ )
+		{
+			var view = _extensions[i];
+			var title = labels.Take( view.Title );
+			if ( i < _inline ) _tabs.Add( view.Id, title, "", "" );
+			else _more.AddWithHint( view.Id, title, view.Module );
+		}
+		_acTabBtn = _tabs.Add( "anticheat", flags, "", "" );
+		foreach ( var cell in _tabs.Children )
+			if ( cell.HasClass( "cell" ) ) cell.AddChild<Sandbox.UI.Panel>( "tab-hover" );
+		if ( previous is null )
+		{
+			_linkedCount = StatusBadge.Add( _linkedTabBtn, "", "" );
+			_linkedCount.AddClass( "hidden" );
+			_linkedCount.Tooltip = SuperuserLocale.Text( "Linked accounts" );
+			_acCount = StatusBadge.Add( _acTabBtn, "", "" );
+			_acCount.AddClass( "hidden" );
+			_acCount.Tooltip = flags;
+		}
+		else
+		{
+			_linkedCount.Parent = _linkedTabBtn;
+			_acCount.Parent = _acTabBtn;
+			previous.Parent.Delete( true );
+		}
+	}
+
+	static float TabOrder( SBViewWire view ) => view.Number( "order", -1, 100f, 0f, float.MaxValue );
+
+	void SyncTabs()
+	{
+		// Insert after equal priorities so modules with no order keep their host order.
+		foreach ( var view in _data.Views )
+		{
+			if ( view.Kind != "ui.profileTab" || !SBPageActions.Current( _data, view ) ) continue;
+			var at = _incoming.Count;
+			var order = TabOrder( view );
+			while ( at > 0 && TabOrder( _incoming[at - 1] ) > order ) at--;
+			_incoming.Insert( at, view );
+		}
+		var changed = _extensions.Count != _incoming.Count;
+		for ( int i = 0; !changed && i < _incoming.Count; i++ )
+			changed = _extensions[i].Id != _incoming[i].Id || _extensions[i].Title != _incoming[i].Title;
+		var previous = _extensions;
+		_extensions = _incoming;
+		_incoming = previous;
+		_incoming.Clear();
+		if ( changed ) BuildTabs();
 	}
 
 	void BuildOverview( Sandbox.UI.Panel into )
@@ -341,20 +425,57 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 		_addresses.Filled = addr;
 	}
 
-	public void ShowHistory() => _tabs.Set( "moderation", true );
-	public void InspectTab( string tab ) => _extensions.Inspect( tab );
+	public void ShowHistory() => SwitchTab( "moderation" );
+	public void InspectTab( string tab ) => _inspect = tab;
+
+	void ClosePage()
+	{
+		if ( _page is null ) return;
+		_page.CloseWindow();
+		_page.Delete( true );
+		_page = null;
+		_active = null;
+	}
+
+	public override void OnDeleted()
+	{
+		if ( _more is not null ) _more.Close();
+		if ( _page is not null ) _page.CloseWindow();
+		base.OnDeleted();
+	}
 
 	void SwitchTab( string tab )
 	{
-		_tab = tab ?? "overview";
-		_scroll.ScrollVelocity = Vector2.Zero;
-		_scroll.ScrollOffset = Vector2.Zero;
+		// The drawer can step to another player before their permitted profile has arrived.
+		if ( _head is null ) { _tab = tab; return; }
+		var index = -1;
+		if ( tab != "overview" && tab != "moderation" && tab != "linked" && tab != "anticheat" )
+		{
+			for ( int i = 0; i < _extensions.Count; i++ )
+				if ( _extensions[i].Id == tab && SBPageActions.Current( _data, _extensions[i] ) ) { index = i; break; }
+			if ( index < 0 ) tab = "overview";
+		}
+		if ( _tab != tab )
+		{
+			_scroll.ScrollVelocity = Vector2.Zero;
+			_scroll.ScrollOffset = Vector2.Zero;
+			_version = -1;
+		}
+		_tab = tab;
+		_tabs.Set( tab, false );
+		if ( _more is not null ) _more.Set( index >= _inline ? tab : "", false );
 		_overviewPane.SetClass( "hidden", _tab != "overview" );
 		_moderation.SetClass( "hidden", _tab != "moderation" );
 		_flagsPane.SetClass( "hidden", _tab != "anticheat" );
 		_flags.Pager.SetClass( "hidden", _tab != "anticheat" );
 		_linkedPane.SetClass( "hidden", _tab != "linked" );
-		_version = -1;
+		if ( index < 0 ) { ClosePage(); return; }
+		var view = _extensions[index];
+		if ( _active is not null && _active.Id == view.Id && _active.Snapshot == view.Snapshot ) return;
+		if ( _page is null ) _page = _scroll.AddChild( new SBPage( false ) );
+		_active = view;
+		_page.Target = _head.SteamId;
+		_page.Show( view, "" );
 	}
 
 	/// <summary>Shows player <paramref name="steamId"/> ("" empties the view).</summary>
@@ -365,7 +486,7 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 		var tab = _tab;
 		ResetProfile( steamId );
 		// Keep the investigation view across players. UpdateTabs rechecks access on the new profile.
-		if ( !_windowed && tab != "overview" && steamId != "" ) _tabs.Set( tab, true );
+		if ( !_windowed && steamId != "" ) _tab = tab;
 	}
 
 	void ResetProfile( string steamId )
@@ -374,7 +495,10 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 		if ( _data is not null ) _access = _data.LogAccessVersion;
 		_query.Key = steamId;
 		_head = null;
-		_extensions.Target( "" );
+		_inspect = "";
+		if ( _more is not null ) _more.Close();
+		ClosePage();
+		_viewVersion = -1;
 		_stamp = -1;
 		_version = -1;
 		_recentFlags.Clear();
@@ -396,13 +520,15 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 		_badges.DeleteChildren( true );
 		_badges.AddClass( "hidden" );
 		_utilities.AddClass( "hidden" );
+		_spectate.AddClass( "hidden" );
 		_refusedBar.AddClass( "hidden" );
 		_loading.Text = SuperuserLocale.Text( "Loading player" );
 		_loading.SetClass( "hidden", steamId == "" );
 		_loading.Loading( steamId != "" );
 		_body.SetClass( "hidden", true );
-		_tabs.Set( "overview", false );
-		SwitchTab( "overview" );
+		_tab = "overview";
+		_scroll.ScrollVelocity = Vector2.Zero;
+		_scroll.ScrollOffset = Vector2.Zero;
 		_recent.Clear();
 		_clips.Clear();
 		_flagsChart.AddClass( "hidden" );
@@ -437,7 +563,18 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 		}
 		if ( _head is not null && (_viewVersion != _data.ViewVersion || _labelVersion != (SuperuserHost.Find( Game.ActiveScene )?.LabelVersion ?? 0)) )
 			ModuleViews( _head );
-		if ( RealTime.Now >= _watchCheck && _head is not null && !_utilities.HasClass( "hidden" ) && !_spectate.HasClass( "hidden" ) )
+		if ( _head is not null && _inline != InlineCount() )
+		{
+			BuildTabs();
+			UpdateTabs( _head );
+		}
+		if ( _head is not null && _inspect != "" )
+		{
+			foreach ( var view in _extensions )
+				if ( view.Module + "/" + view.Title == _inspect ) { SwitchTab( view.Id ); break; }
+			_inspect = "";
+		}
+		if ( RealTime.Now >= _watchCheck && _head is not null && !_spectate.HasClass( "hidden" ) )
 		{
 			_watchCheck = RealTime.Now + 0.25f;
 			var stop = SuperuserSpectateHud.Watching( _head.SteamId );
@@ -543,7 +680,6 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 			: head.RankProtected ? SuperuserLocale.Text( "Protected by rank immunity. You cannot moderate this player." )
 			: refusal == "" ? "" : SuperuserLocale.Text( "No moderation actions available" );
 		ModuleViews( head );
-		UpdateTabs( head );
 		_moderation.Fill( head );
 		FillOverview( head );
 		FillConnectionFacts( head );
@@ -552,7 +688,8 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 
 	void ModuleViews( SuperuserMenuProfile head )
 	{
-		_extensions.Target( head.SteamId );
+		if ( _viewVersion != _data.ViewVersion ) SyncTabs();
+		UpdateTabs( head );
 		_viewVersion = _data.ViewVersion;
 		_labelVersion = SuperuserHost.Find( Game.ActiveScene )?.LabelVersion ?? 0;
 		_badges.DeleteChildren( true );
@@ -585,11 +722,8 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 		_connPane.SetClass( "hidden", !conn );
 		_linkedCount.SetClass( "hidden", !linked || head.LinkedCount <= 0 );
 		if ( linked && head.LinkedCount > 0 ) _linkedCount.Set( head.LinkedCount.ToString(), head.EvasionScore >= AlertScore( head ) ? "error" : "warn" );
-		if ( (_tab == "anticheat" && !_flagsShown) || (_tab == "linked" && !linked && !conn) )
-		{
-			_tabs.Set( "overview", false );
-			SwitchTab( "overview" );
-		}
+		var unavailable = (_tab == "anticheat" && !_flagsShown) || (_tab == "linked" && !linked && !conn);
+		SwitchTab( unavailable ? "overview" : _tab );
 	}
 
 	void FillOverview( SuperuserMenuProfile head )

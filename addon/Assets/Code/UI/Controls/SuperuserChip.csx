@@ -11,6 +11,7 @@ public sealed class SuperuserChip : Sandbox.UI.Panel
 	{
 		AddClass( "superuser-chip" );
 		_text = AddChild( new SuperuserStatusMark( "" ) );
+		_text.AddClass( "badge-caption" );
 		Set( text, state );
 	}
 

@@ -12,9 +12,9 @@ public static class SBServicesCatalog
 		SBCatalog.Add( "timers.clear", "", "int", "any", "Cancel all timers belonging to this module. Return the number removed." );
 		SBCatalog.Add( "timers.count", "", "int", "any", "Total occupied timer slots, including paused ones, out of 16." );
 		SBCatalog.Add( "pages.begin", "title:string delay:int", "void", "page", "Start a reader for yourself or the joining player. Delay Accept by 0 to 5 seconds. Close stays available." );
-		SBCatalog.Add( "pages.tab", "label:string", "void", "page", "Start one of up to four tabs. Add one document per tab. Optional for a single page." );
+		SBCatalog.Add( "pages.tab", "label:string", "void", "page", "Start one of up to five tabs. Add one document per tab. Optional for a single page." );
 		SBCatalog.Add( "ui.web_view", "url:string fallback?:string format?:string", "void", "page", "Add a public HTTPS page from a literal or local setting. Show the local fallback without consent. Format: markdown (default) or html." );
-		SBCatalog.Add( "ui.html_view", "content:string format?:string", "void", "page", "Add native content. Format: html (default) or markdown. No scripts, CSS, forms or automatic subresources." );
+		SBCatalog.Add( "ui.html_view", "content:string format?:string", "void", "page", "Add native content. Format: html (default) or markdown. Local HTML supports simple text styles in a style tag. No scripts, forms or automatic subresources." );
 		SBCatalog.Add( "pages.show", "", "bool", "page", "Present this handler's completed reader. Returns false on rate limit or if the target left." );
 		SBCatalog.Add( "pages.trusted", "url:string", "bool", "any", "Check the owner's exact HTTPS domain list without making a network request." );
 		SBCatalog.Add( "http.get", "url:string key:string", "bool", "http", "At startup or by command, request a public document from a trusted literal HTTPS URL. No query, cookies, redirects or headers. False if unavailable or throttled." );

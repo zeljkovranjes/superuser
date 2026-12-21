@@ -8,8 +8,34 @@
 	gap: $s-2;
 	.sb-paragraph { flex-wrap: wrap; align-items: center; min-height: $s-2; flex-shrink: 0; }
 	.sb-copy, .sb-code { flex-shrink: 1; max-width: 100%; white-space: pre-wrap; word-break: break-word; font-size: $fs-body; color: $text-soft; }
+	.sb-word-gap { margin-left: 0.25em; }
 	.sb-copy.sb-bold, .sb-h1 .sb-copy, .sb-h2 .sb-copy, .sb-h3 .sb-copy { font-weight: 700; color: $text-strong; }
 	.sb-italic { font-style: italic; }
+	.sb-h4 .sb-copy, .sb-h5 .sb-copy, .sb-h6 .sb-copy, .md-head .sb-copy { font-weight: 700; }
+	.md-strike { text-decoration: line-through; }
+	.md-sup, .md-sub { font-size: $fs-kbd; }
+	.md-sup { align-self: flex-start; }
+	.md-sub { align-self: flex-end; }
+	.md-break { width: 100%; height: 0; flex-shrink: 0; }
+	.md-task { width: 15px; height: 15px; margin-right: $s-2; border: 1px solid $hairline; border-radius: $radius-compact; align-items: center; justify-content: center; }
+	.md-task .superuser-icon { font-size: $fs-kbd; color: $status-ok-soft; }
+	.md-quote { border-left: 2px solid $status-info; }
+	.md-fence, .md-table, .md-details, .md-picture { flex-direction: column; flex-shrink: 0; width: 100%; min-width: 0; }
+	.md-fence { background-color: $bg-recessed; border: 1px solid $hairline; border-radius: $radius-popover; padding: $s-2; }
+	.md-language { font-family: $font-ui; font-size: $fs-kbd; color: $text-2; white-space: nowrap; text-overflow: ellipsis; }
+	.md-fence .sb-code { padding: 0; background-color: transparent; }
+	.md-summary { cursor: pointer; pointer-events: all; gap: $s-1; &:hover { background-color: $tone-hover; } }
+	.md-summary .expanded { transform: rotate(90deg); }
+	.md-details { gap: $s-2; padding-left: $s-3; &.hidden { display: none; } }
+	.md-table { border: 1px solid $hairline; border-radius: $radius-compact; overflow-x: scroll; }
+	.md-row { flex-shrink: 0; min-width: 100%; border-bottom: 1px solid $hairline; &:last-child { border-bottom: 0; } }
+	.md-head { background-color: $tone-active; }
+	.md-cell { flex-basis: 0; flex-grow: 1; min-width: 76px; padding: $s-2; border-right: 1px solid $hairline; &:last-child { border-right: 0; } }
+	.md-image-action { max-width: 100%; white-space: normal; word-break: break-word; font-size: $fs-label; }
+	.md-picture-crop { position: relative; height: 220px; width: 100%; flex-shrink: 0; overflow: hidden; border-radius: $radius-popover; }
+	.md-picture-crop.animated { width: 240px; max-width: 100%; height: auto; aspect-ratio: 1.333333; }
+	.md-picture-surface { width: 100%; height: 100%; background-size: contain; background-position: center; background-repeat: no-repeat; }
+	.md-picture-surface.atlas { position: absolute; left: 0; top: 0; width: 400%; height: 400%; background-size: 100% 100%; }
 	.sb-ordered { padding-left: $s-2; }
 	.sb-code { font-family: $font-ui; font-size: $fs-kbd; border-radius: $radius-compact; background-color: $bg-recessed; color: $tag-config; padding: $s-1 $s-2; }
 	.sb-h1 .sb-copy { font-size: 22px; }

@@ -1,8 +1,8 @@
 ui.page("Basic Anticheat","shield",perm:"basicanticheat.review");
 ui.tabs(["Live Alerts","Checks & Thresholds","Exemptions"]);
 ui.records("alerts",perm:"basicanticheat.review",journal:"anticheat",inspect:"Anticheat",
-    actions:"Reset VL:acreset,Exempt 5m:acexempt",review:"Review:acreview,Link Ban:aclinkban,Send Feedback:acfeedback",
-    placeholder:"Search player, check or measurements...");
+	actions:"Reset VL:acreset,Exempt 5m:acexempt",review:"Review:acreview,Link Ban:aclinkban,Send Feedback:acfeedback",
+	placeholder:"Search player, check or measurements...");
 ui.stack();
 ui.settings("Policy");
 ui.settings("Movement");
@@ -17,34 +17,90 @@ ui.end();
 ui.end();
 ui.end();
 
-ui.profileTab("Anticheat",perm:"basicanticheat.review");
-ui.records("risk",perm:"basicanticheat.review",actions:"Reset VL:acreset,Exempt 5m:acexempt,Return:accorrect,Kick:ackick,Ban:acban");
-ui.records("history",perm:"basicanticheat.review",journal:"anticheat",review:"Review:acreview,Link Ban:aclinkban,Send Feedback:acfeedback");
+ui.profileTab("Anticheat",perm:"basicanticheat.review",order:1);
+ui.records("risk",perm:"basicanticheat.review",layout:"summary",unit:"VL",empty:"Live status unavailable while offline",
+	actions:"Reset Score:acreset,Exempt (5m):acexempt,Spectate:@spectate",bannerAction:"Revoke:acrevoke",
+	dangerMenu:"Punish",dangerActions:"Return:accorrect,Kick:ackick,Ban:acban");
+ui.records("history",perm:"basicanticheat.review",journal:"anticheat",layout:"feed",events:"Watch",
+	filters:"All,Movement,Combat,Network / Exploits,Custom / Other",
+	emptyIcon:"moderation",empty:"No violations recorded",emptyHint:"Monitoring active · 0 flags this session",
+	review:"Review:acreview,Link Ban:aclinkban,Send Feedback:acfeedback");
 ui.end();
 
 on("ui.query")(viewer,key,start) {
-    if key!="risk" && key!="exemptions" { return; }
-    let now=server.clock(); let count=people.count(); let i=start; let subject=ui.subject();
-    while i<count && i<start+8 {
-        let p=people.at(i); let id=p.id;
-        if key=="exemptions" || id==subject {
-            let scope="";
-            if buffer.time("x"+id,0)>now { scope=buffer.at("x"+id,0)+" (temporary)"; }
-            if text.contains(","+settings.ranks+",",","+p.rank+",") { scope="Rank: "+p.rank; }
-            if key=="risk" {
-                let vl=text.number(buffer.at("v"+id,0))*math.pow(0.5,math.max(0,now-buffer.time("v"+id,0))/settings.half_life);
-                let ceiling=math.max(settings.high,settings.medium);
-                let tone="success"; let risk="Clean";
-                if vl>=settings.medium { tone="warning"; risk="Elevated"; }
-                if vl>=ceiling { tone="danger"; risk="High Risk"; }
-                if scope=="" { scope="None"; }
-                ui.meter(risk,math.round(vl*10)/10,ceiling,tone);
-                ui.item(id,"Ping: "+metrics.ping(p)+" ms","","Exemption: "+scope);
-                return;
-            }
-            if scope!="" { ui.item(id,p.name,id,scope,"","",id); }
-        }
-        i=i+1;
-    }
-    if i<count { ui.more(); }
+	let i=start;
+	if key=="history" {
+		while i<start+8 {
+			let id=ui.entry(i,"id");
+			if id=="" { return; }
+			let check=ui.entry(i,"detail:check_name");
+			let category=ui.entry(i,"detail:category");
+			// Legacy module grants have no actor or category. Staff actions are not flags.
+			if ui.entry(i,"actor")=="" && category!="staff" && !(category=="" && check=="exempt") {
+				let group="Custom / Other";
+				if category=="movement" { group="Movement"; }
+				if category=="combat" { group="Combat"; }
+				if category=="network" { group="Network / Exploits"; }
+				if check=="" { check=ui.entry(i,"summary"); }
+				let detail=ui.entry(i,"details");
+				let action=ui.entry(i,"subtitle");
+				if action=="Alerted" { detail=text.replace(detail,"action=Logged","action=Alerted"); }
+				if action=="" { action=ui.entry(i,"detail:action"); }
+				if action=="" { action="Logged"; }
+				if ui.entry(i,"detail:cancelled")=="true" { action="Blocked"; }
+				let status=ui.entry(i,"status");
+				if status=="confirmed_kick" { action="Kicked"; }
+				if status=="confirmed_ban" { action="Banned"; }
+				let tone="danger";
+				if action=="Logged" { tone="info"; }
+				if action=="Alerted" { tone="warning"; }
+				let delta=ui.entry(i,"detail:vl_added");
+				if delta!="" { delta="+"+delta+" VL"; }
+				ui.item(id,delta,action,check,group,detail,"","","",tone);
+			}
+			i=i+1;
+		}
+		if ui.entry(i,"id")!="" { ui.more(); }
+		return;
+	}
+	if key!="risk" && key!="exemptions" { return; }
+	let now=server.clock(); let count=people.count(); let subject=ui.subject();
+	while i<count && i<start+8 {
+		let p=people.at(i); let id=p.id;
+		if key=="exemptions" || id==subject {
+			let scope="";
+			let left=math.ceiling(buffer.time("x"+id,0)-now);
+			if left>0 {
+				let x=buffer.at("x"+id,0);
+				let kind=text.part(x,0);
+				scope=text.upper(text.slice(kind,0,1))+text.slice(kind,1,16)+" checks paused · "+math.floor(left/60)+"m "+(left%60)+"s remaining · by "+text.part(x,1);
+			} else {
+				if text.contains(","+settings.ranks+",",","+p.rank+",") { scope="Exempt rank: "+p.rank; }
+				if peers.host(p) { scope="Host exempt"; }
+			}
+			if key=="risk" {
+				let vl=text.number(buffer.at("v"+id,0))*math.pow(0.5,math.max(0,now-buffer.time("v"+id,0))/settings.half_life);
+				let ceiling=math.max(settings.high,settings.medium);
+				let tone="success"; let risk="Clean";
+				if vl>=settings.medium { tone="warning"; risk="Elevated"; }
+				if vl>=ceiling { tone="danger"; risk="High Risk"; }
+				if scope!="" { tone="info"; risk="Exempt"; }
+				ui.meter(risk,math.round(vl*10)/10,ceiling,tone);
+				ui.metric("Ping",metrics.ping(p)+" ms");
+				let loss=metrics.packetLoss(p);
+				let label="Unknown";
+				if loss>=0 { label="~"+(math.round(loss*10)/10)+"%"; }
+				ui.metric("Packet Loss",label);
+				ui.metric("Server Tickrate",metrics.tickRate()+" Hz");
+				let actions="";
+				if left<=0 && scope!="" { actions="Reset Score:acreset,Spectate:@spectate,Return:accorrect,Kick:ackick,Ban:acban"; }
+				if viewer.id==id { actions="none"; }
+				ui.item(id,scope,"","","","","","",actions);
+				return;
+			}
+			if scope!="" { ui.item(id,p.name,id,scope,"","",id); }
+		}
+		i=i+1;
+	}
+	if i<count { ui.more(); }
 }
