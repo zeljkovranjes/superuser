@@ -36,6 +36,56 @@
 		gap: $s-1;
 		overflow: hidden;
 	}
+	&.docked
+	{
+		.sb-chat-frame { height: auto; flex-shrink: 1; }
+		.sb-chat-messages { flex-grow: 0; }
+		&.open .sb-chat-frame { padding: 14px; gap: 10px; }
+		&.idle .sb-chat-row
+		{
+			align-self: flex-start;
+			width: auto;
+			max-width: 100%;
+			padding: $s-1 $s-2;
+			background-color: rgba( $bg-window, 0.72 );
+			backdrop-filter: blur( 4px );
+			.sb-chat-line { width: auto; max-width: 100%; }
+		}
+	}
+	&.platform
+	{
+		.sb-chat-row .sb-chat-identity .superuser-avatar { width: 22px; height: 22px; }
+		&.narrow .sb-chat-input .tag-pill.single { display: none; }
+		.sb-chat-input
+		{
+			align-items: center;
+			padding: 0;
+			max-height: 98px;
+			.tag-pill { height: 34px; padding: 0 $s-3; font-size: $fs-label; text-transform: uppercase; }
+			.sb-chat-field
+			{
+				flex-basis: 0;
+				flex-grow: 1;
+				min-width: 0;
+				min-height: 34px;
+				height: auto;
+				align-items: center;
+				gap: $s-1;
+				padding: 0 $s-2;
+				border: 1px solid $control-edge;
+				border-radius: $radius-popover;
+				background-color: $bg-well;
+				&:focus-within { border-color: rgba( $accent, 0.6 ); }
+			}
+			.sb-chat-entry
+			{
+				height: 32px;
+				min-height: 32px;
+				padding: 5px 0 0 0;
+				.content-label { min-height: 24px; }
+			}
+		}
+	}
 	.sb-chat-backdrop
 	{
 		position: absolute;
@@ -138,7 +188,17 @@
 		&.compact { padding: 0 $s-1; }
 		&.fading { opacity: 0; }
 		&.grouped .sb-chat-identity { display: none; }
-		.superuser-chip { max-width: 100%; overflow: hidden; }
+		.superuser-chip.status-badge
+		{
+			max-width: 100%;
+			min-height: 22px;
+			height: auto;
+			overflow: hidden;
+			padding-top: 0;
+			padding-bottom: 0;
+			.badge-caption { min-width: 0; align-items: center; }
+			.badge-caption > label { line-height: 135%; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+		}
 		.sb-chat-identity
 		{
 			max-width: 100%;
@@ -183,7 +243,7 @@
 			.superuser-icon-button { width: 22px; height: 22px; }
 		}
 		.sb-chat-gradient { min-width: 0; max-width: 100%; flex-wrap: wrap; }
-		.sb-chat-glyph { flex-shrink: 0; white-space: pre; }
+		.sb-chat-glyph { flex-shrink: 0; white-space: pre; line-height: 135%; }
 		.sb-chat-badge { border: 1px solid $chip-edge; }
 		.sb-chat-badge.neutral-fill { background-color: $tone-active; }
 		.strong { font-weight: 700; }

@@ -33,5 +33,8 @@ public sealed class SBWorldSignalHub : Component, Global.IPlayerEvents, Global.I
 	public void OnExploded( ExplosionEvent e, GameObject explosion ) { if ( Networking.IsHost && !e.Cancelled ) _feed?.Blast( e ); }
 	public void OnPostSpawn( Global.ISpawnEvents.PostSpawnData e ) { if ( Networking.IsHost ) _feed?.Placed( e.Player, e.Objects, e.Spawner, null ); }
 	public void OnToolAction( IToolActionEvents.ActionData e ) { if ( Networking.IsHost && !e.Cancelled ) _feed?.Tool( e ); }
-	public void OnPostToolAction( IToolActionEvents.PostActionData e ) { if ( Networking.IsHost && e.Tool is not null ) _feed?.Placed( e.Player, e.CreatedObjects, null, e.Tool ); }
+	// The adapter publishes only after placement rules have accepted the objects.
+	public bool DenyWeld( Connection actor, string tool, GameObject first, GameObject second, Vector3 start, Vector3 end )
+		=> _feed is not null && _feed.DenyWeld( actor, tool, first, second, start, end );
+	public void Applied( IToolActionEvents.PostActionData e ) => _feed?.Placed( e.Player, e.CreatedObjects, null, e.Tool );
 }

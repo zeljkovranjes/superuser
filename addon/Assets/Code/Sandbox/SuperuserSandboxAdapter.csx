@@ -15,6 +15,7 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 	SuperuserPropSignals _signals;
 	SuperuserHostState _policyHost;
 	SBGameNoclip _noclip = new SBGameNoclip();
+	SBGameWeld _weld;
 	string _registeredTools;
 	float _nextTools;
 	SuperuserSandboxScoreboard _scoreboard = new SuperuserSandboxScoreboard();
@@ -80,7 +81,7 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 		// Independent from map-contact filters; one component ending cannot clear another's pairs.
 		foreach ( var pair in _ghosts )
 		{
-			if ( pair.Body != body ) continue;
+			if ( pair.Module is not null || pair.Body != body ) continue;
 			pair.Set( mask );
 			if ( mask == 0 ) pair.Clear();
 			return;
@@ -128,6 +129,50 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 	public override void ScriptStop( string module )
 	{
 		if ( _actions is not null ) _actions.Stop( this, module );
+		if ( !SuperuserHost.IsHostMachine() || GameObject.IsDestroyed ) return;
+		for ( var i = _ghosts.Count - 1; i >= 0; i-- )
+		{
+			var pair = _ghosts[i];
+			if ( pair.Module == module && pair.Body.IsValid() && !pair.Body.IsDestroyed )
+				TemporaryCollision( module, pair.Body, 0f, false, Vector3.Zero );
+		}
+	}
+
+	public SuperuserCommandResult ScriptCollision( string module, GameObject body, string value, Vector3? destination = null )
+	{
+		var restore = value == "on" && destination is null;
+		var seconds = SuperuserArgumentParser.IsNumber( value ) ? (float)SuperuserArgumentParser.ReadNumber( value ) : 0f;
+		if ( !restore && !(seconds >= 0.25f && seconds <= 10f) )
+			return SuperuserCommandResult.Refused( "invalid", "Choose a collision window of 0.25 to 10 seconds." );
+		var found = false;
+		foreach ( var pair in _ghosts )
+		{
+			if ( pair.Module is null || pair.Body != body || pair.Until <= RealTime.Now ) continue;
+			if ( pair.Module != module ) return SuperuserCommandResult.Refused( "conflict", "Another module controls this collision window." );
+			found = true;
+			break;
+		}
+		if ( !found && restore ) return SuperuserCommandResult.Refused( "nochange", "No active collision window for this module." );
+		if ( !found && _ghosts.Count >= SuperuserArgumentParser.MaximumOnlinePlayers )
+			return SuperuserCommandResult.Refused( "conflict", "Too many active collision windows." );
+		TemporaryCollision( module, body, seconds, destination.HasValue, destination ?? Vector3.Zero );
+		return SuperuserCommandResult.Success( restore ? "Restored collision." : $"Temporarily disabled collision for {seconds}s." );
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void TemporaryCollision( string module, GameObject body, float seconds, bool stack, Vector3 destination )
+	{
+		if ( !FromHost() || body is null || !body.IsValid() ) return;
+		for ( var i = _ghosts.Count - 1; i >= 0; i-- )
+		{
+			var old = _ghosts[i];
+			if ( old.Body != body || old.Module != module ) continue;
+			old.Clear();
+			_ghosts.RemoveAt( i );
+		}
+		if ( seconds <= 0f ) return;
+		var pair = new SBContactCollision { Body = body, Module = module, Mask = stack ? 1 : 7, Until = RealTime.Now + seconds };
+		if ( pair.Refresh( stack ? destination : null ) ) _ghosts.Add( pair );
 	}
 
 	// The host chooses both the exact spawn and the destination. Only the machine simulating that spawn moves it.
@@ -463,6 +508,8 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 	// also works out which player grabs the modules refuse
 	protected override void OnUpdate()
 	{
+		// Another pre-action listener can veto a weld after us, with no post event.
+		_weld?.Clear();
 		var host = SuperuserHost.Find( Scene );
 		if ( host is null ) return;
 		if ( SuperuserHost.IsHostMachine() && host.Adapter == this && host.State is not null && host.State.IsReady
@@ -573,6 +620,20 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 		if ( state.Vanish.Quiets( e.Player ) || Interactions is not null && Interactions.Busy( e.Player ) ) { e.Cancelled = true; return; }
 		if ( state.Modules.Scripts.Active.Count == 0 ) return;
 		var at = e.Transform.Position;
+		var point = SBGeometry.Point( at.x, at.y, at.z );
+		if ( _contacts is not null )
+		{
+			var mode = SpawnTool( e );
+			if ( mode != "" )
+			{
+				foreach ( var script in state.Modules.Scripts.Active )
+				{
+					if ( script.Contacts is null || !script.Contacts.Attempt( e.Player, "tool", mode, point, null ) ) continue;
+					e.Cancelled = true;
+					return;
+				}
+			}
+		}
 		var prefab = e.Spawner is null ? null : e.Spawner.Prefab;
 		var asset = SBGameExports.Path( prefab );
 		if ( asset == "" && e.Spawner is not null ) asset = (e.Spawner.Data ?? "").ToLowerInvariant();
@@ -581,8 +642,19 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 		else if ( e.Spawner is EntitySpawner || e.Spawner is MountPrefabSpawner ) kind = "entity.spawn";
 		var prior = SpawnContext;
 		SpawnContext = e;
-		try { e.Cancelled = state.Modules.SandboxEvent( state, "prop_spawn", e.Player, null, kind, asset, SBGeometry.Point( at.x, at.y, at.z ) ); }
+		try { e.Cancelled = state.Modules.SandboxEvent( state, "prop_spawn", e.Player, null, kind, asset, point ); }
 		finally { SpawnContext = prior; }
+	}
+
+	// These modes use the spawn pipeline instead of FireToolAction. Holding a toolgun
+	// during an unrelated spawn-menu request does not make that request a tool action.
+	static string SpawnTool( Global.ISpawnEvents.SpawnData e )
+	{
+		if ( e.Player is null || e.Spawner is null ) return "";
+		var player = Player.FindForConnection( e.Player );
+		var mode = player?.GetComponentInChildren<SpawnerTool>( true );
+		if ( mode is not null && mode.Spawner == e.Spawner ) return "spawnertool";
+		return e.Spawner is DuplicatorSpawner ? "duplicatortool" : "";
 	}
 
 	public void OnToolAction( IToolActionEvents.ActionData e )
@@ -590,9 +662,22 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 		var state = State();
 		if ( state is null || e.Cancelled || e.Player is null ) return;
 		if ( state.Vanish.Quiets( e.Player ) || Interactions is not null && Interactions.Busy( e.Player ) ) { e.Cancelled = true; return; }
-		if ( state.Modules.Scripts.Active.Count == 0 || e.Tool is null ) return;
-		var tool = e.Tool.TypeDescription.ToString().ToLowerInvariant();
-		e.Cancelled = state.Modules.SandboxEvent( state, "tool", e.Player, SBGameExports.Aim( this, e.Player ), tool, "", "" );
+		if ( e.Tool is null ) return;
+		if ( state.Modules.Scripts.Active.Count > 0 )
+		{
+			var tool = e.Tool.TypeDescription.ToString().ToLowerInvariant();
+			var hit = SBGameExports.Aim( this, e.Player );
+			var aimed = hit.Hit && !hit.StartedSolid;
+			// A map surface can be thousands of units away from its object's origin.
+			var at = hit.EndPosition;
+			var point = aimed && _contacts is not null ? SBGeometry.Point( at.x, at.y, at.z ) : "";
+			e.Cancelled = state.Modules.SandboxEvent( state, "tool", e.Player, aimed ? hit.GameObject : null, tool, "", point );
+		}
+		if ( !e.Cancelled && e.Tool is WeldTool && e.Input == ToolInput.Primary )
+		{
+			_weld ??= new SBGameWeld();
+			_weld.Begin( e );
+		}
 	}
 
 	bool BlockedWeapon( Connection player, string path )
@@ -672,6 +757,7 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 	{
 		var state = State();
 		if ( state is null || !state.IsReady || e.Objects is null || e.Objects.Count == 0 ) return;
+		if ( _contacts is not null && RejectedPlacement( state, e.Player, SpawnTool( e ), e.Objects, false ) ) return;
 		if ( Weapons is not null )
 		{
 			foreach ( var root in e.Objects )
@@ -686,10 +772,33 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 		state.Activity.Write( state, "spawns", e.Player, what, null, first is not null && first.IsValid() ? first.Name : "" );
 	}
 
+	// Roll back only this action's new objects. Never destroy an anchor's parent or network root.
+	static bool RejectedPlacement( SuperuserHostState state, Connection actor, string tool, List<GameObject> created, bool constraint )
+	{
+		if ( tool == "" ) return false;
+		foreach ( var script in state.Modules.Scripts.Active )
+		{
+			if ( script.Contacts is null || !script.Contacts.DeniesPlacement( actor, tool, created, constraint ) ) continue;
+			foreach ( var item in created )
+				if ( item is not null && item.IsValid() && !item.IsDestroyed ) item.Destroy();
+			return true;
+		}
+		return false;
+	}
+
 	public void OnPostToolAction( IToolActionEvents.PostActionData e )
 	{
 		var state = State();
 		if ( state is null || !state.IsReady || e.Tool is null ) return;
+		var hub = GameObject.Components.Get<SBWorldSignalHub>();
+		if ( e.Tool is WeldTool && e.Input == ToolInput.Primary && _weld is not null )
+		{
+			try { if ( _weld.Reject( state, hub, e ) ) return; }
+			finally { _weld.Clear(); }
+		}
+		else if ( _contacts is not null && e.CreatedObjects is not null && e.CreatedObjects.Count > 0
+			&& RejectedPlacement( state, e.Player, e.Tool.TypeDescription.ToString(), e.CreatedObjects, e.Tool is BaseConstraintToolMode ) ) return;
+		hub?.Applied( e );
 		state.Activity.Write( state, "tools", e.Player, "used", null, e.Tool.Name );
 	}
 

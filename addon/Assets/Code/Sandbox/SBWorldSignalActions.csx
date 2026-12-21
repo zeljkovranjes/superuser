@@ -61,6 +61,17 @@ public static class SBWorldSignalActions
 			go.Network.Refresh();
 			return SuperuserCommandResult.Success( "Removed visual component from " + label );
 		}
+		if ( name == "scene.collision" )
+		{
+			var rigid = go.Components.Get<Rigidbody>();
+			if ( rigid is null || !rigid.Active || go.Tags.Has( "constraint" ) || go.Components.Get<BaseChair>( all ) is not null ) return Denied();
+			if ( args[2].Text != "true" )
+			{
+				if ( Player.IsHeld( go ) || go.Components.Get<ModelPhysics>( all ) is not null ) return Denied();
+				foreach ( var child in go.Children ) if ( child.Components.Get<PhysicsFilter>() is null ) return Denied();
+			}
+			return view.Adapter.ScriptCollision( view.Script.Program.Id, go, args[2].Text == "true" ? "on" : args.Count > 3 ? args[3].Text : "2" );
+		}
 		if ( go.Children.Count != 0 || Player.IsHeld( go ) ) return Denied();
 		if ( name == "scene.remove" )
 		{

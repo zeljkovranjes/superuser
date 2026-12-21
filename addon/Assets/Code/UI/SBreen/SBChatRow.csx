@@ -15,7 +15,8 @@ public sealed class SBChatRow
 	public Sandbox.UI.Panel Panel;
 	string _clock = SBChatText.Clock( "HH:mm:ss UTC", DateTime.UtcNow );
 	int _tokens;
-	bool _media;
+	string _media;
+	public SBChatTrayTile Attachment;
 	SBChatMarkdown _format;
 	Sandbox.UI.Panel _line;
 	int _breaks;
@@ -23,7 +24,8 @@ public sealed class SBChatRow
 	public void Draw( SBChatView view, Sandbox.UI.Panel parent, SBChatLayout layout )
 	{
 		_tokens = 0;
-		_media = false;
+		_media = "";
+		Attachment = null;
 		Cost = 8 + Segments.Items.Count + Math.Min( Tag.Length, 64 );
 		Panel = parent.AddChild<Sandbox.UI.Panel>( "sb-chat-row" );
 		Panel.SetClass( "compact", layout.Compact );
@@ -51,8 +53,8 @@ public sealed class SBChatRow
 			var author = SuperuserText.Clip( Literal( identity, Name + ":", "sb-chat-author" ) );
 			if ( layout.RankColor ) Tint( author, Ink, false );
 		}
-		else if ( Name != "" ) StatusBadge.Add( _line, "Module: " + Name, "permissions" );
-		else StatusBadge.Add( _line, SuperuserLocale.Text( "System" ), "info" );
+		else if ( Name != "" ) Chip( _line, "Module: " + Name, "permissions" );
+		else Chip( _line, SuperuserLocale.Text( "System" ), "info" );
 		foreach ( var piece in Segments.Items )
 		{
 			var kind = SBChatText.Field( piece, "type" );
@@ -71,6 +73,15 @@ public sealed class SBChatRow
 			else Body( view, piece );
 		}
 		if ( view.Previewing ) return;
+		if ( _media != "" )
+		{
+			// Keep the author and the caption on their text baseline, independent of the image height.
+			if ( _line.ChildrenCount == 0 ) _line.Delete( true );
+			else if ( Sender != "" && Channel == "" && _breaks == 0 && _line.ChildrenCount == 1 ) _line.AddClass( "identity-only" );
+			var block = Panel.AddChild<Sandbox.UI.Panel>( "sb-chat-attachment" );
+			block.SetClass( "indented", layout.Avatar && Sender != "" && Channel == "" );
+			Attachment = block.AddChild( new SBChatTrayTile( view, null, _media, true ) );
+		}
 		var tools = Panel.AddChild<Sandbox.UI.Panel>( "sb-chat-tools" );
 		Literal( tools, _clock, "sb-chat-time" );
 		if ( !string.IsNullOrEmpty( QuoteId ) && layout.Rich )
@@ -121,7 +132,7 @@ public sealed class SBChatRow
 			{
 				if ( _format is not null && _format.Quote ) _line.AddClass( "sb-chat-quote" );
 				if ( !split ) Span( view, piece, line, "sb-chat-span" );
-				else if ( _format is not null && _format.Url != "" ) Anchor( view, piece, line, _format.Url );
+				else if ( _format is not null && _format.Url != "" ) Link( view, piece, _format.Url, line );
 				else Inline( view, piece, line );
 			}
 			if ( end < 0 ) return;
@@ -200,19 +211,15 @@ public sealed class SBChatRow
 		if ( start < text.Length ) Span( view, piece, text.Substring( start ), "sb-chat-span" );
 	}
 
-	void Link( SBChatView view, SBValue piece, string url )
+	void Link( SBChatView view, SBValue piece, string url, string text = "" )
 	{
-		if ( !_media && view.Layout.Media && SBChatTray.Attach( view, _line, url ) )
+		if ( _media == "" && !view.Previewing && SBMediaPolicy.Allowed( url, view.Layout ) )
 		{
-			_media = true;
+			_media = url;
 			Cost += 8;
-			return;
+			if ( text == "" || text == url ) return;
 		}
-		Anchor( view, piece, url, url );
-	}
-
-	void Anchor( SBChatView view, SBValue piece, string text, string url )
-	{
+		if ( text == "" ) text = url;
 		if ( !view.Layout.Rich || SBWebPolicy.Host( url ) == "" ) { Span( view, piece, text, "sb-chat-span" ); return; }
 		var label = Literal( _line, text, "sb-chat-span sb-chat-link" );
 		Decorate( label, piece );
@@ -254,9 +261,18 @@ public sealed class SBChatRow
 		label.AddEventListener( "onclick", select );
 	}
 
-	static void Badge( Sandbox.UI.Panel parent, string text, string color, string background )
+	SuperuserChip Chip( Sandbox.UI.Panel parent, string text, string tone )
 	{
-		var badge = StatusBadge.Add( parent, text, "" );
+		// Use the same font metrics as adjacent text, including custom chat fonts and sizes.
+		var badge = StatusBadge.Add( parent, text, tone );
+		badge.Style.FontFamily = Panel.Style.FontFamily;
+		badge.Style.FontSize = Panel.Style.FontSize;
+		return badge;
+	}
+
+	void Badge( Sandbox.UI.Panel parent, string text, string color, string background )
+	{
+		var badge = Chip( parent, text, "" );
 		badge.AddClass( "sb-chat-badge" );
 		badge.SetClass( "neutral-fill", !SBChatLayout.Color( background ) );
 		Tint( badge, color, false );

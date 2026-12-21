@@ -13,6 +13,7 @@ public sealed class SBContactPawn
 	BaseCombatWeapon _holstered;
 	bool _deferEquip;
 	Guid _checked;
+	ToolMode _checkedMode;
 	Vector3 _motion = Vector3.One;
 	float _gravity = 1f;
 	Guid _fire;
@@ -59,7 +60,7 @@ public sealed class SBContactPawn
 		if ( inventory is null ) return false;
 		var weapon = inventory.ActiveWeapon;
 		if ( weapon is null || !weapon.IsValid() ) { _checked = Guid.Empty; return false; }
-		return _checked != weapon.GameObject.Id;
+		return _checked != weapon.GameObject.Id || weapon is Toolgun gun && _checkedMode != gun.GetCurrentMode();
 	}
 
 	public void Enforce()
@@ -80,6 +81,7 @@ public sealed class SBContactPawn
 	void Check( PlayerInventory inventory, BaseCombatWeapon weapon )
 	{
 		_checked = weapon.GameObject.Id;
+		_checkedMode = weapon is Toolgun gun ? gun.GetCurrentMode() : null;
 		var deny = Disarmed( SBGameExports.Path( weapon.GameObject ) );
 		foreach ( var layer in Layers ) if ( layer.Holster && layer.Weapon == _checked ) deny = true;
 		if ( !deny ) { _holstered = null; return; }

@@ -196,14 +196,19 @@ public sealed class SBContacts
 	public bool Attempt( Connection actor, string action, string asset, string point, Connection other ) => Decide( actor, action, asset, point, other, false );
 	public bool Probe( Connection actor, string action, string asset ) => Decide( actor, action, asset, "", null, true );
 
-	bool Decide( Connection actor, string action, string asset, string point, Connection other, bool probe )
+	bool CanDecide( Connection actor )
 	{
 		Scale = 1f;
 		if ( !Live() || !Instance.Listens( "contact.attempt" ) || _scope is not null ) return false;
 		var id = SuperuserHostState.PlayerId( actor );
 		if ( id is null || Instance.State.FindPlayer( id ) != actor || Instance.State.Vanish.IsVanished( id ) ) return false;
 		Refresh();
-		if ( _rows.Count == 0 ) return false;
+		return _rows.Count > 0;
+	}
+
+	bool Decide( Connection actor, string action, string asset, string point, Connection other, bool probe )
+	{
+		if ( !CanDecide( actor ) ) return false;
 		var pawn = Host.Adapter.Body( actor );
 		var target = point == "" ? null : Point( point );
 		if ( target is not null && Review( actor, action, asset, other, probe, target ) ) return true;
@@ -211,6 +216,39 @@ public sealed class SBContacts
 		if ( pawn is null || !pawn.IsValid() || pawn.IsDestroyed || _stopped || Instance.Failed ) return false;
 		var row = At( SBContactSubject.Hull( pawn ) );
 		return row is not null && row != target && Review( actor, action, asset, other, probe, row );
+	}
+
+	public bool DeniesSpan( Connection actor, string tool, Vector3 a, Vector3 b )
+	{
+		if ( !CanDecide( actor ) ) return false;
+		Sweep( new BBox( a, a ), new BBox( b, b ) );
+		foreach ( var index in _path.Winners )
+			if ( index >= 0 && Review( actor, "tool", tool, null, false, _rows[index] ) ) return true;
+		return false;
+	}
+
+	// The pre-action event doesn't carry placement transforms. Check the actual outputs,
+	// including the line between paired anchors, using the same priority rules as movement.
+	public bool DeniesPlacement( Connection actor, string tool, List<GameObject> created, bool constraint )
+	{
+		var first = 0;
+		if ( constraint && created.Count >= 2 && created[0].IsValid() && created[1].IsValid() )
+		{
+			if ( DeniesSpan( actor, tool, created[0].WorldPosition, created[1].WorldPosition ) ) return true;
+			first = 2;
+		}
+		if ( first == created.Count || !CanDecide( actor ) ) return false;
+		SBContactRow previous = null;
+		for ( int i = first; i < created.Count; i++ )
+		{
+			var item = created[i];
+			if ( item is null || !item.IsValid() || item.IsDestroyed ) continue;
+			var at = item.WorldPosition;
+			var row = At( new BBox( at, at ) );
+			if ( row is not null && row != previous && Review( actor, "tool", tool, null, false, row ) ) return true;
+			previous = row;
+		}
+		return false;
 	}
 
 	bool Review( Connection actor, string action, string asset, Connection other, bool probe, SBContactRow row )
@@ -318,6 +356,13 @@ public sealed class SBContacts
 		_roots.Clear();
 	}
 
+	void Sweep( BBox from, BBox to )
+	{
+		_path.Begin( _rows.Count );
+		for ( var i = 0; i < _rows.Count; i++ ) _rows[i].Volume.Sweep( _path, i, from, to );
+		_path.Finish();
+	}
+
 	void Visit( SBContactSubject subject, BBox bounds, float now )
 	{
 		if ( !bounds.Mins.IsFinite || !bounds.Maxs.IsFinite || !subject.Root.WorldPosition.IsFinite || !subject.Root.WorldRotation.IsFinite || !subject.Root.WorldScale.IsFinite ) return;
@@ -327,9 +372,7 @@ public sealed class SBContacts
 		var moving = subject.Sampled && (old.Mins != bounds.Mins || old.Maxs != bounds.Maxs);
 		if ( moving )
 		{
-			_path.Begin( _rows.Count );
-			for ( var i = 0; i < _rows.Count; i++ ) _rows[i].Volume.Sweep( _path, i, old, bounds );
-			_path.Finish();
+			Sweep( old, bounds );
 			foreach ( var index in _path.Winners )
 				if ( !Transition( subject, index < 0 ? null : _rows[index], bounds, now ) ) return;
 		}

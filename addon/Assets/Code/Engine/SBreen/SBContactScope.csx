@@ -101,6 +101,7 @@ public sealed class SBContactScope
 			if ( name == "contact.number" ) return SBDataValue.Number( SuperuserArgumentParser.IsNumber( text ) ? SuperuserArgumentParser.ReadNumber( text ) : 0.0 );
 			if ( name == "contact.member" ) return SBDataValue.Bool( Member( text, Actor ) );
 			var value = args[1].Text;
+			if ( Phase == "tool" && value == Asset ) return SBDataValue.Bool( Row.MatchesTool( text, value ) );
 			return SBDataValue.Bool( Row.Matches( text, value ) || value == Asset && Alternate != "" && Row.Matches( text, Alternate ) );
 		}
 		var spec = SBCatalog.Find( name );

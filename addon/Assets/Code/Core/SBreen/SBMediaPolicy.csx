@@ -5,20 +5,42 @@ public static class SBMediaPolicy
 	public const int MaxUrl = 1024;
 	const string Hex = "0123456789ABCDEF";
 
-	public static bool Allowed( string url, SBChatLayout layout )
+	public static bool Allowed( string url, SBChatLayout layout ) => Source( url, layout ) != "";
+
+	static string Source( string url, SBChatLayout layout )
 	{
-		if ( layout is null || !layout.Media || string.IsNullOrEmpty( url ) || url.Length > MaxUrl ) return false;
+		if ( layout is null || !layout.Media || string.IsNullOrEmpty( url ) || url.Length > MaxUrl ) return "";
 		var host = SBWebPolicy.Host( url );
-		if ( host == "" || url.Length <= 8 + host.Length || url[8 + host.Length] != '/' || url.Contains( '#' ) ) return false;
+		if ( host == "" || url.Length <= 8 + host.Length || url[8 + host.Length] != '/' || url.Contains( '#' ) ) return "";
+		// GIPHY's copy button rotates CDN numbers and can include a tracking path.
+		// Only extract a GIF id. Neither an alias nor its parameters ever reach the gateway.
+		if ( host == "media.giphy.com" || host == "i.giphy.com" || host == "media0.giphy.com" || host == "media1.giphy.com"
+			|| host == "media2.giphy.com" || host == "media3.giphy.com" || host == "media4.giphy.com" )
+		{
+			var path = url.Substring( 8 + host.Length );
+			var query = path.IndexOf( '?' );
+			if ( query >= 0 ) path = path.Substring( 0, query );
+			var parts = path.Split( '/' );
+			if ( (parts.Length == 4 || parts.Length == 5 && parts[2].StartsWith( "v1." )) && parts[1] == "media"
+				&& (parts[parts.Length - 1] == "giphy.gif" || parts[parts.Length - 1] == "200w.gif") )
+			{
+				var id = parts[parts.Length - 2];
+				if ( id.Length < 4 || id.Length > 64 ) return "";
+				foreach ( var c in id ) if ( !char.IsAsciiLetterOrDigit( c ) ) return "";
+				host = "media.giphy.com";
+				url = "https://media.giphy.com/media/" + id + "/200w.gif";
+			}
+		}
 		foreach ( var domain in layout.MediaHosts.Split( ',' ) )
-			if ( host == domain.Trim().ToLowerInvariant() ) return true;
-		return false;
+			if ( host == domain.Trim() ) return url;
+		return "";
 	}
 
 	// Percent-encode the entire nested URL, including any query and signature. No secondary parameters may escape.
 	public static string Path( string url, SBChatLayout layout, SuperuserRemoteText text )
 	{
-		return Allowed( url, layout ) ? Proxy( url, layout.MediaMB, text ) : "";
+		var source = Source( url, layout );
+		return source == "" ? "" : Proxy( source, layout.MediaMB, text );
 	}
 
 	public static string DocumentPath( string url, List<string> approved, SuperuserRemoteText text )

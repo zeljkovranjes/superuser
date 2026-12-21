@@ -2,6 +2,7 @@
 public sealed class SBContactCollision
 {
 	public GameObject Body;
+	public string Module;
 	public int Mask;
 	public float Until;
 	float _next;
@@ -16,14 +17,15 @@ public sealed class SBContactCollision
 		Until = RealTime.Now + 3f;
 	}
 
-	public bool Refresh()
+	public bool Refresh( Vector3? destination = null )
 	{
-		if ( Mask == 0 || RealTime.Now >= Until || Body is null || !Body.IsValid() || Body.IsDestroyed || Body.Components.Get<Player>() is null ) return false;
+		if ( Mask == 0 || RealTime.Now >= Until || Body is null || !Body.IsValid() || Body.IsDestroyed || !Body.IsRoot ) return false;
+		if ( Module is null && Body.Components.Get<Player>() is null ) return false;
 		if ( RealTime.Now < _next ) return true;
 		_next = RealTime.Now + 0.1f;
 		_seen.Clear();
 		var count = 0;
-		if ( Body.IsRoot ) foreach ( var other in Body.Scene.FindInPhysics( new Sphere( Body.WorldPosition, 384f ) ) )
+		foreach ( var other in Body.Scene.FindInPhysics( new Sphere( destination ?? Body.WorldPosition, 384f ) ) )
 		{
 			if ( ++count > 1024 || _seen.Count >= 128 ) break;
 			if ( other is null || !other.IsValid() || other.IsDestroyed || other.Root == Body ) continue;

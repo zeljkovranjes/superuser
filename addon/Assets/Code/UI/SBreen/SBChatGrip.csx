@@ -42,17 +42,32 @@ public sealed class SBChatGrip : Sandbox.UI.Panel
 	{
 		var w = view.Parent.Box.Rect.Width * view.ScaleFromScreen;
 		var h = view.Parent.Box.Rect.Height * view.ScaleFromScreen;
-		var maxW = MathF.Min( SBChatLayout.MaxPanelWidth, w * SBChatLayout.ScreenPercent / 100f );
+		var maxW = MathF.Min( SBChatLayout.MaxPanelWidth, view.Layout.PlatformAnchor ? w : w * SBChatLayout.ScreenPercent / 100f );
 		var maxH = MathF.Min( SBChatLayout.MaxPanelHeight, h * SBChatLayout.ScreenPercent / 100f );
 		if ( resize ) { maxW = MathF.Min( maxW, w - x ); maxH = MathF.Min( maxH, h - y ); }
 		width = MathF.Min( maxW, MathF.Max( width, 264f ) );
 		height = MathF.Min( maxH, MathF.Max( height, 144f ) );
 		x = Math.Clamp( x, 0f, w - width );
 		y = Math.Clamp( y, 0f, h - height );
+		// Sample the old scroll range before the new width reflows messages and GIFs.
+		if ( view.Typing && (resize || !view.Dragging) ) view.MediaResized();
 		view.Style.Width = Sandbox.UI.Length.Pixels( width );
-		view.Style.Height = Sandbox.UI.Length.Pixels( height );
+		view.SetClass( "narrow", width < 328f );
 		view.Style.Left = Sandbox.UI.Length.Pixels( x );
-		view.Style.Top = Sandbox.UI.Length.Pixels( y );
+		if ( view.Layout.PlatformAnchor )
+		{
+			// Save the full rectangle, but use only its bottom edge and height limit for layout.
+			view.Style.Top = null;
+			view.Style.Bottom = Sandbox.UI.Length.Pixels( h - y - height );
+			view.Style.Height = null;
+			view.Style.MaxHeight = Sandbox.UI.Length.Pixels( height );
+		}
+		else
+		{
+			view.Style.Bottom = null;
+			view.Style.Top = Sandbox.UI.Length.Pixels( y );
+			view.Style.Height = Sandbox.UI.Length.Pixels( height );
+		}
 		if ( !save ) return;
 		SuperuserUiMemory.SetFlag( "chat/custom", true );
 		SuperuserUiMemory.SetNumber( "chat/x", (int)x );
@@ -82,6 +97,13 @@ public sealed class SBChatGrip : Sandbox.UI.Panel
 		_view.Dragging = true;
 		_origin = FindRootPanel().MousePosition;
 		_initial = _view.Box.Rect;
+		if ( _view.Layout.PlatformAnchor )
+		{
+			var max = _view.Layout.Height;
+			if ( SuperuserUiMemory.GetFlag( "chat/custom", false ) ) max = SuperuserUiMemory.GetNumber( "chat/height", (int)max );
+			var limit = MathF.Min( max * ScaleToScreen, _view.Parent.Box.Rect.Height * SBChatLayout.ScreenPercent / 100f );
+			_initial = new Rect( _initial.Left, _initial.Bottom - limit, _initial.Width, limit );
+		}
 	}
 
 	void ApplyDrag( bool save )

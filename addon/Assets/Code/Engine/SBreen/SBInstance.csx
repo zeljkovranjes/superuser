@@ -739,11 +739,15 @@ public sealed class SBInstance : SBHost
 			case "players.warn": _owner = SuperuserDispatcher.SuperuserOwner; _action = new List<string> { "warn", _target, args[1].Text }; break;
 			case "players.gag": _owner = SuperuserDispatcher.SuperuserOwner; _action = new List<string> { "gag", _target, args[1].Text, args[2].Text }; break;
 			case "players.ungag": _owner = SuperuserDispatcher.SuperuserOwner; _action = new List<string> { "ungag", _target, args[1].Text }; break;
-			case "players.slay": case "players.respawn": case "players.release": case "players.return": case "players.unstuck": case "players.resetMovement":
+			case "players.slay": case "players.respawn": case "players.release": case "players.return": case "players.unstuck": case "players.resetMovement": case "players.exitNoclip":
 				_action = new List<string> { name.Substring( 8 ).ToLowerInvariant(), _target }; break;
 			case "players.armor": case "players.god": case "players.jail":
 				_action = new List<string> { name.Substring( 8 ), args[1].Text, _target }; break;
-			case "players.teleport": _action = new List<string> { "teleport", args[1].Text + "," + args[2].Text + "," + args[3].Text, _target }; break;
+			case "players.teleport":
+				var point = args[1].Text + "," + args[2].Text + "," + args[3].Text;
+				_action = new List<string> { "teleport", args.Count > 4 ? point + "," + args[4].Text : point, _target }; break;
+			case "players.collision":
+				_action = new List<string> { "collision", args[1].Text == "true" ? "on" : args.Count > 2 ? args[2].Text : "2", _target }; break;
 			case "players.movement":
 				if ( !SuperuserKey.IsValid( args[1].Text ) ) throw new Exception( "Invalid movement key." );
 				_action = new List<string> { "movement", args[1].Text + ":" + args[2].Text, _target }; break;

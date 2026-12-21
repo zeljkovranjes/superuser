@@ -19,6 +19,12 @@ Install modules in game, not by copying folders. The [modules directory](../modu
 
 Not every module adds a sidebar page. For example, **Prop Protection** appears in **Settings**. The [module guides](https://sbox.chomnr.com/superuser/modules/) list the controls and dependencies for each module.
 
+### Bulk commands
+
+By default, a bulk command previews its targets without changing anything. In the command bar or admin menu, choose **Use command**, review the prepared line and press Enter. In chat, repeat the command with the eight-character code from the last line within 30 seconds. If the targets or action change, request a new preview.
+
+Owners can enable **Settings > Moderation > Run bulk commands immediately**. To skip confirmation only for a trusted rank, leave the server setting off and add a rank override, e.g. `/set moderation.instant_bulk true --rank owner`. This also applies to kicks and prop cleanup. It does not grant bulk or action permissions, bypass immunity, raise the 32-player limit or allow bulk bans.
+
 ## Use source from GitHub
 
 **Studio doesn't require a Registry key.** Test on a private server first. The source on `main` can differ from the published release. Install dependencies first: Prop Protection before Anti Prop Griefing, and Basic Anticheat before Replay System.

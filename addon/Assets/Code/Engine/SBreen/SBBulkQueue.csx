@@ -24,22 +24,27 @@ public sealed class SBBulkQueue
 		if ( plan.Targets.Count == 0 ) { Superuser.Refuse( "denied", "No eligible players. Check the selection, permission and immunity." ); return; }
 		if ( _current is not null ) { Superuser.Refuse( "conflict", "A bulk command is still running." ); return; }
 		var label = plan.Handler.BulkAction + " × " + plan.Targets.Count;
-		if ( code == "" )
+		var state = plan.Script.State;
+		if ( code == "" && state.Settings.Registry.ValueFor( SuperuserCoreSettings.InstantBulk, state.Resolver.SettingRanks( plan.Actor ) ) != "true" )
 		{
 			if ( _reviews.Count >= 8 ) { Superuser.Refuse( "conflict", "Too many pending bulk previews. Try again in 30 seconds." ); return; }
 			plan.Code = Guid.NewGuid().ToString().Substring( 0, 8 );
 			plan.Expires = now + SBBulkPolicy.Lifetime;
 			_reviews.Add( plan );
-			Superuser.Reply( label + " (" + plan.Skipped + " ineligible). Preview only. Repeat within 30 seconds with this final argument: " + plan.Code );
+			state.Invocation.Listing = new JsonObject { ["bulkCode"] = JsonValue.Create( plan.Code ) };
+			Superuser.Reply( "Preview: " + label + " (" + plan.Skipped + " ineligible)" );
 			foreach ( var target in plan.Targets )
 			{
 				var details = "";
 				foreach ( var token in target.Tokens ) if ( token != target.Id ) details += " " + SBChatText.Clean( token, 90 );
 				Superuser.Reply( SBChatText.Clean( target.Client.DisplayName, 40 ) + " (" + target.Id + "):" + details );
 			}
+			// Chat shows the newest lines. Keep the code out of the scrolling target list.
+			Superuser.Reply( SBBulkPolicy.Prompt( plan.Code ) );
 			return;
 		}
-		if ( previous is null || previous.Expires <= now || previous.Code != code || !previous.SameActions( plan ) )
+		// An explicit confirmation always refers to a specific preview, even if the owner changed the setting.
+		if ( code != "" && (previous is null || previous.Expires <= now || previous.Code != code || !previous.SameActions( plan )) )
 		{
 			Superuser.Refuse( "denied", "Expired, incorrect or changed bulk preview. Run without a code to review it again." );
 			return;

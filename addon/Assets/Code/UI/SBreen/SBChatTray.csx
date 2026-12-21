@@ -4,6 +4,7 @@ public sealed class SBChatTray
 	const string Sheet = "/Code/UI/SBreen/SBChatTray.scss";
 	SBChatView _view;
 	SuperuserIconButton _button;
+	SuperuserButton _gifs;
 	SBChatTrayPicker _picker;
 	SBChatTrayWheel _wheel;
 	float _pressedAt;
@@ -19,9 +20,17 @@ public sealed class SBChatTray
 			view.StyleSheet.Load( Sheet );
 			view.AddClass( "tray-styled" );
 		}
+		view.SetClass( "compact-gifs", !view.Previewing && view.Layout.Media && SBChatTrayPrefs.Read().Collapse );
+		if ( view.Layout.Media )
+		{
+			System.Action gifs = () => Toggle( true );
+			_gifs = bar.AddChild( new SuperuserButton( "GIF", "ghost sb-tray-gifs", gifs ) );
+			_gifs.AcceptsFocus = !view.Previewing;
+			_gifs.Tooltip = SuperuserLocale.Text( "Browse GIFs" );
+		}
 		var handle = bar.AddChild( new SBChatTrayHandle( this ) );
-		System.Action toggle = Toggle;
-		_button = handle.AddChild( new SuperuserIconButton( "message", SuperuserLocale.Text( "Emoji and GIFs. Hold for reactions." ), view.Layout.WheelKey, toggle ) );
+		System.Action toggle = () => Toggle( false );
+		_button = handle.AddChild( new SuperuserIconButton( "message", SuperuserLocale.Text( "Emoji. Hold for reactions." ), view.Layout.WheelKey, toggle ) );
 		_button.AcceptsFocus = !view.Previewing;
 		if ( !view.Previewing )
 		{
@@ -61,13 +70,6 @@ public sealed class SBChatTray
 		frame.Style.BackgroundPositionY = Sandbox.UI.Length.Percent( -(index / 11) * 100f );
 	}
 
-	public static bool Attach( SBChatView view, Sandbox.UI.Panel parent, string url )
-	{
-		if ( view.Previewing || !SBMediaPolicy.Allowed( url, view.Layout ) ) return false;
-		parent.AddChild( new SBChatTrayTile( view, null, url, true ) );
-		return true;
-	}
-
 	public static bool AttachEmote( SBChatView view, Sandbox.UI.Panel parent, string rawName )
 	{
 		var name = SBEmotes.Name( rawName );
@@ -78,14 +80,19 @@ public sealed class SBChatTray
 
 	public bool ContainsFocus() => _held || _wheel is not null || _picker is not null;
 
-	void Toggle()
+	void Toggle( bool gifs )
 	{
 		if ( _ignoreClick || !_view.Typing || _view.Muted || _view.Previewing ) return;
 		_held = false;
-		if ( Cancel() ) return;
-		_picker = _view.AddChild( new SBChatTrayPicker( _view, this ) );
-		_button.Active = true;
-		_picker.Start();
+		if ( _picker is not null && _picker.Gifs == gifs ) { Cancel(); return; }
+		_picker ??= _view.AddChild( new SBChatTrayPicker( _view, this ) );
+		_picker.Start( gifs );
+	}
+
+	public void Selected( bool gifs )
+	{
+		_button.Active = !gifs;
+		if ( _gifs is not null ) _gifs.SetClass( "selected", gifs );
 	}
 
 	public void Insert( string text )
@@ -114,6 +121,7 @@ public sealed class SBChatTray
 	{
 		if ( _picker is not null ) _picker.Delete( true );
 		_picker = null;
+		if ( _gifs is not null ) _gifs.RemoveClass( "selected" );
 		_quick = quick;
 		_ignoreClick = !quick;
 		_button.Active = true;
@@ -152,6 +160,7 @@ public sealed class SBChatTray
 		_picker = null;
 		_wheel = null;
 		if ( _button.IsValid ) _button.Active = false;
+		if ( _gifs is not null && _gifs.IsValid ) _gifs.RemoveClass( "selected" );
 	}
 
 	public void Tick()

@@ -43,6 +43,7 @@ public static class SBSandboxTests
 		foreach ( var operation in new List<string>
 		{
 			"scene.remove(target,\"body\")", "scene.removeVisual(target,\"body\",0)", "scene.velocity(target,\"body\",\"0,0,0\")",
+			"scene.collision(target,\"body\",false,2)",
 			"vehicle.stop(target)", "combat.remove(target,\"weapon\")", "evidence.screenshot(target,\"id\",\"check\")", "replay.save(target,\"id\")"
 		} )
 		{

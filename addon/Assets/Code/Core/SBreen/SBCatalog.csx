@@ -25,10 +25,10 @@ public static class SBCatalog
 	}
 
 	public static bool Cancellable( string name ) => name == "damage" || name == "prop_spawn" || name == "tool" || name == "physgun" || name == "carry" || name == "command.before"
-		|| name == "weapon.pickup" || name == "weapon.equip" || name == "combat.damage" || name == "combat.strike" || name == "gripState.request";
+		|| name == "weapon.pickup" || name == "weapon.equip" || name == "combat.damage" || name == "combat.strike" || name == "gripState.request" || name == "toolInfo.weld";
 
 	public static bool TargetOperation( string name ) => name == "combat.remove" || name == "vehicle.stop" || name == "scene.removeVisual"
-		|| name == "scene.remove" || name == "scene.velocity" || name == "evidence.screenshot" || name == "replay.save"
+		|| name == "scene.remove" || name == "scene.velocity" || name == "scene.collision" || name == "evidence.screenshot" || name == "replay.save"
 		|| name == "appearance.reset" || name == "appearance.apply" || name == "appearance.release" || name == "appearance.stripEffects";
 
 	public static bool JournalOperation( string name ) => TargetOperation( name ) || name == "evidence.review" || name == "evidence.remove"
@@ -246,7 +246,7 @@ public static class SBCatalog
 		Add( "session.remove", "target:player restore:bool", "bool", "command", "Remove an explicit participant; optionally restore position and facing. Requires immunity." );
 		Add( "session.end", "", "bool", "command", "End your group and unwind its effects." );
 		Add( "session.hud", "title:string actions:string", "void", "command", "Show your group HUD. Use comma-separated label:command:mode[:setting], with add, member or none mode." );
-		Event( "tool", "player:player", "A player uses a tool." );
+		Event( "tool", "player:player", "Before a tool action. scene.subject is the host aim trace, not saved selections. For both weld endpoints use toolInfo.weld." );
 		Event( "weapon.pickup", "player:player", "Cancel a weapon pickup before it reaches inventory. event.asset() gives the prefab path." );
 		Event( "weapon.equip", "player:player", "Cancel switching to a weapon. event.asset() gives the prefab path." );
 		Event( "space.picked", "player:player points:string", "The caller completed a point selection. No command authority is retained." );
@@ -372,11 +372,13 @@ public static class SBCatalog
 		Add( "players.god", "target:player enabled:bool", "void", "command", "Protect a living player from damage for this spawn or remove this script's protection." );
 		Add( "players.jail", "target:player radius:number", "void", "command", "Confine a player around their current position, radius 48 to 512 units." );
 		Add( "players.release", "target:player", "void", "command", "Release a player from this script's confinement." );
-		Add( "players.teleport", "target:player x:number y:number z:number", "void", "command", "Move to a checked landing point near these coordinates." );
+		Add( "players.teleport", "target:player x:number y:number z:number overlapSeconds?:number", "void", "command", "Move to a checked landing point. Omit overlapSeconds for a clear spot, or use 0.25–10 seconds to stack players until player collision pushes them apart. Walls, floors and props still block the move." );
+		Add( "players.collision", "target:player enabled:bool seconds?:number", "void", "command", "Temporarily disable collision with players, props and vehicles (false, 0.25–10 seconds, default 2) or restore this module's collision early (true). Never disables the map. Requires admin.players.movement." );
 		Add( "players.return", "target:player", "void", "command", "Return to the previous position from this script's last move of this spawn." );
 		Add( "players.unstuck", "target:player", "void", "command", "Find a nearby clear landing spot for a stuck player." );
 		Add( "players.movement", "target:player stat:string amount:number", "void", "command", "Override walk, run, crouch, jump, acceleration or deceleration for one spawn. Times are in seconds." );
 		Add( "players.resetMovement", "target:player", "void", "command", "Restore this script's movement overrides for this spawn." );
+		Add( "players.exitNoclip", "target:player", "void", "command", "End active noclip once for the selected player. Requires admin.players.movement and higher immunity. Does not change the player's permission to fly again." );
 		Add( "props.freeze", "target:player", "void", "command", "Freeze up to 32 movable standalone props owned by one player." );
 		Add( "maps.change", "map:map seconds?:number", "void", "command", "Request a verified map change in 5 to 300 seconds. Defaults to 10." );
 		Add( "maps.cancel", "", "void", "command", "Cancel this script's pending map change before loading begins." );
@@ -500,7 +502,7 @@ public static class SBCatalog
 		Add( "ledger.get", "page:int key:string", "string", "any", "Read a persisted row as plain text. Empty if missing." );
 		Add( "ledger.put", "page:int key:string value:string", "bool", "any", "Insert or replace one key (1 to 128 characters). Up to 128 rows and 32768 serialized characters per page. Shares 12 writes per five seconds with kv. False on storage refusal." );
 		Add( "ledger.remove", "page:int key:string", "bool", "any", "Delete a persisted row. False if absent, read-only or over the shared write quota." );
-		Add( "event.cancel", "", "void", "cancel", "Veto a spawn, weapon pickup or switch, damage, physgun, tool, carry or permitted command.before event." );
+		Add( "event.cancel", "", "void", "cancel", "Veto a spawn, weapon pickup or switch, damage, physgun, tool, carry or permitted command.before event. In toolInfo.weld, roll back that weld and its placement." );
 		Add( "chat.broadcast", "segments:message", "void", "any", "Send text or rich segments to everyone." );
 		Add( "chat.sendTo", "players:recipients segments:message", "void", "any", "Send text or rich segments to one player or a player array." );
 		Add( "chat.private", "target:player segments:message", "void", "command", "Send a private line from the command caller to the selected player and echo it to the caller. Requires an explicit target and respects mutes." );
@@ -617,7 +619,7 @@ public static class SBCatalog
 			"module - Declare the module id, name, version, author and description.", "settings - Declare typed server settings.",
 			"permissions - Explicit manifest requests: [\"ui.web_view\", \"http.read\"]. Both require trusted HTTPS domains.",
 			"command - Declare typed arguments, a permission and a command body.", "on - Listen for an event, optionally with priority:.",
-			"bulk: true - With immunity: true, review one non-ban action for up to 32 players. Requires admin.players.bulk and the native permission. Confirm with the final review code.",
+			"bulk: true - With immunity: true, queue one non-ban action for up to 32 players. Requires admin.players.bulk and the native permission. Append the preview code within 30s unless the owner enabled immediate execution for your rank.",
 			"let - Bind a local variable.", "if - Branch on a boolean.", "else - Alternative branch.", "while - Loop within the instruction budget.",
 			"return - Stop this handler. In a picker callback, return the required value.", "true - Boolean true.", "false - Boolean false.",
 			"when settings.enabled { ... } - Gate commands and event handlers with a boolean setting.",

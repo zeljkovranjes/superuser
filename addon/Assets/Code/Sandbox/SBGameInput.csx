@@ -154,6 +154,12 @@ public sealed class SBGameInput : GameObjectSystem, Component.ISceneStage
 		}
 		var player = Local( body );
 		if ( player is null || !position.IsFinite ) return;
+		if ( action == "exitnoclip" )
+		{
+			// Sandbox only exposes a toggle. Never turn flight on if the player already landed.
+			if ( player.IsNoclipping ) Player.Noclip();
+			return;
+		}
 		if ( action == "move" )
 		{
 			Place( player, position );

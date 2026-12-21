@@ -47,6 +47,10 @@ public static class SBContactTests
 		var row = new SBContactRow( json, "", "" );
 		if ( row.Lookup( "a", "v" ) != "first" || row.Value( 1, "v" ) != "second" || row.Lookup( "a", "missing" ) != "" ) errors.Add( "Disabled or repeated parts confused configuration lookup." );
 		if ( !row.Matches( "tools,Models\\Chair.vmdl_c", "models/chair.vmdl" ) || !row.Matches( "chair", "models/chair.vmdl" ) || row.Matches( "models/a/chair.vmdl", "models/b/chair.vmdl" ) || row.Matches( "tool", "tools" ) ) errors.Add( "Asset allowlist widened to other folders or partial tokens." );
+		if ( !row.MatchesTool( "Rope", "RopeTool" ) || !row.MatchesTool( "Ball Socket,ROPE", "ballsockettool" )
+			|| !row.MatchesTool( "MyAddon.Fancy", "myaddon.fancytool" ) || !row.MatchesTool( "EyePoser", "eyeposer" )
+			|| row.MatchesTool( "Rope", "Addon.RopeTool" ) || row.MatchesTool( "Rope", "RopeLightTool" ) || row.Matches( "Rope", "RopeTool" ) )
+			errors.Add( "Tool lists must support short and registered names without conflating namespaces, other modes or unrelated lists." );
 		var command = new SBHandler { Perm = "test.use", Body = new List<SBNode>() };
 		command.Args.Add( new SBArg { Type = "string" } );
 		var refusal = new SBNode( null, "host", "command.reject" );

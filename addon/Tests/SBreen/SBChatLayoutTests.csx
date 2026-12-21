@@ -38,6 +38,13 @@ public static class SBChatLayoutTests
 			failures.Add( "An oversized allowlist must fail closed and cannot bypass media, hotkey or row limits." );
 		if ( bounded.Expired( 1000f ) || bounded.Group( "A", "A", "", "", 0f, false ) )
 			failures.Add( "Zero hold and grouping intervals must disable expiry and grouping independently." );
+		var platform = SBCompiler.Compile( "module \"docked\" {} ui.chatbox(anchor:\"platform\",maxHeight:400,fade:8,fadeTime:0.3)" ).Ui[0];
+		var docked = new SBChatLayout( SBChatLayout.Read( SBChatLayout.Project( platform, values ) ) );
+		if ( !docked.PlatformAnchor || docked.Height != 400f || docked.Expired( 8.2f ) || !docked.Expired( 8.4f ) )
+			failures.Add( "The platform dock must retain its history cap and fractional fade interval over the wire." );
+		platform.Args["movable"] = "true";
+		var movable = new SBChatLayout( SBChatLayout.Read( SBChatLayout.Project( platform, values ) ) );
+		if ( !movable.PlatformAnchor || !movable.Movable || bounded.PlatformAnchor ) failures.Add( "A resizable chat must retain its platform anchor." );
 		Reject( failures, "ui.chatbox(visibleRows:true)" );
 		Reject( failures, "ui.chatbox(wheelKey:1)" );
 		Reject( failures, "chat.channel(\"private\",\"$\")" );

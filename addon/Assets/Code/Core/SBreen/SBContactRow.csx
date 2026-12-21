@@ -69,6 +69,15 @@ public sealed class SBContactRow
 
 	public bool Matches( string text, string value ) => text != "" && InSet( Tokens( text ), value );
 
+	// The picker saves the registered type. Manual entries may use its short, spaced name.
+	// Keep the namespace: allowing a stock mode must not authorize an unrelated addon.
+	public bool MatchesTool( string text, string type )
+	{
+		if ( text == "" || string.IsNullOrEmpty( type ) ) return false;
+		var items = Tokens( text.Replace( " ", "" ) );
+		return items.Contains( Token( type ) ) || items.Contains( SuperuserPropProtectionBlocklist.ExemptionKey( type ) );
+	}
+
 	public static bool InSet( HashSet<string> set, string value )
 	{
 		if ( string.IsNullOrEmpty( value ) || set.Count == 0 ) return false;

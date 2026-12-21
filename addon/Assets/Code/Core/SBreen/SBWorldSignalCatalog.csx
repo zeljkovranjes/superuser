@@ -39,6 +39,7 @@ public static class SBWorldSignalCatalog
 		SBCatalog.Add( "vehicle.read", "target:player field:string", "string", "any", "Player transport: drive (object key), physics, center, allowed, speed, sprint, seat (seat ancestor), sitting (movement mode), vehicle (vehicle root key)." );
 		SBCatalog.Add( "vehicle.stop", "target:player", "void", "command", "End an explicit lower-ranked player's prop drive through Sandbox. Requires immunity, module management, freeze and server settings access." );
 		SBCatalog.Event( "spawnInfo.placed", "player:player count:int", "Post-spawn. scene.created gives up to 512 objects. spawnInfo.read describes the source." );
+		SBCatalog.Event( "toolInfo.weld", "player:player first:string second:string start:string end:string firstMap:bool secondMap:bool", "Review both Sandbox weld selections. first and second are scene keys; start and end are world contact points before placement. Static world collisions can have a map flag and a point but no visible key. event.cancel rolls back the joint and any Easy Weld movement." );
 		SBCatalog.Event( "toolInfo.applied", "player:player count:int", "Post-tool action. event.tool is the tool type. scene.created gives up to 512 new objects." );
 		SBCatalog.Add( "spawnInfo.read", "field:string", "string", "any", "In prop_spawn and spawnInfo.placed: source (dupe, cloud or local), package, title, path, weapon (bool), name, characters and size (dupe extents). Never returns the payload." );
 		SBCatalog.Add( "toolInfo.removed", "index:int field:string", "string", "any", "In toolInfo.applied for a remover: name, owner and selectable of up to 64 freshly removed owned roots. Zero-based; empty when absent." );
@@ -46,7 +47,7 @@ public static class SBWorldSignalCatalog
 		SBCatalog.Add( "scene.subject", "", "string", "any", "Current event's object key, or empty. No authority is attached to a key." );
 		SBCatalog.Add( "scene.body", "target:player", "string", "any", "Current visible player body key. Changes on respawn." );
 		SBCatalog.Add( "scene.hit", "", "string", "any", "Object key of the latest sight trace, or empty on miss." );
-		SBCatalog.Add( "scene.read", "object:string field:string", "string", "any", "Observed object: root, parent, body, name, path, owner, creator, simulator, player, position, rotation, scale, finite, mins, maxs, velocity, thrown, motion, active, mass, prefab, world, jail, noclip, flung, driven, camera (view position). Empty if unavailable." );
+		SBCatalog.Add( "scene.read", "object:string field:string", "string", "any", "Observed object: root, parent, body, name, path, owner, creator, simulator, player, position, rotation, scale, finite, mins, maxs, velocity, thrown, motion, active, mass, prefab, world (root tag), map (map geometry or static fixture), jail, noclip, flung, driven, camera (view position). Empty if unavailable." );
 		SBCatalog.Add( "scene.model", "object:string field:string", "string", "any", "World mesh: path, source, position, rotation, scale, mins and maxs (local model bounds). Includes mounted collision-only props." );
 		SBCatalog.Add( "scene.list", "kind:string key?:string radius?:number start?:int", "int", "any", "Replace scene.at results. Kinds: cameras, pushes, network (root objects), nearby (key is a point, radius up to 2048), tree, bodies, connected, links (key is an object). Optional zero-based start; bounded to 512 results." );
 		SBCatalog.Add( "scene.at", "index:int", "string", "any", "Object key from the latest scene.list or combat.inventory, by zero-based index. Empty for invalid or expired objects." );
@@ -59,5 +60,6 @@ public static class SBWorldSignalCatalog
 		SBCatalog.Add( "scene.removeVisual", "target:player object:string index:int", "void", "command", "Remove one observed visual on a lower-ranked player's removable owned object. Requires immunity, module management and world props access." );
 		SBCatalog.Add( "scene.remove", "target:player object:string", "void", "command", "Remove one standalone owned object. Requires immunity, module management and world props access." );
 		SBCatalog.Add( "scene.velocity", "target:player object:string value:string", "void", "command", "Reduce an owned body's speed along its current direction using a velocity point. Requires immunity, module management and world props access." );
+		SBCatalog.Add( "scene.collision", "target:player object:string enabled:bool seconds?:number", "void", "command", "Disable a removable owned physics entity's collision with players, props and vehicles (false, 0.25–10 seconds, default 2) or restore this module's collision early (true). Requires immunity, module management and world props access." );
 	}
 }

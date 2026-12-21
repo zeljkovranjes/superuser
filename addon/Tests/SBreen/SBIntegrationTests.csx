@@ -9,6 +9,12 @@ public static class SBIntegrationTests
 		if ( p.Changelog != "release notes" || !p.Capabilities.Contains( "requires:tool/wire@r2" ) || SBRequirements.Problem( p, features, pins, false ) != "" ) failures.Add( "A compatible derived game should allow an installed tool." );
 		if ( SBRequirements.Problem( p, features, new List<string> { "tool/wire@r3" }, false ) == "" ) failures.Add( "Different addon release accepted." );
 		if ( SBRequirements.Problem( p, new List<string>(), pins, false ) == "" ) failures.Add( "Missing game hook accepted." );
+		var weld = SBCompiler.Compile( "module \"weldguard\" {} on(\"toolInfo.weld\")(p,first,second,start,end,firstMap,secondMap) { "
+			+ "if firstMap || secondMap || first==\"\" || second==\"\" || !space.isPoint(start) || !space.isPoint(end) { event.cancel(); } }" );
+		if ( SBRequirements.Problem( weld, features, pins, false ) == "" || SBRequirements.Problem( weld, new List<string> { "worlds" }, pins, false ) != "" )
+			failures.Add( "Weld selection must require a world provider, not just an aim-only tool hook." );
+		if ( SBCompiler.Project( new Dictionary<string, string> { { "main.sbreen", "module \"probe\" {} on(\"toolInfo.applied\")(p,count) { event.cancel(); }" } } ).Program is not null )
+			failures.Add( "A completed tool observation must not be cancellable." );
 		var damage = SBCompiler.Compile( "module \"clinic\" {} settings { include:bool=true step:int=5 @range(1,200) } "
 			+ "when settings.include { on(\"damage.applied\")(victim,source,amount) { if source == \"player\" && amount >= 1 { logs.include(settings.step) } } "
 			+ "command \"review\"(p:player) { perm:\"clinic.review\"; if !logs.open(p) { return } } }" );

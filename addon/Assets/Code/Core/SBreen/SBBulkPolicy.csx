@@ -4,6 +4,8 @@ public static class SBBulkPolicy
 	public const int MaximumTargets = 32;
 	public const int Lifetime = 30;
 
+	public static string Prompt( string code ) => "Code: " + code + " · Append to the command within " + Lifetime + "s.";
+
 	public static bool Action( string name )
 	{
 		switch ( name )

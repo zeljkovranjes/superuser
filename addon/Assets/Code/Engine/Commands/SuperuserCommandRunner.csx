@@ -36,7 +36,7 @@ public static class SuperuserCommandRunner
 		if ( verb == "lock" || verb == "unlock" ) return "admin.world.lock";
 		if ( verb == "cleanprops" || verb == "freezeprops" ) return SuperuserPermissions.ScriptProps;
 		if ( verb == "release" ) return "admin.players.jail";
-		if ( verb == "resetmovement" ) return "admin.players.movement";
+		if ( verb == "resetmovement" || verb == "exitnoclip" || verb == "collision" ) return "admin.players.movement";
 		if ( verb == "return" || verb == "unstuck" ) return "admin.players.teleport";
 		return "admin.players." + verb;
 	}
