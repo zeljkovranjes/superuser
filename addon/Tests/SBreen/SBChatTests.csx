@@ -113,7 +113,18 @@ public static class SBChatTests
 			failures.Add( "Media recognition or safe query encoding changed." );
 		foreach ( var bad in new string[] { "http://i.imgur.com/a.gif", "https://i.imgur.com.evil.org/a.gif", "https://127.0.0.1/a.gif", "https://i.imgur.com@evil.org/a.gif", "https://i.imgur.com:8080/a.gif", "https://i.imgur.com/a#b" } )
 			if ( SBMediaPolicy.Allowed( bad, policy ) ) failures.Add( "Unsafe media URL accepted: " + bad );
+		var cdn = "https://media2.giphy.com/media/v1.Y2lkPT/a1B29/giphy.gif?cid=abcd";
+		var small = "https://media.giphy.com/media/a1B29/200w.gif";
+		var transport = new SuperuserRemoteText();
+		if ( !SBMediaPolicy.HasMedia( SBChatText.Plain( "caption " + cdn ), policy )
+			|| SBMediaPolicy.Path( cdn, policy, transport ) != SBMediaPolicy.Path( small, policy, transport )
+			|| SBMediaPolicy.Path( small, policy, transport ) == "" )
+			failures.Add( "Pasted GIFs must count toward cooldown and use the bounded preview without tracking parameters." );
+		foreach ( var bad in new string[] { cdn.Replace( "giphy.com/", "giphy.com.attacker.org/" ), cdn.Replace( "a1B29", ".." ),
+			cdn.Replace( "/media/", "/other/" ), cdn.Replace( "a1B29", "abc%2fdef" ), cdn.Replace( "giphy.com/", "giphy.com:443/" ) } )
+			if ( SBMediaPolicy.Path( bad, policy, transport ) != "" ) failures.Add( "Unsafe CDN alias became a preview: " + bad );
 		policy.MediaHosts = "custom.media.org";
+		if ( SBMediaPolicy.Allowed( cdn, policy ) ) failures.Add( "GIF aliases must respect the server media host list." );
 		if ( SBMediaPolicy.Allowed( url, policy ) || !SBMediaPolicy.Allowed( "https://custom.media.org/image.jpg", policy ) ) failures.Add( "Media allowlist changes were not honored." );
 		policy.Media = false;
 		if ( SBMediaPolicy.Allowed( "https://custom.media.org/image.jpg", policy ) ) failures.Add( "Media was enabled when disabled." );

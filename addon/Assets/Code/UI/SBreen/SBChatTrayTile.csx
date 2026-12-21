@@ -21,6 +21,7 @@ public sealed class SBChatTrayTile : Sandbox.UI.Panel
 	Sandbox.UI.Label _notice;
 	SuperuserIconButton _star;
 	public string Caption = "";
+	public string GifUrl => _atlas ? _id : "";
 
 	public SBChatTrayTile( SBChatView view, SBChatTrayPicker picker, string id, bool image )
 	{
@@ -36,7 +37,8 @@ public sealed class SBChatTrayTile : Sandbox.UI.Panel
 			var lower = id.ToLowerInvariant();
 			_gif = lower.Contains( ".gif" ) || lower.Contains( "giphy.com/" );
 			_picture = AddChild<Sandbox.UI.Panel>( "sb-media-crop" ).AddChild<Sandbox.UI.Panel>( "sb-media-surface" );
-			_notice = AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Loading" ), "sb-media-notice" ) );
+			AddClass( "pending" );
+			_notice = AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( _gif ? "Loading GIF..." : "Loading image..." ), "sb-media-notice" ) );
 			_notice.IsRich = false;
 			if ( picker is null ) AddChild( new Sandbox.UI.Label( "[GIF]", "sb-media-badge" ) );
 		}
@@ -77,7 +79,7 @@ public sealed class SBChatTrayTile : Sandbox.UI.Panel
 	public void Pick()
 	{
 		if ( !_view.Typing ) return;
-		if ( _picker is null && _image ) _view.SelectCopy( _id );
+		if ( _picker is null && _image ) _view.LinkMenu( _id );
 		else if ( _picker is not null && _ready ) _picker.Pick( _id, _image );
 	}
 
@@ -92,6 +94,7 @@ public sealed class SBChatTrayTile : Sandbox.UI.Panel
 	{
 		var compact = _picker is null && !_view.Typing && _gif && !_failed && _prefs.Collapse;
 		if ( compact == _collapsed ) return;
+		_view.MediaResized();
 		_collapsed = compact;
 		SetClass( "collapsed", compact );
 	}
@@ -99,10 +102,13 @@ public sealed class SBChatTrayTile : Sandbox.UI.Panel
 	public void Receive( Texture texture, bool oversize )
 	{
 		_timeout = 0f;
+		if ( _picker is null ) _view.MediaResized();
+		RemoveClass( "pending" );
 		if ( texture is null )
 		{
 			_failed = true;
 			_notice.Text = SuperuserLocale.Text( oversize ? "Image exceeds the media limits." : "Image unavailable" );
+			if ( _picker is null ) _notice.Text += " · " + SBWebPolicy.Host( _id );
 			AddClass( "failed" );
 			Collapse();
 			return;
@@ -112,8 +118,9 @@ public sealed class SBChatTrayTile : Sandbox.UI.Panel
 		// The worker reserves this exact geometry for sixteen 240x180 frames in row-major order.
 		_atlas = texture.Width == 960 && texture.Height == 720;
 		_gif = _atlas;
-		_picture.SetClass( "atlas", _atlas );
+		SetClass( "atlas", _atlas );
 		_picture.Style.SetBackgroundImage( texture );
+		if ( _atlas && _picker is not null && _prefs.Starred( _id ) ) Star();
 		Collapse();
 	}
 
@@ -124,6 +131,20 @@ public sealed class SBChatTrayTile : Sandbox.UI.Panel
 		var rect = Box.Rect;
 		var viewport = _view.Box.Rect;
 		return rect.Bottom > viewport.Top && rect.Top < viewport.Bottom;
+	}
+
+	// Start new messages on arrival, without waiting for a layout pass. Offscreen history
+	// and picker cells use the same bounded loader, but only when scrolled into view.
+	public void Request()
+	{
+		if ( _collapsed || _asked || _failed || _view.Previewing ) return;
+		if ( _timeout == 0f )
+		{
+			_guardedUrl = SBMediaClient.Url( _id, _view.Layout );
+			_receive = Receive;
+			_timeout = RealTime.Now + 20f;
+		}
+		_asked = SBChatTrayMedia.Start( this, _guardedUrl, _receive );
 	}
 
 	public override void Tick()
@@ -141,22 +162,13 @@ public sealed class SBChatTrayTile : Sandbox.UI.Panel
 		}
 		if ( _asked && _timeout > 0f ) { SBChatTrayMedia.Poll( _guardedUrl ); return; }
 		if ( _collapsed || _asked && !_atlas || !OnScreen() ) return;
-		if ( !_asked )
-		{
-			if ( _timeout == 0f )
-			{
-				_guardedUrl = SBMediaClient.Url( _id, _view.Layout );
-				_receive = Receive;
-				_timeout = RealTime.Now + 20f;
-			}
-			_asked = SBChatTrayMedia.Start( this, _guardedUrl, _receive );
-			return;
-		}
+		if ( !_asked ) { Request(); return; }
 		var frame = (int)(RealTime.Now * 8f) % 16;
 		if ( _frame == frame ) return;
 		_frame = frame;
-		_picture.Style.Left = Sandbox.UI.Length.Percent( -(frame % 4) * 100f );
-		_picture.Style.Top = Sandbox.UI.Length.Percent( -(frame / 4) * 100f );
+		// Only the background moves. A four-times oversized child changes scroll bounds.
+		_picture.Style.BackgroundPositionX = Sandbox.UI.Length.Percent( -(frame % 4) * 100f );
+		_picture.Style.BackgroundPositionY = Sandbox.UI.Length.Percent( -(frame / 4) * 100f );
 	}
 
 	public override void OnDeleted()

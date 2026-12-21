@@ -1,7 +1,17 @@
+/// <summary>Don't start another wheel impulse when history is already at its lower edge.</summary>
+public sealed class SBChatHistory : Sandbox.UI.Panel
+{
+	public override void OnMouseWheel( Vector2 value )
+	{
+		if ( value.y > 0f && ScrollOffset.y >= ScrollSize.y ) return;
+		base.OnMouseWheel( value );
+	}
+}
+
 /// <summary>Shared declaration renderer. Only a live, selected provider can accept input or send chat.</summary>
 public sealed class SBChatView : Sandbox.UI.Panel
 {
-	const int MaxRows = 48;
+	const int MaxRows = 50;
 	const int MaxElements = 1024;
 	int _elements;
 	Sandbox.UI.Panel _frame;
@@ -35,6 +45,7 @@ public sealed class SBChatView : Sandbox.UI.Panel
 	int _unread;
 	int _jumpFrames;
 	float _focusUntil;
+	bool _openingEnter;
 	float _cancelledAt = -1f;
 	float _nextFade;
 	float _width;
@@ -114,8 +125,10 @@ public sealed class SBChatView : Sandbox.UI.Panel
 		SetClass( "hud", !preview );
 		SetClass( "open", preview || Typing );
 		SetClass( "idle", !preview && !Typing );
+		SetClass( "platform", Layout.PlatformAnchor );
+		SetClass( "docked", Layout.PlatformAnchor && !preview );
 		Style.Width = Sandbox.UI.Length.Pixels( Layout.Width );
-		Style.MaxWidth = Sandbox.UI.Length.Percent( preview ? 100 : SBChatLayout.ScreenPercent );
+		Style.MaxWidth = Sandbox.UI.Length.Percent( preview || Layout.PlatformAnchor ? 100 : SBChatLayout.ScreenPercent );
 		Style.Height = Sandbox.UI.Length.Pixels( Layout.Height );
 		Style.MaxHeight = preview ? Sandbox.UI.Length.Pixels( SBChatLayout.MaxPanelHeight ) : Sandbox.UI.Length.Percent( SBChatLayout.ScreenPercent );
 		if ( !preview ) SBChatGrip.Restore( this, false );
@@ -133,10 +146,10 @@ public sealed class SBChatView : Sandbox.UI.Panel
 		else if ( surface != "matte" ) SBChatRow.Tint( backdrop, surface, true );
 		if ( preview && (tint.StartsWith( "#" ) || tint.StartsWith( "rgba(" )) ) backdrop.Style.BackgroundColor = SBTint.Ink( tint ).WithAlpha( 0.12f );
 		BuildTabs();
-		_messages = _frame.AddChild<Sandbox.UI.Panel>( "sb-chat-messages superuser-scroll" );
+		_messages = _frame.AddChild<SBChatHistory>( "sb-chat-messages superuser-scroll" );
 		_messages.CanDragScroll = false;
 		_messages.Style.RowGap = Sandbox.UI.Length.Pixels( Layout.Spacing );
-		_messages.AddChild<Sandbox.UI.Panel>( "sb-chat-space" );
+		if ( preview || !Layout.PlatformAnchor ) _messages.AddChild<Sandbox.UI.Panel>( "sb-chat-space" );
 		BuildInput( draft );
 		if ( Typing ) Entry.CaretPosition = Math.Min( caret, draft.Length );
 		if ( Layout.Movable && !preview ) _frame.AddChild( new SBChatGrip( this, true ) );
@@ -214,12 +227,16 @@ public sealed class SBChatView : Sandbox.UI.Panel
 		_excerpt.IsRich = false;
 		System.Action remove = () => { Quote( null ); FocusInput(); };
 		_quoteBar.AddChild( new SuperuserIconButton( "close", SuperuserLocale.Text( "Remove quote" ), "", remove ) ).AcceptsFocus = false;
-		_bar = _frame.AddChild<Sandbox.UI.Panel>( "sb-chat-input superuser-search-field" );
+		_bar = _frame.AddChild<Sandbox.UI.Panel>( Layout.PlatformAnchor ? "sb-chat-input" : "sb-chat-input superuser-search-field" );
 		System.Action cycle = Cycle;
-		_switch = TagPill.Add( _bar, "", "config", Previewing ? null : cycle );
-		_switch.AcceptsFocus = !Previewing;
-		_switch.SetClass( "hidden", !Layout.Switcher || _options.Count < 2 );
-		Entry = _bar.AddChild( new SuperuserTextField() );
+		var canCycle = !Previewing && _options.Count > 1;
+		_switch = TagPill.Add( _bar, "", "config", canCycle ? cycle : null );
+		_switch.AcceptsFocus = canCycle;
+		_switch.SetClass( "single", _options.Count == 1 );
+		_switch.SetClass( "hidden", !Layout.Switcher || !Layout.PlatformAnchor && _options.Count < 2 );
+		var field = Layout.PlatformAnchor ? _bar.AddChild<Sandbox.UI.Panel>( "sb-chat-field superuser-search-field" ) : _bar;
+		Entry = field.AddChild( new SuperuserTextField() );
+		Entry.HistoryMaxItems = MaxRows;
 		Entry.AddClass( "superuser-search sb-chat-entry" );
 		Entry.AllowEmojiReplace = false;
 		Entry.Multiline = true;
@@ -238,10 +255,10 @@ public sealed class SBChatView : Sandbox.UI.Panel
 		}
 		Entry.Placeholder = Layout.Placeholder;
 		Entry.Text = draft;
-		_count = _bar.AddChild( new Sandbox.UI.Label( "", "sb-chat-counter" ) );
+		_count = field.AddChild( new Sandbox.UI.Label( "", "sb-chat-counter" ) );
 		_count.SetClass( "hidden", !Layout.Counter );
 		Quote( Layout.Rich ? _quote : null );
-		_tray = new SBChatTray( this, _bar );
+		_tray = new SBChatTray( this, field );
 		if ( Previewing ) return;
 		_completion = new SBChatCompletion( this );
 		System.Func<string, bool> key = Key;
@@ -268,10 +285,14 @@ public sealed class SBChatView : Sandbox.UI.Panel
 
 	void Pick( string channel )
 	{
-		if ( channel != _channel ) Quote( null );
+		if ( channel != _channel )
+		{
+			Quote( null );
+			Entry.ClearHistory();
+		}
 		_channel = channel;
 		_tabs.Set( channel, false );
-		_switch.Text = TitleOf( channel );
+		_switch.Text = Layout.PlatformAnchor && channel == "" ? SuperuserLocale.Text( "Say" ) : TitleOf( channel );
 		_limit = Sandbox.Platform.Chat.MaxMessageLength - (channel == "" ? 0 : 2);
 		Entry.MaxLength = _limit;
 		_length = -1;
@@ -318,8 +339,12 @@ public sealed class SBChatView : Sandbox.UI.Panel
 	{
 		if ( !Typing || Muted ) return;
 		var text = (Entry.Text ?? "").Trim();
-		if ( text == "" && RealTime.Now < _focusUntil ) return;
-		if ( text != "" && !SendLine( text ) ) return;
+		if ( _openingEnter || text == "" && RealTime.Now < _focusUntil ) return;
+		if ( text != "" )
+		{
+			if ( !SendLine( text ) ) return;
+			if ( SBChatText.CanQuote( text ) ) Entry.AddToHistory( text );
+		}
 		Dismiss();
 	}
 
@@ -394,6 +419,7 @@ public sealed class SBChatView : Sandbox.UI.Panel
 		_tray.Close();
 		BindOutside();
 		Typing = true;
+		_openingEnter = Input.Keyboard.Down( "enter" ) || Input.Keyboard.Down( "pad_enter" );
 		AcceptsFocus = true;
 		Style.PointerEvents = Sandbox.UI.PointerEvents.All;
 		RemoveClass( "idle" );
@@ -432,6 +458,7 @@ public sealed class SBChatView : Sandbox.UI.Panel
 		Input.ReleaseAction( "chat" );
 		Entry.Blur();
 		Entry.Text = "";
+		Entry.ClearUndoHistory();
 		Quote( null );
 		_copy = "";
 		Hint( "" );
@@ -573,9 +600,11 @@ public sealed class SBChatView : Sandbox.UI.Panel
 		if ( _content is null || Muted ) return;
 		// Emoji fallback fonts change the native line box by a few pixels. Keep one
 		// fixed composer height until a real wrap or explicit newline needs more room.
-		var cap = Math.Clamp( Box.Rect.Height * ScaleFromScreen * 0.4f, 38f, 92f );
+		var available = Layout.PlatformAnchor ? Layout.Height : Box.Rect.Height * ScaleFromScreen;
+		var cap = Math.Clamp( available * 0.4f, 38f, 92f );
 		var measured = _content.Box.Rect.Height * ScaleFromScreen;
-		var height = measured < 32f ? 38f : MathF.Min( measured + 10f, cap );
+		var single = Layout.PlatformAnchor ? 32f : 38f;
+		var height = measured < 32f ? single : MathF.Min( measured + 10f, cap );
 		if ( MathF.Abs( height - _entryHeight ) < 0.5f ) return;
 		var follow = AtBottom();
 		_entryHeight = height;
@@ -598,11 +627,31 @@ public sealed class SBChatView : Sandbox.UI.Panel
 	// A new row's box is empty before the first layout. Use the scroll range, not that box.
 	bool AtBottom() => _messages.ScrollSize.y - _messages.ScrollOffset.y <= 4f * ScaleToScreen;
 
+	public void MediaResized()
+	{
+		if ( !Typing || AtBottom() ) _jumpFrames = 2;
+	}
+
+	// Recent GIFs belong to this chat session. Never persist a private link automatically.
+	public List<string> RecentGifs()
+	{
+		var urls = new List<string>();
+		for ( int i = _rows.Count - 1; i >= 0; i-- )
+		{
+			var row = _rows[i];
+			if ( row.Attachment is null || row.Channel != _channel ) continue;
+			var gif = row.Attachment.GifUrl;
+			if ( gif != "" && !urls.Contains( gif ) ) urls.Add( gif );
+		}
+		return urls;
+	}
+
 	void JumpToLatest()
 	{
 		_unread = 0;
 		_jump.AddClass( "hidden" );
 		_jumpFrames = 2;
+		_messages.ScrollVelocity = Vector2.Zero;
 		_messages.TryScrollToBottom();
 	}
 
@@ -652,6 +701,7 @@ public sealed class SBChatView : Sandbox.UI.Panel
 			}
 		}
 		if ( next is not null ) next.Panel.RemoveClass( "grouped" );
+		_messages.SetClass( "hidden", next is null && Layout.PlatformAnchor && !Previewing );
 	}
 
 	void TrimRows( bool preserve )
@@ -679,7 +729,12 @@ public sealed class SBChatView : Sandbox.UI.Panel
 		TrimRows( reading );
 		RefreshRows();
 		if ( !Matches( row ) ) return;
-		if ( !reading ) { JumpToLatest(); return; }
+		if ( !reading )
+		{
+			if ( row.Attachment is not null ) row.Attachment.Request();
+			JumpToLatest();
+			return;
+		}
 		_unread++;
 		_jump.Text = _unread == 1 ? SuperuserLocale.Text( "1 new message" ) : _unread + " " + SuperuserLocale.Text( "new messages" );
 		_jump.RemoveClass( "hidden" );
@@ -691,6 +746,9 @@ public sealed class SBChatView : Sandbox.UI.Panel
 		if ( Layout is null ) return;
 		if ( _jumpFrames > 0 ) { _jumpFrames--; _messages.TryScrollToBottom(); }
 		if ( Previewing ) return;
+		// Stop residual momentum from the last in-range wheel event without fighting upward input.
+		if ( _messages.ScrollVelocity.y > 0f && _messages.ScrollOffset.y >= _messages.ScrollSize.y )
+			_messages.ScrollVelocity = Vector2.Zero;
 		var width = Parent.Box.Rect.Width * ScaleFromScreen;
 		var height = Parent.Box.Rect.Height * ScaleFromScreen;
 		if ( width != _width || height != _height )
@@ -700,6 +758,7 @@ public sealed class SBChatView : Sandbox.UI.Panel
 			SBChatGrip.Restore( this, false );
 		}
 		_tray.Tick();
+		if ( _openingEnter && !Input.Keyboard.Down( "enter" ) && !Input.Keyboard.Down( "pad_enter" ) ) _openingEnter = false;
 		if ( !Typing )
 		{
 			if ( _nextFade > 0f && RealTime.Now >= _nextFade ) RefreshRows();

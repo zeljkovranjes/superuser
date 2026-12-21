@@ -49,9 +49,9 @@ public sealed class SBChatLayout
 		var anchor = view.Arg( "anchor", 0, "" );
 		Top = anchor == "top-left";
 		PlatformAnchor = anchor == "platform";
-		Margin = view.Number( "margin", 1, 20f, 0f, 96f );
-		Width = view.Number( "width", 2, 420f, 264f, MaxPanelWidth );
-		Height = view.Number( "maxHeight", 3, 300f, 144f, MaxPanelHeight );
+		Margin = view.Number( "margin", 1, PlatformAnchor ? 64f : 20f, 0f, 96f );
+		Width = view.Number( "width", 2, PlatformAnchor ? 600f : 420f, 264f, MaxPanelWidth );
+		Height = view.Number( "maxHeight", 3, PlatformAnchor ? 400f : 300f, 144f, MaxPanelHeight );
 		Background = view.Arg( "background", 4, "matte" );
 		if ( Background != "glass" && Background != "transparent" && !Color( Background ) && !Rgba( Background ) ) Background = "matte";
 		Opacity = view.Number( "opacity", 5, 1f, 0f, 1f );

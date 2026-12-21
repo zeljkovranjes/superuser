@@ -1,10 +1,12 @@
-/// <summary>Filter emoji and the player's saved GIFs locally.</summary>
+/// <summary>Local emoji and GIF library. Only a complete, approved link goes to the media gateway.</summary>
 public sealed class SBChatTrayPicker : Sandbox.UI.Panel
 {
 	SBChatView _view;
 	SBChatTray _tray;
 	SBChatTrayPrefs _prefs;
 	SuperuserSegmented _tabs;
+	SuperuserSegmented _collections;
+	public bool Gifs => _tabs.Value == "gifs";
 	SuperuserTextField _search;
 	Sandbox.UI.Panel _compact;
 	Sandbox.UI.Panel _list;
@@ -25,24 +27,43 @@ public sealed class SBChatTrayPicker : Sandbox.UI.Panel
 		_tabs = nav.AddChild<Sandbox.UI.Panel>( "ui-tabs" ).AddChild( new SuperuserSegmented() );
 		_tabs.AddClass( "tabs" );
 		_tabs.Add( "", SuperuserLocale.Text( "Emoji" ), "", "" );
-		if ( view.Layout.Media ) _tabs.Add( "saved", SuperuserLocale.Text( "Saved GIFs" ), "", "" );
+		if ( view.Layout.Media ) _tabs.Add( "gifs", SuperuserLocale.Text( "GIFs" ), "", "" );
 		System.Action<string> tab = ChangeTab;
 		_tabs.Changed = tab;
 		System.Action close = () => { _tray.Cancel(); };
 		SuperuserIconButton.Close( nav, close );
 		var tools = AddChild<Sandbox.UI.Panel>( "sb-tray-search" );
+		SuperuserIcons.Add( tools, "search" );
 		_search = SearchInput.Plain( tools, "", "", SBMediaPolicy.QueryLimit );
 		_search.AllowEmojiReplace = false;
 		System.Func<string, bool> key = Key;
 		_search.Keys = key;
 		System.Action escape = Dismiss;
 		_search.AddEventListener( "oncancel", escape );
-		_compact = tools.AddChild<Sandbox.UI.Panel>( "sb-tray-compact" );
-		_compact.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Compact GIFs" ) ) );
-		var toggle = _compact.AddChild( new SuperuserToggle() );
+		_compact = AddChild<Sandbox.UI.Panel>( "sb-tray-compact" );
+		_collections = _compact.AddChild( new SuperuserSegmented() );
+		_collections.Add( "", SuperuserLocale.Text( "All" ), "", "" );
+		_collections.Add( "stars", SuperuserLocale.Text( "Favorites" ), "star", "" );
+		_collections.Add( "recent", SuperuserLocale.Text( "Recent" ), "", "" );
+		System.Action<string> filter = value => { Refresh(); _search.Focus(); };
+		_collections.Changed = filter;
+		var density = _compact.AddChild<Sandbox.UI.Panel>( "sb-gif-density" );
+		var label = density.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Compact GIFs" ), "compact-label" ) );
+		var toggle = density.AddChild( new SuperuserToggle() );
+		var hint = SuperuserLocale.Text( "Show smaller GIFs in chat and the picker. Show only [GIF] when chat is closed." );
+		label.Tooltip = hint;
+		toggle.Tooltip = hint;
+		System.Action flip = toggle.Flip;
+		label.AddEventListener( "onclick", flip );
 		toggle.Set( _prefs.Collapse, false );
-		System.Action<bool> collapse = on => { _prefs.SetCollapse( on ); _search.Focus(); };
-		toggle.Changed = collapse;
+		System.Action<bool> compact = on =>
+		{
+			_prefs.SetCollapse( on );
+			_view.MediaResized();
+			_view.SetClass( "compact-gifs", on );
+			_search.Focus();
+		};
+		toggle.Changed = compact;
 		_list = AddChild<Sandbox.UI.Panel>( "superuser-scroll sb-tray-list" );
 		_list.CanDragScroll = false;
 		// Give the scroll view one stable child so wrapping tiles cannot shift its origin.
@@ -53,10 +74,11 @@ public sealed class SBChatTrayPicker : Sandbox.UI.Panel
 	float _height;
 	float _width;
 
-	public void Start()
+	public void Start( bool gifs )
 	{
+		_tabs.Set( gifs ? "gifs" : "", false );
+		ChangeTab( _tabs.Value );
 		Place();
-		ChangeTab( "" );
 	}
 
 	// Anchor to the input, not the history viewport. Flip only when a short, top-docked
@@ -69,8 +91,8 @@ public sealed class SBChatTrayPicker : Sandbox.UI.Panel
 		var above = (bar.Top - screen.Top) * scale - 12f;
 		var below = (screen.Bottom - bar.Bottom) * scale - 12f;
 		var flip = above < 186f && below > above;
-		var height = MathF.Min( 264f, MathF.Max( 0f, flip ? below : above ) );
-		var width = MathF.Min( 416f, bar.Width * scale );
+		var height = MathF.Min( Gifs ? 456f : 316f, MathF.Max( 0f, flip ? below : above ) );
+		var width = MathF.Min( 432f, _view.Box.Rect.Width * scale - 16f );
 		var top = ((flip ? bar.Bottom : bar.Top) - _view.Box.Rect.Top) * scale + (flip ? 6f : -height - 6f);
 		if ( top == _top && width == _width && height == _height ) return;
 		_top = top;
@@ -80,6 +102,7 @@ public sealed class SBChatTrayPicker : Sandbox.UI.Panel
 		Style.Width = Sandbox.UI.Length.Pixels( width );
 		Style.Height = Sandbox.UI.Length.Pixels( height );
 		SetClass( "below", flip );
+		SetClass( "narrow", width < 384f );
 	}
 
 	public void FocusSearch() => _search.Focus();
@@ -106,8 +129,10 @@ public sealed class SBChatTrayPicker : Sandbox.UI.Panel
 	void ChangeTab( string tab )
 	{
 		_search.Text = "";
-		_search.Placeholder = SuperuserLocale.Text( tab == "" ? "Search emoji" : "Filter saved GIFs" );
-		_compact.SetClass( "hidden", tab == "" );
+		_search.MaxLength = Gifs ? Sandbox.Platform.Chat.MaxMessageLength : SBMediaPolicy.QueryLimit;
+		_search.Placeholder = SuperuserLocale.Text( Gifs ? "Search GIFs or paste a link" : "Search emoji" );
+		_compact.SetClass( "hidden", !Gifs );
+		_tray.Selected( Gifs );
 		Refresh();
 		_search.Focus();
 	}
@@ -131,10 +156,10 @@ public sealed class SBChatTrayPicker : Sandbox.UI.Panel
 	{
 		_revision = _prefs.Revision;
 		_text = _search.Text ?? "";
-		_query = SBChatText.Clean( _text, SBMediaPolicy.QueryLimit ).Trim();
+		_query = SBChatText.Clean( _text, _search.MaxLength ?? SBMediaPolicy.QueryLimit ).Trim();
 		ClearList();
-		if ( _tabs.Value == "" ) Emoji();
-		else Saved();
+		if ( Gifs ) Gallery();
+		else Emoji();
 	}
 
 	void AddTile( Sandbox.UI.Panel grid, string id, bool image, string title )
@@ -168,17 +193,33 @@ public sealed class SBChatTrayPicker : Sandbox.UI.Panel
 		if ( _tiles.Count == 0 ) Line( "No matching emoji" );
 	}
 
-	void Saved()
+	void Gallery()
 	{
-		var grid = _content.AddChild<Sandbox.UI.Panel>( "sb-tray-grid" );
-		var query = _query.ToLowerInvariant();
-		foreach ( var url in _prefs.Images )
+		var grid = _content.AddChild<Sandbox.UI.Panel>( "sb-tray-grid sb-gif-grid" );
+		if ( _query.StartsWith( "https://", System.StringComparison.OrdinalIgnoreCase ) )
 		{
+			if ( SBMediaPolicy.Allowed( _query, _view.Layout ) ) AddTile( grid, _query, true, "" );
+			else Line( "Paste a complete link from an allowed media host." );
+			return;
+		}
+		var filter = _collections.Value;
+		var query = _query.ToLowerInvariant().Replace( ' ', '-' );
+		if ( filter != "recent" ) Pictures( grid, _prefs.Images, query, false );
+		if ( filter != "stars" ) Pictures( grid, _view.RecentGifs(), query, filter == "" );
+		if ( _tiles.Count != 0 ) return;
+		var hint = filter == "stars" ? "Star a GIF in chat to save it here." : "Paste a GIF link above or share one in chat.";
+		EmptyState.Add( _content, SuperuserLocale.Text( query == "" ? hint : "No matching GIFs" ) );
+	}
+
+	void Pictures( Sandbox.UI.Panel grid, List<string> urls, string query, bool skipSaved )
+	{
+		foreach ( var url in urls )
+		{
+			if ( skipSaved && _prefs.Starred( url ) ) continue;
 			var title = _prefs.Title( url );
-			if ( query != "" && !title.ToLowerInvariant().Contains( query ) && !url.ToLowerInvariant().Contains( query ) ) continue;
+			if ( query != "" && !title.ToLowerInvariant().Replace( ' ', '-' ).Contains( query ) && !url.ToLowerInvariant().Contains( query ) ) continue;
 			if ( SBMediaPolicy.Allowed( url, _view.Layout ) ) AddTile( grid, url, true, title );
 		}
-		if ( _tiles.Count == 0 ) Line( query == "" ? "Star a GIF to save it here." : "No matching GIFs" );
 	}
 
 	public override void Tick()
@@ -187,7 +228,7 @@ public sealed class SBChatTrayPicker : Sandbox.UI.Panel
 		if ( !_view.Typing || _view.Muted || IsDeleting ) return;
 		Place();
 		if ( _list.Box.Rect.Height > 0f && !HasClass( "shown" ) ) AddClass( "shown" );
-		if ( _text != _search.Text || _tabs.Value == "saved" && _revision != _prefs.Revision ) Refresh();
+		if ( _text != _search.Text || Gifs && _revision != _prefs.Revision ) Refresh();
 	}
 
 	public bool VisibleTile( Sandbox.UI.Panel tile )
@@ -199,7 +240,15 @@ public sealed class SBChatTrayPicker : Sandbox.UI.Panel
 
 	public void Pick( string id, bool image )
 	{
-		if ( image ) _tray.Insert( id );
+		if ( image )
+		{
+			var text = _view.Entry.Text ?? "";
+			var at = Math.Clamp( _view.Entry.CaretPosition, 0, text.Length );
+			if ( at > 0 && !char.IsWhiteSpace( text[at - 1] ) ) id = " " + id;
+			if ( at < text.Length && !char.IsWhiteSpace( text[at] ) ) id += " ";
+			if ( text.Length + id.Length > _view.Entry.MaxLength ) { Line( "Not enough space in this message." ); return; }
+			_tray.Insert( id );
+		}
 		else
 		{
 			SBChatTray.Used( id );
@@ -212,7 +261,7 @@ public sealed class SBChatTrayPicker : Sandbox.UI.Panel
 		if ( key == "escape" ) { Dismiss(); return true; }
 		if ( key == "tab" )
 		{
-			if ( _view.Layout.Media ) _tabs.Set( _tabs.Value == "" ? "saved" : "", true );
+			if ( _view.Layout.Media ) _tabs.Set( Gifs ? "" : "gifs", true );
 			return true;
 		}
 		if ( key == "enter" || key == "pad_enter" )
@@ -222,7 +271,10 @@ public sealed class SBChatTrayPicker : Sandbox.UI.Panel
 			return true;
 		}
 		if ( _tiles.Count == 0 ) return false;
-		var step = key == "down" ? 1 : key == "up" ? -1 : 0;
+		// While editing the query, Left/Right move the caret, so Up/Down must visit every match.
+		var columns = _prefs.Collapse ? 3 : 2;
+		var stride = Gifs && _text == "" && _tiles.Count > columns ? columns : 1;
+		var step = key == "down" ? stride : key == "up" ? -stride : 0;
 		if ( step == 0 && _text == "" ) step = key == "right" ? 1 : key == "left" ? -1 : 0;
 		if ( step == 0 ) return false;
 		_tiles[_index].RemoveClass( "selected" );

@@ -16,6 +16,17 @@ public sealed class SBChatIdentity : Sandbox.UI.Panel
 	protected override void OnClick( Sandbox.UI.MousePanelEvent e )
 	{
 		base.OnClick( e );
+		Open( e );
+	}
+
+	protected override void OnRightClick( Sandbox.UI.MousePanelEvent e )
+	{
+		base.OnRightClick( e );
+		Open( e );
+	}
+
+	void Open( Sandbox.UI.MousePanelEvent e )
+	{
 		if ( _view.Previewing || !_view.Typing ) return;
 		e.StopPropagation();
 		_view.PlayerMenu( _sender, _name );
