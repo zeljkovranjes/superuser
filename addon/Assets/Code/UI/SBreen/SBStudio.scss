@@ -23,8 +23,6 @@
 		.studio-projects { width: 192px; min-width: 100px; flex-shrink: 1; }
 		.studio-status { flex-shrink: 1; min-width: 0; }
 		.studio-spacer { flex-grow: 1; }
-		.studio-save { color: $accent; background-color: rgba( $accent, $status-fill ); }
-		.studio-save:hover, .studio-save:focus { background-color: rgba( $accent, 0.2 ); }
 	}
 	.studio-workspace, .studio-center, .studio-sample, .studio-tree, .studio-output
 	{

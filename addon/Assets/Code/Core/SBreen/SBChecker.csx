@@ -51,6 +51,8 @@ public sealed class SBChecker
 		foreach ( var setting in Program.Settings ) _settings.Add( "settings." + setting.Name, setting );
 		if ( Program.Commands.Count > 0 ) Capability( "commands.register" );
 		foreach ( var handler in Program.Commands ) Handler( handler, true );
+		if ( Program.Capabilities.Contains( "commands.bulk" ) && Program.Capabilities.Contains( "bans.create" ) )
+			throw new Exception( "1:1: A bulk module cannot call bans.ban, even in a separate command." );
 		foreach ( var handler in Program.Events ) Handler( handler, false );
 		foreach ( var handler in Program.Pickers.Values ) Handler( handler, false );
 		_picker = null;
@@ -98,10 +100,18 @@ public sealed class SBChecker
 				if ( !handler.Perm.StartsWith( Program.Id + "." ) ) throw new Exception( handler.Site.At + "Use a command permission starting with '" + Program.Id + ".'." );
 				Permission( handler.Site, handler.Perm );
 				_types.Add( "caller", "player" );
+				if ( handler.Bulk )
+				{
+					if ( !handler.Immunity ) throw new Exception( handler.Site.At + "Bulk commands require immunity: true." );
+					foreach ( var arg in handler.Args )
+						if ( arg.Optional || arg.Name == "confirm" ) throw new Exception( handler.Site.At + "Use required arguments only. Core reserves confirm for the bulk review code." );
+					Capability( "commands.bulk" );
+				}
 			}
 			else Capability( _picker is null ? "events." + handler.Name : "picker." + _picker );
 			foreach ( var arg in handler.Args ) Define( handler.Site, arg.Name, arg.Type );
 			Block( handler.Body );
+			if ( handler.Bulk && handler.BulkAction == "" ) throw new Exception( handler.Site.At + "Select one supported player action for this bulk command." );
 		}
 		catch ( Exception error ) { SBCompiler.Report( _result, "error", error.Message ); }
 	}
@@ -404,8 +414,8 @@ public sealed class SBChecker
 			var name = spec.Name;
 			return context == "ui.query" || name == "archive.id" || name == "archive.size" || SBArchiveCatalog.Metadata( name ) || name.StartsWith( "math." ) || name.StartsWith( "text." ) || name.StartsWith( "ranks." )
 				|| name.StartsWith( "people." ) || name == "ledger.get" || name == "ledger.count" || name == "ledger.key" || name == "kv.get"
-				|| name == "buffer.at" || name == "buffer.time" || name == "buffer.count" || name == "metrics.ping" || name == "server.clock"
-				|| name == "appearance.get" || name == "appearance.sources" || name == "appearance.at" || name == "appearance.count";
+				|| name == "buffer.at" || name == "buffer.time" || name == "buffer.count" || name == "metrics.ping" || name == "metrics.packetLoss" || name == "metrics.tickRate" || name == "server.clock"
+				|| name == "peers.host" || name == "appearance.get" || name == "appearance.sources" || name == "appearance.at" || name == "appearance.count";
 		}
 		if ( _event == "label.resolve" ) return context == _event || spec.Name == "styles.get" || spec.Name == "people.sessions" || spec.Name.StartsWith( "ranks." )
 			|| spec.Name.StartsWith( "math." ) || spec.Name.StartsWith( "text." );
@@ -616,6 +626,7 @@ public sealed class SBChecker
 		for ( var i = 0; i < spec.Keys.Count; i++ )
 			if ( spec.Required[i] && (supplied & (1 << i)) == 0 ) throw new Exception( node.Site.At + "Missing " + spec.Keys[i] + " for " + name + "." );
 		node.Library = spec.Library;
+		if ( _command is not null && _command.Bulk ) SBBulkPolicy.Check( _command, spec, node.Site );
 		if ( spec.Context == "http" || name == "ui.web_view" )
 		{
 			var grant = name == "ui.web_view" ? "ui.web_view" : "http.read";

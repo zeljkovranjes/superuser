@@ -47,6 +47,16 @@ public static class SBCatalog
 		SBAnalyticsCatalog.Load();
 		SBHtmlCatalog.Load();
 		SBNoiseCatalog.Load();
+		SBQueueKitCatalog.Load();
+		SBPaletteCatalog.Load();
+		SBHudMathCatalog.Load();
+		SBRoundKitCatalog.Load();
+		SBRoleplayCatalog.Load();
+		SBKinematicsCatalog.Load();
+		SBScheduleCatalog.Load();
+		SBChatToolsCatalog.Load();
+		SBMapKitCatalog.Load();
+		SBBuildKitCatalog.Load();
 		SBServicesCatalog.Load();
 		SBMotionCatalog.Load();
 		SBPeerPulseCatalog.Load();
@@ -411,6 +421,7 @@ public static class SBCatalog
 		Add( "people.firstSeen", "target:player", "int", "any", "Read first visit in UTC Unix seconds for self or with player access, otherwise zero." );
 		Add( "people.key", "prefix:string target:player", "string", "any", "Build a storage key from a valid prefix of up to 27 characters and a player handle." );
 		Add( "metrics.ping", "target:player", "int", "any", "Read a visible player's ping in milliseconds." );
+		Add( "metrics.packetLoss", "target:player", "number", "any", "Estimated round-trip loss percentage over the last 20 unreliable samples of a visible peer. -1 while unavailable. Advisory only." );
 		Add( "metrics.frameMs", "", "number", "any", "Read the latest host frame time in milliseconds." );
 		Add( "metrics.fps", "", "number", "any", "Read instantaneous host frames per second." );
 		Add( "metrics.tickRate", "", "number", "any", "Read the configured scene tick rate, not measured throughput." );
@@ -519,7 +530,7 @@ public static class SBCatalog
 		View( "ui.asset_picker", "title:string assetSource?:string blockedItems:string allowManualId?:bool onToggle?:string onClear?:string @items?:items @getItems?:string @filterItem?:string @tabs?:tabs @extendTabs?:bool @addLabel?:string @removeLabel?:string @selectedLabel?:string @accent?:string @manualIdPlaceholder?:string @validateManualId?:string @formatManualItem?:string", "Bind a string setting to one source: weapons, prefabs, entities, models, tools or inputs via assetSource, literal items, or a named picker.getItems callback. See Custom asset pickers. Toggle takes a string, clear takes no arguments." );
 		Add( "picker.contains", "set:set value:string", "bool", "picker", "In picker callbacks, test a tag or selected ID for equality, ignoring case." );
 		View( "ui.tab", "surface:string title:string", "Append a tab to logs, ranks, bans, reports, players or an installed module's exact id@version/slot. Use ui.end() after the content." );
-		View( "ui.profileTab", "title:string", "Append a player profile tab. Buttons pass the selected player or their Steam ID to the first command argument." );
+		View( "ui.profileTab", "title:string @order?:number", "Append a player profile tab. Lower order comes first (default 100). Buttons pass the selected player or their Steam ID to the first command argument." );
 		View( "ui.home", "title:string", "Append a widget after the built-in Home sections. Close with ui.end()." );
 		View( "ui.slot", "name:string", "Offer a named tab strip directly inside your page or tab. Other modules must pin its exact release." );
 		View( "ui.contextAction", "surface:string label:string command:string icon?:string", "Append a right-click action to players, reports, bans, logs or ranks. First argument: row ID as string, or a player on Players. The command opens for review." );
@@ -540,14 +551,16 @@ public static class SBCatalog
 		View( "ui.badge", "text:string color?:string", "Show a compact colored label." );
 		View( "ui.stat", "label:string value:scalar", "Show one labeled value or setting." );
 		View( "ui.table", "columns:list rows:rows title?:string", "Show column labels and rows of cells." );
-		View( "ui.records", "key:string @actions?:string @filters?:string @add?:string @bulk?:string @toolbar?:string @confirm?:string @placeholder?:string @journal?:string @inspect?:string @archive?:string @review?:string @layout?:string @fields?:string @tones?:string @events?:string @jump?:string @storage?:string @empty?:string @emptyTab?:string @groups?:string @cue?:string @eventSource?:string @icons?:string", "Private table with page permission. Label:command actions receive the row ID. confirm: command:message pairs separated by semicolons. journal: evidence category. review: actions by entry ID. archive: open command. layout: inspector accepts fields (Label:title, badge, date or slot 0 to 7), groups (Badge:Filter), tones (Filter:tone), icons (command:icon), events and storage headings, jump (id,offset command), cue and eventSource streams, empty and emptyTab (Label:Tab)." );
+		View( "ui.records", "key:string @actions?:string @filters?:string @add?:string @bulk?:string @toolbar?:string @confirm?:string @placeholder?:string @journal?:string @inspect?:string @archive?:string @review?:string @layout?:string @fields?:string @tones?:string @events?:string @jump?:string @storage?:string @empty?:string @emptyTab?:string @groups?:string @cue?:string @eventSource?:string @icons?:string @unit?:string @bannerAction?:string @dangerMenu?:string @dangerActions?:string @emptyIcon?:string @emptyHint?:string @linked?:string", "Private table with page permission. Label:command actions receive the row ID. confirm: command:message pairs separated by semicolons. journal: evidence category. review: actions by entry ID. archive: open command. linked: open a recording from another module's journal. layout: inspector accepts fields (Label:title, badge, date or slot 0 to 7), groups (Badge:Filter), tones (Filter:tone), icons (command:icon), events and storage headings, jump (id,offset command), cue and eventSource streams, empty and emptyTab (Label:Tab). Profile summary shows a meter, metrics, bannerAction and a dangerMenu of dangerActions; @spectate uses the native permission check. Profile feed presents journal entries with counted filters, details and optional emptyIcon and emptyHint." );
+		View( "ui.readerEditor", "style:string pages:string display:string behavior:string revision:string notify:string", "Edit this module’s reader settings with an interactive preview. Provide the style key, comma-separated page groups, display and behavior groups, revision key and update label." );
 		View( "ui.settingsSave", "label:string", "Stage the scalar settings in the enclosing stack and commit their changes with this button. Other groups still save immediately." );
 		View( "ui.settings", "group:string", "Render the current module's authorized settings group and its reset controls." );
 		Add( "ui.subject", "", "string", "ui.query", "Selected profile's Steam ID, or empty on a standalone page." );
 		Event( "ui.query", "viewer:player key:string start:int", "Read-only request from a permitted viewer. Emit up to eight items per page. start is zero-based, up to 120." );
 		Add( "ui.metric", "label:string value:scalar", "void", "ui.query", "Show a summary value. Repeated integer metrics add across pages." );
 		Add( "ui.meter", "label:string value:number maximum:number tone?:string", "void", "ui.query", "Show one progress meter, using success, warning, danger or info." );
-		Add( "ui.item", "id:string label:string subtitle?:string badge?:string group?:string detail?:string avatar?:string thumbnail?:string actions?:string", "void", "ui.query", "Offer one row. The subtitle is copyable. Use a Steam ID for the avatar. Only declared row actions are available." );
+		Add( "ui.entry", "index:int field:string", "string", "ui.query", "Read a visible journal feed entry by newest-first index. Fields: id, summary, details, actor, status and subtitle. Empty if unavailable." );
+		Add( "ui.item", "id:string label:string subtitle?:string badge?:string group?:string detail?:string avatar?:string thumbnail?:string actions?:string tone?:string", "void", "ui.query", "Offer one row. The subtitle is copyable. Use a Steam ID for the avatar. Only declared row actions are available. Use tone for the row's status." );
 		Add( "ui.more", "", "void", "ui.query", "Request the next eight rows. Up to 128 per table." );
 		View( "ui.button", "label:string command:string style?:string @icon?:string", "Open a local command. Styles: primary, ghost or danger. In a dock, icon names a Superuser glyph." );
 		View( "ui.dock", "", "Start an icon dock. Add ui.button children with icon and finish with ui.end()." );
@@ -604,6 +617,7 @@ public static class SBCatalog
 			"module - Declare the module id, name, version, author and description.", "settings - Declare typed server settings.",
 			"permissions - Explicit manifest requests: [\"ui.web_view\", \"http.read\"]. Both require trusted HTTPS domains.",
 			"command - Declare typed arguments, a permission and a command body.", "on - Listen for an event, optionally with priority:.",
+			"bulk: true - With immunity: true, review one non-ban action for up to 32 players. Requires admin.players.bulk and the native permission. Confirm with the final review code.",
 			"let - Bind a local variable.", "if - Branch on a boolean.", "else - Alternative branch.", "while - Loop within the instruction budget.",
 			"return - Stop this handler. In a picker callback, return the required value.", "true - Boolean true.", "false - Boolean false.",
 			"when settings.enabled { ... } - Gate commands and event handlers with a boolean setting.",

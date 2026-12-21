@@ -64,8 +64,6 @@ $window-grip: 6px;
 			transition: opacity $t-hover $ease-out;
 		}
 		.window-size:hover .superuser-icon { color: #ffffff; opacity: 1; }
-		.window-close:hover { background-color: rgba( $red, 0.17 ); .superuser-icon { color: $red-text; } }
-		.window-close:active { background-color: rgba( $red, 0.25 ); }
 	}
 
 	.window-title

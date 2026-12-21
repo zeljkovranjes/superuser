@@ -9,9 +9,9 @@ public static class SBRich
 		SuperuserIcons.Add( chip, "copy" );
 	}
 
-	public static void Render( Sandbox.UI.Panel parent, string source, bool preview, bool document = false, System.Action<string> link = null )
+	public static void Render( Sandbox.UI.Panel parent, string source, bool preview )
 	{
-		var left = document ? 2 * SBVm.MaximumItems : 256;
+		var left = 256;
 		source = source.Replace( "\r\n", "\n" ).Replace( '\r', '\n' );
 		var next = 0;
 		while ( next <= source.Length )
@@ -43,8 +43,8 @@ public static class SBRich
 				if ( end < 0 ) { at++; continue; }
 				var open = c == '[' && end + 1 < text.Length && text[end + 1] == '(';
 				var close = open ? text.IndexOf( ')', end + 2 ) : -1;
-				var color = !document && c == '[' && end == at + 8 && text[at + 1] == '#';
-				var stop = !document && c == '[' && end == at + 2 && text[at + 1] == '/';
+				var color = c == '[' && end == at + 8 && text[at + 1] == '#';
+				var stop = c == '[' && end == at + 2 && text[at + 1] == '/';
 				if ( c == '[' && close < 0 && !color && !stop ) { at++; continue; }
 				if ( at != start ) { Run( row, text.Substring( start, at - start ), bold, italic, tone ); left--; }
 				if ( c == '*' )
@@ -57,12 +57,7 @@ public static class SBRich
 				{
 					var caption = text.Substring( at + 1, end - at - 1 );
 					var url = text.Substring( end + 2, close - end - 2 );
-					if ( document )
-					{
-						var label = SBRegistryRow.Plain( row, "sb-copy", caption );
-						if ( at == 0 || text[at - 1] != '!' ) SBHtmlRender.Anchor( label, url, link );
-					}
-					else Copy( row, caption, url, preview );
+					Copy( row, caption, url, preview );
 					left--;
 					end = close;
 				}

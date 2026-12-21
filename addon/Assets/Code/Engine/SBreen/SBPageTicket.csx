@@ -5,6 +5,7 @@ public sealed class SBPageTicket
 	public SBInstance Script;
 	public string Gate;
 	public List<string> Urls;
+	public List<string> Images;
 	public double Expiry;
 	public int Used;
 }

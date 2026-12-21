@@ -29,6 +29,7 @@ public sealed class SBHub : Component, Component.INetworkListener
 		Web = new SBWebAccess();
 		Edits = new SBDocumentEdit();
 		_pulses = null;
+		_samples.Clear();
 		_evidence = null;
 		_archive = null;
 		SBPreview.Reset();
@@ -82,6 +83,27 @@ public sealed class SBHub : Component, Component.INetworkListener
 	}
 
 	SBPeerPulse _pulses;
+	readonly Dictionary<Guid, SBPacketSamples> _samples = new Dictionary<Guid, SBPacketSamples>();
+
+	public double Loss( Connection target )
+	{
+		if ( !Networking.IsHost || !target.IsActive || GameObject.Network.Owner is not null ) return -1;
+		if ( !_samples.ContainsKey( target.Id ) ) _samples[target.Id] = new SBPacketSamples();
+		return _samples[target.Id].Read( this, target );
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Unreliable )]
+	public void PacketProbe( Guid ticket )
+	{
+		if ( !Networking.IsHost && Rpc.Caller is not null && Rpc.Caller.IsHost && GameObject.Network.Owner is null && ticket != Guid.Empty ) PacketReply( ticket );
+	}
+
+	[Rpc.Host( NetFlags.Unreliable )]
+	public void PacketReply( Guid ticket )
+	{
+		var peer = Rpc.Caller;
+		if ( Networking.IsHost && peer is not null && peer.IsActive && _samples.ContainsKey( peer.Id ) ) _samples[peer.Id].Reply( ticket );
+	}
 
 	public bool SendPulse( SBInstance script, Connection player, double timeout )
 	{
@@ -96,6 +118,7 @@ public sealed class SBHub : Component, Component.INetworkListener
 	public void OnDisconnected( Connection player )
 	{
 		_pulses?.Disconnect( player );
+		_samples.Remove( player.Id );
 		Pages.Disconnect( player );
 	}
 
@@ -119,6 +142,15 @@ public sealed class SBHub : Component, Component.INetworkListener
 
 	[Rpc.Host( NetFlags.Reliable )]
 	public void CheckSite( Guid ticket, string domain ) => Web.Check( this, Rpc.Caller, ticket, domain );
+
+	[Rpc.Host( NetFlags.Reliable )]
+	public void InspectSite( Guid ticket, string domain ) => Web.CheckDraft( this, Rpc.Caller, ticket, domain );
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void DraftSiteResult( Guid ticket, bool allowed, bool manage )
+	{
+		if ( Rpc.Caller is not null && Rpc.Caller.IsHost && GameObject.Network.Owner is null ) Web.DraftResult( ticket, allowed, manage );
+	}
 
 	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
 	public void SiteResult( Guid ticket, bool allowed )
@@ -236,7 +268,9 @@ public sealed class SBHub : Component, Component.INetworkListener
 
 	protected override void OnUpdate()
 	{
-		if ( !Networking.IsDedicatedServer )
+		// A solo host can open the game to other players after the service was created.
+		if ( Networking.IsActive && Networking.IsHost && !GameObject.Network.Active ) GameObject.NetworkSpawn( true, null );
+		if ( SuperuserHost.HasLocalPlayer() )
 		{
 			Client.Tick();
 			Session.Frame( this );

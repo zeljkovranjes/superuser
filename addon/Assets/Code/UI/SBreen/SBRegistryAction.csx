@@ -37,6 +37,8 @@ public sealed class SBRegistryAction
 		if ( _action == "dismiss" ) return "Dismiss flag";
 		if ( _action == "purge" ) return "Purge permanently";
 		if ( _action == "report" ) return "Report module";
+		if ( _action == "approve" ) return "Approve first release";
+		if ( _action == "reject" ) return "Reject submission";
 		return _action.Substring( 0, 1 ).ToUpperInvariant() + _action.Substring( 1 ) + " module";
 	}
 
@@ -47,6 +49,8 @@ public sealed class SBRegistryAction
 		if ( _action == "unlist" ) return "Hide from search and browse without deleting any releases.";
 		if ( _action == "relist" ) return "Show in registry search and browse again.";
 		if ( _action == "report" ) return "Describe the problem so registry staff can investigate.";
+		if ( _action == "approve" ) return "Publish this release now. Future updates to this ID publish automatically after compiler and permission checks.";
+		if ( _action == "reject" ) return "Remove this submission without publishing it. The author can submit a new revision for review.";
 		if ( _action == "dismiss" ) return "Remove this flag from the queue without changing the module.";
 		if ( _action == "unban" ) return "Lift the restriction. Deleted modules will not be restored.";
 		if ( _action == "reverse" ) return "Restore the previous state. The original entry and this reversal will remain in the audit log.";
@@ -60,7 +64,7 @@ public sealed class SBRegistryAction
 		_owner = owner;
 		_input = input;
 		_action = SuperuserMenuHostRows.Text( input, "action" );
-		_required = _action == "delete" || _action == "purge" || _action == "ban" || _action == "report";
+		_required = _action == "delete" || _action == "purge" || _action == "ban" || _action == "report" || _action == "reject";
 		var name = Title();
 		var target = SuperuserMenuHostRows.Text( input, "target" );
 		_dialog = SuperuserModal.Open( owner, _action == "ban" && target == "" ? "sheet" : "md", name, "" );
@@ -79,18 +83,21 @@ public sealed class SBRegistryAction
 		else
 		{
 			if ( caption != "" && caption != target ) SBRegistryRow.Plain( body, "mod-title", caption );
-			if ( target != "" ) SBRegistryRow.Plain( body, "mod-id", target ).Selectable = true;
+			if ( target != "" && _action != "approve" && _action != "reject" ) SBRegistryRow.Plain( body, "mod-id", target ).Selectable = true;
 		}
 		if ( _action == "ban" ) Restriction( body );
 		else if ( _action == "role" ) Role( body );
 		else SBRegistryRow.Plain( body, "mod-copy", Effect() );
-		SectionHeader.Add( body, _required ? "Reason (required)" : "Reason (optional)" );
-		_reason = SearchInput.Plain( body, _action == "ban" ? "Shown to the user and recorded in the audit log" : "Up to 256 characters", "", 256 );
+		if ( _action != "approve" )
+		{
+			SectionHeader.Add( body, _required ? "Reason (required)" : "Reason (optional)" );
+			_reason = SearchInput.Plain( body, _action == "ban" ? "Shown to the user and recorded in the audit log" : "Up to 256 characters", "", 256 );
+		}
 		_error = SBRegistryRow.Plain( body, "mod-copy mod-error hidden", "" );
 		System.Action cancel = Close;
 		_cancel = _dialog.AddAction( "Cancel", "secondary", cancel );
 		System.Action submit = Submit;
-		var danger = _action == "ban" || _action == "purge" || _action == "delete" || _action == "reverse";
+		var danger = _action == "ban" || _action == "purge" || _action == "delete" || _action == "reverse" || _action == "reject";
 		_submit = _dialog.AddAction( _action == "report" ? "Send report" : _action == "role" ? "Apply role" : name, danger ? "destructive danger" : "secondary", submit );
 		_submit.SetEnabled( false, "Complete all required fields." );
 		Update();
@@ -135,8 +142,8 @@ public sealed class SBRegistryAction
 			if ( _sending ) return;
 			_cleanup.SetClass( "checked", !_cleanup.HasClass( "checked" ) );
 		};
-		_cleanup = body.AddChild( new SuperuserButton( "Also delete all modules published by this user", "ghost mod-cleanup", toggle ) );
-		_cleanup.SetChildIndex( SuperuserIcons.Add( _cleanup, "check" ), 0 );
+		_cleanup = SuperuserButton.Checkbox( body, "Also delete all modules published by this user", false, toggle );
+		_cleanup.AddClass( "mod-cleanup" );
 	}
 
 	public void Update()
@@ -155,7 +162,7 @@ public sealed class SBRegistryAction
 		_dialog.CloseButton.SetEnabled( !busy, "" );
 		_cancel.SetEnabled( !busy, "" );
 		_dialog.Body.SetClass( "mod-locked", busy );
-		_reason.ReadOnly = busy;
+		if ( _reason is not null ) _reason.ReadOnly = busy;
 		if ( _target is not null ) _target.ReadOnly = busy;
 		if ( _role is not null ) _role.SetClass( "disabled", busy );
 		if ( _scope is not null ) { _scope.SetClass( "locked", busy ); _duration.SetClass( "locked", busy ); }
@@ -179,7 +186,7 @@ public sealed class SBRegistryAction
 			_input["days"] = JsonValue.Create( days == "0" ? 0 : days == "7" ? 7 : days == "30" ? 30 : 1 );
 			_input["cleanup"] = JsonValue.Create( _cleanup.HasClass( "checked" ) );
 		}
-		_input["reason"] = JsonValue.Create( (_reason.Text ?? "").Trim() );
+		if ( _reason is not null ) _input["reason"] = JsonValue.Create( (_reason.Text ?? "").Trim() );
 		_error.AddClass( "hidden" );
 		Sending( true );
 		System.Action<JsonObject> done = reply =>
@@ -193,7 +200,8 @@ public sealed class SBRegistryAction
 			Sending( false );
 			_error.Text = SuperuserMenuHostRows.Text( reply, "error" );
 			_error.RemoveClass( "hidden" );
-			_reason.Focus();
+			if ( _reason is not null ) _reason.Focus();
+			else _submit.Focus();
 		};
 		_owner.ModRequest( _input, true, done );
 	}

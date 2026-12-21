@@ -3,7 +3,6 @@ public sealed class SBExtensionTabs : Sandbox.UI.Panel
 {
 	int _inlineTabs = 4;
 	string _surface;
-	string _target = "";
 	Sandbox.UI.Panel _nativeNav;
 	SuperuserMenuRoot _root;
 	SuperuserMenuData _data;
@@ -26,29 +25,12 @@ public sealed class SBExtensionTabs : Sandbox.UI.Panel
 		AddClass( surface == "home" ? "sb-extensions-home" : "sb-extensions-tabs" );
 	}
 
-	string _inspect = "";
-	public void Inspect( string tab ) => _inspect = tab;
-
-	public void Target( string id )
-	{
-		id = id ?? "";
-		if ( _target == id ) return;
-		_target = id;
-		Reset();
-	}
-
 	public override void Tick()
 	{
 		base.Tick();
-		if ( _surface == "profile" && _target == "" ) return;
 		if ( _root is null ) _root = SuperuserMenuSections.Root( this );
 		if ( _root is null ) return;
 		var data = _root.Data;
-		if ( _inspect != "" && _data == data && _version == data.ViewVersion && _access == data.LogAccessVersion )
-		{
-			foreach ( var view in _views ) if ( view.Module + "/" + view.Title == _inspect ) { Pick( view.Id ); break; }
-			_inspect = "";
-		}
 		if ( _data == data && (data is null || _version == data.ViewVersion && _access == data.LogAccessVersion) )
 		{
 			if ( _nav is not null && InlineCount() != _inlineTabs ) Navigation();
@@ -155,7 +137,6 @@ public sealed class SBExtensionTabs : Sandbox.UI.Panel
 			if ( _active is not null && _active.Id == id && _active.Snapshot == view.Snapshot ) return;
 			if ( _page is null ) _page = AddChild( new SBPage( false ) );
 			_active = view;
-			_page.Target = _target;
 			_page.Show( view, "" );
 			return;
 		}

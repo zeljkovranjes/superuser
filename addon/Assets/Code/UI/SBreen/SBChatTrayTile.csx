@@ -15,7 +15,8 @@ public sealed class SBChatTrayTile : Sandbox.UI.Panel
 	float _timeout;
 	int _frame = -1;
 	int _revision = -1;
-	public string GuardedUrl { get; private set; } = "";
+	string _guardedUrl = "";
+	System.Action<Texture, bool> _receive;
 	Sandbox.UI.Panel _picture;
 	Sandbox.UI.Label _notice;
 	SuperuserIconButton _star;
@@ -33,7 +34,7 @@ public sealed class SBChatTrayTile : Sandbox.UI.Panel
 		if ( image )
 		{
 			var lower = id.ToLowerInvariant();
-			_gif = lower.Contains( ".gif" ) || lower.Contains( "tenor.com/" ) || lower.Contains( "giphy.com/" );
+			_gif = lower.Contains( ".gif" ) || lower.Contains( "giphy.com/" );
 			_picture = AddChild<Sandbox.UI.Panel>( "sb-media-crop" ).AddChild<Sandbox.UI.Panel>( "sb-media-surface" );
 			_notice = AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Loading" ), "sb-media-notice" ) );
 			_notice.IsRich = false;
@@ -134,19 +135,21 @@ public sealed class SBChatTrayTile : Sandbox.UI.Panel
 		if ( _gif ) Collapse();
 		if ( _timeout > 0f && RealTime.Now >= _timeout )
 		{
-			SBChatTrayMedia.Forget( this );
+			SBChatTrayMedia.Forget( this, _guardedUrl );
 			Receive( null, false );
 			return;
 		}
+		if ( _asked && _timeout > 0f ) { SBChatTrayMedia.Poll( _guardedUrl ); return; }
 		if ( _collapsed || _asked && !_atlas || !OnScreen() ) return;
 		if ( !_asked )
 		{
 			if ( _timeout == 0f )
 			{
-				GuardedUrl = SBMediaClient.Url( _id, _view.Layout );
+				_guardedUrl = SBMediaClient.Url( _id, _view.Layout );
+				_receive = Receive;
 				_timeout = RealTime.Now + 20f;
 			}
-			_asked = SBChatTrayMedia.Start( this );
+			_asked = SBChatTrayMedia.Start( this, _guardedUrl, _receive );
 			return;
 		}
 		var frame = (int)(RealTime.Now * 8f) % 16;
@@ -158,7 +161,7 @@ public sealed class SBChatTrayTile : Sandbox.UI.Panel
 
 	public override void OnDeleted()
 	{
-		if ( _timeout > 0f ) SBChatTrayMedia.Forget( this );
+		if ( _timeout > 0f ) SBChatTrayMedia.Forget( this, _guardedUrl );
 		base.OnDeleted();
 	}
 }

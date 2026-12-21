@@ -53,7 +53,7 @@ public sealed class SuperuserBansDetail : Sandbox.UI.Panel
 			System.Action open = () => { section.Profile( record.SteamId ); };
 			header.AddChild( new SuperuserButton( SuperuserLocale.Text( "Open profile" ), "ghost profile-link", open ) );
 		}
-		header.AddChild( new SuperuserIconButton( "close", SuperuserLocale.Text( "Close" ), "Esc", close ) ).AddClass( "player-close" );
+		SuperuserIconButton.Close( header, close );
 
 		var body = AddChild<Sandbox.UI.Panel>( "ban-scroll superuser-scroll" );
 		var details = body.AddChild<Sandbox.UI.Panel>( "ban-card" );
@@ -86,7 +86,7 @@ public sealed class SuperuserBansDetail : Sandbox.UI.Panel
 		};
 		_field.Changed = choose;
 		System.Action submit = Save;
-		_save = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Save" ), "secondary", submit ) );
+		_save = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Save" ), "primary", submit ) );
 		System.Func<string, bool> keys = key => { if ( key != "enter" ) return false; Save(); return true; };
 		_value.Keys = keys;
 		_error = _editor.AddChild( new Sandbox.UI.Label( "", "ban-error hidden" ) );

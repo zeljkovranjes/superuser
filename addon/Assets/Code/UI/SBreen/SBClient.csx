@@ -8,6 +8,8 @@ public sealed class SBClient
 	StringBuilder _text;
 	System.Action<string> _callback;
 	double _registryRetry;
+	bool _personal;
+	public SBSteamAccount Steam { get; private set; } = new SBSteamAccount();
 	public bool RegistryPaused => RealTime.NowDouble < _registryRetry;
 
 	public static bool Unavailable( JsonObject reply )
@@ -39,11 +41,36 @@ public sealed class SBClient
 			result.Invoke( SBHub.Failure( _callback is not null ? "Another request is in progress." : "Request exceeds the transfer limit." ) );
 			return;
 		}
+		// No menu RPC can start a device exchange. Installation and automatic updates always
+		// belong to this server, which independently checks its own registry and release pin.
+		if ( op.StartsWith( "registry." ) )
+		{
+			if ( !Steam.Indexed || Steam.PublicHost && Steam.Refresh() )
+			{
+				result( SBHub.Failure( "Registry account changed. Reopen the Registry." ) );
+				return;
+			}
+			if ( Steam.PublicHost && op != "registry.install" && op != "registry.subscribe" )
+			{
+				_personal = Steam.SignedIn;
+				if ( !_personal && !SBRegistryWire.PublicRead( op ) )
+				{
+					result( SBHub.Failure( "Sign in with Steam to use this action." ) );
+					return;
+				}
+			}
+		}
 		_serial++;
 		_callback = result;
+		_deadline = RealTime.NowDouble + 90.0;
+		if ( _personal )
+		{
+			System.Action<string> done = Finish;
+			Steam.Request( op, json, done );
+			return;
+		}
 		_next = 0;
 		_text = new StringBuilder();
-		_deadline = RealTime.NowDouble + 90.0;
 		var parts = SBHub.Pieces( json );
 		if ( parts.Count > SBHub.MaxParts ) { Finish( SBHub.Failure( "Request exceeds the transfer limit." ) ); return; }
 		for ( int i = 0; i < parts.Count; i++ ) hub.Ask( op, _serial, i, parts.Count, parts[i] );
@@ -51,7 +78,7 @@ public sealed class SBClient
 
 	public void Receive( int serial, int index, int count, string text )
 	{
-		if ( _callback is null || serial != _serial || index != _next || count < 1 || count > SBHub.MaxParts || text is null || text.Length > SBHub.Chunk ) return;
+		if ( _personal || _callback is null || serial != _serial || index != _next || count < 1 || count > SBHub.MaxParts || text is null || text.Length > SBHub.Chunk ) return;
 		if ( index == 0 ) _parts = count;
 		if ( count != _parts ) return;
 		_next++;
@@ -62,17 +89,26 @@ public sealed class SBClient
 	public void Cancel()
 	{
 		_registryRetry = 0;
+		Steam.Reset();
 		if ( _callback is not null ) Finish( SBHub.Failure( "Module service disconnected." ) );
 	}
 
 	public void Tick()
 	{
-		if ( _callback is not null && RealTime.NowDouble > _deadline ) Finish( SBHub.Failure( "The module service timed out." ) );
+		if ( _callback is not null && RealTime.NowDouble > _deadline )
+		{
+			if ( _personal ) Steam.CancelRequest();
+			Finish( SBHub.Failure( "The module service timed out." ) );
+			return;
+		}
+		Steam.Tick( _personal );
 	}
 
 	void Finish( string text )
 	{
 		var done = _callback;
+		if ( _personal && Steam.PublicHost ) Steam.Refresh();
+		_personal = false;
 		_callback = null;
 		_text = null;
 		done.Invoke( text );

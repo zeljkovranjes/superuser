@@ -381,12 +381,12 @@ public sealed class SBWorldSignalScene
 		return SBWorldSignalSandbox.Label( text.Substring( cut + 1 ) );
 	}
 
-	static string PhysicsField( Player pawn, string field )
+	string PhysicsField( Player pawn, string field )
 	{
 		if ( pawn is null ) return "";
 		if ( field == "gravity" ) return SBWorldSignalSandbox.Point( pawn.Scene.PhysicsWorld.Gravity );
 		if ( field == "isNoclipping" ) return SBWorldSignalSandbox.Bool( pawn.IsNoclipping );
-		if ( field == "noclipAllowed" ) return SBWorldSignalSandbox.Bool( ServerSettings.CanNoclip( pawn.Network.Owner ) );
+		if ( field == "noclipAllowed" ) return SBWorldSignalSandbox.Bool( SBGameNoclip.Allowed( _view.Script.State, pawn.Network.Owner ) );
 		if ( field == "noclipScale" ) return SBWorldSignalSandbox.Number( NoclipMoveMode.SpeedScale );
 		if ( field == "protection" )
 		{

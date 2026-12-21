@@ -29,7 +29,7 @@ public sealed class SBRosterInput : GameObjectSystem, Component.ISceneStage
 
 	public void Start()
 	{
-		if ( Scene != Game.ActiveScene || Networking.IsDedicatedServer ) return;
+		if ( Scene != Game.ActiveScene || !SuperuserHost.HasLocalPlayer() ) return;
 		var down = Input.Down( "Score" );
 		if ( !down && !_down && !_open ) return;
 		var pressed = down && !_down;

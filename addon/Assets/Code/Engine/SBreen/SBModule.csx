@@ -48,7 +48,7 @@ public sealed class SBModule : SuperuserModule
 		var policy = command.WritesStats || command.WritesStyle || command.SessionAction != "" || command.ObservationAction != ""
 			|| protection && SBPropContract.Mutates( command.PropAction ) ? SuperuserExecutionPolicy.ChangesState : SuperuserExecutionPolicy.ReadOnly;
 		var descriptor = new SuperuserCommandDescriptor( command.QualifiedName, command.Perm, string.IsNullOrEmpty( command.Description ) ? command.Name : command.Description, policy );
-		descriptor.PrivateArguments = command.SendsPrivate || command.ObservationAction == "evidence.review";
+		descriptor.PrivateArguments = command.Bulk || command.SendsPrivate || command.ObservationAction == "evidence.review";
 		foreach ( var arg in command.Args )
 		{
 			var name = arg.Name;
@@ -70,6 +70,7 @@ public sealed class SBModule : SuperuserModule
 			}
 			descriptor.Argument( arg.Optional ? item.Optional() : item );
 		}
+		if ( command.Bulk ) descriptor.Argument( SuperuserArgumentDescriptor.Text( "confirm", "Leave empty to preview. Enter the review code to apply." ).Optional() );
 		return descriptor;
 	}
 

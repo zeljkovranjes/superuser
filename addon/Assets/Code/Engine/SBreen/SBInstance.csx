@@ -18,7 +18,7 @@ public sealed class SBInstance : SBHost
 	public string ReleaseBuild = "";
 	SBLedgerPage[] _ledger;
 	List<SBValue> _staged;
-	string _operation;
+	string _operation = "";
 	public string EventName => _running && !_command ? _event : "";
 	public string Permission => _command ? _permission : "";
 	string _statAction;
@@ -67,6 +67,7 @@ public sealed class SBInstance : SBHost
 	string _event;
 	List<SBValue> _explicit;
 	List<string> _action;
+	SBBulkPlan _batch;
 	string _owner;
 	string _target;
 	SBWindowLimit _messages;
@@ -227,6 +228,25 @@ public sealed class SBInstance : SBHost
 		_statAction = null;
 		_statValues = null;
 		_staged = null;
+		if ( handler.Bulk )
+		{
+			var plan = new SBBulkPlan( this, handler, caller, actor );
+			if ( !plan.Authorized() )
+			{
+				Superuser.Refuse( "denied", "Bulk actions require " + SuperuserPermissions.ScriptBulk + " and an active staff caller." );
+				return;
+			}
+			_batch = plan;
+			try { Run( handler, caller, args, true ); }
+			finally { _batch = null; }
+			if ( Failed ) Superuser.Refuse( "failed", Problem );
+			else if ( State.Invocation.Refusal == "" )
+			{
+				var queue = State.Modules.Scripts.Bulk ??= new SBBulkQueue();
+				queue.Submit( plan, Superuser.HasArg( "confirm" ) ? Superuser.ArgText( "confirm" ) : "" );
+			}
+			return;
+		}
 		_operation = handler.ObservationAction;
 		Run( handler, caller, args, true );
 		var staged = _staged;
@@ -580,7 +600,9 @@ public sealed class SBInstance : SBHost
 			var key = Program.Id + "." + name.Substring( 9 );
 			var definition = State.Settings.Registry.Definition( key );
 			if ( definition is null || definition.Module != Program.Id ) throw new Exception( "Unknown setting." );
-			var kind = definition.Kind == "integer" ? "int" : definition.Kind == "choice" || definition.Kind == "text" ? "string" : definition.Kind;
+			var kind = definition.Kind == "integer" ? "int"
+				: definition.Kind == "choice" || definition.Kind == "text" || definition.Kind == "list" ? "string"
+				: definition.Kind;
 			if ( !_command && _event == "appearance.applying" && Appearance?.Decision is not null )
 				return new SBValue( kind, State.Settings.Registry.ValueFor( key, State.Resolver.SettingRanks( Appearance.Decision.Subject ) ) );
 			return new SBValue( kind, State.Settings.Registry.Value( key ) );
@@ -682,11 +704,13 @@ public sealed class SBInstance : SBHost
 		return Text( "" );
 	}
 
-	// An admin's explicit command can stage one action against a player they named. A string from storage
-	// is never a player handle, and neither chat senders nor timer and command-hook observers gain authority.
+	// A roster handle is eligible only during a declared bulk review. Strings, timers and event
+	// observers never gain authority. Both paths use exactly the same native token builders.
 	void Stage( string name, List<SBValue> args )
 	{
 		if ( !_command || Caller is null || _action is not null || _propAction != "" || _operation != "" ) throw new Exception( "One explicit, caller-bound action required." );
+		if ( _batch is not null && (_batch.Handler.BulkAction != name || !SBBulkPolicy.Action( name )) )
+			throw new Exception( "Action is outside the bulk command's scope." );
 		_owner = "playercommands";
 		_target = "";
 		if ( name == "presets.save" || name == "presets.load" )
@@ -706,7 +730,8 @@ public sealed class SBInstance : SBHost
 		if ( name == "maps.cancel" ) { _action = new List<string> { "mapcancel" }; return; }
 		if ( name == "server.lock" ) { _action = new List<string> { "lock", args[0].Text }; return; }
 		if ( name == "server.unlock" ) { _action = new List<string> { "unlock" }; return; }
-		if ( args[0].Kind != "player" || !Named( args[0] ) ) throw new Exception( "Select a player explicitly." );
+		if ( !args[0].IsPlayer || !(Named( args[0] ) || _batch is not null && People is not null && People.Contains( args[0].Text )) )
+			throw new Exception( "Select a player explicitly or declare a reviewed bulk command." );
 		_target = args[0].Text;
 		switch ( name )
 		{
@@ -735,6 +760,11 @@ public sealed class SBInstance : SBHost
 			case "players.unfreeze": _action = new List<string> { "unfreeze", _target }; break;
 			case "props.clear": _owner = "propprotection"; _action = new List<string> { "cleanprops", _target }; break;
 			default: throw new Exception( "Host operation denied." );
+		}
+		if ( _batch is not null )
+		{
+			_batch.Add( _owner, _target, _action );
+			_action = null;
 		}
 	}
 

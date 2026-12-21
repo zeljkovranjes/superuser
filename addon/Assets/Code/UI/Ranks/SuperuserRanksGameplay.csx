@@ -27,7 +27,7 @@ public sealed class SuperuserRanksGameplay : Sandbox.UI.Panel
 		_overrides = FilterChip.Add( bar, SuperuserLocale.Text( "Overrides" ), "", filter );
 		_scroll = AddChild<Sandbox.UI.Panel>( "gameplay-scroll superuser-scroll" );
 		_scroll.CanDragScroll = false;
-		_note = _scroll.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Specific overrides take priority over inherited rules and bypasses. Owners bypass restrictions and limits by default. For rank exceptions, leave Sandbox switches on and set limits high enough." ), "settings-description gameplay-note" ) );
+		_note = _scroll.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "A rank's own rules take priority over inherited rules. Select the source beside a rule to save an override or return to Inherit." ), "settings-description gameplay-note" ) );
 		_column = _scroll.AddChild<Sandbox.UI.Panel>( "settings-column" );
 		_empty = EmptyState.Add( _scroll, "" );
 		System.Action clear = () => { Back(); };
@@ -39,6 +39,7 @@ public sealed class SuperuserRanksGameplay : Sandbox.UI.Panel
 	{
 		var key = setting.Key;
 		if ( key == SBTrustedList.Key ) return false;
+		if ( key == SuperuserSettingsFiles.AllowNoclip ) return setting.RankRule && setting.Kind == "bool";
 		if ( key.StartsWith( "gameplay." ) ) return key != "gameplay.game_speed" && key != "gameplay.equal_rank_may_act" && key != "gameplay.defaults_revision";
 		return setting.Kind == "list" && SuperuserSettingDefinition.RuleList( setting.ListUI );
 	}

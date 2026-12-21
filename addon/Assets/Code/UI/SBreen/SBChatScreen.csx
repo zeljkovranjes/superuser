@@ -45,15 +45,20 @@ public sealed class SBChatScreen : PanelComponent
 	{
 		if ( View is null || View.IsDeleting || View.Parent is null || !View.Configured ) return;
 		var action = Input.Pressed( "chat" );
-		if ( action ) Input.ReleaseAction( "chat" );
+		var enter = Input.Keyboard.Pressed( "enter" ) || Input.Keyboard.Pressed( "pad_enter" );
 		if ( !View.Typing )
 		{
-			var shortcut = !action && !Mouse.Visible && (Input.Keyboard.Pressed( "y" ) || Input.Keyboard.Pressed( "u" ))
+			var shortcut = !action && !Mouse.Visible && (enter || Input.Keyboard.Pressed( "y" ) || Input.Keyboard.Pressed( "u" ))
 				&& !Input.Keyboard.Down( "ctrl" ) && !Input.Keyboard.Down( "alt" );
-			if ( !action && !shortcut || !View.CanOpen() || Input.EscapePressed ) return;
+			if ( !action && !shortcut || !View.CanOpen() || Input.EscapePressed || View.JustClosed ) return;
 			View.Begin();
 		}
 		else if ( Busy() ) { View.Dismiss(); return; }
+		if ( action || enter )
+		{
+			Input.Clear( "chat" );
+			Input.ReleaseAction( "chat" );
+		}
 
 		// The cursor belongs to chat even while the entry gives focus to a grip or menu.
 		// UI wheel events are independent of the game's weapon-selection axis.

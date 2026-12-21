@@ -17,7 +17,7 @@ public static class SuperuserDefaultRanks
 			.Allow( SuperuserPermissions.Gag ).Allow( SuperuserPermissions.Punish ).Allow( SuperuserPermissions.EvasionBypass )
 			.Allow( SuperuserPermissions.Ungag ).Allow( SuperuserPermissions.ChatRead ).Allow( SuperuserPermissions.History )
 			.Allow( SuperuserPermissions.ReportsRead )
-			.Allow( SuperuserPermissions.ReportsHandle ).Allow( SuperuserPermissions.Screenshot ).Allow( SuperuserPermissions.AmendOwn )
+			.Allow( SuperuserPermissions.ReportsHandle ).Allow( SuperuserPermissions.Screenshot ).Allow( SuperuserPermissions.Spectate ).Allow( SuperuserPermissions.AmendOwn )
 			.Allow( SuperuserPermissions.UnbanOwn ).Allow( SuperuserPermissions.Vanish ).Allow( SuperuserPermissions.PlayersView ) );
 		ranks.AddGroup( new SuperuserGroup( "admin", 50 ).Inherit( "moderator" )
 			.Allow( SuperuserPermissions.Ban ).Allow( SuperuserPermissions.Unban ).Allow( SuperuserPermissions.History )

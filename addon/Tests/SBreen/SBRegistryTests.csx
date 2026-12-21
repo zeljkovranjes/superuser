@@ -30,6 +30,7 @@ public static class SBRegistryTests
 		if ( !rejected ) failures.Add( "Registry accepted a substituted revision." );
 		PublicReads( failures, text, hash );
 		Manifest( failures, text, hash );
+		Publication( failures, text, hash );
 		Moderation( failures, text, hash );
  		Reviews( failures, text, hash );
 		var diff = SBRegistryDiff.Compare( "same\nfirst\nkeep\nlast\n", "same\nnew\nkeep\nend\n" );
@@ -138,11 +139,41 @@ public static class SBRegistryTests
  
  	static void RejectReceipt( List<string> failures, SBRegistryWire request, JsonObject result, string message )
  	{
- 		try { request.CheckReviews( result ); }
+		try
+		{
+			if ( request.Operation == "publish" ) request.Published( result );
+			else request.CheckReviews( result );
+		}
  		catch ( Exception ) { return; }
  		failures.Add( message );
  	}
  
+	static void Publication( List<string> failures, SuperuserRemoteText text, string author )
+	{
+		var input = SuperuserJson.Parse( "{\"id\":\"review\",\"category\":\"ui\",\"source\":\"module \\\"review\\\" {}\"}" );
+		var update = new SBRegistryWire( "registry.publish", input, text, author );
+		var release = SuperuserJson.Parse( "{\"ok\":true,\"done\":true,\"id\":\"review\",\"version\":\"1.0.1\"}" );
+		release["hash"] = JsonValue.Create( update.Pin );
+		if ( !update.Published( release ) ) failures.Add( "A published update was not final." );
+		release["pending"] = JsonValue.Create( true );
+		RejectReceipt( failures, update, release, "A pending submission claimed a release number." );
+
+		// This bundle spans two pieces even after compression.
+		input["source"] = JsonValue.Create( "module \"review\" {}\n//" + new string( 'x', 40 * 1024 ) );
+		var submission = new SBRegistryWire( "registry.publish", input, text, author );
+		var receipt = SuperuserJson.Parse( "{\"ok\":true,\"done\":true,\"pending\":true,\"id\":\"review\"}" );
+		receipt["hash"] = JsonValue.Create( submission.Pin );
+		RejectReceipt( failures, submission, receipt, "Review was reported before the final upload piece." );
+		if ( submission.Published( SuperuserJson.Parse( "{\"ok\":true,\"done\":false}" ) ) ) failures.Add( "A piece acknowledgement completed the submission." );
+		receipt["id"] = JsonValue.Create( "other" );
+		RejectReceipt( failures, submission, receipt, "Review was accepted for a different module." );
+		receipt["id"] = JsonValue.Create( "review" );
+		receipt["hash"] = JsonValue.Create( update.Pin );
+		RejectReceipt( failures, submission, receipt, "Review was accepted for a different source." );
+		receipt["hash"] = JsonValue.Create( submission.Pin );
+		if ( !submission.Published( receipt ) ) failures.Add( "A matching pending receipt required another upload piece." );
+	}
+
 	static void Manifest( List<string> failures, SuperuserRemoteText text, string author )
 	{
 		var files = new Dictionary<string, string>();

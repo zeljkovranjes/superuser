@@ -141,7 +141,8 @@
 	.t4 { top: 14px; left: 6px; } .t5 { top: 12px; left: 1px; transform: rotate(45deg); }
 	.t6 { top: 7px; left: 0; transform: rotate(90deg); } .t7 { top: 2px; left: 1px; transform: rotate(135deg); }
 }
-.sb-page .status-mark
+// Chips own their text metrics and colour. Only standalone status rows get page alignment.
+.sb-page .status-mark:not(.badge-caption)
 {
 	align-self: flex-start; min-height: 22px; max-width: 100%; font-size: $fs-label; color: $text;
 	&.lattice-busy { align-self: center; }

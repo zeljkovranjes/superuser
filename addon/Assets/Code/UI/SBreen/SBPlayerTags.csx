@@ -25,6 +25,15 @@ public sealed class SBPlayerTags
 		}
 	}
 
+	// The connection is replicated before the host has assigned its rank. Don't flash a placeholder role.
+	public string RosterId( Connection player )
+	{
+		if ( player.IsDedicatedServer || !player.IsActive && !player.IsHost ) return null;
+		var id = SuperuserHostState.PlayerId( player );
+		if ( id is null ) return "";
+		return _rows.ContainsKey( id ) ? id : null;
+	}
+
 	public string Rank( string id ) => _rows.ContainsKey( id ) ? _rows[id]["rank"].GetValue<string>() : SuperuserRanks.PlayerGroup;
 	public int Level( string id ) => _rows.ContainsKey( id ) ? (int)SuperuserJson.Long( _rows[id], "immunity", "rank" ) : 0;
 	public string Ink( string id ) => _rows.ContainsKey( id ) ? SuperuserMenuHostRows.Text( _rows[id], "ink" ) : "";
@@ -44,22 +53,20 @@ public sealed class SBPlayerTags
 	}
 
 	// Native rows can be rebound or replaced by the game while the scoreboard stays open.
-	public void Decorate( Sandbox.UI.Panel row, string id, bool board )
+	public SBStyledText Decorate( Sandbox.UI.Panel row, string id, bool board )
 	{
 		var source = Source( id, board );
-		var index = 0;
-		var name = -1;
 		SBStyledText current = null;
 		foreach ( var child in row.Children )
 		{
-			if ( child is SBStyledText label && label.HasClass( "sb-player-tag" ) ) current = label;
-			else if ( child.HasClass( "name" ) || child.HasClass( "sb-score-text" ) ) name = index;
-			index++;
+			if ( child is not SBStyledText label || !label.HasClass( "sb-player-tag" ) ) continue;
+			current = label;
+			break;
 		}
 		if ( source == "" )
 		{
 			if ( current is not null ) current.Delete( true );
-			return;
+			return null;
 		}
 		if ( current is null )
 		{
@@ -67,8 +74,8 @@ public sealed class SBPlayerTags
 			current.AddClass( "sb-player-tag" );
 			current.Style.MaxWidth = Length.Percent( 44 );
 			current.Style.PointerEvents = PointerEvents.None;
-			if ( name >= 0 ) row.SetChildIndex( current, name );
 		}
 		current.Show( source, Ink( id ) );
+		return current;
 	}
 }

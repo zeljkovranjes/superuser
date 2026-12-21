@@ -38,6 +38,8 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 	SuperuserClientState _client = new SuperuserClientState();
 	SuperuserScreenshotClient _shots;
 	SuperuserVanishView _vanish;
+	SuperuserVersionCheck _versions;
+	public SuperuserVersionCheck Versions => _versions ??= new SuperuserVersionCheck();
 	SuperuserHandoff _handoff;
 	bool _tookOver;
 
@@ -59,6 +61,9 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 	/// <summary>Whether this machine is the host (or playing alone).</summary>
 	public static bool IsHostMachine() => !Networking.IsActive || Networking.IsHost;
 
+	/// <summary>Networking.IsDedicatedServer describes the session, including every player connected to it.</summary>
+	public static bool HasLocalPlayer() => Connection.Local is not null && !Connection.Local.IsDedicatedServer;
+
 	/// <summary>Arranging the scene in the editor. Play, including play started from the editor, is not editing.</summary>
 	public static bool IsEditing( Scene scene ) => scene is null || (scene.IsEditor && !Game.IsPlaying);
 
@@ -71,6 +76,7 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 			if ( Networking.IsActive && !GameObject.Network.Active ) GameObject.NetworkSpawn( true, null );
 			if ( _pendingChat.Count > 0 ) RecordPublicChat();
 			_state.Update( this );
+			_versions?.Tick( this );
 			SBTrainingHost.Tick();
 			if ( Networking.IsActive && _state.Handoff.IsCarrying ) _handoff = SuperuserHandoff.Keep( Scene, _handoff, _state );
 		}
@@ -158,6 +164,7 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 	public void OnHostChanged( Connection previousHost, Connection newHost )
 	{
 		_client.HostChanged();
+		_versions?.Stop();
 		Chatbox.Stop();
 		_chatClient.SetMuted( false, "" );
 		_chatClient.Stop();
@@ -166,6 +173,7 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 	// The object is going away (scene change, shutdown): save what is still unsaved
 	protected override void OnDestroy()
 	{
+		_versions?.Stop();
 		if ( _state is not null )
 		{
 			if ( _pendingChat.Count > 0 ) RecordPublicChat();
@@ -230,16 +238,11 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 		_client.Noticed( text );
 	}
 
-	/// <summary>Private UI queries. The chat picker has its own limits; all admin requests still pass through the staff gate.</summary>
+	/// <summary>Private UI queries pass through the staff gate.</summary>
 	[Rpc.Host]
 	public void MenuAsk( string json )
 	{
 		if ( _state is null || !_state.IsReady || Rpc.Caller is null ) return;
-		if ( json is not null && json.StartsWith( SBMediaClient.RequestPrefix ) )
-		{
-			SBMediaClient.Receive( this, Rpc.Caller, json );
-			return;
-		}
 		_state.Menu.Ask( _state, this, Rpc.Caller, json );
 	}
 
@@ -416,12 +419,14 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 		if ( e is null || e.Suppress ) return;
 		if ( e.Sender is null || !IsHostMachine() )
 		{
-			if ( e.RecipientFilter is null ) _chatClient.Native( e );
+			if ( e.RecipientFilter is null ) _chatClient.Native( this, e );
 			return;
 		}
 		var text = (e.Message ?? "").Trim();
-		var sensitive = SBChatText.PrivateCommand( text );
-		if ( sensitive ) e.Suppress = true;
+		// RecipientFilter only limits the broadcast. The host's own overlay and dedicated
+		// console still get the original message unless the event itself is suppressed.
+		var isCommand = SBChatText.Command( text );
+		if ( isCommand ) e.Suppress = true;
 		if ( _state is null || !_state.IsReady ) return;
 		var sender = e.Sender;
 		var id = SuperuserHostState.PlayerId( sender );
@@ -432,18 +437,27 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 			if ( Chatbox.Blocked( this, sender ) ) e.Suppress = true;
 			return;
 		}
-		var command = _state.Dispatcher.ChatCommand( text );
-		if ( sensitive && command == "" )
+		var command = "";
+		if ( isCommand )
 		{
-			_state.Notify( this, sender, "That messaging command is unavailable. Nothing was sent." );
-			return;
-		}
-		if ( command != "" ) e.Suppress = true;
-		if ( command == "menu" && _state.IsStaff( id ) )
-		{
-			if ( Connection.Local is not null && Connection.Local.Id == sender.Id ) SuperuserMenu.OpenIn( Scene );
-			else using ( Rpc.FilterInclude( sender ) ) ShowMenu();
-			return;
+			command = _state.Dispatcher.ChatCommand( text );
+			if ( command == "" )
+			{
+				if ( SBChatText.PrivateCommand( text ) )
+				{
+					_state.Notify( this, sender, "That messaging command is unavailable. Nothing was sent." );
+					return;
+				}
+				command = SBWiring.ReaderAlias( _state, text );
+				if ( command == "" ) return;
+				text = "!" + command;
+			}
+			if ( command == "menu" && _state.IsStaff( id ) )
+			{
+				if ( Connection.Local is not null && Connection.Local.Id == sender.Id ) SuperuserMenu.OpenIn( Scene );
+				else using ( Rpc.FilterInclude( sender ) ) ShowMenu();
+				return;
+			}
 		}
 		if ( !(command == "testrank" && _state.Resolver.Testing( id )) && Chatbox.Blocked( this, sender ) )
 		{

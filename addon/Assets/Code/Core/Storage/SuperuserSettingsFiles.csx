@@ -7,8 +7,9 @@
 public sealed class SuperuserSettingsFiles
 {
 	public const string Folder = "superuser/modules";
-	// Reserved module namespace, separate from module settings, presets and rank overrides.
+	// The game's own settings and their rank exceptions, separate from module settings and presets.
 	public const string GameModule = "superuser.game";
+	public const string AllowNoclip = "sandbox.allow.noclip";
 	const string FileName = "settings";
 	const int MaximumRejects = 40;
 
@@ -100,10 +101,28 @@ public sealed class SuperuserSettingsFiles
 		return definition.Canonical( value );
 	}
 
-	/// <summary>Journal a confirmed change through the normal settings save, backup and recovery path.</summary>
-	public static SuperuserJournalChange GameChange( string key, string value )
+	public string NoclipOverride( string rank )
 	{
-		var change = SuperuserModuleChanges.Setting( GameModule, new List<string> { key }, new List<string> { "" }, new List<string> { value } );
+		var value = Find( GameModule )?.Override( AllowNoclip, rank );
+		return value == "true" || value == "false" ? value : null;
+	}
+
+	/// <summary>Null leaves the decision to the live game, never to a saved copy of the server switch.</summary>
+	public string NoclipFor( List<string> ranks )
+	{
+		if ( ranks is null ) return null;
+		foreach ( var rank in ranks )
+		{
+			var value = NoclipOverride( rank );
+			if ( value is not null ) return value;
+		}
+		return null;
+	}
+
+	/// <summary>Journal a confirmed change through the normal settings save, backup and recovery path.</summary>
+	public static SuperuserJournalChange GameChange( string key, string value, string rank = "" )
+	{
+		var change = SuperuserModuleChanges.Setting( GameModule, new List<string> { key }, new List<string> { rank }, new List<string> { value } );
 		return SuperuserJournalChange.ModuleState( change );
 	}
 

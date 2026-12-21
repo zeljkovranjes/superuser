@@ -28,7 +28,19 @@ public sealed class SBHtmlDocument
 		return doc;
 	}
 
-	void Scan( string source, string meta )
+	// Authoring mode reports malformed input. Remote HTML extraction remains tolerant and unstyled.
+	public static SBHtmlDocument Local( string source, SBReaderMarkup markup )
+	{
+		var doc = new SBHtmlDocument();
+		if ( string.IsNullOrWhiteSpace( source ) ) doc.Error = "Enter some local HTML.";
+		else if ( source.Length > SBVm.MaximumText ) doc.Error = "HTML exceeds 4096 characters.";
+		else doc.Scan( source, "", markup );
+		if ( doc.Error == "" ) doc.Error = markup.Finish();
+		if ( doc.Error == "" && doc.Runs.Count == 0 ) doc.Error = "Add some visible text to the page.";
+		return doc;
+	}
+
+	void Scan( string source, string meta, SBReaderMarkup markup = null )
 	{
 		var tags = 0;
 		var at = 0;
@@ -50,12 +62,12 @@ public sealed class SBHtmlDocument
 			if ( at + 4 <= source.Length && string.CompareOrdinal( source, at, "<!--", 0, 4 ) == 0 )
 			{
 				var stop = source.IndexOf( "-->", at + 4, System.StringComparison.Ordinal );
-				if ( stop < 0 ) break;
+				if ( stop < 0 ) { if ( markup is not null ) Error = "Unclosed HTML comment."; break; }
 				at = stop + 3;
 				continue;
 			}
 			var end = TagEnd( source, at + 1 );
-			if ( end < 0 ) break;
+			if ( end < 0 ) { if ( markup is not null ) Error = "Missing > or closing quote."; break; }
 			at++;
 			var close = source[at] == '/';
 			if ( close ) at++;
@@ -64,11 +76,21 @@ public sealed class SBHtmlDocument
 			var tag = at - start <= 16 ? source.Substring( start, at - start ).ToLowerInvariant() : "";
 			var attributes = at;
 			at = end + 1;
+			if ( markup is not null )
+			{
+				Error = markup.Tag( tag, close, source[end - 1] == '/' );
+				if ( Error != "" ) break;
+			}
 			// Raw text ends only at its own closing tag, never at a similar prefix or a quoted '>'.
 			if ( !close && (tag == "script" || tag == "style" || tag == "textarea" || tag == "iframe" || tag == "title") )
 			{
 				var stop = RawEnd( source, at, tag );
-				if ( stop < 0 ) break;
+				if ( stop < 0 ) { if ( markup is not null ) Error = "Missing closing tag: " + tag + "."; break; }
+				if ( tag == "style" && markup is not null )
+				{
+					Error = markup.Parse( source.Substring( at, stop - at ) );
+					if ( Error != "" ) break;
+				}
 				if ( tag == "title" && !_titleRead && _hidden.Count == 0 )
 				{
 					Title = Fold( SBHtmlEntities.Decode( source.Substring( at, stop - at ) ) );

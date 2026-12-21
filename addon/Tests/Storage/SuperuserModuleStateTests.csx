@@ -13,6 +13,7 @@ public static class SuperuserModuleStateTests
 		var failures = new List<string>();
 		Settings( failures );
 		GameSettings( failures );
+		Noclip( failures );
 		Files( failures );
 		Grants( failures );
 		return failures;
@@ -68,6 +69,28 @@ public static class SuperuserModuleStateTests
 		values.Set( other.Key, "", "untyped" );
 		Check( failures, "a stale range, a rank override, invalid toggles and untyped entries cannot set game values",
 			files.GameValue( props ) is null && files.GameValue( pvp ) is null && files.GameValue( other ) is null );
+	}
+
+	static void Noclip( List<string> failures )
+	{
+		var store = new SuperuserMemoryStore();
+		var journal = Opened( store );
+		var key = SuperuserSettingsFiles.AllowNoclip;
+		var ranks = new List<string> { "moderator", "player" };
+		var saved = journal.Commit( store, SuperuserSettingsFiles.GameChange( key, "false" ) ) is null
+			&& journal.Commit( store, SuperuserSettingsFiles.GameChange( key, "true", "player" ) ) is null
+			&& journal.Commit( store, SuperuserSettingsFiles.GameChange( key, "false", "moderator" ) ) is null;
+		var data = Replayed( store );
+		var files = data.Settings;
+		Check( failures, "a noclip denial wins over an inherited allow after replay", saved && files.NoclipFor( ranks ) == "false"
+			&& files.NoclipFor( new List<string> { "player" } ) == "true" );
+		var reset = SuperuserSettingsFiles.GameChange( key, null, "moderator" ).Apply( data, Noon );
+		Check( failures, "resetting noclip reveals the parent without enabling it server-wide", reset is null
+			&& files.NoclipFor( ranks ) == "true" && files.Find( SuperuserSettingsFiles.GameModule ).Value( key ) == "false" );
+		var global = SuperuserSettingsFiles.GameChange( key, "true" ).Apply( data, Noon );
+		var clear = SuperuserSettingsFiles.GameChange( key, null, "player" ).Apply( data, Noon );
+		Check( failures, "with no override the live game decides, not a saved global value", global is null && clear is null
+			&& files.NoclipFor( ranks ) is null && files.NoclipFor( null ) is null );
 	}
 
 	static void Files( List<string> failures )

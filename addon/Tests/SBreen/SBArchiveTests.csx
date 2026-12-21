@@ -108,6 +108,10 @@ public static class SBArchiveTests
 		if ( preview.Frame( 0, "", 0 ) || !preview.Closed || wire.Snapshot.Entry.Fields.Count != 0 ) failed.Add( "Private preview lost the requested position or received index-only fields." );
 		var end = SBArchiveWire.Decode( SBArchiveWire.Encode( program.Id, "series.view", program.PreviewSource, entry, payload, 99 ) );
 		if ( end.Snapshot.Cursor != 3 ) failed.Add( "Initial offset escaped the archived time range." );
+		var linked = SBArchiveWire.Decode( SBArchiveWire.Encode( program.Id, "series.view", program.PreviewSource, entry, payload, 0.125, "notes:123" ) );
+		if ( linked.Snapshot.Cursor != 0.375 ) failed.Add( "Linked playback did not seek relative to the earliest sample of an out-of-order stream." );
+		if ( SBArchiveWire.Encode( program.Id, "series.view", program.PreviewSource, entry, payload, 0, "missing" ) is not null )
+			failed.Add( "Missing cue silently opened an unrelated point in the recording." );
 		for ( int i = 0; i < 140; i++ ) Push( buffers, "many", 1.5, Text( "1:x;" ), 256 );
 		book.Save( 105, buffers, "Many", "", "", 1, 4, "many,cue", "Marker", "", "", "many" );
 		var latest = book.Rows[1];

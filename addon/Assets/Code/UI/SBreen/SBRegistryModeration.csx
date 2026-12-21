@@ -28,6 +28,7 @@ public sealed class SBRegistryModeration : Sandbox.UI.Panel
 		_tabs = nav.AddChild<Sandbox.UI.Panel>( "ui-tabs" ).AddChild( new SuperuserSegmented() );
 		_tabs.AddClass( "tabs" );
 		_tabs.Add( "queue", "Queue", "", "" );
+		if ( owner.CanApprove ) _tabs.Add( "submissions", "Submissions", "", "" );
 		_tabs.Add( "modules", "Modules", "", "" );
 		_tabs.Add( "users", "Users & Bans", "", "" );
 		_tabs.Add( "audit", owner.Admin ? "Audit Log & Staff" : "Audit Log", "", "" );
@@ -45,7 +46,7 @@ public sealed class SBRegistryModeration : Sandbox.UI.Panel
 
 	public void Select( string view )
 	{
-		if ( _owner.DialogOpen || !_owner.Staff || view == "staff" && !_owner.Admin ) return;
+		if ( _owner.DialogOpen || !_owner.Staff || view == "staff" && !_owner.Admin || view == "submissions" && !_owner.CanApprove ) return;
 		if ( _search is not null ) _search.Blur();
 		_search = null;
 		_view = view;
@@ -55,6 +56,7 @@ public sealed class SBRegistryModeration : Sandbox.UI.Panel
 		_filter = "all";
 		_typed = "";
 		if ( view == "queue" ) SectionHeader.Add( _tools, "Reports & automatic flags" );
+		if ( view == "submissions" ) SectionHeader.Add( _tools, "First releases awaiting approval" );
 		if ( view == "modules" )
 		{
 			Search( "Search modules or authors" );
@@ -95,7 +97,7 @@ public sealed class SBRegistryModeration : Sandbox.UI.Panel
 	void AddButton( string label, System.Action click )
 	{
 		var add = _tools.AddChild( new SuperuserButton( label, "secondary mod-add", click ) );
-		add.SetChildIndex( SuperuserIcons.Add( add, "add" ), 0 );
+		add.LeadingIcon( "add" );
 	}
 
 	void Filter( string key, string label )
@@ -166,6 +168,7 @@ public sealed class SBRegistryModeration : Sandbox.UI.Panel
 	string Empty()
 	{
 		if ( _view == "queue" ) return "No reports or automatic flags to review.";
+		if ( _view == "submissions" ) return "No first releases awaiting approval.";
 		if ( _view == "users" ) return _typed.Trim() == "" ? "No active restrictions." : "No matching users.";
 		if ( _view == "staff" ) return "No registry staff found.";
 		return _view == "modules" ? "No matching modules." : "No matching audit entries.";
@@ -202,8 +205,8 @@ public sealed class SBRegistryModeration : Sandbox.UI.Panel
 		}
 		_pager.Set( _page, _page + (more ? 2 : 1) );
 		_pager.SetClass( "hidden", _page == 0 && !more );
-		if ( _view == "modules" || _view == "queue" )
-			_review = _content.AddChild( new SBRegistryReview( _owner, rows, _view == "queue" ) );
+		if ( _view == "modules" || _view == "queue" || _view == "submissions" )
+			_review = _content.AddChild( new SBRegistryReview( _owner, rows, _view ) );
 		else _content.AddChild( new SBRegistryAccounts( _owner, rows, _view, _typed.Trim() != "" ) );
 	}
 

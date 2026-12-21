@@ -112,7 +112,7 @@ public sealed class SBRegistryEntry
 
 	public static string Tone( string capability )
 	{
-		if ( capability.StartsWith( "bans." ) || capability == "props.clear" || capability == "maps.change" || capability == "players.slay"
+		if ( capability == "commands.bulk" || capability.StartsWith( "bans." ) || capability == "props.clear" || capability == "maps.change" || capability == "players.slay"
 			|| capability == "ownership.remove" || capability == "ownership.removeModel" || capability == "ownership.removeCategory" ) return "heavy";
 		if ( capability == "contact.remove" || capability == "contact.kill" || capability == "contact.free" ) return "heavy";
 		if ( capability == "ui.web_view" || capability.StartsWith( "http." ) || capability.StartsWith( "domain:" ) ) return "moderation";

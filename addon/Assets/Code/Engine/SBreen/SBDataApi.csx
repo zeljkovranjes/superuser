@@ -48,7 +48,7 @@ public static class SBDataApi
 		return players;
 	}
 
-	static bool Visible( SuperuserHostState state, string actor, Connection connection, string id )
+	public static bool Visible( SuperuserHostState state, string actor, Connection connection, string id )
 	{
 		if ( connection is null || (!connection.IsActive && !connection.IsHost) ) return false;
 		if ( state.Departures.Connected( connection.Id.ToString() ) != id ) return false;
@@ -72,6 +72,10 @@ public static class SBDataApi
 		{
 			case "people.online": return SBDataValue.Bool( online );
 			case "metrics.ping": return SBDataValue.Int( online ? Math.Max( 0, (int)connection.Ping ) : 0 );
+			case "metrics.packetLoss":
+				if ( !online || connection.IsHost || !Networking.IsActive ) return SBDataValue.Number( -1 );
+				var hub = SBHub.Find();
+				return SBDataValue.Number( hub is null ? -1 : hub.Loss( connection ) );
 			case "people.hasPerm":
 			case "people.mayAct":
 				var key = args[1].Text;

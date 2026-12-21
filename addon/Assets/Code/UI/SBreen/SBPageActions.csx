@@ -52,7 +52,10 @@ public static class SBPageActions
 		if ( head.Online && host is not null )
 		{
 			host.PlayerTags.Read( host.Ranks );
-			host.PlayerTags.Decorate( badges, head.SteamId, false );
+			// Prefixes defaults to the plain escaped rank title, already in the profile header.
+			var source = host.PlayerTags.Source( head.SteamId, false );
+			if ( source != "" && source != SBTextEffects.Escape( head.RankTitle ) && source != SBTextEffects.Escape( head.Prefix ) )
+				host.PlayerTags.Decorate( badges, head.SteamId, false );
 		}
 		var labels = new SBLabels();
 		foreach ( var view in data.Views )
@@ -69,7 +72,7 @@ public static class SBPageActions
 			}
 			if ( !head.Online || view.Kind != "ui.playerAction" || !view.Targets.Contains( head.SteamId ) || Resolve( data, view ) is null ) continue;
 			var button = grid.AddChild( new SuperuserButton( labels.Take( view.Label ), Style( view ), RowClick( from, view, head.SteamId ) ) );
-			button.SetChildIndex( SuperuserIcons.Add( button, Icon( view ) ), 0 );
+			button.LeadingIcon( Icon( view ) );
 		}
 	}
 

@@ -2,7 +2,7 @@
 
 Install modules in game, not by copying folders. The [modules directory](../modules) contains sBreen source code. Superuser doesn't scan the server or the Workshop addon for loose `.sbreen` files or `.csx` modules.
 
-**Asked for a private Registry key?** Superuser 0.1.6 asks for a key even to download a module. There's no key generator for server owners. Don't create `registry.cfg` or borrow a publisher's key. Update the host when the fix is available, or [use Studio without a key](#use-source-from-github) for a module that isn't already installed.
+**Asked for a private Registry key?** Update the host. Browsing and installing public releases don't need a key. On a server without a publisher key, choose **Sign in with Steam** in Registry or Studio to publish. Check that the six-digit code matches the one in game and sign in only on `steamcommunity.com`. Superuser remembers that Steam account on this device for up to 30 days. Never share a key or sign in from a link someone sends you.
 
 ## If modules are missing
 
@@ -28,6 +28,8 @@ Not every module adds a sidebar page. For example, **Prop Protection** appears i
 3. Use **+ New File** for every other `.sbreen` file in the same folder. Keep each filename and paste its contents into the matching file. For example, [Prefixes](../modules/prefixes) needs both `main.sbreen` and `commands.sbreen`.
 4. Check **Diagnostics**, fix any errors and choose **Save**. The first save installs the project on this server. It doesn't publish it or subscribe it to updates. Check **Modules > Installed** for its status.
 
-Local and Registry copies use separate saved fields and can't share an installed ID. **Save** is enough. **Publish to Registry** requires a publisher account and shares the source with others.
+Local and Registry copies use separate saved fields and can't share an installed ID. **Save** is enough to use a project locally.
+
+**Publish to Registry** checks the source with the compiler. The first release of each module ID stays private until the Registry owner approves it under **Modules > Registry > Moderation > Submissions**. A game server's Superadmin rank doesn't grant Registry review access. Once approved, compiled updates from the same publisher go live without another review. Released source is public.
 
 To write your own module, start with [your first sBreen command](https://sbox.chomnr.com/superuser/developers/) or try a [complete example](https://sbox.chomnr.com/superuser/developers/examples/).

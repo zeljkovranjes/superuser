@@ -11,6 +11,7 @@ sealed class TraceHost : SBHost
 	readonly SBBuffers buffers = new( true );
 	readonly ILookup<string, SBHandler> events;
 	readonly SBProgram program;
+	string permission;
 	public readonly Dictionary<string, SBValue> Settings;
 	public readonly List<SBArchiveSnapshot> Saved = new();
 	public readonly List<string> Rejections = new();
@@ -44,7 +45,8 @@ sealed class TraceHost : SBHost
 	void Run( SBHandler handler, SBValue[] args )
 	{
 		var locals = new Dictionary<string, SBValue>();
-		if ( handler.Perm != "" ) locals["caller"] = Far;
+		permission = handler.Perm;
+		if ( permission != "" ) locals["caller"] = Far;
 		for ( int i = 0; i < handler.Args.Count; i++ ) locals[handler.Args[i].Name] = args[i];
 		Calls = 0;
 		var vm = new SBVm();
@@ -67,7 +69,7 @@ sealed class TraceHost : SBHost
 		var row = Text( "" );
 		foreach ( var field in new[] { Text( "e42" ), Text( Subject.Text ), Number( vl ), Text( check ), Number( Now ), Text( "medium" ) } )
 			row = SBDataText.Call( "text.pack", [row, field] );
-		Event( "hook:basicanticheat@1.0.0/flag", row );
+		Event( "hook:basicanticheat@" + program.Imports["basicanticheat"] + "/flag", row );
 	}
 	public SBPreviewRun Open( SBArchiveEntry entry, double? offset = null )
 	{
@@ -82,8 +84,8 @@ sealed class TraceHost : SBHost
 		var entry = Book.Rows.FirstOrDefault( e => e.Id == args[0].Text && Book.Current( e, Epoch ) );
 		if ( entry is null ) return Bool( false );
 		var offset = args.Count > 1 ? ReadNumber( args[1].Text ) : 0;
-		var command = program.Commands.Single( c => c.Name == (args.Count > 1 ? "jumpclip" : "playclip") );
-		var text = SBArchiveWire.Encode( program.Id, command.Perm, program.PreviewSource, entry, Book.Payload( entry, Epoch ), offset );
+		var cue = args.Count > 2 ? args[2].Text : "";
+		var text = SBArchiveWire.Encode( program.Id, permission, program.PreviewSource, entry, Book.Payload( entry, Epoch ), offset, cue );
 		if ( text is null ) return Bool( false );
 		var wire = SBArchiveWire.Decode( text );
 		Viewer = new SBPreviewRun( wire.Program, wire.Snapshot );

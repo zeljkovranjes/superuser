@@ -21,7 +21,7 @@ public sealed class SuperuserCommandBarBoot : GameObjectSystem, Component.IScene
 		}
 		// The platform reads the same action later in the frame. Use the existing boot system:
 		// a newly registered scene system cannot join a game already running during hot reload.
-		if ( Scene == Game.ActiveScene && !Networking.IsDedicatedServer )
+		if ( Scene == Game.ActiveScene && SuperuserHost.HasLocalPlayer() )
 		{
 			var chat = Scene.Get<SBChatScreen>();
 			if ( chat is not null && !chat.GameObject.IsDestroyed ) chat.HandleInput();

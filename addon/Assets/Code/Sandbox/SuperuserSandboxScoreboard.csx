@@ -163,7 +163,7 @@ public sealed class SuperuserSandboxScoreboard : SBRosterGame
 		foreach ( var child in rows.Children )
 		{
 			if ( ++seen > MostRows ) break;
-			if ( child is ScoreboardRow row ) tags.Decorate( row, SuperuserHostState.PlayerId( row.Connection ), false );
+			if ( child is ScoreboardRow row && row.ChildrenCount > 0 ) SBBoardRows.Decorate( row, tags, false );
 		}
 		_decorated = tags.Any;
 	}
@@ -243,13 +243,11 @@ public sealed class SuperuserSandboxScoreboard : SBRosterGame
 	public static void Mark( ScoreboardRow row, bool wanted )
 	{
 		Sandbox.UI.Panel mark = null;
-		var name = -1;
-		var index = 0;
 		foreach ( var child in row.Children )
 		{
-			if ( child.HasClass( MarkClass ) ) mark = child;
-			else if ( child.HasClass( "name" ) ) name = index;
-			index++;
+			if ( !child.HasClass( MarkClass ) ) continue;
+			mark = child;
+			break;
 		}
 
 		if ( !wanted )
@@ -258,7 +256,7 @@ public sealed class SuperuserSandboxScoreboard : SBRosterGame
 			return;
 		}
 
-		if ( mark is not null ) return;
+		if ( mark is not null || row.ChildrenCount == 0 ) return;
 		var icon = row.AddChild( new Sandbox.UI.Label( SuperuserIcons.Glyph( "eye-off" ), MarkClass ) );
 		icon.Style.FontFamily = "Superuser Icons";
 		icon.Style.FontSize = Length.Pixels( 14f );
@@ -269,7 +267,7 @@ public sealed class SuperuserSandboxScoreboard : SBRosterGame
 		icon.Style.MarginRight = Length.Pixels( 6f );
 		icon.Style.AlignSelf = Align.Center;
 		icon.Style.FlexShrink = 0f;
-		if ( name >= 0 ) row.SetChildIndex( icon, name + 1 );
+		SBBoardRows.Place( row, icon, true );
 	}
 
 	// The scoreboard's rows panel (found again when Sandbox rebuilt it)

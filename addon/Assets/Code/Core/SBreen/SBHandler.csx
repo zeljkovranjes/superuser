@@ -15,6 +15,8 @@ public sealed class SBHandler
 	public string Description = "";
 	public int Priority;
 	public bool Immunity;
+	public bool Bulk;
+	public string BulkAction = "";
 	public List<SBArg> Args = new List<SBArg>();
 	public List<SBNode> Body;
 	public SBToken Site;

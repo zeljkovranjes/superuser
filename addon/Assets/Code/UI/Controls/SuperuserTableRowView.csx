@@ -185,7 +185,7 @@ public sealed class SuperuserTableRowView : Sandbox.UI.Panel
 	protected override void OnDoubleClick( Sandbox.UI.MousePanelEvent e )
 	{
 		base.OnDoubleClick( e );
-		if ( e.Target is SuperuserButton || e.Target is SuperuserIconButton ) return;
+		if ( e.Target is SuperuserAction ) return;
 		if ( Key != "" ) _table.RowDoubleClicked( Key );
 	}
 }

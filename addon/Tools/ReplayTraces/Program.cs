@@ -20,8 +20,8 @@ var module = Load( "replaysystem" );
 var provider = Load( "basicanticheat" );
 Check( module.Requires == provider.Id && module.Game == "" && SBHooks.Problem( module, provider.Id, null ) != "", "Missing provider accepted" );
 Check( SBHooks.Problem( module, provider.Id, provider ) == "", "Live provider incompatible" );
-provider.Version = "1.0.1";
-Check( SBHooks.Problem( module, provider.Id, provider ) != "", "Unpinned provider accepted" );
+provider.Version = "1.0.0";
+Check( SBHooks.Problem( module, provider.Id, provider ) != "", "Obsolete provider accepted" );
 var host = new TraceHost( module ) { Prop = "held", Weapon = "pistol" };
 host.Settings["checks"] = Text( "rapid, speed" );
 for ( int i = 0; i <= 360; i++ )

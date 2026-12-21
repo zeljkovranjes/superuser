@@ -60,7 +60,7 @@ public sealed class SBRecordBrowser : Sandbox.UI.Panel
 		var style = local == Option( "archive" ) ? "primary" : icon == "delete" ? "destructive" : "secondary";
 		var button = parent.AddChild( new SuperuserButton( label, style, run ) );
 		if ( icon == "play" ) button.SetChildIndex( button.AddChild( new Sandbox.UI.Label( "\uE037", "file-play-glyph" ) ), 0 );
-		else if ( SuperuserIcons.Glyph( icon ) != "" ) button.SetChildIndex( SuperuserIcons.Add( button, icon ), 0 );
+		else if ( SuperuserIcons.Glyph( icon ) != "" ) button.LeadingIcon( icon );
 	}
 
 	void ResetRows()

@@ -16,7 +16,7 @@ public sealed class SBRosterLive : Sandbox.UI.Panel
 	int _connections = -1;
 	int _stamp;
 	double _refresh;
-	double _expires;
+	int _idleTicks;
 	bool _unlocked;
 	bool _card;
 	Connection _target;
@@ -71,7 +71,7 @@ public sealed class SBRosterLive : Sandbox.UI.Panel
 	public bool Attached( SuperuserHost host ) => _host.IsValid() && _host.GameObject == host.GameObject
 		&& !IsDeleting && (_native is null || _native.IsValid() && _native.Style.Display == DisplayMode.None);
 
-	public bool Leased() => _host.IsValid() && !IsDeleting && RealTime.NowDouble < _expires;
+	public bool Leased() => _host.IsValid() && !IsDeleting && _idleTicks <= 2;
 
 	public void Steer()
 	{
@@ -95,7 +95,7 @@ public sealed class SBRosterLive : Sandbox.UI.Panel
 		var now = RealTime.NowDouble;
 		if ( now >= _refresh || _connections != Connection.All.Count || _snapshot != _host.Ranks || _hidden != _host.Vanished || _seers != _host.VanishSeers ) Refresh();
 		if ( _target is not null && (!Visible( _target ) || _staff && _menu is not null && _menu.IsValid() && !PlayersAllowed( _host.Scene.Get<SuperuserMenu>() )) ) ClosePlayer();
-		_expires = now + 0.5;
+		_idleTicks = 0;
 	}
 
 	public void Visibility( HashSet<Guid> mapped, bool canSee )
@@ -131,7 +131,9 @@ public sealed class SBRosterLive : Sandbox.UI.Panel
 			var key = connection.Id;
 			if ( !_players.ContainsKey( key ) )
 			{
-				var added = _board.AddPlayer( SuperuserHostState.PlayerId( connection ) ?? "", connection == Connection.Local );
+				var playerId = tags.RosterId( connection );
+				if ( playerId is null ) continue;
+				var added = _board.AddPlayer( playerId, connection == Connection.Local );
 				added.PlayerId = key;
 				_players[key] = added;
 			}
@@ -277,6 +279,7 @@ public sealed class SBRosterLive : Sandbox.UI.Panel
 	public override void Tick()
 	{
 		base.Tick();
+		_idleTicks++;
 		if ( !Leased() && !IsDeleting ) Dismiss();
 	}
 

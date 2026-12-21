@@ -63,10 +63,10 @@ public sealed class SBContent : Sandbox.UI.Panel
 		System.Action<string> open = null;
 		if ( !_preview ) open = url => { SBWebAccess.Prompt( this, url ); };
 		if ( format == "html" ) SBHtmlRender.Render( this, value, open );
-		else if ( format == "markdown" ) SBHtmlRender.Markdown( this, value, open );
+		else if ( format == "markdown" ) new SBMarkdownView().Draw( this, value, open, null, "" );
 		else SBRegistryRow.Plain( this, "sb-copy", value );
 		if ( ChildrenCount == 0 && !string.IsNullOrWhiteSpace( value ) )
-			SBRegistryRow.Plain( this, "sb-copy", "No displayable content. Use up to 4096 characters and 32 formatted runs." );
+			SBRegistryRow.Plain( this, "sb-copy", "No displayable content. Use up to 4096 characters." );
 	}
 
 	void Editor()

@@ -1,5 +1,11 @@
 @import "/Code/UI/Controls/_tokens.scss";
 
+@keyframes document-open
+{
+	0% { opacity: 0; transform: scale( 0.98 ); }
+	100% { opacity: 1; transform: scale( 1 ); }
+}
+
 .sb-document, .sb-document .document-scrim
 {
 	position: absolute;
@@ -19,99 +25,217 @@
 		pointer-events: all;
 	}
 
-	.document-frame
+	&.reader-open .document-scrim { animation: superuser-fade $t-section $ease-out 1; }
+	&.reader-open .document-frame { animation: document-open $t-section $ease-out 1; }
+	&.reader-open.reduce-motion .document-frame { animation: none; }
+	&.reader-preview
 	{
-		width: 880px;
-		height: 700px;
-		min-width: 480px;
-		min-height: 360px;
-		max-width: 94%;
-		max-height: 92%;
-		flex-direction: column;
-		flex-shrink: 0;
-		background-color: $bg-window;
-		border: 1px solid $control-edge;
-		border-radius: $radius-lg;
-		box-shadow: 0 16px 48px $bg-recessed;
 		overflow: hidden;
-		&.compact
+		.document-frame.superuser-modal
 		{
-			min-width: 0;
-			min-height: 0;
-			max-width: 100%;
-			max-height: 100%;
-			.document-chrome, .document-heading, .document-footer { padding: $s-1 $s-2; }
-			.document-footer { flex-wrap: wrap; }
-			.document-scroll { padding: $s-2; }
+			max-width: 1320px;
+			max-height: 950px;
+			// A second scissor inside a scaled panel clips text at its unscaled coordinates.
+			// Let the labels elide and keep the actual player's security bar untransformed.
+			.ui-tabs .superuser-segmented.tabs .cell, .document-location, .document-consent .status-badge { overflow: visible; }
+			.document-source { min-width: 0; flex-shrink: 1; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 		}
 	}
 
-	.document-chrome, .document-heading, .document-footer
+	.document-frame.superuser-modal
 	{
-		align-items: center;
+		width: 880px;
+		height: 700px;
+		max-width: 94%;
+		max-height: 92%;
 		flex-shrink: 0;
-		gap: $s-2;
-		min-width: 0;
-		padding: 0 $s-4;
-	}
+		background-color: $bg-window;
+		border-radius: $radius-lg;
+		box-shadow: 0 16px 48px $bg-recessed;
 
-	.document-chrome
-	{
-		padding: $s-2 $s-3 $s-2 $s-4;
-		background-color: $bg-raised;
-		border-bottom: 1px solid $hairline;
-		.secure { color: $accent; }
-	}
+		.modal-header, .modal-footer, .ui-nav { padding: 0 $s-4; }
+		.modal-header
+		{
+			height: 64px;
+			min-width: 0;
+			background-color: $bg-raised;
+			// Clip the labels, not the transformed preview's entire identity strip.
+			.modal-titles { flex-direction: row; align-items: center; gap: $s-3; flex-basis: 0; overflow: visible; }
+			.modal-tools { align-items: center; min-width: 0; max-width: 52%; }
+			.modal-close
+			{
+				width: auto;
+				padding: 0 $s-2;
+				gap: $s-2;
+				background-color: $bg-well;
+				.document-close { font-size: $fs-label; color: $text; font-weight: 600; white-space: nowrap; }
+				.superuser-kbd { background-color: $bg-recessed; }
+				&:hover { background-color: $bg-selected; }
+			}
+		}
+		.document-avatar
+		{
+			width: $row-log;
+			height: $row-log;
+			flex-shrink: 0;
+			align-items: center;
+			justify-content: center;
+			background-color: $bg-well;
+			border: 1px solid $chip-edge;
+			border-radius: $radius;
+			.superuser-icon { width: 22px; height: 22px; font-size: 22px; }
+		}
+		.document-identity { min-width: 0; flex-direction: column; align-items: flex-start; flex-grow: 1; flex-basis: 0; gap: $s-1; }
+		.modal-title { max-width: 100%; font-size: $fs-title; }
+		.document-meta, .document-location
+		{
+			max-width: 100%;
+			padding: 1px $s-2;
+			font-family: $font-ui;
+			font-size: $fs-badge;
+			color: $text-2;
+			background-color: $bg-recessed;
+			border-radius: $radius;
+		}
+		.document-location
+		{
+			height: 28px;
+			min-width: 0;
+			align-items: center;
+			flex-shrink: 1;
+			border: 1px solid $control-edge;
+			font-size: $fs-kbd;
+			white-space: nowrap;
+			overflow: hidden;
+			.superuser-icon { color: $accent; margin-right: $s-2; }
+			.document-source { flex-shrink: 0; color: $text; }
+			.document-path { color: $text-2; }
+		}
 
-	.document-location
-	{
-		flex-grow: 1;
-		flex-shrink: 1;
-		min-width: 0;
-		align-items: center;
-		font-family: $font-ui;
-		font-size: $fs-kbd;
-		color: $text;
-		.document-source { flex-shrink: 0; max-width: 100%; white-space: normal; word-break: break-all; }
-		.document-path { color: $text-2; }
-	}
+		.modal-body { padding: 0; gap: 0; flex-basis: 0; overflow: hidden; }
+		.document-heading { height: $bar-h; padding: 0 $s-4; align-items: center; flex-shrink: 0; font-size: $fs-title; font-weight: 600; }
+		.ui-nav { min-width: 0; }
+		.ui-tabs .superuser-segmented.tabs
+		{
+			.cell { min-width: 0; }
+			.cell .cell-label, .cell.active .cell-label { font-weight: 600; }
+			.cell .cell-label { opacity: 0.74; }
+			.cell.active .cell-label, .cell:hover .cell-label { opacity: 1; }
+		}
+		.document-split
+		{
+			flex-grow: 1;
+			flex-basis: 0;
+			min-height: 0;
+			min-width: 0;
+			flex-direction: row;
+		}
+		.document-rail
+		{
+			width: 200px;
+			flex-direction: column;
+			flex-shrink: 0;
+			padding: $s-4 $s-2;
+			gap: $s-1;
+			border-right: 1px solid $hairline;
+			.superuser-button
+			{
+				height: $row-log;
+				min-height: 0;
+				flex-shrink: 1;
+				justify-content: flex-start;
+				gap: $s-2;
+				opacity: 0.72;
+				&:hover, &:focus, &.current { opacity: 1; }
+			}
+		}
+		.document-scroll
+		{
+			flex-grow: 1;
+			flex-shrink: 1;
+			flex-basis: 0;
+			min-height: 0;
+			min-width: 0;
+			flex-direction: column;
+			overflow-x: hidden;
+			.sb-content, .document-article, .document-line, .document-hero { width: 100%; min-width: 0; flex-shrink: 0; }
+			.document-hero { height: 112px; background-size: cover; background-position: center; }
+			.document-wash { width: 100%; height: 100%; }
+			.document-article { flex-direction: column; }
+			.document-line { white-space: normal; word-break: break-word; }
+			.document-eyebrow { letter-spacing: $track-title; font-weight: 700; text-transform: uppercase; }
+			.document-title { font-weight: 700; }
+			.document-subtitle { opacity: 0.78; }
+			.sb-divider { flex-shrink: 0; width: 100%; height: 1px; background-color: $hairline; }
+			.ui-empty { color: $text-2; white-space: normal; }
+		}
 
-	.document-heading { height: $bar-h; }
-	.document-title { flex-grow: 1; font-size: $fs-title; color: $text-strong; font-weight: 600; }
-	.document-status { flex-shrink: 0; max-width: 58%; font-size: $fs-label; color: $text-2; }
-	.ui-nav { padding: 0 $s-2; }
-
-	.document-scroll
-	{
-		flex-grow: 1;
-		flex-shrink: 1;
-		flex-basis: 0;
-		min-height: 0;
-		min-width: 0;
-		flex-direction: column;
-		padding: $s-4;
-		overflow-x: hidden;
-		> .sb-content { width: 100%; }
-		.document-empty { color: $text-2; white-space: normal; }
-	}
-
-	.document-footer
-	{
-		min-height: $footer-h;
-		padding: $s-2 $s-4;
-		border-top: 1px solid $hairline;
-		background-color: $bg-dialog;
-		.superuser-button { margin-left: auto; }
-	}
-	.document-destination { min-width: 0; flex-shrink: 1; white-space: normal; word-break: break-all; font-size: $fs-label; }
-	.document-option
-	{
-		flex-shrink: 1;
-		min-width: 0;
-		font-size: $fs-label;
-		color: $text-soft;
-		white-space: normal;
-		cursor: pointer;
-		&:hover { color: $text; }
+		.modal-footer
+		{
+			flex-direction: column;
+			align-items: stretch;
+			justify-content: center;
+			flex-wrap: nowrap;
+			min-width: 0;
+			padding: $s-2 $s-4;
+			background-color: $bg-dialog;
+			.superuser-button { border-radius: $radius; }
+		}
+		.document-actions, .document-consent, .document-prompt, .document-end
+		{
+			align-items: center;
+			gap: $s-2;
+			min-width: 0;
+			flex-shrink: 0;
+		}
+		.document-prompt { justify-content: flex-end; }
+		.document-destination { min-width: 0; flex-shrink: 1; white-space: normal; word-break: break-all; font-size: $fs-label; }
+		.document-consent
+		{
+			height: $hit;
+			.status-badge { max-width: 42%; flex-shrink: 1; overflow: hidden; }
+			.tag-pill { margin-left: auto; }
+		}
+		.document-option
+		{
+			font-size: $fs-label;
+			color: $text-soft;
+			white-space: nowrap;
+			cursor: pointer;
+			&:hover { color: $text; }
+		}
+		.document-footnote { font-size: $fs-kbd; color: $text-2; }
+		.document-end
+		{
+			margin-left: auto;
+			max-width: 48%;
+			.status-mark { width: 44px; flex-shrink: 0; font-family: $font-ui; font-size: $fs-kbd; color: $text-2; }
+			.superuser-button { flex-shrink: 1; min-width: 0; }
+		}
+		&.legacy
+		{
+			.modal-header { height: $footer-h; }
+			.document-scroll { padding: $s-4; }
+		}
+		&.no-dividers
+		{
+			.ui-nav { border-bottom: 0; }
+			.document-rail { border-right: 0; }
+		}
+		&.compact
+		{
+			.modal-header { height: $footer-h; padding: 0 $s-2; gap: $s-1; }
+			.modal-header .modal-tools { max-width: 48%; }
+			.modal-header .modal-close { gap: $s-1; padding: 0 $s-1; }
+			.modal-header .modal-close > .superuser-icon, .document-avatar, .document-consent .status-badge { display: none; }
+			.document-meta { padding: 0; background-color: transparent; }
+			.document-rail { width: 120px; padding: $s-2 $s-1; gap: 0; }
+			.document-rail .superuser-button { height: $row-nav; font-size: $fs-kbd; gap: $s-1; padding: 0 $s-1; }
+			.ui-nav { padding: 0 $s-2; }
+			.modal-footer { padding: $s-1 $s-2; gap: $s-1; }
+			.document-actions, .document-end, .document-consent { gap: $s-1; }
+			.document-option, .modal-footer .superuser-button { font-size: $fs-kbd; }
+			.document-end .superuser-button { padding: 0 $s-2; }
+		}
 	}
 }

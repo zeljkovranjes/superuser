@@ -230,7 +230,7 @@ public sealed class SBWorldSignalSandbox : SBWorldSignalGame
 		var pawn = body.Components.Get<Player>();
 		if ( pawn is null || !pawn.IsValid() || pawn.Network.Owner is null ) return "";
 		if ( field == "noclip" ) return Bool( pawn.IsNoclipping );
-		if ( field == "allowed" ) return Bool( ServerSettings.CanNoclip( pawn.Network.Owner ) );
+		if ( field == "allowed" ) return Bool( SBGameNoclip.Allowed( Host.State, pawn.Network.Owner ) );
 		if ( field == "physics" ) return Bool( Player.IsHeld( body ) );
 		if ( field == "jumpDown" ) return SBObservationSandbox.InputState( pawn.Network.Owner, "jump" );
 		if ( field == "leftDown" ) return SBObservationSandbox.InputState( pawn.Network.Owner, "left" );

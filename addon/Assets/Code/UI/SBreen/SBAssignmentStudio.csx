@@ -92,7 +92,7 @@ public sealed class SBAssignmentStudio : Sandbox.UI.Panel
 		var actions = _workspace.AddChild<Sandbox.UI.Panel>( "assignment-actions" );
 		System.Action preset = SavePreset;
 		_preset = actions.AddChild( new SuperuserButton( SuperuserLocale.Text( "Save as Preset" ), "secondary", preset ) );
-		_preset.SetChildIndex( SuperuserIcons.Add( _preset, "star" ), 0 );
+		_preset.LeadingIcon( "star" );
 		System.Action reset = Reset;
 		_reset = actions.AddChild( new SuperuserButton( SuperuserLocale.Text( "Reset" ), "ghost", reset ) );
 		System.Action save = () => { if ( _current is not null ) Send( _current.Scope, _current.Key, Value() ); };

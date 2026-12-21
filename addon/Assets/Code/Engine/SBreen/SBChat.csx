@@ -15,32 +15,16 @@ public sealed class SBChat
 	string _ranks;
 	string _layout = "";
 	SBChatLayout _options;
-	SBMediaClient _media;
 	Dictionary<string, float> _posted;
 	SBChatQuotes _quotes;
 
 	public void Stop()
 	{
-		_media?.Stop();
-		_media = null;
 		_posted = null;
 		_quotes = null;
 	}
 
-	public void Forget( string key )
-	{
-		_posted?.Remove( key );
-		_media?.Forget( key );
-	}
-
-	public bool AllowsMedia( string url ) => SBMediaPolicy.Allowed( url, _options );
-
-	public void Search( SuperuserHost host, Connection player, string provider, string query )
-	{
-		if ( _options is null || !_options.Media || player is null || player.IsDedicatedServer ) return;
-		_media ??= new SBMediaClient();
-		_media.SearchFor( host, player, _options, provider, query );
-	}
+	public void Forget( string key ) => _posted?.Remove( key );
 
 	static SuperuserModerationRecord Mute( SuperuserHostState state, string id )
 	{
@@ -128,7 +112,6 @@ public sealed class SBChat
 		if ( router._providers == "" ) router.Index( host.State );
 		if ( router._provider is not null && router._provider.Failed ) router.Index( host.State );
 		router.Publish( host );
-		router._media?.Tick( host );
 	}
 
 	void Publish( SuperuserHost host )
@@ -208,11 +191,9 @@ public sealed class SBChat
 		}
 	}
 
-	// Leave other addons' commands alone. A custom prefix, even one just removed on reload, must never turn
-	// a message intended for a restricted audience into a public line.
 	public SBChatPending Capture( ChatMessageEvent e, string text )
 	{
-		if ( SBChatText.Command( text ) ) return null;
+		// A recently removed channel must not turn a private message into a public line.
 		var prefix = text.Substring( 0, 1 );
 		var channel = _channels.ContainsKey( prefix ) ? _channels[prefix] : null;
 		if ( channel is null && _reserved.Contains( prefix ) ) { e.Suppress = true; return null; }
@@ -234,15 +215,19 @@ public sealed class SBChat
 		// A player tag alone must never intercept the game's own chat relay.
 		var held = channel is not null || _hooks.Count != 0 || _layout != "" || interactions is not null && interactions.PrivateChat();
 		if ( held ) e.Suppress = true;
-		return new SBChatPending { Event = e, Raw = _options?.Rich == true ? SBChatText.FromRelay( e.Message ) : e.Message, Channel = channel, Held = held, Group = interactions?.Channel( e.Sender ) };
+		return new SBChatPending { Event = e, Sender = e.Sender, Raw = _options?.Rich == true ? SBChatText.FromRelay( e.Message ) : e.Message, Channel = channel, Held = held, Group = interactions?.Channel( e.Sender ) };
 	}
 
 	public void Finish( SuperuserHost host, SBChatPending pending )
 	{
 		var e = pending.Event;
 		if ( !SBChatText.Available( pending.Held, e.Suppress, e.RecipientFilter is not null ) ) return;
+		// Later listeners may filter or edit text, but cannot transfer a queued message to another player.
+		var sender = pending.Sender;
+		var text = e.Message ?? "";
+		if ( _options?.Rich == true && text.Contains( '\\' ) ) text = SBChatText.FromRelay( text );
+		if ( e.Sender != sender && text != pending.Raw ) return;
 		var state = host.State;
-		var sender = e.Sender;
 		var id = SuperuserHostState.PlayerId( sender );
 		if ( id is null || Blocked( host, sender ) ) return;
 		var route = pending.Channel;
@@ -271,8 +256,6 @@ public sealed class SBChat
 			state.Notify( host, sender, "That chat channel is unavailable." );
 			return;
 		}
-		var text = e.Message ?? "";
-		if ( _options?.Rich == true && text.Contains( '\\' ) ) text = SBChatText.FromRelay( text );
 		text = text.Trim();
 		if ( quoted != "" )
 		{

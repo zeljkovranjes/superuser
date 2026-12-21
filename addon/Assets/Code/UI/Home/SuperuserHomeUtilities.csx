@@ -89,7 +89,7 @@ public sealed class SuperuserHomeUtilities : Sandbox.UI.Panel
 		var text = SuperuserLocale.Text( caption );
 		var button = _grid.AddChild( new SuperuserButton( text, "ghost", open ) );
 		button.Tooltip = text;
-		button.SetChildIndex( SuperuserIcons.Add( button, icon ), 0 );
+		button.LeadingIcon( icon );
 		_actions[caption] = button;
 	}
 

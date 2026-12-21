@@ -8,6 +8,7 @@ public static class SuperuserPermissions
 	public const string ResultsOwn = "admin.results.own";
 
 	public const string Kick = "admin.players.kick";
+	public const string Spectate = "admin.players.spectate";
 	public const string Warn = "admin.players.warn";
 
 	/// <summary>Remove a warning (its points stop counting); the record stays in the player's history.</summary>
@@ -90,6 +91,7 @@ public static class SuperuserPermissions
 
 	public const string ScriptMap = "admin.world.map";
 	public const string ScriptProps = "admin.world.props";
+	public const string ScriptBulk = "admin.players.bulk";
 
 	/// <summary>Create, change and delete ranks and direct entries; owners only (no group has it by default).</summary>
 	public const string RanksDefine = "admin.ranks.define";
@@ -107,11 +109,11 @@ public static class SuperuserPermissions
 	/// <summary>All of the above, for registering them with the resolver.</summary>
 	public static List<string> All() => new List<string>
 	{
-		Help, ResultsOwn, Kick, Warn, Unwarn, Note, Gag, Ungag, Ban, Unban, UnbanOwn, BanIp, Amend, AmendOwn, History, Screenshot, Ip, PlayersView, Punish, PunishmentManage,
+		Help, ResultsOwn, Kick, Spectate, Warn, Unwarn, Note, Gag, Ungag, Ban, Unban, UnbanOwn, BanIp, Amend, AmendOwn, History, Screenshot, Ip, PlayersView, Punish, PunishmentManage,
 		Rollback, Report, ReportsRead, ReportsHandle,
 		LimitsBypass, EvasionReview, EvasionBypass, ChatRead, AuditRead, PermissionsExplain, SecurityManage, SettingsEdit, SettingsPresets,
 		RanksManage, ModulesManage, ModulesView, Vanish, RanksDefine, TestRank, AuditManage, StorageManage, StorageRemote,
-		ScriptMap, ScriptProps, "admin.players.goto", "admin.players.bring", "admin.players.hp", "admin.players.freeze", "admin.players.unfreeze",
+		ScriptMap, ScriptProps, ScriptBulk, "admin.players.goto", "admin.players.bring", "admin.players.hp", "admin.players.freeze", "admin.players.unfreeze",
 		"admin.players.slay", "admin.players.respawn", "admin.players.god", "admin.players.armor", "admin.players.movement",
 		"admin.players.jail", "admin.players.teleport", "admin.world.lock",
 	};
@@ -123,17 +125,17 @@ public static class SuperuserPermissions
 	/// </summary>
 	public static List<string> Staff() => new List<string>
 	{
-		Kick, Warn, Unwarn, Note, Gag, Ungag, Ban, Unban, UnbanOwn, BanIp, Amend, AmendOwn, History, Screenshot, Ip, PlayersView,
+		Kick, Spectate, Warn, Unwarn, Note, Gag, Ungag, Ban, Unban, UnbanOwn, BanIp, Amend, AmendOwn, History, Screenshot, Ip, PlayersView,
 		Punish, PunishmentManage, Rollback, ReportsRead, ReportsHandle, LimitsBypass, EvasionReview, ChatRead, AuditRead,
 		PermissionsExplain, SecurityManage, SettingsEdit, SettingsPresets, RanksManage, ModulesManage, ModulesView, Vanish,
 		RanksDefine, AuditManage, StorageManage, StorageRemote,
-		ScriptMap, ScriptProps, "admin.players.goto", "admin.players.bring", "admin.players.hp", "admin.players.freeze", "admin.players.unfreeze",
+		ScriptMap, ScriptProps, ScriptBulk, "admin.players.goto", "admin.players.bring", "admin.players.hp", "admin.players.freeze", "admin.players.unfreeze",
 		"admin.players.slay", "admin.players.respawn", "admin.players.god", "admin.players.armor", "admin.players.movement",
 		"admin.players.jail", "admin.players.teleport", "admin.world.lock",
 	};
 
 	/// <summary>The keys that open the players lists and profiles: viewing, or any player action.</summary>
-	public static List<string> PlayerViewers() => new List<string> { PlayersView, Kick, Warn, Unwarn, Note, Gag, Ungag, Ban, Unban, History, Screenshot };
+	public static List<string> PlayerViewers() => new List<string> { PlayersView, Kick, Spectate, Warn, Unwarn, Note, Gag, Ungag, Ban, Unban, History, Screenshot };
 
 	/// <summary>
 	/// The key to change one setting: admin.settings.&lt;setting key&gt; (e.g. admin.settings.sbox.noclip,

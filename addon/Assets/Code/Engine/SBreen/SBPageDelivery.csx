@@ -50,16 +50,35 @@ public sealed class SBPageDelivery
 	{
 		if ( _pages.Count == 0 ) return;
 		foreach ( var entry in _pages.Values.ToList() )
-			foreach ( var url in entry.Urls )
-				if ( url != "" && url != "-" && !SBPageBundle.Allowed( url, domains ) ) { Revoke( hub, entry ); break; }
+		{
+			if ( Revoked( entry.Urls, domains ) || Revoked( entry.Images, domains ) ) Revoke( hub, entry );
+		}
+	}
+
+	static bool Revoked( List<string> urls, string domains )
+	{
+		foreach ( var url in urls )
+			if ( url != "" && url != "-" && !SBPageBundle.Allowed( url, domains ) ) return true;
+		return false;
 	}
 
 	public bool Send( SBHub hub, SBInstance script, Connection player, SBPageBundle bundle )
 	{
 		if ( player is null || !_opens.Allow( player.Id.ToString(), RealTime.NowDouble, 1 ) ) return false;
+		var key = script.Program.Id + ".reader_style";
+		var registry = script.State.Settings.Registry;
+		var definition = registry.Definition( key );
+		bundle.Style = null;
+		if ( definition is not null && definition.Module == script.Program.Id && definition.Document && definition.Kind == "text" )
+		{
+			try { bundle.Style = SBReaderStyle.Read( registry.Value( key ) ); }
+			catch ( Exception ) { bundle.Style = null; }
+		}
+		bundle.DismissKey = SBReaderDismiss.Key( script, bundle );
+		if ( script.Program.Grants.Contains( "ui.web_view" ) ) bundle.AdmitImages( SBTrustedDomains.Read( script.State ) );
 		var payload = bundle.Encode();
-		if ( payload.Length > 78000 ) return false;
-		var entry = new SBPageTicket { Client = player, Script = script, Gate = script.Gate, Urls = bundle.Urls, Expiry = RealTime.NowDouble + 600 };
+		if ( payload.Length > SBPageBundle.MaximumPacket ) return false;
+		var entry = new SBPageTicket { Client = player, Script = script, Gate = script.Gate, Urls = bundle.Urls, Images = bundle.Images, Expiry = RealTime.NowDouble + 600 };
 		_pages[player.Id] = entry;
 		if ( player == Connection.Local ) Receive( hub, entry.Id, payload );
 		else using ( Rpc.FilterInclude( player ) ) hub.OfferPage( entry.Id, payload );
@@ -68,15 +87,17 @@ public sealed class SBPageDelivery
 
 	public void Receive( SBHub hub, string token, string packet )
 	{
-		if ( Connection.Local is null || Networking.IsDedicatedServer || token is null || token.Length != 36 || SBHub.Find() != hub
+		if ( !SuperuserHost.HasLocalPlayer() || token is null || token.Length != 36 || SBHub.Find() != hub
 			|| hub.GameObject.Network.Owner is not null || SuperuserHost.IsEditing( hub.Scene ) ) return;
 		if ( packet == "" ) { Close( token ); return; }
 		SBPageBundle data;
 		try { data = SBPageBundle.Decode( packet ); }
 		catch ( Exception ) { return; }
-		if ( data is null ) return;
+		if ( data is null || data.Automatic && data.DismissKey != "" && SBReaderDismiss.Skips( data.DismissKey ) ) return;
+		// The scene may predate installation of the optional reader input system.
+		Close( _current );
 		_current = token;
-		_screen = SBDocumentScreen.Open( hub, token, data.Title, data.Delay, data.Tabs, data.Urls, data.Contents, data.Formats );
+		_screen = SBDocumentScreen.Open( hub, token, data );
 	}
 
 	public void Request( SBHub hub, string token, int index )
@@ -88,7 +109,7 @@ public sealed class SBPageDelivery
 
 	public void Fetch( SBHub hub, Connection client, string token, int index )
 	{
-		if ( !SuperuserHost.IsHostMachine() || client is null || token is null || token.Length != 36 || index < 0 || index >= 4
+		if ( !SuperuserHost.IsHostMachine() || client is null || token is null || token.Length != 36 || index < 0 || index >= SBPageBundle.MaximumTabs
 			|| hub.GameObject.Network.Owner is not null || !_pages.ContainsKey( client.Id ) ) return;
 		var entry = _pages[client.Id];
 		if ( entry.Client != client || entry.Id != token || index >= entry.Urls.Count || entry.Expiry < RealTime.NowDouble || (entry.Used & (1 << index)) != 0 ) return;

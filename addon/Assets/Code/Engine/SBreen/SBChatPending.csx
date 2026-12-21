@@ -2,6 +2,7 @@
 public sealed class SBChatPending
 {
 	public ChatMessageEvent Event;
+	public Connection Sender;
 	public string Raw;
 	public SBChatChannel Channel;
 	public SBSession Group;

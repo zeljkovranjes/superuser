@@ -13,6 +13,7 @@ public sealed class SBRuntime
 	string _blocked = "";
 	bool _ready;
 	public bool Changed;
+	public SBBulkQueue Bulk;
 	public SBAddons Inventory;
 	public SBSubscriptions Subscriptions = new SBSubscriptions();
 	SBSignals _signals;
@@ -293,6 +294,7 @@ public sealed class SBRuntime
 			RefreshRules = false;
 			Protection.Refresh( Active );
 		}
+		Bulk?.Tick( state, host );
 		SBChat.Update( host );
 		SBRegistryHost.Tick();
 		if ( !state.IsMigrated ) Subscriptions.Tick( host );

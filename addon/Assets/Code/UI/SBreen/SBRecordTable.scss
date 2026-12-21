@@ -51,6 +51,162 @@
 	.live-thumbnail { width: 38px; height: 38px; flex-shrink: 0; background-size: contain; background-position: center; background-repeat: no-repeat; }
 	.live-details { padding: $s-2; white-space: normal; word-break: break-all; flex-shrink: 0; }
 
+	.live-empty-extra { display: none; }
+	.status-mark.ui-empty.live-empty
+	{
+		flex-direction: column;
+		flex-grow: 1;
+		align-items: center;
+		justify-content: center;
+		padding: $s-5 $s-3;
+		gap: $s-2;
+		min-height: 152px;
+		font-size: $fs-body;
+		font-weight: 600;
+		color: $text-soft;
+		> label { text-align: center; white-space: normal; max-width: 100%; word-break: break-word; }
+		.live-empty-extra { display: flex; }
+		.superuser-icon { width: $row; height: $row; font-size: $row; color: $text-quiet; }
+		.live-empty-hint { font-size: $fs-label; font-weight: 400; color: $text-2; }
+	}
+
+	.live-level, .live-banner, .live-quick, .live-header
+	{
+		flex-shrink: 0;
+		align-items: center;
+		flex-wrap: wrap;
+		min-width: 0;
+		gap: $s-2;
+	}
+	.live-quick, .live-banner
+	{
+		.superuser-button { font-size: $fs-label; padding: 0 $s-3; height: $row-nav; border-radius: $radius-sm; gap: $s-1; }
+		.destructive
+		{
+			margin-left: auto;
+			border: 1px solid rgba( $red, $tag-edge );
+			background-color: rgba( $red, $tag-fill );
+			&:hover, &:focus { background-color: rgba( $red, $status-fill ); }
+		}
+	}
+	.live-amount, .live-count
+	{
+		font-family: $font-ui;
+		font-size: $fs-label;
+		font-weight: 500;
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+		max-width: 100%;
+	}
+	.live-amount { color: $text-strong; }
+	.live-level, .live-pill
+	{
+		.status-badge
+		{
+			max-width: 100%;
+			height: 22px;
+			padding: 0 $s-2;
+			border-radius: $radius-compact;
+			align-items: center;
+			font-family: $font-ui;
+			font-size: $fs-kbd;
+			font-weight: 500;
+			text-transform: none;
+		}
+	}
+	.live-strip
+	{
+		flex-direction: column;
+		align-items: stretch;
+		gap: 0;
+		border: 1px solid $hairline;
+		border-radius: $radius;
+		background-color: $bg-raised;
+		.live-level { padding: $s-2 $s-3; gap: $s-3; }
+		.live-meter { flex-basis: 80px; min-width: 0; border-radius: $radius-compact; overflow: hidden; }
+		.metric-strip
+		{
+			flex-wrap: wrap;
+			background-color: transparent;
+			border: 0;
+			border-top: 1px solid $hairline;
+			border-radius: 0;
+			.metric-cell { flex-basis: 136px; padding: $s-2 $s-3; }
+			.ui-caption { font-size: $fs-kbd; color: $text-2; font-weight: 500; text-transform: none; letter-spacing: 0; }
+			.metric-value { font-size: $fs-label; }
+		}
+	}
+	&.live-summary .live-rows { gap: $s-2; }
+	.live-banner
+	{
+		padding: $s-2 $s-3;
+		border: 1px solid rgba( $status-info, $tag-edge );
+		background-color: rgba( $status-info, $tag-fill );
+		border-radius: $radius;
+		.live-message
+		{
+			flex-grow: 1;
+			flex-shrink: 1;
+			flex-basis: 228px;
+			min-width: 0;
+			white-space: normal;
+			word-break: break-word;
+			font-size: $fs-label;
+			color: $status-info;
+		}
+	}
+	&.live-feed
+	{
+		.live-tools { gap: $s-1; }
+		.superuser-filter-chip { padding: 0 $s-2; gap: $s-2; }
+		.live-count { font-size: $fs-kbd; flex-shrink: 0; pointer-events: none; }
+		.live-rows { border-top: 1px solid $log-divider; }
+	}
+	.live-entry
+	{
+		margin-bottom: 0;
+		min-width: 0;
+		border-bottom: 1px solid $log-divider;
+		.live-header { gap: $s-1; }
+		.live-header:hover { background-color: $tone-hover; }
+		&.open .live-header { background-color: $tone-active; }
+		.live-trigger.superuser-button
+		{
+			flex-basis: 360px;
+			flex-grow: 1;
+			flex-shrink: 1;
+			min-width: 0;
+			min-height: $row-log;
+			height: auto;
+			padding: $s-1 $s-2;
+			gap: $s-2;
+			flex-wrap: wrap;
+			justify-content: flex-start;
+			> .button-label { display: none; }
+			&:hover { background-color: transparent; }
+		}
+		.live-time { width: 76px; font-weight: 400; color: $text-time; }
+		.live-pill { min-width: 0; flex-basis: 100px; flex-grow: 2; }
+		.live-amount { min-width: 48px; }
+		.live-result { flex-basis: 68px; flex-grow: 1; color: $text-2; font-weight: 500; font-size: $fs-label; }
+		.live-watch.superuser-button
+		{
+			margin: $s-1 $s-1 $s-1 auto;
+			padding: 0 $s-2 0 $s-1;
+			height: 26px;
+			gap: $s-1;
+			font-size: $fs-kbd;
+			color: $accent;
+			border-radius: $radius-compact;
+			background-color: rgba( $accent, $tag-fill );
+			&:hover, &:focus { background-color: rgba( $accent, $status-fill ); }
+		}
+		.section-rows { min-width: 0; padding: $s-2 $s-3; background-color: $bg-raised; }
+		.live-details { color: $text-soft; padding: 0; white-space: pre-wrap; word-break: break-word; }
+		.live-quick { gap: $s-1; }
+		.live-action { padding: 0 $s-2; }
+	}
+
 	.file-tools
 	{
 		gap: $s-3;
@@ -206,3 +362,6 @@
 	.file-row > .button-label, .file-event > .button-label { display: none; }
 	&.live-browser .ui-empty-action { align-self: center; }
 }
+
+// A stacked summary takes its intrinsic height; the feed owns the remaining space.
+.sb-page .sb-page-content > .sb-live-table.live-summary { flex-grow: 0; }

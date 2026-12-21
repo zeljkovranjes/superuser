@@ -6,6 +6,8 @@ public sealed class SBStudio : Sandbox.UI.Panel
 	SuperuserDropdown _projects;
 	SuperuserButton _save;
 	SuperuserButton _publish;
+	SuperuserButton _signIn;
+	int _accountRevision;
 	SuperuserButton _editLocal;
 	SuperuserButton _remove;
 	SuperuserButton _previewButton;
@@ -63,9 +65,10 @@ public sealed class SBStudio : Sandbox.UI.Panel
 		System.Action preview = () => Preview( !_showPreview );
 		_previewButton = FilterChip.Add( bar, SuperuserLocale.Text( "Preview" ), "", preview );
 		System.Action save = SaveProject;
-		_save = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Save" ), "secondary studio-save", save ) );
+		_save = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Save" ), "primary", save ) );
 		System.Action publish = Publish;
 		_publish = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Publish to Registry" ), "ghost", publish ) );
+		_signIn = SBSteamAccount.Button( bar );
 		System.Action edit = EditLocal;
 		_editLocal = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Edit locally" ), "ghost", edit ) );
 
@@ -126,6 +129,7 @@ public sealed class SBStudio : Sandbox.UI.Panel
 			Use( SBStudioProject.Draft( "hello" ) );
 			if ( id == ":new" ) id = "";
 		}
+		PublishButtons();
 		if ( _busy ) { _next = id; return; }
 		if ( !_indexed ) Index( id );
 		else Navigate( id );
@@ -165,13 +169,19 @@ public sealed class SBStudio : Sandbox.UI.Panel
 		base.Tick();
 		if ( !_open ) return;
 		if ( !SBClient.Allowed( this ) ) { Lock(); return; }
-		var offline = _service is not null && _service.IsValid() && _service.Client.RegistryPaused;
+		var connected = _service is not null && _service.IsValid();
+		if ( _indexed && (!connected || _accountRevision != _service.Client.Steam.Revision) )
+		{
+			_indexed = connected && _service.Client.Steam.Indexed;
+			PublishButtons();
+		}
+		var offline = connected && _service.Client.RegistryPaused;
 		if ( _registryOffline != offline ) { _registryOffline = offline; Busy( _busy ); }
 		var compact = Box.Rect.Width * ScaleFromScreen < 920f;
 		if ( _compact != compact ) { _compact = compact; SetClass( "studio-compact", compact ); }
 		Sync();
 		AutoSave( RealTime.Now );
-		if ( _indexed && !_busy && !SBClient.Busy() && _service is not null && _service.IsValid() && _service.CatalogVersion != _generation )
+		if ( _indexed && !_busy && !SBClient.Busy() && connected && _service.CatalogVersion != _generation )
 		{
 			_generation = _service.CatalogVersion;
 			Index( null );
@@ -356,8 +366,18 @@ public sealed class SBStudio : Sandbox.UI.Panel
 		_projects.Set( _project.Id, false );
 		_remove.SetClass( "hidden", _project.Id == "" );
 		_save.SetClass( "hidden", _project.Registry );
-		_publish.SetClass( "hidden", _publicCatalog || _project.Registry || _project.Localizing );
+		PublishButtons();
 		_editLocal.SetClass( "hidden", !_project.Registry );
+	}
+
+	void PublishButtons()
+	{
+		var steam = _service is not null && _service.IsValid() ? _service.Client.Steam : null;
+		_accountRevision = steam is null ? 0 : steam.Revision;
+		var hide = !_indexed || steam is null || !steam.Indexed || _project.Registry || _project.Localizing;
+		var signIn = steam is not null && steam.PublicHost && !steam.SignedIn;
+		_publish.SetClass( "hidden", hide || signIn );
+		_signIn.SetClass( "hidden", hide || !signIn );
 	}
 
 	void Index( string requested )
@@ -370,7 +390,7 @@ public sealed class SBStudio : Sandbox.UI.Panel
 			_service = SBHub.Find();
 			_generation = _service is null ? 0 : _service.CatalogVersion;
 			_completion.Inventory( reply );
-			_publicCatalog = SuperuserMenuHostRows.Bool( reply, "publicCatalog" );
+			if ( _service is not null ) _service.Client.Steam.Use( reply );
 			_versions.Clear();
 			var projects = reply["projects"] as JsonArray;
 			for ( int i = 0; i < projects.Count && i < SuperuserUiLimits.MostChoices; i++ )
@@ -508,10 +528,12 @@ public sealed class SBStudio : Sandbox.UI.Panel
 
 	void Publish()
 	{
-		if ( !CanWrite() ) return;
+		if ( !CanWrite() || _service is null || !_service.IsValid() ) return;
+		var account = _service.Client.Steam;
+		var accountRevision = account.Revision;
 		var program = _project.Result.Program;
 		var modal = SuperuserModal.Open( this, "sm", SuperuserLocale.Text( "Publish to Registry" ), program.Id );
-		modal.Body.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Readers can inspect every file. The registry assigns the next release number. Publishing unchanged files keeps the existing release." ), "modal-text" ) );
+		modal.Body.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "The Registry owner reviews the first release of each new module ID. Updates publish automatically after compiler and permission checks. Released files are public. Unchanged files keep their release number." ), "modal-text" ) );
 		SectionHeader.Add( modal.Body, SuperuserLocale.Text( "Description" ) );
 		SBRegistryRow.Plain( modal.Body, "modal-text", program.Description == "" ? "Add description: \"...\" to the module header." : program.Description );
 		SectionHeader.Add( modal.Body, SuperuserLocale.Text( "Changelog" ) );
@@ -528,8 +550,18 @@ public sealed class SBStudio : Sandbox.UI.Panel
 		System.Action publish = () =>
 		{
 			modal.Close();
-			if ( !CanWrite() || _project.Revision != revision ) return;
-			System.Action<JsonObject> published = reply => _state.Set( SuperuserLocale.Text( "Published" ) + " v" + SuperuserMenuHostRows.Text( reply, "version" ), "ok" );
+			if ( !CanWrite() || _project.Revision != revision || _service is null || !_service.IsValid()
+				|| _service.Client.Steam != account || account.Revision != accountRevision ) return;
+			System.Action<JsonObject> published = reply =>
+			{
+				if ( SuperuserMenuHostRows.Bool( reply, "pending" ) )
+				{
+					_state.Set( SuperuserLocale.Text( "Pending review" ), "warn" );
+					SuperuserToasts.Show( this, SuperuserLocale.Text( "Submitted for owner review. This module is not public yet." ), "info", "", null );
+					return;
+				}
+				_state.Set( SuperuserLocale.Text( "Published" ) + " v" + SuperuserMenuHostRows.Text( reply, "version" ), "ok" );
+			};
 			Send( "registry.publish", _project.Payload( category.Value ), published );
 		};
 		modal.AddAction( SuperuserLocale.Text( "Publish" ), "secondary", publish );
@@ -579,7 +611,6 @@ public sealed class SBStudio : Sandbox.UI.Panel
 	}
 
 	bool _registryOffline;
-	bool _publicCatalog = true;
 
 	void Busy( bool busy )
 	{

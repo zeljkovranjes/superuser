@@ -334,6 +334,7 @@ public sealed class SBParser : SBReader
 			Need( ":" );
 			if ( key == "perm" ) handler.Perm = Read( "string" );
 			else if ( key == "immunity" ) handler.Immunity = Boolean();
+			else if ( key == "bulk" ) handler.Bulk = Boolean();
 			else if ( key == "description" ) handler.Description = Label( 512, true );
 			else throw new Exception( Here.At + "Unknown command field: " + key );
 			if ( !Take( "," ) ) Take( ";" );

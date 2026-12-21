@@ -1,7 +1,6 @@
 /// <summary>
 /// Owner RPCs are authorized by SBHub before entry and before delivery. Only the host reads the private
-/// FileSystem.Data config. Public reads and signed account requests share the same rate limits.
-/// No storage connection, mirror, retry loop, or background refresh is involved.
+/// FileSystem.Data config. A paired device uses a separate instance, never the host session or its install cache.
 /// </summary>
 public sealed class SBRegistryHost
 {
@@ -17,6 +16,8 @@ public sealed class SBRegistryHost
 	SuperuserRemoteLink _link;
 	List<System.Action<string>> _waiting;
 	double _retryAt;
+	string _deviceViewer;
+	public bool SignInRequired { get; private set; }
 
 	public static bool Paused() => Sessions.Count != 0 && RealTime.NowDouble < Sessions[0]._retryAt;
 
@@ -70,7 +71,7 @@ public sealed class SBRegistryHost
 
 	void Connect( string url, string key )
 	{
-		var author = key == "" ? "" : Hash( key );
+		var author = key == "" ? "" : SBRegistryWire.Hash( _text, key );
 		if ( _url == url && _author == author && _link is not null ) return;
 		if ( _active is not null ) throw new Exception( "Registry changed during a request." );
 		_verified.Clear();
@@ -91,6 +92,41 @@ public sealed class SBRegistryHost
 	public SuperuserRemoteLink Link => _link;
 	public string Selector => _author.Substring( 0, 16 );
 
+	// A device never reads registry.cfg, enters Sessions, or accepts a viewer from an RPC.
+	public static SBRegistryHost Device( string viewer, string key )
+	{
+		if ( !SuperuserHost.HasLocalPlayer() || viewer != Game.SteamId.ToString() || !SBRegistryWire.Identified( viewer ) || !SBRegistryWire.Digest( key ) )
+			throw new Exception( "Invalid Steam session." );
+		var device = new SBRegistryHost();
+		device._deviceViewer = viewer;
+		device.Connect( DefaultUrl, key );
+		return device;
+	}
+
+	public void DeviceRequest( string op, string json, System.Action<string> callback )
+	{
+		if ( _deviceViewer is null || _deviceViewer != Game.SteamId.ToString() || SignInRequired || op == "registry.subscribe" || op == "registry.install" )
+		{
+			callback( Error( "Steam session changed. Reopen the Registry." ) );
+			return;
+		}
+		Begin( op, json, _deviceViewer, callback );
+	}
+
+	public void TickDevice()
+	{
+		if ( _deviceViewer is not null ) Pump();
+	}
+
+	public void CancelDevice()
+	{
+		if ( _deviceViewer is null ) return;
+		_link.Clear();
+		_active = null;
+		_activeKey = null;
+		_waiting = null;
+	}
+
 	public static void Request( string op, string json, string viewer, System.Action<string> callback )
 	{
 		if ( !SuperuserHost.IsHostMachine() ) { callback( Error( "The registry is host-only." ) ); return; }
@@ -103,7 +139,7 @@ public sealed class SBRegistryHost
 		if ( remaining > 0 ) { callback( SBRegistryWire.Unavailable( (int)Math.Ceiling( remaining ), false ) ); return; }
 		var publishing = op == "registry.publish";
 		var write = publishing || op == "registry.mod" || op == "registry.rate" || op == "registry.subscribe" || op == "registry.review" || op == "registry.helpful";
-		if ( _active is null )
+		if ( _active is null && _deviceViewer is null )
 		{
 			try { Configure(); }
 			catch ( Exception )
@@ -134,8 +170,12 @@ public sealed class SBRegistryHost
 			{
 				var program = SBCompiler.Compile( wire.Source );
 				if ( SBPropContract.Official( program.Id ) && _url != DefaultUrl ) throw new Exception( "Use the official registry for prop modules." );
-				var problem = SBAddons.Problem( program, true );
-				if ( problem == "" )
+				if ( program.Id != wire.Id ) throw new Exception( "Project ID mismatch." );
+				// Live addon and import checks require host state. Remote devices still compile and map
+				// the bundle here; publication validation is authoritative at the Registry.
+				var local = SuperuserHost.IsHostMachine();
+				var problem = local ? SBAddons.Problem( program, true ) : "";
+				if ( local && problem == "" )
 				{
 					var host = SuperuserHost.Find( Game.ActiveScene );
 					var projects = host.State.Modules.Scripts.Projects;
@@ -209,10 +249,10 @@ public sealed class SBRegistryHost
 		string reply;
 		try
 		{
-			if ( !SuperuserHost.IsHostMachine() )
+			if ( _deviceViewer is null ? !SuperuserHost.IsHostMachine() : _deviceViewer != Game.SteamId.ToString() )
 			{
 				_link.Clear();
-				reply = Error( "Registry request interrupted by host change." );
+				reply = Error( "Registry request interrupted by a session change." );
 			}
 			else
 			{
@@ -244,6 +284,11 @@ public sealed class SBRegistryHost
 		var result = SuperuserJson.Parse( answer );
 		if ( !result["ok"].GetValue<bool>() )
 		{
+			if ( _deviceViewer is not null && result["signIn"] is not null && result["signIn"].GetValue<bool>() )
+			{
+				SignInRequired = true;
+				return Error( "Your Registry session expired. Sign in with Steam again." );
+			}
 			if ( result["unavailable"] is not null && result["unavailable"].GetValue<bool>() ) return Pause( false );
 			if ( result["banned"] is not null && result["banned"].GetValue<bool>() ) _verified.Clear();
 			return _active.Refusal( result ).ToJsonString();
@@ -292,14 +337,17 @@ public sealed class SBRegistryHost
 				|| !result.ContainsKey( "official" ) || !result["official"].GetValue<bool>()) )
 				return Error( "Prop modules require a verified release from the official registry." );
 			var source = SuperuserJson.Text( result, "source", SBRegistryWire.MaxSource, "registry" );
-			if ( source == "" || Hash( source ) != _active.Pin ) return Error( "Source does not match the requested SHA-256 pin." );
+			if ( source == "" || SBRegistryWire.Hash( _text, source ) != _active.Pin ) return Error( "Source does not match the requested SHA-256 pin." );
 			// Never run registry code. Replace remote claims with the compiler's own inferred capability set.
 			SBRegistryWire.Unpack( result, source );
 			var program = SBCompiler.Compile( source );
 			if ( program.Id != item.Id ) return Error( "Source does not match the requested release." );
 			if ( SBRegistryWire.Newer( item.MinSuperuser, SuperuserMenuParts.SuperuserVersion ) ) return Error( "Update Superuser to " + item.MinSuperuser + " or choose an older release." );
-			if ( _verified.Count >= 128 ) _verified.Clear();
-			_verified[_active.Id] = item;
+			if ( _deviceViewer is null )
+			{
+				if ( _verified.Count >= 128 ) _verified.Clear();
+				_verified[_active.Id] = item;
+			}
 			result["capabilities"] = SuperuserJson.TextArray( program.Capabilities );
 			answer = result.ToJsonString();
 		}

@@ -44,6 +44,8 @@ public sealed class SBChatView : Sandbox.UI.Panel
 	public SBChatScreen ScreenOwner;
 	public bool Dragging;
 	public bool Typing { get; private set; }
+	float _closedAt = -1f;
+	public bool JustClosed => _closedAt == RealTime.Now;
 	public bool Previewing { get; private set; }
 	public bool Muted { get; private set; }
 	public SBChatLayout Layout { get; private set; }
@@ -362,11 +364,6 @@ public sealed class SBChatView : Sandbox.UI.Panel
 		Entry.InsertText( text );
 	}
 
-	public void MediaReply( string json )
-	{
-		if ( Typing && !Muted ) _tray.Reply( json );
-	}
-
 	public bool CanOpen() => !Typing && !Previewing && ScreenOwner is not null && !ScreenOwner.Busy();
 
 	public void FocusInput()
@@ -431,6 +428,8 @@ public sealed class SBChatView : Sandbox.UI.Panel
 		ReleasePointer();
 		CloseTools();
 		Typing = false;
+		_closedAt = RealTime.Now;
+		Input.ReleaseAction( "chat" );
 		Entry.Blur();
 		Entry.Text = "";
 		Quote( null );

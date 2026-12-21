@@ -22,6 +22,8 @@ public sealed class SBGameInput : GameObjectSystem, Component.ISceneStage
 	bool _sending;
 	float _ping;
 	float _find;
+	string _noNoclip;
+	bool _denyNoclip;
 
 	public void Lease( SuperuserSandboxAdapter adapter, Guid body, Vector3 point, float radius, bool disarm, Vector3 velocity, Angles facing, bool turn )
 	{
@@ -74,6 +76,19 @@ public sealed class SBGameInput : GameObjectSystem, Component.ISceneStage
 			_find = now + 1f;
 			_input = SuperuserHost.Find( Scene )?.Adapter as SuperuserSandboxAdapter;
 			if ( _input is null ) return;
+		}
+		_input.SpectateInput();
+		if ( _noNoclip != _input.NoNoclip )
+		{
+			_noNoclip = _input.NoNoclip;
+			_denyNoclip = !string.IsNullOrEmpty( _noNoclip ) && _noNoclip.Contains( Connection.Local.Id.ToString() );
+		}
+		if ( _denyNoclip )
+		{
+			Input.Clear( "noclip" );
+			// Use Sandbox's toggle to end an active flight (including console toggles) and sync the movement mode.
+			var local = Player.FindLocalPlayer();
+			if ( local is not null && local.IsValid() && local.IsNoclipping ) Player.Noclip();
 		}
 		if ( now < _leaseUntil && Local( _leaseBody ) is not null )
 		{

@@ -266,9 +266,9 @@ public sealed class SBRecordCollection : Sandbox.UI.Panel
 		System.Action draw = () => { modal.Close(); Bounds( draft, false ); };
 		System.Action place = () => { modal.Close(); Bounds( draft, true ); };
 		var map = modal.Body.AddChild( new SuperuserButton( SuperuserLocale.Text( "Draw on Map" ), "secondary ui-action-row", draw ) );
-		map.SetChildIndex( SuperuserIcons.Add( map, "frame" ), 0 );
+		map.LeadingIcon( "frame" );
 		var world = modal.Body.AddChild( new SuperuserButton( SuperuserLocale.Text( "Place In-World" ), "secondary ui-action-row", place ) );
-		world.SetChildIndex( SuperuserIcons.Add( world, "globe" ), 0 );
+		world.LeadingIcon( "globe" );
 	}
 
 	public void Bounds( JsonObject draft, bool world )

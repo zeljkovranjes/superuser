@@ -786,6 +786,7 @@ public sealed class SuperuserHostState
 	void GrantNewKeys()
 	{
 		if ( !_data.Ranks.IsDefaulted( SuperuserPermissions.Screenshot ) ) GrantDefault( "superuser", SuperuserPermissions.Screenshot, "moderator" );
+		if ( !_data.Ranks.IsDefaulted( SuperuserPermissions.Spectate ) ) GrantDefault( "superuser", SuperuserPermissions.Spectate, "moderator" );
 		if ( !_data.Ranks.IsDefaulted( SuperuserPermissions.Vanish ) ) GrantDefault( "superuser", SuperuserPermissions.Vanish, "moderator" );
 		if ( !_data.Ranks.IsDefaulted( SuperuserPermissions.Unwarn ) ) GrantDefault( "superuser", SuperuserPermissions.Unwarn, "moderator" );
 		if ( !_data.Ranks.IsDefaulted( SuperuserPermissions.PlayersView ) ) GrantDefault( "superuser", SuperuserPermissions.PlayersView, "moderator" );

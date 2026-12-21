@@ -3,7 +3,7 @@ module "chatboxstudio" {
     version: "1.0.0",
     author: "chomnr",
     sidebar: false,
-    description: "Choose Chomnr's Chatbox in Active Chatbox. Press Y, U or your chat key to read history, mention players and share reactions. Uses Prefixes when available."
+    description: "After enabling this module, the server owner must select chatboxstudio under Superuser > Settings > Chat > Active Chatbox. Default keeps the game's chat. Press Enter, Y, U or your chat key to read history, mention players and share reactions. Uses Prefixes when available."
 }
 
 settings {
@@ -25,9 +25,9 @@ settings {
     width: int = 760 @range(264, 880) @group("Layout") @label("Width")
     height: int = 340 @range(144, 420) @group("Layout") @label("Height")
     size: int = 15 @range(11, 22) @group("Layout") @label("Text size")
-    media: bool = true @group("Media") @label("Allow GIF search and inline previews")
-        @description("Requires the server media gateway. Other links always ask before opening.")
-    hosts: string = "tenor.com,media.tenor.com,giphy.com,media.giphy.com,imgur.com,i.imgur.com,cdn.discordapp.com,media.discordapp.net,steamuserimages-a.akamaihd.net"
+    media: bool = true @group("Media") @label("Inline previews and saved GIFs")
+        @description("Preview pasted links from allowed hosts. Star a GIF in chat to reuse it from Saved GIFs.")
+    hosts: string = "giphy.com,media.giphy.com,imgur.com,i.imgur.com,cdn.discordapp.com,media.discordapp.net,steamuserimages-a.akamaihd.net"
         @group("Media") @label("Allowed media hosts") @description("Comma-separated domain names. Each host must also be enabled on the server gateway.")
     size_mb: int = 5 @range(1, 10) @group("Media") @label("Maximum media size in MB")
     cooldown: number = 6 @range(0, 120) @group("Media") @label("Seconds between media posts")

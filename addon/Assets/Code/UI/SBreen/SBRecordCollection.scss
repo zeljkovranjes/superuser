@@ -51,7 +51,7 @@
 			max-width: 44%;
 			flex-shrink: 1;
 			overflow: hidden;
-			> label { min-width: 0; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; }
+			> .badge-caption, > .badge-caption > label { min-width: 0; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; }
 		}
 	}
 }
@@ -103,7 +103,14 @@
 	{
 		gap: 0;
 		margin-left: auto;
-		.status-badge { margin-right: $s-2; .superuser-icon { width: $fs-label; height: $fs-label; font-size: $fs-label; color: $text-2; } }
+		.status-badge
+		{
+			min-width: 48px;
+			margin-right: $s-2;
+			font-family: $font-ui;
+			letter-spacing: 0;
+			.superuser-icon { width: $fs-label; height: $fs-label; font-size: $fs-label; color: $text-2; }
+		}
 		.superuser-toggle { margin: 0 $s-2; }
 		.record-remove:hover, .record-remove:focus { background-color: rgba( $red, $status-fill ); .superuser-icon { color: $red-text; } }
 	}

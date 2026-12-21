@@ -153,6 +153,7 @@ sealed partial class TraceHost : SBHost
 		if ( handler.Gate != "" && handler.Gate.Split( '&' ).Any( key => settings[key].Text != "true" ) ) return;
 		var locals = new Dictionary<string, SBValue>();
 		if ( handler.Perm != "" ) locals["caller"] = Staff;
+		if ( profile != null ) profile.Actor = handler.Perm == "" ? "" : Staff.Text;
 		for ( int i = 0; i < Math.Min( args.Length, handler.Args.Count ); i++ ) locals[handler.Args[i].Name] = args[i];
 		if ( clock >= signalWindow ) { signalWindow = clock + 5; signals = 0; }
 		trace = false;
@@ -243,12 +244,14 @@ sealed partial class TraceHost : SBHost
 		var fields = args[2].Text.Split( " | " );
 		if ( fields[0] == "reset" ) Resets++;
 		else if ( fields[0] == "exempt" ) Exemptions++;
-		else
+		else if ( fields[0] != "revoke" )
 		{
 			var vl = double.Parse( fields[1].Split( ' ' )[0] );
 			Findings.Add( new( clock - Origin, fields[0], vl, args[3].Text ) );
 		}
-		return Text( "e" + (++entries).ToString( "x32" ) );
+		var id = "e" + (++entries).ToString( "x32" );
+		profile?.Record( id, args[2].Text, args[3].Text );
+		return Text( id );
 	}
 
 	public override SBValue Call( string name, List<SBValue> args, Dictionary<string, SBValue> named )
@@ -318,8 +321,11 @@ sealed partial class TraceHost : SBHost
 				if ( signals++ >= 8 || !AlertsEnabled ) return Bool( false );
 				Alerts++;
 				firstAlert = Math.Min( firstAlert, clock );
+				if ( profile != null && args.Count == 4 ) profile.Alert( args[2].Text, args[3].Text );
 				return Bool( true );
-			default: return base.Call( name, args, named ); // Includes any attempted automatic sanctions or vetoes.
+			default:
+				if ( profile != null ) return profile.Call( name, args );
+				return base.Call( name, args, named ); // Includes any attempted automatic sanctions or vetoes.
 		}
 	}
 }

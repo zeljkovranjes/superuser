@@ -8,6 +8,25 @@ public class SuperuserEntry : Sandbox.UI.TextEntry
 	public float StemMovedAt;
 	public Rect StemBounds;
 
+	/// <summary>Optional editor-wide history. Ordinary fields keep their native editing shortcuts.</summary>
+	public System.Action<bool> HistoryStep { get; set; }
+
+	public override void OnButtonTyped( Sandbox.UI.ButtonEvent e )
+	{
+		var step = HistoryStep;
+		if ( step is not null && e.HasCtrl && !e.HasAlt && !ReadOnly && !Disabled )
+		{
+			var key = e.Button.ToLowerInvariant();
+			if ( key == "z" || !e.HasShift && (key == "r" || key == "y") )
+			{
+				e.StopPropagation = true;
+				step( key != "z" || e.HasShift );
+				return;
+			}
+		}
+		base.OnButtonTyped( e );
+	}
+
 	public override void Tick()
 	{
 		base.Tick();

@@ -47,14 +47,21 @@
 		min-width: 0;
 	}
 	.module-facts, .module-actions, .module-signature { flex-wrap: wrap; }
-	.module-key, .module-author { font-size: $fs-label; color: $text-time; }
+	.module-key, .module-author, .module-package .module-copy > .button-label
+	{
+		font-family: $font-body;
+		font-size: $fs-label;
+		line-height: 18px;
+		padding-top: 2px;
+	}
+	.module-key { color: $text-time; }
 	.module-author { color: $text-soft; max-width: 75%; }
 	.module-package
 	{
 		margin-left: auto;
 		max-width: 100%;
 		.module-key { flex-shrink: 0; }
-		.module-copy { min-width: 0; flex-shrink: 1; font-family: $font-ui; font-size: $fs-kbd; }
+		.module-copy { min-width: 0; flex-shrink: 1; }
 	}
 	.module-problems
 	{

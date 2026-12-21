@@ -43,7 +43,6 @@
 		.superuser-segmented.tabs .cell { min-width: 0; flex-shrink: 1; padding: 0 $s-1; }
 		.superuser-icon-button { height: $row-nav; width: $row-nav; margin-bottom: 3px; }
 		.superuser-icon { width: 18px; height: 18px; font-size: 18px; }
-		.superuser-icon-button.active .superuser-icon { color: $amber; }
 	}
 	.sb-tray-search .superuser-field { flex-grow: 1; flex-basis: 0; min-width: 0; }
 	.sb-tray-compact { font-size: $fs-kbd; color: $text-2; gap: $s-2; margin-left: $s-1; }
@@ -57,7 +56,6 @@
 		overflow: scroll;
 	}
 	.sb-tray-content { flex-direction: column; flex-grow: 1; flex-shrink: 0; width: 100%; }
-	.sb-tray-wait { align-self: center; margin-top: auto; margin-bottom: auto; }
 	.sb-tray-section
 	{
 		flex-shrink: 0;

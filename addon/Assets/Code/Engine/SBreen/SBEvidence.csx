@@ -1,4 +1,4 @@
-/// <summary>A VM-local inbox and journal. Only explicit staff commands can read the journal or request private media.</summary>
+/// <summary>A VM-local inbox and journal. Staff commands and authorized tables can read entries; only commands request media.</summary>
 public sealed class SBEvidence
 {
 	SBInstance _script;
@@ -7,6 +7,7 @@ public sealed class SBEvidence
 	SBEvidenceJournal Book => _journal ??= new SBEvidenceJournal( _script );
 	public JsonObject Find( string id ) => Book.Find( id );
 	SBEvidenceRecorder _recorder;
+	SBValue _latest;
 	List<string> _problems = new List<string>();
 	List<Connection> _senders = new List<Connection>();
 	List<string> _topics = new List<string>();
@@ -88,6 +89,23 @@ public sealed class SBEvidence
 		}
 	}
 
+	bool Hidden( string actor, string target, string author ) => SuperuserMenuPlayerLists.Hidden( _state, actor, target )
+		|| author != "" && SuperuserMenuPlayerLists.Hidden( _state, actor, author );
+
+	// Only the declared journal and selected subject enter this read-only projection. Never expose the raw rows to the VM.
+	public List<JsonObject> Feed( string actor, string subject, string category )
+	{
+		var rows = new List<JsonObject>();
+		var entries = Book.Entries;
+		for ( int i = entries.Count - 1; i >= 0; i-- )
+		{
+			var item = (JsonObject)entries[i];
+			if ( Get( item, "target" ) != subject || Get( item, "category" ) != category || Hidden( actor, subject, Get( item, "actor" ) ) ) continue;
+			rows.Add( item );
+		}
+		return rows;
+	}
+
 	public JsonArray Rows( string actor, string subject, string category )
 	{
 		var rows = new JsonArray();
@@ -96,8 +114,7 @@ public sealed class SBEvidence
 		foreach ( var item in findings )
 		{
 			if ( subject != "" && item.TargetSteamId != subject ) continue;
-			if ( SuperuserMenuPlayerLists.Hidden( _state, actor, item.TargetSteamId ) ||
-				item.ActorSteamId != "" && SuperuserMenuPlayerLists.Hidden( _state, actor, item.ActorSteamId ) ) continue;
+			if ( Hidden( actor, item.TargetSteamId, item.ActorSteamId ) ) continue;
 			var row = new JsonObject();
 			row["id"] = JsonValue.Create( item.Id );
 			row["avatar"] = JsonValue.Create( item.TargetSteamId );
@@ -165,6 +182,7 @@ public sealed class SBEvidence
 		_inbox = null;
 		_recorder = null;
 		_journal = null;
+		_latest = null;
 	}
 
 	bool Notice( SuperuserHost host, string name, List<SBValue> args )
@@ -185,13 +203,22 @@ public sealed class SBEvidence
 			if ( !_state.ChatAlertsOn() ) return false;
 			var text = tag + SBChatText.Clean( args[1].Text, 320 );
 			var scanned = 0;
+			var sent = false;
 			foreach ( var connection in Connection.All )
 			{
 				if ( ++scanned > SuperuserArgumentParser.MaximumOnlinePlayers ) break;
 				var id = SuperuserHostState.PlayerId( connection );
-				if ( id is not null && _state.FindPlayer( id ) == connection && _state.IsStaff( id ) && _state.Has( id, permission ) ) _state.Notify( host, connection, text );
+				if ( id is null || _state.FindPlayer( id ) != connection || !_state.IsStaff( id ) || !_state.Has( id, permission ) ) continue;
+				_state.Notify( host, connection, text );
+				sent = true;
 			}
-			return true;
+			// Only the returned value itself, never a supplied ID or a later read, can annotate a fresh append.
+			if ( sent && args.Count > 3 && args[2] == _latest )
+			{
+				_latest = null;
+				Book.Subtitle( args[2].Text, args[3].Text );
+			}
+			return sent;
 		}
 		if ( !SBParser.IsId( args[1].Text ) ) return false;
 		var problem = new SuperuserMenuModuleProblem();
@@ -333,7 +360,9 @@ public sealed class SBEvidence
 			if ( target is null ) return SBDataValue.Text( "" );
 			var id = Book.Append( target, args[1].Text, args[2].Text, args.Count > 3 ? args[3].Text : "" );
 			if ( id != "" && _recorder is not null && args.Count > 4 && args[4].Text == "true" ) _recorder.Save( Book, host, Book.Find( id ), args, 5 );
-			return SBDataValue.Text( id );
+			var result = SBDataValue.Text( id );
+			_latest = id == "" ? null : result;
+			return result;
 		}
 		if ( !_script.IsCommand || _script.Caller is null ) throw new Exception( "Staff command required." );
 		var actor = Staff( _script.Caller, _script.Permission );

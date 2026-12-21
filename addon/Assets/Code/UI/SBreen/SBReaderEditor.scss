@@ -1,0 +1,170 @@
+@import "/Code/UI/Controls/_tokens.scss";
+
+.reader-editor, .reader-workspace
+{
+	width: 100%;
+	min-width: 0;
+	min-height: 488px;
+	flex-direction: column;
+	flex-grow: 1;
+	flex-shrink: 0;
+	flex-basis: 0;
+}
+
+.reader-editor.reader-host-stack { min-height: 818px; }
+
+.reader-workspace
+{
+	gap: $s-3;
+	&.reader-expanded
+	{
+		width: 94%;
+		height: 92%;
+		max-width: 1680px;
+		min-height: 0;
+		flex-basis: auto;
+		flex-grow: 0;
+		padding: $s-4;
+		background-color: $bg-window;
+		border: 1px solid $control-edge;
+		border-radius: $radius-lg;
+		box-shadow: 0 16px 48px $bg-recessed;
+	}
+	> .ui-nav
+	{
+		min-width: 0;
+		.ui-tabs .superuser-segmented.tabs
+		{
+			.cell { min-width: 0; padding: 0 $s-3; }
+			.cell-label { min-width: 0; font-size: $fs-label; font-weight: 600; }
+		}
+	}
+	.reader-split, .reader-properties, .reader-simulator, .reader-stage
+	{
+		min-width: 0;
+		min-height: 0;
+		flex-basis: 0;
+		flex-grow: 1;
+		flex-shrink: 1;
+		gap: $s-3;
+	}
+	.reader-properties, .reader-simulator
+	{
+		flex-direction: column;
+		padding: $s-3;
+		gap: $s-2;
+		background-color: $bg-raised;
+		border: 1px solid $hairline;
+		border-radius: $radius;
+		> .ui-heading
+		{
+			min-width: 0;
+			height: $row;
+			flex-shrink: 0;
+			align-items: center;
+			gap: $s-2;
+			> .ui-caption { flex-basis: 0; flex-grow: 1; min-width: 0; }
+			> .superuser-button { gap: $s-1; font-size: $fs-label; }
+		}
+	}
+	.reader-properties
+	{
+		flex-basis: 380px;
+		flex-shrink: 0;
+		flex-grow: 0;
+		overflow-y: scroll;
+		overflow-x: hidden;
+		> * { flex-shrink: 0; min-width: 0; }
+		> .superuser-field { width: 100%; }
+		.superuser-field, .superuser-dropdown .field { background-color: $bg-well; padding: 0 $s-2; }
+		.superuser-field:hover, .superuser-field:focus, .superuser-dropdown:hover .field { background-color: $bg-well-hover; }
+		.reader-line, .reader-page-row, .sb-site-actions
+		{
+			flex-direction: row;
+			align-items: center;
+			gap: $s-2;
+			min-width: 0;
+			min-height: $row;
+		}
+		.reader-line
+		{
+			> .superuser-field, > .superuser-scrub-field, > .superuser-slider, > .superuser-dropdown { width: 58%; min-width: 0; }
+			> .superuser-dropdown { flex-grow: 0; }
+			> .reader-key { flex-basis: 0; flex-grow: 1; }
+			> .superuser-button { padding: 0 $s-2; font-size: $fs-label; flex-shrink: 1; min-width: 0; }
+			> .record-line { flex-direction: row; align-items: center; flex-shrink: 0; gap: $s-2; }
+		}
+		.reader-key { min-width: 0; font-size: $fs-label; color: $text-soft; }
+		.reader-pages { flex-direction: column; gap: $s-1; }
+		.reader-page-row
+		{
+			gap: 0;
+			border-radius: $radius-sm;
+			background-color: $tone-subtle;
+			&:hover { background-color: $tone-hover; }
+			&.selected { background-color: $bg-selected; .reader-index { color: $accent; } }
+			> .reader-select, > .superuser-field { min-width: 0; flex-basis: 0; flex-grow: 1; flex-shrink: 1; }
+			> .reader-select { justify-content: flex-start; font-size: $fs-label; color: $text-soft; }
+			> .superuser-field { background-color: $bg-well; }
+		}
+		.reader-index, .reader-number
+		{
+			font-family: $font-ui;
+			font-size: $fs-kbd;
+			font-variant-numeric: tabular-nums;
+			color: $text-2;
+			white-space: nowrap;
+		}
+		.reader-number { margin-left: auto; flex-shrink: 0; }
+		.reader-index { width: $row; text-align: center; flex-shrink: 0; }
+		.reader-sources
+		{
+			.cell { padding: 0 $s-1; }
+			.cell.reader-markdown { flex-grow: 1.55; }
+			.cell-label { min-width: 0; font-size: $fs-kbd; }
+		}
+		.sb-site-actions
+		{
+			gap: $s-1;
+			flex-wrap: wrap;
+			> .superuser-button { padding: 0 $s-1; font-size: $fs-label; color: $amber; }
+			.hidden { display: none; }
+		}
+		.reader-body.code-entry
+		{
+			height: 196px;
+			padding: $s-2;
+			align-items: flex-start;
+			overflow: scroll;
+			.content-label { font-family: $font-ui; font-size: $fs-kbd; white-space: normal; }
+		}
+	}
+	.reader-help, .reader-hint { font-size: $fs-label; color: $text-2; min-width: 0; }
+	.reader-help { white-space: normal; line-height: 18px; }
+	.reader-hint { height: 20px; flex-shrink: 0; }
+	.reader-caution { color: $amber; }
+	.reader-stage
+	{
+		position: relative;
+		width: 100%;
+		overflow: hidden;
+		justify-content: center;
+		align-items: center;
+		border-radius: $radius-sm;
+		background-color: $bg-window;
+		background-image: linear-gradient( 145deg, rgba( $status-info, 0.26 ), $bg-recessed 52%, rgba( $accent, 0.2 ) );
+		.reader-hidden { display: none; }
+	}
+	.reader-park { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
+	.reader-foot { height: $bar-h; }
+	&.reader-saving .reader-properties, &.reader-saving .reader-properties * { pointer-events: none; }
+	&.reader-stack
+	{
+		min-height: 818px;
+		.reader-split { flex-direction: column; }
+		.reader-properties { flex-basis: 374px; }
+		> .ui-nav .ui-tabs .superuser-segmented.tabs .cell { padding: 0 $s-1; .cell-label { font-size: $fs-kbd; } }
+	}
+}
+
+.superuser-layer.reader-fullscreen { background-color: transparent; }

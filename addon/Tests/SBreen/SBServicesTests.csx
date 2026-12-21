@@ -46,6 +46,26 @@ public static class SBServicesTests
 		if ( packet.Contains( "unrelated.example.com" ) ) failures.Add( "Unrelated trusted domain sent to client" );
 		var read = SBPageBundle.Decode( packet );
 		if ( read.Delay != 5 || read.Contents[0] != "# Hello\nthere" || read.Urls[0] != "" || read.Urls[1] != "https://rules.example.com/news" || read.Urls[2] != "-" || read.Contents[2] != "fallback" ) failures.Add( "Reader did not enforce trust or retain fallback" );
+		var poster = new SBPageBundle();
+		poster.Start( "Media", 0, "i.imgur.com" );
+		poster.Add( null, "![first][a]\n\n[a]: https://i.imgur.com/a.png\n\n"
+			+ "![other](https://foreign.org/a.jpg) `![code](https://i.imgur.com/skip.png)`\n\n"
+			+ "![dup](https://i.imgur.com/a.png) ![query](https://i.imgur.com/skip.png?mb=50)\n\n"
+			+ "![two](https://i.imgur.com/b.jpg) ![three](https://i.imgur.com/c.gif)", "markdown" );
+		poster.Tab( "More" );
+		poster.Add( null, "![four](https://i.imgur.com/d.png) ![five](https://i.imgur.com/e.png)", "markdown" );
+		if ( SBPageBundle.Decode( poster.Encode() ).Images.Count != 0 ) failures.Add( "No grant should mean no embedded network media." );
+		poster.AdmitImages( "i.imgur.com,unrelated.org" );
+		var visible = SBPageBundle.Decode( poster.Encode() ).Images;
+		if ( string.Join( ",", visible ) != "https://i.imgur.com/a.png,https://i.imgur.com/b.jpg,https://i.imgur.com/c.gif,https://i.imgur.com/d.png" )
+			failures.Add( "Image authorization must exclude code, untrusted or repeated URLs and stop at four across tabs." );
+		var transport = new SuperuserRemoteText();
+		if ( SBMediaPolicy.DocumentPath( "https://i.imgur.com/a.png", visible, transport ) != "/media/v1/image?url=https%3A%2F%2Fi.imgur.com%2Fa.png&mb=2"
+			|| SBMediaPolicy.DocumentPath( "https://i.imgur.com/e.png", visible, transport ) != ""
+			|| SBMediaPolicy.DocumentPath( "https://i.imgur.com/a.png", null, transport ) != "" )
+			failures.Add( "Image requires consent, exact URL approval, and the bounded proxy." );
+		poster.AdmitImages( "" );
+		if ( SBPageBundle.Decode( poster.Encode() ).Images.Count != 0 ) failures.Add( "Revoked images survived a domain change." );
 		var t = new SBTimers();
 		var key = new List<SBValue> { SBDataValue.Text( "work" ) };
 		var args = new List<SBValue> { SBDataValue.Number( 2 ), key[0] };

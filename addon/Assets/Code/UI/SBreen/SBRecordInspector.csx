@@ -55,7 +55,7 @@ public sealed class SBRecordInspector : Sandbox.UI.Panel
 		_cards = _body.AddChild<Sandbox.UI.Panel>( "sb-stack" );
 		System.Action pick = () => { SBRecordPicker.Open( this ); };
 		_add = _body.AddChild( new SuperuserButton( AddLabel, "secondary record-add", pick ) );
-		_add.SetChildIndex( SuperuserIcons.Add( _add, "add" ), 0 );
+		_add.LeadingIcon( "add" );
 		LoadParts();
 		_settings = AddChild<Sandbox.UI.Panel>( "sb-stack record-settings" );
 		Settings( color );
@@ -83,7 +83,7 @@ public sealed class SBRecordInspector : Sandbox.UI.Panel
 				else card.Flip();
 			};
 			var chip = FilterChip.Add( chips, variant.Title, variant.Description, apply );
-			chip.SetChildIndex( SuperuserIcons.Add( chip, SBRecordPart.Icon( variant ) ), 0 );
+			chip.LeadingIcon( SBRecordPart.Icon( variant ) );
 			_quick[variant.Id] = chip;
 		}
 	}

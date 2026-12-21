@@ -30,18 +30,23 @@ public static class SuperuserCommandRunner
 		return Finish( state, host, null, actor, actorName, dispatch, SuperuserTokenizer.Join( tokens, 1 ) );
 	}
 
+	public static string WorldPermission( string verb )
+	{
+		if ( verb == "mapcountdown" || verb == "mapcancel" ) return SuperuserPermissions.ScriptMap;
+		if ( verb == "lock" || verb == "unlock" ) return "admin.world.lock";
+		if ( verb == "cleanprops" || verb == "freezeprops" ) return SuperuserPermissions.ScriptProps;
+		if ( verb == "release" ) return "admin.players.jail";
+		if ( verb == "resetmovement" ) return "admin.players.movement";
+		if ( verb == "return" || verb == "unstuck" ) return "admin.players.teleport";
+		return "admin.players." + verb;
+	}
+
 	static SuperuserCommandResult World( SuperuserHostState state, SuperuserHost host, Connection caller, string actor, string module, string target, List<string> tokens )
 	{
 		var verb = tokens[0];
 		var map = verb == "mapcountdown" || verb == "mapcancel";
 		var access = verb == "lock" || verb == "unlock";
-		var permission = "admin.players." + verb;
-		if ( map ) permission = SuperuserPermissions.ScriptMap;
-		else if ( access ) permission = "admin.world.lock";
-		else if ( verb == "cleanprops" || verb == "freezeprops" ) permission = SuperuserPermissions.ScriptProps;
-		else if ( verb == "release" ) permission = "admin.players.jail";
-		else if ( verb == "resetmovement" ) permission = "admin.players.movement";
-		else if ( verb == "return" || verb == "unstuck" ) permission = "admin.players.teleport";
+		var permission = WorldPermission( verb );
 		var player = target == "" ? null : state.FindPlayer( target );
 		var label = "[sBreen: " + module + "] " + SuperuserTokenizer.Join( tokens, 1 );
 		var targets = new List<string>();

@@ -14,6 +14,7 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 	SuperuserSandboxSettingsCache _settings = new SuperuserSandboxSettingsCache();
 	SuperuserPropSignals _signals;
 	SuperuserHostState _policyHost;
+	SBGameNoclip _noclip = new SBGameNoclip();
 	string _registeredTools;
 	float _nextTools;
 	SuperuserSandboxScoreboard _scoreboard = new SuperuserSandboxScoreboard();
@@ -26,6 +27,7 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 	public Global.ISpawnEvents.SpawnData SpawnContext { get; private set; }
 	[Sync( SyncFlags.FromHost )] public bool PlayerGestures { get; set; }
 	[Sync( SyncFlags.FromHost )] public string VoiceGroups { get; set; } = "";
+	[Sync( SyncFlags.FromHost )] public string NoNoclip { get; set; } = "";
 	string _heard = "";
 	List<SBContactCollision> _ghosts = new List<SBContactCollision>();
 	SBContactMessage _messages;
@@ -44,7 +46,8 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 	public override SBRosterGame ScriptRoster() => _scoreboard;
 	public override SBHudReadout ScriptHud() => new SBHudSandbox();
 	public override SBPropHost ScriptProtection() => new SBPropService();
-	public override SBWorldSignalGame ScriptWorld() => new SBWorldSignalSandbox();
+	// A shared motion feed has a host, but no individual module or script instance.
+	public override SBWorldSignalGame ScriptWorld() => new SBWorldSignalSandbox { Host = SuperuserHost.Find( Scene ) };
 	[Sync( SyncFlags.FromHost )] public string WeaponStats { get; set; } = "";
 	public SBGameWeapons Weapons;
 	public override SBWeaponHost ScriptWeapons() => Weapons ??= new SBGameWeapons( this );
@@ -202,8 +205,33 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 		_messages.Outline( source, shape, color, seconds );
 	}
 
+	SBGameSpectate _spectate;
+
+	public override SuperuserCommandResult Spectate( Connection viewer, Connection target )
+	{
+		_spectate ??= new SBGameSpectate();
+		return _spectate.Change( this, viewer, target );
+	}
+
+	public void ViewFor( Connection viewer, GameObject target )
+	{
+		if ( viewer == Connection.Local ) _spectate.View( Scene, target );
+		else using ( Rpc.FilterInclude( viewer ) ) SetView( target );
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void SetView( GameObject target )
+	{
+		if ( !FromHost() ) return;
+		_spectate ??= new SBGameSpectate();
+		_spectate.View( Scene, target );
+	}
+
+	public void SpectateInput() => _spectate?.BeforeInput( Scene );
+
 	protected override void OnPreRender()
 	{
+		_spectate?.Draw( Scene );
 		if ( _messages is not null ) _messages.Draw( Scene );
 	}
 
@@ -250,6 +278,9 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 
 	public void OnHostChanged( Connection previousHost, Connection newHost )
 	{
+		_spectate?.View( Scene, null );
+		_spectate = null;
+		_noclip.Clear( this );
 		if ( _actions is not null ) _actions.CancelMap( this, "The host changed." );
 		_actions = null;
 		_props = null;
@@ -304,6 +335,8 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 	// Release voice mutes this component applied so a fresh adapter after a scene change tracks them again
 	protected override void OnDestroy()
 	{
+		_spectate?.View( Scene, null );
+		_noclip.Clear( this );
 		ResetContacts();
 		if ( _silenced.Count == 0 ) return;
 		Silence( "" );
@@ -376,6 +409,7 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 
 	public override void DeclareGamePolicy( SuperuserHostState state )
 	{
+		SuperuserCommands.RegisterSpectating( state );
 		if ( state.Settings.Registry.Definition( SuperuserPipPolicy.Guard ) is null )
 			SuperuserPipPolicy.Declare( state.Settings.Registry, state.Data.Settings );
 		var problem = state.DeclarePermission( SuperuserCoreSettings.ModerationModule, SuperuserPipPolicy.CrossOwner, "Wire another player's devices",
@@ -441,12 +475,15 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 				host.State.Settings.Changed();
 				host.State.Rebuild( host );
 			}
+			_noclip.Update( this, host.State, RealTime.Now - _watchedAt >= WatchSeconds );
+			_spectate?.Update( this, host.State );
 			_signals ??= new SuperuserPropSignals();
 			_signals.Step( Scene, host.State );
 		}
 		else
 		{
 			_signals = null;
+			if ( _policyHost is not null ) _noclip.Clear( this );
 			_policyHost = null;
 		}
 		if ( Weapons is null && !string.IsNullOrEmpty( WeaponStats ) && host.Adapter == this && !SuperuserHost.IsHostMachine() )
@@ -509,7 +546,8 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 	{
 		var state = State();
 		if ( state is null || e.Cancelled || e.Player is null ) return;
-		if ( state.Vanish.Quiets( e.Player.Network.Owner ) || Interactions is not null && Interactions.Busy( e.Player.Network.Owner ) ) e.Cancelled = true;
+		if ( state.Vanish.Quiets( e.Player.Network.Owner ) || _spectate is not null && _spectate.Watching( e.Player.Network.Owner )
+			|| Interactions is not null && Interactions.Busy( e.Player.Network.Owner ) ) e.Cancelled = true;
 	}
 
 	public void OnConnecting( ConnectingEvent e )
@@ -573,6 +611,7 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 
 	public void OnPlayerJoined( PlayerData data )
 	{
+		_noclip.PlayersChanged();
 		if ( !SBActivity.Watching( State() ) || data.Network.Owner is null ) return;
 		_activity ??= new SBActivity();
 		_activity.Join( data.Network.Owner );
@@ -580,6 +619,7 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 
 	public void OnPlayerLeft( PlayerData data )
 	{
+		_noclip.Left( data );
 		if ( _activity is not null && data.Network.Owner is not null ) _activity.Leave( data.Network.Owner );
 	}
 
