@@ -85,6 +85,8 @@ public static class SuperuserMenuModuleLists
 			json["external"] = JsonValue.Create( true );
 			// An addon that wants an entry in the sidebar registers a page
 			json["sidebar"] = JsonValue.Create( false );
+			// Whoever runs one of its commands reads what that may do
+			json["declared"] = JsonValue.Create( entry.Declared );
 		}
 		else if ( projects.ContainsKey( entry.Id ) && projects[entry.Id].Program is SBProgram program && !program.Sidebar )
 			json["sidebar"] = JsonValue.Create( false );
@@ -96,7 +98,6 @@ public static class SuperuserMenuModuleLists
 		json["requires"] = SuperuserMenuJson.Texts( entry.Requires );
 		if ( !entry.External ) return json;
 		json["workshop"] = JsonValue.Create( entry.Package );
-		json["declared"] = JsonValue.Create( entry.Declared );
 		json["notice"] = JsonValue.Create( entry.Notice );
 		return json;
 	}

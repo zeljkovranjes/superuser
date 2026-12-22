@@ -307,7 +307,7 @@ public class SuperuserModule
 
 	/// <summary>
 	/// Puts a problem on Home for staff who hold <paramref name="permission"/> ("" any staff member), until you clear it or
-	/// the addon stops. <paramref name="name"/> is one lowercase word; the same one replaces it. At most 16. Null when
+	/// the addon stops. <paramref name="name"/> is one lowercase word; the same one replaces it. At most 15. Null when
 	/// shown, else why not.
 	/// </summary>
 	public string ShowProblem( string name, string permission, bool urgent, string title, string detail )
@@ -316,8 +316,12 @@ public class SuperuserModule
 		if ( state is null ) return "The addon isn't running.";
 		if ( !SuperuserKey.IsValid( name ) ) return $"'{name}' must be one lowercase word.";
 		if ( (permission ?? "") != "" && !state.IsPermission( permission ) ) return $"There is no permission '{permission}'.";
+		var id = _key + "." + name;
+		// One place is Superuser's, to say that the addon is slow
+		var most = SuperuserMenuHost.KeptModuleProblems - 1;
+		if ( state.Menu.ModuleProblems().Count( shown => shown.Owner == _key && shown.Id != id && shown.Id != SuperuserAddons.SlowProblem( _key ) ) >= most ) return $"At most {most} problems.";
 		var problem = new SuperuserMenuModuleProblem();
-		problem.Id = _key + "." + name;
+		problem.Id = id;
 		problem.Owner = _key;
 		problem.Permission = permission ?? "";
 		problem.Severity = urgent ? "red" : "amber";

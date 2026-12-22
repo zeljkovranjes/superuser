@@ -31,6 +31,9 @@ public static class SuperuserAddonSource
 
 	public const string Protections = "OnDamage,OnDamageEvent,OnPlayerEvent,OnSpawn,OnTool,OnPhysgunGrab,OnCarry,OnChat";
 
+	/// <summary>Whether a call is one of them. What a player does in the game goes by its own name, such as prop_spawn.</summary>
+	public static bool IsProtection( string hook ) => !hook.StartsWith( "On" ) || Protections.Contains( hook );
+
 	/// <summary>The number ApiVersion() returns in the source; 0 when it isn't written as a plain number.</summary>
 	public static int Api( string source )
 	{

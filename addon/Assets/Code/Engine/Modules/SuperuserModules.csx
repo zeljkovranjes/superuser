@@ -529,7 +529,7 @@ public sealed class SuperuserModules
 		for ( var i = 0; i < _entries.Count && !e.Cancelled; i++ )
 		{
 			if ( !_entries[i].IsRunning ) continue;
-			if ( IsPaused( i ) )
+			if ( IsPaused( i, true ) )
 			{
 				e.Cancelled = _entries[i].Protecting( "OnDamage" );
 				continue;
@@ -565,7 +565,7 @@ public sealed class SuperuserModules
 		for ( var i = 0; i < _entries.Count && !cancelled; i++ )
 		{
 			if ( !_entries[i].IsRunning ) continue;
-			if ( IsPaused( i ) )
+			if ( IsPaused( i, true ) )
 			{
 				cancelled = _entries[i].Protecting( name );
 				continue;
@@ -609,7 +609,7 @@ public sealed class SuperuserModules
 		for ( var i = 0; i < _entries.Count && !cancelled; i++ )
 		{
 			if ( !_entries[i].IsRunning ) continue;
-			if ( IsPaused( i ) )
+			if ( IsPaused( i, true ) )
 			{
 				cancelled = _entries[i].Protecting( carry ? "OnCarry" : "OnPhysgunGrab" );
 				continue;
@@ -874,14 +874,14 @@ public sealed class SuperuserModules
 	/// <summary>What a request or command reads while an addon's events pause.</summary>
 	public const string Busy = "The addon is busy. Try again in a moment.";
 
-	/// <summary>Whether an addon's events pause (<see cref="SuperuserAddonHealth"/>).</summary>
+	/// <summary>Whether an addon's calls pause, other than those it can stop something in (<see cref="SuperuserAddonHealth"/>).</summary>
 	public bool IsBusy( string id )
 	{
 		var index = Index( id );
 		return index >= 0 && IsPaused( index );
 	}
 
-	bool IsPaused( int index ) => _entries[index].External && _entries[index].Health.Paused( RealTime.NowDouble );
+	bool IsPaused( int index, bool protections = false ) => _entries[index].External && _entries[index].Health.Paused( protections, RealTime.NowDouble );
 
 	// Also while it still has something to hear: what comes later must not overtake that
 	bool IsBehind( int index ) => IsPaused( index ) || _entries[index].External && Addons.Waiting( _entries[index].Id ) is not null;
@@ -943,7 +943,7 @@ public sealed class SuperuserModules
 		{
 			if ( !_entries[i].External || !_entries[i].IsRunning ) continue;
 			state.BeginEvent();
-			if ( !IsPaused( i ) ) Guarded( i, where, call );
+			if ( !IsPaused( i, SuperuserAddonSource.IsProtection( where ) ) ) Guarded( i, where, call );
 			// Not about commands: a slow addon must not lock staff out
 			else if ( where != "OnCommandRunning" && _entries[i].Protecting( where ) ) state.Cancel( Busy );
 			if ( !state.Cancelled ) continue;
@@ -1154,7 +1154,7 @@ public sealed class SuperuserModules
 		if ( state is not null ) Addons.Spent( entry.Id, hook, spent, state.Performance.Frame );
 		if ( hook != SuperuserAddonHealth.Judged )
 		{
-			if ( entry.Health.Event( spent, now ) && state is not null ) Addons.Slow( state, entry, hook, spent );
+			if ( entry.Health.Event( hook, spent, now ) && state is not null ) Addons.Slow( state, entry, hook, spent );
 			return;
 		}
 		var verdict = entry.Health.Tick( spent, error is not null, error, now );

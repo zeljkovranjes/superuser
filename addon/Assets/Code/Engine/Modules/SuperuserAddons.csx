@@ -288,7 +288,7 @@ public sealed class SuperuserAddons
 	}
 
 	// With a space: no addon can name, and so clear, this one
-	static string SlowProblem( string id ) => id + ".slow events";
+	public static string SlowProblem( string id ) => id + ".slow events";
 
 	/// <summary>The addon's events pause: staff read which one is slow, and an owner decides.</summary>
 	public void Slow( SuperuserHostState state, SuperuserModuleEntry entry, string hook, double milliseconds )
@@ -299,7 +299,7 @@ public sealed class SuperuserAddons
 		problem.Owner = entry.Id;
 		problem.Severity = "red";
 		problem.Title = "Its events are too slow";
-		problem.Detail = $"{hook} took {(int)milliseconds} ms. While its events pause, what it decides about is refused. Turn it off, or tell its author.";
+		problem.Detail = $"{hook} took {(int)milliseconds} ms. {(SuperuserAddonSource.IsProtection( hook ) ? "While such events pause, what it decides about is refused." : "While they pause, its commands don't answer and it hears of other things later.")} Turn it off, or tell its author.";
 		problem.Section = "modules";
 		problem.Key = entry.Id;
 		state.Menu.Problem( problem );

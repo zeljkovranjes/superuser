@@ -202,9 +202,12 @@ public override void OnChat( Connection player, string text )
 
 ### Slow events
 
-All your events together, your commands and requests included, but not `OnTick`, may use 250 ms of a second. When they use more, they pause until your addon is back at that share: about a second after a call of 300 ms, 8 seconds after one of 2 seconds, and never more than 10. While they pause:
+Your addon has two shares of 250 ms of each second: one for the events in which you can stop damage, spawns, tools, weapons, grabs and chat, and one for everything else but `OnTick`, your commands and requests included. What uses more than its share pauses until it is back at it: about a second after a call of 300 ms, 8 seconds after one of 2 seconds, and never more than 10. The first call of each event after a start doesn't count, because s&box compiles it then.
 
-- What you could have cancelled is refused, so nobody gets past a protection by overloading it: damage, spawns, tools, weapons, grabs and chat, each only if your script handles that event.
+While the first kind pauses, what you could have stopped is refused, so nobody gets past a protection by overloading it. That is only so for events your script handles. Superuser looks for them in the file with your class derived from `SuperuserModule`, so keep them there and not in another file of a partial class.
+
+While everything else pauses:
+
 - Commands of Superuser and other addons run without `OnCommandRunning`, so a slow addon can't lock staff out.
 - Your own commands and requests answer "The addon is busy. Try again in a moment.", and sBreen modules get an empty answer from your functions.
 - You hear `OnJoin`, your settings and what happened to punishments, reports, ranks and hidden players afterwards, in order, at most 512 of them. `OnLeave` always comes at once. For a player who left before you heard of them, you get neither.
@@ -417,7 +420,7 @@ if ( !result.IsOk ) Superuser.Reply( result.Message );
 |---|---|
 | `NotifyStaff( text )` | A line for staff who read the audit log. All addons together may send 10 at once, then one a second. |
 | `JoinAlert( player, text, permission )` | Adds a line to the alert staff get about a player who joined. |
-| `ShowProblem( name, permission, urgent, title, detail )`, `ClearProblem( name )` | A problem on Home until you clear it or your addon stops. At most 16. |
+| `ShowProblem( name, permission, urgent, title, detail )`, `ClearProblem( name )` | A problem on Home until you clear it or your addon stops. At most 15. |
 
 ## Saving data
 

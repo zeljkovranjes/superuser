@@ -18,8 +18,13 @@ public sealed class SuperuserAddonHealth
 	// One call counts for at most this much, so it takes three
 	const double MostOfOneCall = 1250.0;
 
-	/// <summary>Milliseconds of a second all other calls together may use, and the longest they pause for using more.</summary>
+	/// <summary>
+	/// Milliseconds of a second the events an addon can stop something in may use together, and the same again for all its
+	/// other calls. Apart, because a pause of the first refuses what players do: nothing unrelated may cause that.
+	/// </summary>
 	public const double EventMilliseconds = 250.0;
+
+	/// <summary>The longest pause for using more.</summary>
 	public const double MaximumPause = 10.0;
 
 	double _errorsFrom = -1000.0;
@@ -27,9 +32,10 @@ public sealed class SuperuserAddonHealth
 	double[] _ticks = new double[TickSeconds];
 	int[] _tickSeconds = new int[TickSeconds];
 	double _uncounted;
-	double _events;
-	double _eventsFrom;
-	double _pausedUntil;
+	double[] _events = new double[2];
+	double[] _eventsFrom = new double[2];
+	double[] _pausedUntil = new double[2];
+	HashSet<string> _heard = new HashSet<string>();
 
 	/// <summary>Records an OnTick that took <paramref name="milliseconds"/> and ended at <paramref name="now"/>. Why the addon must stop, or null.</summary>
 	public string Tick( double milliseconds, bool threw, string error, double now )
@@ -58,26 +64,29 @@ public sealed class SuperuserAddonHealth
 		return _errors >= MaximumErrors ? $"Its OnTick failed {_errors} times in a minute. Last error: {error}" : null;
 	}
 
-	/// <summary>Whether its events pause now.</summary>
-	public bool Paused( double now ) => now < _pausedUntil;
+	/// <summary>Whether its events pause now: those it can stop something in, or all others.</summary>
+	public bool Paused( bool protections, double now ) => now < _pausedUntil[protections ? 1 : 0];
 
 	/// <summary>
-	/// Records any other call. True when its events pause from now on: as long as it takes to be back at the share it
-	/// may use, so a call of 300 ms costs a second and one of 2 seconds costs 8.
+	/// Records any other call. True when such calls pause from now on: as long as it takes to be back at the share they
+	/// may use, so a call of 300 ms costs a second and one of 2 seconds costs 8. The first call of each event isn't
+	/// counted, because the script engine compiles it then.
 	/// </summary>
-	public bool Event( double milliseconds, double now )
+	public bool Event( string hook, double milliseconds, double now )
 	{
+		if ( _heard.Add( hook ) ) return false;
+		var kind = SuperuserAddonSource.IsProtection( hook ) ? 1 : 0;
 		var began = now - milliseconds / 1000.0;
-		if ( began - _eventsFrom >= 1.0 )
+		if ( began - _eventsFrom[kind] >= 1.0 )
 		{
-			_eventsFrom = began;
-			_events = 0.0;
+			_eventsFrom[kind] = began;
+			_events[kind] = 0.0;
 		}
-		_events += milliseconds;
-		if ( _events <= EventMilliseconds ) return false;
-		_pausedUntil = now + Math.Min( _events / EventMilliseconds, MaximumPause );
-		_eventsFrom = _pausedUntil;
-		_events = 0.0;
+		_events[kind] += milliseconds;
+		if ( _events[kind] <= EventMilliseconds ) return false;
+		_pausedUntil[kind] = Math.Max( _pausedUntil[kind], now + Math.Min( _events[kind] / EventMilliseconds, MaximumPause ) );
+		_eventsFrom[kind] = _pausedUntil[kind];
+		_events[kind] = 0.0;
 		return true;
 	}
 }

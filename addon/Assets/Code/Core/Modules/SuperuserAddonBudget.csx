@@ -18,14 +18,14 @@ public sealed class SuperuserAddonBudget
 
 	/// <summary><paramref name="who"/> names the addon and the staff member it acts for; <paramref name="action"/> is the command.</summary>
 	public bool Allows( string who, string action, string target, double now ) =>
-		_actions.Has( Group( who, action ), now, 1 ) && _repeats.Has( who + "|failed|" + target, now, 1 ) && (!Repeats( action ) || _repeats.Has( who + "|" + action + "|" + target, now, 1 ));
+		_actions.Has( Group( who, action ), now, 1 ) && _repeats.Has( who + "|failed|" + action + "|" + target, now, 1 ) && (!Repeats( action ) || _repeats.Has( who + "|" + action + "|" + target, now, 1 ));
 
-	/// <summary>After the action: one that did nothing only counts against trying it on that player again.</summary>
+	/// <summary>After the action: one that did nothing only counts against trying the same on that player again.</summary>
 	public void Spend( string who, string action, string target, bool done, double now )
 	{
 		if ( !done )
 		{
-			_repeats.Allow( who + "|failed|" + target, now, 1 );
+			_repeats.Allow( who + "|failed|" + action + "|" + target, now, 1 );
 			return;
 		}
 		_actions.Allow( Group( who, action ), now, 1 );

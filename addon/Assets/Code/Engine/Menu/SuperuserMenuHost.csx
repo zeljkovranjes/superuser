@@ -20,7 +20,7 @@ public sealed class SuperuserMenuHost
 	const int KeptActivity = 10;
 	const int KeptDeparted = 50;
 	const int KeptWarnings = 8;
-	const int KeptModuleProblems = 16;
+	public const int KeptModuleProblems = 16;
 
 	Dictionary<string, SuperuserMenuSubscriber> _subscribers = new Dictionary<string, SuperuserMenuSubscriber>();
 	Dictionary<string, int> _versions = new Dictionary<string, int> { { "audit", 0 } };
