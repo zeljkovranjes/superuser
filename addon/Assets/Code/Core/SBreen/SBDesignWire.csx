@@ -35,7 +35,11 @@ public sealed class SBDesignWire
 			packet["id"] = JsonValue.Create( _edit.Id );
 			packet["name"] = JsonValue.Create( _edit.Name );
 			packet["previous"] = JsonValue.Create( _edit.Previous );
-			if ( _edit.Op == "save" ) return packet.ToJsonString() + "\n" + _edit.Value.Export();
+			if ( _edit.Op == "save" || _book.Schema.Shared && _edit.ReplacesSaved && _book.Saved.ContainsKey( _edit.Name ) )
+			{
+				packet["copy"] = JsonValue.Create( true );
+				return packet.ToJsonString() + "\n" + _book.Saved[_edit.Name].Export();
+			}
 		}
 		return packet.ToJsonString();
 	}

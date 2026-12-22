@@ -6,6 +6,10 @@ public sealed class SBDesignBook
 	public SBDesignMetadata Metadata { get; private set; } = SBDesignMetadata.Empty;
 	public Action<SBDesignTransition> Remember;
 	string _extensions, _unsupported;
+	// Opaque fields belong to a disk snapshot, not to the editor's or module's SBDesign.
+	// Private and live snapshots with the same name can hold different future values.
+	string _activeFields, _sharedFields;
+	Dictionary<string, string> _savedFields, _linkFields;
 	public const string Scope = "-documents";
 	public const string Conflict = "Another editor changed the documents. Load or reset before overwriting, or save under a new name.";
 	public int Revision { get; private set; }
@@ -45,27 +49,58 @@ public sealed class SBDesignBook
 		return true;
 	}
 
+	SBDesign ReadDesign( JsonObject source, out string unknown )
+	{
+		var design = Schema.ReadObject( source, true, true );
+		unknown = null;
+		if ( source.Count != design.Values.Count )
+		{
+			// Strip even rejected known values: they are governed by this schema's migration rules.
+			foreach ( var key in Schema.Fields.Keys ) source.Remove( key );
+			if ( source.Count != 0 ) unknown = source.ToJsonString();
+		}
+		return design;
+	}
+
+	static string FieldsFor( Dictionary<string, string> fields, string name ) =>
+		fields is not null && fields.ContainsKey( name ) ? fields[name] : null;
+
+	static JsonObject DiskObject( SBDesign design, string unknown )
+	{
+		if ( unknown is null ) return design.Object();
+		var json = SuperuserJson.Parse( unknown );
+		foreach ( var key in design.Values.Keys ) json[key] = JsonValue.Create( design.Values[key] );
+		if ( json.Count > 1024 ) throw new Exception( "A document holds up to 1024 values including fields from newer module versions." );
+		return json;
+	}
+
+	static void CheckSize( string text )
+	{
+		if ( text.Length > SBDesign.Maximum ) throw new Exception( "A document holds up to 24576 serialized JSON characters including fields from newer module versions. Shorten its text or edit it with the newer module." );
+	}
+
 	// A document has one entry in the pool, even when a saved row and the live copy are identical.
 	// The schema reader emits cells in declaration order, independent of the order an editor entered them.
-	static int Intern( SBDesign design, JsonArray pool, Dictionary<string, int> indices )
+	static int Intern( SBDesign design, string unknown, JsonArray pool, Dictionary<string, int> indices )
 	{
 		if ( design is null ) return -1;
-		var json = design.Object();
+		var json = DiskObject( design, unknown );
 		var text = json.ToJsonString();
+		CheckSize( text );
 		if ( indices.ContainsKey( text ) ) return indices[text];
 		indices.Add( text, pool.Count );
 		pool.Add( json );
 		return pool.Count - 1;
 	}
 
-	static JsonArray Rows( Dictionary<string, SBDesign> values, JsonArray pool, Dictionary<string, int> indices )
+	static JsonArray Rows( Dictionary<string, SBDesign> values, Dictionary<string, string> fields, JsonArray pool, Dictionary<string, int> indices )
 	{
 		var rows = new JsonArray();
 		foreach ( var name in values.Keys )
 		{
 			var row = new JsonObject();
 			row["name"] = JsonValue.Create( name );
-			row["id"] = JsonValue.Create( Intern( values[name], pool, indices ) );
+			row["id"] = JsonValue.Create( Intern( values[name], FieldsFor( fields, name ), pool, indices ) );
 			rows.Add( row );
 		}
 		return rows;
@@ -78,12 +113,14 @@ public sealed class SBDesignBook
 		var indices = new Dictionary<string, int>();
 		json["v"] = JsonValue.Create( Format );
 		if ( Metadata.Count != 0 ) json["metadata"] = Metadata.Encode();
-		json["shared"] = Shared.Object();
+		var shared = DiskObject( Shared, _sharedFields );
+		if ( _sharedFields is not null ) CheckSize( shared.ToJsonString() );
+		json["shared"] = shared;
 		json["revision"] = JsonValue.Create( Revision );
 		json["name"] = JsonValue.Create( Name );
-		json["active"] = JsonValue.Create( Intern( Active, pool, indices ) );
-		json["links"] = Rows( Links, pool, indices );
-		json["saved"] = Rows( Saved, pool, indices );
+		json["active"] = JsonValue.Create( Intern( Active, _activeFields, pool, indices ) );
+		json["links"] = Rows( Links, _linkFields, pool, indices );
+		json["saved"] = Rows( Saved, _savedFields, pool, indices );
 		json["documents"] = pool;
 		return json.ToJsonString();
 	}
@@ -94,8 +131,9 @@ public sealed class SBDesignBook
 		return pool[(int)id];
 	}
 
-	static Dictionary<string, SBDesign> ReadRows( JsonArray rows, List<SBDesign> pool )
+	static Dictionary<string, SBDesign> ReadRows( JsonArray rows, List<SBDesign> pool, string[] unknown, out Dictionary<string, string> fields )
 	{
+		fields = null;
 		var result = new Dictionary<string, SBDesign>();
 		for ( int i = 0; i < rows.Count; i++ )
 		{
@@ -103,7 +141,13 @@ public sealed class SBDesignBook
 			SuperuserJson.Fields( row, "name,id", "document" );
 			var name = SuperuserJson.Text( row, "name", 40, "document" );
 			if ( !SBDesignSchema.ValidName( name ) || SBDesignSchema.Taken( result, name ) ) throw new Exception( "Invalid or repeated document name." );
-			result.Add( name, At( pool, SuperuserJson.Long( row, "id", "document" ) ) );
+			var id = SuperuserJson.Long( row, "id", "document" );
+			result.Add( name, At( pool, id ) );
+			if ( unknown[(int)id] is not null )
+			{
+				fields ??= new Dictionary<string, string>();
+				fields.Add( name, unknown[(int)id] );
+			}
 		}
 		return result;
 	}
@@ -124,23 +168,33 @@ public sealed class SBDesignBook
 		var metadata = SBDesignMetadata.Load( json );
 		var rows = SuperuserJson.Array( json, "documents", MaxSaved * 2 + 1, "documents" );
 		var pool = new List<SBDesign>();
-		for ( int i = 0; i < rows.Count; i++ ) pool.Add( Schema.ReadObject( SuperuserJson.Item( rows, i, "documents" ), true, true ) );
+		var unknown = new string[rows.Count];
+		for ( int i = 0; i < rows.Count; i++ )
+		{
+			pool.Add( ReadDesign( SuperuserJson.Item( rows, i, "documents" ), out var extra ) );
+			unknown[i] = extra;
+		}
 		var name = SuperuserJson.Text( json, "name", 40, "documents" );
 		var id = SuperuserJson.Long( json, "active", "documents" );
 		// Only the former live document owns the legacy assignments. A private row must
 		// never become the source of server-wide rules just because it was loaded last.
 		var previous = id == -1 ? null : At( pool, id );
-		var shared = format == 2 ? Schema.ReadObject( SuperuserJson.Object( json, "shared", "documents" ), true, true ).Assignments()
+		string sharedFields = null;
+		var shared = format == 2 ? ReadDesign( SuperuserJson.Object( json, "shared", "documents" ), out sharedFields ).Assignments()
 			: previous?.Assignments() ?? new SBDesign( Schema );
 		if ( Schema.Shared ) for ( int i = 0; i < pool.Count; i++ ) pool[i] = pool[i].Local();
 		var active = id == -1 ? null : At( pool, id );
-		var links = ReadRows( SuperuserJson.Array( json, "links", MaxSaved, "documents" ), pool );
-		var saved = ReadRows( SuperuserJson.Array( json, "saved", MaxSaved, "documents" ), pool );
+		var links = ReadRows( SuperuserJson.Array( json, "links", MaxSaved, "documents" ), pool, unknown, out var linkFields );
+		var saved = ReadRows( SuperuserJson.Array( json, "saved", MaxSaved, "documents" ), pool, unknown, out var savedFields );
 		if ( active is null ? name != "" || links.Count != 0 : !SBDesignSchema.ValidName( name ) ) throw new Exception( "Invalid publication." );
 		// Preserve newer releases' top-level values without exposing them through a projection,
 		// an import or a metadata callback. Known children are already validated above.
 		foreach ( var field in "v,revision,name,active,links,saved,documents,shared,metadata".Split( ',' ) ) json.Remove( field );
 		_extensions = json.Count == 0 ? null : json.ToJsonString();
+		_sharedFields = sharedFields;
+		_activeFields = active is null ? null : unknown[(int)id];
+		_linkFields = linkFields;
+		_savedFields = savedFields;
 		_unsupported = null;
 		Metadata = metadata;
 		Revision = (int)revision;
@@ -153,6 +207,39 @@ public sealed class SBDesignBook
 		Saved = saved;
 		Used = text.Length;
 		Quota?.Account( Scope, Used );
+	}
+
+	void CarryFields( SBDesignBook next, SBDesignEdit edit )
+	{
+		next._sharedFields = _sharedFields;
+		next._savedFields = _savedFields;
+		var rename = edit.Op == "rename";
+		var old = rename ? edit.Previous : edit.Name;
+		if ( (rename || edit.Op == "delete") && FieldsFor( _savedFields, old ) is not null )
+		{
+			next._savedFields = new Dictionary<string, string>( _savedFields );
+			next._savedFields.Remove( old );
+			if ( rename ) next._savedFields.Add( edit.Name, _savedFields[old] );
+		}
+		if ( _activeFields is null && _linkFields is null ) return;
+		// Only previously public snapshots can supply future live fields. A new link
+		// to a private copy must not implicitly publish values the editor cannot see.
+		var renamedLive = rename && Schema.Shared && (Name == old || Links.ContainsKey( old ));
+		var prior = renamedLive && next.Name == edit.Name ? old : next.Name;
+		next._activeFields = prior == Name ? _activeFields : FieldsFor( _linkFields, prior );
+		if ( next.Links == Links )
+		{
+			next._linkFields = _linkFields;
+			return;
+		}
+		foreach ( var name in next.Links.Keys )
+		{
+			prior = renamedLive && name == edit.Name ? old : name;
+			var fields = Links.ContainsKey( prior ) ? FieldsFor( _linkFields, prior ) : prior == Name ? _activeFields : null;
+			if ( fields is null ) continue;
+			next._linkFields ??= new Dictionary<string, string>();
+			next._linkFields.Add( name, fields );
+		}
 	}
 
 	Dictionary<string, SBDesign> Resolve( SBDesignBook next, SBDesignEdit edit )
@@ -187,7 +274,7 @@ public sealed class SBDesignBook
 		if ( edit.Op == "update" && edit.Name != current && !Links.ContainsKey( edit.Name ) )
 			throw new Exception( "Choose a live design to update." );
 		var assignment = Schema.Shared && current != edit.Name && next.Shared.Usage( edit.Name ) != "";
-		if ( edit.Op == "apply" || assignment && edit.Op != "default" )
+		if ( edit.Op == "apply" || assignment && edit.Op != "default" && edit.Op != "release" )
 		{
 			next.Name = current;
 			next.Active = Active ?? Settings ?? Schema.Initial();
@@ -224,9 +311,15 @@ public sealed class SBDesignBook
 		if ( published )
 		{
 			Publish( next, edit );
-			if ( SamePublication( next ) ) return false;
+			published = !SamePublication( next );
+			if ( Schema.Shared && edit.ReplacesSaved && Saved.ContainsKey( name ) && !Saved[name].Same( edit.Value ) )
+			{
+				next.Saved = new Dictionary<string, SBDesign>( Saved );
+				next.Saved[name] = edit.Value;
+			}
+			else if ( !published ) return false;
 			Schema.Validate?.Invoke( edit.Value ?? next.Active );
-			if ( Remember is not null )
+			if ( published && Remember is not null )
 			{
 				var metadata = Metadata.Fork();
 				Remember( new SBDesignTransition( metadata, Active, next.Active ) );
@@ -281,12 +374,17 @@ public sealed class SBDesignBook
 			else throw new Exception( "Unknown document operation." );
 		}
 		next.Revision = Revision == 2147483647 ? 1 : Revision + 1;
+		CarryFields( next, edit );
 		var text = next.Encode();
 		if ( text.Length > Maximum && text.Length > Used ) throw new Exception( $"Storage full: {Used}/{Maximum} characters used; this needs {text.Length}. Delete a saved document or shorten its text." );
 		var error = write( text );
 		if ( error is not null ) throw new Exception( error );
 		Quota?.Account( Scope, text.Length );
 		Used = text.Length;
+		_sharedFields = next._sharedFields;
+		_activeFields = next._activeFields;
+		_savedFields = next._savedFields;
+		_linkFields = next._linkFields;
 		Metadata = next.Metadata;
 		Revision = next.Revision;
 		if ( published ) Published = Revision;

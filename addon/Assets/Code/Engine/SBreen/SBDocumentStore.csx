@@ -245,7 +245,7 @@ public sealed class SBDocumentStore
 				lane.Publish( _publication );
 				hub.Documents.Schedule( lane );
 			}
-			if ( !_editors.ContainsKey( lane.Player ) || !published && edit.Publishes && lane.Player != caller.Id ) continue;
+			if ( !_editors.ContainsKey( lane.Player ) || edit.Publishes && edit.Revision == _book.Revision && lane.Player != caller.Id ) continue;
 			_editors[lane.Player] = _metadata;
 			privateParts ??= Parts( wire.Editor( true ) );
 			Queue( hub, lane, privateParts, true );

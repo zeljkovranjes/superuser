@@ -12,7 +12,8 @@ public sealed class SBDesignEdit
 	public string Id { get; private set; }
 	public SBDesign Value { get; private set; }
 	public SBDesign Shared { get; private set; }
-	public bool Publishes => Op == "publish" || Op == "default" || Op == "apply" || Op == "update";
+	public bool ReplacesSaved => Op == "publish" || Op == "release";
+	public bool Publishes => Op == "publish" || Op == "release" || Op == "default" || Op == "apply" || Op == "update";
 
 	public static string Forget( string id, int revision, string list, string entry )
 	{
@@ -35,8 +36,8 @@ public sealed class SBDesignEdit
 		json["op"] = JsonValue.Create( op );
 		json["name"] = JsonValue.Create( name );
 		json["previous"] = JsonValue.Create( op == "rename" ? previous : "" );
-		json["value"] = op == "save" || op == "publish" || op == "default" || op == "update" ? draft.Local().Object() : new JsonObject();
-		json["shared"] = op == "publish" || op == "apply" ? draft.Assignments().Object() : new JsonObject();
+		json["value"] = op == "save" || op == "publish" || op == "release" || op == "default" || op == "update" ? draft.Local().Object() : new JsonObject();
+		json["shared"] = op == "publish" || op == "release" || op == "apply" ? draft.Assignments().Object() : new JsonObject();
 		var text = json.ToJsonString();
 		if ( text.Length > Maximum ) throw new Exception( "Document request too large." );
 		return text;
@@ -65,14 +66,14 @@ public sealed class SBDesignEdit
 		Name = SuperuserJson.Text( json, "name", 40, "edit" );
 		Previous = SuperuserJson.Text( json, "previous", 40, "edit" );
 		var value = SuperuserJson.Object( json, "value", "edit" );
-		if ( Op == "publish" || Op == "default" || Op == "save" || Op == "update" )
+		if ( Op == "publish" || Op == "release" || Op == "default" || Op == "save" || Op == "update" )
 		{
 			Value = schema.ReadObject( value, false );
 			if ( schema.Shared && Value.Assignments().Values.Count != 0 ) throw new Exception( "Assignments are separate from documents." );
 		}
 		else if ( Op != "rename" && Op != "delete" && Op != "apply" || value.Count != 0 ) throw new Exception( "Invalid document operation." );
 		var shared = SuperuserJson.Object( json, "shared", "edit" );
-		if ( Op == "publish" || Op == "apply" )
+		if ( Op == "publish" || Op == "release" || Op == "apply" )
 		{
 			Shared = schema.ReadObject( shared, false );
 			if ( Shared.Local().Values.Count != 0 || Op == "apply" && !schema.Shared ) throw new Exception( "Invalid assignments." );

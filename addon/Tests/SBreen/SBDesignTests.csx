@@ -83,7 +83,7 @@ public static class SBDesignTests
 		var failures = new List<string>();
 		const string header = "module \"docprobe\" {} gui.surface(\"main\",layer:\"hud\") gui.surface(\"editor\",layer:\"panel\",perm:\"docprobe.manage\") ";
 		var source = header + "on(\"gui.open\")(s){gui.schema(\"title:text:40=Hi;\"+\"show:bool=true;size:int:1:10=3\") gui.preset(\"First\",\"{\\\"title\\\":\\\"Welcome\\\"}\")} "
-			+ "on(\"gui.click\")(s,id){gui.edit(\"set\",\"size\",8) gui.set(\"seen\",gui.info(\"dirty\"))} "
+			+ "on(\"gui.click\")(s,id){gui.edit(\"set\",\"size\",8) gui.set(\"seen\",gui.info(\"dirty\")) gui.set(\"title\",gui.title(\"role\",\"pilot\"))} "
 			+ "on(\"gui.render\")(s){if gui.flag(\"show\"){gui.text(gui.read(\"title\")+text.string(gui.number(\"size\")),\"\",\"label\")}}";
 		var full = SBCompiler.Compile( source );
 		var program = SBCompiler.Compile( SBGuiSource.Filter( full, 1 ) );
@@ -94,8 +94,15 @@ public static class SBDesignTests
 		run.Fire( "gui.click", id, id );
 		run.Render( 1 );
 		if ( run.Tree.Nodes["label"].Text != "Welcome3" || run.Designs.Info( "dirty" ) != "false" || program.Gui.Surfaces.ContainsKey( "editor" ) ) failures.Add( "Filtered viewer lost the schema or edited a private draft." );
+		var titles = new SBDesignBook( program.Gui.Designs );
+		Live( run.Designs, new SBDesignPublication( titles, null, text => Pieces( text ) ).Parts( null ) );
+		Send( run.Designs, new SBDesignWire( titles, "", null ).Editor( true ) );
+		Send( run.Designs, SBWorkbenchChoices.Encode( new Dictionary<string, string> { { "pilot", "Race official" } }, new List<string>() ) );
+		run.Fire( "gui.click", id, id );
+		if ( run.State.Get( "title" ) != "" ) failures.Add( "A non-workbench surface read restricted picker data." );
 		run.Workbench = true;
 		run.Fire( "gui.click", id, id );
+		if ( run.State.Get( "title" ) != "Race official" ) failures.Add( "The caption picker showed a role key rather than its title." );
 		if ( run.Designs.Draft.Get( "size" ) != "8" || run.Designs.Active.Get( "size" ) != "3" ) failures.Add( "A workbench edit reached a public surface." );
 		foreach ( var bad in new[] { "gui.schema(s)", "gui.schema(\"x:bool=1\")", "gui.schema(\"a.*.*:bool=false\")", "gui.schema(\"z:int:4:1=2\")", "gui.schema(\"a.*:bool=true;a.0:bool=true\")", "gui.preset(\"One\",\"{}\")" } )
 		{

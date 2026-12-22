@@ -131,6 +131,66 @@ public static class SBDesignMetadataTests
 		if ( before != disk ) failures.Add( "Opening a newer file changed it." );
 	}
 
+	static void FutureFields( List<string> failures )
+	{
+		var newer = new SBDesignSchema { Module = "example", Version = "2.0.0" };
+		var older = new SBDesignSchema { Module = "example", Version = "1.0.0" };
+		const string common = "title:text:64=;@target:design=";
+		older.Add( common );
+		newer.Add( common + ";future:text:128=;@futureRule:text:64=" );
+		var source = new SBDesignBook( newer );
+		string disk = null;
+		Func<string, string> save = text => { disk = text; return null; };
+		var linked = newer.Read( "{\"title\":\"Link\",\"future\":\"future-link\"}", false );
+		var live = newer.Read( "{\"title\":\"Published\",\"future\":\"future-live\",\"target\":\"Link\",\"futureRule\":\"future-rule\"}", false );
+		var draft = newer.Read( "{\"title\":\"Private\",\"future\":\"future-draft\"}", false );
+		source.Commit( SBDesignTests.Edit( source, "save", "Link", linked ), save );
+		source.Commit( SBDesignTests.Edit( source, "publish", "Example", live ), save );
+		source.Commit( SBDesignTests.Edit( source, "save", "Example", draft ), save );
+		source.Commit( SBDesignTests.Edit( source, "save", "Private", draft ), save );
+		var book = new SBDesignBook( older );
+		book.Load( disk );
+		var client = new SBDesignSession( older );
+		var parts = new SBDesignPublication( book, null, text => SBDesignTests.Pieces( text ) ).Parts( null );
+		var list = new SBDesignWire( book, "", null ).Editor( true );
+		SBDesignTests.Live( client, parts );
+		SBDesignTests.Send( client, list );
+		client.Edit( "load", "Example", "" );
+		if ( client.Draft.Get( "title" ) != "Private" || book.Active.Get( "future" ) != "" || book.Shared.Get( "futureRule" ) != "" ||
+			string.Join( "", parts ).Contains( "future" ) || list.Contains( "future" ) || client.Export().Contains( "future" ) )
+			failures.Add( "Unknown document fields reached an older module, client or export." );
+		client.Begin();
+		client.Edit( "set", "title", "Edited" );
+		book.Commit( SBDesignTests.Edit( book, "publish", "Example", client.Draft ), save );
+		book.Commit( SBDesignTests.Edit( book, "save", "Example", client.Draft ), save );
+		if ( book.Used != disk.Length || string.Join( "", new SBDesignPublication( book, null, text => SBDesignTests.Pieces( text ) ).Parts( null ) ).Contains( "future" ) )
+			failures.Add( "Republishing exposed or undercounted opaque fields." );
+		var restored = new SBDesignBook( newer );
+		restored.Load( disk );
+		if ( restored.Active.Get( "title" ) != "Edited" || restored.Saved["Example"].Get( "title" ) != "Edited" ||
+			restored.Active.Get( "future" ) != "future-live" || restored.Saved["Example"].Get( "future" ) != "future-draft" ||
+			restored.Links["Link"].Get( "future" ) != "future-link" || restored.Shared.Get( "futureRule" ) != "future-rule" )
+			failures.Add( "Downgrade merged private and public future fields or lost an older module's edits." );
+		var rename = new SBDesignEdit( older, SBDesignEdit.Encode( Guid.NewGuid().ToString( "N" ), book.Revision, "rename", "Renamed", "Example", null, 0 ) );
+		book.Commit( rename, save );
+		book.Commit( SBDesignTests.Edit( book, "apply", "Renamed", older.Read( "{\"target\":\"Private\"}", false ) ), save );
+		restored.Load( disk );
+		if ( restored.Active.Get( "future" ) != "future-live" || restored.Saved["Renamed"].Get( "future" ) != "future-draft" ||
+			restored.Links["Private"].Get( "future" ) != "" || restored.Saved["Private"].Get( "future" ) != "future-draft" )
+			failures.Add( "Rename lost future fields or a new assignment published a hidden private value." );
+
+		var fullSchema = new SBDesignSchema();
+		fullSchema.Add( "t.*:text:2048=;mark:text:128=" );
+		var full = new SBDesignBook( fullSchema );
+		full.Commit( SBDesignTests.Edit( full, "save", "Full", SBDesignSizeTests.Sized( fullSchema, SBDesign.Maximum, "large", false ) ), save );
+		var before = disk;
+		var limited = new SBDesignBook( older );
+		limited.Load( disk );
+		try { limited.Commit( SBDesignTests.Edit( limited, "save", "Full", client.Draft ), save ); failures.Add( "Unknown fields bypassed the document limit." ); }
+		catch ( Exception error ) { if ( !error.Message.Contains( "24576" ) ) failures.Add( error.Message ); }
+		if ( disk != before || limited.Revision != 1 ) failures.Add( "Oversized opaque-field merge changed the saved book." );
+	}
+
 	static void Retired( List<string> failures )
 	{
 		var schema = new SBDesignSchema();
@@ -160,6 +220,7 @@ public static class SBDesignMetadataTests
 		Limits( failures );
 		Lifecycle( failures );
 		Forward( failures );
+		FutureFields( failures );
 		Retired( failures );
 		return failures;
 	}

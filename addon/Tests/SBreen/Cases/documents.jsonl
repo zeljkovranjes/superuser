@@ -1,4 +1,5 @@
 {"fn":"gui.schema","script":"SBDesignTests.Declarations","expect":"pass"}
+{"fn":"gui.title","script":"SBDesignTests.Declarations","expect":"pass"}
 {"fn":"gui.preset","script":"SBDesignTests.Declarations","expect":"pass"}
 {"fn":"gui.edit","script":"SBDesignTests.Declarations","expect":"pass"}
 {"fn":"gui.info","script":"SBDesignTests.Declarations","expect":"pass"}

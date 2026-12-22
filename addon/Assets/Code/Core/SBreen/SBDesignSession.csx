@@ -43,6 +43,7 @@ public sealed class SBDesignSession
 	public SBDesign Find( string name, bool workbench )
 	{
 		if ( string.IsNullOrEmpty( name ) ) return workbench ? Draft : Active;
+		if ( workbench && name == "@active" ) return Active;
 		if ( workbench && _saved.ContainsKey( name ) ) return _saved[name];
 		if ( _links.ContainsKey( name ) ) return _links[name];
 		return _schema.Presets.ContainsKey( name ) ? _schema.Presets[name] : Active;
@@ -72,6 +73,13 @@ public sealed class SBDesignSession
 	public string Info( string key )
 	{
 		if ( key == "presets" ) return string.Join( ",", _schema.Presets.Keys );
+		if ( key == "published" )
+		{
+			if ( _links.Count == 0 ) return _active;
+			var names = new StringBuilder( _active );
+			foreach ( var name in _links.Keys ) if ( name != _active ) names.Append( ',' ).Append( name );
+			return names.ToString();
+		}
 		if ( key == "saved" ) return string.Join( ",", _saved.Keys );
 		if ( key == "name" ) return _step.Name;
 		if ( key == "source" ) return _source;
@@ -128,10 +136,16 @@ public sealed class SBDesignSession
 		Push( _step.Edit( next ) );
 	}
 
-	void Load( string name )
+	void Load( string name, bool live )
 	{
 		SBDesignStep next;
-		if ( _saved.ContainsKey( name ) )
+		if ( live )
+		{
+			if ( name != _active && !_links.ContainsKey( name ) ) throw new Exception( "Choose a live document." );
+			var current = name == _active ? Active : _links[name];
+			next = new SBDesignStep { Name = name, Value = _schema.Shared ? current.WithAssignments( Draft ) : current.Copy(), Baseline = current, Epoch = _epoch };
+		}
+		else if ( _saved.ContainsKey( name ) )
 		{
 			var saved = _saved[name];
 			next = new SBDesignStep { Name = name, Value = _schema.Shared ? saved.WithAssignments( Draft ) : saved.Copy(), Baseline = saved, Epoch = _epoch };
@@ -240,8 +254,8 @@ public sealed class SBDesignSession
 				Push( new SBDesignStep { Name = reset ? _active : "", Value = valueToLoad.Copy(), Baseline = valueToLoad, Seed = reset ? Active : null, Epoch = !reset && _sharedDirty ? _step.Epoch : _epoch } );
 				_grouped = false;
 			}
-			else if ( action == "load" ) Load( key );
-			else if ( action == "save" || action == "publish" || action == "default" || action == "apply" || action == "update" || action == "rename" || action == "delete" || action == "forget" ) Request( action, key, value );
+			else if ( action == "load" || action == "live" ) Load( key, action == "live" );
+			else if ( action == "save" || action == "publish" || action == "release" || action == "default" || action == "apply" || action == "update" || action == "rename" || action == "delete" || action == "forget" ) Request( action, key, value );
 			else throw new Exception( "Unknown document action." );
 		}
 		catch ( Exception error ) { _status = SBChatText.Clean( error.Message, 240 ); }
@@ -252,7 +266,7 @@ public sealed class SBDesignSession
 		if ( Send is null || _revision < 0 ) throw new Exception( "The editor is not connected. Reopen the studio." );
 		var name = key == "" ? _step.Name : key;
 		if ( op == "apply" ) name = _active;
-		if ( (op == "publish" || op == "default" || op == "apply") && name == "" ) name = "Untitled";
+		if ( (op == "publish" || op == "release" || op == "default" || op == "apply") && name == "" ) name = "Untitled";
 		if ( op == "delete" )
 		{
 			var usedBy = Usage( name );
@@ -453,7 +467,7 @@ public sealed class SBDesignSession
 			if ( revision != _revision && revision != (_revision == 2147483647 ? 1 : _revision + 1) ) throw new Exception( "Missed a change. Reopen the studio." );
 			var name = SuperuserJson.Text( packet, "name", 40, "documents" );
 			var previous = SuperuserJson.Text( packet, "previous", 40, "documents" );
-			if ( op == "save" ) _saved[name] = batch.Values[name];
+			if ( op == "save" || batch.Values is not null && batch.Values.ContainsKey( name ) ) _saved[name] = batch.Values[name];
 			else if ( op == "delete" ) _saved.Remove( name );
 			else if ( op == "rename" )
 			{
@@ -464,10 +478,10 @@ public sealed class SBDesignSession
 				foreach ( var step in _redo ) step.Rename( previous, name );
 				Assess();
 			}
-			else if ( op != "publish" && op != "apply" && op != "default" && op != "update" && op != "forget" ) throw new Exception( "Unknown document update." );
+			else if ( op != "publish" && op != "release" && op != "apply" && op != "default" && op != "update" && op != "forget" ) throw new Exception( "Unknown document update." );
 			if ( own )
 			{
-				if ( op == "save" || op == "publish" || op == "default" || op == "update" )
+				if ( op == "save" || op == "publish" || op == "release" || op == "default" || op == "update" )
 				{
 					_step.Name = name;
 					_step.Baseline = op != "save" && _saved.ContainsKey( name ) ? _saved[name] : _submitted;
@@ -478,7 +492,7 @@ public sealed class SBDesignSession
 				_step.Epoch = _epoch;
 				_pending = "";
 				_submitted = null;
-				_status = op == "forget" ? "Entry forgotten." : op == "apply" ? "Assignments published." : op == "publish" || op == "default" || op == "update" ? "Published." : op == "save" ? "Saved." : op == "rename" ? "Renamed." : "Deleted.";
+				_status = op == "forget" ? "Entry forgotten." : op == "apply" ? "Assignments published." : op == "publish" || op == "release" || op == "default" || op == "update" ? "Published." : op == "save" ? "Saved." : op == "rename" ? "Renamed." : "Deleted.";
 			}
 			else if ( op != "forget" )
 			{

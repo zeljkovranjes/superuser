@@ -27,7 +27,7 @@ public sealed class SBDesignPacket
 			}
 			else if ( _lines.Length != Names.Count + 1 ) throw new Exception( "Incomplete saved list." );
 		}
-		else if ( _lines.Length != (Op == "save" ? 2 : 1) ) throw new Exception( "Invalid document update." );
+		else if ( _lines.Length != (Op == "save" || Header.ContainsKey( "copy" ) ? 2 : 1) ) throw new Exception( "Invalid document update." );
 	}
 
 	public bool Advance( SBDesignSchema schema )
@@ -39,7 +39,7 @@ public sealed class SBDesignPacket
 			key = _lines[_next++];
 			if ( !Refs.Contains( key ) ) throw new Exception( "Unexpected published document." );
 		}
-		else if ( Op == "save" )
+		else if ( Names is null )
 		{
 			key = SuperuserJson.Text( Header, "name", 40, "documents" );
 			Values = new Dictionary<string, SBDesign>();
