@@ -613,6 +613,6 @@ public sealed class SBParser : SBReader
 				index++;
 			}
 		}
-		else if ( spec.Since == SBProgram.Platform ) Extended = true;
+		else _program.RequireBuild( spec.Since );
 	}
 }
