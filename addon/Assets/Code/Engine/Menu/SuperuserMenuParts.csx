@@ -5,7 +5,7 @@
 /// </summary>
 public static class SuperuserMenuParts
 {
-	public const string SuperuserVersion = "0.1.20";
+	public const string SuperuserVersion = "0.1.21";
 	const int MostProblems = 16;
 
 	/// <summary>Sent once to someone who lost every staff permission: the client drops the menu and its data.</summary>
