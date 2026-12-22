@@ -30,10 +30,11 @@ public sealed class SBGameHold
 		if ( target is null || !Body.IsValid() || Body.GameObject.IsDestroyed || Body.Health < 1f || Body.Network.Owner != target ) return false;
 		if ( Kind == "return" ) return true;
 		if ( Kind != "god" && !SBGameActions.Movable( Body, target ) ) return false;
-		if ( SBGameActions.Protected( adapter, state, target ) ) return false;
 		var actor = SuperuserHostState.PlayerId( Connection.Find( Caller ) );
 		var subject = SuperuserHostState.PlayerId( target );
-		return actor is not null && actor != subject && state.Resolver.Immunity( actor ) > state.Resolver.Immunity( subject )
+		if ( actor is not null && actor == subject ) return SBSelfPolicy.Allows( Kind ) && state.Has( actor, _permission );
+		if ( SBGameActions.Protected( adapter, state, target ) ) return false;
+		return actor is not null && state.Resolver.Immunity( actor ) > state.Resolver.Immunity( subject )
 			&& state.Resolver.MayAct( actor, _permission, subject ).IsAllowed;
 	}
 
