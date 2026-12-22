@@ -198,6 +198,8 @@ public sealed class SBExtensionCard : Sandbox.UI.Panel
 	Sandbox.UI.Label _title;
 	SBPage _page;
 	string _snapshot;
+	Sandbox.UI.Panel _heading;
+	bool _external;
 
 	public SBExtensionCard( SBViewWire view )
 	{
@@ -207,7 +209,7 @@ public sealed class SBExtensionCard : Sandbox.UI.Panel
 		heading.AddClass( "home-heading" );
 		_title = SuperuserText.Clip( heading.AddChild( new Sandbox.UI.Label( "", "home-heading-text" ) ) );
 		heading.SetChildIndex( _title, 0 );
-		if ( SuperuserAddonMark.Has( SuperuserMenuSections.Data( this ), view.Module ) ) SuperuserAddonMark.Icon( heading );
+		_heading = heading;
 		_page = AddChild( new SBPage( false ) );
 		_page.Target = "";
 	}
@@ -215,6 +217,11 @@ public sealed class SBExtensionCard : Sandbox.UI.Panel
 	public void Show( SBViewWire view, string title )
 	{
 		_title.Text = title;
+		if ( !_external && SuperuserAddonMark.Has( SuperuserMenuSections.Data( this ), view.Module ) )
+		{
+			_external = true;
+			SuperuserAddonMark.Icon( _heading );
+		}
 		if ( _snapshot == view.Snapshot ) return;
 		_snapshot = view.Snapshot;
 		_page.Show( view, "" );

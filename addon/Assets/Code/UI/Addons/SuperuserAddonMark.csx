@@ -29,8 +29,14 @@ public static class SuperuserAddonMark
 		return icon;
 	}
 
-	/// <summary>A title in a list that only takes text. The mark comes first, so a long title can't push it out.</summary>
-	public static string Named( SuperuserMenuModule module, string title ) => Is( module ) ? SuperuserLocale.Format( "External: {0}", title ) : title;
+	const int MaximumNamed = 32;
+
+	/// <summary>A title in a list that only takes text. The mark comes first and the title is cut, so a long one can't push anything out.</summary>
+	public static string Named( SuperuserMenuModule module, string title )
+	{
+		if ( !Is( module ) ) return title;
+		return SuperuserLocale.Format( "External: {0}", title.Length > MaximumNamed ? title.Substring( 0, MaximumNamed ).Trim() + "…" : title );
+	}
 
 	static void Explain( Sandbox.UI.Panel panel )
 	{

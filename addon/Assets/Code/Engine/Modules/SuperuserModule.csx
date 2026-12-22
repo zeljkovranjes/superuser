@@ -262,7 +262,9 @@ public class SuperuserModule
 		var modules = Superuser.State().Modules;
 		var program = modules.Addons.Program( Key() );
 		if ( program is null || !program.Exports.Contains( name ) || modules.Addons.HasFunction( _key, name ) ) return false;
-		return modules.Scripts.Signals.Raise( program, name, data ?? "" );
+		if ( !modules.Scripts.Signals.Raise( program, name, data ?? "" ) ) return false;
+		modules.Addons.Share( _key, name, data ?? "" );
+		return true;
 	}
 
 	string Key()

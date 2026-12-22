@@ -8,7 +8,7 @@ public sealed class CommendPage : SuperuserPanel
 		var bar = Row( this );
 		Text( bar, "The 20 players others thanked most." );
 		Button( bar, "Refresh", "secondary", Refresh );
-		_list = Card( this, "Most commended" );
+		_list = Column( Card( this, "Most commended" ) );
 		Refresh();
 	}
 

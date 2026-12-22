@@ -107,11 +107,15 @@ public static class SuperuserAddonRules
 
 	public static string PackageWords( string package ) => string.IsNullOrEmpty( package ) ? "an unknown package" : "Workshop item " + package;
 
-	/// <summary>How an addon is named as the source of something in the audit log.</summary>
+	const int MaximumLabel = 40;
+
+	/// <summary>How an addon is named as the source of something in the audit log. Cut, so a long title can't push out what was done.</summary>
 	public static string Label( string title, string id )
 	{
 		var name = new StringBuilder();
-		foreach ( var c in string.IsNullOrWhiteSpace( title ) ? id : title.Trim() ) name.Append( char.IsControl( c ) || c == '[' || c == ']' ? ' ' : c );
+		var text = string.IsNullOrWhiteSpace( title ) ? id : title.Trim();
+		if ( text.Length > MaximumLabel ) text = text.Substring( 0, MaximumLabel ).Trim() + "…";
+		foreach ( var c in text ) name.Append( char.IsControl( c ) || c == '[' || c == ']' ? ' ' : c );
 		return "External addon: " + name.ToString().Trim();
 	}
 

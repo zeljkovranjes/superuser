@@ -16,7 +16,7 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 	Sandbox.UI.Label _title;
 	Sandbox.UI.Label _description;
 	SuperuserChip _external;
-	SuperuserPanel _addon;
+	Sandbox.UI.Panel _addon;
 	string _addonShown = "";
 	SuperuserToggle _toggle;
 	SuperuserTextField _search;
@@ -256,8 +256,11 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 		if ( _addon is not null ) _addon.Delete( true );
 		_addon = null;
 		if ( found is null ) return;
-		_addon = SuperuserAddonMount.Add( _column, found.Module, found.Arg( "panel", -1, "" ), "" );
-		if ( _addon is not null ) _column.SetChildIndex( _addon, _column.GetChildIndex( _header ) + 1 );
+		// The same surroundings as on a page, so the panel's controls look the same here
+		_addon = _column.AddChild<Sandbox.UI.Panel>( "sb-page settings-external" );
+		_addon.StyleSheet.Load( SBPage.Sheet );
+		_column.SetChildIndex( _addon, _column.GetChildIndex( _header ) + 1 );
+		SuperuserAddonMount.Add( _addon, found.Module, found.Arg( "panel", -1, "" ), "" );
 	}
 
 	// A module can register both on its own page and on the shared page. Its declared id wins;

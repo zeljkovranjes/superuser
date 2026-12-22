@@ -190,7 +190,9 @@ public sealed class SBSignals
 				if ( source.Failed || !SBHooks.Names( parts[0], source.Program ) ) continue;
 				if ( source.Shared.ContainsKey( parts[1] ) ) return SBDataValue.Text( source.Shared[parts[1]] );
 			}
-			return SBDataValue.Text( "" );
+			var id = parts[0].Split( '@' )[0];
+			var addon = instance.State.Modules.Addons.Program( id );
+			return SBDataValue.Text( addon is not null && SBHooks.Names( parts[0], addon ) ? instance.State.Modules.Addons.Shared( id, parts[1] ) : "" );
 		}
 		if ( name != "hooks.emit" || !instance.Program.Exports.Contains( key ) ) throw new Exception( "Undeclared hook." );
 		var value = args[1].Text;

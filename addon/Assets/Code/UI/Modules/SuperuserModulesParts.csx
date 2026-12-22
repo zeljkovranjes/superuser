@@ -84,11 +84,12 @@ public static class SuperuserModulesParts
 
 	static void Asks( Sandbox.UI.Panel parent, SuperuserMenuModule module )
 	{
-		if ( !module.External || module.Declared == "" ) return;
+		if ( !module.External || module.Declared == "" || module.Running && SuperuserAddonRules.Powers( module.Id, module.Declared ).Count == 0 ) return;
 		var part = Part( parent, "Permissions it asks for" );
 		foreach ( var power in SuperuserAddonRules.Powers( module.Id, module.Declared ) ) part.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( power ), "module-external" ) );
+		// While it runs, its own are listed as what it added
 		foreach ( var key in SuperuserAddonRules.List( module.Declared ) )
-			SuperuserText.Clip( part.AddChild( new Sandbox.UI.Label( key, "module-permission no-clip-tip" ) ) );
+			if ( !module.Running || !key.StartsWith( module.Id + "." ) ) SuperuserText.Clip( part.AddChild( new Sandbox.UI.Label( key, "module-permission no-clip-tip" ) ) );
 	}
 
 	static void Problems( Sandbox.UI.Panel parent, SuperuserMenuModule module, SuperuserMenuPage page )

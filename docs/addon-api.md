@@ -181,6 +181,17 @@ public override void OnCommandRunning( string command, Connection caller, List<s
 }
 ```
 
+`OnChat` works the same way for public chat:
+
+```csharp
+public override void OnChat( Connection player, string text )
+{
+	if ( !text.Contains( "badword" ) ) return;
+	Superuser.Cancel();
+	Superuser.Notify( player, "Please keep the chat friendly." );
+}
+```
+
 ## Commands and permissions
 
 ```csharp

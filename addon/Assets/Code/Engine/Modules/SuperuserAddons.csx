@@ -21,6 +21,7 @@ public sealed class SuperuserAddons
 	List<string> _verdicts = new List<string>();
 	Dictionary<string, List<string>> _functions = new Dictionary<string, List<string>>();
 	Dictionary<string, SBProgram> _programs = new Dictionary<string, SBProgram>();
+	Dictionary<string, string> _shared = new Dictionary<string, string>();
 	Dictionary<string, SBPerfHooks> _profilers = new Dictionary<string, SBPerfHooks>();
 	Dictionary<string, string> _hud = new Dictionary<string, string>();
 
@@ -268,6 +269,7 @@ public sealed class SuperuserAddons
 		Routes.Unregister( id );
 		Views.Unregister( id );
 		_functions.Remove( id );
+		foreach ( var key in _shared.Keys.ToList() ) if ( key.StartsWith( id + "/" ) ) _shared.Remove( key );
 		_programs.Remove( id );
 		_profilers.Remove( id );
 		_hudAt = -100f;
@@ -322,10 +324,21 @@ public sealed class SuperuserAddons
 		if ( program.Exports.Contains( name ) ) return $"'{name}' is offered twice.";
 		if ( program.Exports.Count >= 16 ) return "At most 16 functions and events for sBreen modules.";
 		program.Exports.Add( name );
+		// What the sBreen compiler asks a provider for: calls with and without a player, or an event
 		program.Promises.Add( "exports:" + name );
+		if ( function )
+		{
+			program.Promises.Add( "answer:" + name );
+			program.Promises.Add( "answerFor:" + name );
+		}
+		else program.Promises.Add( "emit:" + name );
 		if ( function ) _functions[entry.Id].Add( name );
 		return null;
 	}
+
+	/// <summary>Remembers an event's last text, which a module can read without waiting for the next one (hooks.read).</summary>
+	public void Share( string id, string name, string data ) => _shared[id + "/" + name] = data;
+	public string Shared( string id, string name ) => _shared.ContainsKey( id + "/" + name ) ? _shared[id + "/" + name] : "";
 
 	/// <summary>What sBreen modules can import from a running addon; null when it offers nothing.</summary>
 	public SBProgram Program( string id ) => _programs.ContainsKey( id ) ? _programs[id] : null;
