@@ -228,6 +228,16 @@ public sealed class SBGuiRun : SBHost
 				if ( name == "gui.flag" ) return SBDataValue.Bool( field == "true" );
 				if ( name == "gui.number" ) return SBDataValue.Number( SuperuserArgumentParser.IsNumber( field ) ? SuperuserArgumentParser.ReadNumber( field ) : 0 );
 				return SBDataValue.Text( field );
+			case "gui.title":
+				if ( !Workbench ) return SBDataValue.Text( "" );
+				var lookup = args[1].Text;
+				if ( first == "role" )
+				{
+					var choices = Designs?.Choices;
+					var index = choices is null ? -1 : choices.Roles.IndexOf( lookup );
+					return SBDataValue.Text( index < 0 ? "" : choices.Titles[index] );
+				}
+				return SBDataValue.Text( _reader?.Title( first, lookup ) ?? "" );
 			case "gui.info": return SBDataValue.Text( Workbench ? Designs?.Info( first ) ?? "" : "" );
 			case "gui.edit":
 				if ( Workbench && (Gesture || _event == "gui.drag") ) Designs?.Edit( first, args.Count > 1 ? args[1].Text : "", args.Count > 2 ? args[2].Text : "" );

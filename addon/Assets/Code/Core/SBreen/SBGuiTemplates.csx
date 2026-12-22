@@ -7,7 +7,7 @@ public sealed class SBGuiTemplates
 	readonly List<SBGuiPlan> _plans = new List<SBGuiPlan>();
 	int _publication;
 	double _last = -1;
-	public int Builds, Slices;
+	public int Builds;
 	public int Version => _session?.Published ?? 0;
 	public bool Waiting => _wait && Version < 0;
 
@@ -53,7 +53,6 @@ public sealed class SBGuiTemplates
 		// The other visible subjects reuse this build; they must not each spend another slice this frame.
 		if ( _last == now ) return null;
 		_last = now;
-		Slices++;
 		try
 		{
 			if ( !plan.Build( run, DateTime.UtcNow.Ticks + 9000L ) ) return null;

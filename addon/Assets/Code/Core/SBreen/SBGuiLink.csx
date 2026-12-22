@@ -2,7 +2,7 @@
 public sealed class SBGuiLink
 {
 	public int Index;
-	int _source = -1, _ink = -1, _fallback = -1, _color = -1, _when = -1;
+	int _source = -1, _ink = -1, _rank = -1, _fallback = -1, _color = -1, _when = -1;
 	string _test, _match, _missing, _format, _key;
 	SBGuiRoute _list;
 	int _against = -1;
@@ -49,11 +49,13 @@ public sealed class SBGuiLink
 		if ( name == "gui.shift" )
 		{
 			var delta = SuperuserArgumentParser.ReadNumber( args[1].Text );
-			if ( _shift >= 0 || Math.Abs( delta ) > 1024 ) throw new Exception( "Use one shift of up to 1024 pixels." );
+			var down = SuperuserArgumentParser.ReadNumber( Option( named, "down", "0" ) );
+			var grow = SuperuserArgumentParser.ReadNumber( Option( named, "grow", "0" ) );
+			if ( _shift >= 0 || Math.Abs( delta ) > 1024 || Math.Abs( down ) > 1024 || Math.Abs( grow ) > 1024 ) throw new Exception( "Use one shift of up to 1024 pixels." );
 			_shift = plan.Slot( key );
 			_regular ??= node.Inline;
-			_offset = Offset( _regular, delta );
-			if ( _opposite is not null ) _reverse = Offset( _opposite, delta );
+			_offset = Offset( _regular, delta, down, grow );
+			if ( _opposite is not null ) _reverse = Offset( _opposite, delta, down, grow );
 			return;
 		}
 		if ( name == "gui.flip" )
@@ -74,7 +76,7 @@ public sealed class SBGuiLink
 				if ( _regular is null ) throw new Exception( "Use gui.css before flipping contents." );
 				_opposite = new Dictionary<string, string>( _regular );
 				Oppose( _opposite, "left", "right" );
-				if ( _opposite.ContainsKey( "justify-content" ) )
+				if ( node.Kind != "gui.box" && _opposite.ContainsKey( "justify-content" ) )
 				{
 					var align = _opposite["justify-content"];
 					if ( align == "flex-start" || align == "flex-end" ) _opposite["justify-content"] = align == "flex-start" ? "flex-end" : "flex-start";
@@ -130,18 +132,22 @@ public sealed class SBGuiLink
 		if ( node.Kind == "gui.text" ) Template( plan, node.Text, maximum );
 		else if ( node.Kind == "gui.styled" )
 		{
+			if ( Option( named, "rank" ) != "" ) _rank = plan.Slot( named["rank"].Text );
 			if ( Option( named, "ink" ) != "" ) _ink = plan.Slot( named["ink"].Text );
 			if ( Option( named, "fallback" ) != "" ) _fallback = plan.Slot( named["fallback"].Text );
 		}
 		else if ( node.Kind != "gui.progress" && node.Kind != "gui.ring" && node.Kind != "gui.segments" ) throw new Exception( "Bind a label or meter." );
 	}
 
-	static Dictionary<string, string> Offset( Dictionary<string, string> style, double amount )
+	static Dictionary<string, string> Offset( Dictionary<string, string> style, double amount, double down, double grow )
 	{
 		if ( style is null ) throw new Exception( "Position the item before applying gui.shift." );
 		var key = style.ContainsKey( "left" ) ? "left" : "right";
 		var result = new Dictionary<string, string>( style );
-		result[key] = SuperuserArgumentParser.Format( Math.Clamp( Pixels( style, key ) + amount, -4096.0, 4096.0 ) ) + "px";
+		if ( amount != 0 ) result[key] = SuperuserArgumentParser.Format( Math.Clamp( Pixels( style, key ) + amount, -4096.0, 4096.0 ) ) + "px";
+		if ( down != 0 ) result["top"] = SuperuserArgumentParser.Format( Math.Clamp( Pixels( style, "top" ) + down, -4096.0, 4096.0 ) ) + "px";
+		if ( grow != 0 && style.ContainsKey( "width" ) && style["width"].EndsWith( "px" ) )
+			result["width"] = SuperuserArgumentParser.Format( Math.Clamp( Pixels( style, "width" ) + grow, 1.0, 4096.0 ) ) + "px";
 		return result;
 	}
 
@@ -203,7 +209,7 @@ public sealed class SBGuiLink
 			if ( _shift >= 0 && input.Values[_shift].Text == "" ) node.Inline = reverse ? _reverse : _offset;
 			else node.Inline = reverse ? _opposite : _regular;
 		}
-		var dirty = input.Fresh || _source >= 0 && changed[_source] || _ink >= 0 && changed[_ink] || _fallback >= 0 && changed[_fallback];
+		var dirty = input.Fresh || _source >= 0 && changed[_source] || _ink >= 0 && changed[_ink] || _rank >= 0 && changed[_rank] || _fallback >= 0 && changed[_fallback];
 		if ( !dirty && _slots is not null ) for ( int i = 0; i < _slots.Count; i++ ) if ( _slots[i] >= 0 && changed[_slots[i]] ) { dirty = true; break; }
 		var tint = _color >= 0 && changed[_color];
 		if ( tint )
@@ -224,6 +230,8 @@ public sealed class SBGuiLink
 		if ( node.Kind == "gui.styled" )
 		{
 			node.Hint = _ink < 0 ? "" : input.Values[_ink].Text;
+			node.RankInk = _rank < 0 ? "" : input.Values[_rank].Text;
+			node.Combined = _key == "styledLabel";
 			node.Text = source.Text;
 			if ( node.Text == "" && _fallback >= 0 ) node.Text = input.Values[_fallback].Text.Replace( "[", "[[" ).Replace( "^", "^^" );
 			if ( node.Text == "" ) node.Hidden = true;

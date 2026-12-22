@@ -15,7 +15,8 @@ public sealed class SBGuiNode
 	public int Serial;
 	public string Field, Caption, Grip;
 	public bool Resize;
-	public bool Hidden, Missing;
+	public bool Hidden, Missing, Combined;
+	public string RankInk;
 	public int DisplayIndex;
 	public double Tint = -1;
 
@@ -74,7 +75,8 @@ public sealed class SBGuiNode
 	{
 		Children = 0;
 		Inline = null;
-		Hidden = Missing = false;
+		Hidden = Missing = Combined = false;
+		RankInk = "";
 		Tint = -1;
 		Grip = "";
 		Resize = false;

@@ -61,7 +61,7 @@ public sealed class SBWorkbenchField : Sandbox.UI.Panel
 		_part = view.Mount.Run.Tree.Nodes[_node.Parent].Text;
 		var line = _part == "section" || _part == "inspector" || _part == "layers";
 		var selector = SBWorkbenchChoices.Selector( _kind ) || _kind == "requiredRole" || _kind == "person" || _kind == "team";
-		widget.SetClass( "wb-picker", _kind == "choice" || _kind == "targetChoice" || _kind == "designs" || selector );
+		widget.SetClass( "wb-picker", _kind == "choice" || _kind == "targetChoice" || _kind == "designs" || _kind == "liveDesigns" || selector );
 		widget.SetClass( "wb-wide", _kind == "text" || _kind == "tabs" || _kind == "layer" );
 		AddClass( "wb-line" );
 		if ( !_valid )
@@ -149,7 +149,7 @@ public sealed class SBWorkbenchField : Sandbox.UI.Panel
 				if ( _kind == "team" ) Input();
 				RefreshChoices();
 				break;
-			case "designs": case "targetChoice": case "choice": case "tabs": case "icons": Options(); break;
+			case "designs": case "liveDesigns": case "targetChoice": case "choice": case "tabs": case "icons": Options(); break;
 		}
 	}
 
@@ -164,7 +164,7 @@ public sealed class SBWorkbenchField : Sandbox.UI.Panel
 	{
 		System.Action<string> select = Change;
 		Sandbox.UI.Panel buttons = null;
-		if ( _kind == "choice" || _kind == "targetChoice" || _kind == "designs" )
+		if ( _kind == "choice" || _kind == "targetChoice" || _kind == "designs" || _kind == "liveDesigns" )
 		{
 			_choice = AddChild( new SuperuserDropdown { Placeholder = _caption } );
 			if ( _kind == "targetChoice" )
@@ -175,10 +175,13 @@ public sealed class SBWorkbenchField : Sandbox.UI.Panel
 			foreach ( var child in _choice.Descendants ) if ( child is Sandbox.UI.Label label ) SBWorkbenchControl.Literal( label );
 			_choice.Changed = select;
 			if ( _kind == "targetChoice" ) { RefreshChoices(); return; }
-			if ( _kind == "designs" )
+			if ( _kind == "designs" || _kind == "liveDesigns" )
 			{
 				System.Action<string> choose = LoadDesign;
 				_choice.Changed = choose;
+			}
+			if ( _kind == "designs" )
+			{
 				var presets = "," + _view.Mount.Run.Designs?.Info( "presets" ) + ",";
 				for ( int i = 0; i < 2; i++ )
 				{
@@ -285,6 +288,7 @@ public sealed class SBWorkbenchField : Sandbox.UI.Panel
 				{
 					if ( value != "" && SBWorkbenchRules.Text( value, 64, false ) && teams.Add( value ) ) _choice.Add( value, value );
 				}
+				else if ( _kind == "person" ) _choice.Add( id, SBChatText.Clean( value, 64 ) );
 				else if ( _kind != "targetChoice" ) _choice.AddWithHint( id, SBChatText.Clean( value, 64 ), id );
 			}
 			if ( _kind == "targetChoice" )
@@ -317,6 +321,7 @@ public sealed class SBWorkbenchField : Sandbox.UI.Panel
 			warning = SuperuserSteamId.IsValid( id ) ? "Player unavailable." : "Role no longer exists.";
 		_warning.Text = SuperuserLocale.Text( warning );
 		_warning.SetClass( "wb-hidden", warning == "" );
+		ShowChoice();
 	}
 
 	public override void Tick()
@@ -409,7 +414,12 @@ public sealed class SBWorkbenchField : Sandbox.UI.Panel
 			_offline.Text = "";
 			Change( id );
 		};
-		System.Action<SuperuserUserSuggestion> picked = user => resolved.Invoke( user.SteamId );
+		System.Action<SuperuserUserSuggestion> picked = user =>
+		{
+			if ( !Active() ) return;
+			_view.Mount.App.Reader.Remember( SuperuserMenuSections.Root( this ), user.SteamId, user.Name );
+			resolved.Invoke( user.SteamId );
+		};
 		_offline.Asked = lookup;
 		_offline.Resolved = resolved;
 		_offline.Picked = picked;
@@ -429,7 +439,12 @@ public sealed class SBWorkbenchField : Sandbox.UI.Panel
 			if ( _identity.State == "ok" && !_identity.Stale && Active() )
 				foreach ( var item in _identity.Items )
 					if ( item is SuperuserMenuPlayer player && player.SteamId == _node.Text && player.Name != "" )
-						_warning.Text = SBChatText.Clean( player.Name, 64 ) + " (offline)";
+					{
+						var reader = _view.Mount.App.Reader;
+						reader.Remember( SuperuserMenuSections.Root( this ), player.SteamId, player.Name );
+						var display = reader.Title( "player", player.SteamId );
+						if ( display != "" ) _warning.Text = display + " (offline)";
+					}
 			_identity = null;
 		}
 		if ( _search is null || _search.State == "pending" ) return;
@@ -468,6 +483,7 @@ public sealed class SBWorkbenchField : Sandbox.UI.Panel
 		var missing = _kind == "stat" && key != "" && key != "distance" && key != "aimed" && key != "clear" && !_stats.ContainsKey( key );
 		_statWarning.Text = missing ? SuperuserLocale.Text( "This stat is unavailable. Check Settings > Shared game stats." ) : "";
 		_statWarning.SetClass( "wb-hidden", !missing );
+		if ( _kind == "stat" ) ShowChoice();
 	}
 
 	void Insert( string key )
@@ -504,7 +520,7 @@ public sealed class SBWorkbenchField : Sandbox.UI.Panel
 	{
 		System.Action choose = () => Change( key );
 		_keys.Add( key );
-		var title = icon.Contains( '|' ) ? SBWorkbenchRules.Label( icon ) : key;
+		var title = icon.Contains( '|' ) ? SBWorkbenchRules.Label( icon ) : key.Replace( '-', ' ' );
 		_icons.Add( SBWorkbenchIcon.Add( buttons, SBWorkbenchRules.Key( icon ), title, choose ) );
 	}
 
@@ -582,13 +598,25 @@ public sealed class SBWorkbenchField : Sandbox.UI.Panel
 		_picker = SuperuserColourPanel.OpenBelow( _swatch, _swatch.Hex, preview, commit );
 	}
 
+	// A drop-down displays its raw key when no choice exists. Keep the field's
+	// warning and offline name, but don't expose IDs or unavailable stat keys.
+	void ShowChoice()
+	{
+		if ( _choice is null ) return;
+		var value = _node.Text;
+		if ( _kind == "person" && !_players.ContainsKey( value )
+			|| _kind == "requiredRole" && (_directory is null || !_directory.Roles.Contains( value ))
+			|| _kind == "stat" && _statWarning.Text != "" ) value = "";
+		if ( _choice.Value != value ) _choice.Set( value, false );
+	}
+
 	public void ShowValue()
 	{
 		if ( _warning is not null && _value != _node.Text ) CheckSelection();
 		if ( _statWarning is not null && _value != _node.Text ) StatWarning();
 		_value = _node.Text;
 		if ( !_valid ) return;
-		if ( _choice is not null && _choice.Value != _value ) _choice.Set( _value, false );
+		ShowChoice();
 		if ( _tabs is not null ) _tabs.Set( _value, false );
 		if ( _toggle is not null )
 		{
@@ -665,7 +693,8 @@ public sealed class SBWorkbenchField : Sandbox.UI.Panel
 					ReviewImport( modal, editor, message, designs, text, changes );
 					return;
 				}
-				if ( designs.Info( "unsaved" ) == "true" )
+				var live = designs.Info( "liveUsage" ) != "";
+				if ( live || designs.Info( "unsaved" ) == "true" )
 				{
 					var draft = designs.Draft;
 					System.Action replace = () =>
@@ -676,7 +705,7 @@ public sealed class SBWorkbenchField : Sandbox.UI.Panel
 						Change( "imported" );
 						modal.Close();
 					};
-					_review = SuperuserModal.Confirm( this, SuperuserLocale.Text( "Replace draft?" ), SuperuserLocale.Text( "Replace your unsaved edits with the imported design? You can undo this." ), SuperuserLocale.Text( "Replace" ), replace );
+					_review = SuperuserModal.Confirm( this, SuperuserLocale.Text( "Replace draft?" ), live ? SuperuserLocale.Format( "Replace the draft for “{0}” with this import? Players keep seeing the live version until you publish.", designs.Info( "name" ) ) : SuperuserLocale.Text( "Replace your unsaved edits with the imported design? You can undo this." ), SuperuserLocale.Text( "Replace" ), replace );
 					return;
 				}
 				var error = designs.Import( text );
@@ -708,7 +737,7 @@ public sealed class SBWorkbenchField : Sandbox.UI.Panel
 
 	void ReviewImport( SuperuserModal modal, SuperuserCodeEditor editor, Sandbox.UI.Label message, SBDesignSession designs, string text, string changes )
 	{
-		var review = SuperuserModal.Open( this, "m", _hint == "" ? SuperuserLocale.Text( "This import also changes these settings:" ) : _hint, SuperuserLocale.Text( "Review the changes before replacing your draft." ) );
+		var review = SuperuserModal.Open( this, "m", _hint == "" ? SuperuserLocale.Text( "This import also changes these settings:" ) : _hint, designs.Info( "liveUsage" ) == "" ? SuperuserLocale.Text( "Review the changes before replacing your draft." ) : SuperuserLocale.Format( "Review changes to “{0}”. Players keep seeing the live version until you publish.", designs.Info( "name" ) ) );
 		_review = review;
 		LiteralTitles( review );
 		review.Style.Height = Length.Pixels( 480 );

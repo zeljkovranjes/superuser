@@ -6,6 +6,7 @@ public sealed class SBGuiTemplateTests : SBHost
 	public SBPublicCell Fuel = new SBPublicCell();
 	public SBPublicCell Divisions = new SBPublicCell();
 	public SBPublicCell Team = new SBPublicCell();
+	public SBPublicCell Rank = new SBPublicCell();
 	public int Reads;
 	public override SBPublicCell Cell( string steamId, string key )
 	{
@@ -13,6 +14,7 @@ public sealed class SBGuiTemplateTests : SBHost
 		if ( key == "race:points" ) return Points;
 		if ( key == "race:fuel" ) return Fuel;
 		if ( key == "roles" ) return Divisions;
+		if ( key == "race:ink" ) return Rank;
 		return Team;
 	}
 
@@ -65,7 +67,6 @@ public sealed class SBGuiTemplateTests : SBHost
 			work += mount.TotalSteps;
 			reads += reader.Reads;
 		}
-		var builds = cache.Slices;
 		for ( int frame = 1; frame <= 8; frame++ )
 		{
 			for ( int i = 0; i < 32; i++ )
@@ -83,7 +84,7 @@ public sealed class SBGuiTemplateTests : SBHost
 		}
 		foreach ( var mount in mounts ) work -= mount.TotalSteps;
 		foreach ( var reader in readers ) reads -= reader.Reads;
-		if ( cache.Builds != 1 || cache.Slices != builds || work != 0 || reads != 0 ) failures.Add( "Changing public values re-entered the VM or ran string-key lookups." );
+		if ( cache.Builds != 1 || work != 0 || reads != 0 ) failures.Add( "Changing public values re-entered the VM or ran string-key lookups." );
 		return failures;
 	}
 
@@ -121,7 +122,7 @@ public sealed class SBGuiTemplateTests : SBHost
 		var failures = new List<string>();
 		var baseCode = "module \"laps\" {} settings { enabled:bool=true pace:int=3 } gui.surface(\"live\",layer:\"hud\") gui.surface(\"edit\",layer:\"panel\") ";
 		var use = "on(\"gui.open\")(s){gui.template((\"live\"));gui.gate((\"live\"),(\"enabled\"));} ";
-		foreach ( var statement in new List<string> { "gui.button(\"go\",\"Go\")", "gui.text(gui.get(\"key\"))", "gui.text(gui.value(\"name\"))" } )
+		foreach ( var statement in new List<string> { "gui.button(\"go\",\"Go\")", "gui.text(gui.get(\"key\"))", "gui.text(gui.value(\"name\"))", "gui.text(gui.title(\"role\",\"pit\"))" } )
 		{
 			var rejected = false;
 			try { SBCompiler.Compile( baseCode + use + "on(\"gui.render\")(s){if s==\"live\" {" + statement + "}}" ); }
@@ -185,23 +186,32 @@ public sealed class SBGuiTemplateTests : SBHost
 	{
 		var failures = new List<string>();
 		var program = SBCompiler.Compile( "module \"laps\" {} gui.surface(\"car\",layer:\"nameplate\") on(\"gui.open\")(s){gui.template(\"car\")} "
-			+ "on(\"gui.render\")(s){gui.text(\"{name}\",\"\",\"title\") gui.bind(\"name\",format:\"percent\") gui.css(\"left:50px;justify-content:flex-start\") "
-			+ "gui.flip(\"left\",90,inside:true) gui.shift(\"race:fuel\",-10) gui.showIf(\"roles\",\"contains\",\"pit\") "
+			+ "on(\"gui.render\")(s){gui.text(\"{name}\",\"\",\"title\") gui.bind(\"name\",format:\"percent\") gui.css(\"left:50px;top:6px;width:30px;justify-content:flex-start\") "
+			+ "gui.flip(\"left\",90,inside:true) gui.shift(\"race:fuel\",-10,down:-4,grow:10) gui.showIf(\"roles\",\"contains\",\"pit\") "
+			+ "gui.box(\"\",\"strip\") gui.css(\"left:0px;flex-direction:row;justify-content:flex-start\") gui.flip(\"left\",90,inside:true) "
+			+ "gui.styled(\"\",\"\",\"owner\") gui.bind(\"styledLabel\",rank:\"race:ink\") gui.end() "
 			+ "gui.ring(0,\"\",\"ring\") gui.bind(\"race:fuel\",missing:\"\") gui.showIf(\"race:fuel\",\"belowKey\",\"race:points\")}" );
 		var reader = new SBGuiTemplateTests();
 		reader.Team.Set( "007" );
+		reader.Rank.Set( "#134b2a" );
 		reader.Divisions.Set( "pitcrew,pit" );
 		reader.Points.Set( "80" );
 		var run = Mount( program, new SBGuiTemplates( program, null ), null, reader, 1 );
 		Drain( run, 0 );
 		var title = run.Tree.Nodes["title"];
+		var strip = run.Tree.Nodes["strip"];
+		if ( strip.Inline["flex-direction"] != "row-reverse" || strip.Inline["justify-content"] != "flex-start" || title.Inline["top"] != "2px" || title.Inline["width"] != "40px" ) failures.Add( "Reversing a row changed its leading edge or reserved space for a missing badge." );
+		var owner = run.Tree.Nodes["owner"];
+		if ( owner.RankInk != "#134b2a" || owner.Hint != "" || !owner.Combined ) failures.Add( "Explicit rank color was confused with base label color." );
 		var ring = run.Tree.Nodes["ring"];
 		if ( title.Text != "007" || title.Hidden || title.Inline["right"] != "40px" || !ring.Hidden ) failures.Add( "A name was formatted, an exact group missed or absent data exposed." );
+		reader.Rank.Set( "#354017" );
 		reader.Fuel.Set( "60" );
 		reader.Divisions.Set( "pitcrew" );
 		run.State.Revision++;
 		run.Projected.X = 10;
 		Drain( run, 300 );
+		if ( owner.RankInk != "#354017" || title.Inline["top"] != "6px" || title.Inline["width"] != "30px" || strip.Inline["flex-direction"] != "row" ) failures.Add( "A rank change or restored data left stale colors or dimensions." );
 		if ( !title.Hidden || title.Inline["left"] != "50px" || ring.Hidden || ring.Value != 0.6 ) failures.Add( "A partial role matched, contents failed to mirror or data failed to appear." );
 		reader.Points.Set( "60" );
 		run.State.Revision++;

@@ -6,7 +6,7 @@ public sealed class SBGuiTemplateCheck
 	string _surface;
 
 	public static bool Unsafe( string name ) => name.StartsWith( "sync." ) || name.StartsWith( "local." )
-		|| name == "gui.value" || name == "gui.project" || name == "gui.get" || name == "gui.format" || name == "gui.info"
+		|| name == "gui.value" || name == "gui.project" || name == "gui.get" || name == "gui.format" || name == "gui.info" || name == "gui.title"
 		|| name == "gui.show" || name == "gui.hide" || name == "gui.animate" || name == "gui.region" || name == "gui.field"
 		|| name == "gui.chatPreview" || name == "gui.grip" || name == "gui.focus" || name == "gui.button" || name == "gui.entry"
 		|| name == "gui.toggle" || name == "gui.slider" || name == "gui.select" || name == "gui.scroll";

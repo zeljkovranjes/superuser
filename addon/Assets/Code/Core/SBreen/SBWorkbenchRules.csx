@@ -121,7 +121,7 @@ public static class SBWorkbenchRules
 	{
 		var choices = node.Choices;
 		if ( choices is null || choices.Length == 0 || choices.Length > 32 || node.Text.Contains( '|' ) ) return false;
-		var found = node.Text == "" && (node.Field == "choice" || node.Field == "icons" || node.Field == "targetChoice" || node.Field == "designs");
+		var found = node.Text == "" && (node.Field == "choice" || node.Field == "icons" || node.Field == "targetChoice" || node.Field == "designs" || node.Field == "liveDesigns");
 		for ( int i = 0; i < choices.Length; i++ )
 		{
 			var item = choices[i];
@@ -148,7 +148,7 @@ public static class SBWorkbenchRules
 			case "toggle": case "layer": return node.Text == "true" || node.Text == "false";
 			case "color": return SuperuserPrefixColor.ParseHex( node.Text ) >= 0;
 			case "optionalColor": return node.Text == "" || SuperuserPrefixColor.ParseHex( node.Text ) >= 0;
-			case "designs": case "targetChoice": case "choice": case "tabs": case "icons": return Options( node );
+			case "designs": case "liveDesigns": case "targetChoice": case "choice": case "tabs": case "icons": return Options( node );
 			case "action": case "icon": return Text( node.Text, TextLimit, false );
 			case "import": case "export": return Transfer( node.Text, false );
 		}

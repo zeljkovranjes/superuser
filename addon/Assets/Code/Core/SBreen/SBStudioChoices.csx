@@ -69,7 +69,7 @@ public static class SBStudioChoices
 			case "stats.expose:component": case "stats.expose:property": return "game.properties";
 			case "gui.style:css": case "gui.css:declarations": return "stylesheet";
 			case "gui.tint:low": case "gui.tint:high": case "gui.styled:ink": return "game.colours";
-			case "gui.preset:json": case "gui.schema:fields": case "gui.route:equals": case "gui.bind:ink":
+			case "gui.preset:json": case "gui.schema:fields": case "gui.route:equals": case "gui.bind:ink": case "gui.bind:rank": case "gui.title:key":
 			case "gui.bind:missing": case "gui.format:template": case "gui.format:missing":
 			case "gui.use:design": case "gui.read:design": case "gui.number:design": case "gui.flag:design": case "gui.route:design": return Free;
 			case "ui.badge:color": return "tone";
@@ -191,7 +191,7 @@ public static class SBStudioChoices
 			case "gui.sound:cue": return "click hover";
 			case "gui.box:drag": return "move resize";
 			case "gui.shape:kind": return "rect circle line";
-			case "gui.field:kind": return "text multiline number automatic toggle color optionalColor slider choice tabs icons icon layer action prompt confirm note designs targetChoice template role requiredRole permission player person target team symbol stat import export";
+			case "gui.field:kind": return "text multiline number automatic toggle color optionalColor slider choice tabs icons icon layer action prompt confirm note designs liveDesigns targetChoice template role requiredRole permission player person target team symbol stat import export";
 			case "gui.region:part": return "frame toolbar tools layers inspector canvas screen footer section";
 			case "gui.chatPreview:sample": return "conversation roles media wide tall small loading failed";
 			case "gui.bind:format": case "gui.format:format": return "plain whole decimal percent time";
@@ -199,8 +199,9 @@ public static class SBStudioChoices
 			case "gui.follow:point": return "head chest feet left right origin";
 			case "gui.flip:side": return "left right";
 			case "gui.project:key": return "x y width height distance aimed clear scale";
-			case "gui.info:key": return "presets saved name source active status dirty sharedDirty unsaved unpublished usage liveUsage undo redo chatbox canForget used maximum";
-			case "gui.edit:action": return "set copy move remove clear new load undo redo reset save rename delete publish apply default update forget";
+			case "gui.title:kind": return "role player stat";
+			case "gui.info:key": return "presets saved published name source active status dirty sharedDirty unsaved unpublished usage liveUsage undo redo chatbox canForget used maximum";
+			case "gui.edit:action": return "set copy move remove clear new load live undo redo reset save rename delete publish release apply default update forget";
 		}
 		return HostOptions( name + ":" + key );
 	}

@@ -32,6 +32,7 @@ public sealed class SBGuiWidget : Sandbox.UI.Panel
 			case "gui.styled":
 				_styled = AddChild( new SBStyledText() );
 				_styled.Style.Set( "padding", "0px" );
+				_styled.Style.Set( "overflow", "visible" );
 				break;
 			case "gui.portrait":
 				Style.Set( "background-position", "center" );
@@ -263,7 +264,7 @@ public sealed class SBGuiWidget : Sandbox.UI.Panel
 		{
 			var ink = Node.Hint;
 			if ( string.IsNullOrEmpty( ink ) && Node.Inline is not null && Node.Inline.ContainsKey( "color" ) ) ink = Node.Inline["color"];
-			_styled.Show( Node.Text, ink );
+			_styled.Show( Node.Text, string.IsNullOrEmpty( Node.RankInk ) ? ink : Node.RankInk, ink, Node.Combined );
 		}
 		ApplyStyle( Node.Animation( RealTime.NowDouble ) );
 		if ( _paint != Node.Inline ) _tint = -1;
