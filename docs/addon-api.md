@@ -87,6 +87,8 @@ if ( TypeLibrary.GetType( "Superuser" ) is not null && Superuser.IsReady() ) Sup
 
 The names listed in the [reference](#reference) are the contract. They keep working for as long as the API version is supported. Anything else in Superuser's code can change with any update, also when your script can reach it.
 
+An addon written for Superuser's first C# API, before 2.0, also uses version 1. It loads again without a change when it uses only names in the reference. An owner has to turn it on.
+
 ## Rules that keep addons apart
 
 s&box puts the scripts of all mounted addons into one tree and one set of class names. Two rules follow, and breaking them can stop other addons, Superuser included, from loading:
@@ -162,7 +164,9 @@ Where the last column says so, call `Superuser.Cancel()` inside the event to sto
 | `OnSettingChanged( key )` | One of your settings changed. | |
 | `OnAnySettingChanged( key )` | Any setting changed. | |
 | `OnDamage( victim, attacker )` | Something is about to damage an object. `attacker` may be null. | yes |
-| `PlayerEvent( name, player, subject, tool, asset, point )` | Sandbox: `prop_spawn`, `tool`, `weapon.pickup`, `weapon.equip`. | yes |
+| `OnSpawn( player )` | A player is about to spawn something. | yes |
+| `OnTool( player, target )` | A player's tool is about to act. `target` may be null. | yes |
+| `PlayerEvent( name, player, subject, tool, asset, point )` | The same with details, and more. Sandbox: `prop_spawn`, `tool`, `weapon.pickup`, `weapon.equip`. If you override it, `OnSpawn` and `OnTool` aren't called. | yes |
 | `OnPhysgunGrab( grabber, target )`, `OnCarry( player, target )` | Someone is about to grab or carry a player or an object you gave `Superuser.Watch`. | yes |
 | `OnMoved( player )` | An addon moved a player on purpose. | |
 | `OnRequest( player )` | A player's command reached the server. Only for counting. | |

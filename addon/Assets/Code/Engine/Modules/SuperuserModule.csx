@@ -160,12 +160,25 @@ public class SuperuserModule
 	{
 	}
 
+	/// <summary>A player is about to spawn something. Superuser.Cancel() stops it.</summary>
+	public virtual void OnSpawn( Connection player )
+	{
+	}
+
+	/// <summary>A player's tool is about to act on <c>target</c>, which may be null. Superuser.Cancel() stops it.</summary>
+	public virtual void OnTool( Connection player, GameObject target )
+	{
+	}
+
 	/// <summary>
-	/// The game reports what a player does. In Sandbox <c>name</c> is prop_spawn, tool, weapon.pickup or weapon.equip,
-	/// and Superuser.Cancel() stops it. Values that don't apply are null or "".
+	/// The same with every detail, and more: in Sandbox <c>name</c> is prop_spawn, tool, weapon.pickup or weapon.equip,
+	/// and Superuser.Cancel() stops it. Values that don't apply are null or "". An addon that overrides this gets no
+	/// <see cref="OnSpawn"/> and <see cref="OnTool"/>.
 	/// </summary>
 	public virtual void PlayerEvent( string name, Connection player, GameObject subject, string tool, string asset, string point )
 	{
+		if ( name == "prop_spawn" ) OnSpawn( player );
+		else if ( name == "tool" ) OnTool( player, subject );
 	}
 
 	/// <summary>
