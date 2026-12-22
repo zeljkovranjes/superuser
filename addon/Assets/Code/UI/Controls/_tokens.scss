@@ -9,7 +9,7 @@
 
 // Type: Gothic A1 for UI labels, headings and body text; Roboto Mono for the SUPERUSER wordmark, numbers, keys and code; Superuser CJK for CJK locales
 $font-ui: "Roboto Mono";
-$font-body: "Gothic A1";
+$font-body: "Gothic A1"; // our copy draws "…" on the baseline: the original has it at half height, as in Korean text
 $font-cjk: "Superuser CJK";
 $font-icons: "Superuser Icons"; // our icon glyphs (SuperuserIcons): font-size is the icon's size
 $fs-section: 10px;
