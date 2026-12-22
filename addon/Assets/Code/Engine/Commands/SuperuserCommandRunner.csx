@@ -222,7 +222,7 @@ public static class SuperuserCommandRunner
 		state.Performance.Traffic( command.Name );
 		if ( dispatch.Owner == SuperuserClaim.Owner ) arguments = "";
 		if ( state.Modules.Scripts.Projects.ContainsKey( dispatch.Owner ) ) arguments = "[sBreen: " + dispatch.Owner + "] " + arguments;
-		else if ( state.Modules.Entry( dispatch.Owner ) is SuperuserModuleEntry addon && addon.External ) arguments = "[" + SuperuserAddonRules.Label( addon.Title, addon.Id ) + "] " + arguments;
+		else if ( state.Modules.Entry( dispatch.Owner ) is SuperuserModuleEntry addon && addon.External ) arguments = "[" + SuperuserAddonRules.Label( addon.Title, addon.Id, addon.Package ) + "] " + arguments;
 		var gated = SuperuserSettingActions.Gate( state, actor, dispatch );
 		if ( gated is not null )
 		{

@@ -15,7 +15,8 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 	Sandbox.UI.Panel _header;
 	Sandbox.UI.Label _title;
 	Sandbox.UI.Label _description;
-	SuperuserChip _external;
+	Sandbox.UI.Panel _external;
+	Sandbox.UI.Label _mark, _package;
 	Sandbox.UI.Panel _addon;
 	string _addonShown = "";
 	SuperuserToggle _toggle;
@@ -79,7 +80,9 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 		_header = _column.AddChild<Sandbox.UI.Panel>( "settings-module-header hidden" );
 		var words = _header.AddChild<Sandbox.UI.Panel>( "settings-module-words" );
 		_title = words.AddChild( new Sandbox.UI.Label( "", "settings-module-title" ) );
-		_external = SuperuserAddonMark.Badge( words );
+		_external = words.AddChild<Sandbox.UI.Panel>( "external-source" );
+		_mark = SuperuserAddonMark.Icon( _external, "" );
+		_package = _external.AddChild( new Sandbox.UI.Label( "", "external-package" ) );
 		_description = words.AddChild( new Sandbox.UI.Label( "", "settings-module-description" ) );
 		_toggle = _header.AddChild( new SuperuserToggle() );
 		System.Action<bool> flip = on => { SwitchModule( on ); };
@@ -371,7 +374,7 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 		System.Action pick = () => { Select( id ); };
 		var button = _rail.AddChild( new SuperuserButton( title, "settings-category", pick ) );
 		button.GetChild( 0, false ).AddClass( "settings-name superuser-clip" );
-		if ( SuperuserAddonMark.Is( module ) ) SuperuserAddonMark.Icon( button );
+		if ( SuperuserAddonMark.Is( module ) ) SuperuserAddonMark.Icon( button, module.Workshop );
 		if ( module is not null ) button.AddChild<Sandbox.UI.Panel>( "settings-state" );
 		_categories[id] = button;
 	}
@@ -423,6 +426,8 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 			var module = _modules[_active.Substring( ModulePrefix.Length )];
 			_title.Text = module.Title != "" ? module.Title : module.Id;
 			_external.SetClass( "hidden", !module.External );
+			SuperuserAddonMark.Show( _mark, module );
+			_package.Text = SuperuserAddonMark.Package( module.Workshop );
 			var description = SuperuserLocale.Text( module.Description );
 			if ( !module.Running ) description = SuperuserModulesRules.StateWords( module ) + (description == "" ? "" : ": " + description);
 			_description.Text = description;

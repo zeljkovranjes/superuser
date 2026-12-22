@@ -365,5 +365,9 @@ public class SuperuserModule
 		return _key;
 	}
 
-	string Label() => SuperuserAddonRules.Label( Superuser.State().Modules.Entry( _key )?.Title, _key );
+	string Label()
+	{
+		var entry = Superuser.State().Modules.Entry( _key );
+		return SuperuserAddonRules.Label( entry?.Title, _key, entry?.Package );
+	}
 }

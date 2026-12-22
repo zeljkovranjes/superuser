@@ -324,15 +324,16 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 		var cell = new Sandbox.UI.Panel();
 		cell.AddClass( "commands-category" );
 		System.Action choose = () => { if ( view.Key != "" ) Toggle( Group( Name( view.Key ) ) ); };
-		var external = SuperuserAddonMark.Icon( cell );
+		var external = SuperuserAddonMark.Icon( cell, "" );
 		var tag = TagPill.Add( cell, "", "", choose );
 		System.Action<SuperuserTableRow> bind = row =>
 		{
 			if ( row is null ) return;
 			var name = Name( row.Key );
 			// The column is narrow: the icon carries the mark, so the room is left for the addon's name
-			var addon = SuperuserAddonMark.Has( _data, _modules[name] );
-			external.SetClass( "hidden", !addon );
+			var module = SuperuserAddonMark.Of( _data, _modules[name] );
+			var addon = module is not null;
+			SuperuserAddonMark.Show( external, module );
 			TagPill.Set( tag, addon ? SuperuserModulesRules.Title( _data, _modules[name] ) : row.CellAt( 2 ), _modules[name] == "" ? SuperuserLogsRows.Category( "audit", name ) : "config" );
 			tag.Tooltip = addon ? row.CellAt( 2 ) : "";
 		};

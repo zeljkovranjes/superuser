@@ -866,7 +866,7 @@ public sealed class SuperuserHostState
 
 		if ( rank == "" ) return;
 		var entry = Modules.Entry( owner );
-		var source = entry is not null && entry.External ? SuperuserAddonRules.Label( entry.Title, owner ) : "Module " + owner;
+		var source = entry is not null && entry.External ? SuperuserAddonRules.Label( entry.Title, owner, entry.Package ) : "Module " + owner;
 		Audit( Guid.NewGuid().ToString(), SuperuserAuditStage.Outcome, SuperuserRankResolver.Console, source, "grant", $"{key} {rank}", null, "success",
 			$"Default grant by {owner}: {rank} may use {key}." );
 	}

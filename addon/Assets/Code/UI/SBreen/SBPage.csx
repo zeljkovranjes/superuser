@@ -53,7 +53,8 @@ public sealed class SBPage : Sandbox.UI.Panel
 			var heading = SectionHeader.Add( content, module == source.Title ? "" : module );
 			SuperuserText.Clip( heading.AddChild( new Sandbox.UI.Label( source.Title, "sb-title" ) ) );
 			heading.SetChildIndex( heading.GetChild( 1, false ), 0 );
-			if ( !_preview && SuperuserAddonMark.Has( SuperuserMenuSections.Data( this ), source.Module ) ) SuperuserAddonMark.Badge( heading );
+			var addon = _preview ? null : SuperuserAddonMark.Of( SuperuserMenuSections.Data( this ), source.Module );
+			if ( addon is not null ) SuperuserAddonMark.Icon( heading, addon.Workshop );
 			Fill( content, source );
 			if ( source.Children.Count == 0 ) EmptyState.Add( content, SuperuserLocale.Text( "Nothing here yet" ) );
 		}

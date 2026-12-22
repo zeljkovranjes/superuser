@@ -317,12 +317,12 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 		{
 			var view = _extensions[i];
 			var title = labels.Take( view.Title );
-			var external = SuperuserAddonMark.Has( _data, view.Module );
-			if ( i >= _inline ) _more.AddWithHint( view.Id, title, external ? SuperuserLocale.Text( "Steam Workshop" ) : view.Module );
+			var addon = SuperuserAddonMark.Of( _data, view.Module );
+			if ( i >= _inline ) _more.AddWithHint( view.Id, title, addon is not null ? SuperuserAddonMark.Package( addon.Workshop ) : view.Module );
 			else
 			{
 				var tab = _tabs.Add( view.Id, title, "", "" );
-				if ( external ) SuperuserAddonMark.Icon( tab );
+				if ( addon is not null ) SuperuserAddonMark.Icon( tab, addon.Workshop );
 			}
 		}
 		_acTabBtn = _tabs.Add( "anticheat", flags, "", "" );

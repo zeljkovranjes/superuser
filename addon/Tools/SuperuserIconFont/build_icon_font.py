@@ -70,6 +70,7 @@ pop-out redo remove reply report reset restore save search settings sort star st
 thumbs-down thumbs-up timer undo unlock upload warning wifi-off window-maximize window-minimize window-pin
 window-restore wireless
 bell fly grid heart heart-filled height map
+steam
 """.split()
 
 

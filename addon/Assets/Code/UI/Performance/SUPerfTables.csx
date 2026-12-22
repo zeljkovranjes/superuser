@@ -100,7 +100,7 @@ public sealed class SUPerfTables
 			foreach ( var field in columns )
 			{
 				var text = item[field]?.ToString() ?? "—";
-				if ( field == "name" && item["external"] is not null ) text = SuperuserLocale.Format( "Workshop: {0}", text );
+				if ( field == "name" && item["external"] is not null ) text = SuperuserAddonMark.NamedFrom( item["external"].ToString(), text );
 				var numeric = field != "name" && field != "primary" && field != "players";
 				row.SortKeys.Add( numeric && text != "—" ? Math.Round( SUPerfSection.Number( item, field ) * 100000 ).ToString( "F0" ) : text );
 				if ( text != "—" && (field == "perSec" || field == "avgMs" || field == "peakMs" || field == "budgetPct") ) text = SUPerfSection.Value( item, field );
@@ -186,7 +186,7 @@ public sealed class SUPerfTables
 		{
 			if ( item["enabled"] is null ) { _side.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Module access required for hook details." ), "perf-copy" ) ); return; }
 			var enabled = item["enabled"].GetValue<bool>();
-			if ( item["external"] is not null ) SuperuserAddonMark.Badge( _side );
+			if ( item["external"] is not null ) SuperuserAddonMark.Line( _side, item["external"].ToString(), SuperuserAddonMark.Package( item["external"].ToString() ) );
 			else ActionButton( enabled ? "Pause module" : "Resume module", enabled ? "pause" : "resume", "" );
 			if ( enabled && item["external"] is null ) ActionButton( "Reload module", "reload", "" );
 			SectionHeader.Add( _side, SuperuserLocale.Text( "Hooks · calls / peak ms" ) );

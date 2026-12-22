@@ -7,7 +7,7 @@ public static class SuperuserAddonApprovalDialog
 		var modal = SuperuserModal.Open( anyPanel, "md", SuperuserLocale.Format( "Turn on {0}?", title ), "" );
 		modal.AddClass( "confirm" );
 		var source = modal.Body.AddChild<Sandbox.UI.Panel>( "external-source" );
-		SuperuserAddonMark.Badge( source );
+		SuperuserAddonMark.Icon( source, module.Workshop );
 		SuperuserText.Clip( source.AddChild( new Sandbox.UI.Label( SuperuserAddonMark.Package( module.Workshop ), "external-package" ) ) );
 		if ( module.Workshop != "" )
 		{

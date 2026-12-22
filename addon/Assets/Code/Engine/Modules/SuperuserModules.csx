@@ -947,7 +947,7 @@ public sealed class SuperuserModules
 			// Not about commands: a slow addon must not lock staff out
 			else if ( where != "OnCommandRunning" && _entries[i].Protecting( where ) ) state.Cancel( Busy );
 			if ( !state.Cancelled ) continue;
-			CancelledBy = SuperuserAddonRules.Label( _entries[i].Title, _entries[i].Id );
+			CancelledBy = SuperuserAddonRules.Label( _entries[i].Title, _entries[i].Id, _entries[i].Package );
 			CancelledWhy = state.CancelReason;
 			cancelled = true;
 			break;

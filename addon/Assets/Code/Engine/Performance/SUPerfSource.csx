@@ -156,7 +156,7 @@ public sealed class SUPerfSource
 			foreach ( var cost in _costs.OrderByDescending( x => x["avgMs"]?.GetValue<double>() ?? -1 ).Take( most ).ToList() ) hooks.Add( cost );
 			row["hooks"] = hooks;
 			var external = !scripts.Projects.ContainsKey( key );
-			if ( external ) row["external"] = JsonValue.Create( true );
+			if ( external ) row["external"] = JsonValue.Create( _state.Modules.Entry( key )?.Package ?? "" );
 			if ( _details ) row["enabled"] = JsonValue.Create( external || _state.Data.Modules.IsEnabled( key ) );
 			_rows.Add( row );
 			_hooks = null;

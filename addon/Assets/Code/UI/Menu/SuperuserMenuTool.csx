@@ -50,10 +50,12 @@ public sealed class SuperuserMenuTool
 	/// <summary>Marks a page of an external addon. The page can be listed before the menu has heard which modules are external.</summary>
 	public void ShowSource( SuperuserMenuData data )
 	{
-		if ( Entry is null || _external || !SuperuserAddonMark.Has( data, Module ) ) return;
+		if ( Entry is null || _external ) return;
+		var module = SuperuserAddonMark.Of( data, Module );
+		if ( module is null ) return;
 		_external = true;
 		foreach ( var child in Entry.Children.ToList() ) if ( child.HasClass( "rail-ext" ) ) child.Delete( true );
-		SuperuserAddonMark.Icon( Entry );
+		SuperuserAddonMark.Icon( Entry, module.Workshop );
 	}
 
 	public void ToggleFavorite()

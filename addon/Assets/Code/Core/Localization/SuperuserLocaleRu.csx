@@ -1059,6 +1059,8 @@ public static class SuperuserLocaleRu
 	{
 		d["Steam Workshop"] = "Мастерская Steam";
 		d["From the Steam Workshop: full code. It isn't sandboxed, and the Superuser registry didn't review it."] = "Из Мастерской Steam: полноценный код. Он не изолирован, и реестр Superuser его не проверял.";
+		d["Full code from an unknown source. It isn't sandboxed, and the Superuser registry didn't review it."] = "Полноценный код из неизвестного источника. Он не изолирован, и реестр Superuser его не проверял.";
+		d["Unknown source: {0}"] = "Неизвестный источник: {0}";
 		d["Workshop: {0}"] = "Мастерская: {0}";
 		d["Package unknown"] = "Пакет неизвестен";
 		d["Workshop ID {0}"] = "ID Мастерской {0}";

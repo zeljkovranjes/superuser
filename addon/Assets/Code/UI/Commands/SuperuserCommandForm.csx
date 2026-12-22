@@ -124,11 +124,9 @@ public sealed class SuperuserCommandForm : Sandbox.UI.Panel
 	// Whose command this is, and what it may do with the rights of whoever runs it
 	void Source( SuperuserMenuData data )
 	{
-		var module = SuperuserModulesRules.Find( data, data.CommandInfo( _command.Name ).Module );
-		if ( !SuperuserAddonMark.Is( module ) ) return;
-		var source = AddChild<Sandbox.UI.Panel>( "external-source" );
-		SuperuserAddonMark.Badge( source );
-		SuperuserText.Clip( source.AddChild( new Sandbox.UI.Label( module.Title == "" ? module.Id : module.Title, "external-package" ) ) );
+		var module = SuperuserAddonMark.Of( data, data.CommandInfo( _command.Name ).Module );
+		if ( module is null ) return;
+		SuperuserAddonMark.Line( this, module.Workshop, module.Title == "" ? module.Id : module.Title );
 		foreach ( var power in SuperuserAddonRules.StaffPowers( module.Declared ) )
 			AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( power ) ) ).AddClass( "modal-text" );
 	}

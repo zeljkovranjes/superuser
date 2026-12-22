@@ -11,7 +11,7 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 	Sandbox.UI.Label _title;
 	Sandbox.UI.Label _version;
 	SuperuserButton _source;
-	SuperuserChip _external;
+	Sandbox.UI.Label _external;
 	SuperuserIconButton _configure;
 	SuperuserToggle _toggle;
 	Sandbox.UI.Panel _overview;
@@ -34,11 +34,11 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 		var identity = head.AddChild<Sandbox.UI.Panel>( "module-identity" );
 		var name = identity.AddChild<Sandbox.UI.Panel>( "player-line module-name" );
 		_title = SuperuserText.Clip( name.AddChild( new Sandbox.UI.Label( "", "profile-name no-clip-tip" ) ) );
+		_external = SuperuserAddonMark.Icon( name, "" );
 		_version = SuperuserText.Clip( name.AddChild( new Sandbox.UI.Label( "", "module-version no-clip-tip" ) ) );
 		_source = TagPill.Add( identity, "", "", null );
 		_source.AcceptsFocus = false;
 		_source.AddClass( "module-origin" );
-		_external = SuperuserAddonMark.Badge( identity );
 		System.Action configure = () => { if ( _section.CanConfigure( _query.Key ) ) _section.Configure( _query.Key ); };
 		_configure = head.AddChild( new SuperuserIconButton( "settings", SuperuserLocale.Text( "Configure Settings" ), "", configure ) );
 		_configure.AddClass( "hidden" );
@@ -73,9 +73,9 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 		_title.Text = _section.DisplayTitle( module.Id );
 		_version.Text = SuperuserModulesRules.VersionWords( module );
 		_version.SetClass( "hidden", _version.Text == "" );
-		_source.SetClass( "hidden", module.External );
-		_external.SetClass( "hidden", !module.External );
-		TagPill.Set( _source, SuperuserModulesRules.SourceWords( module ), module.Source == "registry" ? "moderation" : "config" );
+		SuperuserAddonMark.Show( _external, module );
+		TagPill.Set( _source, module.External ? SuperuserAddonMark.Package( module.Workshop ) : SuperuserModulesRules.SourceWords( module ),
+			module.External ? "" : module.Source == "registry" ? "moderation" : "config" );
 		_enabled = module.Enabled;
 		_toggle.Set( _enabled, false );
 	}

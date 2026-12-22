@@ -34,7 +34,7 @@ public static class SuperuserModulesParts
 		var description = module.Description != "" ? module.Description : "The author has not provided a description.";
 		if ( module.External )
 		{
-			parent.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( SuperuserAddonMark.Explained ), "module-external" ) );
+			parent.AddChild( new Sandbox.UI.Label( SuperuserAddonMark.Explain( module.Workshop ), "module-external" ) );
 			if ( module.Notice != "" ) parent.AddChild( new Sandbox.UI.Label( module.Notice, "module-external module-external-notice" ) );
 		}
 		parent.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( description ), "module-purpose" ) );

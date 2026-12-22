@@ -5,7 +5,7 @@ public sealed class SuperuserModulesRow : Sandbox.UI.Panel
 	Sandbox.UI.Label _name;
 	Sandbox.UI.Label _version;
 	SuperuserButton _source;
-	SuperuserChip _external;
+	Sandbox.UI.Label _external;
 	Sandbox.UI.Label _author;
 	Sandbox.UI.Label _added;
 	SuperuserChip _status;
@@ -20,7 +20,7 @@ public sealed class SuperuserModulesRow : Sandbox.UI.Panel
 		SetClass( "alt", index % 2 != 0 );
 		var name = AddChild<Sandbox.UI.Panel>( "table-cell modules-named" );
 		_name = SuperuserText.Clip( name.AddChild( new Sandbox.UI.Label( "", "modules-name no-clip-tip" ) ) );
-		_external = SuperuserAddonMark.Badge( name );
+		_external = SuperuserAddonMark.Icon( name, "" );
 		_version = SuperuserText.Clip( name.AddChild( new Sandbox.UI.Label( "", "modules-version no-clip-tip" ) ) );
 		var origin = AddChild<Sandbox.UI.Panel>( "table-cell modules-origin" );
 		_source = TagPill.Add( origin, "", "", null );
@@ -53,7 +53,7 @@ public sealed class SuperuserModulesRow : Sandbox.UI.Panel
 		_version.Text = SuperuserModulesRules.VersionWords( module );
 		_version.SetClass( "hidden", _version.Text == "" );
 		// An external addon's own ID is its claim: the Workshop ID stands in the source column instead
-		_external.SetClass( "hidden", !module.External );
+		SuperuserAddonMark.Show( _external, module );
 		_version.SetClass( "hidden", _version.Text == "" || module.External );
 		TagPill.Set( _source, module.External ? SuperuserAddonMark.Package( module.Workshop ) : SuperuserModulesRules.SourceWords( module ),
 			module.External ? "" : module.Source == "registry" ? "moderation" : "config" );

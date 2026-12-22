@@ -97,7 +97,9 @@ public class SuperuserPanel : Sandbox.UI.Panel
 	public void Confirm( string title, string text, string button, System.Action confirmed )
 	{
 		var modal = SuperuserModal.Confirm( this, title ?? "", text ?? "", button ?? "", SuperuserAddonMount.Guard( this, confirmed ) );
-		modal.Body.SetChildIndex( SuperuserAddonMark.Badge( modal.Body ), 0 );
+		var module = SuperuserAddonMark.Of( SuperuserMenuSections.Data( this ), Addon );
+		SuperuserAddonMark.Line( modal.Body, module?.Workshop ?? "", string.IsNullOrEmpty( module?.Title ) ? Addon : module.Title );
+		modal.Body.SetChildIndex( modal.Body.GetChild( modal.Body.ChildrenCount - 1, false ), 0 );
 	}
 
 	/// <summary>

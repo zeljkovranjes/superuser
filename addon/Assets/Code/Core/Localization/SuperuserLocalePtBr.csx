@@ -1059,6 +1059,8 @@ public static class SuperuserLocalePtBr
 	{
 		d["Steam Workshop"] = "Oficina Steam";
 		d["From the Steam Workshop: full code. It isn't sandboxed, and the Superuser registry didn't review it."] = "Da Oficina Steam: código completo. Ele não é isolado e o registro do Superuser não o revisou.";
+		d["Full code from an unknown source. It isn't sandboxed, and the Superuser registry didn't review it."] = "Código completo de origem desconhecida. Ele não é isolado e o registro do Superuser não o revisou.";
+		d["Unknown source: {0}"] = "Origem desconhecida: {0}";
 		d["Workshop: {0}"] = "Oficina: {0}";
 		d["Package unknown"] = "Pacote desconhecido";
 		d["Workshop ID {0}"] = "ID da Oficina {0}";

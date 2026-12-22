@@ -1059,6 +1059,8 @@ public static class SuperuserLocaleKo
 	{
 		d["Steam Workshop"] = "Steam 창작마당";
 		d["From the Steam Workshop: full code. It isn't sandboxed, and the Superuser registry didn't review it."] = "Steam 창작마당의 전체 코드입니다. 샌드박스에서 실행되지 않으며 Superuser 레지스트리가 검토하지 않았습니다.";
+		d["Full code from an unknown source. It isn't sandboxed, and the Superuser registry didn't review it."] = "출처를 알 수 없는 전체 코드입니다. 샌드박스에서 실행되지 않으며 Superuser 레지스트리가 검토하지 않았습니다.";
+		d["Unknown source: {0}"] = "알 수 없는 출처: {0}";
 		d["Workshop: {0}"] = "창작마당: {0}";
 		d["Package unknown"] = "패키지 알 수 없음";
 		d["Workshop ID {0}"] = "창작마당 ID {0}";

@@ -117,14 +117,13 @@
 }
 
 // The mark of an external Workshop addon: never squeezed out by a long title beside it
-.superuser-chip.status-badge.external-mark { flex-shrink: 0; pointer-events: all; }
 .superuser-icon.external-icon
 {
 	flex-shrink: 0;
-	width: 14px;
-	height: 14px;
-	font-size: 14px;
-	color: $amber;
+	width: 16px;
+	height: 16px;
+	font-size: 16px;
+	color: $text-strong;
 	pointer-events: all;
 }
 .external-source { flex-direction: row; align-items: center; gap: $s-2; flex-shrink: 0; min-width: 0; }

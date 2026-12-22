@@ -1059,6 +1059,8 @@ public static class SuperuserLocaleZhCn
 	{
 		d["Steam Workshop"] = "Steam 创意工坊";
 		d["From the Steam Workshop: full code. It isn't sandboxed, and the Superuser registry didn't review it."] = "来自 Steam 创意工坊的完整代码。它不在沙盒中运行，也未经 Superuser 注册表审核。";
+		d["Full code from an unknown source. It isn't sandboxed, and the Superuser registry didn't review it."] = "来自未知来源的完整代码。它不在沙盒中运行，也未经 Superuser 注册表审核。";
+		d["Unknown source: {0}"] = "未知来源：{0}";
 		d["Workshop: {0}"] = "创意工坊：{0}";
 		d["Package unknown"] = "来源包未知";
 		d["Workshop ID {0}"] = "创意工坊 ID {0}";

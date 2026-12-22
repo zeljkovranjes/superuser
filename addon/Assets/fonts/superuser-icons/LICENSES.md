@@ -23,6 +23,9 @@ Picasso (astra, same owner) and are reused here. These come from Lucide and were
 | wifi-off.svg | Lucide `wifi-off` (lucide-static 0.468.0, https://lucide.dev) | ISC |
 | module.svg | Lucide `blocks`, sharp corners (lucide-static 0.468.0, https://lucide.dev) | ISC |
 
+`steam.svg` is the Steam logo from Simple Icons (https://simpleicons.org, CC0). Steam and the logo are trademarks of Valve
+Corporation; it only marks addons that come from the Steam Workshop.
+
 ## Lucide licence (ISC)
 
 Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright

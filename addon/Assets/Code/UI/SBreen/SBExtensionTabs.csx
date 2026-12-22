@@ -110,12 +110,12 @@ public sealed class SBExtensionTabs : Sandbox.UI.Panel
 		{
 			var view = _views[i];
 			var title = labels.Take( view.Title );
-			var external = SuperuserAddonMark.Has( _data, view.Module );
-			if ( i >= _inlineTabs ) _more.AddWithHint( view.Id, title, external ? SuperuserLocale.Text( "Steam Workshop" ) : view.Module );
+			var addon = SuperuserAddonMark.Of( _data, view.Module );
+			if ( i >= _inlineTabs ) _more.AddWithHint( view.Id, title, addon is not null ? SuperuserAddonMark.Package( addon.Workshop ) : view.Module );
 			else
 			{
 				var tab = _tabs.Add( view.Id, title, "", "" );
-				if ( external ) SuperuserAddonMark.Icon( tab );
+				if ( addon is not null ) SuperuserAddonMark.Icon( tab, addon.Workshop );
 			}
 		}
 		System.Action close = Close;
@@ -222,10 +222,11 @@ public sealed class SBExtensionCard : Sandbox.UI.Panel
 	public void Show( SBViewWire view, string title )
 	{
 		_title.Text = title;
-		if ( !_external && SuperuserAddonMark.Has( SuperuserMenuSections.Data( this ), view.Module ) )
+		var addon = _external ? null : SuperuserAddonMark.Of( SuperuserMenuSections.Data( this ), view.Module );
+		if ( addon is not null )
 		{
 			_external = true;
-			SuperuserAddonMark.Icon( _heading );
+			SuperuserAddonMark.Icon( _heading, addon.Workshop );
 		}
 		if ( _snapshot == view.Snapshot ) return;
 		_snapshot = view.Snapshot;

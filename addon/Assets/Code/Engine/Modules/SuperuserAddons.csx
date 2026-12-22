@@ -333,7 +333,7 @@ public sealed class SuperuserAddons
 	/// <summary>The audit log's line for a start, a stop or a failure.</summary>
 	public void Say( SuperuserHostState state, SuperuserModuleEntry entry, string what, string detail )
 	{
-		state.Audit( Guid.NewGuid().ToString(), SuperuserAuditStage.Outcome, SuperuserRankResolver.Console, SuperuserAddonRules.Label( entry.Title, entry.Id ), "module",
+		state.Audit( Guid.NewGuid().ToString(), SuperuserAuditStage.Outcome, SuperuserRankResolver.Console, SuperuserAddonRules.Label( entry.Title, entry.Id, entry.Package ), "module",
 			what + " " + entry.Id, null, what == "fail" ? "failed" : "success",
 			what == "start" ? $"Started version {entry.Version} from {SuperuserAddonRules.PackageWords( entry.Package )}." : what == "stop" ? ("Stopped. " + detail).Trim() : "Failed: " + detail );
 	}
@@ -439,7 +439,7 @@ public sealed class SuperuserAddons
 	static string Label( SuperuserHostState state, string id )
 	{
 		var entry = state.Modules.Entry( id );
-		return entry is null ? id : SuperuserAddonRules.Label( entry.Title, entry.Id );
+		return entry is null ? id : SuperuserAddonRules.Label( entry.Title, entry.Id, entry.Package );
 	}
 
 	// Each player's own list, sent when it changed

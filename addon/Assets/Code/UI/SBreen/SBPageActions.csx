@@ -75,7 +75,8 @@ public static class SBPageActions
 			if ( !head.Online || view.Kind != "ui.playerAction" || !view.Targets.Contains( head.SteamId ) || Resolve( data, view ) is null ) continue;
 			var button = grid.AddChild( new SuperuserButton( labels.Take( view.Label ), Style( view ), RowClick( from, view, head.SteamId ) ) );
 			button.LeadingIcon( Icon( view ) );
-			if ( SuperuserAddonMark.Has( data, view.Module ) ) SuperuserAddonMark.Icon( button );
+			var addon = SuperuserAddonMark.Of( data, view.Module );
+			if ( addon is not null ) SuperuserAddonMark.Icon( button, addon.Workshop );
 		}
 	}
 
@@ -98,7 +99,8 @@ public static class SBPageActions
 				menu.AddHeading( SuperuserLocale.Text( "Modules" ) );
 			}
 			var row = menu.Add( Icon( view ), labels.Take( view.Label ) + "…", "/" + view.Command, true, "", RowClick( from, view, id ) );
-			if ( SuperuserAddonMark.Has( root.Data, view.Module ) ) SuperuserAddonMark.Icon( row );
+			var addon = SuperuserAddonMark.Of( root.Data, view.Module );
+			if ( addon is not null ) SuperuserAddonMark.Icon( row, addon.Workshop );
 		}
 		if ( labels is not null ) menu.AddChild( new SBPageGuard( root, null, menu, null ) );
 	}

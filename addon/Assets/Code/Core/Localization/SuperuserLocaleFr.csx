@@ -1059,6 +1059,8 @@ public static class SuperuserLocaleFr
 	{
 		d["Steam Workshop"] = "Steam Workshop";
 		d["From the Steam Workshop: full code. It isn't sandboxed, and the Superuser registry didn't review it."] = "Du Steam Workshop : du code complet. Il n'est pas isolé et le registre Superuser ne l'a pas vérifié.";
+		d["Full code from an unknown source. It isn't sandboxed, and the Superuser registry didn't review it."] = "Code complet d'une source inconnue. Il n'est pas isolé et le registre Superuser ne l'a pas vérifié.";
+		d["Unknown source: {0}"] = "Source inconnue : {0}";
 		d["Workshop: {0}"] = "Workshop : {0}";
 		d["Package unknown"] = "Paquet inconnu";
 		d["Workshop ID {0}"] = "ID Workshop {0}";
