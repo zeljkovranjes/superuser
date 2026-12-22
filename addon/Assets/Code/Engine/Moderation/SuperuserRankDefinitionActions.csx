@@ -16,12 +16,15 @@ public static class SuperuserRankDefinitionActions
 		var rest = arguments.Has( "value" ) ? arguments.Text( "value" ) : "";
 		if ( action != "name" ) rest = rest.Trim();
 		var group = state.Data.Ranks.Group( id );
+		if ( id == SuperuserGroup.OwnerId && (action == "name" || action == "color") )
+			return OwnerStyle( state, action, action != "name" || arguments.Has( "value" ) ? rest : null );
 		if ( action == "restore" ) return Restore( state, host, id, group );
 		if ( action == "create" || action == "duplicate" )
 		{
 			if ( group is not null || id == SuperuserGroup.OwnerId ) return SuperuserCommandResult.Refused( "conflict", $"Rank '{id}' already exists." );
 			if ( !SuperuserKey.IsValid( id ) || id == SuperuserRankResolver.Console ) return SuperuserCommandResult.Refused( "invalid", $"'{id}' can't be a rank's id." );
 		}
+		else if ( id == SuperuserGroup.OwnerId ) return SuperuserCommandResult.Refused( "protected", "Owners always have every permission. Only their name and color can change." );
 		else if ( group is null ) return SuperuserCommandResult.Refused( "notfound", $"There is no rank '{id}'." );
 		SuperuserRankEdit edit;
 		string done;
@@ -80,6 +83,34 @@ public static class SuperuserRankDefinitionActions
 		if ( parts.Count != 2 || Immunity( parts[0] ) < 0 ) return null;
 		var parents = Parents( parts[1] );
 		return parents is null ? null : SuperuserRankEdit.Define( id, Immunity( parts[0] ), parents, new List<string>(), new List<string>() );
+	}
+
+	static SuperuserCommandResult OwnerStyle( SuperuserHostState state, string action, string value )
+	{
+		var old = state.OwnerStyle;
+		SuperuserOwnerStyle next;
+		string done;
+		string undo;
+		if ( action == "name" )
+		{
+			if ( value is null || !SuperuserGroup.ValidDisplayName( value ) ) return SuperuserCommandResult.Refused( "invalid", Usage( action ) );
+			if ( value == old.DisplayName ) return SuperuserCommandResult.Refused( "nochange", "Owners already have that name." );
+			next = new SuperuserOwnerStyle( value, old.ColorHex );
+			done = value == "" ? "Restored the default name for owners." : $"Owners are now displayed as '{value}'.";
+			undo = SuperuserTokenizer.Join( new List<string> { "group", "name", SuperuserGroup.OwnerId, old.DisplayName }, 0 );
+		}
+		else
+		{
+			var color = value.ToLowerInvariant();
+			if ( color == "" || (color != "none" && !SuperuserGroup.ValidColorHex( color )) ) return SuperuserCommandResult.Refused( "invalid", Usage( action ) );
+			if ( color == "none" ) color = "";
+			if ( color == old.ColorHex ) return SuperuserCommandResult.Refused( "nochange", "Owners already have that color." );
+			next = new SuperuserOwnerStyle( old.DisplayName, color );
+			done = color == "" ? "Restored the default color for owners." : $"Owners now use {color}.";
+			undo = "group color " + SuperuserGroup.OwnerId + " " + (old.ColorHex == "" ? "none" : old.ColorHex);
+		}
+		var problem = state.SetOwnerStyle( next );
+		return problem is null ? SuperuserCommandResult.Undoable( done, undo ) : SuperuserCommandResult.Refused( "failed", problem );
 	}
 
 	const int MostDeleted = 64;
