@@ -8,7 +8,7 @@
 	.perf-hidden { display: none; }
 	.perf-chart { flex-direction: column; flex-grow: 1; min-height: 64px; }
 	.perf-plot { flex-grow: 1; min-height: 0; }
-	.perf-surface { flex-grow: 1; min-width: 0; background-size: 100% 100%; }
+	.perf-surface { position: relative; flex-grow: 1; min-width: 0; background-size: 100% 100%; }
 	.perf-strip { gap: 12px; flex-wrap: wrap; align-items: center; flex-shrink: 0; color: $text-2; font-size: $fs-badge; font-family: $font-ui; }
 	.perf-strip.perf-hidden { display: none; }
 	.perf-chip { gap: 4px; align-items: center; flex-shrink: 0; }
@@ -63,12 +63,12 @@
 		&.perf-selected { border: 2px solid $text-strong; }
 	}
 	.perf-track, .perf-used, .perf-script, .perf-physics { height: 10px; border-radius: $radius-sm; flex-shrink: 0; }
-	.perf-inspector { width: 23%; min-width: 168px; max-width: 254px; flex-direction: column; background-color: $bg-raised; border: 1px solid $hairline; border-radius: $radius; padding: $s-3; gap: $s-2; overflow: hidden; flex-shrink: 0; }
+	.perf-inspector { width: 24%; min-width: 168px; max-width: 254px; flex-direction: column; background-color: $bg-raised; border: 1px solid $hairline; border-radius: $radius; padding: $s-3; gap: $s-2; overflow: hidden; flex-shrink: 0; }
 	.perf-inspector > * { flex-shrink: 0; }
 	.perf-inspector.superuser-scroll { overflow-y: scroll; }
 	.perf-inspector > .perf-detail { flex-direction: column; flex-grow: 1; flex-shrink: 1; min-height: 0; gap: $s-2; overflow-y: scroll; overflow-x: hidden; }
 	.perf-detail > * { flex-shrink: 0; }
-	.perf-hitch { font-family: $font-ui; font-size: $fs-body; font-weight: 600; color: $red-text; white-space: normal; }
+	.perf-hitch { font-family: $font-ui; font-size: $fs-kbd; font-weight: 600; color: $red-text; white-space: normal; }
 	.perf-copy { font-family: $font-ui; color: $text-2; font-size: $fs-kbd; white-space: normal; }
 }
 .perf-hud
