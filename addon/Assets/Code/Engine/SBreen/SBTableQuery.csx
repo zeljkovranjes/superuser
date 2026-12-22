@@ -292,7 +292,7 @@ public sealed class SBTableQuery
 			var rowId = Field( args, 0, 128 );
 			if ( rowId == "" || rowId != args[0].Text || rowId.Contains( ',' ) || !_ids.Add( rowId ) ) return null;
 			if ( SuperuserSteamId.IsValid( rowId ) && _state is not null && SuperuserMenuPlayerLists.Hidden( _state, _actor, rowId ) ) return null;
-			var fields = SBDatasets.Unpack( args[1].Text, SuperuserUiLimits.MostColumns );
+			var fields = SBDatasets.Unpack( args[1].Text, 128 );
 			if ( fields is null || fields.Count == 0 ) return null;
 			var cells = new JsonArray();
 			for ( int i = 0; i < _columns; i++ ) cells.Add( JsonValue.Create( i < fields.Count ? SBChatText.Clean( fields[i], 128 ) : "" ) );
