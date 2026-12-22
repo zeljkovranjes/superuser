@@ -15,6 +15,9 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 	Sandbox.UI.Panel _header;
 	Sandbox.UI.Label _title;
 	Sandbox.UI.Label _description;
+	SuperuserChip _external;
+	Sandbox.UI.Panel _addon;
+	string _addonShown = "";
 	SuperuserToggle _toggle;
 	SuperuserTextField _search;
 	SuperuserButton _modifiedOnly;
@@ -76,6 +79,7 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 		_header = _column.AddChild<Sandbox.UI.Panel>( "settings-module-header hidden" );
 		var words = _header.AddChild<Sandbox.UI.Panel>( "settings-module-words" );
 		_title = words.AddChild( new Sandbox.UI.Label( "", "settings-module-title" ) );
+		_external = SuperuserAddonMark.Badge( words );
 		_description = words.AddChild( new Sandbox.UI.Label( "", "settings-module-description" ) );
 		_toggle = _header.AddChild( new SuperuserToggle() );
 		System.Action<bool> flip = on => { SwitchModule( on ); };
@@ -236,6 +240,27 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 		}
 		if ( rebuild ) BuildServer( settings, modules );
 		else if ( refresh || updated && _modified ) Filter();
+		else ShowAddon();
+	}
+
+	// An external addon's own panel, above its settings. Kept while the same one shows: staff may be typing in it.
+	void ShowAddon()
+	{
+		SBViewWire found = null;
+		if ( !Filtering() && _active.StartsWith( ModulePrefix ) )
+			foreach ( var view in SuperuserMenuSections.Data( _body ).Views )
+				if ( view.Kind == SBViewWire.External && "module/" + view.Module == _active ) found = view;
+		var shown = found is null ? "" : found.Snapshot;
+		if ( shown == _addonShown ) return;
+		_addonShown = shown;
+		if ( _addon is not null ) _addon.Delete( true );
+		_addon = null;
+		if ( found is null ) return;
+		// The same surroundings as on a page, so the panel's controls look the same here
+		_addon = _column.AddChild<Sandbox.UI.Panel>( "sb-page settings-external" );
+		_addon.StyleSheet.Load( SBPage.Sheet );
+		_column.SetChildIndex( _addon, _column.GetChildIndex( _header ) + 1 );
+		SuperuserAddonMount.Add( _addon, found.Module, found.Arg( "panel", -1, "" ), "" );
 	}
 
 	// A module can register both on its own page and on the shared page. Its declared id wins;
@@ -277,6 +302,8 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 		}
 		SectionHeader.Add( _rail, SuperuserLocale.Text( "Core" ) );
 		Category( Local, SuperuserLocale.Text( "Menu" ), null );
+		foreach ( var view in SuperuserMenuSections.Data( _body ).Views )
+			if ( view.Kind == SBViewWire.External && _modules.ContainsKey( view.Module ) ) registered.Add( view.Module );
 		var groups = new Dictionary<string, SuperuserSettingsGroup>();
 		for ( int i = 0; i < settings.Count; i++ )
 		{
@@ -295,7 +322,7 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 					continue;
 				}
 				category = ModulePrefix + owner;
-				source = module.Title != "" ? module.Title : module.Id;
+				source = SuperuserAddonMark.Named( module, module.Title != "" ? module.Title : module.Id );
 			}
 			else
 			{
@@ -344,6 +371,7 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 		System.Action pick = () => { Select( id ); };
 		var button = _rail.AddChild( new SuperuserButton( title, "settings-category", pick ) );
 		button.GetChild( 0, false ).AddClass( "settings-name superuser-clip" );
+		if ( SuperuserAddonMark.Is( module ) ) SuperuserAddonMark.Icon( button );
 		if ( module is not null ) button.AddChild<Sandbox.UI.Panel>( "settings-state" );
 		_categories[id] = button;
 	}
@@ -394,6 +422,7 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 		{
 			var module = _modules[_active.Substring( ModulePrefix.Length )];
 			_title.Text = module.Title != "" ? module.Title : module.Id;
+			_external.SetClass( "hidden", !module.External );
 			var description = SuperuserLocale.Text( module.Description );
 			if ( !module.Running ) description = SuperuserModulesRules.StateWords( module ) + (description == "" ? "" : ": " + description);
 			_description.Text = description;
@@ -401,6 +430,7 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 			_toggle.SetClass( "hidden", !_canManage );
 			_toggle.Set( module.Enabled, false );
 		}
+		ShowAddon();
 		_watch.Clear();
 		var count = 0;
 		for ( int i = 0; i < _groups.Count; i++ )

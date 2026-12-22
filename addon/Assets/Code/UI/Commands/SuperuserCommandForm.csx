@@ -85,6 +85,7 @@ public sealed class SuperuserCommandForm : Sandbox.UI.Panel
 		System.Action cancel = Close;
 		System.Action closed = Closed;
 		modal.Layer.Closed = closed;
+		Source( root.Data );
 		var arguments = command.Arguments;
 		var compact = direct is not null || arguments.Count == 0;
 		if ( compact )
@@ -118,6 +119,18 @@ public sealed class SuperuserCommandForm : Sandbox.UI.Panel
 		modal.AddAction( SuperuserLocale.Text( "Cancel" ), "secondary", cancel );
 		var danger = compact && Confirm( root.Data, command, _direct );
 		modal.AddAction( SuperuserLocale.Text( "Run" ), danger ? "destructive danger" : "primary", run );
+	}
+
+	// Whose command this is, and what it may do with the rights of whoever runs it
+	void Source( SuperuserMenuData data )
+	{
+		var module = SuperuserModulesRules.Find( data, data.CommandInfo( _command.Name ).Module );
+		if ( !SuperuserAddonMark.Is( module ) ) return;
+		var source = AddChild<Sandbox.UI.Panel>( "external-source" );
+		SuperuserAddonMark.Badge( source );
+		SuperuserText.Clip( source.AddChild( new Sandbox.UI.Label( module.Title == "" ? module.Id : module.Title, "external-package" ) ) );
+		foreach ( var power in SuperuserAddonRules.StaffPowers( module.Declared ) )
+			AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( power ) ) ).AddClass( "modal-text" );
 	}
 
 	public void Refresh()

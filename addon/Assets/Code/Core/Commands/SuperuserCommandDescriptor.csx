@@ -34,10 +34,10 @@ public sealed class SuperuserCommandDescriptor
 		}
 	}
 	// Computed by the dispatcher. Never treat a temporary short form as an explicit alias on reload.
-	public string Shortcut = "";
+	internal string Shortcut = "";
 	// Keep the name reserved (including private chat shortcuts) while the component is switched off.
-	public bool Disabled;
-	public bool PrivateArguments;
+	internal bool Disabled;
+	internal bool PrivateArguments;
 
 	List<SuperuserArgumentDescriptor> _arguments = new List<SuperuserArgumentDescriptor>();
 	List<string> _aliases = new List<string>();

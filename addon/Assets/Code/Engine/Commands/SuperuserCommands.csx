@@ -87,7 +87,7 @@ public static class SuperuserCommands
 			case "vanish": return state.Vanish.Run( state, host, caller, actor, true );
 			case "unvanish": return state.Vanish.Run( state, host, caller, actor, false );
 			case "modules": return state.Modules.List();
-			case "module": return state.Modules.Toggle( state, host, arguments.Text( "id" ), arguments.Text( "state" ) == "on" );
+			case "module": return state.Modules.Toggle( state, host, actor, arguments.Text( "id" ), arguments.Text( "state" ) == "on" );
 			case "set": return SuperuserSettingActions.Set( state, host, caller, actor, arguments, false );
 			case "reset": return SuperuserSettingActions.Set( state, host, caller, actor, arguments, true );
 			case "preset": return SuperuserSettingActions.Preset( state, actor, arguments );

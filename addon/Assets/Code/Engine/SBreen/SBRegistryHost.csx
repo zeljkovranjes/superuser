@@ -178,10 +178,9 @@ public sealed class SBRegistryHost
 				if ( local && problem == "" )
 				{
 					var host = SuperuserHost.Find( Game.ActiveScene );
-					var projects = host.State.Modules.Scripts.Projects;
 					foreach ( var id in program.Imports.Keys )
 					{
-						problem = SBHooks.Problem( program, id, projects.ContainsKey( id ) ? projects[id].Program : null );
+						problem = SBHooks.Problem( program, id, SBModule.Provider( host.State, id ) );
 						if ( problem != "" ) break;
 					}
 				}

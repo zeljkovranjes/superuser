@@ -15,6 +15,7 @@ public static class SuperuserLocaleZhCn
 		Ranks( d );
 		Logs( d );
 		Modules( d );
+		ExternalAddons( d );
 		CAnticheat( d );
 		CAnticheatChecks( d );
 		PrefixesAndMaps( d );
@@ -176,7 +177,6 @@ public static class SuperuserLocaleZhCn
 		d["at {0}"] = "位于 {0}";
 		d["s&box doesn't let addons time C# components, so only their counts are shown."] = "s&box 不允许插件测量 C# 组件耗时，因此仅显示数量。";
 		d["sBreen · ms"] = "sBreen · 毫秒";
-		d["sBreen module"] = "sBreen 模块";
 		d["ms/tick"] = "毫秒/刻";
 	}
 
@@ -1053,5 +1053,46 @@ public static class SuperuserLocaleZhCn
 		d["Slay, freeze, jail, teleport, spectate, god, health, cleanup, map change, server lock, announcements and scheduled actions."] = "处决、冻结、关押、传送、旁观、无敌、生命值、清理、换图、锁定服务器、公告及定时操作。";
 		d["Staff-set prefixes before names on the scoreboard, nameplates and a body tag, with animated effects."] = "管理员在计分板、名牌及角色标识中设置名字前缀，支持动态效果。";
 		d["Only owners, their buddies and higher ranks may move, tool, damage or remove a prop."] = "仅所有者、好友及更高职级可移动、使用工具、破坏或移除道具。";
+	}
+
+	static void ExternalAddons( Dictionary<string, string> d )
+	{
+		d["External addon"] = "外部插件";
+		d["External addon: full code from the Steam Workshop. It isn't sandboxed, and the Superuser registry didn't review it."] = "外部插件：来自 Steam 创意工坊的完整代码。它不在沙盒中运行，也未经 Superuser 注册表审核。";
+		d["External: {0}"] = "外部：{0}";
+		d["Package unknown"] = "来源包未知";
+		d["Workshop ID {0}"] = "创意工坊 ID {0}";
+		d["Workshop ID"] = "创意工坊 ID";
+		d["Workshop page"] = "创意工坊页面";
+		d["External"] = "外部";
+		d["Turn on {0}?"] = "启用 {0}？";
+		d["This is full code, not a sandboxed module. It can do anything on this server, and it already runs while the addon is mounted. Turn it on only if you trust its author."] = "这是完整代码，不是沙盒模块。它可以在此服务器上做任何事，而且只要插件已挂载就已经在运行。仅在信任作者时启用。";
+		d["Through Superuser"] = "通过 Superuser 执行";
+		d["This addon doesn't name the permissions it adds, so an update can add more without asking you again."] = "此插件没有说明它添加的权限，因此更新可能会添加更多权限而不再次询问你。";
+		d["Permissions it adds"] = "它添加的权限";
+		d["Permissions it asks for"] = "它请求的权限";
+		d["Turn on"] = "启用";
+		d["Only an owner can turn on an external addon."] = "只有所有者可以启用外部插件。";
+		d["This part of the addon failed. The console says why."] = "插件的这一部分出错了。控制台会说明原因。";
+		d["Too many requests. Wait a moment."] = "请求过多，请稍候。";
+		d["The server didn't answer."] = "服务器没有响应。";
+		d["Can kick players without a staff member asking."] = "无需管理人员要求即可踢出玩家。";
+		d["Can kick players when a staff member uses it."] = "管理人员使用它时可以踢出玩家。";
+		d["Can ban players without a staff member asking."] = "无需管理人员要求即可封禁玩家。";
+		d["Can ban players when a staff member uses it."] = "管理人员使用它时可以封禁玩家。";
+		d["Can lift bans without a staff member asking."] = "无需管理人员要求即可解除封禁。";
+		d["Can lift bans when a staff member uses it."] = "管理人员使用它时可以解除封禁。";
+		d["Can change players' ranks without a staff member asking."] = "无需管理人员要求即可更改玩家等级。";
+		d["Can change players' ranks when a staff member uses it."] = "管理人员使用它时可以更改玩家等级。";
+		d["Can mute players without a staff member asking."] = "无需管理人员要求即可禁言玩家。";
+		d["Can mute players when a staff member uses it."] = "管理人员使用它时可以禁言玩家。";
+		d["Can unmute players without a staff member asking."] = "无需管理人员要求即可解除禁言。";
+		d["Can unmute players when a staff member uses it."] = "管理人员使用它时可以解除禁言。";
+		d["Can warn players without a staff member asking."] = "无需管理人员要求即可警告玩家。";
+		d["Can warn players when a staff member uses it."] = "管理人员使用它时可以警告玩家。";
+		d["Can remove warnings without a staff member asking."] = "无需管理人员要求即可移除警告。";
+		d["Can remove warnings when a staff member uses it."] = "管理人员使用它时可以移除警告。";
+		d["Can add staff notes without a staff member asking."] = "无需管理人员要求即可添加管理备注。";
+		d["Can add staff notes when a staff member uses it."] = "管理人员使用它时可以添加管理备注。";
 	}
 }

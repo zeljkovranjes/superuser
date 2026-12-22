@@ -40,7 +40,8 @@ public static class SuperuserMenuModuleLists
 		{
 			var failed = Failed( entry );
 			if ( tab == "running" && !entry.IsRunning || tab == "off" && (entry.IsRunning || failed) || tab == "failed" && !failed ) continue;
-			if ( source != "" && source != Source( state, entry ) ) continue;
+			// "modules" is everything sBreen: the other half of the external addons
+			if ( source == "modules" ? entry.External : source != "" && source != Source( state, entry ) ) continue;
 			if ( configured is not null && (!entry.IsRunning || !configured.Contains( entry.Id )) ) continue;
 			if ( search != "" && !Matches( state, entry, search ) ) continue;
 			matches.Add( entry );
@@ -64,6 +65,7 @@ public static class SuperuserMenuModuleLists
 
 	static string Source( SuperuserHostState state, SuperuserModuleEntry entry )
 	{
+		if ( entry.External ) return "external";
 		var projects = state.Modules.Scripts.Projects;
 		return projects.ContainsKey( entry.Id ) && projects[entry.Id].Registry ? "registry" : "local";
 	}
@@ -78,14 +80,25 @@ public static class SuperuserMenuModuleLists
 		json["author"] = JsonValue.Create( entry.Author );
 		json["running"] = JsonValue.Create( entry.IsRunning );
 		var projects = state.Modules.Scripts.Projects;
-		if ( projects.ContainsKey( entry.Id ) && projects[entry.Id].Program is SBProgram program && !program.Sidebar )
+		if ( entry.External )
+		{
+			json["external"] = JsonValue.Create( true );
+			// An addon that wants an entry in the sidebar registers a page
+			json["sidebar"] = JsonValue.Create( false );
+			// Whoever runs one of its commands reads what that may do
+			json["declared"] = JsonValue.Create( entry.Declared );
+		}
+		else if ( projects.ContainsKey( entry.Id ) && projects[entry.Id].Program is SBProgram program && !program.Sidebar )
 			json["sidebar"] = JsonValue.Create( false );
 		if ( !details ) return json;
 		json["problem"] = JsonValue.Create( Failed( entry ) ? entry.Reason : "" );
-		json["description"] = JsonValue.Create( state.Modules.Describe( entry.Id ) );
+		json["description"] = JsonValue.Create( entry.External ? entry.Description : state.Modules.Describe( entry.Id ) );
 		json["source"] = JsonValue.Create( Source( state, entry ) );
-		json["enabled"] = JsonValue.Create( entry.Id != "" && state.Data.Modules.IsEnabled( entry.Id ) );
+		json["enabled"] = JsonValue.Create( entry.Id != "" && state.Modules.IsEnabled( state, entry ) );
 		json["requires"] = SuperuserMenuJson.Texts( entry.Requires );
+		if ( !entry.External ) return json;
+		json["workshop"] = JsonValue.Create( entry.Package );
+		json["notice"] = JsonValue.Create( entry.Notice );
 		return json;
 	}
 
@@ -100,7 +113,7 @@ public static class SuperuserMenuModuleLists
 			permissions.Add( SuperuserSettingsFiles.AllowNoclip );
 		json["added"] = JsonValue.Create( Added( commands.Count, permissions.Count ) );
 		if ( !full ) return json;
-		json["package"] = JsonValue.Create( state.Modules.PackageIdent( entry.Id ) );
+		json["package"] = JsonValue.Create( entry.External ? entry.Package : state.Modules.PackageIdent( entry.Id ) );
 		json["commands"] = SuperuserMenuJson.Texts( commands );
 		json["permissions"] = SuperuserMenuJson.Texts( permissions );
 		json["sections"] = SuperuserMenuJson.Texts( state.Menu.Lists( entry.Id ) );

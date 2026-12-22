@@ -65,6 +65,7 @@ public sealed class SuperuserHostState
 	int _catalogNumber;
 	Dictionary<string, float> _slowNoticed = new Dictionary<string, float>();
 	SuperuserRateLimiter _limiter = new SuperuserRateLimiter( 8, 1 );
+	SuperuserRateLimiter _addonLimiter = new SuperuserRateLimiter( 30, 20 );
 	HashSet<string> _gagged = new HashSet<string>();
 	Dictionary<string, string> _muteReasons;
 	List<string> _notices = new List<string>();
@@ -444,6 +445,15 @@ public sealed class SuperuserHostState
 	/// </summary>
 	public bool Rejoining { get; private set; }
 
+	/// <summary>A module hears OnJoin later than it happened: <see cref="Rejoining"/> is as it was then.</summary>
+	public void DuringRejoin( bool again, System.Action call )
+	{
+		var outer = Rejoining;
+		Rejoining = again;
+		try { call(); }
+		finally { Rejoining = outer; }
+	}
+
 	/// <summary>After the modules (re)started: the new instances hear OnJoin for every player already online.</summary>
 	public void RejoinModules() => RejoinChanged( null );
 
@@ -475,6 +485,7 @@ public sealed class SuperuserHostState
 		var key = connection.Id.ToString();
 		ForgetPlayer( key );
 		_limiter.Forget( key );
+		_addonLimiter.Forget( key );
 		_answered.Forget( key );
 		ForgetCatalog( key );
 		_slowNoticed.Remove( key );
@@ -486,16 +497,18 @@ public sealed class SuperuserHostState
 		Activity.Combat.Forget( steamId );
 		if ( _joined.Contains( key ) ) Activity.ConnectionChanged( this, steamId, connection.DisplayName, "left" );
 		var leftVanished = Vanish.IsVanished( steamId );
-		Vanish.Left( this, host, connection );
 		_catalogsDirty = true;
 		Menu.Left( connection, steamId, leftVanished );
 		Settings.Left( connection );
 		Evasion.Left( connection );
 		// A departure found by polling has lost its Steam ID: the one it arrived with is kept
 		if ( steamId is not null ) JoinWatch.Left( steamId );
+		if ( steamId is not null ) Modules.Addons.Routes.Forget( steamId );
 		Departures.Left( key, Now(), leftVanished );
 		// Only players the modules were told joined, once: a departure found by polling has lost its Steam ID
 		if ( _joined.Remove( key ) ) Modules.Leave( this, connection );
+		// After the modules heard of it: until then they can still tell that this player was hidden
+		Vanish.Left( this, host, connection );
 		if ( steamId is not null && EndTest( steamId ) ) Rebuild( host );
 	}
 
@@ -852,7 +865,9 @@ public sealed class SuperuserHostState
 		}
 
 		if ( rank == "" ) return;
-		Audit( Guid.NewGuid().ToString(), SuperuserAuditStage.Outcome, SuperuserRankResolver.Console, "Module " + owner, "grant", $"{key} {rank}", null, "success",
+		var entry = Modules.Entry( owner );
+		var source = entry is not null && entry.External ? SuperuserAddonRules.Label( entry.Title, owner ) : "Module " + owner;
+		Audit( Guid.NewGuid().ToString(), SuperuserAuditStage.Outcome, SuperuserRankResolver.Console, source, "grant", $"{key} {rank}", null, "success",
 			$"Default grant by {owner}: {rank} may use {key}." );
 	}
 
@@ -1078,6 +1093,9 @@ public sealed class SuperuserHostState
 		return _limiter.Allow( caller.Id.ToString(), RealTime.Now, 1 );
 	}
 
+	/// <summary>All requests to external addons together: a player can't fill the server's frame through many routes at once.</summary>
+	public bool SpendAddonRequest( Connection caller ) => _addonLimiter.Allow( caller.Id.ToString(), RealTime.Now, 1 );
+
 	bool AcceptCommand( SuperuserHost host, Connection caller, string key )
 	{
 		if ( SpendRequest( caller ) ) return true;
@@ -1181,16 +1199,33 @@ public sealed class SuperuserHostState
 
 	public SuperuserInvocation Invocation => _invocation;
 
+	/// <summary>The module command being run now; null for none.</summary>
 	public void BeginInvocation( SuperuserInvocation invocation ) => _invocation = invocation;
 
-	public void EndInvocation() => _invocation = null;
-
-	public void BeginEvent() => _cancelled = false;
+	public void BeginEvent()
+	{
+		_cancelled = false;
+		CancelReason = "";
+	}
 
 	/// <summary>Whether a module cancelled the event since <see cref="BeginEvent"/>.</summary>
 	public bool Cancelled => _cancelled;
 
-	public void Cancel() => _cancelled = true;
+	/// <summary>What the player is told about it; "" for nothing.</summary>
+	public string CancelReason { get; private set; } = "";
+
+	public void Cancel( string reason = "" )
+	{
+		_cancelled = true;
+		CancelReason = reason;
+	}
+
+	/// <summary>An event inside another one ended: the outer one's answer is as it was.</summary>
+	public void ResumeEvent( bool cancelled, string reason )
+	{
+		_cancelled = cancelled;
+		CancelReason = reason;
+	}
 
 	// ---- Audit, notices, saving
 
@@ -1213,6 +1248,7 @@ public sealed class SuperuserHostState
 		}
 		problem = change.Apply( _data, now );
 		if ( problem is not null ) return SuperuserCommandResult.Refused( "failed", problem );
+		if ( Modules.AnyAddon() ) change.Tell( Modules.Addons.News, _data, now );
 		Menu.DataChanged();
 		return null;
 	}

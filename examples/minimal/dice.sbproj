@@ -1,0 +1,14 @@
+{
+  "Title": "Dice",
+  "Type": "addon",
+  "Org": "local",
+  "Ident": "dice",
+  "Schema": 1,
+  "IncludeSourceFiles": false,
+  "Resources": "",
+  "PackageReferences": [],
+  "Metadata": {
+    "ParentPackage": "facepunch.sandbox",
+    "Summary": "Superuser addon example: one command, one setting, one event."
+  }
+}

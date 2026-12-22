@@ -24,6 +24,18 @@ public sealed class SuperuserMenuModule
 	public string Source { get; set; } = "local";
 	public string Package { get; set; } = "";
 
+	/// <summary>A class from another Workshop addon (<see cref="SuperuserAddonMark"/>). Every staff member's menu knows this; the next three only viewers of Modules.</summary>
+	public bool External { get; set; }
+
+	/// <summary>Its Workshop ID as the engine reports it; "" when that can't be told.</summary>
+	public string Workshop { get; set; } = "";
+
+	/// <summary>The permissions it declares, comma separated.</summary>
+	public string Declared { get; set; } = "";
+
+	/// <summary>What changed since an owner turned it on; "" for nothing.</summary>
+	public string Notice { get; set; } = "";
+
 	/// <summary>Whether it is switched on (it may still have failed to start: see <see cref="Problem"/>).</summary>
 	public bool Enabled { get; set; }
 

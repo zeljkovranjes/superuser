@@ -68,6 +68,7 @@ public sealed class SuperuserSettings
 		_registry.Refresh( state.Data.Settings, module );
 		Version++;
 		foreach ( var key in keys ) state.Modules.SettingChanged( module, key );
+		if ( state.Modules.AnyAddon() ) foreach ( var key in keys ) state.Modules.Addons.News.Add( "setting", key );
 		if ( keys.Contains( SBTrustedList.Key ) )
 		{
 			var hub = SBHub.Find();

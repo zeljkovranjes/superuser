@@ -104,6 +104,9 @@ public sealed class SBRuntime
 			if ( project.Program is not null ) plan.Installed.Add( project.Id, project.Program );
 			if ( state.Data.Modules.IsKnown( project.Id ) && !state.Data.Modules.IsEnabled( project.Id ) ) plan.Disabled.Add( project.Id );
 		}
+		// Running external addons count as installed: a module may import them, and no release can replace them
+		foreach ( var entry in state.Modules.Entries() )
+			if ( entry.External && state.Modules.Addons.Program( entry.Id ) is SBProgram addon && !plan.Installed.ContainsKey( entry.Id ) ) plan.Installed.Add( entry.Id, addon );
 		return plan;
 	}
 

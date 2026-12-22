@@ -218,6 +218,7 @@ public sealed class SUPerfServer
 			if ( hooks.Rules.ContainsKey( "cooldownSec" ) ) Cooldown = hooks.Rules["cooldownSec"];
 			if ( hooks.Alert != "" ) AlertText = hooks.Alert;
 		}
+		host.State.Modules.Addons.Roll( now, elapsed, Ticks );
 		_limit = SpikeLimit < 0 ? SUPerfFrames.DefaultLimit( Budget ) : SpikeLimit;
 		var avg = _frames.Total / _frames.Count;
 		var load = SUPerfFrames.Load( _frames.Total, elapsed );
@@ -364,6 +365,7 @@ public sealed class SUPerfServer
 		if ( Spikes.Count == 48 ) { Spikes.RemoveAt( 0 ); FirstSpike++; }
 		Spikes.Add( spike );
 		_signal = spike["ms"].GetValue<double>();
+		host.State.Modules.Addons.News.Add( "spike", _signal );
 		_signalAwake = awake;
 		_pending = true;
 		var limited = spike["limited"].GetValue<bool>() ? " · partial survey" : "";

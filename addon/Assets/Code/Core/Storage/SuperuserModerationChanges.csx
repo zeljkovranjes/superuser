@@ -189,6 +189,17 @@ public static class SuperuserModerationChanges
 		return problem;
 	}
 
+	/// <summary>Names the records a revoke or rollback changed (an edited one is still the same punishment).</summary>
+	public static void Tell( JsonObject change, SuperuserAddonNews news, SuperuserData data, long now )
+	{
+		var type = Type( change, "change" );
+		if ( type == RevokeType ) news.Record( data.Ledger.ById( Text( change, "record" ) ), true, now );
+		else if ( type == RecordType ) news.Record( data.Ledger.ById( Text( SuperuserJson.Object( change, "record", "change" ), "id" ) ), false, now );
+		if ( type != RollbackType ) return;
+		var steps = SuperuserJson.Array( change, "steps", MaximumSteps, "change" );
+		for ( var i = 0; i < steps.Count; i++ ) Tell( SuperuserJson.Item( steps, i, "change" ), news, data, now );
+	}
+
 	static string Type( JsonObject json, string where ) => SuperuserJson.Text( json, "type", SuperuserKey.MaximumLength, where );
 
 	static string Text( JsonObject json, string name ) => SuperuserJson.Text( json, name, SuperuserModerationRecord.MaximumReasonLength, "change" );

@@ -542,7 +542,7 @@ public sealed class SBHub : Component, Component.INetworkListener
 		{
 			runtime.Previous( id, Get( input, "hash", 64 ) );
 			if ( state.IsMigrated ) throw new Exception( "Only the original host can change modules." );
-			var change = state.Modules.Toggle( state, host, id, false );
+			var change = state.Modules.Toggle( state, host, actor, id, false );
 			if ( change.Outcome != "success" ) throw new Exception( change.Message );
 		}
 		else if ( op == "remove" )

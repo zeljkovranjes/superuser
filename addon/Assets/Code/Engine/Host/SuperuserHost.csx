@@ -46,6 +46,42 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 	/// <summary>The host's state; null on other machines.</summary>
 	public SuperuserHostState State => _state;
 
+	/// <summary>External addons on this machine: their HUD and the answers they wait for.</summary>
+	public SuperuserAddonClient Addons { get; private set; } = new SuperuserAddonClient();
+
+	/// <summary>A request from this player's machine to an external addon; <see cref="SuperuserAddons.Ask"/> checks it.</summary>
+	[Rpc.Host]
+	public void AddonAsk( string id, string route, string body )
+	{
+		if ( _state is null || !_state.IsReady || Rpc.Caller is null ) return;
+		_state.Performance.Traffic( "RPC · AddonAsk" );
+		_state.Modules.Addons.Ask( _state, this, Rpc.Caller, id, route, body );
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void AddonAnswer( string id, bool ok, string text )
+	{
+		if ( FromHost() ) Addons.Answered( id, ok, text );
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void AddonHud( string views )
+	{
+		if ( FromHost() ) Addons.Show( views );
+	}
+
+	public void SendAddonAnswer( Connection to, string id, bool ok, string text )
+	{
+		if ( to == Connection.Local ) Addons.Answered( id, ok, text );
+		else using ( Rpc.FilterInclude( to ) ) AddonAnswer( id, ok, text );
+	}
+
+	public void SendAddonHud( Connection to, string views )
+	{
+		if ( to == Connection.Local ) Addons.Show( views );
+		else using ( Rpc.FilterInclude( to ) ) AddonHud( views );
+	}
+
 	/// <summary>What this machine heard from the host (every machine).</summary>
 	public SuperuserClientState Client => _client;
 	public SUPerfClient PerfClient { get; private set; } = new SUPerfClient();
@@ -121,6 +157,7 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 
 		_chatClient.Update( this );
 		_client.Update( this );
+		Addons.Update( this );
 		if ( PerfClient.Active ) PerfClient.Update( this );
 		Shots.Update( this );
 		Vanish.Update( this );
@@ -194,6 +231,8 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 	public void OnBecameHost( Connection previousHost )
 	{
 		_tookOver = true;
+		// The engine doesn't call OnHostChanged on the new host itself
+		Addons.Clear();
 		var started = _state;
 		_state = null;
 		if ( started is not null ) started.Retire();
@@ -204,6 +243,7 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 	public void OnHostChanged( Connection previousHost, Connection newHost )
 	{
 		_client.HostChanged();
+		Addons.Clear();
 		PerfClient.Reset();
 		_versions?.Stop();
 		Chatbox.Stop();
@@ -220,6 +260,8 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 			if ( _pendingChat.Count > 0 ) RecordPublicChat();
 			SBTrainingHost.Shutdown();
 			SUPerfActions.Cancel( _state );
+			// Addons keep objects and game hooks of their own: they hear of the map change while the scene still stands
+			_state.Modules.DropAddons( _state, "The map changed or the server is stopping." );
 			_state.Performance.Stages.Release();
 			_state.Flush();
 		}
@@ -227,6 +269,7 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 		_chatClient.Stop();
 		if ( _shots is not null ) _shots.Stop();
 		if ( _vanish is not null ) _vanish.Clear( this );
+		Addons.Clear();
 	}
 
 	/// <summary>A player's command request (see <see cref="SuperuserRequest"/>); validated, rate limited and answered privately.</summary>
@@ -525,6 +568,13 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 		if ( command != "" )
 		{
 			_state.ChatCommand( this, sender, text );
+			return;
+		}
+
+		if ( _state.Modules.AddonMayCancel( _state, "OnChat", module => module.OnChat( sender, text ) ) )
+		{
+			e.Suppress = true;
+			if ( _state.Modules.CancelledWhy != "" ) _state.Notify( this, sender, _state.Modules.CancelledBy + ": " + _state.Modules.CancelledWhy );
 			return;
 		}
 

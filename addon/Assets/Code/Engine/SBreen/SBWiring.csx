@@ -34,6 +34,7 @@ public sealed class SBWiring
 				if ( view.Kind == "ui.tab" && view.Surface.Contains( '/' ) ) view.Spec.Args[view.Spec.Args.ContainsKey( "surface" ) ? "surface" : "0"] = Slot( state, view.Surface );
 			_roots.AddRange( views );
 		}
+		_roots.AddRange( state.Modules.Addons.Views.Rows() );
 		_revision = revision;
 		_settings = state.Settings.Version;
 	}

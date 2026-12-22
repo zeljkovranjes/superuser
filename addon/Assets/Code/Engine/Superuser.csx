@@ -1,13 +1,17 @@
 /// <summary>
-/// Superuser for module code. On the host: register commands, permissions and settings (in Start), read a command's
-/// arguments and reply (in OnCommand), read settings, keep the module's own files, cancel the event being handled,
-/// check ranks, run commands and message players. On a player's machine only <see cref="Run"/> works: it asks the
-/// host, which checks everything again.
+/// Addon API. What an addon asks Superuser for. On the server: register commands, permissions, settings, UI and routes
+/// (in Start), read a command's arguments and reply (in OnCommand), read settings, ranks and punishments, cancel the
+/// event being handled, and message players. On a player's machine only <see cref="Ask"/> works:
+/// it asks the server, which checks everything again. The contract is what docs/addon-api.md lists; anything else can
+/// change with any version, also when a script can reach it.
 /// </summary>
 public static class Superuser
 {
+	/// <summary>The version of the addon API this Superuser has.</summary>
+	public const int ApiVersion = SuperuserModulePlan.CurrentApi;
+
 	/// <summary>Runs a command line on the host as <c>caller</c> (null: the server console) and answers them privately. Elsewhere it asks the host as the local player.</summary>
-	public static void Run( Connection caller, string line )
+	internal static void Run( Connection caller, string line )
 	{
 		var host = SuperuserHost.Find( Game.ActiveScene );
 		if ( host is null ) throw new Exception( "Superuser isn't running in this scene." );
@@ -27,7 +31,7 @@ public static class Superuser
 	/// as JSON: {"id","outcome","text"} plus "undo" (lines, '\n' between them) when it can be undone. For a module page
 	/// that answers its own staff with the real reason, also when the command was refused before the module ran.
 	/// </summary>
-	public static string RunAnswer( Connection caller, string line )
+	internal static string RunAnswer( Connection caller, string line )
 	{
 		var host = SuperuserHost.Find( Game.ActiveScene );
 		if ( host is null || host.State is null ) throw new Exception( "Superuser isn't running on this machine." );
@@ -44,7 +48,7 @@ public static class Superuser
 	/// the audit. The reason may hold any text; control characters become spaces. Null when they were kicked, else why
 	/// not in plain words.
 	/// </summary>
-	public static string Kick( Connection player, string reason, string actorLabel )
+	internal static string Kick( Connection player, string reason, string actorLabel )
 	{
 		var id = SuperuserHostState.PlayerId( player );
 		if ( id is null ) return "There is no player to kick, or their Steam ID couldn't be read.";
@@ -56,7 +60,7 @@ public static class Superuser
 	/// way as <see cref="Kick"/>: /ban's checks, journal, audit, moderation history and ban screen. Null when banned,
 	/// else why not in plain words.
 	/// </summary>
-	public static string Ban( string steamId, long seconds, string reason, string actorLabel )
+	internal static string Ban( string steamId, long seconds, string reason, string actorLabel )
 	{
 		if ( !SuperuserSteamId.IsValid( steamId ) ) return $"'{steamId}' isn't a Steam ID.";
 		if ( seconds < 0 ) return "A ban can't last less than nothing.";
@@ -121,9 +125,113 @@ public static class Superuser
 		var state = State();
 		var owner = state.Modules.Registering;
 		if ( owner == "" ) throw new Exception( "Register permissions in your module's Start()." );
+		var addon = state.Modules.Entry( owner );
+		if ( addon.External && addon.Declared != "" && !SuperuserAddonRules.List( addon.Declared ).Contains( key ) )
+			throw new Exception( $"Add '{key}' to Permissions(): the owner approves that list." );
 		var problem = state.RegisterPermission( owner, key, title, description, defaultRank );
 		if ( problem is not null ) throw new Exception( problem );
 		state.SetPermissionCategory( key, category );
+	}
+
+	// ---- UI, routes and sBreen: registered in Start, gone when the addon stops. Panels are named by their class
+
+	/// <summary>
+	/// A page in the menu's sidebar for staff holding <paramref name="permission"/> ("" any staff member).
+	/// <paramref name="panel"/> names your class derived from <see cref="SuperuserPanel"/>; <paramref name="icon"/> is one of
+	/// Superuser's icons ("" for the default). <paramref name="name"/> is one lowercase word, unique in your addon.
+	/// </summary>
+	public static void Page( string name, string title, string icon, string panel, string permission ) => View( SuperuserAddonView.Page, name, title, icon, panel, "", permission );
+
+	/// <summary>A tab on every player's profile. The panel's <see cref="SuperuserPanel.SteamId"/> is that player.</summary>
+	public static void ProfileTab( string name, string title, string panel, string permission ) => View( SuperuserAddonView.Profile, name, title, "", panel, "", permission );
+
+	/// <summary>A card on the menu's Home page.</summary>
+	public static void HomeCard( string name, string title, string panel, string permission ) => View( SuperuserAddonView.Home, name, title, "", panel, "", permission );
+
+	/// <summary>Your own panel above the addon's settings, for staff who may see them. One for each addon.</summary>
+	public static void SettingsPanel( string panel, string permission ) => View( SuperuserAddonView.Settings, "settings", "", "", panel, "", permission );
+
+	/// <summary>A panel over the game for every player holding <paramref name="permission"/> ("" everyone), menu open or not. It lets the mouse through.</summary>
+	public static void Hud( string name, string panel, string permission ) => View( SuperuserAddonView.Hud, name, "", "", panel, "", permission );
+
+	/// <summary>
+	/// An action on a player: a button on their profile and in their right-click menu. It opens the form of
+	/// <paramref name="command"/>, one of your commands whose first argument is a player. Staff see it only when they
+	/// may run the command on that player. Register the command first.
+	/// </summary>
+	public static void PlayerAction( string name, string title, string icon, string command )
+	{
+		var state = State();
+		var descriptor = state.Dispatcher.Find( command );
+		if ( descriptor is null || descriptor.Name != command || state.Dispatcher.OwnerOf( command ) != state.Modules.Registering )
+			throw new Exception( $"Player action '{name}': register your command '{command}' first." );
+		if ( descriptor.Arguments.Count == 0 || descriptor.Arguments[0].Kind != SuperuserArgumentKind.Player )
+			throw new Exception( $"Player action '{name}': the first argument of /{command} must be a player." );
+		View( SuperuserAddonView.Action, name, title, icon, "", command, "" );
+	}
+
+	static void View( string kind, string name, string title, string icon, string panel, string command, string permission )
+	{
+		var state = State();
+		var owner = Registering( state, "UI" );
+		if ( (permission ?? "") != "" && !state.IsPermission( permission ) ) throw new Exception( $"'{name}': register its permission '{permission}' first." );
+		if ( kind != SuperuserAddonView.Action && (string.IsNullOrEmpty( panel ) || TypeLibrary.GetType( panel ) is null) )
+			throw new Exception( $"'{name}': there is no class '{panel}'. Give the name of your class derived from SuperuserPanel." );
+		var view = new SuperuserAddonView
+		{
+			Owner = owner, Kind = kind, Name = name ?? "", Title = SBChatText.Clean( title ?? "", 256 ), Icon = SuperuserIconGlyphs.Of( icon ?? "" ) == "" ? "module" : icon,
+			Panel = panel ?? "", Command = command ?? "", Permission = permission ?? ""
+		};
+		var problem = state.Modules.Addons.Views.Register( view );
+		if ( problem is not null ) throw new Exception( problem );
+	}
+
+	/// <summary>
+	/// A request players' machines may send, answered by <see cref="SuperuserModule.OnAsk"/>. Superuser refuses a sender without
+	/// <paramref name="permission"/> ("" lets every player ask), a body longer than <paramref name="maximumLength"/>
+	/// (0 to 16384 characters), and one who asks more often than <paramref name="perMinute"/> (1 to 600).
+	/// </summary>
+	public static void Route( string name, string permission, int maximumLength, int perMinute )
+	{
+		var state = State();
+		var owner = Registering( state, "routes" );
+		if ( (permission ?? "") != "" && !state.IsPermission( permission ) ) throw new Exception( $"Route '{name}': register its permission '{permission}' first." );
+		var problem = state.Modules.Addons.Routes.Register( owner, owner + "." + name, permission, maximumLength, perMinute );
+		if ( problem is not null ) throw new Exception( problem );
+	}
+
+	/// <summary>
+	/// On a player's machine: asks an addon's route on the server. <paramref name="route"/> is &lt;addon id&gt;.&lt;name&gt;.
+	/// <paramref name="answered"/> gets true and the answer, or false and why not. It is called once, also when the server never answers.
+	/// </summary>
+	public static void Ask( string route, string body, System.Action<bool, string> answered )
+	{
+		var host = SuperuserHost.Find( Game.ActiveScene );
+		if ( host is null ) throw new Exception( "Superuser isn't running in this scene." );
+		host.Addons.Ask( host, route, body, answered );
+	}
+
+	/// <summary>
+	/// A function sBreen modules can call: exports.call( "id@1.0.0+/name", data ). <see cref="SuperuserModule.OnFunction"/>
+	/// answers it. Your Version() must be three numbers.
+	/// </summary>
+	public static void Function( string name ) => Offer( name, true );
+
+	/// <summary>An event sBreen modules can listen to: on( "hook:id@1.0.0+/name" ). Send it with <see cref="SuperuserModule.Raise"/>.</summary>
+	public static void Event( string name ) => Offer( name, false );
+
+	static void Offer( string name, bool function )
+	{
+		var state = State();
+		var problem = state.Modules.Addons.Offer( state.Modules.Entry( Registering( state, "functions and events" ) ), name, function );
+		if ( problem is not null ) throw new Exception( problem );
+	}
+
+	static string Registering( SuperuserHostState state, string what )
+	{
+		var owner = state.Modules.Registering;
+		if ( owner == "" || !state.Modules.Entry( owner ).External ) throw new Exception( $"Register {what} in your addon's Start()." );
+		return owner;
 	}
 
 	// ---- Settings: declared in Start, changed only by staff (set, reset, preset), read here
@@ -134,8 +242,9 @@ public static class Superuser
 	/// at most 64 items). <c>min</c>/<c>max</c> bound numbers and integers. <c>group</c> heads it on the settings page;
 	/// <c>section</c> "" shows it in the module's own section, "settings" on the shared page. Advanced ones are folded.
 	/// Staff may change it with admin.settings.edit or admin.settings.&lt;key&gt;; saved values outlive restarts.
+	/// Kept for modules and addons written before <see cref="SuperuserSettingDescriptor"/>.
 	/// </summary>
-	public static void Setting( string key, string kind, string defaultValue, double min, double max, string choices, string group, string section,
+	internal static void Setting( string key, string kind, string defaultValue, double min, double max, string choices, string group, string section,
 		string title, string description, bool advanced )
 	{
 		var state = State();
@@ -146,10 +255,21 @@ public static class Superuser
 	}
 
 	/// <summary>
+	/// Adds a setting of the addon being started to the Settings page. Its key starts with your ID and a dot. Owners can
+	/// give a rank its own value. Saved values stay when your addon is updated.
+	/// </summary>
+	public static void Setting( SuperuserSettingDescriptor setting )
+	{
+		if ( setting is null ) throw new Exception( "The setting is missing." );
+		Setting( setting.Key, setting.Kind, setting.DefaultValue, setting.Minimum, setting.Maximum, setting.Choices, setting.Heading,
+			setting.IsShared ? SuperuserSettingDefinition.SharedSection : "", setting.Title, setting.Description, setting.IsAdvanced );
+	}
+
+	/// <summary>
 	/// Drops a saved server value or rank override that is still the old stand-in (such as "0" or "-1"), so the
 	/// setting's declared default is what gets saved and shown. Call it in Start, immediately after <see cref="Setting"/>.
 	/// </summary>
-	public static void ReplaceSentinel( string key, string sentinel )
+	internal static void ReplaceSentinel( string key, string sentinel )
 	{
 		var state = State();
 		var owner = state.Modules.Registering;
@@ -177,7 +297,7 @@ public static class Superuser
 	}
 
 	/// <summary>The module's saved value for <paramref name="key"/>, or null when that key was never written.</summary>
-	public static string SavedValue( string key )
+	internal static string SavedValue( string key )
 	{
 		var state = State();
 		var saved = state.Data.Settings.Find( state.Modules.Registering );
@@ -185,7 +305,7 @@ public static class Superuser
 	}
 
 	/// <summary>Writes <paramref name="value"/> as the module's saved server value and refreshes that key when it is declared.</summary>
-	public static void KeepSaved( string key, string value )
+	internal static void KeepSaved( string key, string value )
 	{
 		var state = State();
 		var owner = state.Modules.Registering;
@@ -313,7 +433,7 @@ public static class Superuser
 	/// The module's first preset (built-in, then saved) that the current values in <c>group</c> ("" for all) match, or
 	/// "" when none does (custom). Settings a preset leaves out don't count.
 	/// </summary>
-	public static string SettingPresetOf( string module, string group )
+	internal static string SettingPresetOf( string module, string group )
 	{
 		var state = State();
 		return state.Settings.Registry.PresetOf( module, group, state.Data.Settings );
@@ -322,7 +442,7 @@ public static class Superuser
 	// ---- Tables: typed rows in store.db. Not JSON. columns and kinds are text, int, or bool.
 
 	/// <summary>Writes one row. Null when saved, else why not. The first write defines the columns.</summary>
-	public static string RowPut( string table, string id, List<string> columns, List<string> kinds, List<string> cells )
+	internal static string RowPut( string table, string id, List<string> columns, List<string> kinds, List<string> cells )
 	{
 		if ( !SuperuserKey.IsValid( table ) || !SuperuserKey.IsValid( id ) ) return "The table and the row must be lowercase keys.";
 		string schema;
@@ -350,7 +470,7 @@ public static class Superuser
 	}
 
 	/// <summary>One row's cells, or null when the table or the row is missing.</summary>
-	public static List<string> RowGet( string table, string id )
+	internal static List<string> RowGet( string table, string id )
 	{
 		if ( !SuperuserKey.IsValid( table ) || !SuperuserKey.IsValid( id ) ) return null;
 		var state = State();
@@ -364,7 +484,7 @@ public static class Superuser
 	}
 
 	/// <summary>The row ids in a table, not including its column list.</summary>
-	public static List<string> RowIds( string table )
+	internal static List<string> RowIds( string table )
 	{
 		var ids = new List<string>();
 		if ( !SuperuserKey.IsValid( table ) ) return ids;
@@ -379,7 +499,7 @@ public static class Superuser
 	// ---- Module files: "<module id>.<name>", a JSON object of at most 512 KB, at most 256 files a module
 
 	/// <summary>A module file's JSON object, or null when it was never written. Throws in plain words when it can't be read.</summary>
-	public static string ModuleRead( string name )
+	internal static string ModuleRead( string name )
 	{
 		var state = State();
 		var parts = ModuleFile( state, name );
@@ -394,7 +514,7 @@ public static class Superuser
 	public static bool JoinRepeats() => State().Rejoining;
 
 	/// <summary>Saves a module file (journaled, A/B copies, read back). Null when saved, else why not in plain words.</summary>
-	public static string ModuleWrite( string name, string json )
+	internal static string ModuleWrite( string name, string json )
 	{
 		if ( json is null ) return "Nothing to write: use ModuleDelete to remove a file.";
 		var state = State();
@@ -404,7 +524,7 @@ public static class Superuser
 	}
 
 	/// <summary>Removes a module file. Null when it is gone, else why not.</summary>
-	public static string ModuleDelete( string name )
+	internal static string ModuleDelete( string name )
 	{
 		var state = State();
 		var parts = SuperuserModuleData.Split( name );
@@ -417,7 +537,7 @@ public static class Superuser
 	/// <see cref="SuperuserBackups.KeptModuleDamaged"/> per module are kept), so the module may then remove the file
 	/// without losing it. Null when kept, else why not.
 	/// </summary>
-	public static string ModuleKeepDamaged( string name, string text )
+	internal static string ModuleKeepDamaged( string name, string text )
 	{
 		var state = State();
 		var parts = SuperuserModuleData.Split( name );
@@ -429,7 +549,7 @@ public static class Superuser
 	}
 
 	/// <summary>The names of a module's files (without the module id), sorted.</summary>
-	public static List<string> ModuleFiles( string module )
+	internal static List<string> ModuleFiles( string module )
 	{
 		var state = State();
 		if ( !state.Modules.Has( module ) ) throw new Exception( $"There is no module '{module}'." );
@@ -447,7 +567,7 @@ public static class Superuser
 	/// Registers a menu list of the module being started (&lt;module id&gt;.&lt;name&gt;): staff holding
 	/// <paramref name="permission"/> ("" any staff member) can page it in the menu, answered by the module's MenuPage.
 	/// </summary>
-	public static void MenuList( string list, string permission )
+	internal static void MenuList( string list, string permission )
 	{
 		var state = State();
 		var owner = state.Modules.Registering;
@@ -459,51 +579,17 @@ public static class Superuser
 	}
 
 	/// <summary>Stamp a new investigation event once, not when loading history or reviewing an existing event.</summary>
-	public static long LogArrival() => State().Menu.Audit.NextArrival;
+	internal static long LogArrival() => State().Menu.Audit.NextArrival;
 
 	/// <summary>One of the module's menu lists changed (host only, any time): staff showing it fetch their page again.</summary>
-	public static void MenuChanged( string list )
+	internal static void MenuChanged( string list )
 	{
 		var state = State();
 		if ( state.Menu.ListOwner( list ) is not null ) state.Menu.Bump( list );
 	}
 
 	/// <summary>A module's player badge or profile controls changed. Refresh open profiles, not the roster.</summary>
-	public static void PlayerProfileChanged() => State().Menu.Bump( "profile" );
-
-	/// <summary>
-	/// Puts a problem on Home for staff holding <paramref name="permission"/> ("" any staff member), until cleared or the
-	/// module stops (host only, any time): an id starting with the module's id and a dot (the same id replaces), "red"
-	/// or "amber", one line of title and one of detail, and where Home's click goes (a section id and a key). At most 16 a module.
-	/// </summary>
-	public static void MenuProblem( string id, string permission, string severity, string title, string detail, string section, string key )
-	{
-		var state = State();
-		var owner = (id ?? "").Contains( '.' ) ? id.Substring( 0, id.IndexOf( '.' ) ) : "";
-		if ( state.Modules.Entries().All( entry => entry.Id != owner ) ) throw new Exception( $"Problem id '{id}' must start with your module's id and a dot." );
-		var problem = new SuperuserMenuModuleProblem();
-		problem.Id = id;
-		problem.Owner = owner;
-		problem.Permission = permission ?? "";
-		problem.Severity = severity ?? "";
-		problem.Title = Clip( title );
-		problem.Detail = Clip( detail );
-		problem.Section = section ?? "";
-		problem.Key = key ?? "";
-		var refused = state.Menu.Problem( problem );
-		if ( refused is not null ) throw new Exception( refused );
-	}
-
-	public static void MenuProblemClear( string id )
-	{
-		State().Menu.ClearProblem( id ?? "" );
-	}
-
-	static string Clip( string text )
-	{
-		var value = text ?? "";
-		return value.Length > 256 ? value.Substring( 0, 256 ) : value;
-	}
+	internal static void PlayerProfileChanged() => State().Menu.Bump( "profile" );
 
 	/// <summary>Adds a line to the answer of the command being run.</summary>
 	public static void Reply( string text ) => Invocation().Reply( text );
@@ -518,8 +604,8 @@ public static class Superuser
 		Invocation().Refuse( outcome, text );
 	}
 
-	/// <summary>A command line (no / prefix) that undoes what the command being run did; the admin's Undo runs it. Several may be given.</summary>
-	public static void Undo( string line )
+	/// <summary>A command line (no / prefix) that undoes what the command being run did. Several may be given. An external addon's are dropped.</summary>
+	internal static void Undo( string line )
 	{
 		Invocation().Undo( line );
 	}
@@ -552,18 +638,22 @@ public static class Superuser
 	/// <summary>
 	/// Whether the player with this Steam ID is hidden from <c>viewer</c> (host only): vanished, and the viewer doesn't
 	/// hold admin.vanish. The console (null) sees everyone. Treat a hidden player as offline in anything the viewer
-	/// reads: never resolve them to a live connection or name for such a viewer.
+	/// reads: never resolve them to a live connection or name for such a viewer. A player whose Steam ID is lost (null) is
+	/// hidden from every player.
 	/// </summary>
 	public static bool IsHidden( string steamId, Connection viewer )
 	{
 		var state = State();
-		if ( viewer is null || !state.Vanish.IsVanished( steamId ) ) return false;
+		if ( viewer is null || steamId is not null && !state.Vanish.IsVanished( steamId ) ) return false;
 		var id = SuperuserHostState.PlayerId( viewer );
 		return id is null || !state.Vanish.MayFind( state, id );
 	}
 
-	/// <summary>Cancels the event being handled (damage, spawn, tool, physgun, carry).</summary>
-	public static void Cancel() => State().Cancel();
+	/// <summary>
+	/// Stops what the event being handled is about. For a command and a chat message, the player reads
+	/// <paramref name="reason"/> with your addon's name in front.
+	/// </summary>
+	public static void Cancel( string reason = "" ) => State().Cancel( SBChatText.Clean( reason ?? "", 256 ) );
 
 	/// <summary>Host-side admin gate for cooperating addons. Never substitutes for a network host check.</summary>
 	public static bool IsAdmin( Connection player ) => HasGamePermission( player, "admin" );
@@ -585,10 +675,9 @@ public static class Superuser
 	{
 		var id = SuperuserHostState.PlayerId( player );
 		if ( id is null ) return false;
-		var host = SuperuserHost.Find( Game.ActiveScene );
-		if ( host is null || host.State is null ) throw new Exception( "This part of Superuser runs on the host only." );
-		return host.State.Has( id, permission ) || ((host.State.Resolver is null || !host.State.Resolver.Testing( id ))
-			&& host.State.IsPermission( permission ) && host.State.IsRuntimeOwner( host.Adapter, player ));
+		var state = State();
+		return state.Has( id, permission ) || ((state.Resolver is null || !state.Resolver.Testing( id ))
+			&& state.IsPermission( permission ) && state.IsRuntimeOwner( SuperuserHost.Find( Game.ActiveScene )?.Adapter, player ));
 	}
 
 	/// <summary>
@@ -634,22 +723,25 @@ public static class Superuser
 	/// <summary>
 	/// The ranks whose per-rank values apply to the player, the one that wins first: "owner" for owners, then the groups
 	/// they are in at their highest level, then their parents, "player" for
-	/// those in none. The same ranks <see cref="SettingFor"/> reads. Null when they aren't a player. The list is shared:
-	/// don't change it, and read it again after ranks change (a rank edit gives a new list) instead of keeping it.
+	/// those in none. The same ranks <see cref="SettingFor"/> reads. Null when they aren't a player. A copy: read it again
+	/// after ranks change.
 	/// </summary>
-	public static List<string> RanksOf( Connection player )
+	public static List<string> RanksOf( Connection player ) => SharedRanksOf( player )?.ToList();
+
+	/// <summary>As <see cref="RanksOf"/> without a copy: never change it. A rank edit gives a new list, so comparing lists finds changes.</summary>
+	internal static List<string> SharedRanksOf( Connection player )
 	{
 		var state = State();
 		return state.Settings.Ranks( state, player );
 	}
 
 	/// <summary>Highest direct ranks only, without parent groups. Owners return only owner; unranked players only player.
-	/// Host only. Null for non-players; don't modify or retain the shared list.</summary>
+	/// Host only. Null for non-players. A copy.</summary>
 	public static List<string> DirectRanksOf( Connection player )
 	{
 		var state = State();
 		var id = state.Settings.PlayerId( player );
-		return id is null || state.Resolver is null ? null : state.Resolver.DirectRanks( id );
+		return id is null || state.Resolver is null ? null : state.Resolver.DirectRanks( id )?.ToList();
 	}
 
 	/// <summary>Whether a rank exists on this server: one of its groups (player included), or "owner".</summary>
@@ -660,12 +752,11 @@ public static class Superuser
 	}
 
 	/// <summary>
-	/// Whether <paramref name="actor"/> may decide things for a whole rank: true for the console (null) and owners;
-	/// otherwise the rank must be a group below the actor's level ("owner" never is). The rule per-rank settings use.
+	/// Whether <paramref name="actor"/> may decide things for a whole rank: true for owners, false for null; otherwise the rank must be a group below the actor's level ("owner" never is). The rule per-rank settings use.
 	/// </summary>
 	public static bool RankBelow( Connection actor, string rank )
 	{
-		if ( actor is null ) return true;
+		if ( actor is null ) return false;
 		var id = SuperuserHostState.PlayerId( actor );
 		var state = State();
 		if ( id is null || state.Resolver is null ) return false;
@@ -675,27 +766,56 @@ public static class Superuser
 		return state.Resolver.GroupLevel( rank ) < state.Resolver.Immunity( id );
 	}
 
+	// ---- Players and punishments. These answer for the server and hold nothing back: check IsHidden before you show a player to someone
+
+	/// <summary>The Steam ID of a connection as Superuser writes it, or null when it isn't a player.</summary>
+	public static string SteamIdOf( Connection player ) => SuperuserHostState.PlayerId( player );
+
+	/// <summary>Everyone online, hidden staff included.</summary>
+	public static List<Connection> Players() => State().Players();
+
+	/// <summary>The online player with this Steam ID, or null. Hidden staff are found too.</summary>
+	public static Connection FindPlayer( string steamId ) => State().FindPlayer( steamId );
+
+	/// <summary>A player's highest rank by its ID, online or not: "owner", a group, or "player".</summary>
+	public static string RankOf( string steamId ) => SuperuserSteamId.IsValid( steamId ) ? State().Resolver.RankGroup( steamId ) : SuperuserRanks.PlayerGroup;
+
+	/// <summary>The ban ("ban") or gag ("gag") in force on a player now, or null.</summary>
+	public static SuperuserPunishment ActivePunishment( string steamId, string kind )
+	{
+		if ( kind != "ban" && kind != "gag" ) throw new Exception( "Only \"ban\" and \"gag\" can be in force." );
+		var now = SuperuserHostState.Now();
+		var record = State().Data.Ledger.Active( steamId, kind == "ban" ? SuperuserModerationKind.Ban : SuperuserModerationKind.VoiceGag, now );
+		return record is null ? null : new SuperuserPunishment( record, now );
+	}
+
+	/// <summary>A player's punishments and staff notes, newest first, at most 100. Notes (Kind "note") are for staff only.</summary>
+	public static List<SuperuserPunishment> Punishments( string steamId )
+	{
+		var now = SuperuserHostState.Now();
+		var found = new List<SuperuserPunishment>();
+		var ledger = State().Data.Ledger;
+		for ( int page = 0; page * SuperuserModerationLedger.PageSize < 100; page++ )
+		{
+			var rows = ledger.History( steamId, page ).Records;
+			foreach ( var record in rows ) found.Add( new SuperuserPunishment( record, now ) );
+			if ( rows.Count < SuperuserModerationLedger.PageSize ) break;
+		}
+		return found;
+	}
+
+	/// <summary>One punishment by its full ID, or null.</summary>
+	public static SuperuserPunishment Punishment( string id )
+	{
+		var record = State().Data.Ledger.ById( id );
+		return record is null ? null : new SuperuserPunishment( record, SuperuserHostState.Now() );
+	}
+
 	/// <summary>A line in the player's chat box.</summary>
 	public static void Notify( Connection player, string text )
 	{
 		var host = SuperuserHost.Find( Game.ActiveScene );
 		if ( host is not null && host.State is not null ) host.State.Notify( host, player, text );
-	}
-
-	/// <summary>
-	/// Adds a line about a player online now to their join alert ("CAnticheat: 3 flags in the last 24 h."), e.g. from
-	/// OnJoin, seen by staff holding <c>permission</c> (the module's own review key, e.g. CAnticheat's; or
-	/// admin.players.history): they hear it, and it shows in /alerts with what Superuser found (an ended ban, warning
-	/// points, a ban-evasion score) while the player is online. Lines of one frame go out as one notice. Null when kept
-	/// (or join alerts are off), else why not.
-	/// </summary>
-	public static string JoinAlert( Connection player, string text, string permission )
-	{
-		var state = State();
-		var id = SuperuserHostState.PlayerId( player );
-		if ( id is null ) return "That connection isn't a player.";
-		if ( !SuperuserKey.IsValid( permission ) ) return $"'{permission}' isn't a permission key.";
-		return state.JoinWatch.Flag( state, id, text, permission, true );
 	}
 
 	/// <summary>Physgun grabs and hand pickups of this object reach the modules, where the game has them (players are always watched).</summary>
@@ -714,7 +834,7 @@ public static class Superuser
 	/// admin.players.screenshot open it by id. It shows the game's own rendered frame; a client that never answers is
 	/// recorded as "no answer". Follow it with <see cref="ScreenshotStatus"/>.
 	/// </summary>
-	public static string RequestScreenshot( Connection target, string reason )
+	internal static string RequestScreenshot( Connection target, string reason )
 	{
 		var state = State();
 		var host = SuperuserHost.Find( Game.ActiveScene );
@@ -729,13 +849,13 @@ public static class Superuser
 	/// Where a screenshot is: "waiting" (asked, not here yet), "ok" (kept with its image), "noanswer", "left" (the
 	/// player left first), "failed", or "" for an id the host doesn't keep (never asked, or removed since).
 	/// </summary>
-	public static string ScreenshotStatus( string id ) => State().Screenshots.Status( id );
+	internal static string ScreenshotStatus( string id ) => State().Screenshots.Status( id );
 
 	/// <summary>
 	/// <see cref="RequestScreenshot"/> without an audit entry, for a module's routine captures that it throws away
 	/// with <see cref="DiscardScreenshot"/> (the audit log would hold nothing else). Null when refused.
 	/// </summary>
-	public static string RequestRoutineScreenshot( Connection target, string reason )
+	internal static string RequestRoutineScreenshot( Connection target, string reason )
 	{
 		var state = State();
 		// Its own name: routine captures never use up the budget a module's flag screenshots share
@@ -744,7 +864,7 @@ public static class Superuser
 	}
 
 	/// <summary>Removes a kept screenshot a module asked for and no longer needs. False when it isn't kept.</summary>
-	public static bool DiscardScreenshot( string id )
+	internal static bool DiscardScreenshot( string id )
 	{
 		var state = State();
 		return state.Screenshots.Discard( state, id );
@@ -761,8 +881,9 @@ public static class Superuser
 		return host is not null && host.State is not null && host.State.IsReady;
 	}
 
-	static SuperuserHostState State()
+	internal static SuperuserHostState State()
 	{
+		if ( SuperuserModules.Stopping() is SuperuserHostState stopping ) return stopping;
 		var host = SuperuserHost.Find( Game.ActiveScene );
 		if ( host is null || host.State is null ) throw new Exception( "This part of Superuser runs on the host only." );
 		return host.State;

@@ -10,6 +10,8 @@ public sealed class SuperuserModulesSection : SuperuserMenuSection
 	SuperuserTextField _search;
 	SuperuserButton _local;
 	SuperuserButton _registryChip;
+	SuperuserButton _sBreen;
+	SuperuserButton _external;
 	SuperuserSegmented _modes;
 	SBDocs _docs;
 	Sandbox.UI.Panel _installed;
@@ -102,6 +104,10 @@ public sealed class SuperuserModulesSection : SuperuserMenuSection
 		System.Action configured = () => { _hasSettings = !_hasSettings; Ask( 0 ); };
 		_local = FilterChip.Add( bar, SuperuserLocale.Text( "Local" ), "", local );
 		_registryChip = FilterChip.Add( bar, SuperuserLocale.Text( "Registry" ), "", registry );
+		System.Action sBreen = () => Source( "modules" );
+		System.Action external = () => Source( SuperuserAddonMark.Source );
+		_sBreen = FilterChip.Add( bar, "sBreen", "", sBreen );
+		_external = FilterChip.Add( bar, SuperuserLocale.Text( "External" ), SuperuserLocale.Text( SuperuserAddonMark.Explained ), external );
 		_configured = FilterChip.Add( bar, SuperuserLocale.Text( "Has Settings" ), "", configured );
 		System.Action clear = Clear;
 		_clear = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Clear filters" ), "ghost module-link hidden", clear ) );
@@ -155,6 +161,8 @@ public sealed class SuperuserModulesSection : SuperuserMenuSection
 		_query.Page = number;
 		FilterChip.SetActive( _local, _source == "local" );
 		FilterChip.SetActive( _registryChip, _source == "registry" );
+		FilterChip.SetActive( _sBreen, _source == "modules" );
+		FilterChip.SetActive( _external, _source == SuperuserAddonMark.Source );
 		FilterChip.SetActive( _configured, _hasSettings );
 		_clear.SetClass( "hidden", !Filtered() );
 		_rowsPanel.ScrollOffset = Vector2.Zero;

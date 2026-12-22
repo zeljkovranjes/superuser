@@ -339,6 +339,10 @@ public static class SuperuserMenuHostRows
 		module.Description = Text( json, "description" );
 		module.Source = Text( json, "source" );
 		module.Package = Text( json, "package" );
+		module.External = Bool( json, "external" );
+		module.Workshop = Text( json, "workshop" );
+		module.Declared = Text( json, "declared" );
+		module.Notice = Text( json, "notice" );
 		module.Enabled = Bool( json, "enabled" );
 		module.Requires = Texts( json, "requires" );
 		module.Added = Text( json, "added" );
