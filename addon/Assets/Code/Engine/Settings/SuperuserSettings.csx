@@ -219,6 +219,19 @@ public sealed class SuperuserSettings
 		return items;
 	}
 
+	public static string Editor( SuperuserHostState state, SuperuserSettingDefinition definition )
+	{
+		if ( definition is null ) return "";
+		foreach ( var instance in state.Modules.Scripts.Active )
+		{
+			var program = instance.Program;
+			if ( instance.Failed || definition.Module != program.Id || !definition.Key.StartsWith( program.Id + "." ) ) continue;
+			if ( SBChatLayout.Covers( program, definition.Key.Substring( program.Id.Length + 1 ) ) && instance.Designs?.Active is not null )
+				return program.Title == "" ? program.Id : program.Title;
+		}
+		return "";
+	}
+
 	static List<JsonObject> Matching( SuperuserHostState state, string actor, string section, string search )
 	{
 		var settings = state.Settings;
@@ -231,7 +244,10 @@ public sealed class SuperuserSettings
 			if ( SuperuserSettingActions.OwnersRefusal( state, actor, definition ) is not null ) continue;
 			if ( !SBAssetService.Allowed( state, actor, definition ) ) continue;
 			if ( !Shows( state, actor, definition.Key, definition.Title, definition.Group, definition.Section, section, search ) ) continue;
-			matches.Add( Item( settings._registry, definition ) );
+			var item = Item( settings._registry, definition );
+			var editor = Editor( state, definition );
+			if ( editor != "" ) item["editor"] = JsonValue.Create( editor );
+			matches.Add( item );
 		}
 
 		foreach ( var game in settings.GameSettings( host ) )

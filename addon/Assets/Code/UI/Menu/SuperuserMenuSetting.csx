@@ -19,6 +19,7 @@ public sealed class SuperuserMenuSetting
 
 	/// <summary>The registering module, even when it puts a control in the shared Settings section.</summary>
 	public string Module { get; set; } = "";
+	public string Editor { get; set; } = "";
 	public string Catalog { get; set; } = "";
 	public string ListUI { get; set; } = "";
 	public string Placeholder { get; set; } = "";

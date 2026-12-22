@@ -31,6 +31,12 @@ public static class SBMediaPolicy
 				url = "https://media.giphy.com/media/" + id + "/200w.gif";
 			}
 		}
+		if ( !layout.Surface.Images || !layout.Surface.Gifs )
+		{
+			var lower = url.ToLowerInvariant();
+			var gif = lower.Contains( ".gif" ) || lower.Contains( "giphy.com/" );
+			if ( gif ? !layout.Surface.Gifs : !layout.Surface.Images ) return "";
+		}
 		foreach ( var domain in layout.MediaHosts.Split( ',' ) )
 			if ( host == domain.Trim() ) return url;
 		return "";
@@ -77,15 +83,31 @@ public static class SBMediaPolicy
 		if ( layout is null || !layout.Media ) return false;
 		foreach ( var segment in segments.Items )
 		{
-			var text = segment.Text;
-			for ( var i = 0; i < text.Length; i++ )
+			if ( SBChatText.Field( segment, "type" ) != "span" || SBChatText.Field( segment, "clickCopy" ) != "" || SBChatText.Field( segment, "hover" ) != "" ) continue;
+			var parts = layout.Rich ? SBChatMarkdown.Parse( segment.Text ) : null;
+			if ( parts is null )
 			{
-				if ( text[i] != 'h' && text[i] != 'H' ) continue;
-				var link = Link( text, i );
-				if ( link == "" ) continue;
-				if ( Allowed( link, layout ) ) return true;
-				i += link.Length - 1;
+				if ( InlineMedia( segment.Text, layout ) ) return true;
+				continue;
 			}
+			foreach ( var part in parts )
+			{
+				if ( part.Code || part.Quote ) continue;
+				if ( part.Url != "" ? Allowed( part.Url, layout ) : InlineMedia( part.Text, layout ) ) return true;
+			}
+		}
+		return false;
+	}
+
+	static bool InlineMedia( string text, SBChatLayout layout )
+	{
+		for ( var i = 0; i < text.Length; i++ )
+		{
+			if ( text[i] != 'h' && text[i] != 'H' ) continue;
+			var link = Link( text, i );
+			if ( link == "" ) continue;
+			if ( Allowed( link, layout ) ) return true;
+			// A mention can consume only the first URL. Look for nested destinations as well.
 		}
 		return false;
 	}

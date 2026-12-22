@@ -23,11 +23,14 @@ public sealed class SBChatTrayPicker : Sandbox.UI.Panel
 		_tray = tray;
 		_prefs = SBChatTrayPrefs.Read();
 		AddClass( "sb-tray" );
+		var surface = view.Layout.Surface;
+		SBChatPaint.Apply( this, surface, SBChatSurface.Tray );
+		if ( surface.Get( "traySide" ) == "Left" ) { Style.Right = null; Style.Left = Sandbox.UI.Length.Pixels( 8 ); AddClass( "tray-left" ); }
 		var nav = AddChild<Sandbox.UI.Panel>( "ui-nav sb-tray-nav" );
 		_tabs = nav.AddChild<Sandbox.UI.Panel>( "ui-tabs" ).AddChild( new SuperuserSegmented() );
 		_tabs.AddClass( "tabs" );
 		_tabs.Add( "", SuperuserLocale.Text( "Emoji" ), "", "" );
-		if ( view.Layout.Media ) _tabs.Add( "gifs", SuperuserLocale.Text( "GIFs" ), "", "" );
+		if ( view.Layout.Picker ) _tabs.Add( "gifs", SuperuserLocale.Text( "GIFs" ), "", "" );
 		System.Action<string> tab = ChangeTab;
 		_tabs.Changed = tab;
 		System.Action close = () => { _tray.Cancel(); };
@@ -261,7 +264,7 @@ public sealed class SBChatTrayPicker : Sandbox.UI.Panel
 		if ( key == "escape" ) { Dismiss(); return true; }
 		if ( key == "tab" )
 		{
-			if ( _view.Layout.Media ) _tabs.Set( Gifs ? "" : "gifs", true );
+			if ( _view.Layout.Picker ) _tabs.Set( Gifs ? "" : "gifs", true );
 			return true;
 		}
 		if ( key == "enter" || key == "pad_enter" )

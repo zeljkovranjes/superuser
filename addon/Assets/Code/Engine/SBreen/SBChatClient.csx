@@ -41,7 +41,7 @@ public sealed class SBChatClient
 
 	public void Channels( string json )
 	{
-		if ( string.IsNullOrEmpty( json ) || json.Length > 2048 ) return;
+		if ( string.IsNullOrEmpty( json ) || json.Length > (json[0] == '{' ? SBChatText.MaxPacket : 2048) ) return;
 		if ( json[0] == '[' )
 		{
 			_channels = json;
@@ -53,6 +53,7 @@ public sealed class SBChatClient
 		try
 		{
 			var packet = SuperuserJson.Parse( json );
+			if ( packet.ContainsKey( "rejected" ) && Ready() ) _screen.View.Rejected( SuperuserJson.Text( packet, "rejected", SBChatText.MaxText, "chat" ) );
 			if ( packet.ContainsKey( "muted" ) )
 				SetMuted( packet["muted"].GetValue<bool>(), SuperuserJson.Text( packet, "reason", SuperuserModerationRecord.MaximumReasonLength, "chat" ) );
 		}
@@ -114,9 +115,10 @@ public sealed class SBChatClient
 		if ( _screen.View is null ) return;
 		try
 		{
-			var root = SuperuserJson.Parse( style );
-			var spec = SBChatLayout.Read( root );
-			_screen.View.Configure( spec, ReadRoutes( false ), false );
+			if ( Ready() && _style == style && SuperuserUiSystem.CurrentCallback( _canary ) )
+				_screen.View.Routes( ReadRoutes( false ) );
+			else
+				_screen.View.Configure( SBChatLayout.Read( SuperuserJson.Parse( style ) ), ReadRoutes( false ), false );
 			_screen.View.SetMuted( _muted, _reason );
 			_canary = () => { };
 			_applied = _channels;
@@ -171,7 +173,8 @@ public sealed class SBChatClient
 				var ink = root.ContainsKey( "ink" ) ? SuperuserJson.Text( root, "ink", 7, "chat" ) : "";
 				var reference = sender != "" && channel == "" && root.ContainsKey( "quoteId" ) ? SuperuserJson.Text( root, "quoteId", 32, "chat" ) : "";
 				var reply = reference != "" && root.ContainsKey( "reply" ) ? SuperuserJson.Text( root, "reply", 128, "chat" ) : "";
-				_screen.View.Line( sender, name, channel, color, segments, tag, ink, reference, reply );
+				var style = sender != "" && root.ContainsKey( "rankTitle" ) ? new SBChatSenderStyle( root ) : null;
+				_screen.View.Line( sender, name, channel, color, segments, tag, ink, reference, reply, style, "", root.ContainsKey( "restricted" ) );
 				return;
 			}
 			// Keep routed and module messages in the same native history as ordinary chat.
