@@ -36,8 +36,37 @@ public static class SBPanelTests
 		args.Add( JsonValue.Create( "tone" ) ); args.Add( JsonValue.Create( "#ff0000" ) );
 		if ( SBViewWire.Read( wire, program.Id, 0 ) is not null ) failures.Add( "A forged chart colour reached the renderer." );
 		Actions( failures );
+		LiveViews( failures );
 		Limits( failures );
 		return failures;
+	}
+
+	static void LiveViews( List<string> failures )
+	{
+		var live = "module \"livekit\" {} on(\"permissions\")() { permission.declare(\"livekit.view\",\"View\",\"Read live views.\",\"admin\"); } "
+			+ "ui.profileTab(\"Detail\",perm:\"livekit.view\",order:2); "
+			+ "ui.zoneMap(\"zones\",\"figure\",perm:\"livekit.view\",title:\"Map\",bind:\"picked\",empty:\"None\",emptyIcon:\"my_location\",emptyHint:\"Waiting\"); "
+			+ "ui.table([\"Item\",\"Score\"],[],\"Breakdown\",perm:\"livekit.view\",query:\"rows\",filter:\"picked\",bind:\"picked\",sort:1,descending:true,badge:1,inspect:\"Detail\",empty:\"None\"); "
+			+ "ui.end(); "
+			+ "on(\"ui.query\")(viewer,key,start) { let f=ui.filter(); if key==\"zones\" { ui.zone(\"head\",\"Head\",0.5,\"50%\"); } else { ui.tableRow(\"a\",text.pack(text.pack(\"\",\"One\"),\"50%\"),\"warning\",1,\"tip\"); } } "
+			+ "on(\"stop\")() { print(\"done\"); }";
+		var program = SBCompiler.Compile( live );
+		if ( program.MinSuperuser != SBProgram.LiveViews ) failures.Add( "Live views did not require " + SBProgram.LiveViews + "." );
+		var snapshot = SBViewWire.Tree( program, new Dictionary<string, string>() )[0];
+		var decoded = SBViewWire.Read( SuperuserJson.Parse( Pack( snapshot ).ToJsonString() ), program.Id, 0 );
+		if ( decoded is null || decoded.Children.Count != 2 || decoded.Children[0].Kind != "ui.zoneMap" || decoded.Children[1].Arg( "query", -1, "" ) != "rows" || decoded.Children[1].Arg( "inspect", -1, "" ) != "Detail" )
+			failures.Add( "Live zone map or queried table lost wire attributes." );
+		foreach ( var bad in new List<string> {
+			"module \"bad\" {} ui.page(\"P\"); ui.zoneMap(\"z\",\"triangle\",perm:\"bad.v\"); ui.end();",
+			"module \"bad\" {} ui.page(\"P\"); ui.table([\"A\"],[[\"1\"]],query:\"q\",perm:\"bad.v\"); ui.end();",
+			"module \"bad\" {} ui.page(\"P\"); ui.table([\"A\"],[],perm:\"bad.v\"); ui.end();",
+			"module \"bad\" {} on(\"start\")() { ui.zone(\"head\",\"Head\",0.5); }",
+			"module \"bad\" {} on(\"start\")() { ui.tableRow(\"a\",text.pack(\"\",\"x\")); }",
+			"module \"bad\" {} on(\"start\")() { let x=ui.filter(); }" } )
+		{
+			if ( SBCompiler.Project( new Dictionary<string, string> { { "main.sbreen", bad } } ).Program is not null )
+				failures.Add( "Invalid live view compiled: " + bad );
+		}
 	}
 
 	static void Actions( List<string> failures )

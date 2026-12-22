@@ -308,6 +308,11 @@ public sealed class SBRuntime
 			script.DiscardStart();
 			return;
 		}
+		if ( !script.Failed && script.Listens( "stop" ) )
+		{
+			try { script.Observer( "stop", new List<SBValue>() ); }
+			catch { }
+		}
 		SBPicker.Stop( id );
 		SBHud.Stop( id );
 		script.StopObservations();

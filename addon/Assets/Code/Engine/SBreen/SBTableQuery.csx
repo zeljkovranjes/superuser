@@ -2,15 +2,24 @@
 public sealed class SBTableQuery
 {
 	const int Page = 8;
+	const int TablePage = 20;
+	const int MaxZones = 16;
 	const int Limit = 128;
 	const int DisplayBudget = 120000;
 	JsonArray _rows = new JsonArray();
+	JsonArray _zones;
 	JsonObject _metrics = new JsonObject();
 	HashSet<string> _ids = new HashSet<string>();
 	int _count;
 	int _size;
 	bool _more;
 	string _subject;
+	string _filter = "";
+	string _kind = "ui.records";
+	int _pageIndex;
+	int _columns;
+	SuperuserHostState _state;
+	string _actor = "";
 	public string Permission;
 	JsonObject _meter;
 	List<JsonObject> _entries;
@@ -26,29 +35,58 @@ public sealed class SBTableQuery
 			if ( script.Program.Id != module || !script.Enabled( "" ) ) continue;
 			foreach ( var spec in script.Program.Ui )
 			{
-				if ( spec.Kind != "ui.records" ) continue;
 				var declaration = new SBViewWire { Spec = spec };
-				if ( declaration.Arg( "key", 0, "" ) != key ) continue;
+				if ( spec.Kind == "ui.records" || spec.Kind == "ui.zoneMap" )
+				{
+					if ( declaration.Arg( "key", 0, "" ) != key ) continue;
+				}
+				else if ( spec.Kind == "ui.table" )
+				{
+					if ( declaration.Arg( "query", -1, "" ) != key ) continue;
+				}
+				else continue;
 				if ( !state.Has( actor, declaration.Arg( "perm", -1, "" ) ) ) break;
+				var filter = "";
+				var pageIndex = 0;
+				var target = subject ?? "";
+				if ( (spec.Kind == "ui.table" || spec.Kind == "ui.zoneMap") && target.IndexOf( '\u001f' ) >= 0 )
+				{
+					var parts = target.Split( '\u001f' );
+					if ( parts.Length > 3 ) break;
+					target = parts[0];
+					if ( parts.Length >= 2 && parts[1] != "" )
+					{
+						var allow = spec.Kind == "ui.table" && declaration.Arg( "filter", -1, "" ) != ""
+							|| spec.Kind == "ui.zoneMap" && declaration.Arg( "bind", -1, "" ) != "";
+						if ( !allow ) break;
+						filter = SBChatText.Clean( parts[1], 64 );
+					}
+					if ( parts.Length == 3 && parts[2] != "" )
+					{
+						if ( spec.Kind != "ui.table" || !SuperuserArgumentParser.IsInteger( parts[2] ) ) break;
+						pageIndex = (int)Math.Clamp( SuperuserArgumentParser.ReadInteger( parts[2] ), 0, 9 );
+					}
+				}
 				// Only the inspector accepts a selection. Keep the optional profile scope and validate it independently.
-				var layout = declaration.Arg( "layout", -1, "" );
-				if ( (layout == "feed" || layout == "summary") && string.IsNullOrEmpty( subject ) ) break;
-				var inspector = declaration.Arg( "archive", -1, "" ) != "" && layout == "inspector";
+				var layout = spec.Kind == "ui.records" ? declaration.Arg( "layout", -1, "" ) : "";
+				if ( (layout == "feed" || layout == "summary") && string.IsNullOrEmpty( target ) ) break;
+				var inspector = spec.Kind == "ui.records" && declaration.Arg( "archive", -1, "" ) != "" && layout == "inspector";
 				var selection = "";
 				if ( inspector )
 				{
-					if ( subject is null || subject.Length > 54 ) break;
-					var slash = subject.IndexOf( '/' );
+					if ( target.Length > 54 ) break;
+					var slash = target.IndexOf( '/' );
 					if ( slash >= 0 )
 					{
-						selection = subject.Substring( slash + 1 );
+						selection = target.Substring( slash + 1 );
 						if ( !SBArchiveEntry.ValidId( selection ) || declaration.Arg( "events", -1, "" ) == "" ) break;
-						subject = subject.Substring( 0, slash );
+						target = target.Substring( 0, slash );
 					}
 				}
-				if ( subject != "" && (!state.SeesPlayers( actor ) || !SuperuserSteamId.IsValid( subject ) || SuperuserMenuPlayerLists.Hidden( state, actor, subject )) ) break;
-				var table = new SBTableQuery { Permission = declaration.Arg( "perm", -1, "" ) };
-				table._subject = subject;
+				if ( target != "" && (!state.SeesPlayers( actor ) || !SuperuserSteamId.IsValid( target ) || SuperuserMenuPlayerLists.Hidden( state, actor, target )) ) break;
+				var table = new SBTableQuery { Permission = declaration.Arg( "perm", -1, "" ), _subject = target, _filter = filter, _kind = spec.Kind, _pageIndex = pageIndex, _state = state, _actor = actor };
+				if ( spec.Kind == "ui.table" ) table._columns = declaration.Arg( "columns", 0, "" ).Split( ',' ).Length;
+				if ( spec.Kind == "ui.zoneMap" ) table._zones = new JsonArray();
 				if ( declaration.Arg( "archive", -1, "" ) != "" )
 				{
 					if ( script.Archive is null || !state.Has( actor, SuperuserPermissions.AuditRead ) ) break;
@@ -123,14 +161,26 @@ public sealed class SBTableQuery
 		script.Query = this;
 		try
 		{
-			for ( _start = 0; _start < Limit; _start += Page )
+			if ( _kind == "ui.table" || _kind == "ui.zoneMap" )
 			{
+				_start = _kind == "ui.table" ? _pageIndex * TablePage : 0;
 				_count = 0;
 				_more = false;
 				args[2] = SBDataValue.Int( _start );
 				script.Observer( "ui.query", args, caller );
 				if ( script.Failed ) throw new Exception( "Table query failed." );
-				if ( !_more || _size > DisplayBudget ) break;
+			}
+			else
+			{
+				for ( _start = 0; _start < Limit; _start += Page )
+				{
+					_count = 0;
+					_more = false;
+					args[2] = SBDataValue.Int( _start );
+					script.Observer( "ui.query", args, caller );
+					if ( script.Failed ) throw new Exception( "Table query failed." );
+					if ( !_more || _size > DisplayBudget ) break;
+				}
 			}
 		}
 		finally
@@ -147,9 +197,15 @@ public sealed class SBTableQuery
 		result["version"] = JsonValue.Create( 1 );
 		result["error"] = JsonValue.Create( "" );
 		result["rows"] = _rows;
+		if ( _zones is not null ) result["zones"] = _zones;
 		result["metrics"] = _metrics;
 		if ( _meter is not null ) result["meter"] = _meter;
-		if ( _more ) result["truncated"] = JsonValue.Create( true );
+		if ( _kind == "ui.table" )
+		{
+			result["page"] = JsonValue.Create( _pageIndex );
+			result["hasMore"] = JsonValue.Create( _more );
+		}
+		else if ( _more ) result["truncated"] = JsonValue.Create( true );
 		return result;
 	}
 
@@ -200,11 +256,67 @@ public sealed class SBTableQuery
 		return false;
 	}
 
+	static string CleanTone( string tone )
+	{
+		switch ( tone )
+		{
+			case "muted": case "info": case "ok": case "success": case "warn": case "warning": case "error": case "danger": case "accent": return tone;
+			default: return "";
+		}
+	}
+
 	public SBValue Emit( string name, List<SBValue> args )
 	{
 		if ( name == "ui.subject" ) return SBDataValue.Text( _subject );
+		if ( name == "ui.filter" ) return SBDataValue.Text( _filter );
 		if ( name == "ui.entry" ) return SBDataValue.Text( Entry( SuperuserArgumentParser.ReadInteger( args[0].Text ), args[1].Text ) );
 		if ( name == "ui.more" ) { _more = true; return null; }
+		if ( name == "ui.zone" )
+		{
+			if ( _zones is null || _zones.Count >= MaxZones ) return null;
+			var zoneId = Field( args, 0, 32 );
+			var label = Field( args, 1, 48 );
+			if ( zoneId == "" || label == "" || !_ids.Add( zoneId ) ) return null;
+			var intensity = SuperuserArgumentParser.IsNumber( args[2].Text ) ? Math.Clamp( SuperuserArgumentParser.ReadNumber( args[2].Text ), 0.0, 1.0 ) : 0.0;
+			var zone = new JsonObject();
+			zone["id"] = JsonValue.Create( zoneId );
+			zone["label"] = JsonValue.Create( label );
+			zone["intensity"] = JsonValue.Create( Math.Round( intensity, 4 ) );
+			if ( args.Count > 3 ) zone["detail"] = JsonValue.Create( Field( args, 3, 64 ) );
+			_zones.Add( zone );
+			return null;
+		}
+		if ( name == "ui.tableRow" )
+		{
+			if ( _kind != "ui.table" || _count >= TablePage || _size > DisplayBudget ) return null;
+			var rowId = Field( args, 0, 128 );
+			if ( rowId == "" || rowId != args[0].Text || rowId.Contains( ',' ) || !_ids.Add( rowId ) ) return null;
+			if ( SuperuserSteamId.IsValid( rowId ) && _state is not null && SuperuserMenuPlayerLists.Hidden( _state, _actor, rowId ) ) return null;
+			var fields = SBDatasets.Unpack( args[1].Text, SuperuserUiLimits.MostColumns );
+			if ( fields is null || fields.Count == 0 ) return null;
+			var cells = new JsonArray();
+			for ( int i = 0; i < _columns; i++ ) cells.Add( JsonValue.Create( i < fields.Count ? SBChatText.Clean( fields[i], 128 ) : "" ) );
+			var item = new JsonObject();
+			item["id"] = JsonValue.Create( rowId );
+			item["cells"] = cells;
+			var tone = args.Count > 2 ? CleanTone( Field( args, 2, 12 ) ) : "";
+			if ( tone != "" ) item["tone"] = JsonValue.Create( tone );
+			if ( args.Count > 3 && SuperuserArgumentParser.IsInteger( args[3].Text ) )
+			{
+				var col = (int)SuperuserArgumentParser.ReadInteger( args[3].Text );
+				if ( col >= 0 && col < _columns ) item["badge"] = JsonValue.Create( col );
+			}
+			if ( args.Count > 4 )
+			{
+				var tip = Field( args, 4, 160 );
+				if ( tip != "" ) item["tip"] = JsonValue.Create( tip );
+			}
+			_size += item.ToJsonString().Length;
+			if ( _size > DisplayBudget ) throw new Exception( "Table exceeds its display budget." );
+			_rows.Add( item );
+			_count++;
+			return null;
+		}
 		if ( name == "ui.meter" )
 		{
 			var amount = SuperuserArgumentParser.ReadNumber( args[1].Text );

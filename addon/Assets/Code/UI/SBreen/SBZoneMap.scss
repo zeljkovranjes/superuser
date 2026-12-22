@@ -1,0 +1,130 @@
+@import "/Code/UI/Controls/_tokens.scss";
+
+.sb-zone-map
+{
+	flex-direction: column;
+	flex-shrink: 0;
+	min-width: 0;
+	gap: $s-2;
+	padding: $s-3;
+	background-color: $tone-subtle;
+	border: 1px solid $hairline;
+	border-radius: $radius-popover;
+
+	.hidden { display: none; }
+
+	.zm-head
+	{
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		gap: $s-2;
+		min-width: 0;
+	}
+	.zm-title { font-family: $font-body; font-size: $fs-label; font-weight: 600; color: $text-strong; }
+	.zm-filter { flex-direction: row; align-items: center; gap: $s-2; }
+	.zm-filter-pill
+	{
+		font-family: $font-ui;
+		font-size: $fs-kbd;
+		color: $amber;
+		background-color: rgba( $amber, 0.14 );
+		border: 1px solid rgba( $amber, 0.35 );
+		border-radius: $radius-compact;
+		padding: 2px $s-2;
+	}
+
+	.zm-body
+	{
+		flex-direction: row;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: $s-4;
+		min-width: 0;
+	}
+
+	.zm-canvas
+	{
+		width: 156px;
+		min-height: 212px;
+		flex-shrink: 0;
+		align-items: center;
+		justify-content: center;
+		padding: $s-2;
+		background-color: $bg-recessed;
+		border: 1px solid $hairline;
+		border-radius: $radius-sm;
+	}
+
+	.zm-part
+	{
+		border: 1px solid rgba( #ffffff, 0.12 );
+		transition: background-color 140ms ease;
+	}
+
+	.zm-figure
+	{
+		flex-direction: column;
+		align-items: center;
+		gap: 3px;
+	}
+	.zm-head-part { width: 30px; height: 34px; border-radius: 15px; }
+	.zm-neck-part { width: 16px; height: 10px; border-radius: 4px; }
+	.zm-upper { flex-direction: row; align-items: flex-start; gap: 4px; }
+	.zm-arm-part { width: 17px; height: 70px; border-radius: 8px; }
+	.zm-torso { flex-direction: column; gap: 3px; }
+	.zm-chest-part { width: 48px; height: 38px; border-radius: 6px 6px 3px 3px; }
+	.zm-stomach-part { width: 46px; height: 32px; border-radius: 3px 3px 6px 6px; align-self: center; }
+	.zm-legs { flex-direction: row; gap: 6px; margin-top: 1px; }
+	.zm-leg-part { width: 20px; height: 74px; border-radius: 5px 5px 8px 8px; }
+	.zm-other-part
+	{
+		margin-top: 4px;
+		padding: 2px 8px;
+		border-radius: $radius-compact;
+		align-items: center;
+		justify-content: center;
+	}
+	.zm-other-label { font-family: $font-ui; font-size: $fs-kbd; color: $text-strong; }
+
+	.zm-ring { align-items: center; justify-content: center; border-radius: 999px; }
+	.zm-ring-outer { width: 124px; height: 124px; }
+	.zm-ring-mid { width: 82px; height: 82px; }
+	.zm-ring-center { width: 40px; height: 40px; }
+
+	.zm-grid { flex-direction: row; flex-wrap: wrap; width: 120px; gap: 4px; }
+	.zm-cell { width: 36px; height: 36px; border-radius: $radius-compact; }
+
+	.zm-list
+	{
+		flex-direction: column;
+		flex-grow: 1;
+		flex-shrink: 1;
+		min-width: 196px;
+		gap: 6px;
+	}
+	.zm-row
+	{
+		flex-direction: row;
+		align-items: center;
+		gap: $s-2;
+		min-width: 0;
+	}
+	.zm-swatch { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; border: 1px solid rgba( #ffffff, 0.14 ); }
+	.zm-label { width: 112px; flex-shrink: 0; font-family: $font-body; font-size: $fs-label; color: $text-soft; }
+	.zm-bar { flex-grow: 1; min-width: 48px; height: 6px; background-color: $bg-recessed; border-radius: 3px; overflow: hidden; }
+	.zm-bar-fill { height: 100%; border-radius: 3px; }
+	.zm-detail
+	{
+		width: 92px;
+		flex-shrink: 0;
+		text-align: right;
+		font-family: $font-ui;
+		font-size: $fs-kbd;
+		font-variant-numeric: tabular-nums;
+		color: $text-strong;
+	}
+	.zm-empty-icon { width: $row; height: $row; font-size: $row; color: $text-quiet; }
+	.zm-material-icon { font-family: "Material Icons"; font-weight: 400; text-align: center; }
+	.zm-empty-hint { font-size: $fs-label; color: $text-2; }
+}

@@ -631,6 +631,14 @@ public static class SBCatalog
 		Event( "profiler.health", "previous:string current:string", "The host changed health: Healthy, Degraded or Critical." );
 		index = 0;
 		foreach ( var spec in Builtins.Values ) if ( index++ >= known ) spec.Since = SBProgram.Profiler;
+		known = Builtins.Count;
+		Event( "stop", "", "Once just before the module stops or unloads. No caller authority." );
+		Add( "ui.filter", "", "string", "ui.query", "Current local filter bound to this query control, or empty." );
+		Add( "ui.tableRow", "id:string cells:string tone?:string badge?:int tip?:string", "void", "ui.query", "Emit one table row with text.pack cells, optional semantic tone, zero-based badge column and hover tip." );
+		Add( "ui.zone", "id:string label:string intensity:number detail?:string", "void", "ui.query", "Emit one named zone (0 to 1 intensity) and optional detail text for a zone map." );
+		View( "ui.zoneMap", "key:string shape:string @title?:string @bind?:string @empty?:string @emptyIcon?:string @emptyHint?:string", "Display up to 16 named zones shaded by 0 to 1 intensity on a fixed shape (figure, radial or grid). Refresh at most once a second." );
+		index = 0;
+		foreach ( var spec in Builtins.Values ) if ( index++ >= known ) spec.Since = SBProgram.LiveViews;
 	}
 
 	public static SBSpec Find( string name )

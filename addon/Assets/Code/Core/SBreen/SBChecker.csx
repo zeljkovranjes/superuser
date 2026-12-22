@@ -540,6 +540,8 @@ public sealed class SBChecker
 			return context == "ui.query" || name == "archive.id" || name == "archive.size" || SBArchiveCatalog.Metadata( name ) || name.StartsWith( "math." ) || name.StartsWith( "text." ) || name.StartsWith( "ranks." )
 				|| name.StartsWith( "people." ) || name == "ledger.get" || name == "ledger.count" || name == "ledger.key" || name == "kv.get"
 				|| name == "buffer.at" || name == "buffer.time" || name == "buffer.count" || name == "metrics.ping" || name == "metrics.packetLoss" || name == "metrics.tickRate" || name == "server.clock"
+				|| name == "server.now" || name == "data.get" || name == "data.server"
+				|| name == "db.get" || name == "db.has" || name == "db.count" || name == "db.id" || name == "db.find" || name == "db.next" || name == "db.top"
 				|| name == "peers.host" || name == "appearance.get" || name == "appearance.sources" || name == "appearance.at" || name == "appearance.count";
 		}
 		if ( _event == "label.resolve" ) return context == _event || spec.Name == "styles.get" || spec.Name == "people.sessions" || spec.Name.StartsWith( "ranks." )

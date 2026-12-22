@@ -349,6 +349,7 @@ public sealed class SBWorldSignalFeed
 	public void Death( Player victim, PlayerDiedParams death )
 	{
 		if ( victim is null || !victim.IsValid() ) return;
+		var previous = _death;
 		_death = death;
 		try
 		{
@@ -363,14 +364,14 @@ public sealed class SBWorldSignalFeed
 				if ( view.Listening( "player.death" ) ) view.Emit( "player.death", new List<SBValue> { new SBValue( "player", id ), SBDataValue.Text( by ), SBDataValue.Text( view.Objects.Observe( death.Weapon ) ) }, victim.GameObject );
 			}
 		}
-		finally { _death = default; }
+		finally { _death = previous; }
 	}
 
 	public bool Tag( SBWorldSignalSandbox view, string tag )
 	{
 		if ( tag.Length == 0 || tag.Length > 64 || !SuperuserKey.IsValid( tag ) ) return false;
 		if ( view.Script.EventName == "combat.died" ) return _death.Tags is not null && _death.Tags.Has( tag );
-		return HasHit( view ) && _hit.DamageInfo.Tags.Has( tag );
+		return HasHit( view ) && (_hit.DamageInfo.Tags.Has( tag ) || _hit.DamageInfo.Hitbox?.Tags is TagSet htags && htags.Has( tag ));
 	}
 
 	bool HasHit( SBWorldSignalSandbox view ) => _hit is not null && (view.Script.EventName == "combat.damage" || view.Script.EventName == "combat.strike" || view.Script.EventName == "observe.hurt");

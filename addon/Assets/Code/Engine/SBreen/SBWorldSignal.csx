@@ -23,6 +23,7 @@ public sealed class SBWorldSignal
 		Stop();
 		_adapter = host.Adapter;
 		_game = _adapter?.ScriptWorld();
+		if ( _game is null && SBWorldSignalEngine.Interested( _script ) ) _game = new SBWorldSignalEngine();
 		if ( _game is not null ) _game.Start( _script, host );
 		return _game;
 	}

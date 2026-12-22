@@ -17,6 +17,7 @@ public sealed class SBPage : Sandbox.UI.Panel
 	float _ready;
 	int _seconds;
 	Dictionary<string, string> _values = new Dictionary<string, string>();
+	List<System.Action<string, string>> _watchers;
 	List<SBPanelCondition> _conditions;
 	List<SBPanelInput> _inputs;
 	SBHub _readings;
@@ -35,6 +36,7 @@ public sealed class SBPage : Sandbox.UI.Panel
 		CloseWindow();
 		DeleteChildren( true );
 		_values.Clear();
+		_watchers = null;
 		_conditions = null;
 		_inputs = null;
 		_groups = null;
@@ -168,6 +170,7 @@ public sealed class SBPage : Sandbox.UI.Panel
 		}
 		else if ( kind == "ui.table" ) parent.AddChild( new SBPanelTable() ).Build( this, _source, node, _preview );
 		else if ( kind == "ui.records" ) parent.AddChild( new SBRecordTable( _source, node, _preview, Target ) );
+		else if ( kind == "ui.zoneMap" ) parent.AddChild( new SBZoneMap() ).Build( this, _source, node, _preview );
 		else if ( kind == "ui.settings" ) Settings( parent, node );
 		else if ( kind == "ui.settingsSave" )
 		{
@@ -424,11 +427,20 @@ public sealed class SBPage : Sandbox.UI.Panel
 
 	public string PanelValue( string key ) => _values.ContainsKey( key ) ? _values[key] : "";
 
+	public void WatchPanelValue( System.Action<string, string> listener )
+	{
+		if ( listener is null ) return;
+		_watchers ??= new List<System.Action<string, string>>();
+		_watchers.Add( listener );
+	}
+
 	public void SetPanelValue( string key, string value )
 	{
 		if ( key == "" || _values.ContainsKey( key ) && _values[key] == value ) return;
 		_values[key] = value;
 		SBContent.Refresh( this, _values );
+		if ( _watchers is null ) return;
+		for ( int i = 0; i < _watchers.Count; i++ ) _watchers[i]( key, value );
 	}
 
 	public string PanelReading( string module, string scope, string name )

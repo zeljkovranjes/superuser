@@ -69,7 +69,7 @@ public sealed class SBViewWire
 	static bool Known( string kind )
 	{
 		return Container( kind ) || SBPanelRules.Known( kind ) || kind == "ui.variant" || kind == "ui.attribute" || kind == "ui.assignments" || kind == "ui.statEditor"
-			|| kind == "ui.layoutEditor" || kind == "ui.readerEditor" || kind == "ui.workbench" || kind == "ui.markup" || kind == "ui.records" || kind == "ui.settings" || kind == "ui.settingsSave"
+			|| kind == "ui.layoutEditor" || kind == "ui.readerEditor" || kind == "ui.workbench" || kind == "ui.markup" || kind == "ui.records" || kind == "ui.zoneMap" || kind == "ui.settings" || kind == "ui.settingsSave"
 			|| kind == "ui.slot" || kind == "ui.contextAction" || kind == "ui.playerBadge" || kind == "ui.playerAction" || kind == "ui.stat" || kind == "ui.table"
 			|| kind == "ui.callout" || kind == "ui.divider" || kind == "ui.badge" || kind == "ui.button" || kind == "ui.input"
 			|| kind == "ui.toggle" || kind == "ui.select" || kind == "ui.colorPicker" || kind == "ui.copyChip" || kind == "ui.richText"
