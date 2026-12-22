@@ -122,6 +122,7 @@ public sealed class SUPerfServer
 	public void BeginFrame()
 	{
 		Frame++;
+		Stages.Refresh();
 		_physicsAt = Stages.PhysicsTotal;
 		_scriptAt = ScriptMs;
 		_frameAt = RealTime.NowDouble;

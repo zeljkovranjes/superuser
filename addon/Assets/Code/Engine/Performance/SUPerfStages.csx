@@ -6,6 +6,9 @@ public sealed class SUPerfStages
 	IDisposable _open;
 	IDisposable _close;
 	SUPerfServer _server;
+	Scene _target;
+	// A script reload keeps the engine's hooks but not the handlers they call.
+	System.Action _canary;
 	double _scriptsAt;
 	public double PhysicsTotal => _physics;
 	double _physicsAt;
@@ -21,6 +24,8 @@ public sealed class SUPerfStages
 	public void Attach( Scene scene, SUPerfServer server )
 	{
 		_server = server;
+		_target = scene;
+		_canary = () => { };
 		System.Action before = BeforePhysics;
 		System.Action after = AfterPhysics;
 		System.Action start = BeforeUpdate;
@@ -31,12 +36,22 @@ public sealed class SUPerfStages
 		_close = scene.AddHook( GameObjectSystem.Stage.FinishUpdate, 100000, finish, "Superuser scene end", "" );
 	}
 
+	/// <summary>Call before the frame's first hook. Replaces hooks which a script reload left behind.</summary>
+	public void Refresh()
+	{
+		if ( _target is null || SuperuserUiSystem.CurrentCallback( _canary ) ) return;
+		var scene = _target;
+		Release();
+		Attach( scene, _server );
+	}
+
 	public void Release()
 	{
 		_before?.Dispose();
 		_after?.Dispose();
 		_open?.Dispose();
 		_close?.Dispose();
+		_target = null;
 	}
 	void BeforePhysics()
 	{
