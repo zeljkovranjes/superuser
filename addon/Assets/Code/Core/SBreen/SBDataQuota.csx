@@ -5,6 +5,7 @@ public sealed class SBDataQuota
 	Dictionary<string, long> _sizes = new Dictionary<string, long>();
 	long _total;
 	public bool OverLimit => _total > Maximum;
+	public long Available( string scope ) => Maximum - _total + (_sizes.ContainsKey( scope ) ? _sizes[scope] : 0L);
 
 	public void Account( string scope, long size )
 	{
