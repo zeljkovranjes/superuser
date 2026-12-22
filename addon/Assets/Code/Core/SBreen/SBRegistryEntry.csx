@@ -4,6 +4,28 @@ public sealed class SBRegistryEntry
 	public string Id;
 	public string Version;
 	public string MinSuperuser;
+	public bool Legacy;
+	public bool Removed;
+	public bool Security;
+	public string Removal = "";
+	public string Compatible = "";
+	public string CompatibleHash = "";
+	public List<string> Dependents = new List<string>();
+
+	void Status( JsonObject row )
+	{
+		Removed = row["removed"] is not null && row["removed"].GetValue<bool>();
+		Security = row["security"] is not null && row["security"].GetValue<bool>();
+		if ( row["reason"] is not null ) Removal = SuperuserJson.Text( row, "reason", 1024, "release" );
+		if ( row["dependents"] is JsonArray ) Dependents = SuperuserJson.Texts( row, "dependents", 256, 80, "release" );
+		if ( row["compatible"] is JsonObject pin )
+		{
+			Compatible = SuperuserJson.Text( pin, "version", 20, "release" );
+			CompatibleHash = SuperuserJson.Text( pin, "hash", 64, "release" );
+			if ( !SBRegistryWire.Digest( CompatibleHash ) || !SBRegistryWire.Version( Compatible ) ) throw new Exception( "Invalid compatible release." );
+		}
+	}
+	public SBProgram Links;
 	public string Hash;
 	public string Title;
 	public string Author;
@@ -26,9 +48,47 @@ public sealed class SBRegistryEntry
 	public bool Verified;
 	public List<string> Capabilities;
 
+	// A resolver row describes links only. It never authorizes running code or grants.
+	public SBRegistryEntry( JsonObject item, string build )
+	{
+		Id = SuperuserJson.Text( item, "id", 48, "release" );
+		Hash = SuperuserJson.Text( item, "hash", 64, "release" );
+		Version = SuperuserJson.Text( item, "version", 20, "release" );
+		MinSuperuser = SuperuserJson.Text( item, "minSuperuser", 20, "release" );
+		Legacy = item["legacy"].GetValue<bool>();
+		Status( item );
+		Subscribed = item["subscribed"].GetValue<bool>();
+		if ( !SBCompiler.LegalId( Id ) || !SBRegistryWire.Digest( Hash ) || !SBRegistryWire.Version( Version ) || !SBRegistryWire.Version( MinSuperuser ) )
+			throw new Exception( "Invalid release listing." );
+		if ( Security || Removed || SBRegistryWire.Newer( MinSuperuser, build ) ) return;
+		Links = new SBProgram { Id = Id, Version = Version, MinSuperuser = MinSuperuser };
+		var ids = new List<string>();
+		foreach ( var pin in SuperuserJson.Texts( item, "pins", 32, 80, "release" ) )
+		{
+			var parts = pin.Split( '@' );
+			if ( !SBCompiler.LegalId( parts[0] ) || ids.Contains( parts[0] ) || parts.Length > 2 || parts.Length == 2 && !SBHooks.Pin( parts[1] ) )
+				throw new Exception( "Invalid dependency on " + pin + "." );
+			ids.Add( parts[0] );
+			if ( parts.Length == 2 ) Links.Imports.Add( parts[0], parts[1] );
+		}
+		Links.Requires = string.Join( ",", ids );
+		Links.Promises = SuperuserJson.Texts( item, "promises", 512, 192, "release" );
+		foreach ( var promise in Links.Promises )
+		{
+			if ( promise.StartsWith( "exports:" ) ) Links.Exports.Add( promise.Substring( 8 ) );
+			if ( promise.StartsWith( "slot:" ) ) Links.Slots.Add( promise.Substring( 5 ) );
+			if ( promise.StartsWith( "label:" ) ) Links.Labels.Add( promise.Substring( 6 ) );
+		}
+		var needs = SuperuserJson.Object( item, "needs", "release" );
+		foreach ( var id in ids )
+			if ( needs.ContainsKey( id ) ) Links.Needs.Add( id, SuperuserJson.Texts( needs, id, 128, 192, "release" ) );
+	}
+
 	public SBRegistryEntry( JsonObject item )
 	{
 		Id = SuperuserJson.Text( item, "id", 96, "module" );
+		Legacy = item.ContainsKey( "legacy" ) && item["legacy"].GetValue<bool>();
+		Status( item );
 		Version = SuperuserJson.Text( item, "version", 64, "module" );
 		MinSuperuser = SuperuserJson.Text( item, "minSuperuser", 64, "module" );
 		if ( !SBRegistryWire.Version( MinSuperuser ) ) throw new Exception( "Invalid Superuser version requirement." );
@@ -47,7 +107,7 @@ public sealed class SBRegistryEntry
 		Category = SuperuserJson.Text( item, "category", 16, "module" );
 		Verified = item["verified"].GetValue<bool>();
 		Capabilities = SuperuserJson.Texts( item, "capabilities", 256, 176, "module" );
-		if ( !SuperuserKey.IsValid( Id ) || !SBRegistryWire.Digest( Hash ) || !SBRegistryWire.Version( Version ) || !SBRegistryWire.Category( Category ) )
+		if ( !SBCompiler.LegalId( Id ) || !SBRegistryWire.Digest( Hash ) || !SBRegistryWire.Version( Version ) || !SBRegistryWire.Category( Category ) )
 			throw new Exception( "Invalid module metadata." );
 	}
 

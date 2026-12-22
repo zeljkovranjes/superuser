@@ -144,6 +144,17 @@
 			.studio-preview { width: 46%; min-width: 0; }
 		}
 	}
+	.studio-picker-anchor
+	{
+		position: absolute;
+		z-index: 6;
+		width: 22px;
+		height: 22px;
+		border: 1px solid $control-edge;
+		border-radius: $radius-compact;
+		background-color: $bg-raised;
+		.superuser-icon { font-size: $fs-label; }
+	}
 	.studio-completion
 	{
 		position: absolute;

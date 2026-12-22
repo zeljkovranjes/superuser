@@ -1,0 +1,15 @@
+{"fn":"game.require","ctx":"any","src":"game.require(\"facepunch.sandbox\")","script":"expr","expect":"true"}
+{"fn":"addons.optional","ctx":"any","src":"addons.optional(\"tool/balloontool@tool-v1\")","script":"expr","expect":"false"}
+{"fn":"addons.is_installed","ctx":"any","src":"addons.is_installed(\"missing.fixture\")","script":"expr","expect":"false"}
+{"fn":"addons.available","ctx":"any","src":"addons.available(\"tool/balloontool@tool-v1\")","script":"expr","expect":"true"}
+{"fn":"addons.matches","ctx":"any","src":"addons.matches(\"tool/balloontool@tool-v1\")","script":"expr","expect":"false"}
+{"fn":"addons.require","ctx":"any","src":"addons.require(\"tool/balloontool@tool-v1\")","script":"expr","expect":"true"}
+{"fn":"motion.position","ctx":"any","src":"motion.position(people.at(0),-100)","script":"expr","expect":""}
+{"fn":"peers.canSpawn","ctx":"any","src":"peers.canSpawn(people.at(0))","script":"expr","expect":"false"}
+{"fn":"observe.near","ctx":"any","src":"observe.near(\"20000,20000,1800\",12)","script":"expr","expect":"0"}
+{"fn":"scene.list","ctx":"any","src":"scene.list(\"network\") > 0","script":"expr","expect":"true"}
+{"fn":"scene.pvp","ctx":"any","src":"scene.pvp()","script":"expr","expect":"true"}
+{"fn":"combat.active","ctx":"any","src":"combat.active(people.at(0)) != \"\"","script":"expr","expect":"true"}
+{"fn":"ranks.color","ctx":"any","src":"ranks.color(\"player\") != \"\"","script":"expr","expect":"true"}
+{"fn":"ranks.title","ctx":"any","src":"ranks.title(\"player\") != \"\"","script":"expr","expect":"true"}
+{"fn":"addons.optional","ctx":"any","src":"addons.optional(\"tool/missing@tool-v1\")","script":"expr","expect":"false","setup":"settings { mode:bool=false }"}

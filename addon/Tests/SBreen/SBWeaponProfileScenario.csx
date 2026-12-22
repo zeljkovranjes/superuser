@@ -26,7 +26,7 @@ public sealed class SBWeaponProfileScenario : SBHost
     SBValue Text( string value ) => SBDataValue.Text( value );
     SBValue Number( double value ) => SBDataValue.Number( value );
 
-    public override SBValue Call( string name, List<SBValue> args, Dictionary<string,SBValue> named )
+    public override SBValue Call( string name, List<SBValue> args, Dictionary<string, SBValue> named )
     {
         if ( name == "training.enabled" ) return SBDataValue.Bool( _enabled );
         if ( name == "settings.training_opt_out" ) return SBDataValue.Bool( _optOut );

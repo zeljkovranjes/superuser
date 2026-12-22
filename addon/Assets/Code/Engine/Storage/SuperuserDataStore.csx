@@ -4,7 +4,9 @@
 /// </summary>
 public sealed class SuperuserDataStore : SuperuserStore
 {
-	SuperuserRecordFile _records = new SuperuserRecordFile();
+	SuperuserRecordFile _records = new SuperuserRecordFile( new SuperuserNativeTableIO() );
+	Dictionary<string, string> _pending = new Dictionary<string, string>();
+	int _depth;
 	List<string> _retire = new List<string>();
 
 	/// <summary>The record table (superuser/store.db), for remote storage.</summary>
@@ -12,6 +14,7 @@ public sealed class SuperuserDataStore : SuperuserStore
 
 	public override string Read( string path )
 	{
+		if ( _pending.ContainsKey( path ) ) return _pending[path];
 		if ( IsRecord( path ) ) return _records.Get( path ) ?? ReadText( path );
 		// Early store.db versions moved daily backups into the table. Prefer the independent file.
 		var text = ReadText( path );
@@ -22,11 +25,38 @@ public sealed class SuperuserDataStore : SuperuserStore
 	public override string Write( string path, string text )
 	{
 		if ( !IsRecord( path ) ) return WriteText( path, text );
-		_records.Put( path, text ?? "" );
+		_pending[path] = text ?? "";
+		return _depth > 0 ? null : Commit();
+	}
+
+	// Nested player and document flushes share one durability boundary. Keep pending changes on failure.
+	public void BeginBatch() { _depth++; }
+	public string EndBatch() => --_depth > 0 ? null : Commit();
+
+	string Commit()
+	{
+		for ( var phase = 0; phase < 3; phase++ )
+			foreach ( var key in _pending.Keys )
+			{
+				var text = _pending[key];
+				var order = text is null ? 2 : key.StartsWith( "superuser/index_" ) ? 1 : 0;
+				if ( order != phase ) continue;
+				if ( text is null ) _records.Remove( key );
+				else _records.Put( key, text );
+			}
 		var problem = _records.Save();
 		if ( problem is not null ) return problem;
-		Retire( path );
-		return null;
+		Dictionary<string, string> retry = null;
+		foreach ( var key in _pending.Keys )
+		{
+			if ( DeleteFile( key ) && DeleteFile( key + ".rec" ) ) continue;
+			problem ??= "Could not retire " + key;
+			retry ??= new Dictionary<string, string>();
+			retry.Add( key, _pending[key] );
+		}
+		if ( retry is null ) _pending.Clear();
+		else _pending = retry;
+		return problem;
 	}
 
 	/// <summary>
@@ -36,11 +66,10 @@ public sealed class SuperuserDataStore : SuperuserStore
 	public string MigrateRecords()
 	{
 		_records.Open();
+		if ( _records.Warning is not null ) Log.Warning( "Superuser: " + _records.Warning );
 		Absorb( "superuser" );
-		var problem = _records.Save();
-		if ( problem is not null ) return problem;
 		if ( !_records.Legacy && _retire.Count == 0 ) return null;
-		problem = _records.WriteSnapshot();
+		var problem = _records.Compact();
 		if ( problem is not null ) return problem;
 		for ( var i = 0; i < _retire.Count; i++ ) DeleteFile( _retire[i] );
 		Log.Info( "Superuser: migration complete. " + _records.Count + " records in superuser/store.db." );
@@ -76,7 +105,9 @@ public sealed class SuperuserDataStore : SuperuserStore
 	}
 
 	/// <summary>Retry only the unwritten suffix of a batch. Never truncate an earlier day's entries.</summary>
-	public string Append( string path, string text, long expected )
+	public string Append( string path, string text, long expected ) => AppendBytes( path, text, expected );
+
+	public static string AppendBytes( string path, string text, long expected )
 	{
 		try
 		{
@@ -88,8 +119,20 @@ public sealed class SuperuserDataStore : SuperuserStore
 			var written = (int)(present - expected);
 			if ( written > 0 )
 			{
-				var current = FileSystem.Data.ReadAllBytes( path );
-				if ( !current.Slice( (int)expected ).SequenceEqual( bytes.AsSpan( 0, written ) ) ) return $"Unrecognized partial write in {path}.";
+				var current = new byte[Math.Min( 8192, written )];
+				var reader = FileSystem.Data.OpenRead( path, FileMode.Open );
+				try
+				{
+					reader.Seek( expected, System.IO.SeekOrigin.Begin );
+					for ( var at = 0; at < written; at += current.Length )
+					{
+						var take = Math.Min( current.Length, written - at );
+						reader.ReadExactly( current, 0, take );
+						for ( var i = 0; i < take; i++ )
+							if ( current[i] != bytes[at + i] ) return $"Unrecognized partial write in {path}.";
+					}
+				}
+				finally { reader.Dispose(); }
 			}
 			if ( written < bytes.Length )
 			{
@@ -121,10 +164,18 @@ public sealed class SuperuserDataStore : SuperuserStore
 
 	public override bool Delete( string path )
 	{
-		if ( IsRecord( path ) || path.StartsWith( "superuser/backups/" ) )
+		if ( path.StartsWith( "superuser/backups/" ) )
 		{
+			// Pruning an independent daily backup must not poison the pending document batch.
+			if ( !DeleteFile( path ) || !DeleteFile( path + ".rec" ) ) return false;
+			if ( !_records.Contains( path ) ) return true;
 			_records.Remove( path );
-			if ( _records.Save() is not null ) return false;
+			return _depth > 0 || _records.Save() is null;
+		}
+		if ( IsRecord( path ) )
+		{
+			_pending[path] = null;
+			return _depth > 0 || Commit() is null;
 		}
 		return DeleteFile( path ) && DeleteFile( path + ".rec" );
 	}
@@ -134,8 +185,10 @@ public sealed class SuperuserDataStore : SuperuserStore
 	{
 		var names = DiskList( folder, directories );
 		var extra = directories ? _records.Folders( folder ) : _records.Names( folder );
+		if ( names.Count == 0 ) return extra;
+		var known = new HashSet<string>( names );
 		for ( var i = 0; i < extra.Count; i++ )
-			if ( !names.Contains( extra[i] ) ) names.Add( extra[i] );
+			if ( known.Add( extra[i] ) ) names.Add( extra[i] );
 		return names;
 	}
 
@@ -242,16 +295,10 @@ public sealed class SuperuserDataStore : SuperuserStore
 		var names = new List<string>();
 		foreach ( var name in found )
 		{
-			if ( name == "store.db" || name == "store.db.bak" || name == "store.db.new" ) continue;
+			if ( name == "store.db" || name == "store.db.bak" || name == "store.db.new" || name == "store.db.log" || name == "store.db.damaged" ) continue;
 			names.Add( name );
 		}
 		return names;
-	}
-
-	void Retire( string path )
-	{
-		DeleteFile( path );
-		DeleteFile( path + ".rec" );
 	}
 
 	static bool DeleteFile( string path )

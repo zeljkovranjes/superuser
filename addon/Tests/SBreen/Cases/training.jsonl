@@ -1,0 +1,6 @@
+{"fn":"training.enabled","ctx":"any","src":"training.enabled()","script":"expr","expect":"false"}
+{"fn":"training.epoch","ctx":"any","src":"training.epoch()","script":"expr","expect":""}
+{"fn":"training.key","ctx":"any","src":"training.key(0)","script":"expr","expect":""}
+{"fn":"training.size","ctx":"any","src":"training.size()","script":"expr","expect":"0"}
+{"fn":"training.submit","ctx":"any","src":"training.submit(people.at(0),\"\",\"move\",0,\"1,2,3\",\"1,2\",\"1,2\",0)","script":"expr","expect":"false"}
+{"fn":"training.outcome","ctx":"command","src":"module \"massprobe\" {}\non(\"permissions\")(){permission.declare(\"massprobe.read\",\"Probe\",\"Read probe\",\"player\");}command \"test\"(){perm:\"massprobe.read\";print(training.outcome(\"missing\",\"ban\"));}","script":"engine","expect":"false","command":"massprobe.test"}

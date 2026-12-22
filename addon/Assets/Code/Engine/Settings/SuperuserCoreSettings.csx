@@ -82,6 +82,7 @@ public static class SuperuserCoreSettings
 			"Run bulk commands immediately", "Skip the preview and code for authorized staff, including for kicks and prop cleanup. Use a rank override to limit this to trusted ranks. Permissions and immunity still apply.", false ).ForOwners();
 		state.Settings.Registry.Declare( instant, state.Data.Settings );
 		state.Settings.Registry.Declare( SBTrustedList.Definition(), state.Data.Settings );
+		SBOverrides.Declare( state );
 		var chat = new SuperuserSettingDefinition( AlertsModule, AlertsChat, "bool", "true", 0, 0, "", "Alerts", SuperuserSettingDefinition.SharedSection,
 			"Staff chat alerts", "Send Superuser alerts and status notices (CAnticheat alerts, join alerts, save confirmations) to staff chat. Turn off to keep chat quiet and check them in the menu and logs instead.", false );
 		state.Settings.Registry.Declare( chat, state.Data.Settings );

@@ -1,0 +1,76 @@
+module "harborchat" {}
+chat.channel("trade","+")
+gui.surface("messages",layer:"hud",anchor:"bottom-left",x:24,y:-32,width:530,height:360,fps:1)
+gui.replaces("chat")
+gui.style("box","width:100%;height:100%;gap:5px;padding:10px;border-radius:12px;background-color:#0d1726de;opacity:1;transition:opacity 500ms ease")
+gui.style("faded","width:100%;height:100%;gap:5px;padding:10px;border-radius:12px;background-color:#0d1726de;opacity:0;transition:opacity 500ms ease")
+gui.style("bar","width:100%;height:25px;align-items:center;color:#9fdadf;font-size:15px")
+gui.style("log","flex-grow:1;gap:4px;width:100%;overflow:scroll")
+gui.style("line","gap:8px;width:100%;align-items:center;flex-shrink:0")
+gui.style("avatar","height:28px;width:28px;border-radius:14px;flex-shrink:0")
+gui.style("body","color:#e6f2fa;font-size:16px;flex-grow:1;white-space:normal")
+gui.style("channel","width:86px;background-color:#25516a;color:#e4f8ff;padding:7px;border-radius:6px")
+gui.style("entry","flex-grow:1;background-color:#15263a;color:#f6ffff;font-size:17px;padding:8px;border-radius:6px")
+gui.style("grip","width:24px;height:24px;color:#9fdadf")
+on("gui.chat")(sender,name,channel,message){
+    let count=text.integer(gui.get("count"))
+    let k="line"+(count%8)
+    gui.set(k,"["+channel+"] "+name+": "+message)
+    let steam=local.id(sender)
+    gui.set(k+"who",steam)
+    let slot=0
+    while slot<local.players() && slot<32 {
+        if local.id(local.at(slot))==steam {break}
+        slot=slot+1
+    }
+    gui.set(k+"slot",slot)
+    gui.set("count",count+1)
+    gui.set("until",local.time()+8)
+}
+on("gui.key")(surface,key){
+    if key=="chat" {gui.set("open",1) gui.focus("draft")}
+    if key=="cancel" {gui.set("open",0) gui.blur()}
+}
+on("gui.change")(surface,id,value){
+    if id=="draft" {gui.set("draft",value)}
+    if id=="channel" {gui.set("channel",value) gui.focus("draft")}
+}
+on("gui.submit")(surface,id,value){
+    if id!="draft" {return}
+    let channel="public"
+    if gui.get("channel")=="1" {channel="trade"}
+    gui.say(value,channel)
+    gui.set("draft","") gui.set("open",0) gui.blur()
+}
+on("gui.render")(surface){
+    let active=gui.get("open")=="1"
+    let style="box"
+    if !active && local.time()>text.number(gui.get("until")) {style="faded"}
+    gui.column(style,"root")
+    gui.box("bar","move",drag:"move") gui.text("CHANNELS   /   CHAT","bar") gui.end()
+    gui.scroll("log","history",bottom:true)
+    let count=text.integer(gui.get("count"))
+    let i=count-8
+    if i<0 {i=0}
+    while i<count {
+        let k="line"+(i%8)
+        gui.row("line",k)
+        let slot=text.integer(gui.get(k+"slot"))
+        if slot<local.players() {
+            let p=local.at(slot)
+            if local.id(p)==gui.get(k+"who") {gui.avatar(p,"avatar")}
+        }
+        gui.text(gui.get(k),"body")
+        gui.end()
+        i=i+1
+    }
+    gui.end()
+    if active {
+        gui.row("line")
+        gui.select("channel",text.integer(gui.get("channel")),"Public,Trade","channel")
+        gui.entry("draft",gui.get("draft"),"entry",placeholder:"Say something…")
+        gui.box("grip","resize",drag:"resize") gui.icon("open_in_full") gui.end()
+        gui.end()
+    }
+    gui.end()
+}

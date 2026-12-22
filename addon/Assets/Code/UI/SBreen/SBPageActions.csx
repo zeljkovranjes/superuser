@@ -31,11 +31,13 @@ public static class SBPageActions
 		return false;
 	}
 
-	static SuperuserCommandDescriptor Resolve( SuperuserMenuData data, SBViewWire view )
+	static SuperuserCommandDescriptor Resolve( SuperuserMenuData data, SBViewWire view ) => ResolveName( data, view, view.Command );
+
+	public static SuperuserCommandDescriptor ResolveName( SuperuserMenuData data, SBViewWire view, string name )
 	{
-		if ( !Allowed( data, view ) || data.CommandInfo( view.Command ).Module != view.Module ) return null;
+		if ( !Allowed( data, view ) || data.CommandInfo( name ).Module != view.Module ) return null;
 		foreach ( var command in data.Commands() )
-			if ( command.Name == view.Command && SuperuserMenuCommandPages.Allowed( data, command ) ) return command;
+			if ( command.Name == name && SuperuserMenuCommandPages.Allowed( data, command ) ) return command;
 		return null;
 	}
 

@@ -28,10 +28,23 @@ public sealed class SBWiring
 				if ( definition is not null && definition.Module == program.Id )
 					settings["settings." + setting.Name] = state.Settings.Registry.Value( key );
 			}
-			_roots.AddRange( SBViewWire.Tree( program, settings ) );
+			var views = SBViewWire.Tree( program, settings );
+			// Each tree holds its own copy of the arguments, so the module's declared range stays as written.
+			foreach ( var view in views )
+				if ( view.Kind == "ui.tab" && view.Surface.Contains( '/' ) ) view.Spec.Args[view.Spec.Args.ContainsKey( "surface" ) ? "surface" : "0"] = Slot( state, view.Surface );
+			_roots.AddRange( views );
 		}
 		_revision = revision;
 		_settings = state.Settings.Version;
+	}
+
+	// A tab may accept a range of provider releases. The menu knows only the slot of the release that runs.
+	static string Slot( SuperuserHostState state, string surface )
+	{
+		var parts = surface.Split( '/' );
+		foreach ( var module in state.Modules.Scripts.Active )
+			if ( !module.Failed && SBHooks.Names( parts[0], module.Program ) ) return module.Program.Id + "@" + module.Program.Version + "/" + parts[1];
+		return surface;
 	}
 
 	public JsonArray Views( SuperuserHostState state, string actor )
@@ -47,7 +60,7 @@ public sealed class SBWiring
 			var row = Project( state, actor, node );
 			if ( row is null ) continue;
 			row["module"] = JsonValue.Create( node.Module );
-			row["revision"] = JsonValue.Create( _revision );
+			// Snapshot equality is per projected page; a global menu revision would reset unrelated drafts.
 			// Count actual JSON escaping, including non-ASCII. Never split a widget tree or starve native menu updates.
 			var size = row.ToJsonString().Length + 1;
 			if ( size > remaining || rows.Count >= SBViewWire.MaxRoots )
@@ -158,8 +171,14 @@ public sealed class SBWiring
 		var values = new JsonArray();
 		foreach ( var key in node.Spec.Args.Keys )
 		{
+			var value = node.Spec.Args[key];
+			if ( node.Kind == "ui.table" && (key == "actions" || key == "bulk") )
+			{
+				value = SBPanelRules.VisibleActions( state.Dispatcher, state.Resolver, actor, node.Module, value );
+				if ( value == "" ) continue;
+			}
 			values.Add( JsonValue.Create( key ) );
-			values.Add( JsonValue.Create( node.Spec.Args[key] ) );
+			values.Add( JsonValue.Create( value ) );
 		}
 		if ( node.Kind == "ui.webView" )
 		{

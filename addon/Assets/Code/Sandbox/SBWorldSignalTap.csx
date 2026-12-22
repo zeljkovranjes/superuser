@@ -4,9 +4,9 @@ public sealed class SBWorldSignalTap : Component, BaseCombatWeapon.IEvents, IPhy
 	public SBWorldSignalFeed Feed;
 	public void OnWeaponEvent( BaseCombatWeapon weapon, string name )
 	{
-		if ( Feed is null || !Networking.IsHost || name != "attack" || weapon is null || !weapon.IsValid() ) return;
+		if ( Feed is null || !Networking.IsHost || name != "attack" && name != "reload" || !weapon.IsValid() ) return;
 		var player = weapon.Components.GetInAncestorsOrSelf<Player>();
-		if ( player is not null && player.GameObject == GameObject ) Feed.Fired( player.Network.Owner, weapon );
+		if ( player is not null && player.GameObject == GameObject ) Feed.WeaponEvent( player.Network.Owner, weapon, name == "reload" );
 	}
 
 	public void OnPhysgunGrab( IPhysgunEvent.GrabEvent e )

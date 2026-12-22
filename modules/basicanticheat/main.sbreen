@@ -1,5 +1,5 @@
 module "basicanticheat" {
-    title:"Basic Anticheat", version:"1.0.1", author:"chomnr",
+    title:"Basic Anticheat", version:"1.0.2", author:"chomnr",
     description:"Review server-observed movement, requests and weapon hits. Unknown signals are skipped. Only staff can correct, kick or ban."
 }
 settings {
@@ -9,7 +9,7 @@ settings {
     high:number=14 @range(2,100) @group("Policy") @label("High VL (at least medium)");
     cancel:bool=false @group("Policy") @label("Cancel high-VL range and wall hits") @description("Requires a new corroborating hit. Never cancels for aim alone.");
     ranks:string="" @group("Exemptions") @label("Exempt rank IDs (comma-separated)");
-    trusted:string="" @group("Exemptions") @label("Trusted module@version senders (comma-separated)");
+    trusted:string="" @group("Exemptions") @label("Trusted modules (comma-separated, for example mymod@1.0.0+)");
     invalid:bool=true @group("Movement") @label("Non-finite body or view");
     invalid_weight:number=5 @range(0.1,50) @group("Movement");
     invalid_limit:int=1 @range(1,10) @group("Movement") @label("Consecutive invalid samples");

@@ -4,9 +4,9 @@ public static class SBRequirements
 	public static string Feature( string capability )
 	{
 		if ( SBWorldSignalCatalog.Uses( capability ) ) return SBWorldSignalCatalog.Optional( capability ) ? "" : "worlds";
-		// Optional motion and sight queries report unknown without a pawn. Teleport is a
-		// caller-bound native command: unavailable adapters refuse it at dispatch.
-		if ( capability == "players.teleport" ) return "";
+		if ( capability == "menu.context" || capability == "menu.bar" || capability == "menu.tab" ) return "menus";
+		if ( capability == "tag:prop" || capability == "events.prop.removed" ) return "props";
+		if ( capability == "events.player.death" ) return "worlds";
 		if ( capability.StartsWith( "session." ) || capability.StartsWith( "grip." ) || capability == "events.grip.input" ) return "interactions";
 		if ( capability.StartsWith( "events.contact." ) || capability == "records.travel" ) return "contacts";
 		if ( capability == "events.damage.applied" ) return "damage";
@@ -23,7 +23,9 @@ public static class SBRequirements
 		if ( capability == "server.lock" || capability == "server.unlock" || capability == "game.lockSeconds" ) return "access";
 		if ( capability == "hud.meters" ) return "meters";
 		if ( capability == "space.position" || capability == "space.aim" || capability == "space.pick" || capability == "hud.names" || capability == "hud.badge" ) return "bodies";
-		if ( capability == "game.require" || capability == "players.kick" || capability == "players.warn" || capability == "players.gag" || capability == "players.ungag" || capability == "players.read" ) return "";
+		if ( capability == "game.property" || capability.StartsWith( "game.property:" ) ) return "";
+		if ( capability == "players.gag" || capability == "players.ungag" ) return "gag";
+		if ( capability == "game.require" || capability == "players.kick" || capability == "players.warn" || capability == "players.read" ) return "";
 		if ( capability.StartsWith( "players." ) || capability.StartsWith( "game." ) ) return "players";
 		return "";
 	}
@@ -51,6 +53,8 @@ public static class SBRequirements
 	public static string Problem( SBProgram program, List<string> features, List<string> pins, bool author )
 	{
 		if ( program.Game != "" && !features.Contains( "game:" + program.Game ) ) return "Requires game " + program.Game + ".";
+		if ( program.Collection?.Spatial == true && !features.Contains( "contacts" ) )
+			return "Spatial collections are not available in this game: no contact tracking.";
 		if ( program.RequiredAddons.Count != 0 || program.NeedsAppearance )
 		{
 			System.Func<string, bool> active = ident => features.Contains( "addon:" + ident );
@@ -64,7 +68,7 @@ public static class SBRequirements
 			if ( feature != "" && !features.Contains( feature ) ) return "This game lacks " + feature + " support for " + cap + ".";
 		}
 		foreach ( var pin in program.Addons.Keys )
-			if ( (author || program.Addons[pin]) && !pins.Contains( pin ) ) return "Missing or incompatible addon export: " + pin + ".";
+			if ( program.Addons[pin] && !pins.Contains( pin ) ) return "Missing or incompatible addon export: " + pin + ".";
 		return "";
 	}
 

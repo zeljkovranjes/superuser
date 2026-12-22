@@ -199,7 +199,7 @@ public static class SBQueueKitTests
 		var s1 = Call( "pack.shuffle", abc, I( 7 ) );
 		var s2 = Call( "pack.shuffle", abc, I( 7 ) );
 		if ( s1.Text != s2.Text || Call( "pack.same_bag", s1, abc ).Text != "true" )
-			failures.Add( "pack.shuffle was not deterministic or lost items." );
+			f.Add( "pack.shuffle was not deterministic or lost items." );
 		Check( f, "pack.weighted_pick", T( "b" ), T( "1:a;1:b;1:c;" ), T( "1:0;1:2;1:6;" ), N( 0 ) );
 		Check( f, "pack.weighted_pick", T( "c" ), T( "1:a;1:b;1:c;" ), T( "1:0;1:2;1:6;" ), N( 0.25 ) );
 		Reject( f, "pack.weighted_pick", "Unit sample", abc, T( "1:1;1:1;1:1;" ), N( 1 ) );

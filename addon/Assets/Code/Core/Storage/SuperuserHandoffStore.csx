@@ -36,6 +36,9 @@ public sealed class SuperuserHandoffStore : SuperuserStore
 		_inner = converted;
 	}
 
+	public override bool ModuleRoom( int characters ) => _inner.ModuleRoom( characters );
+	public override string Journaled( string path, string text, bool claim ) => _inner.Journaled( path, text, claim );
+	public override int JournalLimit() => _inner.JournalLimit();
 	public override bool UsesDailyAudit() => _inner.UsesDailyAudit();
 	public override string AppendDailyAudit( SuperuserAuditEntry entry ) => _inner.AppendDailyAudit( entry );
 

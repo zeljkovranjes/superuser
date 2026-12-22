@@ -295,7 +295,6 @@ public sealed class SuperuserHostState
 		SuperuserCommands.Register( this );
 		SuperuserCoreSettings.Declare( this );
 		host.Adapter?.DeclareGamePolicy( this );
-		Claim.Begin( this );
 		_ready = true;
 		if ( !_migrated && Networking.IsHost && Networking.IsDedicatedServer )
 		{
@@ -347,6 +346,7 @@ public sealed class SuperuserHostState
 	// connected to this host
 	void Track( SuperuserHost host )
 	{
+		Claim.Begin( this );
 		var owners = RuntimeOwners( host.Adapter );
 		if ( !owners.SetEquals( _runtimeOwners ) || TestExpired( RealTime.Now ) )
 		{
@@ -623,6 +623,15 @@ public sealed class SuperuserHostState
 	/// <summary>Makes a new resolver over the current ranks, saved and runtime owners and every registered permission.</summary>
 	public void Rebuild( SuperuserHost host )
 	{
+		// A late game adapter rebuilds the catalog here too. Keep unavailable names reserved for private chat.
+		var adapter = host.Adapter;
+		var hideVanish = adapter is null || !adapter.CanVanish();
+		_dispatcher.Find( "vanish" ).Disabled = hideVanish;
+		_dispatcher.Find( "unvanish" ).Disabled = hideVanish;
+		var hideGag = !Sandbox.Platform.Chat.Enabled && (adapter is null || !adapter.CanGag());
+		_dispatcher.Find( "gag" ).Disabled = hideGag;
+		_dispatcher.Find( "ungag" ).Disabled = hideGag;
+
 		var owners = new SuperuserOwners();
 		foreach ( var id in _data.Owners.Ids() ) owners.Add( id );
 		foreach ( var id in _runtimeOwners )
@@ -796,6 +805,8 @@ public sealed class SuperuserHostState
 	// Journaled and audited as the module's default grant; a failure is retried at the module's next start
 	void GrantDefault( string owner, string key, string rank )
 	{
+		var startup = Modules.Scripts.Startup;
+		if ( startup is not null && startup.Owns( owner ) ) { startup.Grants[key] = rank; return; }
 		var refused = Commit( SuperuserJournalChange.DefaultGrant( key, rank ) );
 		if ( refused is not null )
 		{
@@ -806,6 +817,13 @@ public sealed class SuperuserHostState
 		if ( rank == "" ) return;
 		Audit( Guid.NewGuid().ToString(), SuperuserAuditStage.Outcome, SuperuserRankResolver.Console, "Module " + owner, "grant", $"{key} {rank}", null, "success",
 			$"Default grant by {owner}: {rank} may use {key}." );
+	}
+
+	/// <summary>The default grants of modules that have just started. A release that was rejected never gets here.</summary>
+	public void GrantModuleDefaults( Dictionary<string, string> grants )
+	{
+		foreach ( var key in grants.Keys )
+			if ( !_data.Ranks.IsDefaulted( key ) && IsPermission( key ) ) GrantDefault( key.Split( '.' )[0], key, grants[key] );
 	}
 
 	/// <summary>A module permission's title, or "" for one no module registered.</summary>
@@ -1143,9 +1161,8 @@ public sealed class SuperuserHostState
 	// ---- Audit, notices, saving
 
 	/// <summary>
-	/// Makes a change durable before it happens: checked, written to the journal with the command's audit intent and
-	/// read back, then applied. Null when applied; else the refusal to answer with ("Not saved: …" when the journal
-	/// couldn't be written), and nothing changed.
+	/// Check and queue the journal entry with the command's audit intent before applying. Buffered hosts
+	/// append within one second; a claim waits for the append itself. A refusal leaves the change unapplied.
 	/// </summary>
 	public SuperuserCommandResult Commit( SuperuserJournalChange change )
 	{
@@ -1153,7 +1170,13 @@ public sealed class SuperuserHostState
 		var problem = change.Check( _data, now );
 		if ( problem is not null ) return SuperuserCommandResult.Refused( "conflict", problem );
 		var unsaved = _journal.Commit( _store, change );
-		if ( unsaved is not null ) return SuperuserCommandResult.Refused( "failed", "Not saved: " + unsaved );
+		if ( unsaved is not null )
+		{
+			// Anyone may try /claim: the disk error names the server's folders, so it stays in the console.
+			if ( change.IsClaim ) Log.Warning( "Superuser: ownership not saved: " + unsaved );
+			return SuperuserCommandResult.Refused( "failed", change.IsClaim ? "Ownership not saved: the server can't write its data. The server console says why. Try again after fixing it."
+				: "Could not queue this change: " + unsaved );
+		}
 		problem = change.Apply( _data, now );
 		if ( problem is not null ) return SuperuserCommandResult.Refused( "failed", problem );
 		Menu.DataChanged();
@@ -1171,10 +1194,17 @@ public sealed class SuperuserHostState
 		var files = _data.ModuleData;
 		var now = Now();
 		var problem = files.Check( _store, module, name, json, now );
-		if ( problem is not null ) return problem;
+		// While a set of modules starts, their writes wait until every one of them has started.
+		var startup = Modules.Scripts.Startup;
+		if ( problem is not null )
+		{
+			if ( startup is not null && startup.Owns( module ) ) startup.Problem = problem;
+			return problem;
+		}
+		var generation = files.NextGeneration( _store, module, name, now );
+		if ( startup is not null && startup.Owns( module ) ) return startup.Put( module, name, json, generation );
 		if ( _journal.Live >= SuperuserJournal.MaximumFiles - JournalStaffReserve )
 			return "Not saved: Superuser is still saving earlier changes; try again in a moment.";
-		var generation = files.NextGeneration( _store, module, name, now );
 		var unsaved = _journal.Commit( _store, SuperuserJournalChange.ModuleState( SuperuserModuleChanges.Data( module, name, generation, json ) ) );
 		if ( unsaved is not null ) return "Not saved: " + unsaved;
 		problem = files.Apply( _store, module, name, json, generation, now );
@@ -1189,18 +1219,40 @@ public sealed class SuperuserHostState
 	{
 		var problem = SuperuserModuleData.NameProblem( module, name );
 		if ( problem is not null ) throw new Exception( problem );
+		var startup = Modules.Scripts.Startup;
+		if ( startup is not null && startup.Has( module, name ) ) return startup.Value( module, name );
+		var pending = Modules.Scripts.PendingWrites;
+		if ( pending is not null && pending.Has( module, name ) && pending.Current( module, name, _data.ModuleData.NextGeneration( _store, module, name, Now() ) ) )
+			return pending.Value( module, name );
 		return _data.ModuleData.Read( _store, module, name, Now() );
 	}
 
 	/// <summary>Adds an audit entry (returned, or null when it couldn't be); a failure becomes a warning, never a failed command.</summary>
 	public SuperuserAuditEntry Audit( string id, SuperuserAuditStage stage, string actor, string actorName, string command, string arguments, List<string> targets,
-		string outcome, string message )
+		string outcome, string message, SBStartupStore startup = null )
 	{
 		string failed;
 		SuperuserAuditEntry entry = null;
 		try
 		{
 			entry = SuperuserAuditEntry.Create( id, stage, Now(), actor, actorName, command, arguments, targets, outcome, message );
+			if ( startup is not null )
+			{
+				var held = startup.Audit?.Count ?? 0;
+				if ( _data.Audit.IsLoading ) return null;
+				if ( Storage.Buffered is not null )
+				{
+					if ( !Storage.Buffered.Logs.CanAppend( held ) ) return null;
+				}
+				else
+				{
+					var size = SuperuserAuditFormat.EntryText( SuperuserUtc.Day( entry.Time ), entry, 0 ).Length + 1;
+					if ( !_data.Audit.CanAppend( _store, entry.Time, held, startup.AuditChars + size ) ) return null;
+					startup.AuditChars += size;
+				}
+				(startup.Audit ??= new List<SuperuserAuditEntry>()).Add( entry );
+				return entry;
+			}
 			failed = _data.Audit.Append( _store, entry );
 		}
 		catch ( Exception e )
@@ -1219,7 +1271,7 @@ public sealed class SuperuserHostState
 	}
 
 	/// <summary>Appends an entry made earlier (<see cref="SuperuserAuditEntry.Create"/>), e.g. one held back until it is worth logging.</summary>
-	public void AuditMade( SuperuserAuditEntry entry )
+	public void AuditMade( SuperuserAuditEntry entry, bool notify = false )
 	{
 		string failed;
 		try
@@ -1232,6 +1284,7 @@ public sealed class SuperuserHostState
 		}
 
 		if ( failed is not null ) Log.Warning( "Superuser: an audit entry wasn't logged: " + failed );
+		else if ( notify ) Menu.Audited( entry );
 	}
 
 	/// <summary>
@@ -1417,7 +1470,7 @@ public sealed class SuperuserHostState
 			else if ( !_awaitingTold[i] )
 			{
 				_awaitingTold[i] = true;
-				Notify( host, _awaiting[i], $"Not saved yet: {failed} Superuser keeps trying; the change is in force, and the journal keeps it across a restart." );
+				Notify( host, _awaiting[i], $"In force, but not saved yet: {failed} Superuser keeps trying." );
 			}
 		}
 	}
@@ -1426,31 +1479,39 @@ public sealed class SuperuserHostState
 	public void Flush()
 	{
 		if ( !_ready ) return;
-		var problem = Checkpoint();
+		// Fold the change log into the table, so an older Superuser that opens this folder sees everything.
+		var problem = Checkpoint() ?? Storage.Compact();
 		if ( problem is not null ) Log.Warning( "Superuser: shutdown save failed: " + problem );
+		if ( ModuleProblem is not null ) Log.Warning( "Superuser: module data not saved at shutdown: " + ModuleProblem );
 	}
+
+	string FlushScripts()
+	{
+		string problem = null;
+		foreach ( var script in Modules.Scripts.Active )
+			if ( script.Data is not null ) problem = script.Data.Flush() ?? problem;
+		return problem;
+	}
+
+	public string ModuleProblem => _data.ModuleProblem;
 
 	public string Checkpoint()
 	{
 		var now = Now();
-		string error = null;
-		for ( var i = 0; i < SuperuserData.MaximumSaveCalls && _data.IsDirty; i++ )
-		{
-			error = _data.SaveNext( _store, now );
-			if ( error is not null ) break;
-		}
-		for ( var i = 0; i < SuperuserJournal.MaximumFiles && !_data.IsDirty && _journal.Waiting > 0; i++ )
-		{
-			var before = _journal.Waiting;
-			_journal.Drain( _store, now );
-			if ( before == _journal.Waiting ) break;
-		}
+		var error = _data.Checkpoint( _store, _journal, now, FlushScripts );
 		Menu.Flush( this );
 		var chatError = Activity.Flush( _store );
-		var playerError = PlayerStorage is null ? null : PlayerStorage.FlushDirty( now );
-		if ( _data.IsDirty || _journal.Waiting > 0 ) return error ?? "The journal or documents could not be saved.";
-		var diskError = Storage.Buffered is null ? null : Storage.Buffered.FlushDirty();
-		return diskError ?? playerError ?? chatError;
+		// One commit covers players and documents. When a document can't be saved, players still are.
+		var blocked = _data.DocumentsDirty || (!_data.ModuleData.IsDirty && _journal.Waiting > 0);
+		var playerError = PlayerStorage is null || Storage.Buffered is not null && !blocked ? null : PlayerStorage.FlushDirty( now );
+		if ( blocked )
+		{
+			// Independent of a document error, protect each acknowledged command in this slot.
+			var journalError = Storage.Buffered?.FlushCommands();
+			return journalError ?? error ?? "The journal or documents could not be saved.";
+		}
+		var diskError = Storage.Buffered is null ? null : Storage.Buffered.FlushDirty( now );
+		return diskError ?? error ?? playerError ?? chatError;
 	}
 
 	/// <summary>This state gives way to another (a host that took over starts over on what it was handed): its modules stop and what it changed is saved where it keeps its data.</summary>

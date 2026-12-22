@@ -1,0 +1,50 @@
+{"fn":"round.match_winner","ctx":"pure","src":"SBRoundKitTests.csx:73  Expect( f, \"round.match_winner\", I( 0 ), I( 15 ), I( 14 ), I( 16 ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"round.match_point","ctx":"pure","src":"SBRoundKitTests.csx:77  Expect( f, \"round.match_point\", I( 1 ), I( 15 ), I( 14 ), I( 16 ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"round.overtime_period","ctx":"pure","src":"SBRoundKitTests.csx:82  Expect( f, \"round.overtime_period\", I( 0 ), I( 24 ), I( 24 ), I( 6 ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"round.overtime_round","ctx":"pure","src":"SBRoundKitTests.csx:84  Expect( f, \"round.overtime_round\", I( 0 ), I( 24 ), I( 24 ), I( 6 ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"round.side_swapped","ctx":"pure","src":"SBRoundKitTests.csx:88  Expect( f, \"round.side_swapped\", B( false ), I( 12 ), I( 12 ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"round.mercy_triggered","ctx":"pure","src":"SBRoundKitTests.csx:93  Expect( f, \"round.mercy_triggered\", B( false ), I( 7 ), I( 7 ), I( 0 ), I( 8 ), I( 6 ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"round.role_count","ctx":"pure","src":"SBRoundKitTests.csx:96  Expect( f, \"round.role_count\", I( 2 ), I( 10 ), N( 0.25 ), I( 1 ), I( 8 ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"round.ready_to_start","ctx":"pure","src":"SBRoundKitTests.csx:101  Expect( f, \"round.ready_to_start\", B( true ), I( 10 ), I( 4 ), I( 3 ), N( 0.3 ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"round.handicap","ctx":"pure","src":"SBRoundKitTests.csx:103  Expect( f, \"round.handicap\", N( 7.5 ), I( 20 ), I( 15 ), N( 1.5 ), I( 10 ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"round.eligible_maps","ctx":"pure","src":"SBRoundKitTests.csx:109  Expect( f, \"round.eligible_maps\", Row( \"dm_lockdown,ttt_clue\" ), pool, recent, I( 2 ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"round.next_rotation","ctx":"pure","src":"SBRoundKitTests.csx:111  Expect( f, \"round.next_rotation\", T( \"de_dust\" ), pool, T( \"gm_construct\" ), Row( \"ttt_clue\" ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"round.rotate_pick","ctx":"pure","src":"SBRoundKitTests.csx:117  Expect( f, \"round.rotate_pick\", SBRoundKit.Call( \"round.rotate_pick\", Args( pool, recent, I( 2 ), I( 7 ), I( 3 ) ) ), pool, recent, I( 2 ), I( 7 ), I( 3 ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"round.fair_order","ctx":"pure","src":"SBRoundKitTests.csx:123  Expect( f, \"round.fair_order\", T( \"\" ), T( \"\" ), I( 1 ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"teams.best_join","ctx":"pure","src":"SBRoundKitTests.csx:128  Expect( f, \"teams.best_join\", I( 1 ), Row( \"5,3,3\" ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"teams.join_allowed","ctx":"pure","src":"SBRoundKitTests.csx:130  Expect( f, \"teams.join_allowed\", B( false ), Row( \"4,2\" ), I( 0 ), I( 1 ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"teams.imbalance","ctx":"pure","src":"SBRoundKitTests.csx:133  Expect( f, \"teams.imbalance\", I( 4 ), Row( \"2,6,3\" ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"teams.needs_balance","ctx":"pure","src":"SBRoundKitTests.csx:134  Expect( f, \"teams.needs_balance\", B( true ), Row( \"5,2\" ), I( 1 ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"teams.swap_count","ctx":"pure","src":"SBRoundKitTests.csx:137  Expect( f, \"teams.swap_count\", I( 6 ), Row( \"10,0,0\" ), I( 1 ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"teams.balance_move","ctx":"pure","src":"SBRoundKitTests.csx:141  Expect( f, \"teams.balance_move\", Row( \"1,0\" ), Row( \"2,5,3\" ), I( 1 ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"teams.even_sizes","ctx":"pure","src":"SBRoundKitTests.csx:143  Expect( f, \"teams.even_sizes\", Row( \"4,3,3\" ), I( 10 ), I( 3 ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"teams.snake_draft","ctx":"pure","src":"SBRoundKitTests.csx:145  Expect( f, \"teams.snake_draft\", Row( \"0,0,1,1\" ), Row( \"10,40,30,20\" ), I( 2 ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"teams.greedy_split","ctx":"pure","src":"SBRoundKitTests.csx:149  Expect( f, \"teams.greedy_split\", Row( \"0,1,1,1,0\" ), Row( \"100,10,10,10,10\" ), I( 2 ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"teams.team_totals","ctx":"pure","src":"SBRoundKitTests.csx:148  Expect( f, \"teams.team_totals\", Row( \"16,14\" ), Row( \"10,9,5,4,2\" ), greedy, I( 2 ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"teams.team_counts","ctx":"pure","src":"SBRoundKitTests.csx:147  Expect( f, \"teams.team_counts\", Row( \"3,2\" ), greedy, I( 2 ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"teams.best_swap","ctx":"pure","src":"SBRoundKitTests.csx:150  Expect( f, \"teams.best_swap\", Row( \"0,2\" ), Row( \"10,6,8,4\" ), Row( \"0,0,1,1\" ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"teams.auto_pick","ctx":"pure","src":"SBRoundKitTests.csx:152  Expect( f, \"teams.auto_pick\", I( 1 ), Row( \"100,80\" ), Row( \"3,3\" ), N( 15 ), I( 1 ), I( 5 ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"ballot.quorum_met","ctx":"pure","src":"SBRoundKitTests.csx:158  Expect( f, \"ballot.quorum_met\", B( true ), I( 5 ), I( 10 ), N( 0.5 ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"ballot.passed","ctx":"pure","src":"SBRoundKitTests.csx:160  Expect( f, \"ballot.passed\", B( false ), I( 2 ), I( 2 ), N( 0.5 ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"ballot.rtv_needed","ctx":"pure","src":"SBRoundKitTests.csx:163  Expect( f, \"ballot.rtv_needed\", I( 4 ), I( 7 ), N( 0.5 ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"ballot.plurality","ctx":"pure","src":"SBRoundKitTests.csx:166  Expect( f, \"ballot.plurality\", I( 1 ), Row( \"2,5,3\" ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"ballot.tied_leaders","ctx":"pure","src":"SBRoundKitTests.csx:169  Expect( f, \"ballot.tied_leaders\", Row( \"0,2\" ), Row( \"4,1,4\" ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"ballot.break_tie","ctx":"pure","src":"SBRoundKitTests.csx:171  Expect( f, \"ballot.break_tie\", SBRoundKit.Call( \"ballot.break_tie\", Args( Row( \"4,1,4\" ), I( 13 ) ) ), Row( \"4,1,4\" ), I( 13 ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"ballot.top_k","ctx":"pure","src":"SBRoundKitTests.csx:172  Expect( f, \"ballot.top_k\", Row( \"2,0\" ), Row( \"4,2,7,4\" ), I( 2 ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"ballot.margin","ctx":"pure","src":"SBRoundKitTests.csx:173  Expect( f, \"ballot.margin\", N( 2 ), Row( \"3,7,5\" ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"ballot.runoff_needed","ctx":"pure","src":"SBRoundKitTests.csx:175  Expect( f, \"ballot.runoff_needed\", B( true ), Row( \"4,3,3\" ), N( 0.5 ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"ballot.weighted_tally","ctx":"pure","src":"SBRoundKitTests.csx:178  Expect( f, \"ballot.weighted_tally\", Row( \"2.5,2,0\" ), Row( \"0,1,-1,0\" ), Row( \"1,2,5,1.5\" ), I( 3 ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"ballot.borda","ctx":"pure","src":"SBRoundKitTests.csx:180  Expect( f, \"ballot.borda\", Row( \"3,4,5\" ), ballots, I( 3 ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"ballot.irv_winner","ctx":"pure","src":"SBRoundKitTests.csx:181  Expect( f, \"ballot.irv_winner\", I( 2 ), PackPipe( \"0,2|0,2|1,2|2|2\" ), I( 3 ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"ballot.approval","ctx":"pure","src":"SBRoundKitTests.csx:186  Expect( f, \"ballot.approval\", Row( \"3,2,1\" ), PackPipe( \"0,1|0,2|0,1|\" ), I( 3 ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"bracket.size","ctx":"pure","src":"SBRoundKitTests.csx:191  Expect( f, \"bracket.size\", I( 8 ), I( 6 ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"bracket.rounds","ctx":"pure","src":"SBRoundKitTests.csx:192  Expect( f, \"bracket.rounds\", I( 3 ), I( 6 ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"bracket.matches","ctx":"pure","src":"SBRoundKitTests.csx:193  Expect( f, \"bracket.matches\", I( 5 ), I( 6 ), T( \"single\" ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"bracket.seed_order","ctx":"pure","src":"SBRoundKitTests.csx:196  Expect( f, \"bracket.seed_order\", Row( \"1,8,4,5,2,7,3,6\" ), I( 8 ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"bracket.seed_matchup","ctx":"pure","src":"SBRoundKitTests.csx:197  Expect( f, \"bracket.seed_matchup\", Row( \"1,0\" ), I( 6 ), I( 0 ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"bracket.advance_target","ctx":"pure","src":"SBRoundKitTests.csx:199  Expect( f, \"bracket.advance_target\", Row( \"1,0,1\" ), I( 6 ), I( 0 ), I( 1 ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"bracket.double_elim_drop","ctx":"pure","src":"SBRoundKitTests.csx:201  Expect( f, \"bracket.double_elim_drop\", Row( \"0,1,1\" ), I( 8 ), I( 0 ), I( 3 ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"bracket.round_robin_pair","ctx":"pure","src":"SBRoundKitTests.csx:205  Expect( f, \"bracket.round_robin_pair\", Row( \"1,0\" ), I( 3 ), I( 0 ), I( 0 ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"bracket.swiss_pairings","ctx":"pure","src":"SBRoundKitTests.csx:209  Expect( f, \"bracket.swiss_pairings\", PackPipe( \"0,2|1,3\" ), Row( \"3,3,2,1\" ), PackPipe( \"1|0|3|2\" ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"bracket.standings_order","ctx":"pure","src":"SBRoundKitTests.csx:213  Expect( f, \"bracket.standings_order\", Row( \"2,0,1,3\" ), Row( \"3,3,3,1\" ), Row( \"2,1,2,0\" ), Row( \"4,9,8,1\" ) );","script":"SBRoundKitTests.Run","expect":"pass"}
+{"fn":"bracket.buchholz","ctx":"pure","src":"SBRoundKitTests.csx:214  Expect( f, \"bracket.buchholz\", Row( \"3,5,3,2\" ), Row( \"3,2,1,2\" ), PackPipe( \"1,2|0,3|0|1\" ) );","script":"SBRoundKitTests.Run","expect":"pass"}

@@ -1,0 +1,53 @@
+// Disposable game copy only: use the native post-spawn path with real networked roots and ownership.
+public sealed class SBTagCase : Component
+{
+	double _until;
+
+	protected override void OnUpdate()
+	{
+		if ( Networking.IsHost && _until > 0 && RealTime.NowDouble >= _until ) GameObject.Destroy();
+	}
+
+	public static string Prop( SBInstance instance )
+	{
+		var scene = Game.ActiveScene;
+		var host = SuperuserHost.Find( scene );
+		instance.World.Tick( RealTime.Now );
+		var feed = scene.GetAllComponents<SBWorldSignalHub>().FirstOrDefault();
+		if ( !feed.IsValid() ) return "missing native post-spawn listener";
+		var owner = host.State.FindPlayer( SBCaseLive.Owner );
+		var roots = new List<GameObject>();
+		foreach ( var id in new string[] { SBCaseLive.Owner, SBCaseLive.Guest } )
+		{
+			var body = host.Adapter.Body( host.State.FindPlayer( id ) );
+			var player = body.Components.Get<Player>();
+			var eye = player.EyeTransform;
+			var item = scene.CreateObject( false );
+			item.Name = "Observed supply";
+			item.WorldPosition = eye.Position + eye.Rotation.Forward * 48f;
+			item.WorldScale = Vector3.One * 0.06f;
+			var prop = item.Components.Create<Prop>();
+			prop.Model = Model.Load( "models/dev/box.vmdl" );
+			prop.IsStatic = true;
+			Ownable.Set( item, owner );
+			item.Components.Create<SBTagCase>()._until = RealTime.NowDouble + 15;
+			item.Enabled = true;
+			item.NetworkSpawn();
+			roots.Add( item );
+		}
+		feed.OnPostSpawn( new Global.ISpawnEvents.PostSpawnData { Player = owner, Objects = roots } );
+		if ( instance.Failed ) return instance.Problem;
+		var lines = host.State.Modules.Scripts.Console( instance.Program.Id ).ToJsonString();
+		return lines.Contains( "true" ) && !lines.Contains( "false" ) ? "pass" : lines;
+	}
+
+	public static string Client()
+	{
+		var scene = Game.ActiveScene;
+		if ( !scene.GetAllComponents<SBTagCase>().Any( p => p.GameObject.Components.Get<Prop>().IsValid() && p.GameObject.Components.Get<Ownable>()?.Owner is not null ) ) return "owned prop not replicated";
+		foreach ( var screen in scene.GetAllComponents<SBTagScreen>() )
+			foreach ( var node in screen.Panel.Descendants )
+				if ( node is Sandbox.UI.Label label && label.Text == "Observed supply" && node.IsVisible && node.Box.Rect.Width > 0f && node.Box.Rect.Height > 0f ) return "pass";
+		return "no visible tag on an observed prop";
+	}
+}

@@ -1,0 +1,32 @@
+{"fn":"server.game","ctx":"any","src":"server.game()","script":"expr","expect":"facepunch.sandbox"}
+{"fn":"server.hostname","ctx":"any","src":"server.hostname()","script":"expr","expect":"Superuser sBreen QA"}
+{"fn":"server.map","ctx":"any","src":"server.map() != \"\"","script":"expr","expect":"true"}
+{"fn":"server.capacity","ctx":"any","src":"server.capacity() >= 2","script":"expr","expect":"true"}
+{"fn":"server.dedicated","ctx":"any","src":"server.dedicated()","script":"expr","expect":"true"}
+{"fn":"server.now","ctx":"any","src":"server.now() > 1600000000","script":"expr","expect":"true"}
+{"fn":"server.uptime","ctx":"any","src":"server.uptime() >= 0","script":"expr","expect":"true"}
+{"fn":"server.clock","ctx":"any","src":"server.clock() > 0","script":"expr","expect":"true"}
+{"fn":"server.rejoining","ctx":"any","src":"server.rejoining()","script":"expr","expect":"false"}
+{"fn":"server.locale","ctx":"any","src":"server.locale() != \"\"","script":"expr","expect":"true"}
+{"fn":"people.count","ctx":"any","src":"people.count()","script":"expr","expect":"2"}
+{"fn":"people.online","ctx":"any","src":"people.online(people.at(0))","script":"expr","expect":"true"}
+{"fn":"people.hasPerm","ctx":"any","src":"people.hasPerm(people.at(0),\"massprobe.secret\")","script":"expr","expect":"false"}
+{"fn":"people.sessionSeconds","ctx":"any","src":"people.sessionSeconds(people.at(0)) >= 0","script":"expr","expect":"true"}
+{"fn":"people.playtimeSeconds","ctx":"any","src":"people.playtimeSeconds(people.at(0)) >= 0","script":"expr","expect":"true"}
+{"fn":"people.sessions","ctx":"any","src":"people.sessions(people.at(0)) >= 1","script":"expr","expect":"true"}
+{"fn":"people.firstSeen","ctx":"any","src":"people.firstSeen(people.at(0)) >= 0","script":"expr","expect":"true"}
+{"fn":"people.key","ctx":"any","src":"people.key(\"slot\",people.at(0)) != people.key(\"slot\",people.at(1))","script":"expr","expect":"true"}
+{"fn":"metrics.ping","ctx":"any","src":"metrics.ping(people.at(0)) >= 0","script":"expr","expect":"true"}
+{"fn":"metrics.packetLoss","ctx":"any","src":"metrics.packetLoss(people.at(0)) == -1 || (metrics.packetLoss(people.at(0)) >= 0 && metrics.packetLoss(people.at(0)) <= 100)","script":"expr","expect":"true"}
+{"fn":"metrics.frameMs","ctx":"any","src":"metrics.frameMs() >= 0","script":"expr","expect":"true"}
+{"fn":"metrics.fps","ctx":"any","src":"metrics.fps() >= 0","script":"expr","expect":"true"}
+{"fn":"metrics.tickRate","ctx":"any","src":"metrics.tickRate() > 0","script":"expr","expect":"true"}
+{"fn":"hasPerm","ctx":"any","src":"hasPerm(\"massprobe.check\")","script":"expr","expect":"false"}
+{"fn":"logs.record","ctx":"any","src":"logs.record(\"test\",\"QA\")","script":"expr","expect":"true"}
+{"fn":"ranks.exists","ctx":"any","src":"ranks.exists(\"missing\")","script":"expr","expect":"false"}
+{"fn":"styles.get","ctx":"any","src":"styles.get(\"rank\",\"missing\")","script":"expr","expect":""}
+{"fn":"event.tool","ctx":"any","src":"event.tool()","script":"expr","expect":""}
+{"fn":"event.asset","ctx":"any","src":"event.asset()","script":"expr","expect":""}
+{"fn":"pages.trusted","ctx":"any","src":"pages.trusted(\"http://localhost\")","script":"expr","expect":"false"}
+{"fn":"people.at","ctx":"any","src":"people.online(people.at(1))","script":"expr","expect":"true"}
+{"fn":"print","ctx":"any","src":"module \"massprobe\" {}\non(\"start\")(){print(\"QA marker\");}","script":"engine","expect":"QA marker"}

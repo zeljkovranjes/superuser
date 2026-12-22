@@ -9,8 +9,9 @@ public sealed class SBLedgerPage
 
 	public SBLedgerPage( SBInstance script, int page )
 	{
-		_file = (script.Registry ? "" : "local-") + "sbreen-ledger-" + script.Program.Version.Replace( '.', '_' ) + "-" + page;
-		var data = script.State.ReadModuleData( script.Program.Id, _file );
+		var prefix = (script.Registry ? "" : "local-") + "sbreen-ledger";
+		_file = prefix + "-" + page;
+		var data = script.Persistent( _file, prefix + "-", "-" + page );
 		if ( data is null )
 		{
 			_keys = new List<string>();
@@ -55,8 +56,9 @@ public sealed class SBLedgerPage
 		var root = new JsonObject();
 		root["keys"] = keys;
 		root["values"] = values;
-		var data = keys.Count == 0 ? null : root.ToJsonString();
-		if ( data is not null && data.Length > MaxText || script.State.WriteModuleData( script.Program.Id, _file, data ) is not null ) return false;
+		// An empty page is a tombstone: deleting it would resurrect the legacy version on restart.
+		var data = root.ToJsonString();
+		if ( data.Length > MaxText || script.State.WriteModuleData( script.Program.Id, _file, data ) is not null ) return false;
 		if ( value is null ) { _keys.RemoveAt( position ); _values.RemoveAt( position ); }
 		else if ( position < 0 ) { _keys.Add( key ); _values.Add( value ); }
 		else _values[position] = value;

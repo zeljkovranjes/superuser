@@ -20,7 +20,7 @@ public sealed class SBMotdStudioScenario : SBHost
     string _tab;
     List<string> _pages = new List<string>();
 
-    public override SBValue Call( string name, List<SBValue> args, Dictionary<string,SBValue> named )
+    public override SBValue Call( string name, List<SBValue> args, Dictionary<string, SBValue> named )
     {
         if ( name.StartsWith( "settings." ) ) return _settings[name];
         if ( name.StartsWith( "text." ) ) return SBDataText.Call( name, args );

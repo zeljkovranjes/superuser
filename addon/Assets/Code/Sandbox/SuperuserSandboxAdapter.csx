@@ -4,7 +4,7 @@
 /// modules, and vanished staff are hidden from Sandbox's scoreboard and kept from shooting, using, dropping, spraying
 /// or dying on their own machine. Lives on Superuser's object, so it exists on every machine.
 /// </summary>
-public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConnectionEvents, Global.ISpawnEvents, IToolActionEvents, Global.IAdminEvents, Global.IPlayerEvents, Global.IExplosionEvents, Component.IDamageable.IEvents, Component.INetworkListener
+public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConnectionEvents, Global.ISpawnEvents, IToolActionEvents, Global.IAdminEvents, Global.IPlayerEvents, Global.IExplosionEvents, Component.IDamageable.IEvents, Component.INetworkListener, IHudEvents, IMenuBarEvent
 {
 	const float WatchSeconds = 1f;
 	const int MaximumGagged = 256;
@@ -46,6 +46,32 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 
 	public override SBRosterGame ScriptRoster() => _scoreboard;
 	public override SBHudReadout ScriptHud() => new SBHudSandbox();
+	SBMenuSandbox _menus = new SBMenuSandbox();
+	SBMenuProps _observed;
+	public Dictionary<SBInstance, SBWorldSignalScene> Observations = new Dictionary<SBInstance, SBWorldSignalScene>();
+	public override void ScriptMenus( SBMenuService menus ) => _menus.Frame( menus );
+	public override void ScriptMenusClosed() => _menus.Clear();
+	public void PopulateMenuBar( IMenuBarEvent.Event e ) => _menus.Populate( e );
+	public void OnHudVisibility( ref HudElement hidden ) => hidden |= _menus.Hidden();
+	public override void ScriptInventory( string area, SBMenuInventory inventory ) => SBMenuInventorySandbox.Collect( this, inventory, area );
+	public override string ScriptHudArea( string element ) => SBHudVisibility.Area( element );
+	public override bool ScriptContext( Connection actor, GameObject target, string kind ) => SBMenuSandbox.Context( actor, target, kind );
+	public override GameObject ScriptTagProp( SBInstance script, string observedKey ) =>
+		Observations.ContainsKey( script ) ? SBMenuSandbox.Prop( Observations[script].Resolve( observedKey ) ) : null;
+	public override GameObject ScriptVehicle( Connection actor )
+	{
+		var player = Player.FindForConnection( actor );
+		if ( !player.IsValid() || !player.Active ) return null;
+		if ( player.Driving.IsValid() ) return player.Driving;
+		if ( !HasSeat( player ) ) return null;
+		return player.Components.GetInAncestorsOrSelf<FourWheelVehicle>()?.GameObject ?? player.GetComponentInParent<BaseChair>( false )?.GameObject ?? player.GameObject.Parent;
+	}
+	public override string ScriptGameState() => _actions is not null && _actions.PendingMap != "" ? "changing-map" : base.ScriptGameState();
+	public override void ScriptPropEvents( SBMenuEvents events )
+	{
+		if ( events is null ) _observed = null;
+		else (_observed ??= new SBMenuProps()).Step( this, events );
+	}
 	public override SBPropHost ScriptProtection() => new SBPropService();
 	// A shared motion feed has a host, but no individual module or script instance.
 	public override SBWorldSignalGame ScriptWorld() => new SBWorldSignalSandbox { Host = SuperuserHost.Find( Scene ) };
@@ -276,6 +302,7 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 
 	protected override void OnPreRender()
 	{
+		_menus.Draw( Scene );
 		_spectate?.Draw( Scene );
 		if ( _messages is not null ) _messages.Draw( Scene );
 	}
@@ -308,6 +335,9 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 
 	void ResetContacts()
 	{
+		_menus.Clear();
+		_observed = null;
+		Observations.Clear();
 		if ( Weapons is not null ) Weapons.Release();
 		Weapons = null;
 		_contacts = null;
@@ -766,6 +796,7 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 				foreach ( var gun in root.GetComponentsInChildren<BaseCombatWeapon>( true ) ) Weapons.Switching( gun );
 			}
 		}
+		if ( _observed is not null ) _observed.Spawn( e.Objects );
 		Props.Record( e.Player, e.Objects );
 		var first = e.Objects[0];
 		var what = e.Objects.Count == 1 ? "spawned" : $"spawned {e.Objects.Count} objects";

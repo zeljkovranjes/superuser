@@ -1,0 +1,40 @@
+{"fn":"words.count","ctx":"pure","src":"SBWordsTests.csx:8  Check( failures, \"words.count\", I( 3 ), message );","script":"SBWordsTests.Run","expect":"pass"}
+{"fn":"words.at","ctx":"pure","src":"SBWordsTests.csx:9  Check( failures, \"words.at\", T( \"north\" ), message, I( 1 ) );","script":"SBWordsTests.Run","expect":"pass"}
+{"fn":"words.start","ctx":"pure","src":"SBWordsTests.csx:11  Check( failures, \"words.start\", I( 9 ), message, I( 1 ) );","script":"SBWordsTests.Run","expect":"pass"}
+{"fn":"words.rest","ctx":"pure","src":"SBWordsTests.csx:13  Check( failures, \"words.rest\", T( \"north   west \" ), message, I( 1 ) );","script":"SBWordsTests.Run","expect":"pass"}
+{"fn":"words.replace","ctx":"pure","src":"SBWordsTests.csx:14  Check( failures, \"words.replace\", T( \"  /vote\\t south   west \" ), message, I( 1 ), T( \"south\" ) );","script":"SBWordsTests.Run","expect":"pass"}
+{"fn":"words.line_count","ctx":"pure","src":"SBWordsTests.csx:16  Check( failures, \"words.line_count\", I( 4 ), lines );","script":"SBWordsTests.Run","expect":"pass"}
+{"fn":"words.line","ctx":"pure","src":"SBWordsTests.csx:17  Check( failures, \"words.line\", T( \"third\" ), lines, I( 2 ) );","script":"SBWordsTests.Run","expect":"pass"}
+{"fn":"words.replace_line","ctx":"pure","src":"SBWordsTests.csx:18  Check( failures, \"words.replace_line\", T( \"first\\r\\nsecond\\rthird\\n\" ), lines, I( 1 ), T( \"second\" ) );","script":"SBWordsTests.Run","expect":"pass"}
+{"fn":"words.normalize","ctx":"pure","src":"SBWordsTests.csx:20  Check( failures, \"words.normalize\", T( \"go now\" ), T( \"\\tgo\\r\\n\\u202e  now\\u200b \" ) );","script":"SBWordsTests.Run","expect":"pass"}
+{"fn":"words.longest_run","ctx":"pure","src":"SBWordsTests.csx:21  Check( failures, \"words.longest_run\", I( 3 ), T( \"AA\" + pair + pair + pair + \"a\" ) );","script":"SBWordsTests.Run","expect":"pass"}
+{"fn":"words.limit_runs","ctx":"pure","src":"SBWordsTests.csx:22  Check( failures, \"words.limit_runs\", T( \"Yo\" + pair + \"!\" ), T( \"Yooo\" + pair + pair + \"!!\" ), I( 1 ) );","script":"SBWordsTests.Run","expect":"pass"}
+{"fn":"words.caps_percent","ctx":"pure","src":"SBWordsTests.csx:23  Check( failures, \"words.caps_percent\", I( 67 ), T( \"GG! a99\" ) );","script":"SBWordsTests.Run","expect":"pass"}
+{"fn":"words.wrap","ctx":"pure","src":"SBWordsTests.csx:25  Check( failures, \"words.wrap\", T( \"in 10\\nseconds\\ngo\" ), T( \"  in  10 \\tseconds go\" ), I( 5 ) );","script":"SBWordsTests.Run","expect":"pass"}
+{"fn":"match.prefix","ctx":"pure","src":"SBWordsTests.csx:29  Check( failures, \"match.prefix\", yes, T( \"/Vote x\" ), T( \"/vote\" ), yes );","script":"SBWordsTests.Run","expect":"pass"}
+{"fn":"match.suffix","ctx":"pure","src":"SBWordsTests.csx:30  Check( failures, \"match.suffix\", no, T( \"arena.VMAP\" ), T( \".vmap\" ) );","script":"SBWordsTests.Run","expect":"pass"}
+{"fn":"match.equal","ctx":"pure","src":"SBWordsTests.csx:31  Check( failures, \"match.equal\", yes, T( \"FLAG\" ), T( \"flag\" ) );","script":"SBWordsTests.Run","expect":"pass"}
+{"fn":"match.find","ctx":"pure","src":"SBWordsTests.csx:32  Check( failures, \"match.find\", I( 4 ), T( \"a.*b.*\" ), T( \".*\" ), I( 2 ) );","script":"SBWordsTests.Run","expect":"pass"}
+{"fn":"match.count","ctx":"pure","src":"SBWordsTests.csx:34  Check( failures, \"match.count\", I( 2 ), T( \"AaAAa\" ), T( \"aa\" ), yes );","script":"SBWordsTests.Run","expect":"pass"}
+{"fn":"match.word","ctx":"pure","src":"SBWordsTests.csx:36  Check( failures, \"match.word\", I( 10 ), T( \"bot_ botx Bot!\" ), T( \"bot\" ) );","script":"SBWordsTests.Run","expect":"pass"}
+{"fn":"match.redact","ctx":"pure","src":"SBWordsTests.csx:38  Check( failures, \"match.redact\", T( \"*** robot ***!\" ), T( \"Bot robot BOT!\" ), T( \"bot\" ) );","script":"SBWordsTests.Run","expect":"pass"}
+{"fn":"match.between","ctx":"pure","src":"SBWordsTests.csx:40  Check( failures, \"match.between\", T( \"one\" ), T( \"a<one><two>\" ), T( \"<\" ), T( \">\" ) );","script":"SBWordsTests.Run","expect":"pass"}
+{"fn":"names.display","ctx":"pure","src":"SBWordsTests.csx:44  Check( failures, \"names.display\", T( \"Player\" ), T( \"\\u202e  \\t\\ud800\" ) );","script":"SBWordsTests.Run","expect":"pass"}
+{"fn":"names.initials","ctx":"pure","src":"SBWordsTests.csx:45  Check( failures, \"names.initials\", T( \"LVR\" ), player );","script":"SBWordsTests.Run","expect":"pass"}
+{"fn":"names.tag","ctx":"pure","src":"SBWordsTests.csx:46  Check( failures, \"names.tag\", T( \"A-1\" ), player );","script":"SBWordsTests.Run","expect":"pass"}
+{"fn":"names.untagged","ctx":"pure","src":"SBWordsTests.csx:48  Check( failures, \"names.untagged\", T( \"lee van-rock\" ), player );","script":"SBWordsTests.Run","expect":"pass"}
+{"fn":"names.key","ctx":"pure","src":"SBWordsTests.csx:49  Check( failures, \"names.key\", T( \"boby\" ), T( \"B0bby_\" ) );","script":"SBWordsTests.Run","expect":"pass"}
+{"fn":"names.similar","ctx":"pure","src":"SBWordsTests.csx:50  Check( failures, \"names.similar\", yes, T( \"B0bby_\" ), T( \"Ｂｏｂｂｙ\" ) );","script":"SBWordsTests.Run","expect":"pass"}
+{"fn":"fmt.fixed","ctx":"pure","src":"SBWordsTests.csx:53  Check( failures, \"fmt.fixed\", T( \"-1.01\" ), N( \"-1.005\" ), I( 2 ) );","script":"SBWordsTests.Run","expect":"pass"}
+{"fn":"fmt.grouped","ctx":"pure","src":"SBWordsTests.csx:55  Check( failures, \"fmt.grouped\", T( \"1,000,000.00\" ), N( \"999999.995\" ), I( 2 ) );","script":"SBWordsTests.Run","expect":"pass"}
+{"fn":"fmt.signed","ctx":"pure","src":"SBWordsTests.csx:56  Check( failures, \"fmt.signed\", T( \"+4\" ), I( 4 ) );","script":"SBWordsTests.Run","expect":"pass"}
+{"fn":"fmt.percent","ctx":"pure","src":"SBWordsTests.csx:58  Check( failures, \"fmt.percent\", T( \"12.5%\" ), N( \".125\" ), I( 1 ) );","script":"SBWordsTests.Run","expect":"pass"}
+{"fn":"fmt.compact","ctx":"pure","src":"SBWordsTests.csx:59  Check( failures, \"fmt.compact\", T( \"-1.5K\" ), I( -1500 ) );","script":"SBWordsTests.Run","expect":"pass"}
+{"fn":"fmt.bytes","ctx":"pure","src":"SBWordsTests.csx:61  Check( failures, \"fmt.bytes\", T( \"1.5 KiB\" ), I( 1536 ) );","script":"SBWordsTests.Run","expect":"pass"}
+{"fn":"fmt.ordinal","ctx":"pure","src":"SBWordsTests.csx:62  Check( failures, \"fmt.ordinal\", T( \"111th\" ), I( 111 ) );","script":"SBWordsTests.Run","expect":"pass"}
+{"fn":"fmt.plural","ctx":"pure","src":"SBWordsTests.csx:64  Check( failures, \"fmt.plural\", T( \"-1 life\" ), I( -1 ), T( \"life\" ), T( \"lives\" ) );","script":"SBWordsTests.Run","expect":"pass"}
+{"fn":"fmt.template","ctx":"pure","src":"SBWordsTests.csx:65  Check( failures, \"fmt.template\", T( \"{7} {1} 7\" ), T( \"{{{1}}} {0} {1}\" ), T( \"{1}\" ), I( 7 ) );","script":"SBWordsTests.Run","expect":"pass"}
+{"fn":"fmt.bar","ctx":"pure","src":"SBWordsTests.csx:66  Check( failures, \"fmt.bar\", T( \"###--\" ), N( \"0.5\" ), I( 5 ) );","script":"SBWordsTests.Run","expect":"pass"}
+{"fn":"fmt.ellipsis","ctx":"pure","src":"SBWordsTests.csx:67  Check( failures, \"fmt.ellipsis\", T( \"a…\" ), T( \"a\" + pair + \"bc\" ), I( 3 ) );","script":"SBWordsTests.Run","expect":"pass"}
+{"fn":"fmt.align","ctx":"pure","src":"SBWordsTests.csx:68  Check( failures, \"fmt.align\", T( \" hp  \" ), T( \"hp\" ), I( 5 ), T( \"center\" ) );","script":"SBWordsTests.Run","expect":"pass"}
+{"fn":"fmt.chat_clip","ctx":"pure","src":"SBWordsTests.csx:69  Check( failures, \"fmt.chat_clip\", T( \"a\" ), T( \"\\n\\u202ea\" + pair + \"z\" ), I( 2 ) );","script":"SBWordsTests.Run","expect":"pass"}

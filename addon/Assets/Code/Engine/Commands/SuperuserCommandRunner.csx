@@ -103,6 +103,85 @@ public static class SuperuserCommandRunner
 		return Finish( state, host, caller, actor, caller.DisplayName, dispatch, label + SuperuserTokenizer.Join( tokens, 1 ) );
 	}
 
+	/// <summary>
+	/// A module panel, key or menu entry runs one of that module's own commands as the player who used it: the ordinary
+	/// permission, argument, immunity and audit path. A module can never name another module's or Superuser's command here.
+	/// </summary>
+	public static SuperuserCommandResult RunModule( SuperuserHostState state, Connection caller, string module, string command, List<string> arguments,
+		string surface = "", SBGuiGrant lease = null )
+	{
+		var host = SuperuserHost.Find( Game.ActiveScene );
+		var actor = SuperuserHostState.PlayerId( caller );
+		if ( host is null || host.State != state || actor is null || !state.IsReady || !SuperuserHost.IsHostMachine() || state.FindPlayer( actor ) != caller )
+			return SuperuserCommandResult.Refused( "denied", "A connected player is required." );
+		if ( state.IsMigrated || !SBOverrides.Allowed( state, "client_input" ) || surface == "" && !SBOverrides.Allowed( state, "menus" ) )
+			return SuperuserCommandResult.Refused( "denied", "Module input is disabled." );
+		if ( !SBParser.IsId( module ) || !SuperuserKey.IsValid( command ) || arguments.Count > 16 )
+			return SuperuserCommandResult.Refused( "invalid", "Invalid module command." );
+		var name = module + "." + command;
+		if ( state.Dispatcher.OwnerOf( name ) != module || state.Dispatcher.Find( name )?.Name != name )
+			return SuperuserCommandResult.Refused( "unsupported", "This module does not offer that command." );
+		var tokens = new List<string> { name };
+		foreach ( var argument in arguments )
+		{
+			if ( argument is null || argument.Length > 1024 || SBChatText.Clean( argument, 1024 ) != argument )
+				return SuperuserCommandResult.Refused( "invalid", "Module arguments must be plain text of up to 1024 characters." );
+			tokens.Add( argument );
+		}
+		var dispatch = state.Dispatcher.PrepareTokens( actor, tokens, state.Resolver, state.Candidates( actor ) );
+		if ( dispatch.IsReady )
+		{
+			SBInstance script = null;
+			SBHandler handler = null;
+			foreach ( var instance in state.Modules.Scripts.Active ) if ( instance.Program.Id == module ) script = instance;
+			if ( script is not null ) foreach ( var candidate in script.Program.Commands ) if ( candidate.QualifiedName == name ) handler = candidate;
+			if ( handler is null || !script.Enabled( handler.Gate ) || surface != "" && (lease is null || script.Gui is null || !script.Gui.Current( caller, actor, surface, lease.Version )) )
+				return SuperuserCommandResult.Refused( "denied", "Module action no longer available." );
+			if ( SBGuiPolicy.Review( handler ) )
+				return SBGuiPending.Ask( host, script, caller, actor, handler, tokens, dispatch, surface, lease );
+		}
+		return Finish( state, host, caller, actor, caller.DisplayName, dispatch, SuperuserTokenizer.Join( tokens, 1 ) );
+	}
+
+	// Re-resolve after the native prompt: changed rank, module, action, prop or selector invalidates approval.
+	public static void ConfirmModule( SBHub hub, Connection caller, Guid ticket, bool run )
+	{
+		if ( !SuperuserHost.IsHostMachine() || caller is null || hub.GameObject.Network.Owner is not null || ticket == Guid.Empty ) return;
+		var reviews = hub.Gui.Reviews;
+		var host = SuperuserHost.Find( hub.Scene );
+		if ( host is null || host.State is null ) return;
+		var state = host.State;
+		var pending = reviews.ContainsKey( caller.Id ) ? reviews[caller.Id] : null;
+		if ( pending is null || !pending.Ticket.Take( caller.Id, ticket, RealTime.NowDouble ) )
+		{
+			if ( run && state.SpendRequest( caller ) ) state.Notify( host, caller, "This review expired. Nothing was run." );
+			return;
+		}
+		reviews.Remove( caller.Id );
+		if ( !run ) return;
+		if ( !pending.Current( host, caller ) || !state.SpendRequest( caller ) )
+		{
+			state.Notify( host, caller, "This action is no longer available. Nothing was run." );
+			return;
+		}
+		var script = pending.Script;
+		var actor = pending.Actor;
+		var dispatch = state.Dispatcher.PrepareTokens( actor, pending.Tokens, state.Resolver, state.Candidates( actor ) );
+		if ( !dispatch.IsReady || dispatch.Owner != script.Program.Id || dispatch.Command.Name != pending.Tokens[0] || !SBGuiPolicy.SameTargets( pending.Targets, dispatch.Targets ) )
+		{
+			state.Notify( host, caller, "The action or its targets changed. Nothing was run." );
+			return;
+		}
+		var previous = script.Subject;
+		script.Subject = pending.Subject;
+		try
+		{
+			var result = Finish( state, host, caller, actor, caller.DisplayName, dispatch, SuperuserTokenizer.Join( pending.Tokens, 1 ) );
+			if ( result.Message != "" ) state.Notify( host, caller, result.Message );
+		}
+		finally { script.Subject = previous; }
+	}
+
 	static SuperuserCommandResult Finish( SuperuserHostState state, SuperuserHost host, Connection caller, string actor, string actorName,
 		SuperuserDispatch dispatch, string arguments )
 	{
@@ -154,6 +233,7 @@ public static class SuperuserCommandRunner
 
 		if ( audited && result.Outcome == "success" )
 		{
+			if ( state.Storage.Unsaved ) result.MarkUnsaved();
 			state.AwaitSave( caller );
 			// Only staff and the console: players' own audited commands (report, vote, buddy) wait for the normal save
 			if ( actor == SuperuserRankResolver.Console || state.IsStaff( actor ) ) state.Storage.SaveSoon();
@@ -171,7 +251,7 @@ public static class SuperuserCommandRunner
 			var builtIn = dispatch.Owner == SuperuserDispatcher.SuperuserOwner || dispatch.Owner == SuperuserClaim.Owner;
 			if ( builtIn ) return SuperuserCommands.Run( state, host, caller, actor, dispatch );
 			var unsaved = audited ? state.Journal.WriteIntent( state.Store ) : null;
-			if ( unsaved is not null ) return SuperuserCommandResult.Refused( "failed", "Not saved: " + unsaved );
+			if ( unsaved is not null ) return SuperuserCommandResult.Refused( "failed", "Could not queue this command: " + unsaved );
 			return state.Modules.Command( state, caller, dispatch );
 		}
 		catch ( Exception e )

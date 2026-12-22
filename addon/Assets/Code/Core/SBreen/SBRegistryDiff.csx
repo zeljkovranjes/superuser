@@ -14,7 +14,7 @@ public static class SBRegistryDiff
 		var width = b - first + 1;
 		var height = a - first + 1;
 		int[] lengths = null;
-		if ( width > 1 && height > 1 && width * height <= 65536 )
+		if ( width > 1 && height > 1 && width <= 65536 / height )
 		{
 			lengths = new int[width * height];
 			for ( var i = a - 1; i >= first; i-- )

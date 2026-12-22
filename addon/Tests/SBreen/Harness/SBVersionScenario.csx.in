@@ -1,0 +1,376 @@
+// Disposable VM2 host only. Exercise the real loader, settings and permission registries and disk index.
+public static class SBVersionScenario
+{
+	const string Provider = "versionbank";
+	const string Reader = "versionreader";
+
+	static SBProject Project( string id, string version, string body, string extra = "" )
+	{
+		var files = new JsonObject();
+		files["main.sbreen"] = JsonValue.Create( "module \"" + id + "\" {version:\"" + version + "\"" + extra + "} " + body );
+		var input = new JsonObject();
+		input["id"] = JsonValue.Create( id );
+		input["files"] = files;
+		return SBProject.Read( input, false, null );
+	}
+
+	static SBProject Bank( string version ) => Project( Provider, version,
+		"on(\"start\")(){ kv.set(\"pin\",\"" + version + "\"); ledger.put(0,\"pin\",\"" + version + "\"); print(\"" + version + "\"); } "
+		+ "on(\"exports.request\")(sender,topic,data){ exports.answer(\"balance\",kv.get(\"pin\")); }" );
+
+	static SBProject Consumer( string version, string pin, string extra ) => Project( Reader, version,
+		"on(\"join\")(p){print(exports.call(\"versionbank@" + pin + "/balance\",\"\"));} " + extra );
+
+	static SBInstance Active( SBRuntime scripts, string id )
+	{
+		foreach ( var script in scripts.Active ) if ( script.Program.Id == id && !script.Failed ) return script;
+		throw new Exception( id + " did not run." );
+	}
+
+	static void Pair( SuperuserHost host, SBProject bank, SBProject reader, string error )
+	{
+		var changes = new List<SBProject>();
+		if ( reader is not null ) changes.Add( reader );
+		changes.Add( bank );
+		try { host.State.Modules.Scripts.CommitSet( host.State, host, changes ); }
+		catch ( Exception e )
+		{
+			if ( error == "" || !e.Message.Contains( error ) ) throw;
+			return;
+		}
+		if ( error != "" ) throw new Exception( "The host committed a broken set: " + error );
+	}
+
+	static void Verify( SuperuserHost host, string version )
+	{
+		var scripts = host.State.Modules.Scripts;
+		var bank = Active( scripts, Provider );
+		var reader = Active( scripts, Reader );
+		if ( bank.Program.Version != version || reader.Program.Version != version || scripts.Startup is not null ) throw new Exception( "Partial activation." );
+		var kv = host.State.ReadModuleData( Provider, "local-sbreen-kv" );
+		var ledger = new SBLedgerPage( bank, 0 );
+		if ( SBFields.Field( SBFields.Load( kv ), "pin" ) != version || ledger.Read( "ledger.get", SBDataValue.Text( "pin" ) ).Text != version ) throw new Exception( "Uncommitted data escaped." );
+		var lines = scripts.Console( Provider );
+		if ( lines.Count != 1 || lines[0].ToString() != version ) throw new Exception( "Unexpected start output." );
+		var restart = new SBRuntime();
+		for ( int i = 0; i <= SBReleasePlan.Limit && !restart.Prepare(); i++ ) { }
+		if ( restart.Projects[Provider].Program.Version != version || restart.Projects[Reader].Program.Version != version ) throw new Exception( "Restart found a partial catalog." );
+	}
+
+	static void Reconnect( SBRuntime scripts )
+	{
+		var bank = Active( scripts, Provider );
+		var reader = Active( scripts, Reader );
+		var query = new List<SBValue> { SBDataValue.Text( "versionbank@1.1.0+/balance" ), SBDataValue.Text( "" ) };
+		scripts.Active.Remove( bank );
+		try
+		{
+			if ( scripts.Signals.Call( reader, "exports.call", query ).Text != "" || reader.Failed ) throw new Exception( "Missing provider caused a fault." );
+		}
+		finally { scripts.Active.Insert( 0, bank ); }
+		if ( scripts.Signals.Call( reader, "exports.call", query ).Text != "1.1.0" ) throw new Exception( "Provider did not reconnect." );
+	}
+
+	static void Requests( SuperuserHost host )
+	{
+		var scripts = host.State.Modules.Scripts;
+		var handlers = "on(\"start\")(){hooks.emit(\"ping\",\"ready\");}";
+		// Each legacy handler fits its own 5,000 steps. All eight together exceed one
+		// batch, so the next request must wait, without splitting or skipping handlers.
+		for ( int i = 0; i < 8; i++ ) handlers += "on(\"hooks.request\")(a,p,t,v){for n in 0..300 {let sum=n+1;} }";
+		var bank = Project( Provider, "2.0.0", handlers );
+		var reader = Project( Reader, "2.0.0", "on(\"join\")(p){print(hooks.read(\"versionbank@2.0.0/ping\"));}" );
+		Pair( host, bank, reader, "" );
+		var sender = Active( scripts, Reader );
+		var provider = Active( scripts, Provider );
+		var args = new List<SBValue> { SBDataValue.Text( "versionbank@2.0.0/ping" ), new SBValue( "player", SBCaseLive.Guest ), SBDataValue.Text( "ping" ) };
+		var queue = new SBSignals();
+		for ( int i = 0; i < 4; i++ )
+			if ( queue.Call( sender, "hooks.send", args ).Text != "true" ) throw new Exception( "Failed to enqueue the hook." );
+		var before = provider.Runs;
+		for ( int i = 1; i <= 4; i++ )
+		{
+			var steps = provider.Steps;
+			queue.Flush( scripts.Active );
+			if ( provider.Failed || provider.Runs - before != 8 * i || provider.Steps - steps < SBEventBudget.BatchSteps )
+				throw new Exception( "Expected one complete eight-handler request per flush." );
+		}
+		queue.Flush( scripts.Active );
+		if ( provider.Runs - before != 32 ) throw new Exception( "Queued requests were rerun." );
+	}
+	static void Remove( SuperuserHost host, string id )
+	{
+		var scripts = host.State.Modules.Scripts;
+		if ( scripts.Projects.ContainsKey( id ) ) scripts.Remove( host.State, host, id, scripts.Projects[id].Hash );
+	}
+
+	// The VM-only transport reaches this method only for the reserved automatic checks.
+	// It never supplies executable code: exercise the real selection and failure paths.
+	public static void Reply( SBProject old, string action, JsonObject input, System.Action<string> receive )
+	{
+		if ( action == "get" )
+		{
+			input["downloaded"] = JsonValue.Create( true );
+			receive( "{\"ok\":false,\"error\":\"temporarily unavailable\"}" );
+			return;
+		}
+		if ( action != "resolve" ) throw new Exception( "Unexpected registry operation." );
+		if ( input["offline"] is not null ) { receive( "{\"ok\":false,\"error\":\"offline\"}" ); return; }
+		var result = SuperuserJson.Parse( "{\"ok\":true,\"incomplete\":[\"versionbank\"],\"items\":[]}" );
+		var row = SuperuserJson.Parse( "{\"id\":\"versionbank\",\"minSuperuser\":\"0.1.0\",\"legacy\":false,\"subscribed\":true,\"pins\":[],\"needs\":{}}" );
+		var healthy = input["healthy"].GetValue<bool>();
+		row["hash"] = JsonValue.Create( healthy ? old.Hash : "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" );
+		row["version"] = JsonValue.Create( healthy ? old.Program.Version : "1.0.1" );
+		row["promises"] = SuperuserJson.TextArray( old.Program.Promises );
+		((JsonArray)result["items"]).Add( row );
+		if ( input["peer"] is JsonObject peer )
+		{
+			result.Remove( "incomplete" );
+			((JsonArray)result["items"]).Add( SuperuserJson.Parse( peer.ToJsonString() ) );
+		}
+		receive( result.ToJsonString() );
+	}
+
+	static void Checks( SuperuserHost host, SBProject project )
+	{
+		var queue = host.State.Modules.Scripts.Subscriptions;
+		var separate = queue.Separate;
+		project.Registry = true;
+		project.Follow = true;
+		project.Origin = SBRegistryHost.Origin();
+		try
+		{
+			for ( int i = 0; i < 5; i++ )
+			{
+				var input = new JsonObject();
+				input["id"] = JsonValue.Create( Provider );
+				input["healthy"] = JsonValue.Create( i >= 2 );
+				if ( i == 3 ) { project.Follow = false; input["offline"] = JsonValue.Create( true ); }
+				if ( i == 4 ) project.UpdateError = "stale probe";
+				var finished = false;
+				System.Action<string> done = answer => { finished = true; };
+				new SBSubscription().Start( host, "", "update", input, done );
+				if ( !finished || project.FailedVersion != "" || project.FailedHash != "" ) throw new Exception( "Blocked forever after one outage." );
+				if ( i < 2 && (input["downloaded"] is null || project.UpdateError != "temporarily unavailable") ) throw new Exception( "Failed to retry an incomplete group: " + project.UpdateError );
+				if ( i >= 2 && project.UpdateError != "" ) throw new Exception( "Stale update notice after scan " + i );
+			}
+		}
+		finally
+		{
+			project.Registry = false;
+			project.Follow = false;
+			project.Origin = "";
+			queue.Separate = separate;
+			queue.Checked.Remove( Provider );
+		}
+	}
+
+	static void ProbeRecovery( SuperuserHost host, SBProject probe )
+	{
+		var scripts = host.State.Modules.Scripts;
+		var queue = scripts.Subscriptions;
+		var separate = queue.Separate;
+		var reader = Consumer( "1.0.0", "1.0.0+", "" );
+		Pair( host, probe, reader, "" );
+		probe.Registry = true;
+		reader.Registry = true;
+		reader.Follow = true;
+		reader.Origin = SBRegistryHost.Origin();
+		try
+		{
+			queue.Separate = false;
+			var offline = SuperuserJson.Parse( "{\"id\":\"versionreader\",\"offline\":true}" );
+			var finished = false;
+			System.Action<string> done = answer => { finished = true; };
+			new SBSubscription().Start( host, "", "update", offline, done );
+			if ( !finished || reader.UpdateError != "offline" ) throw new Exception( "Resolver failure was not recorded." );
+			var input = SuperuserJson.Parse( "{\"id\":\"versionbank\",\"healthy\":true}" );
+			var peer = SuperuserJson.Parse( "{\"id\":\"versionreader\",\"version\":\"1.0.0\",\"minSuperuser\":\"0.1.0\",\"legacy\":false,\"subscribed\":true,\"pins\":[],\"needs\":{},\"promises\":[]}" );
+			input["peer"] = peer;
+			for ( int i = 0; i < 2; i++ )
+			{
+				peer["hash"] = JsonValue.Create( i == 0 ? probe.Hash : reader.Hash );
+				finished = false;
+				new SBSubscription().Start( host, "", "update", input, done );
+				if ( !finished || reader.UpdateError != (i == 0 ? "offline" : "") ) throw new Exception( "Grouped recovery did not respect the installed hash." );
+			}
+		}
+		finally
+		{
+			probe.Registry = false;
+			reader.Registry = false;
+			reader.Follow = false;
+			queue.Separate = separate;
+			queue.Checked.Remove( Provider );
+			queue.Checked.Remove( Reader );
+			Remove( host, Reader );
+		}
+	}
+
+	static void Legacy()
+	{
+		var old = Bank( "1.0.0" );
+		old.Registry = true;
+		old.Pin( "1.0.1", old.Hash, "0.1.17", true );
+		var text = old.Export( false ).ToJsonString();
+		var row = old.Export( true );
+		row.Remove( "legacy" );
+		row["version"] = JsonValue.Create( "" );
+		row["releaseBuild"] = JsonValue.Create( "" );
+		var restored = SBProject.Installed( row, text );
+		if ( restored.Program?.Version != "1.0.1" || !restored.Legacy || restored.ReleaseBuild != "0.1.17" ) throw new Exception( "Could not reopen older manifest: " + restored.Error );
+		var offline = SBProject.Installed( restored.Export( true ), null );
+		var again = SBProject.Installed( offline.Export( true ), text );
+		if ( offline.Program is not null || !again.Legacy || again.Program?.Version != "1.0.1" ) throw new Exception( "Failed load lost a legacy pin." );
+	}
+
+	static void Repair( SuperuserHost host )
+	{
+		var scripts = host.State.Modules.Scripts;
+		var original = Bank( "1.0.0" );
+		Pair( host, original, null, "" );
+		Legacy();
+		Checks( host, original );
+		ProbeRecovery( host, original );
+		var disk = new SuperuserRemoteDisk();
+		var path = SBReleasePlan.Path( Provider, original.Hash );
+		var saved = disk.Read( path );
+		if ( saved is null || disk.Write( path, "{}" ) is not null ) throw new Exception( "Cannot set up damaged release." );
+		var broken = new SBRuntime();
+		for ( int i = 0; i <= SBReleasePlan.Limit && !broken.Prepare(); i++ ) { }
+		if ( broken.Projects[Provider].Program is not null ) throw new Exception( "Restart trusted a damaged release." );
+		Pair( host, Bank( "1.0.0" ), null, "" );
+		if ( disk.Read( path ) != saved ) throw new Exception( "Repair did not restore the approved file." );
+		Remove( host, Provider );
+		if ( !disk.Delete( path ) ) throw new Exception( "Cannot set up missing release." );
+		Pair( host, Bank( "1.0.0" ), null, "" );
+		if ( disk.Read( path ) != saved || Active( scripts, Provider ).Program.Version != "1.0.0" ) throw new Exception( "Missing release was not restored." );
+	}
+
+	static void Migration( SuperuserHost host )
+	{
+		var state = host.State;
+		var scripts = state.Modules.Scripts;
+		var file = "local-sbreen-kv";
+		var old = "local-" + SBFields.File( "1.0.0" );
+		if ( state.WriteModuleData( Provider, file, null ) is not null || state.WriteModuleData( Provider, old, "{\"coins\":\"12\"}" ) is not null ) throw new Exception( "Cannot seed migration." );
+		var reader = Project( Provider, "1.0.0", "on(\"start\")(){print(kv.get(\"coins\"));}" );
+		Pair( host, reader, null, "" );
+		if ( scripts.Console( Provider )[0].ToString() != "12" || state.ReadModuleData( Provider, file ) is not null ) throw new Exception( "Reading a legacy file also wrote it." );
+		Pair( host, Project( Provider, "1.0.0", "on(\"start\")(){kv.set(\"coins\",\"42\");}" ), null, "" );
+		var body = "on(\"start\")(){kv.set(\"migrated\",kv.previous(\"coins\",\"1.0.0\"));kv.set(\"coins\",\"60\");}";
+		var upgrade = Project( Provider, "1.1.0", body );
+		Pair( host, upgrade, Consumer( "1.1.0", "1.1.0+", "" ), Reader );
+		var broken = Project( Reader, "1.1.0", "on(\"start\")(){kv.set(\"bad key\",\"1\");}", ",requires:\"versionbank\"" );
+		Pair( host, upgrade, broken, "Invalid storage key" );
+		if ( !scripts.FailedStart || SBFields.Field( SBFields.Load( state.ReadModuleData( Provider, old ) ), "coins" ) != "12" ) throw new Exception( "Rejected snapshot escaped." );
+		Pair( host, upgrade, null, "" );
+		var kv = SBFields.Load( state.ReadModuleData( Provider, file ) );
+		if ( SBFields.Field( kv, "migrated" ) != "42" || SBFields.Field( kv, "coins" ) != "60" || SBFields.Field( SBFields.Load( state.ReadModuleData( Provider, old ) ), "coins" ) != "42" )
+			throw new Exception( "The previous writer was not frozen." );
+		// The first snapshot of this writer has no directory entry during the new start.
+		foreach ( var version in new List<string> { "1.1.0", "1.1.1" } )
+			if ( state.WriteModuleData( Provider, "local-" + SBFields.File( version ), null ) is not null ) throw new Exception( "Cannot set up staged migration." );
+		Pair( host, Project( Provider, "1.1.1", "on(\"start\")(){print(kv.get(\"coins\"));}" ), null, "" );
+		Pair( host, Project( Provider, "1.2.0", "on(\"start\")(){kv.set(\"coins\",\"85\");print(kv.previous(\"coins\",\"1.1.1\"));}" ), null, "" );
+		if ( scripts.Console( Provider )[0].ToString() != "60" ) throw new Exception( "Write before previous() hid the staged snapshot." );
+	}
+
+	static void Rollback( SuperuserHost host )
+	{
+		var state = host.State;
+		var scripts = state.Modules.Scripts;
+		var old = Project( Provider, "1.0.0", "on(\"start\")(){let enabled=scene.pvp();}" );
+		Pair( host, old, null, "" );
+		var original = Active( scripts, Provider );
+		SBInstance rejected = null;
+		System.Action fail = () =>
+		{
+			rejected = Active( scripts, Provider );
+			throw new Exception( "index refused" );
+		};
+		try { state.Modules.Switch( state, host, new List<string> { Provider }, fail ); }
+		catch ( Exception e ) { if ( e.Message != "index refused" ) throw; }
+		if ( rejected is null || rejected == original || rejected.World is null || rejected.Enabled( "" ) || scripts.Startup is not null
+			|| !original.Enabled( "" ) || Active( scripts, Provider ) != original || scripts.FailedStart ) throw new Exception( "A refused index left a live or held candidate." );
+		var added = Project( Provider, "1.1.0", "on(\"start\")(){hooks.emit(\"topic\",\"ok\");}" );
+		Pair( host, added, null, "" );
+		if ( SBHooks.Contract( added.Program, old.Program ) != "" ) throw new Exception( "A new export blocked rollback." );
+		Pair( host, old, null, "" );
+		if ( Active( scripts, Provider ).Program != old.Program ) throw new Exception( "Rollback did not activate." );
+	}
+
+	static bool Waiting( SuperuserHostState state )
+	{
+		foreach ( var entry in state.Modules.Entries() ) if ( entry.Id == Reader ) return entry.State == "skipped";
+		return false;
+	}
+
+	static void Skipped( SuperuserHost host )
+	{
+		var state = host.State;
+		var scripts = state.Modules.Scripts;
+		var first = Bank( "1.0.0" );
+		var reader = Project( Reader, "1.0.0", "on(\"join\")(p){print(exports.call(\"versionbank@1.0.0+/balance\",\"\"));}",
+			",required_addons:[{ident:\"qa.skipped\",name:\"QA addon\"}]" );
+		System.Func<bool> available = () => true;
+		SBAddons.Register( "qa.skipped", reader, available );
+		try { Pair( host, first, reader, "" ); }
+		finally { SBAddons.Unregister( "qa.skipped", reader ); }
+		Active( scripts, Provider ).Fail( "Provider disconnected." );
+		state.Modules.Tick( state, host );
+		if ( !Waiting( state ) ) throw new Exception( "Consumer did not pause." );
+		Pair( host, Bank( "1.0.1" ), null, "" );
+		if ( Active( scripts, Provider ).Program.Version != "1.0.1" || !Waiting( state ) ) throw new Exception( "Paused consumer blocked provider repair." );
+		state.Modules.ResumeAddons( state, host );
+		if ( !Waiting( state ) ) throw new Exception( "Missing addon allowed the consumer to start." );
+		SBAddons.Register( "qa.skipped", reader, available );
+		try
+		{
+			state.Modules.ResumeAddons( state, host );
+			var restored = Active( scripts, Reader );
+			Active( scripts, Provider ).Fail( "Only the provider disconnected." );
+			state.Modules.Tick( state, host );
+			if ( !Waiting( state ) || restored.Enabled( "" ) ) throw new Exception( "Provider failure left the consumer enabled." );
+			Pair( host, Bank( "1.0.2" ), null, "" );
+			state.Modules.ResumeAddons( state, host );
+			if ( Active( scripts, Reader ) == restored ) throw new Exception( "Provider repair did not restart the consumer." );
+		}
+		finally { SBAddons.Unregister( "qa.skipped", reader ); }
+	}
+
+	public static string Run( SuperuserHost host, string scenario )
+	{
+		var state = host.State;
+		var scripts = state.Modules.Scripts;
+		if ( scripts.Projects.ContainsKey( Provider ) || scripts.Projects.ContainsKey( Reader ) ) throw new Exception( "Use an isolated QA server." );
+		try
+		{
+			if ( scenario == "migration" ) { Migration( host ); return "pass"; }
+			if ( scenario == "rollback" ) { Rollback( host ); return "pass"; }
+			if ( scenario == "skipped" ) { Skipped( host ); return "pass"; }
+			if ( scenario == "recovery" ) { Repair( host ); return "pass"; }
+			var old = Bank( "1.0.0" );
+			var exact = Consumer( "1.0.0", "1.0.0", "" );
+			Pair( host, old, exact, "" );
+			Verify( host, "1.0.0" );
+			var next = Bank( "1.1.0" );
+			Pair( host, next, null, Reader );
+			var bad = Consumer( "1.1.0", "1.1.0+", "settings { temporary:int=1 } command \"unsafe\"(){perm:\"versionreader.temporary\"; print(\"unsafe\")} on(\"start\")(){kv.set(\"bad key\",\"no\");}" );
+			Pair( host, next, bad, "Invalid storage key" );
+			if ( state.Settings.Registry.Definition( "versionreader.temporary" ) is not null || state.Dispatcher.OwnerOf( "versionreader.unsafe" ) != ""
+				|| state.IsPermission( "versionreader.temporary" ) ) throw new Exception( "A rejected declaration survived." );
+			Verify( host, "1.0.0" );
+			Pair( host, next, Consumer( "1.1.0", "1.1.0+", "" ), "" );
+			Verify( host, "1.1.0" );
+			Reconnect( scripts );
+			if ( !state.Modules.Toggle( state, host, Provider, false ).Message.Contains( Reader ) ) throw new Exception( "Disabled an active provider." );
+			Pair( host, old, null, Reader );
+			Pair( host, old, exact, "" );
+			Verify( host, "1.0.0" );
+			Requests( host );
+			return "pass";
+		}
+		finally { Remove( host, Reader ); Remove( host, Provider ); }
+	}
+}

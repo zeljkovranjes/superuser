@@ -3,6 +3,13 @@ public static class SuCalGameManager
 {
 	public static void Respawn()
 	{
-		var manager = GameManager.Current; // expect SCR_BIND
+		var manager = GameManager.Current; // expect SCR_BIND // expect SCR_MEMBER
 	}
+}
+
+public sealed class SuCalSystem : GameObjectSystem
+{
+	public SuCalSystem( Scene scene ) : base( scene ) { }
+	public bool Active;
+	public static bool Running() => Game.ActiveScene?.GetSystem<SuCalSystem>()?.Active == true;
 }

@@ -1,0 +1,26 @@
+{"fn":"observe.read","ctx":"any","src":"observe.read(people.at(0),\"unknown\")","script":"expr","expect":""}
+{"fn":"observe.entity","ctx":"any","src":"observe.entity(\"missing\",\"unknown\")","script":"expr","expect":""}
+{"fn":"observe.at","ctx":"any","src":"observe.at(-1)","script":"expr","expect":""}
+{"fn":"observe.detail","ctx":"any","src":"observe.detail(\"unknown\")","script":"expr","expect":""}
+{"fn":"combat.inventory","ctx":"any","src":"combat.inventory(people.at(0)) >= 0","script":"expr","expect":"true"}
+{"fn":"combat.read","ctx":"any","src":"combat.read(\"missing\",\"name\")","script":"expr","expect":""}
+{"fn":"combat.model","ctx":"any","src":"combat.model(people.at(0),\"unknown\")","script":"expr","expect":""}
+{"fn":"combat.hit","ctx":"any","src":"combat.hit(\"unknown\")","script":"expr","expect":""}
+{"fn":"combat.tag","ctx":"any","src":"combat.tag(\"unknown\")","script":"expr","expect":"false"}
+{"fn":"gripState.read","ctx":"any","src":"gripState.read(people.at(0),\"unknown\")","script":"expr","expect":""}
+{"fn":"gripState.event","ctx":"any","src":"gripState.event(\"unknown\")","script":"expr","expect":""}
+{"fn":"vehicle.read","ctx":"any","src":"vehicle.read(people.at(0),\"unknown\")","script":"expr","expect":""}
+{"fn":"spawnInfo.read","ctx":"any","src":"spawnInfo.read(\"unknown\")","script":"expr","expect":""}
+{"fn":"toolInfo.removed","ctx":"any","src":"toolInfo.removed(-1,\"name\")","script":"expr","expect":""}
+{"fn":"scene.created","ctx":"any","src":"scene.created(0)","script":"expr","expect":""}
+{"fn":"scene.subject","ctx":"any","src":"scene.subject()","script":"expr","expect":""}
+{"fn":"scene.body","ctx":"any","src":"scene.body(people.at(0)) != \"\"","script":"expr","expect":"true"}
+{"fn":"scene.hit","ctx":"any","src":"scene.hit()","script":"expr","expect":""}
+{"fn":"scene.read","ctx":"any","src":"scene.read(\"missing\",\"name\")","script":"expr","expect":""}
+{"fn":"scene.model","ctx":"any","src":"scene.model(\"missing\",\"name\")","script":"expr","expect":""}
+{"fn":"scene.at","ctx":"any","src":"scene.at(-1)","script":"expr","expect":""}
+{"fn":"scene.closest","ctx":"any","src":"scene.closest(\"missing\",\"0,0,0\")","script":"expr","expect":""}
+{"fn":"scene.bounds","ctx":"any","src":"space.isPoint(scene.bounds(\"mins\")) && space.isPoint(scene.bounds(\"maxs\"))","script":"expr","expect":"true"}
+{"fn":"scene.maySelect","ctx":"any","src":"scene.maySelect(people.at(0),\"missing\")","script":"expr","expect":"false"}
+{"fn":"scene.visualCount","ctx":"any","src":"scene.visualCount(\"missing\")","script":"expr","expect":"0"}
+{"fn":"scene.visual","ctx":"any","src":"scene.visual(\"missing\",0,\"name\")","script":"expr","expect":""}

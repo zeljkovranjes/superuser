@@ -34,12 +34,23 @@ public sealed class SBMotionPeers
 		_gaps = new double[Capacity];
 	}
 
+	// A start handler can ask before the players already here are replayed. The key it got must stay the same.
+	string Session( Connection player )
+	{
+		if ( !_keys.ContainsKey( player.Id ) )
+		{
+			if ( _keys.Count >= Capacity ) return "";
+			_keys[player.Id] = Guid.NewGuid().ToString( "N" );
+		}
+		return _keys[player.Id];
+	}
+
 	public void Join( Connection player )
 	{
 		var id = SuperuserHostState.PlayerId( player );
 		if ( id is null || _online.ContainsKey( player.Id ) || _online.Count >= Capacity ) return;
 		_online[player.Id] = id;
-		if ( _sessions ) _keys[player.Id] = Guid.NewGuid().ToString( "N" );
+		if ( _sessions ) Session( player );
 		if ( !_arrivals || _script.State.Vanish.IsVanished( id ) ) return;
 		if ( _salt is not null )
 		{
@@ -106,7 +117,7 @@ public sealed class SBMotionPeers
 	{
 		if ( name == "peers.host" ) return SBDataValue.Bool( player is not null && player.IsHost );
 		if ( name == "peers.canSpawn" ) return SBDataValue.Bool( player is not null && player.CanSpawnObjects );
-		if ( name == "peers.session" ) return SBDataValue.Text( player is not null && _keys.ContainsKey( player.Id ) ? _keys[player.Id] : "" );
+		if ( name == "peers.session" ) return SBDataValue.Text( player is null ? "" : Session( player ) );
 		if ( player is null ) return SBDataValue.Int( 0 );
 		if ( name == "peers.immunity" ) return SBDataValue.Int( _script.State.Resolver.Immunity( id ) );
 		var count = 0;

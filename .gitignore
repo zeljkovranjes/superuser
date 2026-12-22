@@ -38,3 +38,4 @@ docs-dev/
 # example projects (carried over from garrys mod)
 exampleaddons/
 exampleaddons/**
+__pycache__/

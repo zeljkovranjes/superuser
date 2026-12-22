@@ -1,0 +1,2 @@
+{"fn":"print","ctx":"any","src":"Legacy for:duration and locals named fn, for, break, continue execute unchanged. Joined labels preserve U+200C/U+200D; U+200B and U+FEFF are rejected.","script":"SBPlatformLanguageTests.Legacy","expect":"pass"}
+{"fn":"print","ctx":"any","src":"Contextual fn, for, break, continue, += and else if evaluate to score: 15 (31). Terminal fn branches return on every path; runaway ranges stay bounded.","script":"SBPlatformLanguageTests.Control","expect":"pass"}

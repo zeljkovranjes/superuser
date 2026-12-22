@@ -29,7 +29,9 @@ public sealed class SBChatScreen : PanelComponent
 	public static bool IsTyping( Scene scene )
 	{
 		var screen = scene.Get<SBChatScreen>();
-		return screen is not null && screen.View is not null && screen.View.Typing;
+		if ( screen is not null && screen.View is not null && screen.View.Typing ) return true;
+		var gui = scene.Get<SBGuiScreen>();
+		return gui is not null && gui.Hub.IsValid() && gui.Hub.Gui.Typing;
 	}
 
 	public bool Busy()
@@ -44,6 +46,8 @@ public sealed class SBChatScreen : PanelComponent
 	public void HandleInput()
 	{
 		if ( View is null || View.IsDeleting || View.Parent is null || !View.Configured ) return;
+		var gui = Scene.Get<SBGuiScreen>();
+		if ( gui is not null && gui.Hub.IsValid() && gui.Hub.Gui.Replaces( "chat" ) ) return;
 		var action = Input.Pressed( "chat" );
 		var enter = Input.Keyboard.Pressed( "enter" ) || Input.Keyboard.Pressed( "pad_enter" );
 		if ( !View.Typing )

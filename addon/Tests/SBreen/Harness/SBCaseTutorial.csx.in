@@ -1,0 +1,128 @@
+/// <summary>Detached assertions and live screenshots use the same trees, but only live views share input and frame scheduling.</summary>
+public sealed class SBCaseTutorial
+{
+	static readonly SBCaseTutorial Session = new SBCaseTutorial();
+	SBGuiScreen _screen;
+	string _source, _surface, _id;
+	Guid _version;
+
+	public static void Close() => Session.End();
+
+	void Unload( SBHub hub )
+	{
+		if ( _id is null || hub is null ) return;
+		hub.Gui.Part( hub, _id, _version, 0, 0, "" );
+		hub.Sync.Receive( _id, "" );
+		_id = null;
+	}
+
+	void End()
+	{
+		Unload( SBHub.Find() );
+		if ( _screen is not null && _screen.IsValid() ) _screen.GameObject.Destroy();
+		_screen = null;
+	}
+
+	public static string Show( string source, string surface ) => Session.ShowSurface( source, surface );
+
+	string ShowSurface( string source, string surface )
+	{
+		var hub = SBHub.Find();
+		if ( hub is null ) return "pending";
+		if ( _screen is null || !_screen.IsValid() ) _screen = SBGuiScreen.Create( hub );
+		if ( !_screen.Ready || hub.Gui.Suspended ) return "pending";
+		var root = _screen.Panel;
+		if ( _id is null || _source != source || _surface != surface )
+		{
+			Unload( hub );
+			var program = SBCompiler.Compile( source );
+			_source = source;
+			_surface = surface;
+			_id = program.Id;
+			_version = Guid.NewGuid();
+			var mask = surface == "" ? SBGuiGrant.SurfaceBits : program.Gui.Surfaces[surface].Bit;
+			var grant = SBGuiGrant.ProjectedMask( mask ) | SBGuiGrant.Input | SBGuiGrant.Chat | SBGuiGrant.Images;
+			var parts = SBHub.Pieces( grant + "\n" + SBGuiSource.Filter( program, mask ) );
+			for ( int i = 0; i < parts.Count; i++ ) hub.Gui.Part( hub, _id, _version, i, parts.Count, parts[i] );
+			var viewer = Connection.Local.SteamId.ToString();
+			var feed = new SBSyncFeed( program.Data );
+			if ( feed.Active )
+			{
+				feed.Players = new SBDataBook( program.Data, "player", null );
+				feed.Server = new SBDataBook( program.Data, "server", null );
+				var view = new SBSyncView { Viewer = viewer };
+				foreach ( var player in Connection.All ) view.Subjects.Add( player.SteamId.ToString() );
+				view.Refresh( feed );
+				for ( var packet = view.Packet( feed ); packet is not null; packet = view.Packet( feed ) ) hub.Sync.Receive( _id, packet );
+			}
+			foreach ( var spec in program.Gui.Surfaces.Values )
+			{
+				if ( (mask & spec.Bit) == 0 ) continue;
+				if ( spec.Layer == "panel" ) hub.Gui.Show( _id, spec.Id, true );
+				if ( spec.Layer == "world" || spec.Layer == "nameplate" )
+				{
+					root.Style.Set( "align-items", "center" );
+					root.Style.Set( "justify-content", "center" );
+					hub.Gui.Place( _id, spec.Id, viewer, root );
+				}
+			}
+			if ( program.Capabilities.Contains( "events.gui.chat" ) )
+				hub.Gui.Chat( viewer, Connection.Local.DisplayName, "public", "Nice ramp @Kai :smile:" );
+			return "pending";
+		}
+		foreach ( var screen in hub.Scene.GetAllComponents<SBGuiScreen>() )
+		{
+			if ( !screen.Ready ) continue;
+			foreach ( var node in screen.Panel.Descendants )
+			{
+				if ( node is not SBGuiView gui || gui.Mount.App.Version != _version || !gui.Mount.Active ) continue;
+				if ( gui.Box.Rect.Width <= 0 || gui.Mount.Run.Pending ) return "pending";
+				return Content( gui.Mount.App );
+			}
+		}
+		return "pending";
+	}
+
+	static SBGuiApp Create( SBHub hub, SBGuiClient client, SBProgram program, string surface, Sandbox.UI.Panel root )
+	{
+		var mask = surface == "" ? SBGuiGrant.SurfaceBits : program.Gui.Surfaces[surface].Bit;
+		var app = new SBGuiApp( client, hub, Guid.NewGuid(), mask | SBGuiGrant.Input, program );
+		foreach ( var mount in app.Mounts ) mount.Request( true, false );
+		foreach ( var spec in program.Gui.Surfaces.Values )
+		{
+			if ( (mask & spec.Bit) == 0 || spec.Layer != "world" && spec.Layer != "nameplate" ) continue;
+			app.Mounts.Add( new SBGuiMount( app, spec, root, Connection.Local.SteamId.ToString() ) );
+		}
+		return app;
+	}
+
+	// A preceding test can legitimately have the owner's admin menu open. This root is never attached to a screen.
+	public static string Render( SBProgram program, Dictionary<string, string> row, Sandbox.UI.Panel root )
+	{
+		var hub = SBHub.Find();
+		if ( hub is null ) throw new Exception( "Client is not connected to a script hub." );
+		var app = Create( hub, new SBGuiClient(), program, row.ContainsKey( "surface" ) ? row["surface"] : "", root );
+		try
+		{
+			foreach ( var mount in app.Mounts ) mount.Tick( root, RealTime.NowDouble );
+			return Content( app );
+		}
+		finally { app.Stop(); }
+	}
+
+	static string Content( SBGuiApp app )
+	{
+		var values = new List<string>();
+		foreach ( var mount in app.Mounts )
+		{
+			if ( !mount.Active || mount.View.ChildrenCount < 1 ) continue;
+			foreach ( var node in mount.Run.Tree.Ordered )
+			{
+				values.Add( node.Id );
+				if ( !string.IsNullOrEmpty( node.Text ) ) values.Add( node.Text );
+			}
+		}
+		if ( app.Failed || values.Count == 0 ) throw new Exception( "No tutorial widgets mounted: " + app.Program.Id );
+		return string.Join( "\n", values );
+	}
+}

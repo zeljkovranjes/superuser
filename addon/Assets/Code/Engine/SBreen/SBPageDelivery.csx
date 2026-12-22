@@ -130,8 +130,21 @@ public sealed class SBPageDelivery
 		_text ??= new SuperuserRemoteNativeText();
 		var call = new SuperuserRemoteRequest { Op = "document", Query = "id=" + script.Program.Id + "&method=" + method + "&url=" + _text.Text64( request.Url ) + "&a=" + _relay.Selector };
 		_pending.Add( call, request );
-		_relay.Link.Send( call );
+		if ( !script.Starting ) _relay.Link.Send( call );
 		return true;
+	}
+
+	// Read already checked access and reserved queue space. No relay call leaves the host before commit.
+	public void FinishStart( SBInstance script, bool accepted )
+	{
+		if ( _pending.Count == 0 ) return;
+		foreach ( var call in _pending.Keys.ToList() )
+		{
+			if ( _pending[call].Script != script ) continue;
+			if ( accepted ) _relay.Link.Send( call );
+			else _pending.Remove( call );
+		}
+		if ( _pending.Count == 0 ) _relay = null;
 	}
 
 	public void Deliver( string token, int index, string text, string format )

@@ -28,15 +28,6 @@ static class SuperuserLint
 			foreach ( var syntax in tree.GetRoot().DescendantNodes().OfType<ClassDeclarationSyntax>() )
 				classes.TryAdd( syntax.Identifier.ValueText, new ScriptClass { Syntax = syntax, File = tree.FilePath, Base = BaseName( syntax ) } );
 
-		// Every name a script declares a type for (fields, properties, methods' return types), for "is this a Dictionary"
-		var memberTypes = new Dictionary<string, List<string>>( StringComparer.Ordinal );
-		foreach ( var c in classes.Values )
-			foreach ( var member in c.Syntax.Members )
-				foreach ( var (name, type) in Declared( member ) )
-				{
-					if ( !memberTypes.TryGetValue( name, out var list ) ) memberTypes[name] = list = new List<string>();
-					list.Add( type );
-				}
 		var scriptMethods = classes.Values.SelectMany( c => c.Syntax.Members.OfType<MethodDeclarationSyntax>() ).Select( m => m.Identifier.ValueText ).ToHashSet( StringComparer.Ordinal );
 		var enums = trees.SelectMany( t => t.GetRoot().DescendantNodes().OfType<EnumDeclarationSyntax>() ).Select( e => e.Identifier.ValueText ).ToHashSet( StringComparer.Ordinal );
 
@@ -50,11 +41,7 @@ static class SuperuserLint
 			ExpressionVoids( c, scriptMethods, problems );
 			BaseMemberUses( c, classes, enums, engine, problems );
 		}
-		foreach ( var tree in trees )
-		{
-			KeyValuePairs( tree, memberTypes, problems );
-			CaseLabels( tree, classes, problems );
-		}
+		foreach ( var tree in trees ) CaseLabels( tree, classes, problems );
 		return problems;
 	}
 
@@ -158,22 +145,6 @@ static class SuperuserLint
 			SimpleNameSyntax s => s.Identifier.ValueText,
 			_ => null,
 		};
-	}
-
-	static IEnumerable<(string Name, string Type)> Declared( MemberDeclarationSyntax member )
-	{
-		switch ( member )
-		{
-			case FieldDeclarationSyntax f:
-				foreach ( var v in f.Declaration.Variables ) yield return (v.Identifier.ValueText, f.Declaration.Type.ToString());
-				break;
-			case PropertyDeclarationSyntax p:
-				yield return (p.Identifier.ValueText, p.Type.ToString());
-				break;
-			case MethodDeclarationSyntax m:
-				yield return (m.Identifier.ValueText, m.ReturnType.ToString());
-				break;
-		}
 	}
 
 	// A plain static field fails ("Field declaration with modifiers 'static' is not supported"): const, static readonly
@@ -294,65 +265,6 @@ static class SuperuserLint
 			if ( name != null && scriptMethods.Contains( name ) ) continue;
 			problems.Add( At( method, "SU_EXPRESSION_VOID", $"{c.Syntax.Identifier.ValueText}.{method.Identifier.ValueText}: a void method whose expression body calls an engine member; give it a block body." ) );
 		}
-	}
-
-	// KeyValuePair isn't exposed to scripts: naming the type fails (SCR_TYPE), and .Key/.Value on a pair fails
-	// (SCR_BIND) unless the pair comes from enumerating a Dictionary<,> (Breen enumerates those itself). Flagged where
-	// the enumerated thing is declared as another source of pairs: a JsonObject, an IDictionary, IReadOnlyDictionary,
-	// SortedDictionary... (an undeclared or engine-returned collection isn't followed)
-	static void KeyValuePairs( SyntaxTree tree, Dictionary<string, List<string>> memberTypes, List<CompileProblem> problems )
-	{
-		var root = tree.GetRoot();
-		foreach ( var name in root.DescendantNodes().OfType<SimpleNameSyntax>() )
-			if ( name.Identifier.ValueText == "KeyValuePair" )
-				problems.Add( At( name, "SU_KEYVALUEPAIR", "KeyValuePair is unavailable to scripts; enumerate the Dictionary with var, or its Keys." ) );
-
-		foreach ( var loop in root.DescendantNodes().OfType<ForEachStatementSyntax>() )
-		{
-			if ( !loop.Type.IsVar ) continue;
-			var variable = loop.Identifier.ValueText;
-			var use = loop.Statement.DescendantNodes().OfType<MemberAccessExpressionSyntax>()
-				.FirstOrDefault( m => m.Expression is IdentifierNameSyntax id && id.Identifier.ValueText == variable && m.Name.Identifier.ValueText is "Key" or "Value" );
-			if ( use is null ) continue;
-			var types = DeclaredTypes( loop.Expression, loop, memberTypes );
-			if ( types.Count == 0 || !types.All( YieldsUnavailablePairs ) ) continue;
-			problems.Add( At( use, "SU_KEYVALUEPAIR", $"'{use}' on a pair from a {types[0]} fails when it runs (GetMember '{use.Name}' is unavailable on KeyValuePair`2); only a Dictionary<,>'s pairs work." ) );
-		}
-	}
-
-	static bool YieldsUnavailablePairs( string type )
-	{
-		type = type.TrimEnd( '?' );
-		if ( type.StartsWith( "Dictionary<", StringComparison.Ordinal ) || type.StartsWith( "System.Collections.Generic.Dictionary<", StringComparison.Ordinal ) ) return false;
-		return type.EndsWith( "JsonObject", StringComparison.Ordinal ) || type.Contains( "Dictionary<", StringComparison.Ordinal ) || type.Contains( "KeyValuePair", StringComparison.Ordinal );
-	}
-
-	// The declared types of the enumerated expression's name: the local or parameter in scope, else every field,
-	// property or method of a script class with that name; empty when nothing declares it
-	static List<string> DeclaredTypes( ExpressionSyntax expression, SyntaxNode at, Dictionary<string, List<string>> memberTypes )
-	{
-		var name = expression switch
-		{
-			IdentifierNameSyntax id => id.Identifier.ValueText,
-			MemberAccessExpressionSyntax m => m.Name.Identifier.ValueText,
-			InvocationExpressionSyntax { Expression: IdentifierNameSyntax id } => id.Identifier.ValueText,
-			InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax m } => m.Name.Identifier.ValueText,
-			_ => null,
-		};
-		if ( name is null ) return new List<string>();
-		var scope = at.Ancestors().OfType<BaseMethodDeclarationSyntax>().FirstOrDefault() as SyntaxNode ?? at.Ancestors().OfType<AccessorDeclarationSyntax>().FirstOrDefault();
-		if ( scope != null && expression is IdentifierNameSyntax )
-		{
-			foreach ( var parameter in scope.DescendantNodes().OfType<ParameterSyntax>() )
-				if ( parameter.Identifier.ValueText == name && parameter.Type != null ) return new List<string> { parameter.Type.ToString() };
-			foreach ( var local in scope.DescendantNodes().OfType<VariableDeclarationSyntax>() )
-				foreach ( var v in local.Variables )
-					if ( v.Identifier.ValueText == name )
-						return !local.Type.IsVar ? new List<string> { local.Type.ToString() }
-							: v.Initializer?.Value is ObjectCreationExpressionSyntax created ? new List<string> { created.Type.ToString() }
-							: new List<string>();
-		}
-		return memberTypes.TryGetValue( name, out var types ) ? types : new List<string>();
 	}
 
 	// A case label naming another script class's const string field doesn't compile in a script switch (SCR_TYPE on

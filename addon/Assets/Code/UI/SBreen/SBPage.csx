@@ -7,9 +7,9 @@ public sealed class SBPage : Sandbox.UI.Panel
 	SuperuserModal _modal;
 	SuperuserWindow _window;
 	int _checked = -1;
-	List<SuperuserMenuSettingRow> _lists;
-	List<string> _keys;
-	List<SuperuserSettingsGroup> _rules;
+	List<SBPageSettings> _groups;
+	int _settingsVersion = -1;
+	float _deferred;
 	SBCatalogBinding _catalog;
 	public Dictionary<string, string> PreviewSettings;
 	public SBProgram PreviewProgram;
@@ -17,6 +17,9 @@ public sealed class SBPage : Sandbox.UI.Panel
 	float _ready;
 	int _seconds;
 	Dictionary<string, string> _values = new Dictionary<string, string>();
+	List<SBPanelCondition> _conditions;
+	List<SBPanelInput> _inputs;
+	SBHub _readings;
 	public string OpenWindow { get; private set; } = "";
 	public string Target = "";
 
@@ -32,9 +35,11 @@ public sealed class SBPage : Sandbox.UI.Panel
 		CloseWindow();
 		DeleteChildren( true );
 		_values.Clear();
-		_lists = null;
-		_keys = null;
-		_rules = null;
+		_conditions = null;
+		_inputs = null;
+		_groups = null;
+		_settingsVersion = -1;
+		_deferred = 0f;
 		_catalog = null;
 		_checked = -1;
 		_source = source;
@@ -101,7 +106,8 @@ public sealed class SBPage : Sandbox.UI.Panel
 			return;
 		}
 		var kind = node.Kind;
-		if ( kind == "ui.richText" || kind == "ui.richTextEditor" || kind == "ui.html" || kind == "ui.webView" ) SBContent.Add( parent, node, _values, _preview );
+		if ( SBPanelRules.Known( kind ) && kind != "ui.confirm" ) PanelControl( parent, node );
+		else if ( kind == "ui.richText" || kind == "ui.richTextEditor" || kind == "ui.html" || kind == "ui.webView" ) SBContent.Add( parent, node, _values, _preview );
 		else if ( kind == "ui.domainStatus" ) DomainStatus( parent, node );
 		else if ( kind == "ui.tabs" || kind == "ui.pillNav" ) parent.AddChild( new SBPageTabs( this, node, _preview ) );
 		else if ( kind == "ui.dock" ) Fill( parent.AddChild( new SuperuserDock() ), node );
@@ -153,23 +159,20 @@ public sealed class SBPage : Sandbox.UI.Panel
 		{
 			var color = node.Arg( kind == "ui.badge" ? "color" : "tone", 1, "" );
 			var chip = StatusBadge.Add( parent, node.Arg( "text", 0, "" ), SBPageActions.Tone( color ) );
-			if ( color.StartsWith( "#" ) && color.Length == 7 )
-			{
-				chip.Style.FontColor = SBTint.Ink( color );
-			}
+			if ( color.StartsWith( "#" ) && color.Length == 7 ) chip.Style.FontColor = SBTint.Ink( color );
 		}
 		else if ( kind == "ui.stat" )
 		{
 			var metrics = parent.AddChild( new MetricStrip() );
 			metrics.AddMetric( node.Arg( "label", 0, "" ), new Sandbox.UI.Label( node.Arg( "value", 1, "" ) ) );
 		}
-		else if ( kind == "ui.table" ) Table( parent, node );
+		else if ( kind == "ui.table" ) parent.AddChild( new SBPanelTable() ).Build( this, _source, node, _preview );
 		else if ( kind == "ui.records" ) parent.AddChild( new SBRecordTable( _source, node, _preview, Target ) );
 		else if ( kind == "ui.settings" ) Settings( parent, node );
 		else if ( kind == "ui.settingsSave" )
 		{
 			if ( _preview ) parent.AddChild( new SuperuserButton( node.Label, "secondary", null ) );
-			else parent.AddChild( new SBSettingsSubmit( node.Label ) ).Bind();
+			else parent.AddChild( new SBSettingsSubmit( this, node.Label ) ).Bind();
 		}
 		else if ( kind == "ui.collection" ) parent.AddChild( new SBRecordCollection( _source, node, _preview ) );
 		else if ( kind == "ui.markup" ) SBMarkupView.Add( parent, node.Arg( "html", 0, "" ), node.Arg( "css", 1, "" ) );
@@ -197,7 +200,7 @@ public sealed class SBPage : Sandbox.UI.Panel
 				node.Number( "expectedMs", -1, 2500f, 100f, 3600000f ), node.Number( "elapsedMs", -1, 0f, 0f, 86400000f ), node.Arg( "showTimer", -1, "true" ) == "true" );
 			if ( !_preview && node.Command != "" && chip.HasClass( "error" ) && (Target == "" || node.Targets is null || node.Targets.Contains( Target )) )
 			{
-				System.Action retry = () => SBPageActions.Open( this, _source, node, Target, _values );
+				System.Action retry = () => { if ( CanReview() ) SBPageActions.Open( this, _source, node, Target, _values ); };
 				chip.AddChild( new SuperuserIconButton( "reset", SuperuserLocale.Text( "Retry" ), "", retry ) );
 			}
 		}
@@ -236,9 +239,10 @@ public sealed class SBPage : Sandbox.UI.Panel
 		else if ( SBViewWire.Button( kind ) || kind == "ui.playerAction" || kind == "ui.contextAction" )
 		{
 			if ( !_preview && _source.Kind == "ui.profileTab" && (Target == "" || (node.Targets is not null && !node.Targets.Contains( Target ))) ) return;
-			System.Action click = () => { if ( !_preview ) SBPageActions.Open( this, _source, node, Target, _values ); };
+			System.Action click = () => { if ( !_preview && CanReview() ) SBPageActions.Open( this, _source, node, Target, _values ); };
 			var icon = node.Arg( "icon", -1, "" );
-			if ( parent is SuperuserDock dock ) dock.Item( icon, node.Label, click );
+			if ( kind == "ui.confirm" ) SBPanelControls.Confirm( parent, node, click );
+			else if ( parent is SuperuserDock dock ) dock.Item( icon, node.Label, click );
 			else if ( SBViewWire.Confirm( kind ) )
 			{
 				var delay = kind == "ui.fuseButton" ? 4000f : kind == "ui.slideCommit" ? 1500f : 2000f;
@@ -281,22 +285,32 @@ public sealed class SBPage : Sandbox.UI.Panel
 	{
 		var title = node.Arg( "group", 0, "" );
 		if ( _preview ) { SectionHeader.Add( parent, title ); return; }
-		SuperuserSettingsGroup group = null;
-		foreach ( var setting in SuperuserMenuSections.Data( this ).Settings() )
+		Track( new SBPageSettings( parent, node, title, title ) );
+	}
+
+	void Track( SBPageSettings group )
+	{
+		_groups ??= new List<SBPageSettings>();
+		_groups.Add( group );
+		group.Refresh( SuperuserMenuSections.Data( this ).Settings() );
+	}
+
+	public void RefreshSettings()
+	{
+		if ( _groups is null ) return;
+		var data = SuperuserMenuSections.Data( this );
+		var changed = _settingsVersion != data.SettingsVersion;
+		if ( !changed && (_deferred == 0f || RealTime.Now < _deferred) ) return;
+		_settingsVersion = data.SettingsVersion;
+		_deferred = 0f;
+		var rebind = false;
+		foreach ( var group in _groups )
 		{
-			if ( setting.Module != node.Module || setting.Group != title || setting.ListUI == "rule_list" ) continue;
-			if ( group is null )
-			{
-				var section = parent.AddChild<Sandbox.UI.Panel>( "sb-stack settings-workspace sb-settings-card" );
-				section.StyleSheet.Load( "/Code/UI/Settings/SuperuserSettings.scss" );
-				group = new SuperuserSettingsGroup( section, "module/" + node.Module, node.Module, title, "sbreen/" + node.Module + "/" + title, "" );
-			}
-			group.Register( setting );
+			if ( !changed && !group.Deferred ) continue;
+			if ( group.Refresh( data.Settings() ) ) rebind = true;
+			if ( group.Deferred ) _deferred = RealTime.Now + 0.25f;
 		}
-		if ( group is null ) return;
-		group.Show( null, false, new List<SuperuserSettingsItem>() );
-		_rules ??= new List<SuperuserSettingsGroup>();
-		_rules.Add( group );
+		if ( rebind ) foreach ( var child in Descendants ) if ( child is SBSettingsSubmit submit ) submit.Bind();
 	}
 
 	string ExampleValue( string setting )
@@ -307,36 +321,34 @@ public sealed class SBPage : Sandbox.UI.Panel
 
 	void RuleLists( Sandbox.UI.Panel parent, List<SBViewWire> nodes, int first, int last )
 	{
-		SuperuserSettingsGroup group = null;
+		var start = nodes[first];
+		var scope = start.Arg( "items", 5, "" );
+		if ( !_preview )
+		{
+			var lists = new SBPageSettings( parent, start, "Lists", scope );
+			for ( int i = first; i <= last; i++ ) lists.Include( nodes[i].Arg( "items", 5, "" ), "" );
+			Track( lists );
+			return;
+		}
+		var group = new SuperuserSettingsGroup( parent, "module/" + start.Module, start.Module, "Lists", "sbreen/" + start.Module + "/" + scope, "" );
 		for ( int i = first; i <= last; i++ )
 		{
 			var node = nodes[i];
 			var local = node.Arg( "items", 5, "" );
-			var key = node.Module + "." + local;
-			SuperuserMenuSetting item;
-			if ( _preview )
-			{
-				item = new SuperuserMenuSetting();
-				item.Module = node.Module;
-				item.Key = key;
-				item.ListUI = "rule_list";
-				item.Kind = "list";
-				item.Title = node.Arg( "label", 1, local );
-				item.Description = node.Arg( "description", 2, "" );
-				item.Placeholder = node.Arg( "placeholder", 3, "" );
-				item.Value = ExampleValue( local );
-			}
-			else item = SuperuserModulesDetail.Setting( SuperuserMenuSections.Data( this ).Settings(), key );
-			if ( item is null || item.ListUI != "rule_list" || item.Module != node.Module ) continue;
-			group ??= new SuperuserSettingsGroup( parent, "module/" + node.Module, node.Module, "Lists", "sbreen/" + node.Module + "/" + local, "" );
+			var item = new SuperuserMenuSetting();
+			item.Module = node.Module;
+			item.Key = node.Module + "." + local;
+			item.ListUI = "rule_list";
+			item.Kind = "list";
+			item.Title = node.Arg( "label", 1, local );
+			item.Description = node.Arg( "description", 2, "" );
+			item.Placeholder = node.Arg( "placeholder", 3, "" );
+			item.Value = ExampleValue( local );
 			group.Register( item );
 		}
-		if ( group is null ) return;
 		group.Panel.AddClass( "sb-list-group" );
 		group.Show( null, false, null );
-		if ( _preview ) { group.Editor.SetBusy( true ); return; }
-		_rules ??= new List<SuperuserSettingsGroup>();
-		_rules.Add( group );
+		group.Editor.SetBusy( true );
 	}
 
 	void AssetList( Sandbox.UI.Panel parent, SBViewWire node )
@@ -358,58 +370,90 @@ public sealed class SBPage : Sandbox.UI.Panel
 			example.AcceptsFocus = false;
 			return;
 		}
-		var key = node.Module + "." + name;
-		var data = SuperuserMenuSections.Data( this );
-		var item = SuperuserModulesDetail.Setting( data.Settings(), key );
-		if ( item is null || item.Module != node.Module || item.Kind != "list" ) return;
-		if ( picker && (item.ListUI != "asset_picker" || item.Catalog != kind) ) return;
-		var section = parent.ChildrenCount > 0 ? parent.GetChild( parent.ChildrenCount - 1, false ) as SuperuserPropertySection : null;
-		if ( section is null )
+		var previous = _groups is null ? null : _groups[_groups.Count - 1];
+		if ( previous is not null && previous.AdjacentAssets( parent ) )
 		{
-			section = parent.AddChild( new SuperuserPropertySection( "Asset lists", true ) );
-			section.AsCategory( "sbreen/" + node.Module + "/" + name, "", true );
+			previous.Include( name, picker ? kind : "" );
+			previous.Refresh( SuperuserMenuSections.Data( this ).Settings() );
+			return;
 		}
-		var row = SuperuserMenuSettingRow.Make( item, section );
-		foreach ( var field in row.Descendants )
-		{
-			if ( field is not SuperuserMenuSettingRow binding ) continue;
-			_lists ??= new List<SuperuserMenuSettingRow>();
-			_keys ??= new List<string>();
-			_lists.Add( binding );
-			_keys.Add( key );
-			break;
-		}
+		var group = new SBPageSettings( parent, node, "Asset lists", name );
+		group.Include( name, picker ? kind : "" );
+		Track( group );
 	}
 
 	static void Accent( Sandbox.UI.Panel card, string value )
 	{
 		card.AddClass( value == "rule" || value == "accent" || value == "true" ? "sb-rule" : "sb-" + SBPageActions.Tone( value ) );
-		if ( !value.StartsWith( "#" ) || value.Length != 7 ) return;
-		card.Style.BackgroundColor = SBTint.Ink( value ).WithAlpha( 0.07f );
+		if ( value.StartsWith( "#" ) && value.Length == 7 ) card.Style.BackgroundColor = SBTint.Ink( value ).WithAlpha( 0.07f );
 	}
 
-	static void Table( Sandbox.UI.Panel parent, SBViewWire view )
+	void PanelControl( Sandbox.UI.Panel parent, SBViewWire node )
 	{
-		var title = view.Arg( "title", 2, "" );
-		if ( title != "" ) SectionHeader.Add( parent, title );
-		var labels = view.Arg( "columns", 0, "" ).Split( ',' );
-		var count = Math.Min( labels.Length, SuperuserUiLimits.MostColumns );
-		var table = parent.AddChild( new SuperuserTable() );
-		table.AddClass( "dense sb-table" );
-		for ( int c = 0; c < count; c++ ) table.AddColumn( labels[c], 0f, true, false );
-		var rows = new List<SuperuserTableRow>();
-		var data = view.Arg( "rows", 1, "" ).Split( ';' );
-		for ( int i = 0; i < data.Length && i < 200; i++ )
+		var kind = node.Kind;
+		if ( SBPanelRules.Input( kind ) )
 		{
-			if ( data[i] == "" ) continue;
-			var cells = data[i].Split( ',' );
-			var row = new SuperuserTableRow();
-			row.Key = i.ToString();
-			for ( int c = 0; c < count && c < cells.Length; c++ ) row.Cells.Add( cells[c] );
-			rows.Add( row );
+			var input = parent.AddChild( new SBPanelInput() );
+			_inputs ??= new List<SBPanelInput>();
+			_inputs.Add( input );
+			input.Build( this, node, _preview );
 		}
-		table.SetRows( rows );
-		table.Style.Height = Sandbox.UI.Length.Pixels( 84f + 32f * Math.Clamp( rows.Count, 1, 7 ) );
+		else if ( kind == "ui.when" || kind == "ui.validation" || kind == "ui.progress" || kind == "ui.live" )
+		{
+			var control = parent.AddChild( new SBPanelCondition() );
+			_conditions ??= new List<SBPanelCondition>();
+			_conditions.Add( control );
+			control.Build( this, node );
+			if ( kind == "ui.when" ) Fill( control, node );
+		}
+		else if ( kind == "ui.accordion" )
+		{
+			var open = node.Arg( "open", -1, "" ) == "true";
+			var group = parent.AddChild( new SuperuserPropertySection( node.Title, open ) );
+			group.AsCategory( "sbreen/" + node.Id, "", open );
+			group.Content.AddClass( "sb-stack" );
+			Fill( group.Content, node );
+		}
+		else if ( kind == "ui.chart" ) parent.AddChild( new SBPanelChart() ).Build( this, node, _preview );
+		else if ( kind == "ui.tree" ) SBPanelControls.Tree( this, parent, node );
+		else if ( kind == "ui.breadcrumbs" ) SBPanelControls.Breadcrumbs( this, parent, node );
+		else if ( kind == "ui.emptyState" ) EmptyState.Add( parent, node.Spec.Args["message"] );
+		else if ( kind == "ui.toast" ) SBPanelControls.Toast( parent, node, _preview );
+	}
+
+	public string PanelValue( string key ) => _values.ContainsKey( key ) ? _values[key] : "";
+
+	public void SetPanelValue( string key, string value )
+	{
+		if ( key == "" || _values.ContainsKey( key ) && _values[key] == value ) return;
+		_values[key] = value;
+		SBContent.Refresh( this, _values );
+	}
+
+	public string PanelReading( string module, string scope, string name )
+	{
+		if ( _preview )
+		{
+			if ( PreviewProgram is null || PreviewProgram.Id != module || !PreviewProgram.Data.Visible( scope, name ) ) return "";
+			return PreviewProgram.Data.Field( scope, name ).Initial().Text;
+		}
+		if ( _readings is null || !_readings.IsValid() || _readings.GameObject.IsDestroyed
+			|| Networking.IsActive && _readings.GameObject.Network.Owner is not null ) _readings = SBHub.Find();
+		if ( _readings is null ) return "";
+		var subject = scope == "server" ? "" : SuperuserMenuSections.Data( this ).SteamId();
+		if ( scope == "player" && subject == "" ) return "";
+		return _readings.Sync.Read( module, subject, name );
+	}
+
+	public bool CanReview()
+	{
+		if ( _inputs is not null )
+			foreach ( var input in _inputs )
+				if ( !input.CanReview() ) return false;
+		if ( _conditions is not null )
+			foreach ( var control in _conditions )
+				if ( !control.UpdateValue() && control.Parent.IsVisible ) return false;
+		return true;
 	}
 
 	static int Delay( SBViewWire node ) => (int)node.Number( "acceptDelay", 4, 0f, 0f, 60f );
@@ -449,7 +493,7 @@ public sealed class SBPage : Sandbox.UI.Panel
 		_ready = RealTime.Now + _seconds;
 		System.Action accept = () =>
 		{
-			if ( RealTime.Now < _ready || modal.Layer.IsClosing ) return;
+			if ( RealTime.Now < _ready || modal.Layer.IsClosing || node.Command != "" && !canvas.CanReview() ) return;
 			modal.Close();
 			if ( node.Command != "" ) SBPageActions.Open( this, _source, node, "", canvas._values );
 		};
@@ -493,33 +537,14 @@ public sealed class SBPage : Sandbox.UI.Panel
 	{
 		base.Tick();
 		if ( !_preview ) _catalog?.Tick();
-		if ( _window is not null || _lists is not null || _rules is not null )
+		if ( _conditions is not null ) foreach ( var control in _conditions ) control.UpdateValue();
+		if ( _window is not null )
 		{
 			var data = SuperuserMenuSections.Data( this );
-			if ( _checked != data.Version() )
-			{
-				_checked = data.Version();
-				if ( _window is not null && !SBPageActions.Current( data, _source ) ) { _window.Delete( true ); return; }
-				if ( _rules is not null ) foreach ( var group in _rules )
-				{
-					if ( !group.Panel.IsValid() ) continue;
-					var allowed = true;
-					foreach ( var binding in group.Items )
-					{
-						var setting = SuperuserModulesDetail.Setting( data.Settings(), binding.Key );
-						if ( setting is null || !binding.Refresh( setting ) ) { allowed = false; break; }
-					}
-					group.Panel.SetClass( "hidden", !allowed );
-				}
-				if ( _lists is not null ) for ( int i = 0; i < _lists.Count; i++ )
-				{
-					var item = SuperuserModulesDetail.Setting( data.Settings(), _keys[i] );
-					if ( !_lists[i].IsValid() ) continue;
-					_lists[i].SetClass( "hidden", item is null );
-					if ( item is not null ) _lists[i].Show( item.Value );
-				}
-			}
+			if ( _checked != data.Version() && !SBPageActions.Current( data, _source ) ) { _window.Delete( true ); return; }
+			_checked = data.Version();
 		}
+		RefreshSettings();
 		if ( _accept is null || _seconds == 0 ) return;
 		var remaining = Math.Max( 0, (int)MathF.Ceiling( _ready - RealTime.Now ) );
 		if ( _seconds == remaining ) return;

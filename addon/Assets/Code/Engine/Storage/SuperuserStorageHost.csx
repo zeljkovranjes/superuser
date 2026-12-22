@@ -1,17 +1,20 @@
 /// <summary>Only the original host can select local storage. A successor continues using the existing in-memory handoff.</summary>
 public sealed class SuperuserStorageHost
 {
-	const float Interval = 45f;
+	SuperuserSaveClock _clock;
 	SuperuserDataStore _local;
 	SuperuserStorageMigration _migration;
 	string _failure;
-	string _lastWarning;
-	float _due;
+	string _startupWarning;
 	double _nextBackup;
 	SuperuserRemoteHost _remote;
 	// While remote storage is in use: early checkpoints after staff actions
 	SuperuserRemoteSaveBudget _budget = new SuperuserRemoteSaveBudget();
 	public SuperuserBufferedStore Buffered { get; private set; }
+	public bool Unsaved => _clock is not null && _clock.Unsaved;
+
+	/// <summary>A legacy host can also have records in store.db. Custom and handoff-only stores have no local file.</summary>
+	public string Compact() => (Buffered is null ? _local : Buffered.Disk)?.Records.Compact();
 
 	/// <summary>Why owners should look at remote storage now, "" when all is well (or it isn't used).</summary>
 	public string RemoteProblem => _remote is null ? "" : _remote.Problem;
@@ -20,12 +23,13 @@ public sealed class SuperuserStorageHost
 	{
 		_local = store as SuperuserDataStore;
 		if ( store is SuperuserBufferedStore buffered ) Use( state, buffered );
+		_startupWarning = (Buffered is null ? _local : Buffered.Disk)?.Records.Warning;
 	}
 
 	void Use( SuperuserHostState state, SuperuserBufferedStore store )
 	{
 		Buffered = store;
-		_due = RealTime.Now + Interval;
+		_clock = new SuperuserSaveClock( RealTime.Now );
 		if ( !state.IsMigrated ) _remote = SuperuserRemoteHost.Open( store );
 	}
 
@@ -45,13 +49,14 @@ public sealed class SuperuserStorageHost
 			if ( Buffered is null || state.IsMigrated ) return SuperuserCommandResult.Refused( "nochange", "Local database maintenance requires the original host using sharded storage." );
 			if ( action == "backup" && RealTime.NowDouble < _nextBackup )
 				return SuperuserCommandResult.Refused( "nochange", "Wait 30 seconds between database backups." );
-			var error = state.Checkpoint();
+			var error = state.Checkpoint() ?? Buffered.Disk.Records.Compact();
 			if ( error is not null ) return SuperuserCommandResult.Refused( "storage", error );
-			if ( action == "flush" ) return SuperuserCommandResult.Success( "Pending changes saved." );
+			var warning = state.ModuleProblem is null ? "" : " Using the last saved module data: " + state.ModuleProblem;
+			if ( action == "flush" ) return SuperuserCommandResult.Success( "Server changes saved." + warning );
 			_nextBackup = RealTime.NowDouble + 30.0;
 			var path = "superuser/exports/store-" + DateTime.UtcNow.ToString( "yyyyMMdd-HHmmss-fff" ) + ".db";
 			error = Buffered.Disk.Records.Export( path );
-			return error is null ? SuperuserCommandResult.Success( "Database backup saved to data/" + path ) : SuperuserCommandResult.Refused( "storage", error );
+			return error is null ? SuperuserCommandResult.Success( "Database backup saved to data/" + path + warning ) : SuperuserCommandResult.Refused( "storage", error );
 		}
 		if ( action != "convert" || Buffered is not null || _local is null || _migration is not null )
 			return SuperuserCommandResult.Refused( "nochange", "Only an original host using legacy local storage can convert once." );
@@ -64,6 +69,11 @@ public sealed class SuperuserStorageHost
 
 	public void Update( SuperuserHostState state, SuperuserHost host, float now )
 	{
+		if ( _startupWarning is not null )
+		{
+			state.NotifyStaff( host, _startupWarning );
+			_startupWarning = null;
+		}
 		if ( _migration is not null )
 		{
 			try
@@ -88,19 +98,28 @@ public sealed class SuperuserStorageHost
 		// An early checkpoint only while remote storage is in use; every checkpoint clears it, so one left due by a
 		// disconnect can never make the server save each frame
 		var early = _remote is not null && _remote.InUse && _budget.IsDue( now );
-		if ( Buffered is null || (now < _due && !early) ) return;
+		if ( Buffered is null ) return;
+		var task = _clock.Due( now, Buffered.CommandsPending, early || Buffered.DocumentsRequired );
+		if ( task == SuperuserSaveClock.None ) return;
+		var documents = task == SuperuserSaveClock.Documents;
 		var started = DateTime.UtcNow.Ticks;
-		var problem = state.Checkpoint();
-		_budget.Checkpointed( now, (DateTime.UtcNow.Ticks - started) / 10000000.0 );
-		_due = now + (problem is null ? Interval : 5f);
-		if ( problem is not null && problem != _lastWarning ) state.NotifyStaff( host, "Storage flush failed; retrying: " + problem );
-		_lastWarning = problem;
+		var problem = documents ? state.Checkpoint() : Buffered.FlushCommands();
+		if ( documents )
+		{
+			if ( problem is null && _clock.Maintenance( now, Buffered.Disk.Records.Large ) ) problem = Compact();
+			_budget.Checkpointed( now, (DateTime.UtcNow.Ticks - started) / 10000000.0 );
+		}
+		var warning = problem ?? state.ModuleProblem;
+		var tell = _clock.Report( false, Buffered.CommandsPending ? problem : null );
+		if ( documents && _clock.Report( true, warning ) ) tell = true;
+		if ( tell )
+			state.NotifyStaff( host, (problem is null ? "Module data save pending: " : "Storage flush failed; retrying: ") + warning );
 	}
 
 	/// <summary>
 	/// After a staff or console action, while remote storage is in use: an early checkpoint, so the change reaches the
 	/// remote copy at once (<see cref="SuperuserRemoteSaveBudget"/>: 1 s later, spaced by max( 2 s, 20 times the last
-	/// checkpoint's length ), none while a checkpoint takes over half a second, at most 20 in 10 minutes; the 45 s one
+	/// checkpoint's length ), none while a checkpoint takes over half a second, at most 20 in 10 minutes; the 10 s one
 	/// still runs). A checkpoint of the owner's 1 MB of records took 94 to 101 ms (2026-12-17).
 	/// </summary>
 	public void SaveSoon()

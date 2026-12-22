@@ -21,7 +21,7 @@ public sealed class SuperuserTestRelay : Component
 		var answers = host is null ? "no host" : string.Join( " | ", host.Client.Answers() );
 		var muted = new List<string>();
 		foreach ( var connection in Connection.All )
-			if ( SandboxVoice.IsMuted( connection.SteamId ) ) muted.Add( connection.DisplayName );
+			if ( Sandbox.Platform.VoiceChat.IsMuted( connection ) ) muted.Add( connection.DisplayName );
 		var catalog = host is null ? "" : host.Client.Catalog;
 		Report( $"{question}: answers=[{answers}] muted=[{string.Join( ",", muted )}] catalog={catalog.Length} ranks={host?.Ranks} gagged={host?.Gagged}" );
 	}

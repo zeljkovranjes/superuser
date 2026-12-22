@@ -1,0 +1,25 @@
+{"fn":"game.alive","ctx":"any","src":"game.alive(people.at(0))","script":"expr","expect":"true"}
+{"fn":"game.health","ctx":"any","src":"game.health(people.at(0)) > 0","script":"expr","expect":"true"}
+{"fn":"game.maxHealth","ctx":"any","src":"game.maxHealth(people.at(0)) >= game.health(people.at(0))","script":"expr","expect":"true"}
+{"fn":"game.armor","ctx":"any","src":"game.armor(people.at(0)) >= 0","script":"expr","expect":"true"}
+{"fn":"game.maxArmor","ctx":"any","src":"game.maxArmor(people.at(0)) >= game.armor(people.at(0))","script":"expr","expect":"true"}
+{"fn":"game.god","ctx":"any","src":"game.god(people.at(0))","script":"expr","expect":"false"}
+{"fn":"game.spawnProtected","ctx":"any","src":"game.spawnProtected(people.at(0))","script":"expr","expect":"false"}
+{"fn":"game.frozen","ctx":"any","src":"game.frozen(people.at(0))","script":"expr","expect":"false"}
+{"fn":"game.jailed","ctx":"any","src":"game.jailed(people.at(0))","script":"expr","expect":"false"}
+{"fn":"game.seated","ctx":"any","src":"game.seated(people.at(0))","script":"expr","expect":"false"}
+{"fn":"game.movement","ctx":"any","src":"game.movement(people.at(0),\"speed\") >= 0","script":"expr","expect":"true"}
+{"fn":"game.propCount","ctx":"any","src":"game.propCount(people.at(0))","script":"expr","expect":"0"}
+{"fn":"game.frozenPropCount","ctx":"any","src":"game.frozenPropCount(people.at(0))","script":"expr","expect":"0"}
+{"fn":"game.map","ctx":"any","src":"game.map()","script":"expr","expect":"Flatgrass"}
+{"fn":"game.pendingMap","ctx":"any","src":"game.pendingMap()","script":"expr","expect":""}
+{"fn":"game.mapSeconds","ctx":"any","src":"game.mapSeconds()","script":"expr","expect":"0"}
+{"fn":"game.lockSeconds","ctx":"any","src":"game.lockSeconds()","script":"expr","expect":"0"}
+{"fn":"space.target","ctx":"any","src":"space.target()","script":"expr","expect":""}
+{"fn":"space.model","ctx":"any","src":"space.model()","script":"expr","expect":""}
+{"fn":"space.owner","ctx":"any","src":"space.owner()","script":"expr","expect":""}
+{"fn":"chat.muted","ctx":"any","src":"chat.muted(people.at(0))","script":"expr","expect":"false"}
+{"fn":"game.mapKey","ctx":"any","src":"text.length(game.mapKey()) == 64","script":"expr","expect":"true"}
+{"fn":"space.position","ctx":"any","src":"space.isPoint(space.position(people.at(0)))","script":"expr","expect":"true"}
+{"fn":"space.aim","ctx":"any","src":"space.isPoint(space.aim(people.at(0))) && space.distance(space.aim(people.at(0)),space.position(people.at(0))) < 200","script":"expr","expect":"true"}
+{"fn":"space.trace","ctx":"any","src":"space.isPoint(space.trace(\"0,0,512\",\"0,0,-512\"))","script":"expr","expect":"true"}

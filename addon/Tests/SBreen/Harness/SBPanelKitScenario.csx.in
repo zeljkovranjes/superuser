@@ -1,0 +1,222 @@
+// Loaded only in the isolated QA client. Keep the real menu's section, drafts and window placement untouched.
+public sealed class SBPanelKitScenario
+{
+	static readonly SBPanelKitScenario Session = new SBPanelKitScenario();
+	SuperuserMenuRoot _root;
+	SuperuserWindow _window;
+	SuperuserPropertySection _group;
+	SuperuserSettingsSection _settings;
+	SuperuserMenuRoot _rules;
+	SBPage _rulePage;
+	SuperuserSuggestField _input;
+	int _index = -1;
+	float _ready;
+	bool _placed;
+
+	public static string Run( int index, string source )
+	{
+		try { return Session.Step( index, source ); }
+		catch ( Exception error ) { return "PanelKit " + index + ": " + error.Message; }
+	}
+
+	public static void Close() => Session.Finish();
+
+	void Finish()
+	{
+		if ( _settings is not null ) _settings.Hidden();
+		if ( _input is not null && _input.IsValid() ) _input.BlurField();
+		_input = null;
+		_rulePage = null;
+		_rules = null;
+		if ( _root is not null && _root.IsValid() ) _root.Delete( true );
+		_settings = null;
+		_root = null;
+		_window = null;
+		_group = null;
+		_index = -1;
+		_placed = false;
+	}
+
+	// Drive a separate settings feed: no live commands and no change to this player's menu.
+	static string SettingsChange()
+	{
+		var root = new SuperuserMenuRoot();
+		try
+		{
+			var program = SBCompiler.Compile( "module \"panelkit\" {} settings { enabled:bool=false } ui.settings(\"General\");ui.settingsSave(\"Save\");" );
+			var page = root.AddChild( new SBPage( false ) );
+			page.Show( SBViewWire.Tree( program, new Dictionary<string, string>() )[0], "" );
+			SBSettingsSubmit save = null;
+			foreach ( var panel in page.Descendants ) if ( panel is SBSettingsSubmit button ) save = button;
+			if ( save is null || !save.HasClass( "hidden" ) ) return "Expected a hidden save action for an empty settings group.";
+			var data = root.Data;
+			data.ClearSettings();
+			data.Settings().Add( new SuperuserMenuSetting { Module = "panelkit", Key = "panelkit.enabled", Group = "General", Kind = "bool", Value = "false" } );
+			page.RefreshSettings();
+			if ( save.HasClass( "hidden" ) ) return "An added setting did not appear in the empty group.";
+			SuperuserMenuSettingRow row = null;
+			foreach ( var panel in page.Descendants )
+			{
+				if ( panel is SuperuserMenuSettingRow binding ) row = binding;
+				if ( panel is SuperuserPropertyRow property ) property.Toggle.Set( true, true );
+			}
+			if ( row is null || !row.PendingEdit ) return "Save did not stage the newly visible toggle.";
+			data.ClearSettings();
+			data.Settings().Add( new SuperuserMenuSetting { Module = "panelkit", Key = "panelkit.enabled", Title = "Enabled", Group = "General", Kind = "bool", Value = "false" } );
+			page.RefreshSettings();
+			if ( !row.IsValid() || !row.PendingEdit || row.DraftText != "true" ) return "A changed setting label discarded a pending edit.";
+			data.ClearSettings();
+			data.Settings().Add( new SuperuserMenuSetting { Module = "panelkit", Key = "panelkit.enabled", Group = "General", Kind = "text", Value = "On" } );
+			page.RefreshSettings();
+			if ( row.IsValid() || !page.Descendants.Any( p => p is SuperuserMenuSettingRow current && current.DraftText == "On" && !current.PendingEdit ) ) return "A retyped setting retained a stale edit.";
+			data.ClearSettings();
+			page.RefreshSettings();
+			if ( !save.HasClass( "hidden" ) ) return "A removed setting remained staged for Save.";
+			return "";
+		}
+		finally { root.Delete( true ); }
+	}
+
+	void RuleSnapshot( string value )
+	{
+		_rules.Data.ClearSettings();
+		_rules.Data.Settings().Add( new SuperuserMenuSetting { Module = "panelkit", Key = "panelkit.deny", Title = "Denied", Kind = "list", ListUI = "rule_list", Value = value } );
+	}
+
+	// Run on the live focus tree but use an isolated feed; never submit a change to the host.
+	void MountRuleList()
+	{
+		var program = SBCompiler.Compile( "module \"panelkit\" {} settings { deny:string=\"\" } ui.page(\"Rules\"); ui.rule_list(\"ids\",\"Denied\",\"\",\"ID\",items:\"deny\");ui.end();" );
+		_rules = _root.AddChild( new SuperuserMenuRoot() );
+		RuleSnapshot( "" );
+		_rulePage = _rules.AddChild( new SBPage( false ) );
+		_rulePage.Show( SBViewWire.Tree( program, new Dictionary<string, string>() )[0], "" );
+		foreach ( var panel in _rulePage.Descendants )
+		{
+			if ( panel is SuperuserPropertySection group ) group.SetOpen( true );
+			if ( panel is SuperuserSuggestField input ) _input = input;
+		}
+	}
+
+	string CheckRuleList()
+	{
+		if ( !_input.HasFieldFocus ) return "Rule list did not acquire keyboard focus.";
+		_input.Text = "next-entry";
+		RuleSnapshot( "saved-entry" );
+		_rulePage.RefreshSettings();
+		if ( !_rulePage.Descendants.Any( p => p is Sandbox.UI.Label label && label.HasClass( "list-item-text" ) && label.Text == "saved-entry" ) )
+			return "The saved rule was not shown while typing the next entry.";
+		if ( !_input.IsValid() || !_input.HasFieldFocus || _input.Text != "next-entry" ) return "Refreshing rules lost focus or the next entry.";
+		_input.BlurField();
+		_rules.Delete( true );
+		_input = null;
+		_rulePage = null;
+		_rules = null;
+		return "";
+	}
+
+	string Step( int index, string source )
+	{
+		if ( index < 0 || index > 5 ) return "Unknown PanelKit screenshot.";
+		if ( index != _index )
+		{
+			Finish();
+			foreach ( var menu in Game.ActiveScene.GetAllComponents<SuperuserMenu>() )
+			{
+				if ( !menu.IsValid() || menu.Panel is null || !menu.Data.IsAdmin() ) continue;
+				_root = menu.Panel.AddChild( new SuperuserMenuRoot() );
+				_root.Data = menu.Data;
+				break;
+			}
+			if ( _root is null ) return "pending";
+			if ( index == 0 )
+			{
+				var error = SettingsChange();
+				if ( error != "" ) return error;
+			}
+			_root.SetOpen( true );
+			// Build the normal window, section rail and permissions, but don't restore or save a selected section.
+			if ( _root.Rail is null ) _root.Prepare();
+			_root.Prepare();
+			Sandbox.UI.Panel area = null;
+			foreach ( var panel in _root.Descendants )
+			{
+				if ( panel is SuperuserWindow window && window.HasClass( "menu-main" ) ) _window = window;
+				if ( panel.HasClass( "menu-area" ) ) area = panel;
+			}
+			if ( area is null || _window is null ) return "Menu did not mount its main window and rail.";
+			area.DeleteChildren( true );
+			var body = area.AddChild<Sandbox.UI.Panel>( "menu-section" );
+			if ( index % 3 == 2 )
+			{
+				var program = SBCompiler.Compile( source );
+				var settings = new Dictionary<string, string>();
+				foreach ( var item in program.Settings ) settings["settings." + item.Name] = item.Default;
+				var views = SBViewWire.Tree( program, settings, true );
+				if ( views.Count != 1 || !views[0].Page ) return "Expected one PanelKit page.";
+				_window.SetChip( views[0].Title, false, "" );
+				body.StyleSheet.Load( SBPage.Sheet );
+				var page = body.AddChild( new SBPage( true ) );
+				page.PreviewProgram = program;
+				page.PreviewSettings = settings;
+				page.Show( views[0], "" );
+			}
+			else
+			{
+				_settings = new SuperuserSettingsSection();
+				_window.SetChip( _settings.Title(), false, "" );
+				body.AddClass( "section-settings" );
+				_settings.Build( body );
+				_settings.Shown();
+				_settings.Open( "menu.key" );
+				_settings.Update();
+				foreach ( var panel in body.Descendants )
+					if ( panel is SuperuserPropertySection group && group.Title == "Menu" ) { _group = group; break; }
+				if ( _group is null ) return "No native Menu settings group.";
+				_group.SetOpen( index % 3 == 0 );
+			}
+			if ( index == 0 ) MountRuleList();
+			_index = index;
+			return "pending";
+		}
+		if ( _window.HasClass( "placing" ) ) return "pending";
+		if ( !_placed )
+		{
+			var scale = MathF.Max( 0.01f, _root.ScaleToScreen );
+			var screen = _root.Box.Rect.Size / scale;
+			var width = index < 3 ? 820f : MathF.Min( 1120f, screen.x - 32f );
+			var height = index < 3 ? 544f : MathF.Min( 720f, screen.y - 32f );
+			_window.Style.Width = Sandbox.UI.Length.Pixels( width );
+			_window.Style.Height = Sandbox.UI.Length.Pixels( height );
+			_window.Style.Left = Sandbox.UI.Length.Pixels( (screen.x - width) * 0.5f );
+			_window.Style.Top = Sandbox.UI.Length.Pixels( (screen.y - height) * 0.5f );
+			if ( index == 0 )
+			{
+				if ( _input is null ) return "No rule-list input on the settings test page.";
+				_input.FocusField();
+			}
+			_placed = true;
+			_ready = RealTime.Now + 0.45f;
+			return "pending";
+		}
+		if ( _rules is not null )
+		{
+			var error = CheckRuleList();
+			if ( error != "" ) return error;
+			_ready = RealTime.Now + 0.45f;
+			return "pending";
+		}
+		if ( RealTime.Now < _ready ) return "pending";
+		if ( _group is not null )
+		{
+			if ( !_group.Header.IsVisible || _group.Header.Box.Rect.Height <= 0f ) return "Settings header not visible.";
+			if ( _group.Content.IsVisible != (index % 3 == 0) ) return "Native settings rows did not follow their own section.";
+		}
+		else
+		{
+			foreach ( var name in new[] { "sb-line", "sb-bar", "sb-sector", "sb-table", "command-presets" } )
+				if ( !_root.Descendants.Any( p => p.HasClass( name ) && p.Box.Rect.Width > 0f ) ) return "PanelKit did not lay out " + name;
+		}
+		return "pass";
+	}
+}

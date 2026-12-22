@@ -6,7 +6,7 @@ public static class SuCalLimits
 	{
 		var type = TypeLibrary.GetType( "LimitsSystem" );
 		if ( type is null ) return "";
-		var value = type.GetStaticValue( property ); // expect SCR_MEMBER
+		var value = type.GetStaticValue( property ); // expect SCR_MEMBER // expect SCR_BIND
 		var described = type.GetStaticProperty( property ); // expect SCR_MEMBER
 		var rows = ServerSettings.CreateRows( "Limits" );
 		var text = "";

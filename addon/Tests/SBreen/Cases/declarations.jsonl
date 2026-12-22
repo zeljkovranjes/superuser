@@ -1,0 +1,12 @@
+{"fn":"ui.slot","ctx":"view","src":"SBCaseDeclarations.Bindings: Offer a named tab strip directly inside your page or tab. Other modules must pin its exact release.","script":"SBCaseDeclarations.Bindings","expect":"pass"}
+{"fn":"ui.variant","ctx":"view","src":"SBCaseDeclarations.Bindings: Declare a component type in a collection. Quick adds a shortcut for this singleton.","script":"SBCaseDeclarations.Bindings","expect":"pass"}
+{"fn":"ui.attribute","ctx":"view","src":"SBCaseDeclarations.Bindings: Declare a typed component field: text, color, toggle, number, select, list, assets or sound. Separate select options with |.","script":"SBCaseDeclarations.Bindings","expect":"pass"}
+{"fn":"ui.playerTag","ctx":"view","src":"SBCaseDeclarations.Bindings: Use a local label.show export as the default player tag for chat, nameplates and scoreboards.","script":"SBCaseDeclarations.Bindings","expect":"pass"}
+{"fn":"ui.stylePreset","ctx":"view","src":"SBCaseDeclarations.Bindings: Offer a read-only starting style in ui.assignments. Use up to 48 named, single-line sources.","script":"SBCaseDeclarations.Bindings","expect":"pass"}
+{"fn":"ui.layoutPreset","ctx":"view","src":"SBCaseDeclarations.Bindings: ","script":"SBCaseDeclarations.Bindings","expect":"pass"}
+{"fn":"chat.channel","ctx":"view","src":"SBCaseDeclarations.Bindings: Register a channel with a single punctuation prefix and optional permission.","script":"SBCaseDeclarations.Bindings","expect":"pass"}
+{"fn":"appearance.applying","ctx":"event","src":"SBAppearanceTests: two conflicting limits restrict scale, opacity and effects; first denial wins","script":"SBAppearanceTests.Run","expect":"pass"}
+{"fn":"appearance.limit","ctx":"appearance.applying","src":"SBAppearanceTests: two conflicting limits restrict scale, opacity and effects; first denial wins","script":"SBAppearanceTests.Run","expect":"pass"}
+{"fn":"appearance.deny","ctx":"appearance.applying","src":"SBAppearanceTests: two conflicting limits restrict scale, opacity and effects; first denial wins","script":"SBAppearanceTests.Run","expect":"pass"}
+{"fn":"appearance.ready","ctx":"event","src":"Callback order: ready,Lee","script":"SBCaseDeclarations.Appearance","expect":"pass"}
+{"fn":"appearance.changed","ctx":"event","src":"Callback order: ready,Lee","script":"SBCaseDeclarations.Appearance","expect":"pass"}

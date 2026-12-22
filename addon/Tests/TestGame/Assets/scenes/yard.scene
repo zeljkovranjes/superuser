@@ -1,0 +1,13 @@
+{
+  "__guid": "5c2f5184-1875-4c25-b794-8bdce5977b0d",
+  "GameObjects": [
+    {
+      "__guid": "37c9b76a-8b4a-4571-8e41-782682bd8ca1", "__version": 2,
+      "Name": "Relay tower", "Tags": "team-teal", "Enabled": true,
+      "Position": "160,0,0", "Rotation": "0,0,0,1", "Scale": "1,1,1", "NetworkMode": 2,
+      "Components": [ { "__type": "RelayTower", "__guid": "001a4d2a-f2c0-4765-bb66-999e9252b797", "__enabled": true } ],
+      "Children": []
+    }
+  ],
+  "SceneProperties": { "WantsSystemScene": true }
+}

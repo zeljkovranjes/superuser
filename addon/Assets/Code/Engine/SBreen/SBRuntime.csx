@@ -3,13 +3,15 @@
 public sealed class SBRuntime
 {
 	const int Most = 24;
-	const string Folder = "superuser/private/sbreen/";
+	const string Folder = SBReleasePlan.Folder;
 	SuperuserStore _disk = new SuperuserRemoteDisk();
 	SuperuserDocumentFile _index = new SuperuserDocumentFile( "sbreen", 1, Folder + "installed" );
 	JsonArray _rows;
 	JsonObject _publishers = new JsonObject();
 	int _loaded;
-	string _obsolete = "";
+	List<string> _obsolete = new List<string>();
+	public SBStartupStore Startup;
+	public bool FailedStart;
 	string _blocked = "";
 	bool _ready;
 	public bool Changed;
@@ -36,7 +38,10 @@ public sealed class SBRuntime
 				_index.Open( _disk, SuperuserHostState.Now() );
 				if ( !_index.CanWrite ) throw new Exception( _index.Error ?? "Catalog is read-only." );
 				_rows = _index.Document is null ? new JsonArray() : SuperuserJson.Array( _index.Document.Data, "installed", Most, "sBreen" );
-				if ( _index.Document is not null && _index.Document.Data.ContainsKey( "retired" ) ) _obsolete = SuperuserJson.Text( _index.Document.Data, "retired", 120, "sBreen" );
+				if ( _index.Document is not null && _index.Document.Data.ContainsKey( "retiredSet" ) )
+					_obsolete = SuperuserJson.Texts( _index.Document.Data, "retiredSet", Most, 120, "sBreen" );
+				else if ( _index.Document is not null && _index.Document.Data.ContainsKey( "retired" ) )
+					_obsolete.Add( SuperuserJson.Text( _index.Document.Data, "retired", 120, "sBreen" ) );
 				if ( _index.Document is not null && _index.Document.Data.ContainsKey( "publishers" ) )
 					_publishers = SuperuserJson.Object( _index.Document.Data, "publishers", "sBreen" );
 			}
@@ -63,39 +68,24 @@ public sealed class SBRuntime
 		if ( !SBProject.LegalId( id ) || Projects.ContainsKey( id ) || hash.Length != 64 ) throw new Exception( "Invalid installed module record." );
 		foreach ( var c in hash ) if ( "0123456789abcdef".IndexOf( c ) < 0 ) throw new Exception( "Invalid revision." );
 		var reg = row["registry"].GetValue<bool>();
-		var project = new SBProject();
-		project.Id = id;
-		project.Hash = hash;
-		project.Registry = reg;
-		try
+		var project = SBProject.Installed( row, _disk.Read( SBReleasePlan.Path( id, hash ) ) );
+		project.Follow = reg && row["follow"] is not null && row["follow"].GetValue<bool>();
+		if ( project.Follow ) project.Origin = SuperuserJson.Text( row, "origin", 64, "registry" );
+		if ( row["failedVersion"] is not null )
 		{
-			var text = _disk.Read( Path( project ) );
-			if ( text is null || text.Length > 160000 ) throw new Exception( "Invalid or missing project." );
-			var input = SuperuserJson.Parse( text );
-			if ( SuperuserJson.Text( input, "id", 48, "sBreen" ) != id ) throw new Exception( "Unexpected module id." );
-			project = SBProject.Read( input, reg, hash );
-			if ( reg )
-			{
-				var build = SuperuserJson.Text( input, "releaseBuild", 64, "registry" );
-				if ( !SBRegistryWire.Version( build ) || SBRegistryWire.Newer( build, SuperuserMenuParts.SuperuserVersion ) )
-					throw new Exception( "This release requires Superuser " + build + " or later." );
-				project.ReleaseBuild = build;
-				var release = SuperuserJson.Text( input, "version", 64, "registry" );
-				if ( !SBRegistryWire.Version( release ) || release != SuperuserJson.Text( row, "version", 64, "registry" ) ) throw new Exception( "Restore the matching release from Registry > Versions." );
-				project.Program.Version = release;
-				project.Follow = row.ContainsKey( "follow" ) && row["follow"].GetValue<bool>();
-				if ( project.Follow ) project.Origin = SuperuserJson.Text( row, "origin", 64, "registry" );
-			}
+			if ( row["updateError"] is not null ) project.UpdateError = SuperuserJson.Text( row, "updateError", 512, "registry" );
+			project.FailedVersion = SuperuserJson.Text( row, "failedVersion", 20, "registry" );
+			project.FailedHash = SuperuserJson.Text( row, "failedHash", 64, "registry" );
 		}
-		catch ( Exception e )
+		if ( row["security"] is not null && row["security"].GetValue<bool>() )
 		{
-			project.Program = null;
-			project.Error = e.Message + (reg ? " Choose a compatible release under Registry > Versions. Saved data is retained." : " Check the project in Studio." );
+			project.Security = true;
+			project.Removal = SuperuserJson.Text( row, "reason", 512, "registry" );
 		}
 		Projects[id] = project;
 	}
 
-	static string Path( SBProject project ) => Folder + project.Id + "-" + project.Hash + ".json";
+	static string Path( SBProject project ) => SBReleasePlan.Path( project.Id, project.Hash );
 
 	public string CheckPublisher( string id, string hash )
 	{
@@ -106,72 +96,194 @@ public sealed class SBRuntime
 		return owner;
 	}
 
-	// Write and verify the new revision before committing its pointer. A failed commit never removes the running version.
-	public void Commit( SuperuserHostState state, SuperuserHost host, string id, string previous, SBProject next )
+	public SBReleasePlan Plan( SuperuserHostState state )
 	{
-		if ( !_ready || _blocked != "" || state.IsMigrated ) throw new Exception( _blocked != "" ? _blocked : "Only the original host can install modules." );
-		if ( !SBProject.LegalId( id ) ) throw new Exception( "Reserved module id." );
-		var old = Projects.ContainsKey( id ) ? Projects[id] : null;
-		if ( previous != (old is null ? "" : old.Hash) ) throw new Exception( "Another owner changed this project. Reopen it before saving." );
-		if ( old is null && next is null ) throw new Exception( "Module not found." );
-		if ( old is not null && old.Follow && (next is null || !next.Follow) && (next is null || old.Hash != next.Hash) ) throw new Exception( "Unsubscribe before pinning another version or removing the module." );
-		// Withdrawing consent only changes the index. Don't require a missing addon or rewrite a
-		// release's source for the owner to unsubscribe from that same installed program.
-		var withdrawing = next is not null && old is not null && old.Follow && !next.Follow && next.Registry && next.Id == id
-			&& old.Hash == next.Hash && old.Program == next.Program && old.Files == next.Files && next.Program is not null;
-		// Pins survive removal because module settings, role grants and ledger files also survive it.
-		var owners = SuperuserJson.Parse( _publishers.ToJsonString() );
-		if ( next is not null && !withdrawing )
+		var plan = new SBReleasePlan();
+		foreach ( var project in Projects.Values )
 		{
-			if ( next.Id != id || next.Program is null || next.Program.Id != id ) throw new Exception( "Invalid project." );
-			if ( next.Registry )
-			{
-				var owner = CheckPublisher( id, next.Hash );
-				if ( !owners.ContainsKey( id ) ) owners[id] = JsonValue.Create( owner );
-			}
-			if ( old is null && Projects.Count >= Most ) throw new Exception( "At most 24 installed projects." );
-			if ( next.Localizing )
-			{
-				if ( old is null || !old.Registry || next.Registry || old.Follow || old.Hash == next.Hash ) throw new Exception( "Unsubscribe first, then change the downloaded source before saving a local copy." );
-			}
-			else if ( old is not null && old.Registry != next.Registry ) throw new Exception( "A different project already uses this ID. Remove it or choose a new ID." );
-			if ( !next.Registry )
-			{
-				var missing = SBAddons.Problem( next.Program, true );
-				if ( missing != "" ) throw new Exception( missing );
-			}
-			SBModule.Validate( state, next.Program );
-			var input = next.Export( false );
-			input.Remove( "source" );
-			var problem = _disk.Write( Path( next ), input.ToJsonString() );
-			if ( problem is not null ) throw new Exception( problem );
+			if ( project.Program is not null ) plan.Installed.Add( project.Id, project.Program );
+			if ( state.Data.Modules.IsKnown( project.Id ) && !state.Data.Modules.IsEnabled( project.Id ) ) plan.Disabled.Add( project.Id );
 		}
-		var root = new JsonObject();
-		var rows = new JsonArray();
-		foreach ( var key in Projects.Keys ) if ( key != id ) rows.Add( Projects[key].Export( true ) );
-		if ( next is not null ) rows.Add( next.Export( true ) );
-		root["installed"] = rows;
-		root["publishers"] = owners;
-		// The other half of the A/B index still needs its sources until the next successful save.
-		var retiring = old is not null && (next is null || next.Hash != old.Hash) ? old.Id + "-" + old.Hash : "";
-		root["retired"] = JsonValue.Create( retiring );
-		var failed = _index.Save( _disk, root );
-		if ( failed is not null ) throw new Exception( failed );
-		_publishers = owners;
-		if ( next is null ) Projects.Remove( id );
-		else Projects[id] = next;
-		if ( _obsolete.Length > 65 && _obsolete[_obsolete.Length - 65] == '-' )
+		return plan;
+	}
+
+	void Writable( SuperuserHostState state )
+	{
+		if ( !_ready || _blocked != "" || state.IsMigrated || Startup is not null || !SuperuserHost.IsHostMachine() )
+			throw new Exception( _blocked != "" ? _blocked : "Only the original host can install modules." );
+	}
+
+	public void Previous( string id, string previous )
+	{
+		if ( !SBProject.LegalId( id ) ) throw new Exception( "Reserved module ID." );
+		if ( previous != (Projects.ContainsKey( id ) ? Projects[id].Hash : "") ) throw new Exception( "Another owner changed this project. Reopen it before saving." );
+	}
+
+	public void Remove( SuperuserHostState state, SuperuserHost host, string id, string previous )
+	{
+		Previous( id, previous );
+		if ( !Projects.ContainsKey( id ) ) throw new Exception( "Module not found." );
+		if ( Projects[id].Follow ) throw new Exception( "Unsubscribe before removing this module." );
+		var problem = SBReleasePlan.Needs( Plan( state ).Installed, id );
+		if ( problem != "" ) throw new Exception( problem );
+		CommitSet( state, host, new List<SBProject>(), id );
+	}
+
+	void Check( SBProject project, JsonObject owners )
+	{
+		var id = project.Id;
+		var old = Projects.ContainsKey( id ) ? Projects[id] : null;
+		if ( old is not null && old.Program == project.Program && old.Files == project.Files && old.Hash == project.Hash ) return;
+		if ( !SBProject.LegalId( id ) || project.Program is null || project.Program.Id != id ) throw new Exception( "Invalid project." );
+		if ( project.Localizing )
 		{
-			var name = _obsolete.Substring( 0, _obsolete.Length - 65 );
-			var hash = _obsolete.Substring( _obsolete.Length - 64 );
-			var valid = SBCompiler.LegalId( name );
-			foreach ( var c in hash ) if ( "0123456789abcdef".IndexOf( c ) < 0 ) valid = false;
-			if ( valid && (!Projects.ContainsKey( name ) || Projects[name].Hash != hash) ) _disk.Delete( Folder + _obsolete + ".json" );
+			if ( old is null || !old.Registry || project.Registry || old.Follow || old.Hash == project.Hash )
+				throw new Exception( "Unsubscribe first, then change the downloaded source before saving a local copy." );
+		}
+		else if ( old is not null && old.Registry != project.Registry ) throw new Exception( "A different project already uses this ID. Remove it or choose a new ID." );
+		if ( project.Registry && old is not null && old.Program is null && old.Hash == project.Hash && old.Recorded != "" && old.Recorded != project.Program.Version )
+			throw new Exception( "Release metadata changed. Review a different version." );
+		if ( project.Registry && old?.Program is not null )
+		{
+			if ( project.Program.Version == old.Program.Version && project.Hash != old.Hash )
+				throw new Exception( "Registry content changed without a new version." );
+			var broken = SBHooks.Contract( old.Program, project.Program );
+			if ( broken != "" ) throw new Exception( broken );
+		}
+		if ( project.Registry )
+		{
+			var owner = CheckPublisher( id, project.Hash );
+			if ( !owners.ContainsKey( id ) ) owners[id] = JsonValue.Create( owner );
+		}
+		else
+		{
+			var missing = SBAddons.Problem( project.Program, true );
+			if ( missing != "" ) throw new Exception( missing );
+		}
+	}
+
+	bool Cached( SBProject project, string path )
+	{
+		var text = _disk.Read( path );
+		if ( text is null || text.Length > 640000 ) return false;
+		try
+		{
+			var row = SuperuserJson.Parse( text );
+			if ( row["id"]?.ToString() != project.Id || row["hash"]?.ToString() != project.Hash || row["version"]?.ToString() != project.Program.Version
+				|| row["registry"].GetValue<bool>() != project.Registry || project.Registry && row["releaseBuild"]?.ToString() != project.ReleaseBuild
+				|| project.Registry && row["legacy"] is not null && row["legacy"].GetValue<bool>() != project.Legacy ) return false;
+			var files = Json.Deserialize<Dictionary<string, string>>( SuperuserJson.Object( row, "files", "release" ).ToJsonString() );
+			return files.Count <= SBCompiler.MaximumFiles && SBCompiler.Join( files ) == project.Source;
+		}
+		catch ( Exception ) { return false; }
+	}
+
+	void WriteRelease( SBProject project, Dictionary<string, SBProject> previous, List<string> created )
+	{
+		var path = Path( project );
+		// Keep a verified A/B reference untouched. A broken one may be rebuilt only from
+		// the fully checked release and must not be deleted if activation later fails.
+		var referenced = _obsolete.Contains( project.Id + "-" + project.Hash ) || previous.ContainsKey( project.Id ) && previous[project.Id].Hash == project.Hash;
+		if ( referenced && Cached( project, path ) ) return;
+		var input = project.Export( false );
+		input.Remove( "source" );
+		if ( !referenced ) created.Add( path );
+		SBReleasePlan.Write( _disk, path, input.ToJsonString() );
+	}
+
+	// No callbacks, network waits or frame boundaries between preparation and publication.
+	public void CommitSet( SuperuserHostState state, SuperuserHost host, List<SBProject> releases, string remove = "" )
+	{
+		FailedStart = false;
+		Writable( state );
+		var previous = Projects;
+		var next = new Dictionary<string, SBProject>( previous );
+		var owners = SuperuserJson.Parse( _publishers.ToJsonString() );
+		var changed = new List<string>();
+		var retiring = new List<string>();
+		if ( remove != "" ) { next.Remove( remove ); changed.Add( remove ); }
+		foreach ( var p in releases )
+		{
+			Check( p, owners );
+			if ( !next.ContainsKey( p.Id ) || next[p.Id].Program != p.Program ) changed.Add( p.Id );
+			next[p.Id] = p;
+		}
+		if ( next.Count > Most ) throw new Exception( "At most 24 installed projects." );
+		foreach ( var id in changed )
+			if ( previous.ContainsKey( id ) && (!next.ContainsKey( id ) || previous[id].Hash != next[id].Hash) ) retiring.Add( id + "-" + previous[id].Hash );
+		var created = new List<string>();
+		var generation = _index.NextGeneration;
+		var publishing = false;
+		var completed = false;
+		Projects = next;
+		try
+		{
+			if ( releases.Count != 0 && changed.Count != 0 )
+			{
+				var plan = Plan( state );
+				foreach ( var id in changed ) plan.Changing.Add( id );
+				if ( !plan.Resolve( next[changed[0]].Program ) ) throw new Exception( plan.Reason );
+				foreach ( var p in releases ) SBModule.Validate( state, p.Program );
+				foreach ( var p in releases ) if ( changed.Contains( p.Id ) ) WriteRelease( p, previous, created );
+			}
+			System.Action commit = () => { publishing = true; SaveIndex( owners, retiring ); completed = true; };
+			if ( changed.Count == 0 ) commit();
+			else state.Modules.Switch( state, host, changed, commit );
+		}
+		catch ( Exception e )
+		{
+			if ( _index.NextGeneration != generation )
+			{
+				Log.Warning( "sBreen post-install delivery: " + e.Message );
+				return;
+			}
+			throw;
+		}
+		finally
+		{
+			if ( !completed && _index.NextGeneration == generation )
+			{
+				Projects = previous;
+				// A failed read-back cannot prove the pointer wasn't durably written.
+				if ( !publishing ) foreach ( var path in created ) _disk.Delete( path );
+			}
+		}
+		SBHub.Ensure( host ).CatalogVersion++;
+	}
+
+	public void Remember( SuperuserHostState state, SBProject project, string reason, string version, string hash )
+	{
+		Writable( state );
+		if ( !Projects.ContainsKey( project.Id ) || Projects[project.Id] != project ) return;
+		if ( reason.Length > 512 ) reason = reason.Substring( 0, 512 );
+		if ( project.UpdateError == reason && project.FailedVersion == version && project.FailedHash == hash ) return;
+		project.UpdateError = reason;
+		project.FailedVersion = version;
+		project.FailedHash = hash;
+		SaveIndex( SuperuserJson.Parse( _publishers.ToJsonString() ), new List<string>() );
+	}
+
+	public void SaveNotice( SuperuserHostState state )
+	{
+		Writable( state );
+		SaveIndex( SuperuserJson.Parse( _publishers.ToJsonString() ), new List<string>() );
+	}
+	void SaveIndex( JsonObject owners, List<string> retiring )
+	{
+		var rows = new JsonArray();
+		foreach ( var project in Projects.Values ) rows.Add( project.Export( true ) );
+		SBReleasePlan.Save( _disk, _index, rows, owners, retiring );
+		_publishers = owners;
+		// Only the generation before the still-valid fallback can be collected.
+		foreach ( var old in _obsolete )
+		{
+			if ( old.Length <= 65 || old[old.Length - 65] != '-' ) continue;
+			var name = old.Substring( 0, old.Length - 65 );
+			var hash = old.Substring( old.Length - 64 );
+			if ( SBProject.LegalId( name ) && SBRegistryWire.Digest( hash ) && (!Projects.ContainsKey( name ) || Projects[name].Hash != hash) )
+				_disk.Delete( Folder + old + ".json" );
 		}
 		_obsolete = retiring;
-		_output.Remove( id );
-		if ( old is null || next is null || old.Hash != next.Hash || old.Program is null ) state.Modules.Reload( state, host, id );
-		SBHub.Ensure( host ).CatalogVersion++;
 	}
 
 	public void Print( string id, string text )
@@ -184,21 +296,90 @@ public sealed class SBRuntime
 
 	public JsonArray Console( string id ) => _output.ContainsKey( id ) ? SuperuserJson.TextArray( _output[id] ) : new JsonArray();
 
-	public void Forget( string id )
+	public void Forget( SBInstance script )
 	{
-		SBPicker.Stop( id );
-		if ( _signals is not null ) _signals.Forget( id );
-		SBHud.Stop( id );
-		for ( int i = Active.Count - 1; i >= 0; i-- )
+		var id = script.Program.Id;
+		Active.Remove( script );
+		_signals?.Forget( script );
+		// A rejected candidate never owned external leases under this ID.
+		if ( script.Starting )
 		{
-			if ( Active[i].Program.Id != id ) continue;
-			Active[i].StopObservations();
-			Active[i].Contacts?.Stop();
-			Active[i].Stats?.Stop();
-			Interactions?.Stop( Active[i] );
-			var bound = Active[i].Binding is not null;
-			Active.RemoveAt( i );
-			if ( bound && Protection is not null ) Protection.Refresh( Active );
+			SBHub.Find()?.Pages.FinishStart( script, false );
+			script.DiscardStart();
+			return;
+		}
+		SBPicker.Stop( id );
+		SBHud.Stop( id );
+		script.StopObservations();
+		script.Contacts?.Stop();
+		script.Stats?.Stop();
+		Interactions?.Stop( script );
+		if ( script.Binding is not null && Protection is not null ) Protection.Refresh( Active );
+	}
+
+	SBStartupStore _pending;
+	public SBStartupStore PendingWrites => _pending;
+	public void Begin( SuperuserHostState state, List<string> changed )
+	{
+		if ( Startup is not null || _pending is not null ) throw new Exception( "Wait for the last module changes to finish saving." );
+		foreach ( var script in Active )
+		{
+			if ( !changed.Contains( script.Program.Id ) ) continue;
+			var failed = script.Data?.Flush();
+			if ( failed is not null ) throw new Exception( failed );
+		}
+		Startup = new SBStartupStore( state.Store, changed );
+	}
+
+	public void Prepared()
+	{
+		foreach ( var script in Active )
+		{
+			if ( !script.Starting ) continue;
+			var failed = script.Data?.Flush();
+			if ( failed is not null ) throw new Exception( failed );
+		}
+		if ( Startup.Problem is not null ) throw new Exception( Startup.Problem );
+	}
+
+	public void Accept( SuperuserHostState state )
+	{
+		foreach ( var id in _output.Keys.ToList() ) if ( Startup.Owns( id ) ) _output.Remove( id );
+		_pending = Startup;
+		Startup = null;
+		if ( _pending.Audit is not null ) foreach ( var entry in _pending.Audit ) state.AuditMade( entry, true );
+		Drain( state );
+	}
+
+	float _retry;
+	void Drain( SuperuserHostState state )
+	{
+		if ( _pending is null || state.IsMigrated ) return;
+		try
+		{
+			state.GrantModuleDefaults( _pending.Grants );
+			foreach ( var id in _pending.Documents.Keys )
+			{
+				var files = _pending.Documents[id];
+				foreach ( var key in files.Keys.ToList() )
+				{
+					var generation = state.Data.ModuleData.NextGeneration( state.Store, id, key, SuperuserHostState.Now() );
+					if ( _pending.Current( id, key, generation ) )
+					{
+						var failed = state.WriteModuleData( id, key, files[key] );
+						if ( failed is not null ) throw new Exception( failed );
+					}
+					files.Remove( key );
+				}
+			}
+			var error = _pending.Publish();
+			if ( error is not null ) throw new Exception( error );
+			_pending = null;
+		}
+		catch ( Exception e )
+		{
+			_retry = RealTime.Now + 5f;
+			Log.Warning( "sBreen: retrying startup writes: " + e.Message );
 		}
 	}
 
@@ -281,13 +462,16 @@ public sealed class SBRuntime
 	int _settings = -1;
 	public void Tick( SuperuserHostState state, SuperuserHost host )
 	{
+		if ( _pending is not null && RealTime.Now >= _retry ) Drain( state );
 		// Fail before queued signals or timers can run. SuperuserModules tears down the affected
 		// registrations and dependent modules at the end of this tick.
 		foreach ( var instance in Active )
 		{
 			if ( instance.Failed || instance.Program.RequiredAddons.Count == 0 ) continue;
 			var problem = SBAddons.LiveProblem( instance.Program );
-			if ( problem != "" ) instance.Fail( problem );
+			if ( problem == "" ) continue;
+			instance.MissingAddon = true;
+			instance.Fail( problem );
 		}
 		if ( RefreshRules && Protection is not null )
 		{

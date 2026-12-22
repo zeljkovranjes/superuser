@@ -1,0 +1,7 @@
+{"fn":"replay.frames","ctx":"any","src":"replay.frames(people.at(0))","script":"expr","expect":"0"}
+{"fn":"replay.record","ctx":"any","src":"replay.record(people.at(0),true)","script":"expr","expect":"true"}
+{"fn":"replay.marker","ctx":"any","src":"replay.marker(people.at(0),\"Begin\")","script":"expr","expect":"true"}
+{"fn":"replay.trace","ctx":"any","src":"replay.trace(people.at(0),\"0,0,60\",\"4,0,60\",false)","script":"expr","expect":"true"}
+{"fn":"replay.wound","ctx":"any","src":"replay.wound(people.at(0),people.at(1))","script":"expr","expect":"true"}
+{"fn":"replay.death","ctx":"any","src":"replay.death(people.at(0))","script":"expr","expect":"true"}
+{"fn":"replay.record","ctx":"any","src":"replay.record(people.at(0),false)","script":"expr","expect":"true"}

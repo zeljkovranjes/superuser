@@ -57,16 +57,16 @@ public sealed class SBWeaponInput
 		_held = true;
 		if ( stop ) { Input.Clear( "attack1" ); return; }
 		// Some stock pistols and shotguns override WantsPrimaryAttack with Input.Pressed regardless of PrimaryAutomatic.
-		if ( gun.NextPrimaryFire <= 0f && !gun.IsReloading )
+		if ( gun.CanPrimaryAttack() )
 		{
 			Input.SetLastAction( "attack1", false );
-			_attempt = plan.Mode == "Burst" && gun.HasPrimaryAmmo();
+			_attempt = plan.Mode == "Burst";
 		}
 	}
 
 	public void End()
 	{
-		if ( _attempt && _gun is not null && _gun.IsValid() && _gun.NextPrimaryFire > 0f ) _burst--;
+		if ( _attempt && _gun is not null && _gun.IsValid() && !_gun.CanPrimaryAttack() ) _burst--;
 		_attempt = false;
 		// Put the movement/contact layer back before its own next update, including during a reset.
 		if ( _moving is not null && _moving.IsValid() )

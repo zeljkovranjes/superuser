@@ -1,0 +1,20 @@
+{
+  "Title": "Signal Yard",
+  "Type": "game",
+  "Org": "local",
+  "Ident": "signalyard",
+  "Schema": 1,
+  "Resources": "sounds/*.sound",
+  "PackageReferences": [],
+  "AI": { "EnableMcpCommunication": true },
+  "Metadata": {
+    "MapSettings": { "NeedsMap": false },
+    "StartupScene": "scenes/yard.scene",
+    "MaxPlayers": 4,
+    "MinPlayers": 1,
+    "TickRate": 30,
+    "GameNetworkType": "Multiplayer",
+    "ControlModes": { "Keyboard": true },
+    "LaunchMode": "Launcher"
+  }
+}

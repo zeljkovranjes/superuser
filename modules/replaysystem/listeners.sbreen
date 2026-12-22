@@ -1,4 +1,4 @@
-on("hook:basicanticheat@1.0.1/flag")(data) {
+on("hook:basicanticheat@1.0.1+/flag")(data) {
     let link=text.part(data,0);
     let id=text.part(data,1);
     let check=text.part(data,3);

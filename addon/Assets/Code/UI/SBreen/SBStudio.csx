@@ -20,6 +20,7 @@ public sealed class SBStudio : Sandbox.UI.Panel
 	SBStudioFiles _files;
 	SuperuserCodeEditor _editor;
 	SBStudioCompletion _completion;
+	SBStudioPickerAnchor _picker;
 	SBStudioOutput _output;
 	Sandbox.UI.Panel _previewPane;
 	Sandbox.UI.Panel _sample;
@@ -100,6 +101,7 @@ public sealed class SBStudio : Sandbox.UI.Panel
 		head.AddChild( new SuperuserIconButton( "close", SuperuserLocale.Text( "Close preview" ), "", preview ) );
 		_sample = _previewPane.AddChild<Sandbox.UI.Panel>( "studio-sample superuser-scroll" );
 		_completion = AddChild( new SBStudioCompletion( _editor.Code ) );
+		_picker = new SBStudioPickerAnchor( this, _editor.Code, _completion );
 	}
 
 	public bool Editable => _open && _project is not null && !_project.Registry && SBClient.Allowed( this );
@@ -124,6 +126,8 @@ public sealed class SBStudio : Sandbox.UI.Panel
 		if ( _open && string.IsNullOrEmpty( id ) ) return;
 		RemoveClass( "hidden" );
 		_open = true;
+		_picker.Inventory ??= new SBStudioInventoryClient( SuperuserMenuSections.Data( this ) );
+		_completion.Inventory = _picker.Inventory;
 		if ( _project is null )
 		{
 			Use( SBStudioProject.Draft( "hello" ) );
@@ -141,6 +145,8 @@ public sealed class SBStudio : Sandbox.UI.Panel
 		_indexed = false;
 		_next = null;
 		_completion.Dismiss();
+		_picker.Reset();
+		_picker.Inventory?.Clear();
 		SuperuserMenuSections.ReleaseKeys( this );
 		_projects.Close();
 	}
@@ -186,7 +192,11 @@ public sealed class SBStudio : Sandbox.UI.Panel
 			_generation = _service.CatalogVersion;
 			Index( null );
 		}
-		if ( !_project.Registry ) _completion.UpdateFor( _project );
+		if ( !_project.Registry )
+		{
+			if ( !_picker.Showing ) _completion.UpdateFor( _project );
+			_picker.UpdateFor( _project );
+		}
 		if ( _reveal >= 0 )
 		{
 			var rect = _editor.Code.RectAt( _reveal );
@@ -212,6 +222,7 @@ public sealed class SBStudio : Sandbox.UI.Panel
 	bool Key( string key )
 	{
 		if ( !_open || !SBClient.Allowed( this ) ) return true;
+		if ( key == "ctrl+shift+space" && !_project.Registry ) return _picker.Open( _project );
 		if ( !_project.Registry && _completion.Key( key, _project ) ) return true;
 		// Use the project transaction rather than the editor's optimistic single-document Save.
 		if ( key == "ctrl+s" || key == "ctrl+r" ) { SaveProject(); return true; }
@@ -261,13 +272,15 @@ public sealed class SBStudio : Sandbox.UI.Panel
 
 	void LoadFile()
 	{
+		_picker.Reset();
 		_reveal = -1;
 		var name = _project.Active;
 		_files.SelectFile();
 		_editor.Load( _project.Files[name] );
 		if ( _project.Carets.ContainsKey( name ) ) _editor.Code.PutCaret( _project.Carets[name] );
+		_completion.CancelSnippet();
 		_completion.Reset();
-		_editor.Print( _project.Registry ? "" : "Ctrl+Space" );
+		_editor.Print( _project.Registry ? "" : "Ctrl+Space · Ctrl+Shift+Space" );
 	}
 
 	SuperuserCodeProblem CheckFile( string source )
@@ -287,10 +300,16 @@ public sealed class SBStudio : Sandbox.UI.Panel
 		return null;
 	}
 
+	List<string> _pins;
+
 	void Check()
 	{
 		if ( _project.Result is not null ) return;
 		_project.Check();
+		var program = _project.Result.Program;
+		if ( program is not null && _pins is not null ) foreach ( var pin in program.Addons.Keys )
+			if ( !program.Addons[pin] && !_pins.Contains( pin ) && _project.Result.Diagnostics.Count < SBCompiler.MaximumDiagnostics )
+				_project.Result.Diagnostics.Add( new SBDiagnostic { Line = 1, Column = 1, Severity = "warning", Message = pin + " is not installed here. This check returns false." } );
 		_output.Diagnostics( _project.Result.Diagnostics );
 		var valid = _project.Result.Program is not null;
 		_previewState.Set( valid || _project.LastGood is null ? "" : SuperuserLocale.Text( "Last valid draft" ), valid ? "" : "warn" );
@@ -389,7 +408,8 @@ public sealed class SBStudio : Sandbox.UI.Panel
 			_indexed = _open;
 			_service = SBHub.Find();
 			_generation = _service is null ? 0 : _service.CatalogVersion;
-			_completion.Inventory( reply );
+			_picker.Inventory.Clear();
+			_pins = reply["pins"] is JsonArray ? SuperuserJson.Texts( reply, "pins", 512, 160, "projects" ) : null;
 			if ( _service is not null ) _service.Client.Steam.Use( reply );
 			_versions.Clear();
 			var projects = reply["projects"] as JsonArray;
@@ -636,6 +656,21 @@ public sealed class SBStudio : Sandbox.UI.Panel
 			if ( !SBClient.Allowed( this ) ) { Lock(); return; }
 			var reply = SuperuserJson.Parse( json );
 			if ( operation == "registry.publish" ) SBClient.Unavailable( reply );
+			if ( operation == "save" && reply["approval"] is not null )
+			{
+				var draft = _project;
+				var revision = draft.Revision;
+				_state.Set( SuperuserLocale.Text( "Review changes" ), "warn" );
+				System.Action approve = () =>
+				{
+					Sync();
+					if ( draft != _project || revision != draft.Revision ) { Failure( "The draft changed. Save again.", null ); return; }
+					request["approval"] = JsonValue.Create( SuperuserMenuHostRows.Text( reply, "approval" ) );
+					Send( operation, request, done );
+				};
+				SuperuserModal.Confirm( this, "Apply these changes?", SuperuserMenuHostRows.Text( reply, "review" ), "Apply", approve );
+				return;
+			}
 			if ( SuperuserMenuHostRows.Bool( reply, "ok" ) ) done( reply );
 			else Failure( SuperuserMenuHostRows.Text( reply, "error" ), reply["diagnostics"] as JsonArray );
 			if ( _open && _next is not null && !_busy )

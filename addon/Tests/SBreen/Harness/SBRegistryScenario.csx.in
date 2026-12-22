@@ -1,0 +1,192 @@
+/// <summary>Isolated client only. Deliver registry replies to the drawer without opening the network catalog.</summary>
+public sealed class SBRegistryScenario
+{
+	static readonly SBRegistryScenario Session = new SBRegistryScenario();
+	SBRegistry _owner;
+	SBRegistryDetail _detail;
+	SBRegistryAction _action;
+	SuperuserModal _notice;
+	SuperuserTextField _reason;
+	SuperuserButton _confirm;
+	SuperuserMenuRoot _root;
+	SuperuserWindow _window;
+	float _width;
+	float _height;
+	bool _opened;
+	int _step = -1;
+	int _stage;
+	double _deadline;
+
+	public static string Run( int index ) => Session.Show( index );
+	public static void Close() => Session.End();
+
+	void End()
+	{
+		Reset();
+		if ( _owner is not null && _owner.IsValid() ) _owner.Delete( true );
+		if ( _window is not null && _window.IsValid() && _width > 0 ) _window.SizeTo( _width, _height );
+		if ( _opened && _root is not null && _root.IsValid() ) _root.SetOpen( false );
+		_width = 0;
+		_owner = null;
+		_detail = null;
+		_window = null;
+		_root = null;
+	}
+
+	void Reset()
+	{
+		if ( _action is not null ) _action.Close();
+		if ( _notice is not null && _notice.IsValid() ) _notice.Close();
+		_action = null;
+		_notice = null;
+		_step = -1;
+		_stage = 0;
+		_reason = null;
+		_confirm = null;
+	}
+
+	bool Open()
+	{
+		if ( _root is null )
+		{
+			foreach ( SuperuserMenu menu in Game.ActiveScene.GetAllComponents<SuperuserMenu>() )
+			{
+				_opened = !menu.IsOpen;
+				if ( !menu.OpenNow() ) return false;
+				_root = menu.Root;
+				break;
+			}
+		}
+		if ( _root is null ) return false;
+		foreach ( var child in _root.Children )
+			if ( child is SuperuserWindow window && window.Title == "Superuser" ) _window = window;
+		if ( _window is null || !_window.Frame.Placed ) return false;
+		_width = _window.Frame.Width;
+		_height = _window.Frame.Height;
+		_owner = _window.Body.AddChild( new SBRegistry() );
+		_owner.Style.Position = Sandbox.UI.PositionMode.Absolute;
+		_owner.Style.Width = Sandbox.UI.Length.Percent( 100f );
+		_owner.Style.Height = Sandbox.UI.Length.Percent( 100f );
+		_owner.StyleSheet.Load( "/Code/UI/Players/SuperuserPlayers.scss" );
+		_owner.StyleSheet.Load( "/Code/UI/Modules/SuperuserModules.scss" );
+		return true;
+	}
+
+	string Show( int index )
+	{
+		if ( index < 0 || index > 7 ) return "Expected registry case 0 to 7.";
+		if ( _owner is null && !Open() ) return "pending";
+		if ( index != _step )
+		{
+			Reset();
+			_step = index;
+			_deadline = RealTime.NowDouble + 5.0;
+			if ( index == 4 ) _window.SizeTo( 1f, 1f );
+			var hash = SBRegistryHost.Hash( "module \"arena\" {version:\"1.0.0\"}" );
+			_owner.SetClass( "hidden", index % 4 == 0 );
+			return index % 4 == 0 ? Notice( hash ) : Confirm( index % 4, hash );
+		}
+		if ( index >= 4 && (_window.Frame.Width != 820f || _window.Frame.Height != 544f) )
+			return "Unexpected minimum menu size: " + _window.Frame.Width + " x " + _window.Frame.Height;
+		if ( index % 4 == 0 ) return CheckNotice();
+		if ( _reason is null || _confirm is null ) return "Missing shared confirmation controls.";
+		if ( _stage == 0 && !_reason.HasFocus )
+		{
+			if ( RealTime.NowDouble > _deadline ) return "Reason did not acquire focus. Visible: " + _reason.IsVisible + ", accepts focus: " + _reason.AcceptsFocus;
+			_action.Update();
+			return "pending";
+		}
+		if ( !_reason.HasFocus ) return "Reason lost focus at review step " + _stage;
+		_action.Update();
+		if ( _stage == 0 ) return Refresh();
+		if ( _stage == 1 )
+		{
+			if ( _reason.Text != "Missing permission" ) return "Feed refresh changed the draft.";
+			Type( " check in the arena reset command." );
+			_action.Update();
+			_stage++;
+			return "pending";
+		}
+		return _confirm.AcceptsFocus && _reason.Text == "Missing permission check in the arena reset command." && !_owner.Pending ? "pass" : "Draft, confirmation or offline state changed.";
+	}
+
+	string Notice( string hash )
+	{
+		_notice = SuperuserModal.Open( _root, "md", "Installed registry releases", "" );
+		_notice.Layer.StyleSheet.Load( "/Code/UI/SBreen/SBRegistry.scss" );
+		_notice.AddClass( "registry-pins" );
+		var project = SuperuserJson.Parse( "{\"id\":\"arena\",\"version\":\"1.0.0\",\"enabled\":true,\"registry\":true,\"security\":true}" );
+		project["hash"] = JsonValue.Create( hash );
+		if ( !SBRegistryRow.Security( project ) ) return "Security pin not recognized.";
+		SBRegistryTrust.SecurityNotice( _notice.Body, _owner, project, "Missing permission check in the arena reset command." );
+		var stopped = SuperuserJson.Parse( "{\"id\":\"race\",\"version\":\"1.0.1\",\"enabled\":false}" );
+		SBRegistryTrust.SecurityNotice( _notice.Body, _owner, stopped, "Unrestricted player data access." );
+		return "pending";
+	}
+
+	string CheckNotice()
+	{
+		if ( _notice.Box.Rect.Width <= 0 ) return "pending";
+		if ( _notice.Box.Rect.Width * _notice.ScaleFromScreen > 462f ) return "Installed release dialog expanded past the standard medium width.";
+		int buttons = 0;
+		foreach ( var control in _notice.Body.Descendants )
+			if ( control is SuperuserButton button && button.HasClass( "destructive" ) && button.AcceptsFocus && button.Box.Rect.Height > 0 ) buttons++;
+		return buttons == 1 ? "pass" : "Expected one visible Disable action for the enabled release only.";
+	}
+
+	string Confirm( int index, string hash )
+	{
+		if ( _detail is null )
+		{
+			var row = SuperuserJson.Parse( "{\"id\":\"arena\",\"version\":\"1.0.0\",\"minSuperuser\":\"0.1.17\",\"title\":\"Arena\",\"author\":\"Alex\",\"description\":\"Tournament lobby\",\"category\":\"ui\",\"verified\":false,\"capabilities\":[]}" );
+			row["hash"] = JsonValue.Create( hash );
+			_owner.Listing = new SBRegistryEntry( row );
+			var drawer = _owner.AddChild<Sandbox.UI.Panel>( "players-drawer" );
+			_detail = drawer.AddChild( new SBRegistryDetail( _owner, _owner.Listing, null ) );
+			foreach ( var panel in _detail.Descendants )
+				if ( panel is SuperuserSegmented tabs && tabs.HasClass( "tabs" ) ) { tabs.Set( "reviews", true ); break; }
+		}
+		_detail.Receive( "registry.reviews", SuperuserJson.Parse( "{\"total\":0,\"count\":0,\"items\":[]}" ) );
+		var request = SBRegistryAction.Request( index == 1 ? "withdraw" : index == 2 ? "security" : "purge", "arena" );
+		if ( index != 3 ) request["hash"] = JsonValue.Create( hash );
+		_action = new SBRegistryAction( _owner, request, index == 3 ? "Arena" : "Arena  ·  v1.0.0", null );
+		foreach ( var panel in _root.Descendants )
+		{
+			if ( panel is not SuperuserModal modal || !modal.HasClass( "registry-confirm" ) || modal.Layer.IsClosing ) continue;
+			foreach ( var child in modal.Descendants )
+			{
+				if ( child is SuperuserTextField field ) _reason = field;
+				if ( child is SuperuserButton button && button.HasClass( "danger" ) ) _confirm = button;
+			}
+		}
+		return "pending";
+	}
+
+	void Type( string text )
+	{
+		for ( int i = 0; i < text.Length; i++ ) _reason.OnKeyTyped( text[i] );
+	}
+
+	string Refresh()
+	{
+		if ( _confirm.AcceptsFocus ) return "Confirm enabled before dependency review.";
+		Type( "Missing permission" );
+		_action.Update();
+		if ( _confirm.AcceptsFocus ) return "Reason bypassed dependent review.";
+		var page = SuperuserJson.Parse( "{\"total\":1,\"count\":1,\"items\":[{\"mine\":false,\"positive\":true,\"voted\":false,\"version\":\"1.0.0\",\"author\":\"Kim\",\"at\":1796000000000,\"text\":\"Good tournament tools.\",\"helpful\":0}]}" );
+		_detail.Receive( "registry.reviews", page );
+		bool redrawn = false;
+		foreach ( var panel in _detail.Descendants ) if ( panel.HasClass( "review-card" ) ) redrawn = true;
+		if ( !redrawn || !_reason.HasFocus ) return "Review card missing or focus moved during feed redraw.";
+		var ids = new List<string>();
+		foreach ( var id in new List<string> { "duels", "tournament" } )
+		{
+			var consumer = SBCompiler.Compile( "module \"" + id + "\" {requires:\"arena@1.0.0\"}" );
+			if ( consumer.Imports.ContainsKey( "arena" ) ) ids.Add( consumer.Id );
+		}
+		if ( ids.Count != 2 ) return "Dependent fixture did not import arena.";
+		_action.DependentModules( ids );
+		_stage++;
+		return "pending";
+	}
+}

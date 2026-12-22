@@ -85,8 +85,48 @@ public sealed class SuperuserData
 
 	public bool IsLoaded => _stage >= Done;
 
-	public bool IsDirty => _ownersDirty || _ranksDirty || _ranksSave is not null || _moderationDirty || _moderationSave is not null || _punishmentDirty
-		|| _modulesDirty || _reportsDirty || _identitiesDirty || _identitiesSave is not null || Settings.IsDirty || ModuleData.IsDirty || Audit.IsDirty;
+	public bool IsDirty => DocumentsDirty || ModuleData.IsDirty;
+	public string ModuleProblem { get; private set; }
+	public bool DocumentsDirty => _ownersDirty || _ranksDirty || _ranksSave is not null || _moderationDirty || _moderationSave is not null || _punishmentDirty
+		|| _modulesDirty || _reportsDirty || _identitiesDirty || _identitiesSave is not null || Settings.IsDirty || Audit.IsDirty;
+
+	/// <summary>Retry only when a drain made room. Never mark a deferred module write as drained,
+	/// but do let independent server documents reach their copies while a module is waiting.</summary>
+	public string Checkpoint( SuperuserStore store, SuperuserJournal journal, long now, Func<string> flush )
+	{
+		// Up to 256 modules, each with 18 documents, in batches of 192 journal entries.
+		for ( var pass = 0; pass < 26; pass++ )
+		{
+			ModuleProblem = flush is null ? null : flush();
+			string deferred = null;
+			for ( var i = 0; i < MaximumSaveCalls && IsDirty; i++ )
+			{
+				var error = SaveNext( store, now );
+				if ( error is null ) continue;
+				if ( !ModuleData.IsDirty || LastKind != SuperuserSettingsFormat.Kind || Settings.IsDirty ) return error;
+				deferred = error;
+				if ( !DocumentsDirty ) break;
+			}
+			if ( DocumentsDirty ) return "The journal or documents could not be saved.";
+			if ( ModuleData.IsDirty )
+			{
+				// The journal must keep this module's entry, but the last committed snapshot can still be backed up.
+				ModuleProblem ??= deferred ?? "A module file is waiting to be saved.";
+				return null;
+			}
+			var live = journal.Live;
+			for ( var i = 0; i < SuperuserJournal.MaximumFiles && journal.Waiting > 0; i++ )
+			{
+				var before = journal.Waiting;
+				journal.Drain( store, now );
+				if ( before == journal.Waiting ) break;
+			}
+			if ( journal.Waiting > 0 ) return "The journal could not be drained.";
+			if ( ModuleProblem is null || live == 0 ) return null;
+		}
+		ModuleProblem ??= "Too many module files waiting to save.";
+		return null;
+	}
 
 	public void MarkOwners() => _ownersDirty = true;
 	public void MarkRanks() => _ranksDirty = true;

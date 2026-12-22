@@ -34,7 +34,7 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 	SBChatClient _chatClient = new SBChatClient();
 	public SBChat Chatbox { get; private set; } = new SBChat();
 	[Sync( SyncFlags.FromHost )] public string ChatboxStyle { get; set; } = "";
-	bool _storageFailed;
+	SuperuserStorageStart _startup = new SuperuserStorageStart();
 	SuperuserClientState _client = new SuperuserClientState();
 	SuperuserScreenshotClient _shots;
 	SuperuserVanishView _vanish;
@@ -71,7 +71,7 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 	{
 		if ( IsHostMachine() )
 		{
-			if ( _state is null && !_storageFailed ) Begin();
+			if ( _state is null && _startup.Due( RealTime.NowDouble ) ) Begin();
 			if ( _state is null ) return;
 			if ( Networking.IsActive && !GameObject.Network.Active ) GameObject.NetworkSpawn( true, null );
 			if ( _pendingChat.Count > 0 ) RecordPublicChat();
@@ -97,16 +97,10 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 		ChatboxStyle = "";
 		if ( !_tookOver )
 		{
-			SuperuserStore store;
-			try
+			var store = _startup.Open( RealTime.NowDouble, () => SuperuserStorage.Open() );
+			if ( store is null )
 			{
-				store = SuperuserStorage.Open();
-			}
-			catch ( Exception e )
-			{
-				// Never start fresh on disk when a configured database is missing.
-				_storageFailed = true;
-				Log.Error( "Superuser stopped: storage could not open. " + e.Message );
+				if ( _startup.Error is not null ) Log.Error( _startup.Error );
 				return;
 			}
 			_state = new SuperuserHostState( store );
@@ -143,7 +137,14 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 	/// <summary>Refuse active bans; player capacity stays with the game and engine.</summary>
 	public bool AcceptConnection( Connection channel, ref string reason )
 	{
-		if ( _state is null || !_state.IsReady || channel is null ) return true;
+		if ( channel is null ) return true;
+		if ( _state is null || !_state.IsReady )
+		{
+			var pending = _tookOver ? null : _startup.Refusal( channel.IsHost );
+			if ( pending is null ) return true;
+			reason = pending;
+			return false;
+		}
 		var banned = _state.Refusal( Adapter, channel );
 		if ( banned is null ) return true;
 		reason = banned;
@@ -427,6 +428,13 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 		// console still get the original message unless the event itself is suppressed.
 		var isCommand = SBChatText.Command( text );
 		if ( isCommand ) e.Suppress = true;
+		if ( text.Equals( "/panels", StringComparison.OrdinalIgnoreCase ) || text.StartsWith( "/panels ", StringComparison.OrdinalIgnoreCase ) )
+		{
+			var option = text.Length > 12 ? "?" : text.Substring( 7 ).Trim().ToLowerInvariant();
+			if ( e.Sender == Connection.Local ) SBGuiPreferences.Command( option );
+			else using ( Rpc.FilterInclude( e.Sender ) ) PanelChoice( option );
+			return;
+		}
 		if ( _state is null || !_state.IsReady ) return;
 		var sender = e.Sender;
 		var id = SuperuserHostState.PlayerId( sender );
@@ -482,6 +490,12 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 	{
 		foreach ( var pending in _pendingChat ) Chatbox.Finish( this, pending );
 		_pendingChat.Clear();
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void PanelChoice( string option )
+	{
+		if ( Rpc.Caller is not null && Rpc.Caller.IsHost && GameObject.Network.Owner is null ) SBGuiPreferences.Command( option );
 	}
 
 	/// <summary>Staff typed !menu or /menu in chat. Opens the admin menu on their machine and keeps the line out of chat.</summary>

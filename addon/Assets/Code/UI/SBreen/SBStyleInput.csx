@@ -7,13 +7,10 @@ public sealed class SBStyleInput : Sandbox.UI.Panel
 	SBStyleInputTools _tools;
 	SBStyleInputHints _hints;
 	SBStyleInputMenu _menu;
-	Sandbox.UI.Label _measure;
 	int[] _colors = new int[Limit];
 	string _last = "";
 	int _from;
 	int _to;
-	int _anchor;
-	int _tip;
 	bool _browse;
 
 	public string Value => _entry.Source;
@@ -48,7 +45,7 @@ public sealed class SBStyleInput : Sandbox.UI.Panel
 		_tools.Dismiss();
 		_last = SingleLine( source ?? "" );
 		_entry.LoadText( _last );
-		_entry.PutCaret( _entry.TextLength );
+		_entry.PutCaret( _last.Length );
 		Remember();
 		Paint();
 	}
@@ -70,50 +67,19 @@ public sealed class SBStyleInput : Sandbox.UI.Panel
 		SuperuserToasts.Show( this, SuperuserLocale.Text( "Styled text can contain up to 512 characters including tags." ), "warn", "", null );
 	}
 
-	// Native selection uses graphemes. Source, syntax spans and history use UTF-16. Ask the engine for the
-	// boundary only on non-trivial text, without disturbing the direction or visibility of the live selection.
-	Sandbox.UI.Label Measure( string text )
-	{
-		if ( _measure is null )
-		{
-			_measure = AddChild( new Sandbox.UI.Label( "", "style-measure" ) );
-			_measure.Tokenize = false;
-		}
-		if ( _measure.Text != text ) _measure.Text = text;
-		return _measure;
-	}
-
-	int SourceOffset( int index )
-	{
-		if ( index == 0 || _entry.TextLength == Value.Length ) return index;
-		if ( index == _entry.TextLength ) return Value.Length;
-		var label = Measure( Value );
-		label.SetSelection( 0, index );
-		return label.GetSelectedText().Length;
-	}
-
-	int ElementOffset( int offset )
-	{
-		if ( offset == 0 || _entry.TextLength == Value.Length ) return offset;
-		if ( offset == Value.Length ) return _entry.TextLength;
-		return Measure( Value.Substring( 0, offset ) ).TextLength;
-	}
-
-	// Tool buttons and color pickers take focus. Keep the last range, including a backwards drag.
+	// Tool buttons and color pickers take focus. Keep the last source range.
 	void Remember()
 	{
-		_anchor = _entry.SelectionFrom;
-		_tip = _entry.SelectionTo;
-		_from = SourceOffset( _anchor );
-		_to = _anchor == _tip ? _from : SourceOffset( _tip );
+		_from = _entry.SelectionFrom;
+		_to = _entry.SelectionTo;
 	}
 
 	public void SelectText( int start, int end )
 	{
 		HideHints();
 		FocusField();
-		if ( start == end ) _entry.PutCaret( ElementOffset( start ) );
-		else _entry.SelectRange( ElementOffset( start ), ElementOffset( end ) );
+		if ( start == end ) _entry.PutCaret( start );
+		else _entry.SelectRange( start, end );
 		Remember();
 	}
 
@@ -178,7 +144,7 @@ public sealed class SBStyleInput : Sandbox.UI.Panel
 	void Accept( int index )
 	{
 		if ( !Showing || Value != _last || index < 0 || index >= _hints.Rows.Count ) return;
-		if ( _entry.HasFocus && (_anchor != _entry.SelectionFrom || _tip != _entry.SelectionTo) ) { HideHints(); return; }
+		if ( _entry.HasFocus && (_from != _entry.SelectionFrom || _to != _entry.SelectionTo) ) { HideHints(); return; }
 		var item = _hints.Rows[index];
 		if ( _browse )
 		{
@@ -225,14 +191,8 @@ public sealed class SBStyleInput : Sandbox.UI.Panel
 		if ( key == "ctrl+z" || key == "ctrl+y" || key == "ctrl+shift+z" )
 		{
 			HideHints();
-			var before = Value;
 			if ( key == "ctrl+z" ) _entry.UndoStep();
 			else _entry.RedoStep();
-			if ( before != Value && Value.Length != _entry.TextLength )
-			{
-				var suffix = SuperuserCodeHistory.CommonSuffix( before, Value, Math.Min( before.Length, Value.Length ) );
-				_entry.PutCaret( ElementOffset( Value.Length - suffix ) );
-			}
 			Remember();
 			Publish();
 			return true;
@@ -267,7 +227,7 @@ public sealed class SBStyleInput : Sandbox.UI.Panel
 			return;
 		}
 		if ( edited && (Value.Contains( "\r" ) || Value.Contains( "\n" )) ) _entry.Rewrite( SingleLine( Value ) );
-		if ( !edited && _anchor == _entry.SelectionFrom && _tip == _entry.SelectionTo ) return;
+		if ( !edited && _from == _entry.SelectionFrom && _to == _entry.SelectionTo ) return;
 		Remember();
 		if ( _from != _to || !_entry.HasFocus ) HideHints();
 		else if ( (edited || Showing) && (Value.Contains( "[" ) || Value.Contains( "{" )) ) Lookup( false );

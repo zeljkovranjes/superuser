@@ -15,9 +15,15 @@ public sealed class SBRegistryAction
 	SuperuserButton _cancel;
 	SuperuserButton _submit;
 	Sandbox.UI.Label _error;
+	Sandbox.UI.Label _impact;
+	SuperuserButton _check;
+	bool _checked;
+	bool _preview;
+	string _subject;
 	bool _required;
 	bool _sending;
 	bool _valid;
+	SuperuserTextField _initialFocus;
 
 	public static JsonObject Request( string action, string target )
 	{
@@ -36,6 +42,8 @@ public sealed class SBRegistryAction
 		if ( _action == "reverse" ) return "Reverse action";
 		if ( _action == "dismiss" ) return "Dismiss flag";
 		if ( _action == "purge" ) return "Purge permanently";
+		if ( _action == "withdraw" ) return "Withdraw release";
+		if ( _action == "security" ) return "Remove for security";
 		if ( _action == "report" ) return "Report module";
 		if ( _action == "approve" ) return "Approve first release";
 		if ( _action == "reject" ) return "Reject submission";
@@ -44,9 +52,11 @@ public sealed class SBRegistryAction
 
 	string Effect()
 	{
-		if ( _action == "delete" ) return "Removes all versions from the registry. Only a registry admin can reverse this.";
-		if ( _action == "purge" ) return "Permanently removes this deleted module and all its releases. This cannot be reversed.";
-		if ( _action == "unlist" ) return "Hide from search and browse without deleting any releases.";
+		if ( _action == "delete" ) return "Hide all releases. Servers with an exact hash can still install it. Only a registry admin can restore the listing.";
+		if ( _action == "purge" ) return "Permanently remove all releases for security, including exact hashes. This cannot be reversed. Your reason will be public. Installed copies will not be disabled.";
+		if ( _action == "security" ) return "Block downloads of this release, even by exact hash. Your reason will be public. Installed copies will not be disabled.";
+		if ( _action == "withdraw" ) return "Withdraw only this release. Servers with its exact hash can still install it.";
+		if ( _action == "unlist" ) return "Hide from search and browse. Servers with an exact hash can still install it.";
 		if ( _action == "relist" ) return "Show in registry search and browse again.";
 		if ( _action == "report" ) return "Describe the problem so registry staff can investigate.";
 		if ( _action == "approve" ) return "Publish this release now. Future updates to this ID publish automatically after compiler and permission checks.";
@@ -64,7 +74,8 @@ public sealed class SBRegistryAction
 		_owner = owner;
 		_input = input;
 		_action = SuperuserMenuHostRows.Text( input, "action" );
-		_required = _action == "delete" || _action == "purge" || _action == "ban" || _action == "report" || _action == "reject";
+		if ( _action == "security" || _action == "purge" ) _input["security"] = JsonValue.Create( true );
+		_required = _action == "delete" || _action == "purge" || _action == "security" || _action == "withdraw" || _action == "ban" || _action == "report" || _action == "reject";
 		var name = Title();
 		var target = SuperuserMenuHostRows.Text( input, "target" );
 		_dialog = SuperuserModal.Open( owner, _action == "ban" && target == "" ? "sheet" : "md", name, "" );
@@ -88,6 +99,20 @@ public sealed class SBRegistryAction
 		if ( _action == "ban" ) Restriction( body );
 		else if ( _action == "role" ) Role( body );
 		else SBRegistryRow.Plain( body, "mod-copy", Effect() );
+		if ( SBRegistryWire.NeedsPreview( _action ) || _action == "ban" )
+		{
+			var hash = SuperuserMenuHostRows.Text( input, "hash" );
+			if ( hash != "" ) SBRegistryRow.Plain( body, "mod-id", "SHA-256 " + hash ).Selectable = true;
+			var area = body.AddChild<Sandbox.UI.Panel>( "mod-impact superuser-scroll" );
+			area.CanDragScroll = false;
+			_impact = SBRegistryRow.Plain( area, "mod-copy", "Checking dependent modules…" );
+			_impact.Selectable = true;
+			System.Action check = CheckImpact;
+			_check = SuperuserModulesParts.Link( body, "Check dependent modules", "reset", check );
+			_check.AddClass( "hidden" );
+			area.SetClass( "hidden", _action == "ban" );
+			_preview = _action != "ban";
+		}
 		if ( _action != "approve" )
 		{
 			SectionHeader.Add( body, _required ? "Reason (required)" : "Reason (optional)" );
@@ -97,12 +122,11 @@ public sealed class SBRegistryAction
 		System.Action cancel = Close;
 		_cancel = _dialog.AddAction( "Cancel", "secondary", cancel );
 		System.Action submit = Submit;
-		var danger = _action == "ban" || _action == "purge" || _action == "delete" || _action == "reverse" || _action == "reject";
+		var danger = _action == "ban" || _action == "purge" || _action == "security" || _action == "withdraw" || _action == "delete" || _action == "reverse" || _action == "reject";
 		_submit = _dialog.AddAction( _action == "report" ? "Send report" : _action == "role" ? "Apply role" : name, danger ? "destructive danger" : "secondary", submit );
 		_submit.SetEnabled( false, "Complete all required fields." );
 		Update();
-		if ( _target is not null ) _target.Focus();
-		else if ( _required ) _reason.Focus();
+		_initialFocus = _target ?? (_required ? _reason : null);
 	}
 
 	void Role( Sandbox.UI.Panel body )
@@ -141,15 +165,92 @@ public sealed class SBRegistryAction
 		{
 			if ( _sending ) return;
 			_cleanup.SetClass( "checked", !_cleanup.HasClass( "checked" ) );
+			_checked = false;
+			_subject = null;
+			_impact.Parent.SetClass( "hidden", !_cleanup.HasClass( "checked" ) );
+			_check.SetClass( "hidden", !_cleanup.HasClass( "checked" ) );
+			_impact.Text = "This hides all their releases. Exact hashes remain available.";
 		};
 		_cleanup = SuperuserButton.Checkbox( body, "Also delete all modules published by this user", false, toggle );
 		_cleanup.AddClass( "mod-cleanup" );
 	}
 
+	string Subject() => _target is null ? SuperuserMenuHostRows.Text( _input, "target" ) : (_target.Text ?? "").Trim();
+
+	void CheckImpact()
+	{
+		if ( _owner.Pending || !_owner.CanModerate( _input ) ) return;
+		_preview = false;
+		_checked = false;
+		_subject = Subject();
+		var query = Request( "dependents", _subject );
+		if ( _input["ids"] is JsonArray ) query["ids"] = SuperuserJson.TextArray( SuperuserJson.Texts( _input, "ids", 50, 48, "registry" ) );
+		if ( _input.ContainsKey( "hash" ) ) query["hash"] = JsonValue.Create( SuperuserMenuHostRows.Text( _input, "hash" ) );
+		if ( _cleanup is not null ) query["cleanup"] = JsonValue.Create( true );
+		_impact.Text = "Checking dependent modules…";
+		_check.AddClass( "hidden" );
+		var requested = _subject;
+		System.Action<JsonObject> received = reply =>
+		{
+			if ( _dialog.Layer.IsClosing || _cleanup is not null && (!_cleanup.HasClass( "checked" ) || Subject() != requested) ) return;
+			if ( SuperuserMenuHostRows.Bool( reply, "ok" ) )
+			{
+				DependentModules( SuperuserJson.Texts( reply, "dependents", 256, 48, "registry" ) );
+				if ( SuperuserMenuHostRows.Bool( reply, "dependentsTruncated" ) )
+					_impact.Text += "\nShowing the first 256 of " + SuperuserJson.Long( reply, "dependentsTotal", "registry" ) + " dependent modules.";
+				if ( SuperuserMenuHostRows.Bool( reply, "dependentsIncomplete" ) )
+					_impact.Text += "\nOlder releases have incomplete dependency records. Other modules may also be affected.";
+				return;
+			}
+			_check.RemoveClass( "hidden" );
+			_impact.Text = SuperuserMenuHostRows.Text( reply, "error" );
+		};
+		_owner.ModRequest( query, false, received );
+	}
+
+	public void DependentModules( List<string> ids )
+	{
+		_preview = false;
+		_checked = true;
+		_check.AddClass( "hidden" );
+		_impact.Text = ids.Count == 0 ? "No listed modules depend on this selection." : "Dependent modules (" + ids.Count + "): " + string.Join( ", ", ids );
+	}
+
+	// Layout precedes the opening fade. Wait for visibility and for the engine
+	// to retain focus on a subsequent frame, then leave keyboard navigation alone.
+	void FocusFirstField()
+	{
+		if ( !_initialFocus.IsVisible ) return;
+		foreach ( var child in _dialog.Descendants )
+		{
+			if ( !child.HasFocus ) continue;
+			_initialFocus = null;
+			return;
+		}
+		SuperuserLayer top = null;
+		foreach ( var child in _dialog.Layer.Parent.Children )
+			if ( child is SuperuserLayer layer && !layer.IsClosing ) top = layer;
+		if ( top == _dialog.Layer ) _initialFocus.Focus();
+	}
+
 	public void Update()
 	{
 		if ( _sending || _dialog.Layer.IsClosing ) return;
+		if ( _initialFocus is not null ) FocusFirstField();
 		var valid = !_owner.Pending && (!_required || !string.IsNullOrWhiteSpace( _reason.Text )) && (_target is null || !string.IsNullOrWhiteSpace( _target.Text ));
+		if ( _impact is not null && (_cleanup is null || _cleanup.HasClass( "checked" )) )
+		{
+			if ( _preview && !_owner.Pending ) CheckImpact();
+			if ( _cleanup is not null && _target is not null && Subject() != _subject )
+			{
+				_subject = Subject();
+				_checked = false;
+				_impact.Text = "Check which modules depend on this user’s releases.";
+				_check.RemoveClass( "hidden" );
+				_check.SetEnabled( _subject != "", "Enter a registry user first." );
+			}
+			if ( !_checked ) valid = false;
+		}
 		if ( _role is not null && _target is null && _role.Value == _currentRole ) valid = false;
 		if ( valid == _valid ) return;
 		_valid = valid;
@@ -176,7 +277,7 @@ public sealed class SBRegistryAction
 	public void Submit()
 	{
 		Update();
-		if ( !_valid || _sending || _dialog.Layer.IsClosing || !SBClient.Allowed( _owner ) ) return;
+		if ( !_valid || _sending || _dialog.Layer.IsClosing || !SBClient.Allowed( _owner ) || !_owner.CanModerate( _input ) ) return;
 		if ( _target is not null ) _input["target"] = JsonValue.Create( _target.Text.Trim() );
 		if ( _role is not null ) _input["role"] = JsonValue.Create( _role.Value );
 		if ( _scope is not null )

@@ -79,9 +79,11 @@ public sealed class SBModule : SuperuserModule
 		var p = _project.Program;
 		if ( p is null ) throw new Exception( _project.Error );
 		Validate( _state, p );
-		foreach ( var setting in p.Settings ) _state.Settings.Registry.Declare( setting.Definition( p.Id ), _state.Data.Settings );
+		DeclareSettings( p );
 		Instance = new SBInstance( _state, p );
 		Instance.Registry = _project.Registry;
+		Instance.Starting = _state.Modules.Scripts.Startup is not null;
+		Instance.Data?.Validate();
 		if ( Instance.Registry )
 		{
 			Instance.ReleaseHash = _project.Hash;
@@ -100,8 +102,22 @@ public sealed class SBModule : SuperuserModule
 					throw new Exception( "The stat catalog is already managed by " + active.Program.Id + "." );
 			Instance.Stats = new SBStatService( Instance );
 		}
-		Instance.Event( "permissions", new List<SBValue>() );
+		PrepareServices( p, scripts );
+		Register( p );
+		scripts.Active.Add( Instance );
+		if ( !Instance.Starting ) Connect();
+		else if ( p.Capabilities.Contains( "training.enabled" ) ) SBTrainingHost.Start( Instance );
+		if ( Instance.Listens( "start" ) ) Instance.Event( "start", new List<SBValue>() );
 		if ( Instance.Failed ) throw new Exception( Instance.Problem );
+	}
+
+	void DeclareSettings( SBProgram p )
+	{
+		foreach ( var setting in p.Settings ) _state.Settings.Registry.Declare( setting.Definition( p.Id ), _state.Data.Settings );
+	}
+
+	void PrepareServices( SBProgram p, SBRuntime scripts )
+	{
 		foreach ( var cap in p.Capabilities )
 		{
 			if ( SBRequirements.Feature( cap ) != "interactions" ) continue;
@@ -121,6 +137,26 @@ public sealed class SBModule : SuperuserModule
 			if ( scripts.Protection is null ) scripts.Protection = host.Adapter.ScriptProtection();
 			if ( scripts.Protection is null ) throw new Exception( "This game does not expose ownership events." );
 			Instance.Binding = new SBRuleBinding( Instance );
+		}
+	}
+
+	// A suspended instance still owns its data, timers and leases. Restore only its declarations;
+	// replaying its start event would duplicate effects and could itself fail.
+	public void Resume()
+	{
+		DeclareSettings( Instance.Program );
+		Register( Instance.Program );
+		_state.Modules.Scripts.Active.Add( Instance );
+	}
+
+	void Register( SBProgram p )
+	{
+		Instance.Declarations?.Clear();
+		Instance.Event( "permissions", new List<SBValue>() );
+		if ( Instance.Failed ) throw new Exception( Instance.Problem );
+		if ( Instance.Binding is not null )
+		{
+			Instance.Binding.Declared.Clear();
 			Instance.Event( "props.presets", new List<SBValue>() );
 			Instance.Binding.Configure();
 			if ( Instance.Failed ) throw new Exception( Instance.Problem );
@@ -141,21 +177,19 @@ public sealed class SBModule : SuperuserModule
 			descriptor.Disabled = !Instance.Enabled( command.Gate );
 			Superuser.Command( descriptor );
 		}
-		scripts.Active.Add( Instance );
-		if ( p.Capabilities.Contains( "training.enabled" ) ) SBTrainingHost.Start( Instance );
-		if ( p.Capabilities.Contains( "events.grip.input" ) ) scripts.Interactions.Refresh( Instance );
-		if ( usesProps )
-		{
-			try { scripts.Protection.Refresh( scripts.Active ); }
-			catch { scripts.Active.Remove( Instance ); throw; }
-		}
-		if ( Instance.Listens( "start" ) ) Instance.Event( "start", new List<SBValue>() );
-		if ( Instance.Failed ) throw new Exception( Instance.Problem );
+	}
+
+	public void Connect()
+	{
+		var scripts = _state.Modules.Scripts;
+		if ( Instance.Program.Capabilities.Contains( "training.enabled" ) ) SBTrainingHost.Connect( Instance );
+		if ( Instance.Program.Capabilities.Contains( "events.grip.input" ) ) scripts.Interactions.Refresh( Instance );
+		if ( Instance.Binding is not null ) scripts.Protection.Refresh( scripts.Active );
 	}
 
 	public override void Stop()
 	{
-		_state.Modules.Scripts.Forget( Id() );
+		if ( Instance is not null ) _state.Modules.Scripts.Forget( Instance );
 		Instance = null;
 	}
 

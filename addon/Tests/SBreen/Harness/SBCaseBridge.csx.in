@@ -1,0 +1,178 @@
+// Loaded in the isolated QA game only. No RPCs, file watchers or console commands.
+public static class SBCaseBridge
+{
+	const string Id = "massprobe";
+	const string Library = "module \"safe\" {version:\"1.2.0\"} on(\"start\")(){hooks.emit(\"value\",\"green\");} on(\"label.resolve\")(p){label.show(\"tag\",\"Guide\");} on(\"hooks.request\")(sender,target,topic,data){hooks.emit(\"value\",data);}";
+
+	static void Remove( SuperuserHost host, string id )
+	{
+		var scripts = host.State.Modules.Scripts;
+		if ( scripts.Projects.ContainsKey( id ) ) scripts.Remove( host.State, host, id, scripts.Projects[id].Hash );
+	}
+
+	static SBInstance Install( SuperuserHost host, string source, string id )
+	{
+		var scripts = host.State.Modules.Scripts;
+		var files = new JsonObject();
+		files["main.sbreen"] = JsonValue.Create( source );
+		var input = new JsonObject();
+		input["id"] = JsonValue.Create( id );
+		input["files"] = files;
+		var next = SBProject.Read( input, false, null );
+		var previous = scripts.Projects.ContainsKey( id ) ? scripts.Projects[id].Hash : "";
+		if ( previous == next.Hash ) Remove( host, id );
+		scripts.CommitSet( host.State, host, new List<SBProject> { next } );
+		foreach ( var script in scripts.Active )
+			if ( script.Program.Id == id ) return script;
+		throw new Exception( "Module not active: " + next.Error );
+	}
+
+	static string Server( SuperuserHost host, Dictionary<string, string> row )
+	{
+		var mode = row["mode"];
+		if ( mode == "collect" ) return host.State.Modules.Scripts.Console( Id ).ToJsonString();
+		if ( mode == "studio" ) { Install( host, Library, "safe" ); return "[]"; }
+		if ( mode == "version" ) return SuperuserJson.TextArray( new List<string> { SBVersionScenario.Run( host, row["source"] ) } ).ToJsonString();
+		if ( mode == "finish" ) { Remove( host, "safe" ); return "[]"; }
+		var id = row.ContainsKey( "module" ) ? row["module"] : Id;
+		var cleanup = new List<string>();
+		var provider = mode == "appearance" ? new SBCasePalette() : null;
+		if ( provider is not null ) SBAppearance.Register( provider );
+		try
+		{
+			if ( mode == "hooks" ) { cleanup.Add( "safe" ); Install( host, Library, "safe" ); }
+			if ( row.ContainsKey( "requires" ) )
+			{
+				foreach ( var pair in Json.Deserialize<Dictionary<string, string>>( row["requires"] ) )
+				{
+					cleanup.Add( pair.Key );
+					Install( host, pair.Value, pair.Key );
+				}
+			}
+			if ( id != Id || cleanup.Count != 0 || provider is not null ) cleanup.Add( id );
+			var instance = Install( host, row["source"], id );
+			return Execute( host, row, instance, provider );
+		}
+		finally
+		{
+			for ( int i = cleanup.Count - 1; i >= 0; i-- ) Remove( host, cleanup[i] );
+			if ( provider is not null ) SBAppearance.Unregister( provider );
+		}
+	}
+
+	static string Execute( SuperuserHost host, Dictionary<string, string> row, SBInstance instance, SBCasePalette provider )
+	{
+		if ( row.ContainsKey( "command" ) )
+		{
+			var caller = host.State.FindPlayer( SBCaseLive.Owner );
+			foreach ( var line in row["command"].Split( '\n' ) )
+			{
+				var result = SuperuserCommandRunner.Run( host.State, host, caller, "/" + line );
+				if ( result.Outcome != "success" ) throw new Exception( result.Message );
+			}
+		}
+		if ( row.ContainsKey( "fire" ) )
+		{
+			foreach ( var name in row["fire"].Split( ',' ) )
+			{
+				if ( SBCaseTrace.Names.Contains( name ) ) continue;
+				var args = new List<SBValue>();
+				foreach ( var type in SBCatalog.Find( name ).Types )
+				{
+					var text = type == "player" ? "90071996842377217" : type == "bool" ? "false" : type == "string" ? "sample" : "1";
+					args.Add( new SBValue( type, text ) );
+				}
+				instance.Observer( name, args, null );
+			}
+		}
+		string answer = null;
+		if ( row.ContainsKey( "exercise" ) ) answer = SBCaseLive.Exercise( instance, row["exercise"] );
+		if ( instance.Failed ) throw new Exception( instance.Problem );
+		if ( provider is not null && row.ContainsKey( "command" ) ) answer = provider.Last;
+		return answer is null ? host.State.Modules.Scripts.Console( instance.Program.Id ).ToJsonString()
+			: SuperuserJson.TextArray( new List<string> { answer } ).ToJsonString();
+	}
+
+	static void Editor( SBProgram program, Sandbox.UI.Panel root )
+	{
+		var tools = new SBShapeTools { Name = "Test", Draft = new SBShapeDraft { Tint = Color.Red } };
+		var world = new SBShapeWorld( root, tools, Game.ActiveScene );
+		var session = new SBEditorSession( root, tools, world, program.EditorSource );
+		session.View( false, false );
+		foreach ( var handler in program.Events )
+		{
+			if ( !handler.Name.StartsWith( "editor." ) || handler.Name == "editor.render" || SBCaseTrace.Names.Contains( handler.Name ) ) continue;
+			var type = handler.Args.Count == 0 ? "string" : handler.Args[0].Type;
+			session.Emit( handler.Name, new SBValue( type, type == "string" ? "snap" : "1" ) );
+		}
+		session.Draw( false, false );
+		if ( !session.Enabled ) throw new Exception( "Editor disabled: " + tools.Notice );
+	}
+
+	static string Client( Dictionary<string, string> row )
+	{
+		if ( row["mode"] == "tag" ) return SBTagCase.Client();
+		var program = SBCompiler.Compile( row["source"] );
+		var root = new Sandbox.UI.Panel();
+		try
+		{
+			if ( row["mode"] == "tutorial" ) return SBCaseTutorial.Render( program, row, root );
+			if ( row["mode"] == "editor" ) Editor( program, root );
+			else
+			{
+				var settings = new Dictionary<string, string>();
+				foreach ( var item in program.Settings ) settings["settings." + item.Name] = item.Default;
+				foreach ( var view in SBViewWire.Tree( program, settings, true ) )
+				{
+					var page = root.AddChild( new SBPage( true ) );
+					page.PreviewProgram = program;
+					page.PreviewSettings = settings;
+					page.Show( view, "" );
+				}
+				foreach ( var spec in program.Ui )
+				{
+					if ( spec.Kind == "ui.chatbox" ) SBChatView.Preview( root, spec );
+					else if ( spec.Kind == "ui.scoreboard" ) SBScoreboard.Preview( root, spec );
+					else continue;
+					SBCaseTrace.Hit( spec.Kind );
+				}
+			}
+			if ( row.ContainsKey( "class" ) && !root.Descendants.Any( p => p.HasClass( row["class"] ) ) )
+				throw new Exception( "Missing rendered class " + row["class"] );
+			if ( row.ContainsKey( "text" ) && !root.Descendants.Any( p => p is Sandbox.UI.Label label && label.Text is not null && label.Text.Contains( row["text"] ) ) )
+				throw new Exception( "Missing rendered text " + row["text"] );
+			return root.Descendants.Count().ToString();
+		}
+		finally { root.Delete( true ); }
+	}
+
+	public static string Batch( string payload, bool server )
+	{
+		var host = server ? SuperuserHost.Find( Game.ActiveScene ) : null;
+		if ( server && (host is null || !host.State.IsReady) ) throw new Exception( "Host not ready." );
+		if ( server && !host.State.Data.Owners.Contains( SBCaseLive.Owner ) )
+		{
+			host.State.Data.Owners.Add( SBCaseLive.Owner );
+			host.State.Rebuild( host );
+		}
+		var result = new JsonArray();
+		var keep = false;
+		try
+		{
+			foreach ( var row in Json.Deserialize<List<Dictionary<string, string>>>( payload ) )
+			{
+				var start = DateTime.UtcNow.Ticks;
+				if ( row["mode"] != "collect" ) SBCaseTrace.Names.Clear();
+				var item = new JsonObject();
+				try { item["actual"] = JsonValue.Create( server ? Server( host, row ) : Client( row ) ); }
+				catch ( Exception e ) { item["error"] = JsonValue.Create( e.Message ); }
+				item["hits"] = SuperuserJson.TextArray( SBCaseTrace.Names.ToList() );
+				item["ms"] = JsonValue.Create( (DateTime.UtcNow.Ticks - start) / 10000.0 );
+				result.Add( item );
+				keep = server && (row["mode"] == "sample" || row["mode"] == "tag") && !item.ContainsKey( "error" );
+			}
+		}
+		finally { if ( server && !keep ) Remove( host, Id ); }
+		return result.ToJsonString();
+	}
+}

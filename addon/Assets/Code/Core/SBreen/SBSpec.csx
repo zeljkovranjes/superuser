@@ -4,10 +4,12 @@ public sealed class SBSpec
 	public string Name;
 	public string Result;
 	public string Context;
+	public string Since = SBProgram.Baseline;
 	public int Library;
 	public string Signature;
 	public List<string> Keys = new List<string>();
 	public List<string> Types = new List<string>();
+	public List<string> Choices = new List<string>();
 	public List<bool> Required = new List<bool>();
 	public int Positional;
 
@@ -41,6 +43,7 @@ public sealed class SBSpec
 			Keys.Add( parts[0].Replace( "@", "" ).Replace( "?", "" ) );
 			Required.Add( !parts[0].EndsWith( "?" ) );
 			Types.Add( parts[1] );
+			Choices.Add( SBStudioChoices.Source( name, context, Keys[Keys.Count - 1], parts[1] ) );
 		}
 	}
 }

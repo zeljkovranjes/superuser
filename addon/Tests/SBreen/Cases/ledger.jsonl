@@ -1,0 +1,7 @@
+{"fn":"ledger.put","ctx":"any","src":"ledger.put(31,\"key\",\"old\")","script":"expr","expect":"true"}
+{"fn":"ledger.put","ctx":"any","src":"ledger.put(31,\"key\",\"new\")","script":"expr","expect":"true"}
+{"fn":"ledger.count","ctx":"any","src":"ledger.count(31)","script":"expr","expect":"1"}
+{"fn":"ledger.key","ctx":"any","src":"ledger.key(31,0)","script":"expr","expect":"key"}
+{"fn":"ledger.get","ctx":"any","src":"ledger.get(31,\"key\")","script":"expr","expect":"new"}
+{"fn":"ledger.remove","ctx":"any","src":"ledger.remove(31,\"key\")","script":"expr","expect":"true"}
+{"fn":"ledger.count","ctx":"any","src":"ledger.count(31)","script":"expr","expect":"0"}

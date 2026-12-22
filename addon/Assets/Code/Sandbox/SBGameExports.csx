@@ -4,6 +4,7 @@ public static class SBGameExports
 	public static void Collect( SBAddons inventory )
 	{
 		inventory.Features.Add( "worlds" );
+		inventory.Features.Add( "menus" );
 		foreach ( var item in new List<string> { "players", "spawn", "tools", "ownership", "weapons", "maps", "access", "bodies", "meters", "props", "contacts", "interactions", "damage", "activity" } ) inventory.Features.Add( item );
 		foreach ( var type in TypeLibrary.GetTypes<ToolMode>().Take( 256 ) )
 		{

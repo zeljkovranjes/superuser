@@ -5,6 +5,8 @@ public sealed class SBLexer
 	int _index;
 	int _line = 1;
 	int _lineStart;
+	bool _hole;
+	public bool Extended;
 
 	public SBLexer( string source )
 	{
@@ -31,6 +33,37 @@ public sealed class SBLexer
 			if ( run >= 17 ) return true;
 		}
 		return false;
+	}
+
+	public static string Quote( string value )
+	{
+		return "\"" + value.Replace( "\\", "\\\\" ).Replace( "\"", "\\\"" ).Replace( "\n", "\\n" ).Replace( "\r", "\\r" ).Replace( "\t", "\\t" ) + "\"";
+	}
+
+	// A joined project may contain incomplete drafts. Check only the lexical boundary,
+	// leaving diagnostics for every other token to the normal parser.
+	public static int OpenComment( string source )
+	{
+		if ( !source.Contains( "/*" ) ) return -1;
+		for ( int i = 0; i + 1 < source.Length; i++ )
+		{
+			if ( source[i] == '"' )
+			{
+				while ( ++i < source.Length && source[i] != '"' && source[i] != '\n' ) if ( source[i] == '\\' ) i++;
+			}
+			else if ( source[i] == '/' && source[i + 1] == '/' )
+			{
+				i = source.IndexOf( '\n', i + 2 );
+				if ( i < 0 ) return -1;
+			}
+			else if ( source[i] == '/' && source[i + 1] == '*' )
+			{
+				var end = source.IndexOf( "*/", i + 2, System.StringComparison.Ordinal );
+				if ( end < 0 ) return i;
+				i = end + 1;
+			}
+		}
+		return -1;
 	}
 
 	public List<SBToken> Scan()
@@ -71,6 +104,7 @@ public sealed class SBLexer
 			if ( tokens.Count >= 36864 ) throw new Exception( line + ":" + column + ": Too many tokens." );
 			if ( c == '$' && next == '"' )
 			{
+				if ( _hole ) throw new Exception( line + ":" + column + ": Nested interpolation is not supported." );
 				_index++;
 				var value = Quoted( line + ":" + column + ": " );
 				Interpolate( tokens, value, line, column );
@@ -99,8 +133,8 @@ public sealed class SBLexer
 					while ( _index < _source.Length && Digit( _source[_index] ) ) _index++;
 				}
 			}
-			else if ( (c == '=' || c == '!' || c == '>' || c == '<') && next == '=' ) _index++;
-			else if ( (c == '&' || c == '|') && next == c ) _index++;
+			else if ( (c == '=' || c == '!' || c == '>' || c == '<' || c == '+') && next == '=' ) _index++;
+			else if ( (c == '&' || c == '|' || c == '.') && next == c ) _index++;
 			else if ( "{}()[]:;,?@.=<>!+-*/%".IndexOf( c ) < 0 ) throw new Exception( line + ":" + column + ": Unexpected character." );
 			if ( kind != "string" ) text = _source.Substring( start, _index - start );
 			if ( HasIdentity( text ) ) throw new Exception( line + ":" + column + ": Hardcoded Steam IDs are not permitted." );
@@ -112,9 +146,48 @@ public sealed class SBLexer
 		return tokens;
 	}
 
-	// Lower interpolation to concatenation before parsing. Only a lexical name or a dotted member
-	// path can appear in braces. There is no second parse of an expression or script string.
-	static void Interpolate( List<SBToken> tokens, string value, int line, int column )
+	// Preserve the original lowering for simple names. A computed hole is delimited by
+	// tokens the source cannot spell, so it can never close the surrounding call or block.
+	int Hole( List<SBToken> tokens, string value, int begin, int line, int column )
+	{
+		var end = begin;
+		var quoted = false;
+		while ( end < value.Length )
+		{
+			var c = value[end];
+			if ( !quoted && c == '}' ) break;
+			if ( c == '"' ) quoted = !quoted;
+			if ( quoted && c == '\\' ) end++;
+			end++;
+		}
+		var position = column + 2 + begin;
+		if ( end >= value.Length ) throw new Exception( line + ":" + position + ": Expected '}' after interpolation expression. Write \\\" for quotes inside { ... }." );
+		var lexer = new SBLexer( value.Substring( begin, end - begin ) );
+		lexer._line = line;
+		lexer._lineStart = 1 - position;
+		lexer._hole = true;
+		var inner = lexer.Scan();
+		var count = inner.Count - 1;
+		if ( count == 0 ) throw new Exception( line + ":" + position + ": An interpolation needs a value." );
+		var simple = count <= 5 && count % 2 == 1;
+		var width = 0;
+		for ( int i = 0; i < count && simple; i++ )
+		{
+			simple = i % 2 == 0 ? inner[i].Kind == "word" : inner[i].Text == "." && inner[i].Kind == "symbol";
+			width += inner[i].Text.Length;
+		}
+		simple = simple && width == end - begin;
+		if ( !simple )
+		{
+			Extended = true;
+			tokens.Add( new SBToken( "symbol", "$(", line, position ) );
+		}
+		for ( int i = 0; i < count; i++ ) tokens.Add( inner[i] );
+		if ( !simple ) tokens.Add( new SBToken( "symbol", "$)", line, column + 2 + end ) );
+		return end;
+	}
+
+	void Interpolate( List<SBToken> tokens, string value, int line, int column )
 	{
 		tokens.Add( new SBToken( "symbol", "(", line, column ) );
 		var text = new StringBuilder();
@@ -143,23 +216,7 @@ public sealed class SBLexer
 			if ( i == value.Length ) break;
 			text = new StringBuilder();
 			tokens.Add( new SBToken( "symbol", "+", line, column + 2 + i ) );
-			i++;
-			var segments = 0;
-			while ( true )
-			{
-				var position = column + 2 + i;
-				if ( i == value.Length || !Letter( value[i] ) || ++segments > 3 )
-					throw new Exception( line + ":" + position + ": Use a variable or member path in interpolation." );
-				var begin = i++;
-				while ( i < value.Length && (Letter( value[i] ) || Digit( value[i] )) ) i++;
-				var word = value.Substring( begin, i - begin );
-				if ( word.Length > 64 || HasIdentity( word ) ) throw new Exception( line + ":" + position + ": Invalid interpolation identifier." );
-				tokens.Add( new SBToken( "word", word, line, position ) );
-				if ( i == value.Length || value[i] != '.' ) break;
-				tokens.Add( new SBToken( "symbol", ".", line, column + 2 + i ) );
-				i++;
-			}
-			if ( i == value.Length || value[i] != '}' ) throw new Exception( line + ":" + (column + 2 + i) + ": Expected '}' after member path." );
+			i = Hole( tokens, value, i + 1, line, column );
 			tokens.Add( new SBToken( "symbol", "+", line, column + 2 + i ) );
 			start = i + 1;
 		}

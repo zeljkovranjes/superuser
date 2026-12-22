@@ -33,13 +33,17 @@ public sealed class SBHudState
 		var options = _options.ContainsKey( id ) ? _options[id] : 0;
 		if ( packet.Kind == "meters" ) options = (options & 8) | packet.Value;
 		else if ( packet.Kind == "names" ) options = (options & 7) | (packet.Value * 8);
-		else if ( packet.Kind == "clear" )
+		else if ( packet.Kind == "clear" || packet.Kind == "clearTags" )
 		{
-			if ( Notice is not null && Notice.Module == id ) Notice = null;
-			if ( Banner is not null && Banner.Module == id ) Banner = null;
 			for ( var i = Badges.Count - 1; i >= 0; i-- )
 				if ( Badges[i].Module == id ) Badges.RemoveAt( i );
-			options = 0;
+			options &= 7;
+			if ( packet.Kind == "clear" )
+			{
+				if ( Notice is not null && Notice.Module == id ) Notice = null;
+				if ( Banner is not null && Banner.Module == id ) Banner = null;
+				options = 0;
+			}
 		}
 		if ( options == 0 ) _options.Remove( id );
 		else if ( _options.Count < 24 || _options.ContainsKey( id ) ) _options[id] = options;

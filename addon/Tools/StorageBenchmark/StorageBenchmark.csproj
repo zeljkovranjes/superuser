@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="System.Text" />
+    <Compile Include="../../Assets/Code/Core/Storage/SuperuserDatabase.csx;../../Assets/Code/Engine/Storage/SuperuserRecordFile.csx;../../Assets/Code/Core/Storage/SuperuserRecordIndex.csx;../../Assets/Code/Core/Storage/SuperuserTableIO.csx;../../Assets/Code/Core/Storage/SuperuserTableLog.csx" />
+    <Compile Include="../../Assets/Code/Core/Remote/SuperuserRemotePaths.csx;../../Assets/Code/Core/Remote/SuperuserRemotePending.csx" />
+  </ItemGroup>
+</Project>

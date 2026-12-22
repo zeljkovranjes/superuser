@@ -8,6 +8,8 @@ public sealed class SBHandler
 	public string Gate = "";
 	public string SessionAction = "";
 	public bool OpensLogs;
+	public List<string> ReviewOperations = new List<string>();
+	public bool ReviewAction => ReviewOperations.Count != 0;
 	public bool SendsPrivate;
 	public bool WritesStyle;
 	public bool WritesStats;

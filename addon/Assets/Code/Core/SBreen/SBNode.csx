@@ -8,6 +8,7 @@ public sealed class SBNode
 	public string Type;
 	public string Constant;
 	public SBValue Literal;
+	public SBHandler Function;
 	public int Height = 1;
 	public int Library;
 	public List<SBNode> Children;

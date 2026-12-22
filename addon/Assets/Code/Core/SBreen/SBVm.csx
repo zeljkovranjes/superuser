@@ -6,6 +6,21 @@ public sealed class SBVm
 	public const int MaximumItems = 32;
 	public const int MaximumMemory = 65536;
 	public const int MaximumHostCalls = 128;
+	public const int MaximumFrames = 8;
+	// Breen stops at 128 open script calls with an error no catch can see. Stay well below it, host calls included.
+	public const int MaximumStack = 76;
+
+	const int Finished = 1;
+	const int Broken = 2;
+	const int Continued = 3;
+	// Why the last block stopped early. Only meaningful right after Block returns true.
+	int _flow;
+	int _frames;
+	// Open script calls below the current statement. Seed carries those of an outer module run.
+	int _below;
+	public int Seed;
+	/// <summary>The last run stopped because its calls plus the seeded ones nest too deeply.</summary>
+	public bool TooDeep { get; private set; }
 
 	Dictionary<string, SBValue> _locals;
 	// Hosts read named arguments; only calls with names need a private table.
@@ -19,6 +34,7 @@ public sealed class SBVm
 
 	SBValue _result;
 	public int Used => MaximumSteps - _steps;
+	public void Limit( int steps ) { if ( steps < _steps ) _steps = steps; }
 	public int Allocated => MaximumMemory - _memory;
 
 	public static void Run( SBHandler handler, Dictionary<string, SBValue> locals, SBHost host )
@@ -33,6 +49,8 @@ public sealed class SBVm
 		_host = host;
 		_locals = locals;
 		_site = handler.Site;
+		_below = Seed;
+		_frames = 0;
 		try
 		{
 			Bind( handler );
@@ -137,6 +155,83 @@ public sealed class SBVm
 		}
 	}
 
+	// Break and continue leave their own block; a return unwinds the whole frame.
+	bool Stop( int flow, int start )
+	{
+		if ( flow != Finished && _declared is not null ) Leave( start );
+		_flow = flow;
+		return true;
+	}
+
+	// Runs one pass of a loop body. True when the loop must end; the flow then says whether the frame ends with it.
+	bool Pass( List<SBNode> body, int depth )
+	{
+		_below += 2;
+		var stopped = Block( body, depth );
+		_below -= 2;
+		if ( stopped && _flow != Continued ) return true;
+		_flow = 0;
+		return false;
+	}
+
+	bool Count( SBNode node, int depth )
+	{
+		var first = SuperuserArgumentParser.ReadInteger( Whole( Evaluate( node.Children[0], 1 ) ) );
+		var last = SuperuserArgumentParser.ReadInteger( Whole( Evaluate( node.Children[1], 1 ) ) );
+		var ended = false;
+		for ( var i = first; i < last && !ended; i++ )
+		{
+			Work( 2 );
+			var index = new SBValue( "int", SuperuserArgumentParser.Whole( i ) );
+			Spend( 16 + index.Text.Length * 2 );
+			_locals[node.Name] = index;
+			_below++;
+			ended = Pass( node.Body, depth );
+			_below--;
+		}
+		_locals.Remove( node.Name );
+		return ended && _flow == Finished;
+	}
+
+	static string Whole( SBValue value )
+	{
+		if ( value.Kind != "int" ) throw new Exception( "A for range needs whole numbers." );
+		return value.Text;
+	}
+
+	// A handler-local function: its own names, the shared budgets, no access to the caller's locals.
+	SBValue CallLocal( SBNode node, int depth )
+	{
+		var parameters = node.Function.Args;
+		var frame = new Dictionary<string, SBValue>();
+		for ( var i = 0; i < parameters.Count; i++ ) frame[parameters[i].Name] = Evaluate( node.Children[i], depth + 1 );
+		Spend( 64 + parameters.Count * 16 );
+		if ( ++_frames > MaximumFrames ) throw new Exception( "Local functions can nest at most 8 deep." );
+		var below = _below;
+		_below += 2 * depth + 1;
+		var locals = _locals;
+		var declared = _declared;
+		var result = _result;
+		_locals = frame;
+		_declared = null;
+		_result = null;
+		try
+		{
+			Block( node.Function.Body, 1 );
+			_flow = 0;
+			if ( _result is null ) throw new Exception( node.Name + " ended without returning a value." );
+			return _result;
+		}
+		finally
+		{
+			_locals = locals;
+			_declared = declared;
+			_result = result;
+			_below = below;
+			_frames--;
+		}
+	}
+
 	bool Block( List<SBNode> body, int depth )
 	{
 		if ( depth > 12 ) throw new Exception( "Block depth exceeded." );
@@ -148,8 +243,12 @@ public sealed class SBVm
 			if ( node.Op == "return" )
 			{
 				if ( node.Children is not null ) _result = Evaluate( node.Children[0], 1 );
-				return true;
+				return Stop( Finished, start );
 			}
+			// The checker bound every call to its function; the declaration itself does nothing.
+			if ( node.Op == "fn" ) continue;
+			if ( node.Op == "break" ) return Stop( Broken, start );
+			if ( node.Op == "continue" ) return Stop( Continued, start );
 			if ( node.Op == "host" ) Invoke( node, 1 );
 			else if ( node.Op == "let" || node.Op == "set" )
 			{
@@ -164,13 +263,22 @@ public sealed class SBVm
 			else if ( node.Op == "if" )
 			{
 				var branch = Truth( Evaluate( node.Children[0], 1 ) ) ? node.Body : node.Otherwise;
-				if ( branch is not null && Block( branch, depth + 1 ) ) return true;
+				if ( branch is null ) continue;
+				_below++;
+				var stopped = Block( branch, depth + 1 );
+				_below--;
+				if ( stopped ) return Stop( _flow, start );
 			}
 			else if ( node.Op == "while" )
 			{
 				// Evaluating the test consumes at least one instruction, including an empty while (true) {}.
-				while ( Truth( Evaluate( node.Children[0], 1 ) ) )
-					if ( Block( node.Body, depth + 1 ) ) return true;
+				var ended = false;
+				while ( !ended && Truth( Evaluate( node.Children[0], 1 ) ) ) ended = Pass( node.Body, depth + 1 );
+				if ( ended && _flow == Finished ) return true;
+			}
+			else if ( node.Op == "for" )
+			{
+				if ( Count( node, depth + 1 ) ) return true;
 			}
 			else throw new Exception( "Invalid statement." );
 		}
@@ -183,6 +291,11 @@ public sealed class SBVm
 		_site = node.Site;
 		Work( 1 );
 		if ( depth > 25 ) throw new Exception( "Expression depth exceeded." );
+		if ( _below + 2 * depth > MaximumStack )
+		{
+			TooDeep = true;
+			throw new Exception( "This code nests too deeply. Split the expression or use fewer blocks and functions inside each other." );
+		}
 		if ( node.Op == "literal" ) return node.Literal;
 		if ( node.Op == "read" )
 		{
@@ -190,6 +303,7 @@ public sealed class SBVm
 			return _locals[node.Name];
 		}
 		if ( node.Op == "host" ) return Invoke( node, depth );
+		if ( node.Op == "local" ) return CallLocal( node, depth );
 		if ( node.Op == "field" ) return SBPickerItem.Field( Evaluate( node.Children[0], depth + 1 ), node.Name );
 		if ( node.Op == "record" )
 		{
@@ -324,6 +438,7 @@ public sealed class SBVm
 		if ( node.Library == 0 )
 		{
 			named ??= _emptyNames ??= new Dictionary<string, SBValue>();
+			_host.Stack = _below + 2 * depth;
 			result = _host.Call( node.Name, args, named );
 		}
 		else

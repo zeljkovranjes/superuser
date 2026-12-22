@@ -1,5 +1,5 @@
 module "replaysystem" {
-    title:"Replay System", version:"1.0.2", author:"chomnr", requires:"basicanticheat@1.0.1",
+    title:"Replay System", version:"1.0.3", author:"chomnr", requires:"basicanticheat@1.0.1+",
     description:"Review host observations around incidents. Coverage depends on the game's available signals. Use !replaysystem.record <player> or !recordme to save a clip."
 }
 settings {

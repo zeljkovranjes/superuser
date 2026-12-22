@@ -5,8 +5,8 @@ using Breen;
 
 record CompileProblem( string File, int Line, int Column, string Code, string Message );
 
-// Publishes the scripts into one Breen module as the editor's ScriptSystem.LoadResourceFiles does: networking code
-// generation, one batch of every file, and on failure the failing file left out and the rest tried again (so one bad
+// Publishes the scripts into one Breen module with the editor's networking wrappers:
+// one batch of every file, and on failure the failing file left out and the rest tried again (so one bad
 // file doesn't hide the others). Then the checks for what publishes but fails when it runs: names Breen leaves to be
 // looked up at run time that nothing defines, and method bodies that don't compile (Breen compiles a body the first
 // time it runs).
@@ -15,8 +15,9 @@ static class SuperuserCompiler
 	const BindingFlags Instance = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
 	static readonly System.Text.RegularExpressions.Regex DependencyType = new( @"(?:requires unavailable type|depends on pending declaration) '([^']+)'" );
 
-	public static List<CompileProblem> Compile( SuperuserEngine engine, Dictionary<string, string> sources )
+	public static List<CompileProblem> Compile( SuperuserEngine engine, Dictionary<string, string> sources, out IReadOnlyList<Type> published )
 	{
+		published = Array.Empty<Type>();
 		var declarations = Declarations( sources, out var topLevel );
 		var problems = new List<CompileProblem>();
 		var remaining = new Dictionary<string, string>( sources, StringComparer.Ordinal );
@@ -24,15 +25,16 @@ static class SuperuserCompiler
 		for ( int round = 0; round <= sources.Count && remaining.Count > 0; round++ )
 		{
 			var found = new List<CompileProblem>();
-			var generated = engine.GenerateFiles( remaining, found );
-			if ( generated != null && Publish( engine, generated, declarations, found ) is { } code )
+			if ( Publish( engine, remaining, declarations, found ) is { } code )
 			{
 				problems.AddRange( found );
+				published = code.Module.Types;
 				// Names of the types in dropped files are missing because of those files' own errors
 				var known = new HashSet<string>( topLevel, StringComparer.Ordinal );
 				known.UnionWith( droppedTypes );
 				problems.AddRange( UnresolvedNames( code.Module, code.Code, known ) );
-				problems.AddRange( BrokenBodies( code.Module ) );
+				problems.AddRange( BrokenBodies( code.Module, known ) );
+				problems.RemoveAll( p => p.Code == "SCR_TYPE" && remaining.TryGetValue( p.File, out var text ) && ProtectedByTypeCheck( p, text ) );
 				return problems;
 			}
 
@@ -40,7 +42,8 @@ static class SuperuserCompiler
 			// another script type that isn't ready waits for the next round (its cause is elsewhere), unless it needs a
 			// type already left out (then it goes too, unreported: the cause was reported). With causes only in such
 			// cycles, the first failing file goes, as the editor drops one file a round.
-			problems.AddRange( found.Where( p => string.IsNullOrEmpty( p.File ) ) );
+			problems.AddRange( found.Where( p => !remaining.ContainsKey( p.File ?? "" ) ) );
+			if ( found.Count == 0 ) problems.Add( new CompileProblem( "", 0, 0, "SCR_UNCHECKED", "Breen refused publication without a diagnostic." ) );
 			var failing = found.Where( p => remaining.ContainsKey( p.File ?? "" ) ).ToList();
 			if ( failing.Count == 0 ) return problems;
 			string Needs( CompileProblem p ) => p.Code == "SCR_DEPENDENCY" && DependencyType.Match( p.Message ) is { Success: true } m
@@ -57,6 +60,33 @@ static class SuperuserCompiler
 			}
 		}
 		return problems;
+	}
+
+	// A type operation executes lazily. A preceding guard which returns if an
+	// optional addon is missing makes the operation unreachable in that case.
+	static bool ProtectedByTypeCheck( CompileProblem problem, string source )
+	{
+		var tree = CSharpSyntaxTree.ParseText( source, new CSharpParseOptions( kind: Microsoft.CodeAnalysis.SourceCodeKind.Script ) );
+		if ( problem.Line < 1 || problem.Line > tree.GetText().Lines.Count ) return false;
+		var line = tree.GetText().Lines[problem.Line - 1];
+		var token = tree.GetRoot().FindToken( Math.Min( line.End, line.Start + Math.Max( 0, problem.Column - 1 ) ) );
+		return Guarded( token.Parent, name => problem.Message.StartsWith( $"Type '{name}' is unavailable", StringComparison.Ordinal ) );
+	}
+
+	internal static bool Guarded( Microsoft.CodeAnalysis.SyntaxNode node, Func<string, bool> matches )
+	{
+		foreach ( var block in node.AncestorsAndSelf().OfType<BlockSyntax>() )
+		{
+			foreach ( var statement in block.Statements )
+			{
+				if ( statement.Span.End > node.SpanStart ) break;
+				if ( statement is not IfStatementSyntax { Statement: ReturnStatementSyntax, Condition: IsPatternExpressionSyntax guard } ) continue;
+				if ( guard.Pattern is not ConstantPatternSyntax { Expression.RawKind: (int)SyntaxKind.NullLiteralExpression } ) continue;
+				if ( guard.Expression is not InvocationExpressionSyntax call || call.Expression.ToString() != "TypeLibrary.GetType" ) continue;
+				if ( call.ArgumentList.Arguments is [{ Expression: LiteralExpressionSyntax literal }] && matches( literal.Token.ValueText ) ) return true;
+			}
+		}
+		return false;
 	}
 
 	// Each script type's file, and the names declared at the top level of any file (module variables)
@@ -83,10 +113,10 @@ static class SuperuserCompiler
 	// The published module, or null when publication failed (its errors added to `errors`)
 	static Published Publish( SuperuserEngine engine, Dictionary<string, string> sources, Dictionary<string, string> declarations, List<CompileProblem> errors )
 	{
-		var invalid = new List<(Type Type, string Message)>();
 		var module = new ScriptModule( engine.Scripts, null, null, new ScriptAssemblyOptions
 		{
 			Name = "Sandbox.Game.Scripts",
+			Wrappers = engine.Wrappers,
 		}, "Sandbox.Game.Scripts" );
 		var changes = sources.OrderBy( p => p.Key, StringComparer.Ordinal ).Select( p => ScriptFileChange.Add( ScriptDocument.Parse( p.Value, p.Key ) ) ).ToList();
 
@@ -103,53 +133,22 @@ static class SuperuserCompiler
 		{
 			var frames = ScriptStackTrace.GetFrames( e );
 			var codeName = (e as ScriptException)?.Code ?? "SCR_LOAD";
-			// A type check names a type, not a place: put it on the type's file
-			foreach ( var (type, message) in invalid ) errors.Add( new CompileProblem( declarations.GetValueOrDefault( type.Name, "" ), 1, 1, "SCR_LOAD", message ) );
-			if ( invalid.Count == 0 )
-			{
-				if ( frames.Count == 0 ) errors.Add( new CompileProblem( "", 0, 0, codeName, e.Message ) );
-				foreach ( var frame in frames ) errors.Add( new CompileProblem( frame.FilePath, frame.Line, frame.Column, codeName, e.Message ) );
-			}
-			// A publication failure usually hides its cause: a declaration left out because a type it names is unavailable
-			try
-			{
-				foreach ( var d in PendingDeclarations( module, changes ) )
-					if ( d.Message.Contains( "requires unavailable" ) ) errors.Add( From( d ) );
-			}
-			catch ( Exception pending )
-			{
-				errors.Add( new CompileProblem( "", 0, 0, "SCR_TOOL", pending.GetType().Name + " while reading pending declarations: " + pending.Message ) );
-			}
+			if ( frames.Count == 0 ) errors.Add( new CompileProblem( "", 0, 0, codeName, e.Message ) );
+			foreach ( var frame in frames ) errors.Add( new CompileProblem( frame.FilePath, frame.Line, frame.Column, codeName, e.Message ) );
+			// Breen now includes unavailable declaration dependencies in Diagnostics.
 			errors.AddRange( module.Diagnostics.Where( d => d.Severity == Severity.Error ).Select( From ) );
 			return null;
 		}
 
 		var problems = module.Diagnostics.Where( d => d.Severity == Severity.Error ).Select( From ).ToList();
 		if ( problems.Count > 0 ) { errors.AddRange( problems ); return null; }
-		invalid.AddRange( engine.ValidateTypes( module.Types ) );
+		var invalid = engine.ValidateTypes( module.Types );
 		foreach ( var (type, message) in invalid ) errors.Add( new CompileProblem( declarations.GetValueOrDefault( type.Name, "" ), 1, 1, "SCR_LOAD", message ) );
 		if ( invalid.Count > 0 ) return null;
 		return new Published( module, code );
 	}
 
 	static CompileProblem From( Diagnostic d ) => new( d.FilePath, d.Line, d.Column, d.Code, d.Message );
-
-	// Declarations Breen couldn't make ready, with the reason (ScriptModule.FindReadyDeclarations over every type)
-	static List<Diagnostic> PendingDeclarations( ScriptModule module, List<ScriptFileChange> changes )
-	{
-		var moduleType = typeof( ScriptModule );
-		var sourceType = moduleType.GetNestedType( "TypeSource", BindingFlags.NonPublic );
-		var declarations = (System.Collections.IDictionary)Activator.CreateInstance( typeof( Dictionary<,> ).MakeGenericType( typeof( string ), sourceType ), StringComparer.Ordinal );
-		foreach ( var change in changes )
-		{
-			var root = Get( change.Document, "Root" ) as Microsoft.CodeAnalysis.CSharp.Syntax.CompilationUnitSyntax;
-			foreach ( var member in root.Members.OfType<Microsoft.CodeAnalysis.CSharp.Syntax.BaseTypeDeclarationSyntax>() )
-				declarations[member.Identifier.ValueText] = Activator.CreateInstance( sourceType, change.Document, member );
-		}
-		var args = new object[] { declarations, null };
-		moduleType.GetMethod( "FindReadyDeclarations", Instance ).Invoke( module, args );
-		return (List<Diagnostic>)args[1] ?? new List<Diagnostic>();
-	}
 
 	// Breen compiles a name it can't resolve inside a method as a late-bound module name: it publishes, and a read
 	// (LoadName) fails with SCR_NAME only when the line runs, while a write (StoreName) quietly makes a module-wide
@@ -167,32 +166,31 @@ static class SuperuserCompiler
 		var constants = (Array)Get( code, "Constants" );
 		var document = (ScriptDocument)Get( code, "Document" );
 		var locate = typeof( ScriptDocument ).GetMethod( "LocateDiagnostic", Instance );
-		// A method group (Superuser.Reply( Now )) is lowered as a name too; those bind to the script types' own methods
-		var methods = new HashSet<string>( StringComparer.Ordinal );
-		foreach ( var scriptType in (Array)Get( code, "ScriptClasses" ) )
-			foreach ( var method in ((Type)Get( scriptType, "Type" )).GetMethods( Instance | BindingFlags.Static | BindingFlags.DeclaredOnly ) )
-				methods.Add( method.Name );
 		var seen = new HashSet<(int, int)>();
-		void Report( object instruction, string code, string message )
+		SourceSpan[] spans = null;
+		var index = -1;
+		void Report( string codeName, string message )
 		{
-			var span = (SourceSpan)Get( instruction, "Span" );
+			spans ??= (SourceSpan[])Get( code, "InstructionSpans" ) ?? (SourceSpan[])code.GetType().GetMethod( "ResolveDeferredSpans", Instance ).Invoke( code, null );
+			var span = spans[index];
 			if ( !seen.Add( (span.Start, span.Length) ) ) return;
-			problems.Add( From( (Diagnostic)locate.Invoke( document, new object[] { new Diagnostic( code, Severity.Error, message, span ) } ) ) );
+			problems.Add( From( (Diagnostic)locate.Invoke( document, new object[] { new Diagnostic( codeName, Severity.Error, message, span ) } ) ) );
 		}
 		foreach ( var instruction in (Array)Get( code, "Instructions" ) )
 		{
+			index++;
 			var op = Get( instruction, "Op" ).ToString();
 			if ( op == "TypeOperation" )
 			{
 				if ( TypeProblem( constants.GetValue( (int)Get( instruction, "ConstantIndex" ) ), runtime ) is { } problem && !known.Any( t => problem.Contains( $"'{t}'" ) ) )
-					Report( instruction, "SCR_TYPE", problem + " (fails when this line runs)" );
+					Report( "SCR_TYPE", problem + " (fails when this line runs)" );
 				continue;
 			}
 			var store = op is "StoreName" or "StoreNameBound";
 			if ( !store && op is not ("LoadName" or "LoadModuleName") ) continue;
 			var name = names[(int)Get( instruction, "Slot" )];
-			if ( known.Contains( name ) || methods.Contains( name ) || (!store && resolve.Invoke( code, new[] { runtime, instruction } ) != null) ) continue;
-			Report( instruction, "SCR_NAME", store
+			if ( known.Contains( name ) || (!store && resolve.Invoke( code, new[] { runtime, instruction } ) != null) ) continue;
+			Report( "SCR_NAME", store
 				? $"Assignment to '{name}', which nothing declares: it makes a module-wide variable shared by every instance, not a field."
 				: $"Name '{name}' is unavailable in this script module (fails when this line runs)." );
 		}
@@ -202,7 +200,7 @@ static class SuperuserCompiler
 	// Why a type operation's type won't resolve when it runs, or null
 	static string TypeProblem( object constant, object runtime )
 	{
-		var site = constant.GetType().GetMethod( "ToObject" )?.Invoke( constant, null );
+		var site = Get( constant, "payload" );
 		if ( site is null || site.GetType().Name != "TypeOperationSite" ) return null;
 		try
 		{
@@ -215,23 +213,35 @@ static class SuperuserCompiler
 		}
 	}
 
-	// Compiles every method body to IL now, as the editor's background warmup does; a body that fails throws when the
-	// method first runs
-	static List<CompileProblem> BrokenBodies( ScriptModule module )
+	// A fresh publication has a single image. Breen now defers both binding and lowering
+	// to GetBody, so scanning only the startup code misses all method-local names.
+	static List<CompileProblem> BrokenBodies( ScriptModule module, HashSet<string> known )
 	{
 		var problems = new List<CompileProblem>();
-		var cache = typeof( ScriptModule ).GetField( "compilationCache", Instance )?.GetValue( module );
-		if ( cache?.GetType().GetField( "bodies", Instance )?.GetValue( cache ) is not System.Collections.IDictionary bodies ) return problems;
-		foreach ( var body in bodies.Values )
+		// Enter the published module once to synchronize its binding epoch. Do not
+		// invoke any addon method, including constructors, with synthetic arguments.
+		module.Run<int>( "return 0;", null );
+		var image = Get( module, "OnlyImage" );
+		if ( image is null )
 		{
-			if ( body.GetType().GetProperty( "Factory" )?.GetValue( body ) is not { } factory ) continue;
-			try { factory.GetType().GetProperty( "Value" ).GetValue( factory ); }
-			catch ( TargetInvocationException e )
+			if ( module.Types.Count > 0 ) problems.Add( new CompileProblem( "", 0, 0, "SCR_UNCHECKED", "Breen did not supply the published method image." ) );
+			return problems;
+		}
+		var prepare = image.GetType().GetMethod( "GetBody", Instance );
+		foreach ( var method in (Array)Get( image, "methods" ) )
+		{
+			if ( method is null ) continue;
+			try
 			{
-				var inner = e.InnerException;
-				while ( inner is TargetInvocationException || (inner?.InnerException != null && inner is not ScriptException) ) inner = inner.InnerException;
+				var body = prepare.Invoke( image, new[] { method } );
+				if ( body is not null ) problems.AddRange( UnresolvedNames( module, body, known ) );
+				else problems.Add( new CompileProblem( "", 0, 0, "SCR_UNCHECKED", $"Breen supplied no body for {method}." ) );
+			}
+			catch ( TargetInvocationException e ) when ( e.InnerException is ScriptException )
+			{
+				var inner = (ScriptException)e.InnerException;
 				var frame = ScriptStackTrace.GetFrames( inner ).FirstOrDefault();
-				problems.Add( new CompileProblem( frame?.FilePath ?? "", frame?.Line ?? 0, frame?.Column ?? 0, (inner as ScriptException)?.Code ?? "SCR_BODY", $"{inner?.Message} (fails when this method first runs)" ) );
+				problems.Add( new CompileProblem( frame?.FilePath ?? "", frame?.Line ?? 0, frame?.Column ?? 0, inner.Code, $"{inner.Message} (fails when this method first runs)" ) );
 			}
 		}
 		return problems;

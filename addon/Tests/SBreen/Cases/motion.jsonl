@@ -1,0 +1,33 @@
+{"fn":"clock.simulation","ctx":"any","src":"clock.simulation() > 0","script":"expr","expect":"true"}
+{"fn":"clock.random","ctx":"any","src":"clock.random() >= 0 && clock.random() <= 1","script":"expr","expect":"true"}
+{"fn":"clock.frame","ctx":"any","src":"clock.frame(512)","script":"expr","expect":"-1"}
+{"fn":"clock.fixed","ctx":"any","src":"clock.fixed(512)","script":"expr","expect":"-1"}
+{"fn":"peers.host","ctx":"any","src":"peers.host(people.at(0))","script":"expr","expect":"false"}
+{"fn":"peers.session","ctx":"any","src":"peers.session(people.at(0)) != peers.session(people.at(1))","script":"expr","expect":"true"}
+{"fn":"peers.immunity","ctx":"any","src":"peers.immunity(people.at(0)) >= 0","script":"expr","expect":"true"}
+{"fn":"peers.connections","ctx":"any","src":"peers.connections(people.at(0))","script":"expr","expect":"1"}
+{"fn":"peers.joins","ctx":"any","src":"peers.joins(people.at(0),30) >= 0","script":"expr","expect":"true"}
+{"fn":"peers.returns","ctx":"any","src":"peers.returns(people.at(0),30,10) >= 0","script":"expr","expect":"true"}
+{"fn":"peers.accounts","ctx":"any","src":"peers.accounts(people.at(0),30) >= 0","script":"expr","expect":"true"}
+{"fn":"motion.read","ctx":"any","src":"motion.read(people.at(0),\"unknown\")","script":"expr","expect":""}
+{"fn":"motion.samples","ctx":"any","src":"motion.samples(people.at(0)) >= 0","script":"expr","expect":"true"}
+{"fn":"motion.at","ctx":"any","src":"motion.at(people.at(0),100000)","script":"expr","expect":"-1"}
+{"fn":"motion.pitch","ctx":"any","src":"motion.pitch(people.at(0)) >= -90 && motion.pitch(people.at(0)) <= 90","script":"expr","expect":"true"}
+{"fn":"motion.yaw","ctx":"any","src":"motion.yaw(people.at(0)) >= -360 && motion.yaw(people.at(0)) <= 360","script":"expr","expect":"true"}
+{"fn":"motion.finite","ctx":"any","src":"motion.finite(people.at(0))","script":"expr","expect":"true"}
+{"fn":"motion.grounded","ctx":"any","src":"motion.grounded(people.at(0))","script":"expr","expect":"true"}
+{"fn":"motion.seated","ctx":"any","src":"motion.seated(people.at(0))","script":"expr","expect":"false"}
+{"fn":"motion.crouched","ctx":"any","src":"motion.crouched(people.at(0))","script":"expr","expect":"false"}
+{"fn":"motion.root","ctx":"any","src":"motion.root(people.at(0))","script":"expr","expect":"true"}
+{"fn":"motion.limit","ctx":"any","src":"motion.limit(people.at(0)) >= 0","script":"expr","expect":"true"}
+{"fn":"motion.reach","ctx":"any","src":"motion.reach(people.at(0)) >= 0","script":"expr","expect":"true"}
+{"fn":"motion.coyote","ctx":"any","src":"motion.coyote(people.at(0)) >= 0","script":"expr","expect":"true"}
+{"fn":"motion.nearest","ctx":"any","src":"motion.nearest(people.at(0),\"0,0,0\",0,0,1,2)","script":"expr","expect":"-1"}
+{"fn":"motion.contactAt","ctx":"any","src":"motion.contactAt(people.at(0),\"0,0,0\",0,0,1,2)","script":"expr","expect":"-1"}
+{"fn":"views.position","ctx":"any","src":"views.position(people.at(0))","script":"expr","expect":""}
+{"fn":"views.at","ctx":"any","src":"views.at(people.at(0))","script":"expr","expect":"-1"}
+{"fn":"views.dropped","ctx":"any","src":"views.dropped()","script":"expr","expect":"0"}
+{"fn":"motion.eye","ctx":"any","src":"space.isPoint(motion.eye(people.at(0)))","script":"expr","expect":"true"}
+{"fn":"motion.offset","ctx":"any","src":"space.isPoint(motion.offset(people.at(0)))","script":"expr","expect":"true"}
+{"fn":"motion.velocity","ctx":"any","src":"space.isPoint(motion.velocity(people.at(0)))","script":"expr","expect":"true"}
+{"fn":"motion.wish","ctx":"any","src":"space.isPoint(motion.wish(people.at(0)))","script":"expr","expect":"true"}

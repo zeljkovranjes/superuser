@@ -1,0 +1,50 @@
+{"fn":"mapgrid.square_bounds","ctx":"pure","src":"SBMapKitTests.csx:63  Check( f, \"mapgrid.square_bounds\", S( \"box:-50,0,0;150,200,50\" ), box );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"mapgrid.pad_bounds","ctx":"pure","src":"SBMapKitTests.csx:66  Check( f, \"mapgrid.pad_bounds\", S( \"box:-10,-20,0;110,220,50\" ), box, N( 0.1 ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"mapgrid.world_to_uv","ctx":"pure","src":"SBMapKitTests.csx:67  CheckPair( f, \"mapgrid.world_to_uv\", 0.25, 0.5, box, S( \"25,100,10\" ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"mapgrid.uv_to_world","ctx":"pure","src":"SBMapKitTests.csx:70  Check( f, \"mapgrid.uv_to_world\", S( \"25,100,25\" ), box, N( 0.25 ), N( 0.5 ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"mapgrid.minimap_uv","ctx":"pure","src":"SBMapKitTests.csx:72  CheckPair( f, \"mapgrid.minimap_uv\", 0.75, 0.5, S( \"0,0,0\" ), S( \"50,0,0\" ), N( 100 ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"mapgrid.zoom_span","ctx":"pure","src":"SBMapKitTests.csx:75  Check( f, \"mapgrid.zoom_span\", N( 500 ), N( 1000 ), N( 2 ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"mapgrid.scale_per_pixel","ctx":"pure","src":"SBMapKitTests.csx:77  Check( f, \"mapgrid.scale_per_pixel\", N( 0.5 ), box, N( 400 ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"mapgrid.grid_span","ctx":"pure","src":"SBMapKitTests.csx:78  CheckPair( f, \"mapgrid.grid_span\", 4, 8, box, N( 25 ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"mapgrid.cell_size","ctx":"pure","src":"SBMapKitTests.csx:79  CheckPair( f, \"mapgrid.cell_size\", 25, 20, box, I( 4 ), I( 10 ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"mapgrid.cell_at","ctx":"pure","src":"SBMapKitTests.csx:82  Check( f, \"mapgrid.cell_at\", S( \"\" ), square, S( \"120,50,0\" ), I( 4 ), I( 4 ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"mapgrid.cell_index","ctx":"pure","src":"SBMapKitTests.csx:84  Check( f, \"mapgrid.cell_index\", I( 9 ), square, S( \"35,65,0\" ), I( 4 ), I( 4 ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"mapgrid.cell_bounds","ctx":"pure","src":"SBMapKitTests.csx:86  Check( f, \"mapgrid.cell_bounds\", S( \"box:25,50,0;50,75,20\" ), square, I( 1 ), I( 2 ), I( 4 ), I( 4 ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"mapgrid.cell_center","ctx":"pure","src":"SBMapKitTests.csx:87  Check( f, \"mapgrid.cell_center\", S( \"37.5,62.5,10\" ), square, I( 1 ), I( 2 ), I( 4 ), I( 4 ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"mapgrid.cell_label","ctx":"pure","src":"SBMapKitTests.csx:88  Check( f, \"mapgrid.cell_label\", S( \"B2\" ), I( 1 ), I( 2 ), I( 4 ), I( 4 ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"mapgrid.world_label","ctx":"pure","src":"SBMapKitTests.csx:91  Check( f, \"mapgrid.world_label\", S( \"B2\" ), square, S( \"35,65,0\" ), I( 4 ), I( 4 ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"mapgrid.parse_label","ctx":"pure","src":"SBMapKitTests.csx:95  Check( f, \"mapgrid.parse_label\", S( \"\" ), S( \"E1\" ), I( 4 ), I( 4 ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"mapgrid.subgrid_label","ctx":"pure","src":"SBMapKitTests.csx:97  Check( f, \"mapgrid.subgrid_label\", S( \"A1-7\" ), square, S( \"2,98,0\" ), I( 4 ), I( 4 ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"mapgrid.cell_neighbors","ctx":"pure","src":"SBMapKitTests.csx:99  Check( f, \"mapgrid.cell_neighbors\", S( \"1:1;1:4;\" ), I( 0 ), I( 0 ), I( 4 ), I( 4 ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"zonecalc.ring_contains","ctx":"pure","src":"SBMapKitTests.csx:106  Check( f, \"zonecalc.ring_contains\", B( true ), zero, N( 10 ), N( 20 ), S( \"15,0,50\" ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"zonecalc.ring_distance","ctx":"pure","src":"SBMapKitTests.csx:108  Check( f, \"zonecalc.ring_distance\", N( -4 ), zero, N( 10 ), N( 20 ), S( \"14,0,0\" ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"zonecalc.shrink_zone","ctx":"pure","src":"SBMapKitTests.csx:111  Check( f, \"zonecalc.shrink_zone\", S( \"sphere:50:10,0,0\" ), S( \"sphere:80:0,0,0\" ), S( \"sphere:20:20,0,0\" ), N( 0.5 ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"zonecalc.shrink_radius","ctx":"pure","src":"SBMapKitTests.csx:113  Check( f, \"zonecalc.shrink_radius\", N( 75 ), N( 100 ), N( 0.5 ), N( 75 ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"zonecalc.next_center","ctx":"pure","src":"SBMapKitTests.csx:119  Check( f, \"zonecalc.next_center\", S( \"\" ), outer, N( 60 ), I( 1 ), I( 1 ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"zonecalc.edge_margin","ctx":"pure","src":"SBMapKitTests.csx:121  Check( f, \"zonecalc.edge_margin\", N( 3 ), prism, S( \"3,5,99\" ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"zonecalc.height_ok","ctx":"pure","src":"SBMapKitTests.csx:124  Check( f, \"zonecalc.height_ok\", B( true ), prism, S( \"99,99,5\" ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"zonecalc.clamp_inside","ctx":"pure","src":"SBMapKitTests.csx:126  Check( f, \"zonecalc.clamp_inside\", S( \"8,8,5\" ), S( \"box:0,0,0;10,10,10\" ), S( \"20,9,5\" ), N( 2 ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"zonecalc.contains_box","ctx":"pure","src":"SBMapKitTests.csx:128  Check( f, \"zonecalc.contains_box\", B( true ), S( \"box:0,0,0;10,10,10\" ), S( \"sphere:5:5,5,5\" ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"zonecalc.overlap_fraction","ctx":"pure","src":"SBMapKitTests.csx:131  Check( f, \"zonecalc.overlap_fraction\", N( 0.25 ), S( \"box:0,0,0;10,10,10\" ), S( \"box:5,0,0;15,5,10\" ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"zonecalc.split_box","ctx":"pure","src":"SBMapKitTests.csx:133  Check( f, \"zonecalc.split_box\", S( \"box:0,0,0;4,10,10\" ), S( \"box:0,0,0;10,10,10\" ), S( \"x\" ), N( 0.4 ), I( 0 ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"zonecalc.tile_box","ctx":"pure","src":"SBMapKitTests.csx:135  var tiled = SBMapKit.Call( \"zonecalc.tile_box\", Args( S( \"box:0,0,0;10,10,5\" ), I( 2 ), I( 2 ) ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"zonecalc.footprint_box","ctx":"pure","src":"SBMapKitTests.csx:138  Check( f, \"zonecalc.footprint_box\", S( \"box:-2,-2,0;2,2,10\" ), S( \"0,0,5\" ), N( 0 ), N( 10 ), N( 2 ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"zonecalc.area_xy","ctx":"pure","src":"SBMapKitTests.csx:139  Check( f, \"zonecalc.area_xy\", N( 100 ), prism );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"zonecalc.point_in_any","ctx":"pure","src":"SBMapKitTests.csx:142  Check( f, \"zonecalc.point_in_any\", I( 1 ), S( packedZones ), S( \"32,0,0\" ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"zonecalc.nearest_zone","ctx":"pure","src":"SBMapKitTests.csx:146  Check( f, \"zonecalc.nearest_zone\", I( 1 ), S( twoZones ), S( \"24,0,0\" ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"radar.bearing","ctx":"pure","src":"SBMapKitTests.csx:152  Check( f, \"radar.bearing\", N( 0 ), zero, S( \"0,10,0\" ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"radar.yaw_to_bearing","ctx":"pure","src":"SBMapKitTests.csx:157  Check( f, \"radar.yaw_to_bearing\", N( 0 ), N( 90 ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"radar.bearing_to_yaw","ctx":"pure","src":"SBMapKitTests.csx:159  Check( f, \"radar.bearing_to_yaw\", N( -90 ), N( 180 ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"radar.cardinal","ctx":"pure","src":"SBMapKitTests.csx:160  Check( f, \"radar.cardinal\", S( \"N\" ), N( 355 ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"radar.relative_bearing","ctx":"pure","src":"SBMapKitTests.csx:164  Check( f, \"radar.relative_bearing\", N( 90 ), zero, N( 90 ), S( \"10,0,0\" ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"radar.clock_sector","ctx":"pure","src":"SBMapKitTests.csx:166  Check( f, \"radar.clock_sector\", I( 12 ), zero, N( 90 ), S( \"0,10,0\" ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"radar.blip_xy","ctx":"pure","src":"SBMapKitTests.csx:169  CheckPair( f, \"radar.blip_xy\", 0.5, 0.0, zero, N( 90 ), S( \"50,0,0\" ), N( 100 ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"radar.blip_polar","ctx":"pure","src":"SBMapKitTests.csx:171  CheckPair( f, \"radar.blip_polar\", 90.0, 0.5, zero, N( 90 ), S( \"50,0,0\" ), N( 100 ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"radar.range_ring","ctx":"pure","src":"SBMapKitTests.csx:172  Check( f, \"radar.range_ring\", I( 0 ), N( 24 ), N( 100 ), I( 4 ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"radar.in_sweep","ctx":"pure","src":"SBMapKitTests.csx:175  Check( f, \"radar.in_sweep\", B( true ), zero, S( \"1,15,0\" ), N( 355 ), N( 20 ), N( 50 ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"radar.sweep_angle","ctx":"pure","src":"SBMapKitTests.csx:177  Check( f, \"radar.sweep_angle\", N( 90 ), N( 5 ), N( 3 ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"radar.signal_strength","ctx":"pure","src":"SBMapKitTests.csx:178  Check( f, \"radar.signal_strength\", N( 0.25 ), N( 50 ), N( 100 ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"radar.elevation_band","ctx":"pure","src":"SBMapKitTests.csx:179  Check( f, \"radar.elevation_band\", I( 1 ), zero, S( \"0,0,15\" ), N( 10 ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"radar.doppler_closing","ctx":"pure","src":"SBMapKitTests.csx:182  Check( f, \"radar.doppler_closing\", N( 100 ), zero, S( \"100,0,0\" ), S( \"50,0,0\" ), zero );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"radar.sector_index","ctx":"pure","src":"SBMapKitTests.csx:184  Check( f, \"radar.sector_index\", I( 0 ), N( 350 ), I( 8 ) );","script":"SBMapKitTests.Run","expect":"pass"}
+{"fn":"radar.compass_offset","ctx":"pure","src":"SBMapKitTests.csx:186  Check( f, \"radar.compass_offset\", N( -0.5 ), N( 345 ), N( 0 ), N( 30 ) );","script":"SBMapKitTests.Run","expect":"pass"}

@@ -1,0 +1,53 @@
+// Disposable two-client QA game only. Exercise the live components without replacing any transport or authority checks.
+public static class SBGuiDelivery
+{
+	public static string Probe( string action, string token )
+	{
+		var scene = Game.ActiveScene;
+		var hub = SBHub.Find();
+		if ( hub is null ) return "no hub";
+		if ( action == "mount" || action == "ping" || action == "claim" )
+		{
+			var screen = scene.Get<SBGuiScreen>();
+			if ( screen is null || !screen.Ready ) return "absent";
+			foreach ( var node in screen.Panel.Descendants )
+			{
+				if ( node is not SBGuiView view || view.Mount.App.Program.Id != "massprobe" || !view.Mount.Active ) continue;
+				if ( action == "mount" ) return view.Mount.App.Version.ToString();
+				return view.Mount.Event( "gui.click", action, "" ) ? "sent" : "denied";
+			}
+			return "absent";
+		}
+		if ( action == "review" || action == "cancel" || action == "approve" )
+		{
+			var review = scene.Get<SBGuiReview>();
+			if ( review is null || review.Panel is null ) return "absent";
+			foreach ( var child in review.Panel.Descendants )
+			{
+				if ( child is not SuperuserButton button || !button.HasClass( action == "cancel" ? "secondary" : "danger" ) ) continue;
+				if ( action == "review" ) return button.Box.Rect.Center.x + "," + button.Box.Rect.Center.y + "," + button.AcceptsFocus + "," + button.HasHovered;
+				if ( !button.AcceptsFocus ) return "disabled";
+				button.Press();
+				return "pressed";
+			}
+			return "pending";
+		}
+		if ( action == "replay" )
+		{
+			var nonce = Guid.Parse( token );
+			if ( SuperuserHost.IsHostMachine() ) SuperuserCommandRunner.ConfirmModule( hub, Connection.Local, nonce, true );
+			else hub.GuiConfirm( nonce, true );
+			return "sent";
+		}
+		if ( !SuperuserHost.IsHostMachine() ) return "not host";
+		var host = SuperuserHost.Find( scene );
+		var state = host.State;
+		var actor = state.FindPlayer( SBCaseLive.Owner );
+		if ( actor is null ) return "missing owner";
+		if ( action == "ticket" ) return hub.Gui.Reviews.ContainsKey( actor.Id ) ? hub.Gui.Reviews[actor.Id].Ticket.Nonce.ToString() : "absent";
+		if ( action == "output" ) return state.Modules.Scripts.Console( "massprobe" ).ToJsonString();
+		if ( action == "vanish" || action == "unvanish" ) return state.Vanish.Run( state, host, actor, SBCaseLive.Owner, action == "vanish" ).Outcome;
+		if ( action == "off" || action == "on" ) return SuperuserCommandRunner.Run( state, host, actor, "/set " + SBOverrides.Key( "hud" ) + (action == "on" ? " true" : " false") ).Outcome;
+		return "unknown";
+	}
+}

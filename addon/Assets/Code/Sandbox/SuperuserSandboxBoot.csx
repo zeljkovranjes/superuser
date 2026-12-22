@@ -6,6 +6,7 @@
 public sealed class SuperuserSandboxBoot : GameObjectSystem, Global.IConnectionEvents, Global.ISaveEvents, Component.ISceneStage
 {
 	SuperuserHostState _migrated;
+	bool _wasClient;
 
 	public SuperuserSandboxBoot( Scene scene ) : base( scene )
 	{
@@ -49,7 +50,9 @@ public sealed class SuperuserSandboxBoot : GameObjectSystem, Global.IConnectionE
 
 	void Spawn()
 	{
-		if ( !Scene.WantsSystemScene || SuperuserHost.IsEditing( Scene ) || !SuperuserHost.IsHostMachine() || SuperuserHost.Find( Scene ) is not null ) return;
+		_wasClient = SBMenuGuard.Inherited( Networking.IsActive, Networking.IsHost, _wasClient );
+		if ( !Networking.IsActive ) _migrated = null;
+		if ( !SBMenuGuard.CanHost( Networking.IsActive, Networking.IsHost ) || !Scene.WantsSystemScene || SuperuserHost.IsEditing( Scene ) || SuperuserHost.Find( Scene ) is not null ) return;
 		var migrated = _migrated;
 		_migrated = null;
 		var holder = Scene.CreateObject( true );
@@ -57,7 +60,7 @@ public sealed class SuperuserSandboxBoot : GameObjectSystem, Global.IConnectionE
 		// Hidden: Sandbox's whole-map cleanup skips hidden objects, so the cleanup leaves Superuser running
 		holder.Flags = holder.Flags | GameObjectFlags.NotSaved | GameObjectFlags.Hidden;
 		var host = holder.Components.Create<SuperuserHost>();
-		if ( migrated is not null ) host.ResumeMigrated( migrated );
+		if ( _wasClient || migrated is not null ) host.ResumeMigrated( migrated );
 		holder.Components.Create<SuperuserSandboxAdapter>();
 		if ( Networking.IsActive ) holder.NetworkSpawn( true, null );
 	}

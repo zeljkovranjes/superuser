@@ -1,0 +1,35 @@
+module "tokenshop" {}
+data player {badges:int=0 @sync("owner")}
+bind.key("shop","k","Open token shop")
+gui.surface("shop",layer:"panel",key:"shop",width:420,height:300,cursor:true)
+gui.style("shop","width:100%;background-color:#101b2af5;border-radius:16px;padding:22px;gap:16px;box-shadow:0 10px 24px #05081899")
+gui.style("large","font-size:24px;color:#fff5cb;font-weight:700")
+gui.style("body","font-size:17px;color:#aecbe0")
+gui.style("buy","color:#10362a;font-size:18px;background-color:#68efbc;padding:12px;border-radius:8px")
+gui.style("close","color:#e5eef8;font-size:17px;padding:8px")
+on("gui.render")(surface){
+    gui.column("shop")
+    gui.row()
+    gui.text("Token shop","large")
+    gui.spacer()
+    gui.button("close","Close","close")
+    gui.end()
+    let badges=sync.get("badges")
+    gui.text("Balance: "+(150-25*badges)+"  ·  Badges: "+badges,"body")
+    gui.text("Buy a permanent collector badge.","body")
+    gui.button("buy","Buy badge   ·   25 coins","buy")
+    gui.text(gui.get("receipt"),"body")
+    gui.end()
+}
+on("gui.click")(surface,id){
+    if id=="close" {gui.hide(surface)}
+    if id=="buy" {gui.sound("click") gui.send("buy","badge")}
+}
+on("gui.message")(buyer,topic,item){
+    if topic!="buy" || item!="badge" {return}
+    let owned=data.get(buyer,"badges")
+    if owned>=6 {gui.push(buyer,"receipt","Not enough coins.") return}
+    if data.add(buyer,"badges",1)!=owned+1 {gui.push(buyer,"receipt","Please try again later.") return}
+    gui.push(buyer,"receipt","Collector badge purchased.")
+}
+on("gui.state")(field,value){if field=="receipt" {gui.set("receipt",value)} gui.refresh("shop")}

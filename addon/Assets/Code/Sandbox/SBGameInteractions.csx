@@ -201,9 +201,10 @@ public sealed class SBGameInteractions : SBInteractions
 
 	public void Update()
 	{
-		if ( _landings.Count == 0 && _leases.Count == 0 ) return;
+		if ( _landings.Count == 0 && _leases.Count == 0 && _groups.Count == 0 ) return;
 		var now = RealTime.Now;
-		var changed = _resolver != _state.Resolver;
+		var changed = _resolver != _state.Resolver || _hudSettings != _state.Settings.Version;
+		_hudSettings = _state.Settings.Version;
 		var review = changed || now >= _review;
 		if ( review ) { _review = now + 0.25f; _resolver = _state.Resolver; }
 		for ( int i = _landings.Count - 1; i >= 0; i-- )
@@ -225,6 +226,8 @@ public sealed class SBGameInteractions : SBInteractions
 		}
 		if ( changed ) foreach ( var group in _groups ) SBSessionHud.Refresh( group );
 	}
+
+	int _hudSettings = -1;
 
 	static bool Equipped( Player player, Connection owner )
 	{

@@ -140,7 +140,8 @@ public sealed class SBChatCompletion
 	{
 		if ( _measure is null )
 		{
-			_measure = _view.AddChild( new Sandbox.UI.Label( "", "hidden" ) );
+			_measure = _view.AddChild( new Sandbox.UI.Label() );
+			_measure.Style.Display = Sandbox.UI.DisplayMode.None;
 			_measure.Tokenize = false;
 			_measure.IsRich = false;
 		}
@@ -154,8 +155,9 @@ public sealed class SBChatCompletion
 		if ( _caret >= length ) return _text.Length;
 		if ( _caret <= 0 || length == _text.Length ) return _caret;
 		var measure = Measure( _text );
-		measure.SetSelection( 0, _caret );
-		return measure.GetSelectedText().Length;
+		// A hidden label has no selection renderer; slice by native text elements instead.
+		measure.RemoveText( _caret, length - _caret );
+		return measure.Text.Length;
 	}
 
 	void Lookup()

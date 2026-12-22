@@ -1,0 +1,12 @@
+{"fn":"html.escape","ctx":"pure","src":"SBHtmlTests.csx:27  Check( failures, \"html.escape\", \"<\\\"&'>\", \"&lt;&quot;&amp;&#39;&gt;\" );","script":"SBHtmlTests.Run","expect":"pass"}
+{"fn":"html.from_text","ctx":"pure","src":"SBHtmlTests.csx:28  Check( failures, \"html.from_text\", \"Ready\\r\\nA & B\\nGo!\", \"Ready<br>A &amp; B<br>Go!\" );","script":"SBHtmlTests.Run","expect":"pass"}
+{"fn":"html.unescape","ctx":"pure","src":"SBHtmlTests.csx:29  Check( failures, \"html.unescape\", \"&amp;lt; &#65; &#x41; &unknown; &#xD800; &#1114112;\", \"&lt; A A &unknown; &#xD800; &#1114112;\" );","script":"SBHtmlTests.Run","expect":"pass"}
+{"fn":"html.text","ctx":"pure","src":"SBHtmlTests.csx:30  Check( failures, \"html.text\", html, \"Round one\\nBring water and tools.\\nHelp\\nNo Game list\" );","script":"SBHtmlTests.Run","expect":"pass"}
+{"fn":"html.title","ctx":"pure","src":"SBHtmlTests.csx:31  Check( failures, \"html.title\", html, \"R&D\" );","script":"SBHtmlTests.Run","expect":"pass"}
+{"fn":"html.meta","ctx":"pure","src":"SBHtmlTests.csx:32  Check( failures, \"html.meta\", html, \"Loot > gear\", SBDataValue.Text( \"OG:Title\" ) );","script":"SBHtmlTests.Run","expect":"pass"}
+{"fn":"html.heading_count","ctx":"pure","src":"SBHtmlTests.csx:33  Check( failures, \"html.heading_count\", html, \"2\" );","script":"SBHtmlTests.Run","expect":"pass"}
+{"fn":"html.heading_at","ctx":"pure","src":"SBHtmlTests.csx:34  Check( failures, \"html.heading_at\", html, \"Round one\", SBDataValue.Int( 0 ) );","script":"SBHtmlTests.Run","expect":"pass"}
+{"fn":"html.heading_level","ctx":"pure","src":"SBHtmlTests.csx:35  Check( failures, \"html.heading_level\", html, \"5\", SBDataValue.Int( 1 ) );","script":"SBHtmlTests.Run","expect":"pass"}
+{"fn":"html.link_count","ctx":"pure","src":"SBHtmlTests.csx:36  Check( failures, \"html.link_count\", html, \"1\" );","script":"SBHtmlTests.Run","expect":"pass"}
+{"fn":"html.link_url","ctx":"pure","src":"SBHtmlTests.csx:37  Check( failures, \"html.link_url\", html, \"https://sbox.game/games?a=1&b=2\", SBDataValue.Int( 0 ) );","script":"SBHtmlTests.Run","expect":"pass"}
+{"fn":"html.link_text","ctx":"pure","src":"SBHtmlTests.csx:38  Check( failures, \"html.link_text\", html, \"Game list\", SBDataValue.Int( 0 ) );","script":"SBHtmlTests.Run","expect":"pass"}

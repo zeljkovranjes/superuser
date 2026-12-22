@@ -30,6 +30,12 @@ public sealed class SBRosterInput : GameObjectSystem, Component.ISceneStage
 	public void Start()
 	{
 		if ( Scene != Game.ActiveScene || !SuperuserHost.HasLocalPlayer() ) return;
+		var gui = Scene.Get<SBGuiScreen>();
+		if ( gui is not null && gui.Hub.IsValid() && gui.Hub.Gui.HandleInput() )
+		{
+			if ( _open || _down ) { Close(); _down = false; }
+			return;
+		}
 		var down = Input.Down( "Score" );
 		if ( !down && !_down && !_open ) return;
 		var pressed = down && !_down;
@@ -37,7 +43,7 @@ public sealed class SBRosterInput : GameObjectSystem, Component.ISceneStage
 		_down = down;
 		if ( !down && !_open ) { Close(); return; }
 		if ( _hub is null || !_hub.IsValid() || _hub.GameObject.IsDestroyed || (Networking.IsActive && _hub.GameObject.Network.Owner is not null) ) _hub = SBHub.Find();
-		var wire = _hub is null || !_hub.Enabled ? "" : _hub.Board;
+		var wire = _hub is null || !_hub.Enabled || SBGuiPreferences.Hidden() ? "" : _hub.Board;
 		if ( _wire != wire )
 		{
 			Close();

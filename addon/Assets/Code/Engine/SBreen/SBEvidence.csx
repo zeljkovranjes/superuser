@@ -192,34 +192,13 @@ public sealed class SBEvidence
 		{
 			var key = prefix + args[0].Text;
 			if ( !_problems.Remove( key ) ) return false;
-			_state.Menu.ClearProblem( key );
+			if ( !_script.Starting ) _state.Menu.ClearProblem( key );
 			return true;
 		}
 		var permission = args[0].Text;
 		if ( !SBDataValue.LocalPermission( _script.Program, permission ) || !_script.SpendSignal() ) return false;
 		var tag = "[" + _script.Program.Id + "] ";
-		if ( name == "evidence.alert" )
-		{
-			if ( !_state.ChatAlertsOn() ) return false;
-			var text = tag + SBChatText.Clean( args[1].Text, 320 );
-			var scanned = 0;
-			var sent = false;
-			foreach ( var connection in Connection.All )
-			{
-				if ( ++scanned > SuperuserArgumentParser.MaximumOnlinePlayers ) break;
-				var id = SuperuserHostState.PlayerId( connection );
-				if ( id is null || _state.FindPlayer( id ) != connection || !_state.IsStaff( id ) || !_state.Has( id, permission ) ) continue;
-				_state.Notify( host, connection, text );
-				sent = true;
-			}
-			// Only the returned value itself, never a supplied ID or a later read, can annotate a fresh append.
-			if ( sent && args.Count > 3 && args[2] == _latest )
-			{
-				_latest = null;
-				Book.Subtitle( args[2].Text, args[3].Text );
-			}
-			return sent;
-		}
+		if ( name == "evidence.alert" ) return Alert( host, args, tag, permission );
 		if ( !SBParser.IsId( args[1].Text ) ) return false;
 		var problem = new SuperuserMenuModuleProblem();
 		problem.Owner = _script.Program.Id;
@@ -230,9 +209,49 @@ public sealed class SBEvidence
 		problem.Detail = SBChatText.Clean( args[4].Text, 256 );
 		problem.Section = _script.Program.Id;
 		problem.Key = args[1].Text;
-		if ( _state.Menu.Problem( problem ) is not null ) return false;
+		if ( _script.Starting )
+		{
+			var kept = _problems.Count - (_problems.Contains( problem.Id ) ? 1 : 0);
+			if ( SuperuserMenuHost.CheckProblem( problem, kept ) is not null ) return false;
+			System.Action publish = () => { if ( _problems.Contains( problem.Id ) ) _state.Menu.Problem( problem ); };
+			_script.AfterStart( publish );
+		}
+		else if ( _state.Menu.Problem( problem ) is not null ) return false;
 		if ( !_problems.Contains( problem.Id ) ) _problems.Add( problem.Id );
 		return true;
+	}
+
+	bool Alert( SuperuserHost host, List<SBValue> args, string tag, string permission )
+	{
+		if ( !_state.ChatAlertsOn() ) return false;
+		var text = tag + SBChatText.Clean( args[1].Text, 320 );
+		var scanned = 0;
+		var sent = false;
+		List<Connection> waiting = null;
+		foreach ( var connection in Connection.All )
+		{
+			if ( ++scanned > SuperuserArgumentParser.MaximumOnlinePlayers ) break;
+			var id = SuperuserHostState.PlayerId( connection );
+			if ( id is null || _state.FindPlayer( id ) != connection || !_state.IsStaff( id ) || !_state.Has( id, permission ) ) continue;
+			if ( _script.Starting ) (waiting ??= new List<Connection>()).Add( connection );
+			else _state.Notify( host, connection, text );
+			sent = true;
+		}
+		if ( waiting is not null )
+		{
+			System.Action deliver = () =>
+			{
+				foreach ( var player in waiting ) _state.Notify( host, player, text );
+			};
+			_script.AfterStart( deliver );
+		}
+		// Only the returned value itself, never a supplied ID or a later read, can annotate a fresh append.
+		if ( sent && args.Count > 3 && args[2] == _latest )
+		{
+			_latest = null;
+			Book.Subtitle( args[2].Text, args[3].Text );
+		}
+		return sent;
 	}
 
 	string Staff( Connection caller, string permission )

@@ -80,6 +80,19 @@ public static class SBCompiler
 		}
 		var joined = sources.Count == 1 ? sources[0] : string.Join( "\n", sources );
 		CheckSize( joined );
+		var offset = 0;
+		for ( int i = 0; i < sources.Count - 1; i++ )
+		{
+			var open = SBLexer.OpenComment( sources[i] );
+			if ( open >= 0 )
+			{
+				var line = 1;
+				var start = 0;
+				for ( int p = 0; p < offset + open; p++ ) if ( joined[p] == '\n' ) { line++; start = p + 1; }
+				throw new Exception( line + ":" + (offset + open - start + 1) + ": Close the block comment in the same file." );
+			}
+			offset += sources[i].Length + 1;
+		}
 		return joined;
 	}
 
@@ -92,6 +105,41 @@ public static class SBCompiler
 	}
 
 	public static List<string> Signatures() => SBCatalog.Signatures();
+
+	// A single edit, including transposed neighbours. Linear per candidate and bounded by
+	// identifier length: typo diagnostics must stay cheap even on a file full of errors.
+	public static bool Typo( string word, string key )
+	{
+		if ( Math.Abs( word.Length - key.Length ) > 1 || word.Length < 2 ) return false;
+		var at = 0;
+		var n = Math.Min( word.Length, key.Length );
+		while ( at < n && word[at] == key[at] ) at++;
+		if ( at == n ) return true;
+		if ( key.Length == word.Length )
+		{
+			if ( at + 1 < n && key[at] == word[at + 1] && key[at + 1] == word[at] ) at++;
+			at++;
+		}
+		for ( int i = at; i < n; i++ )
+			if ( key[i + key.Length - n] != word[i + word.Length - n] ) return false;
+		return true;
+	}
+
+	public static string Suggest( string name, string context )
+	{
+		foreach ( SBSpec spec in SBCatalog.All() )
+		{
+			if ( context == "call" ? spec.Context == "event" || spec.Context == "view" : spec.Context != context ) continue;
+			if ( Typo( name, spec.Name ) ) return " Did you mean " + spec.Name + "?";
+		}
+		return "";
+	}
+
+	public static string Similar( string name, IEnumerable<string> keys )
+	{
+		foreach ( var key in keys ) if ( Typo( name, key ) ) return " Did you mean " + key + "?";
+		return "";
+	}
 
 	public static SBResult Project( Dictionary<string, string> files )
 	{

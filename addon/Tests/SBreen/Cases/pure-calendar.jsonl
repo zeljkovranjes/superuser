@@ -1,0 +1,41 @@
+{"fn":"date.unix","ctx":"pure","src":"SBCalendarTests.csx:39  Check( failures, \"date.unix\", I( -62135596800L ), I( 1 ), I( 1 ), I( 1 ) );","script":"SBCalendarTests.Run","expect":"pass"}
+{"fn":"date.iso","ctx":"pure","src":"SBCalendarTests.csx:42  Check( failures, \"date.iso\", S( \"0001-01-01T00:00:00Z\" ), I( -62135596800L ) );","script":"SBCalendarTests.Run","expect":"pass"}
+{"fn":"date.valid_iso","ctx":"pure","src":"SBCalendarTests.csx:46  Check( failures, \"date.valid_iso\", B( true ), S( \"2000-02-29\" ) );","script":"SBCalendarTests.Run","expect":"pass"}
+{"fn":"date.parse_iso","ctx":"pure","src":"SBCalendarTests.csx:47  Check( failures, \"date.parse_iso\", I( -1 ), S( \"1969-12-31T23:59:59Z\" ) );","script":"SBCalendarTests.Run","expect":"pass"}
+{"fn":"date.offset","ctx":"pure","src":"SBCalendarTests.csx:53  Check( failures, \"date.offset\", S( \"-00:30\" ), I( -30 ) );","script":"SBCalendarTests.Run","expect":"pass"}
+{"fn":"date.parse_offset","ctx":"pure","src":"SBCalendarTests.csx:54  Check( failures, \"date.parse_offset\", I( -210 ), S( \"-03:30\" ) );","script":"SBCalendarTests.Run","expect":"pass"}
+{"fn":"date.ymd","ctx":"pure","src":"SBCalendarTests.csx:57  Check( failures, \"date.ymd\", S( \"2000-12-31\" ), I( 978220800 ) );","script":"SBCalendarTests.Run","expect":"pass"}
+{"fn":"date.clock","ctx":"pure","src":"SBCalendarTests.csx:58  Check( failures, \"date.clock\", S( \"00:07:03\" ), leap, I( 60 ) );","script":"SBCalendarTests.Run","expect":"pass"}
+{"fn":"date.year","ctx":"pure","src":"SBCalendarTests.csx:59  Check( failures, \"date.year\", I( 1969 ), I( 0 ), I( -1 ) );","script":"SBCalendarTests.Run","expect":"pass"}
+{"fn":"date.month","ctx":"pure","src":"SBCalendarTests.csx:60  Check( failures, \"date.month\", I( 3 ), leap, I( 60 ) );","script":"SBCalendarTests.Run","expect":"pass"}
+{"fn":"date.day","ctx":"pure","src":"SBCalendarTests.csx:61  Check( failures, \"date.day\", I( 29 ), leap );","script":"SBCalendarTests.Run","expect":"pass"}
+{"fn":"date.hour","ctx":"pure","src":"SBCalendarTests.csx:62  Check( failures, \"date.hour\", I( 23 ), leap );","script":"SBCalendarTests.Run","expect":"pass"}
+{"fn":"date.minute","ctx":"pure","src":"SBCalendarTests.csx:63  Check( failures, \"date.minute\", I( 7 ), leap );","script":"SBCalendarTests.Run","expect":"pass"}
+{"fn":"date.second","ctx":"pure","src":"SBCalendarTests.csx:64  Check( failures, \"date.second\", I( 3 ), leap );","script":"SBCalendarTests.Run","expect":"pass"}
+{"fn":"date.second_of_day","ctx":"pure","src":"SBCalendarTests.csx:65  Check( failures, \"date.second_of_day\", I( 86399 ), I( -1 ) );","script":"SBCalendarTests.Run","expect":"pass"}
+{"fn":"date.weekday","ctx":"pure","src":"SBCalendarTests.csx:66  Check( failures, \"date.weekday\", I( 4 ), leap );","script":"SBCalendarTests.Run","expect":"pass"}
+{"fn":"date.day_of_year","ctx":"pure","src":"SBCalendarTests.csx:67  Check( failures, \"date.day_of_year\", I( 60 ), leap );","script":"SBCalendarTests.Run","expect":"pass"}
+{"fn":"date.iso_week","ctx":"pure","src":"SBCalendarTests.csx:68  Check( failures, \"date.iso_week\", I( 53 ), I( 1609459200 ) );","script":"SBCalendarTests.Run","expect":"pass"}
+{"fn":"date.iso_year","ctx":"pure","src":"SBCalendarTests.csx:69  Check( failures, \"date.iso_year\", I( 2020 ), I( 1609459200 ) );","script":"SBCalendarTests.Run","expect":"pass"}
+{"fn":"date.is_leap","ctx":"pure","src":"SBCalendarTests.csx:72  Check( failures, \"date.is_leap\", B( true ), I( 2000 ) );","script":"SBCalendarTests.Run","expect":"pass"}
+{"fn":"date.days_in_month","ctx":"pure","src":"SBCalendarTests.csx:74  Check( failures, \"date.days_in_month\", I( 28 ), I( 1900 ), I( 2 ) );","script":"SBCalendarTests.Run","expect":"pass"}
+{"fn":"date.start_of_day","ctx":"pure","src":"SBCalendarTests.csx:76  Check( failures, \"date.start_of_day\", I( -82800 ), I( 0 ), I( -60 ) );","script":"SBCalendarTests.Run","expect":"pass"}
+{"fn":"date.start_of_week","ctx":"pure","src":"SBCalendarTests.csx:77  Check( failures, \"date.start_of_week\", I( 1708905600 ), leap );","script":"SBCalendarTests.Run","expect":"pass"}
+{"fn":"date.start_of_month","ctx":"pure","src":"SBCalendarTests.csx:78  Check( failures, \"date.start_of_month\", I( 1706745600 ), leap );","script":"SBCalendarTests.Run","expect":"pass"}
+{"fn":"date.start_of_year","ctx":"pure","src":"SBCalendarTests.csx:79  Check( failures, \"date.start_of_year\", I( 1704067200 ), leap );","script":"SBCalendarTests.Run","expect":"pass"}
+{"fn":"date.at_time","ctx":"pure","src":"SBCalendarTests.csx:80  Check( failures, \"date.at_time\", I( 1709193600 ), leap, I( 28800 ) );","script":"SBCalendarTests.Run","expect":"pass"}
+{"fn":"date.add_months","ctx":"pure","src":"SBCalendarTests.csx:81  Check( failures, \"date.add_months\", I( 1709193600 ), I( 1706688000 ), I( 1 ) );","script":"SBCalendarTests.Run","expect":"pass"}
+{"fn":"date.days_between","ctx":"pure","src":"SBCalendarTests.csx:83  Check( failures, \"date.days_between\", I( -1 ), I( 0 ), I( -1 ) );","script":"SBCalendarTests.Run","expect":"pass"}
+{"fn":"duration.clock","ctx":"pure","src":"SBCalendarTests.csx:97  Check( failures, \"duration.clock\", S( \"25:01:05\" ), I( 90065 ) );","script":"SBCalendarTests.Run","expect":"pass"}
+{"fn":"duration.parse_clock","ctx":"pure","src":"SBCalendarTests.csx:98  Check( failures, \"duration.parse_clock\", I( 90065 ), S( \"25:01:05\" ) );","script":"SBCalendarTests.Run","expect":"pass"}
+{"fn":"duration.parse_compound","ctx":"pure","src":"SBCalendarTests.csx:103  Check( failures, \"duration.parse_compound\", I( 788645 ), S( \"1w2d3h4m5s\" ) );","script":"SBCalendarTests.Run","expect":"pass"}
+{"fn":"duration.countdown","ctx":"pure","src":"SBCalendarTests.csx:107  Check( failures, \"duration.countdown\", S( \"1:00\" ), SBDataValue.Number( 59.01 ) );","script":"SBCalendarTests.Run","expect":"pass"}
+{"fn":"duration.stopwatch","ctx":"pure","src":"SBCalendarTests.csx:109  Check( failures, \"duration.stopwatch\", S( \"61:01.005\" ), I( 3661005 ) );","script":"SBCalendarTests.Run","expect":"pass"}
+{"fn":"duration.progress","ctx":"pure","src":"SBCalendarTests.csx:110  Check( failures, \"duration.progress\", SBDataValue.Number( 0.25 ), I( 10 ), I( 4 ), I( 11 ) );","script":"SBCalendarTests.Run","expect":"pass"}
+{"fn":"schedule.period_start","ctx":"pure","src":"SBCalendarTests.csx:121  Check( failures, \"schedule.period_start\", I( -7 ), I( 0 ), I( 10 ), I( 3 ) );","script":"SBCalendarTests.Run","expect":"pass"}
+{"fn":"schedule.next_period","ctx":"pure","src":"SBCalendarTests.csx:122  Check( failures, \"schedule.next_period\", I( 13 ), I( 3 ), I( 10 ), I( 3 ) );","script":"SBCalendarTests.Run","expect":"pass"}
+{"fn":"schedule.crossings","ctx":"pure","src":"SBCalendarTests.csx:123  Check( failures, \"schedule.crossings\", I( 2 ), I( -7 ), I( 13 ), I( 10 ), I( 3 ) );","script":"SBCalendarTests.Run","expect":"pass"}
+{"fn":"schedule.next_daily","ctx":"pure","src":"SBCalendarTests.csx:126  Check( failures, \"schedule.next_daily\", I( 86400 ), I( 0 ), I( 0 ) );","script":"SBCalendarTests.Run","expect":"pass"}
+{"fn":"schedule.next_weekly","ctx":"pure","src":"SBCalendarTests.csx:128  Check( failures, \"schedule.next_weekly\", I( 388800 ), I( 0 ), S( \"31\" ), I( 43200 ) );","script":"SBCalendarTests.Run","expect":"pass"}
+{"fn":"schedule.next_monthly","ctx":"pure","src":"SBCalendarTests.csx:131  Check( failures, \"schedule.next_monthly\", I( 1709193600 ), I( 1706688000 ), I( 31 ), I( 28800 ) );","script":"SBCalendarTests.Run","expect":"pass"}
+{"fn":"schedule.in_hours","ctx":"pure","src":"SBCalendarTests.csx:133  Check( failures, \"schedule.in_hours\", B( true ), I( 0 ), I( 82800 ), I( 3600 ), I( -60 ) );","script":"SBCalendarTests.Run","expect":"pass"}

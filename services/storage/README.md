@@ -24,6 +24,34 @@ What to know before you use it:
   console shows its address. A service or proxy that logs addresses keeps those pieces too.
 - Use one access key per database.
 
+## Backups and older versions
+
+Use **Storage → Backup** for a single up-to-date database file. If copying the data folder after a crash,
+keep `store.db`, `store.db.bak` and `store.db.log` together. Older Superuser versions ignore the log and
+see only the last checkpoint, so recent changes (including bans and removals) can be missing. Restart on
+the current version first, then run `storage flush` or shut down cleanly before downgrading. Never run
+two servers from the same data folder or put a database backup next to an unrelated log.
+If `store.db.claiming` exists, keep it beside the matching database and log. It prevents an
+interrupted ownership claim from granting access. If another version changed the saved journal
+in the meantime, Superuser puts the old pending commands in `superuser/damaged/journal/`
+instead of applying them over the newer changes.
+On a healthy sharded server, command changes are written within one second and other data within ten.
+A claim waits for its write before granting ownership. If a write fails, other changes stay in force
+in memory and Superuser retries. The game cannot force writes to physical disk, so a power loss or
+a crash before the next save can still lose changes.
+
+Superuser 0.1.16 reads each module version’s own key/value and ledger files. Later versions
+share one working copy across releases of the same module. Before another release changes
+key/value data, Superuser saves the previous writer’s values in its version file for
+`kv.previous`. Reading an old file does not change it. Ledger pages have no version snapshots.
+Going back to 0.1.16 can therefore show older values or no values for a new release. Changes
+made in 0.1.16 do not replace a newer shared copy when you upgrade again. Back up the database
+before switching versions and keep both backups if you need to reconcile changes.
+
+If the log belongs to a different database, Superuser keeps it as `store.db.log.<id>.orphan` and
+opens the database without applying those changes. A damaged copy replaced during recovery is kept
+as `store.db.damaged`. Save these files with the rest of the folder before attempting repairs.
+
 ## Setting it up in game
 
 1. Make an access key (the **Generate key** button on the Storage page, or 32 to 128 random letters and digits) and

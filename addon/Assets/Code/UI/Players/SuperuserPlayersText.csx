@@ -104,7 +104,7 @@ public static class SuperuserPlayersText
 			case "slay": return SuperuserLocale.Text( "Kill this player now." );
 			case "respawn": return SuperuserLocale.Text( "Respawn this player at a spawn point." );
 			case "kick": return "Disconnect this player now. They can join again.";
-			case "gag": return "Stop their voice, and drop their public chat, for the length.";
+			case "gag": return "Mute their public chat and, in supported games, their voice.";
 			case "ungag": return "Let them speak again.";
 			case "warn": return "Record a warning; they see it in chat. Warnings add up to the escalation rules.";
 			case "ban": return "Ban this Steam ID for the length, or permanently. Works offline too.";

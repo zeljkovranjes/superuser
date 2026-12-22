@@ -12,14 +12,18 @@ public sealed class SuperuserClaim
 
 	public bool IsOpen => _code is not null;
 
-	/// <summary>Older servers have no claimant marker. Only an existing saved owner with console access may confirm it.</summary>
+	/// <summary>
+	/// Older servers have no claimant marker. Only an existing saved owner with console access may confirm it. The server's
+	/// own connection can appear after Superuser is ready, so the host asks again until the claim is open.
+	/// </summary>
 	public void Begin( SuperuserHostState state )
 	{
-		if ( state.Data.Owners.ClaimedBy != "" || Connection.Local is null || !Connection.Local.IsDedicatedServer ) return;
+		if ( _code is not null || state.Data.Owners.ClaimedBy != "" || Connection.Local is null || !Connection.Local.IsDedicatedServer ) return;
 		_code = Guid.NewGuid().ToString().Replace( "-", "" ).Substring( 0, 12 );
 		var claim = new SuperuserCommandDescriptor( "claim", "admin.claim", "Become this server's owner with the code from the server console.", SuperuserExecutionPolicy.ChangesState )
 			.Argument( SuperuserArgumentDescriptor.Text( "code", "The code the server printed." ) );
 		state.Dispatcher.Register( claim, Owner, true );
+		state.CatalogsChanged();
 		if ( state.Data.Owners.Count > 0 )
 			Log.Info( $"Superuser: to confirm the original owner on this older server, join as a saved owner and run /claim {_code} once. Only the confirmed owner can demote other saved owners." );
 		else Log.Info( $"Superuser: this server has no owner yet. Join it and run /claim {_code} in Superuser's command bar to become its owner. The code works once." );

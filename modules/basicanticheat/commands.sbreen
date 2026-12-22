@@ -44,7 +44,7 @@ command "acrevoke"(target:player) {
 }
 // Only authenticated, trusted callers can grant bounded grace. Never shorten it.
 on("hooks.request")(sender,target,topic,data) {
-	if topic!="exempt" || sender=="" || !text.contains(","+settings.trusted+",",","+sender+",") { return; }
+	if topic!="exempt" || !exports.trusts(settings.trusted,sender) { return; }
 	let split=text.index(data,":");
 	if split<1 { return; }
 	let category=text.slice(data,0,split);

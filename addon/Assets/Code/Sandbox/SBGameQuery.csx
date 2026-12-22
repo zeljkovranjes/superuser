@@ -12,7 +12,7 @@ public static class SBGameQuery
 		if ( adapter is null || host.State != instance.State || !SuperuserHost.IsHostMachine() || !instance.State.IsReady )
 			throw new Exception( "No active Sandbox host." );
 		var actions = adapter.Actions;
-		if ( name == "game.map" ) return new SBValue( "string", CurrentMap( adapter.Scene ) );
+		if ( name == "game.map" ) return MapName( adapter.Scene );
 		if ( name == "game.mapKey" ) return SBDataValue.Text( SuperuserReplayMap.Fingerprint( adapter.Scene ) );
 		if ( name == "game.pendingMap" ) return new SBValue( "string", actions is null ? "" : actions.PendingMap );
 		if ( name == "game.mapSeconds" ) return Count( actions is null ? 0 : actions.MapSeconds );
@@ -67,6 +67,16 @@ public static class SBGameQuery
 			case "vz": return velocity.z;
 		}
 		throw new Exception( "Unknown movement stat." );
+	}
+
+	// Many maps, Flatgrass included, are scenes without a map package. Give their name, never a file path.
+	static SBValue MapName( Scene scene )
+	{
+		var map = CurrentMap( scene );
+		if ( map != "" ) return new SBValue( "string", map );
+		map = Networking.MapName;
+		if ( string.IsNullOrEmpty( map ) || map.Contains( '/' ) || map.Contains( '\\' ) ) map = scene.Name ?? "";
+		return SBDataValue.Label( map );
 	}
 
 	static string CurrentMap( Scene scene )

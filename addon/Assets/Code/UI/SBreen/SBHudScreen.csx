@@ -63,7 +63,7 @@ public sealed class SBHudScreen : PanelComponent
 	{
 		if ( _messages is null || GameObject.IsDestroyed ) return;
 		if ( _host is null || !_host.IsValid() ) _host = SuperuserHost.Find( Scene );
-		var visible = _host is not null && !Game.IsPaused && !Game.IsMainMenuVisible && !Game.IsOnMenu;
+		var visible = _host is not null && !SBGuiPreferences.Hidden() && !Game.IsPaused && !Game.IsMainMenuVisible && !Game.IsOnMenu;
 		Show( Panel, visible );
 		if ( !visible ) return;
 		if ( _state.Banner is not null && _banner is null ) _banner = _messages.AddChild( new SBHudStrip( true ) );
