@@ -28,6 +28,11 @@ public sealed class SuperuserAddons
 	public SuperuserAddonViews Views { get; private set; } = new SuperuserAddonViews();
 	public SuperuserAddonNews News { get; private set; } = new SuperuserAddonNews();
 
+	SuperuserRateLimiter _notices = new SuperuserRateLimiter( 10, 1 );
+
+	/// <summary>Whether staff may be told something more now: one addon in a loop must not fill their chat.</summary>
+	public bool MayNotify() => _notices.Allow( "staff", RealTime.NowDouble, 1 );
+
 	/// <summary>How many actions of addons are running inside one another: one that answers its own ban with another ban must end.</summary>
 	public int Depth { get; set; }
 	public bool TooDeep => Depth >= MaximumDepth;

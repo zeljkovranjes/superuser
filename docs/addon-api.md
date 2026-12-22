@@ -360,7 +360,7 @@ if ( !result.IsOk ) Superuser.Reply( result.Message );
 | Call on `Superuser` | Meaning |
 |---|---|
 | `Notify( player, text )` | A line in one player's chat. |
-| `NotifyStaff( text )` | A line for staff who read the audit log. |
+| `NotifyStaff( text )` | A line for staff who read the audit log. All addons together may send 10 at once, then one a second. |
 | `JoinAlert( player, text, permission )` | Adds a line to the alert staff get about a player who joined. |
 | `MenuProblem( id, permission, severity, title, detail, section, key )`, `MenuProblemClear( id )` | A problem on Home until you clear it. The ID starts with yours and a dot; `severity` is `red` or `amber`. |
 
@@ -396,7 +396,6 @@ on("hook:commend@1.0.0+/given")(id) { print(id) }
 
 | Call on `Superuser` | Meaning |
 |---|---|
-| `Run( caller, line )` | On a player's machine: sends a command line as if they typed it. On the server: runs it for the player whose command or request you are handling, and for nobody else. |
 | `Cancel()` | Stops the event you are handling. |
 | `JoinRepeats()` | Inside `OnJoin`: true when the player was already here and your addon just started. |
 | `Own( gameObject )` | Keeps an object you made through the game's map cleanup. |

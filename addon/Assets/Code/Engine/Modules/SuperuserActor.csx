@@ -60,7 +60,8 @@ public sealed class SuperuserActor
 	/// </summary>
 	public SuperuserCommandResult SetRank( string steamId, string rank, long minutes )
 	{
-		if ( IsServer && rank == SuperuserGroup.OwnerId ) return SuperuserCommandResult.Refused( "denied", "An addon can't make someone an owner." );
+		// As /rank reads it: "Owner" is the same rank
+		if ( IsServer && (rank ?? "").Trim().ToLowerInvariant() == SuperuserGroup.OwnerId ) return SuperuserCommandResult.Refused( "denied", "An addon can't make someone an owner." );
 		var tokens = new List<string> { "rank", steamId, rank ?? "" };
 		if ( minutes > 0 ) tokens.Add( Length( minutes ) );
 		return Run( SuperuserPermissions.RanksManage, steamId, tokens );
@@ -87,7 +88,8 @@ public sealed class SuperuserActor
 		{
 			if ( !SuperuserAddonRules.List( entry.Declared ).Contains( permission ) )
 				return SuperuserCommandResult.Refused( "denied", $"Declare {permission} in Permissions() first: an owner approves what an addon may do on its own." );
-			if ( state.Resolver.RankGroup( target ) == SuperuserGroup.OwnerId ) return SuperuserCommandResult.Refused( "denied", "An addon can't act against an owner." );
+			// Also an owner who is testing a lower rank
+			if ( state.Resolver.TargetImmunity( target ) >= SuperuserOwners.OwnerImmunity ) return SuperuserCommandResult.Refused( "denied", "An addon can't act against an owner." );
 		}
 		// Kept past the command or request it was made for: the player isn't asking for anything any more
 		else if ( state.Modules.Acting != _addon || state.Modules.ActingCaller != _caller )

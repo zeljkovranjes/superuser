@@ -1,8 +1,8 @@
 /// <summary>
 /// Addon API. What an addon asks Superuser for. On the server: register commands, permissions, settings, UI and routes
 /// (in Start), read a command's arguments and reply (in OnCommand), read settings, ranks and punishments, cancel the
-/// event being handled, and message players. On a player's machine only <see cref="Run"/> and <see cref="Ask"/> work:
-/// they ask the server, which checks everything again. The public members are the contract and change only with
+/// event being handled, and message players. On a player's machine only <see cref="Ask"/> works:
+/// it asks the server, which checks everything again. The public members are the contract and change only with
 /// <see cref="ApiVersion"/>; internal ones belong to Superuser and can change with any version.
 /// </summary>
 public static class Superuser
@@ -10,12 +10,8 @@ public static class Superuser
 	/// <summary>The version of the addon API this Superuser has.</summary>
 	public const int ApiVersion = SuperuserModulePlan.CurrentApi;
 
-	/// <summary>
-	/// On a player's machine: sends a command line for that player, as if they typed it, and shows them the answer
-	/// (<c>caller</c> is ignored). On the server: runs it for the player whose command or request you are handling, and
-	/// for nobody else. To act on your own there, use <see cref="SuperuserModule.AsServer"/>.
-	/// </summary>
-	public static void Run( Connection caller, string line )
+	/// <summary>Runs a command line on the host as <c>caller</c> (null: the server console) and answers them privately. Elsewhere it asks the host as the local player.</summary>
+	internal static void Run( Connection caller, string line )
 	{
 		var host = SuperuserHost.Find( Game.ActiveScene );
 		if ( host is null ) throw new Exception( "Superuser isn't running in this scene." );
@@ -24,17 +20,10 @@ public static class Superuser
 			host.Ask( SuperuserRequest.Write( Guid.NewGuid().ToString(), line ?? "" ) );
 			return;
 		}
-		if ( caller is null || caller != host.State.Modules.ActingCaller )
-			throw new Exception( "On the server, Run works only for the player whose command or request you are handling. Use AsServer() to act on your own." );
-		var addons = host.State.Modules.Addons;
-		if ( addons.TooDeep ) throw new Exception( "Too many commands started one another." );
-		addons.Depth++;
-		try
-		{
-			var result = SuperuserCommandRunner.Run( host.State, host, caller, line );
-			host.SendAnswer( caller, SuperuserCommandRunner.ResultJson( "", result ) );
-		}
-		finally { addons.Depth--; }
+
+		var result = SuperuserCommandRunner.Run( host.State, host, caller, line );
+		if ( caller is null ) Log.Info( "Superuser: " + result.Message );
+		else host.SendAnswer( caller, SuperuserCommandRunner.ResultJson( "", result ) );
 	}
 
 	/// <summary>
@@ -613,8 +602,10 @@ public static class Superuser
 		if ( refused is not null ) throw new Exception( refused );
 	}
 
+	/// <summary>Takes a problem off Home. Superuser's own can't be cleared.</summary>
 	public static void MenuProblemClear( string id )
 	{
+		if ( (id ?? "").StartsWith( "superuser." ) ) return;
 		State().Menu.ClearProblem( id ?? "" );
 	}
 
@@ -839,10 +830,14 @@ public static class Superuser
 		return record is null ? null : new SuperuserPunishment( record, SuperuserHostState.Now() );
 	}
 
-	/// <summary>A line in the chat of every online staff member who reads the audit log, also kept for those who join later.</summary>
+	/// <summary>
+	/// A line in the chat of every online staff member who reads the audit log, also kept for those who join later. All
+	/// addons together may send 10 at once and then one a second; more are dropped.
+	/// </summary>
 	public static void NotifyStaff( string text )
 	{
 		var state = State();
+		if ( !state.Modules.Addons.MayNotify() ) return;
 		state.InformStaff( SuperuserHost.Find( Game.ActiveScene ), SBChatText.Clean( text ?? "", 256 ) );
 	}
 

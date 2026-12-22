@@ -470,7 +470,7 @@ public sealed class SuperuserModules
 		if ( _entries.Count == 0 ) return SuperuserCommandResult.Success( "No modules are installed." );
 		var lines = new List<string>();
 		foreach ( var entry in _entries )
-			lines.Add( $"{Label( entry )} {entry.Version} by {entry.Author}: {entry.State}{(entry.Reason == "" ? "" : " (" + entry.Reason + ")")}" );
+			lines.Add( $"{Label( entry )} {entry.Version} by {(entry.Author == "" ? "unknown" : entry.Author)}{(entry.External ? ", external addon from " + SuperuserAddonRules.PackageWords( entry.Package ) : "")}: {entry.State}{(entry.Reason == "" ? "" : " (" + entry.Reason + ")")}" );
 		return SuperuserCommandResult.Success( string.Join( "\n", lines ) );
 	}
 
@@ -480,6 +480,10 @@ public sealed class SuperuserModules
 		var index = Index( dispatch.Owner );
 		if ( index < 0 || !_entries[index].IsRunning ) return SuperuserCommandResult.Refused( "unsupported", $"The module behind /{dispatch.Command.Name} isn't running." );
 		var invocation = new SuperuserInvocation( caller, dispatch.Arguments, dispatch.Targets );
+		// A command can run another one: the outer one goes on with its own arguments, replies and caller
+		var outer = state.Invocation;
+		var acting = Acting;
+		var actingCaller = ActingCaller;
 		state.BeginInvocation( invocation );
 		Acting = _entries[index].External ? dispatch.Owner : "";
 		ActingCaller = caller;
@@ -491,9 +495,9 @@ public sealed class SuperuserModules
 		finally
 		{
 			End( index, started, "OnCommand" );
-			Acting = "";
-			ActingCaller = null;
-			state.EndInvocation();
+			Acting = acting;
+			ActingCaller = actingCaller;
+			state.BeginInvocation( outer );
 		}
 
 		var replies = invocation.Replies();
@@ -1081,7 +1085,11 @@ public sealed class SuperuserModules
 		return string.Join( ", ", parts );
 	}
 
-	public static string Label( SuperuserModuleEntry entry ) => entry.Title == "" || entry.Title == entry.Id ? entry.Id : $"{entry.Title} ({entry.Id})";
+	public static string Label( SuperuserModuleEntry entry )
+	{
+		if ( entry.Id == "" ) return entry.Title;
+		return entry.Title == "" || entry.Title == entry.Id ? entry.Id : $"{entry.Title} ({entry.Id})";
+	}
 }
 
 /// <summary>
