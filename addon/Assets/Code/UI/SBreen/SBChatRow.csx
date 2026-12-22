@@ -140,6 +140,7 @@ public sealed class SBChatRow
 			else if ( kind == "timestamp" ) Span( view, piece, piece.Text, "sb-chat-time" );
 			else Body( view, piece );
 		}
+		if ( design.Columns && design.Get( "flow" ) != "Stacked" ) Lead();
 		if ( _media != "" || view.Previewing && Sample != "" && layout.Media )
 		{
 			// Keep the author and the caption on their text baseline, independent of the image height.
@@ -175,6 +176,22 @@ public sealed class SBChatRow
 		}
 		System.Action copy = () => { view.SelectCopy( SBChatText.Body( Segments ) ); };
 		tools.AddChild( new SuperuserIconButton( "copy", SuperuserLocale.Text( "Copy message" ), "Ctrl+C", copy ) ).AcceptsFocus = false;
+	}
+
+	// A label's baseline is its bottom edge. Measure the opening text by one line of the same font, so the name
+	// beside it stays on the first line when the text wraps.
+	void Lead()
+	{
+		foreach ( var line in _lines.Children )
+		{
+			if ( !line.HasClass( "sb-chat-line" ) ) continue;
+			if ( line.ChildrenCount == 0 || !(line.GetChild( 0 ) is Sandbox.UI.Label text) ) return;
+			var lead = line.AddChild<Sandbox.UI.Panel>( "chat-lead" );
+			line.SetChildIndex( lead, 0 );
+			Literal( lead.AddChild<Sandbox.UI.Panel>( "chat-strut" ), "I", text.Classes );
+			text.Parent = lead;
+			return;
+		}
 	}
 
 	public void Author( Sandbox.UI.Label label )

@@ -432,6 +432,8 @@
 		.sb-chat-bubble.beside .chat-lines { flex-shrink: 1; }
 		.sb-chat-attachment, .sb-media.inline, .sb-chat-sample { max-width: 100%; min-width: 0; }
 		.sb-chat-span { word-break: break-word; }
+		.chat-lead { flex-direction: column; min-width: 0; max-width: 100%; }
+		.chat-strut { height: 0; flex-shrink: 0; align-items: flex-start; opacity: 0; pointer-events: none; > label { flex-shrink: 0; } }
 		.chat-track.hidden, .chat-band.hidden { display: none; }
 	}
 	&.idle .chat-open-only, &.open .chat-closed-only { display: none; }
