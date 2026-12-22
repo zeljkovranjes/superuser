@@ -43,6 +43,28 @@ public static class SBWorkbenchTests
 		return failures;
 	}
 
+	// A page that is drawn over several frames shows what one pass shows, and an edit in between is never lost.
+	static void Slices( List<string> failures )
+	{
+		var program = SBCompiler.Compile( SBCompiler.Compile( Header + Page + Bench + "ui.end() " + Panel
+			+ "on(\"gui.open\")(s){gui.set(\"name\",\"old\")} on(\"gui.change\")(s,id,v){gui.set(id,v)} on(\"gui.render\")(s){" + Frame
+			+ "gui.region(\"inspector\") for i in 0..20 { gui.field(\"f\"+i,\"text\",\"Field\",gui.get(\"name\")) } gui.end() "
+			+ "gui.region(\"screen\",\"Preview\",\"stage\") gui.box() gui.text(gui.get(\"name\"),\"\",\"sample\") gui.end() gui.end() gui.end()}" ).GuiSource );
+		var id = SBDataValue.Text( "tools" );
+		var run = new SBGuiRun( program, program.Gui.Surfaces["tools"], new SBGuiState(), new SBGuiReadout() ) { Workbench = true };
+		run.Fire( "gui.open", id );
+		var frames = 1;
+		while ( !run.Render( 1, 1 ) && frames < 1000 ) frames++;
+		if ( frames < 20 || run.Tree.Nodes["f19"].Text != "old" || run.Tree.Nodes["sample"].Text != "old" || run.Pending ) failures.Add( "A page drawn in steps differs from one drawn at once, after " + frames + " steps." );
+		run.Fire( "gui.change", id, SBDataValue.Text( "name" ), SBDataValue.Text( "new" ) );
+		for ( int i = 0; i < 8; i++ ) if ( run.Render( 2, 1 ) ) failures.Add( "The page finished before its last step." );
+		run.Fire( "gui.change", id, SBDataValue.Text( "name" ), SBDataValue.Text( "newest" ) );
+		if ( run.Drawing || !run.Pending || run.Tree.Nodes.Count != 25 ) failures.Add( "An edit met a half drawn page." );
+		if ( !run.Render( 2, 1 ) ) failures.Add( "The page an edit completed was never shown." );
+		for ( int i = 0; i < 1000 && run.Pending; i++ ) run.Render( 3, 1 );
+		if ( run.Tree.Nodes["f0"].Text != "newest" || run.Tree.Nodes["f19"].Text != "newest" || run.Tree.Nodes["sample"].Text != "newest" ) failures.Add( "An edit made while the page was drawing got lost." );
+	}
+
 	static void Reject( List<string> failures, string source )
 	{
 		try { SBCompiler.Compile( source ); }
@@ -168,6 +190,7 @@ public static class SBWorkbenchTests
 	{
 		var failures = Example();
 		Permissions( failures );
+		Slices( failures );
 		Limits( failures );
 		Fields( failures );
 		return failures;

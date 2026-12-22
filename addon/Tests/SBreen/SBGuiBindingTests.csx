@@ -41,7 +41,7 @@ public sealed class SBGuiBindingTests : SBHost
 		run.Fire( "gui.drag", SBDataValue.Text( "canvas" ), SBDataValue.Text( "move" ), SBDataValue.Number( 7 ), SBDataValue.Number( 4 ) );
 		if ( !run.Render( 2 ) || run.Tree.Nodes["square"].Inline["left"] != "10px" || run.Designs.Active.Get( "left" ) != "3" ) failures.Add( "The drag did not redraw, or mutated the live value." );
 		var rejected = false;
-		try { SBGuiBinding.Css( "background:url(https://example.org)", null, "" ); }
+		try { SBGuiCss.Parse( SBGuiBinding.Css( "background:url(https://example.org)", null, "" ) ); }
 		catch ( Exception error ) { rejected = error.Message.Contains( "unsupported" ); }
 		if ( !rejected ) failures.Add( "Runtime CSS accepted a resource loader." );
 		return failures;
