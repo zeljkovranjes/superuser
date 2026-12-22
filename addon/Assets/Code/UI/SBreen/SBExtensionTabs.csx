@@ -207,6 +207,7 @@ public sealed class SBExtensionCard : Sandbox.UI.Panel
 		heading.AddClass( "home-heading" );
 		_title = SuperuserText.Clip( heading.AddChild( new Sandbox.UI.Label( "", "home-heading-text" ) ) );
 		heading.SetChildIndex( _title, 0 );
+		if ( SuperuserAddonMark.Has( SuperuserMenuSections.Data( this ), view.Module ) ) SuperuserAddonMark.Icon( heading );
 		_page = AddChild( new SBPage( false ) );
 		_page.Target = "";
 	}

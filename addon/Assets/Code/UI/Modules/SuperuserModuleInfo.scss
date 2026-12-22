@@ -38,6 +38,8 @@
 		word-break: break-all;
 		flex-shrink: 0;
 	}
+	.module-external { flex-shrink: 0; white-space: normal; font-size: $fs-label; line-height: 18px; color: $text-2; }
+	.module-external-notice { color: $amber; }
 	.module-purpose { font-size: $fs-body; line-height: 20px; color: $text-strong; }
 	.module-facts, .module-package, .module-actions, .module-dependency, .module-signature
 	{

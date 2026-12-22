@@ -36,6 +36,7 @@ public sealed class SuperuserVanish
 		if ( unsaved is not null ) return SuperuserCommandResult.Refused( "failed", "Not saved: " + unsaved );
 		if ( on ) _vanished.Add( actor );
 		else _vanished.Remove( actor );
+		state.Modules.Addons.News.Add( on ? "vanished" : "visible", actor );
 		Publish( state, host );
 		return on
 			? SuperuserCommandResult.Undoable( VanishedText, "unvanish" )
@@ -88,6 +89,7 @@ public sealed class SuperuserVanish
 	{
 		state.Audit( Guid.NewGuid().ToString(), SuperuserAuditStage.Outcome, SuperuserRankResolver.Console, "Console", "unvanish", "", new List<string> { id },
 			"success", $"{name}'s vanish ended: {why}." );
+		state.Modules.Addons.News.Add( "visible", id );
 	}
 
 	// Who is vanished, and the online players who may see them (only worked out while someone is vanished)

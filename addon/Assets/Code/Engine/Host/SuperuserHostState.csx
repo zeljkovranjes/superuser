@@ -65,6 +65,7 @@ public sealed class SuperuserHostState
 	int _catalogNumber;
 	Dictionary<string, float> _slowNoticed = new Dictionary<string, float>();
 	SuperuserRateLimiter _limiter = new SuperuserRateLimiter( 8, 1 );
+	SuperuserRateLimiter _addonLimiter = new SuperuserRateLimiter( 30, 20 );
 	HashSet<string> _gagged = new HashSet<string>();
 	Dictionary<string, string> _muteReasons;
 	List<string> _notices = new List<string>();
@@ -475,6 +476,7 @@ public sealed class SuperuserHostState
 		var key = connection.Id.ToString();
 		ForgetPlayer( key );
 		_limiter.Forget( key );
+		_addonLimiter.Forget( key );
 		_answered.Forget( key );
 		ForgetCatalog( key );
 		_slowNoticed.Remove( key );
@@ -493,6 +495,7 @@ public sealed class SuperuserHostState
 		Evasion.Left( connection );
 		// A departure found by polling has lost its Steam ID: the one it arrived with is kept
 		if ( steamId is not null ) JoinWatch.Left( steamId );
+		if ( steamId is not null ) Modules.Addons.Routes.Forget( steamId );
 		Departures.Left( key, Now(), leftVanished );
 		// Only players the modules were told joined, once: a departure found by polling has lost its Steam ID
 		if ( _joined.Remove( key ) ) Modules.Leave( this, connection );
@@ -1078,6 +1081,9 @@ public sealed class SuperuserHostState
 		return _limiter.Allow( caller.Id.ToString(), RealTime.Now, 1 );
 	}
 
+	/// <summary>All requests to external addons together: a player can't fill the server's frame through many routes at once.</summary>
+	public bool SpendAddonRequest( Connection caller ) => _addonLimiter.Allow( caller.Id.ToString(), RealTime.Now, 1 );
+
 	bool AcceptCommand( SuperuserHost host, Connection caller, string key )
 	{
 		if ( SpendRequest( caller ) ) return true;
@@ -1213,6 +1219,7 @@ public sealed class SuperuserHostState
 		}
 		problem = change.Apply( _data, now );
 		if ( problem is not null ) return SuperuserCommandResult.Refused( "failed", problem );
+		if ( Modules.AnyAddon() ) change.Tell( Modules.Addons.News, _data, now );
 		Menu.DataChanged();
 		return null;
 	}

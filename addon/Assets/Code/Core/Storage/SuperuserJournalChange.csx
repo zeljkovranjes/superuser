@@ -145,6 +145,20 @@ public sealed class SuperuserJournalChange
 		return change;
 	}
 
+	/// <summary>Names what this change did, for external addons. Call it once, right after <see cref="Apply"/> succeeded.</summary>
+	public void Tell( SuperuserAddonNews news, SuperuserData data, long now )
+	{
+		if ( _type == RecordType ) news.Record( _record, false, now );
+		else if ( _type == LiftType ) news.Record( data.Ledger.ById( _recordId ), true, now );
+		else if ( _type == RankType || _type == RankEndType ) news.Add( "rank", _target );
+		else if ( _moderationChange is not null ) SuperuserModerationChanges.Tell( _moderationChange, news, data, now );
+		else if ( _reportChange is not null && _type != SuperuserReportChanges.ClaimType )
+		{
+			var report = data.Reports.ById( SuperuserJson.Text( _reportChange, "id", SuperuserModerationRecord.MaximumIdLength, "change" ) );
+			if ( report is not null ) news.Add( "report", new SuperuserReportInfo( report ) );
+		}
+	}
+
 	/// <summary>Why <see cref="Apply"/> would refuse in <c>data</c> now, or null; changes nothing.</summary>
 	public string Check( SuperuserData data, long now )
 	{

@@ -30,6 +30,19 @@ public static class SuperuserCommandRunner
 		return Finish( state, host, null, actor, actorName, dispatch, SuperuserTokenizer.Join( tokens, 1 ) );
 	}
 
+	/// <summary>
+	/// An external addon's action (<see cref="SuperuserActor"/>): as the player it handles, whose audit entry then names
+	/// the addon, or as the console under the addon's own name.
+	/// </summary>
+	public static SuperuserCommandResult RunAddon( SuperuserHostState state, SuperuserHost host, Connection caller, string label, List<string> tokens )
+	{
+		if ( caller is null ) return RunAs( state, host, label, tokens );
+		var actor = SuperuserHostState.PlayerId( caller );
+		if ( actor is null || !state.IsReady ) return SuperuserCommandResult.Refused( "denied", "A connected player is required." );
+		var dispatch = state.Dispatcher.PrepareTokens( actor, tokens, state.Resolver, state.Candidates( actor ) );
+		return Finish( state, host, caller, actor, caller.DisplayName, dispatch, "[" + label + "] " + SuperuserTokenizer.Join( tokens, 1 ) );
+	}
+
 	public static string WorldPermission( string verb )
 	{
 		if ( verb == "mapcountdown" || verb == "mapcancel" ) return SuperuserPermissions.ScriptMap;
@@ -209,6 +222,7 @@ public static class SuperuserCommandRunner
 		state.Performance.Traffic( command.Name );
 		if ( dispatch.Owner == SuperuserClaim.Owner ) arguments = "";
 		if ( state.Modules.Scripts.Projects.ContainsKey( dispatch.Owner ) ) arguments = "[sBreen: " + dispatch.Owner + "] " + arguments;
+		else if ( state.Modules.Entry( dispatch.Owner ) is SuperuserModuleEntry addon && addon.External ) arguments = "[" + SuperuserAddonRules.Label( addon.Title, addon.Id ) + "] " + arguments;
 		var gated = SuperuserSettingActions.Gate( state, actor, dispatch );
 		if ( gated is not null )
 		{
@@ -223,6 +237,11 @@ public static class SuperuserCommandRunner
 		{
 			state.AuditRefusal( actor + "|" + command.Name, actor, actorName, command.Name, "", null, "Cancelled by sBreen." );
 			return SuperuserCommandResult.Refused( "denied", "Cancelled by a server module." );
+		}
+		if ( hooks && state.Modules.AddonMayCancel( state, "OnCommandRunning", module => module.OnCommandRunning( command.Name, caller, dispatch.Targets.ToList() ) ) )
+		{
+			state.AuditRefusal( actor + "|" + command.Name, actor, actorName, command.Name, "", dispatch.Targets, "Cancelled by " + state.Modules.CancelledBy + "." );
+			return SuperuserCommandResult.Refused( "denied", "Cancelled by a server addon." );
 		}
 		var audited = command.ExecutionPolicy == SuperuserExecutionPolicy.ChangesState;
 		if ( command.Name == "storage" && (dispatch.Arguments.Text( "action" ) == "status" || dispatch.Arguments.Text( "action" ) == "remote") ) audited = false;
@@ -249,7 +268,11 @@ public static class SuperuserCommandRunner
 			if ( actor == SuperuserRankResolver.Console || state.IsStaff( actor ) ) state.Storage.SaveSoon();
 			SuperuserStaffEcho.After( state, host, actor, actorName, command.Name );
 		}
-		if ( hooks ) state.Modules.Scripts.Intercept( caller, command.Name, result.Outcome );
+		if ( hooks )
+		{
+			state.Modules.Scripts.Intercept( caller, command.Name, result.Outcome );
+			state.Modules.Addon( "OnCommandRan", module => module.OnCommandRan( command.Name, caller, dispatch.Targets.ToList(), result.Outcome ) );
+		}
 		return result;
 	}
 

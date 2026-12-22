@@ -153,7 +153,9 @@ public sealed class SuperuserMenuRail : Sandbox.UI.Panel
 		var entry = parent.AddChild<Sandbox.UI.Panel>( "rail-entry" );
 		SuperuserIcons.Add( entry, tool.Icon ).AddClass( "rail-icon" );
 		SuperuserText.Clip( entry.AddChild( new Sandbox.UI.Label( tool.Title ) ) ).AddClass( "rail-name" );
-		if ( tool.Module != "" ) entry.AddChild( new Sandbox.UI.Label( "EXT", "rail-ext" ) );
+		if ( _root is null ) _root = SuperuserMenuSections.Root( this );
+		if ( _root is not null && SuperuserAddonMark.Has( _root.Data, tool.Module ) ) SuperuserAddonMark.Icon( entry );
+		else if ( tool.Module != "" ) entry.AddChild( new Sandbox.UI.Label( "EXT", "rail-ext" ) );
 		SuperuserIcons.Add( entry, "window-restore" ).AddClass( "rail-popped" );
 		System.Action click = () => { Visit( tool ); };
 		entry.AddEventListener( "onclick", click );

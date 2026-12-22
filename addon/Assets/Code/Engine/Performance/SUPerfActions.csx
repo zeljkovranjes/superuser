@@ -238,7 +238,7 @@ public static class SUPerfActions
 		}
 		if ( target.Kind == "module" && (verb == "pause" || verb == "resume" || verb == "reload") )
 		{
-			if ( verb != "reload" ) return state.Modules.Toggle( state, host, target.Key, verb == "resume" );
+			if ( verb != "reload" ) return state.Modules.Toggle( state, host, lease.Actor, target.Key, verb == "resume" );
 			if ( !state.Data.Modules.IsEnabled( target.Key ) ) return SuperuserCommandResult.Refused( "nochange", "Resume this module before reloading." );
 			try
 			{

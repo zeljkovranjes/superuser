@@ -21,6 +21,41 @@ public sealed class SuperuserModuleEntry
 	/// <summary>Why it isn't running, in plain words; "" when it is.</summary>
 	public string Reason { get; private set; }
 
+	/// <summary>Whether it is a class from another Workshop addon rather than an sBreen module.</summary>
+	public bool External { get; private set; }
+
+	/// <summary>An external addon's Workshop ID, read from where the engine mounted its file; "" when that can't be told.</summary>
+	public string Package { get; private set; } = "";
+
+	/// <summary>The permissions an external addon declares, as <see cref="SuperuserAddonRules.Declared"/> writes them.</summary>
+	public string Declared { get; private set; } = "";
+
+	/// <summary>What the owner should know before turning it on (its package or permissions changed); "" for nothing.</summary>
+	public string Notice { get; set; } = "";
+
+	public SuperuserAddonHealth Health { get; private set; }
+
+	public string Description { get; private set; } = "";
+
+	/// <summary>Makes this an external addon's entry: never one an sBreen module's rules apply to.</summary>
+	public SuperuserModuleEntry FromAddon( string package, string declared, string description )
+	{
+		External = true;
+		Description = Clip( description );
+		Package = package ?? "";
+		Declared = declared ?? "";
+		Health = new SuperuserAddonHealth();
+		return this;
+	}
+
+	/// <summary>An addon refused before it could have an ID of its own: it is listed under its class name.</summary>
+	public SuperuserModuleEntry Refuse( string reason )
+	{
+		Id = "";
+		Mark( "skipped", reason );
+		return this;
+	}
+
 	public SuperuserModuleEntry( string typeName, string id, string title, string version, string author, int apiVersion, string requires )
 	{
 		TypeName = typeName ?? "";

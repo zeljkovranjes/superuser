@@ -4,6 +4,8 @@
 /// </summary>
 public sealed class SuperuserCommandResult
 {
+	/// <summary>Whether it was done.</summary>
+	public bool IsOk => Outcome == "success";
 	public string Outcome { get; private set; }
 	public string Message { get; private set; }
 	public string Undo { get; private set; } = "";

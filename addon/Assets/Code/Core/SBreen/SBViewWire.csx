@@ -33,8 +33,16 @@ public sealed class SBViewWire
 	public static bool Field( string kind ) => Choices( kind ) || Numeric( kind ) || kind == "ui.pulseHeart" || kind == "ui.bellToggle"
 		|| kind == "ui.codeSlots" || kind == "ui.peekRating" || kind == "ui.mentionDeck" || kind == "ui.squishSwitch";
 
+	/// <summary>An external addon's own command, by its full name: its names don't start with the addon's ID like an sBreen module's.</summary>
+	public void UseCommand( string command )
+	{
+		Command = command;
+		Spec.Args["external"] = command;
+	}
+
 	void BindCommand()
 	{
+		if ( Kind == "ui.playerAction" && Spec.Args.ContainsKey( "external" ) ) { Command = Spec.Args["external"]; return; }
 		if ( Kind == "ui.assignments" ) { Command = Module + "." + Arg( "command", 0, "" ); return; }
 		if ( Kind == "ui.statEditor" ) { Command = Module + "." + Arg( "command", 1, "" ); return; }
 		if ( Kind == "ui.window" || (Kind != "ui.playerAction" && Kind != "ui.contextAction" && !Button( Kind ) && Kind != "ui.callChip" && !Window) ) return;
@@ -66,9 +74,12 @@ public sealed class SBViewWire
 
 	public static bool ListSetting( string kind ) => kind == "ui.rule_list" || kind == "ui.asset_picker";
 
+	/// <summary>A panel class of an external addon. Only the host writes this kind: the sBreen compiler has no such view.</summary>
+	public const string External = "ui.external";
+
 	static bool Known( string kind )
 	{
-		return Container( kind ) || SBPanelRules.Known( kind ) || kind == "ui.variant" || kind == "ui.attribute" || kind == "ui.assignments" || kind == "ui.statEditor"
+		return kind == External || Container( kind ) || SBPanelRules.Known( kind ) || kind == "ui.variant" || kind == "ui.attribute" || kind == "ui.assignments" || kind == "ui.statEditor"
 			|| kind == "ui.layoutEditor" || kind == "ui.readerEditor" || kind == "ui.workbench" || kind == "ui.markup" || kind == "ui.records" || kind == "ui.settings" || kind == "ui.settingsSave"
 			|| kind == "ui.slot" || kind == "ui.contextAction" || kind == "ui.playerBadge" || kind == "ui.playerAction" || kind == "ui.stat" || kind == "ui.table"
 			|| kind == "ui.callout" || kind == "ui.divider" || kind == "ui.badge" || kind == "ui.button" || kind == "ui.input"

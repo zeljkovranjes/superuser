@@ -155,6 +155,7 @@ public sealed class SuperuserRanksPermissions : Sandbox.UI.Panel
 			{
 				if ( installed[i].Id != module ) continue;
 				if ( installed[i].Title != "" ) title = SuperuserLocale.Text( installed[i].Title );
+				title = SuperuserAddonMark.Named( installed[i], title );
 				break;
 			}
 		}

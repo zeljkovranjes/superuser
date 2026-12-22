@@ -15,6 +15,7 @@ public static class SuperuserLocaleJa
 		Ranks( d );
 		Logs( d );
 		Modules( d );
+		ExternalAddons( d );
 		CAnticheat( d );
 		CAnticheatChecks( d );
 		PrefixesAndMaps( d );
@@ -1053,5 +1054,36 @@ public static class SuperuserLocaleJa
 		d["Slay, freeze, jail, teleport, spectate, god, health, cleanup, map change, server lock, announcements and scheduled actions."] = "処刑、凍結、収監、テレポート、観戦、無敵、体力変更、クリーンアップ、マップ変更、サーバーロック、告知、予約実行を行います。";
 		d["Staff-set prefixes before names on the scoreboard, nameplates and a body tag, with animated effects."] = "スコアボード、ネームプレート、ボディタグの名前の前にスタッフ設定のプレフィックスとアニメーション効果を表示します。";
 		d["Only owners, their buddies and higher ranks may move, tool, damage or remove a prop."] = "所有者、フレンド、上位ランクのみがプロップの移動、ツール使用、破壊、削除を行えます。";
+	}
+
+	static void ExternalAddons( Dictionary<string, string> d )
+	{
+		d["External addon"] = "外部アドオン";
+		d["External addon: full code from the Steam Workshop. It isn't sandboxed, and the Superuser registry didn't review it."] = "外部アドオン：Steamワークショップの完全なコードです。サンドボックス化されておらず、Superuserレジストリの審査も受けていません。";
+		d["External: {0}"] = "外部：{0}";
+		d["Package unknown"] = "パッケージ不明";
+		d["Workshop ID {0}"] = "ワークショップID {0}";
+		d["Workshop ID"] = "ワークショップID";
+		d["Workshop page"] = "ワークショップのページ";
+		d["External"] = "外部";
+		d["Turn on {0}?"] = "{0} をオンにしますか？";
+		d["This is full code, not a sandboxed module. It can do anything on this server, and it already runs while the addon is mounted. Turn it on only if you trust its author."] = "これはサンドボックス化されたモジュールではなく、完全なコードです。このサーバーで何でもでき、アドオンがマウントされている間はすでに動作しています。作者を信頼できる場合だけオンにしてください。";
+		d["Through Superuser, on its own"] = "Superuserを通じて単独で行えること";
+		d["Permissions it adds"] = "追加する権限";
+		d["Permissions it asks for"] = "要求する権限";
+		d["Turn on"] = "オンにする";
+		d["Only an owner can turn on an external addon."] = "外部アドオンをオンにできるのはオーナーだけです。";
+		d["This part of the addon failed. The console says why."] = "アドオンのこの部分でエラーが発生しました。理由はコンソールに表示されます。";
+		d["Too many requests. Wait a moment."] = "リクエストが多すぎます。少しお待ちください。";
+		d["The server didn't answer."] = "サーバーが応答しませんでした。";
+		d["Can kick players without a staff member asking."] = "スタッフの依頼なしでプレイヤーをキックできます。";
+		d["Can ban players without a staff member asking."] = "スタッフの依頼なしでプレイヤーをBANできます。";
+		d["Can lift bans without a staff member asking."] = "スタッフの依頼なしでBANを解除できます。";
+		d["Can change players' ranks without a staff member asking."] = "スタッフの依頼なしでプレイヤーのランクを変更できます。";
+		d["Can mute players without a staff member asking."] = "スタッフの依頼なしでプレイヤーをミュートできます。";
+		d["Can unmute players without a staff member asking."] = "スタッフの依頼なしでミュートを解除できます。";
+		d["Can warn players without a staff member asking."] = "スタッフの依頼なしでプレイヤーに警告できます。";
+		d["Can remove warnings without a staff member asking."] = "スタッフの依頼なしで警告を削除できます。";
+		d["Can add staff notes without a staff member asking."] = "スタッフの依頼なしでスタッフメモを追加できます。";
 	}
 }

@@ -15,6 +15,7 @@ public static class SuperuserLocaleKo
 		Ranks( d );
 		Logs( d );
 		Modules( d );
+		ExternalAddons( d );
 		CAnticheat( d );
 		CAnticheatChecks( d );
 		PrefixesAndMaps( d );
@@ -1053,5 +1054,36 @@ public static class SuperuserLocaleKo
 		d["Slay, freeze, jail, teleport, spectate, god, health, cleanup, map change, server lock, announcements and scheduled actions."] = "처치, 동결, 수감, 텔레포트, 관전, 무적, 체력 설정, 정리, 맵 변경, 서버 잠금, 공지 및 예약 작업을 제공합니다.";
 		d["Staff-set prefixes before names on the scoreboard, nameplates and a body tag, with animated effects."] = "점수판, 이름표 및 캐릭터 태그의 이름 앞에 애니메이션 효과가 적용된 관리자 지정 접두사를 표시합니다.";
 		d["Only owners, their buddies and higher ranks may move, tool, damage or remove a prop."] = "소유자, 허용된 친구 및 상위 등급만 프롭을 이동, 도구 사용, 손상 또는 제거할 수 있습니다.";
+	}
+
+	static void ExternalAddons( Dictionary<string, string> d )
+	{
+		d["External addon"] = "외부 애드온";
+		d["External addon: full code from the Steam Workshop. It isn't sandboxed, and the Superuser registry didn't review it."] = "외부 애드온: Steam 창작마당의 전체 코드입니다. 샌드박스에서 실행되지 않으며 Superuser 레지스트리가 검토하지 않았습니다.";
+		d["External: {0}"] = "외부: {0}";
+		d["Package unknown"] = "패키지 알 수 없음";
+		d["Workshop ID {0}"] = "창작마당 ID {0}";
+		d["Workshop ID"] = "창작마당 ID";
+		d["Workshop page"] = "창작마당 페이지";
+		d["External"] = "외부";
+		d["Turn on {0}?"] = "{0}을(를) 켤까요?";
+		d["This is full code, not a sandboxed module. It can do anything on this server, and it already runs while the addon is mounted. Turn it on only if you trust its author."] = "샌드박스 모듈이 아니라 전체 코드입니다. 이 서버에서 무엇이든 할 수 있으며, 애드온이 마운트되어 있는 동안 이미 실행 중입니다. 제작자를 신뢰할 때만 켜세요.";
+		d["Through Superuser, on its own"] = "Superuser를 통해 스스로 할 수 있는 일";
+		d["Permissions it adds"] = "추가하는 권한";
+		d["Permissions it asks for"] = "요청하는 권한";
+		d["Turn on"] = "켜기";
+		d["Only an owner can turn on an external addon."] = "외부 애드온은 소유자만 켤 수 있습니다.";
+		d["This part of the addon failed. The console says why."] = "애드온의 이 부분에서 오류가 발생했습니다. 이유는 콘솔에 있습니다.";
+		d["Too many requests. Wait a moment."] = "요청이 너무 많습니다. 잠시 기다리세요.";
+		d["The server didn't answer."] = "서버가 응답하지 않았습니다.";
+		d["Can kick players without a staff member asking."] = "운영진의 요청 없이 플레이어를 추방할 수 있습니다.";
+		d["Can ban players without a staff member asking."] = "운영진의 요청 없이 플레이어를 차단할 수 있습니다.";
+		d["Can lift bans without a staff member asking."] = "운영진의 요청 없이 차단을 해제할 수 있습니다.";
+		d["Can change players' ranks without a staff member asking."] = "운영진의 요청 없이 플레이어의 등급을 바꿀 수 있습니다.";
+		d["Can mute players without a staff member asking."] = "운영진의 요청 없이 플레이어를 음소거할 수 있습니다.";
+		d["Can unmute players without a staff member asking."] = "운영진의 요청 없이 음소거를 해제할 수 있습니다.";
+		d["Can warn players without a staff member asking."] = "운영진의 요청 없이 플레이어에게 경고할 수 있습니다.";
+		d["Can remove warnings without a staff member asking."] = "운영진의 요청 없이 경고를 삭제할 수 있습니다.";
+		d["Can add staff notes without a staff member asking."] = "운영진의 요청 없이 운영진 메모를 추가할 수 있습니다.";
 	}
 }

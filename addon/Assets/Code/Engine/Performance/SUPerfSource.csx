@@ -55,6 +55,7 @@ public sealed class SUPerfSource
 		if ( section == "modules" )
 		{
 			_keys = _state.Modules.Scripts.Projects.Keys.ToList();
+			foreach ( var entry in _state.Modules.Entries() ) if ( entry.External && entry.IsRunning ) _keys.Add( entry.Id );
 			_rows = new List<JsonObject>();
 		}
 		if ( section == "custom" )
@@ -135,6 +136,7 @@ public sealed class SUPerfSource
 			{
 				_profiler = null;
 				foreach ( var instance in scripts.Active ) if ( instance.Program.Id == key ) _profiler = instance.Profiler;
+				_profiler ??= _state.Modules.Addons.Profiler( key );
 				_hooks = _details && _profiler is not null ? _profiler.Hooks.Keys.ToList() : new List<string>();
 				_costs = new List<JsonObject>();
 				return true;
@@ -153,7 +155,9 @@ public sealed class SUPerfSource
 			var hooks = new JsonArray();
 			foreach ( var cost in _costs.OrderByDescending( x => x["avgMs"]?.GetValue<double>() ?? -1 ).Take( most ).ToList() ) hooks.Add( cost );
 			row["hooks"] = hooks;
-			if ( _details ) row["enabled"] = JsonValue.Create( _state.Data.Modules.IsEnabled( key ) );
+			var external = !scripts.Projects.ContainsKey( key );
+			if ( external ) row["external"] = JsonValue.Create( true );
+			if ( _details ) row["enabled"] = JsonValue.Create( external || _state.Data.Modules.IsEnabled( key ) );
 			_rows.Add( row );
 			_hooks = null;
 			_at++;
@@ -164,7 +168,12 @@ public sealed class SUPerfSource
 		if ( index >= _rows.Count ) return false;
 		_at++;
 		var id = _rows[index]["name"].ToString();
-		if ( !scripts.Projects.ContainsKey( id ) ) return true;
+		if ( !scripts.Projects.ContainsKey( id ) )
+		{
+			// An external addon: shown, but turned on and off only in Modules, where an owner reads what it is
+			if ( _state.Modules.Addons.Profiler( id ) is not null ) Row = _rows[index];
+			return true;
+		}
 		Row = _rows[index];
 		if ( _lease is null || !_details ) return true;
 		var target = new SUPerfTarget { Kind = "module", Key = id, Project = scripts.Projects[id] };

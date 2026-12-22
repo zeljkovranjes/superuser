@@ -43,7 +43,7 @@ public static class SuperuserMenuCommandPages
 		if ( module == "" ) return "Superuser";
 		var modules = data.Modules();
 		for ( int i = 0; i < modules.Count; i++ )
-			if ( modules[i].Id == module ) return modules[i].Title != "" ? modules[i].Title : module;
+			if ( modules[i].Id == module ) return SuperuserAddonMark.Named( modules[i], modules[i].Title != "" ? modules[i].Title : module );
 		return module;
 	}
 

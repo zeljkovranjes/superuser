@@ -8,6 +8,11 @@ public sealed class SBSignals
 	List<Connection> _targets = new List<Connection>();
 	List<SBInstance> _destinations = new List<SBInstance>();
 
+	// Events of external addons, which are no sBreen instance
+	List<SBProgram> _addons = new List<SBProgram>();
+	List<string> _addonKeys = new List<string>();
+	List<string> _addonValues = new List<string>();
+
 	const int MostText = 1024;
 	const int MostDepth = 4;
 	// All module calls started by one handler run, at every level, share this much work.
@@ -47,9 +52,63 @@ public sealed class SBSignals
 		return budget;
 	}
 
+	/// <summary>An external addon's event, sent with the next flush. False when too many wait or the text is too long.</summary>
+	public bool Raise( SBProgram addon, string key, string value )
+	{
+		if ( _addons.Count >= 64 || value.Length > MostText ) return false;
+		_addons.Add( addon );
+		_addonKeys.Add( key );
+		_addonValues.Add( value );
+		return true;
+	}
+
+	void FlushAddons( List<SBInstance> active )
+	{
+		if ( _addons.Count == 0 ) return;
+		var addons = _addons;
+		var keys = _addonKeys;
+		var values = _addonValues;
+		_addons = new List<SBProgram>();
+		_addonKeys = new List<string>();
+		_addonValues = new List<string>();
+		for ( int i = 0; i < addons.Count; i++ )
+			foreach ( var module in active )
+			{
+				var name = SBHooks.Listener( module.Program, addons[i], keys[i] );
+				if ( name is not null && module.Listens( name ) ) module.Event( name, new List<SBValue> { SBDataValue.Text( values[i] ) } );
+			}
+	}
+
+	// The external addon that offers what this module imported and is asking for; "" when none runs
+	static string Addon( SBInstance instance, string reference )
+	{
+		if ( !instance.Program.Hooks.Contains( reference ) ) return "";
+		var route = reference.Split( '/' );
+		var modules = instance.State.Modules;
+		var id = route[0].Split( '@' )[0];
+		var program = modules.Addons.Program( id );
+		return program is not null && SBHooks.Names( route[0], program ) && modules.Addons.HasFunction( id, route[1] ) ? id : "";
+	}
+
+	SBValue AskAddon( SBInstance instance, string addon, string name, List<SBValue> args )
+	{
+		if ( name == "exports.has" ) return SBDataValue.Bool( true );
+		var about = name == "exports.callFor";
+		var data = args[about ? 2 : 1].Text;
+		if ( data.Length > MostText ) throw new Exception( "A module call holds at most 1024 characters." );
+		var player = about ? SBDataValue.Handle( args[1] ) : "";
+		if ( about && SBEvidence.Visible( instance.State, player ) is null ) return SBDataValue.Text( "" );
+		// The same work limit as a call to another module, so a loop of calls ends
+		Budget( instance );
+		var answer = instance.State.Modules.Function( addon, args[0].Text.Split( '/' )[1], player, data ) ?? "";
+		return SBDataValue.Text( SBChatText.Clean( answer, MostText ) );
+	}
+
 	SBValue Ask( SBInstance instance, string name, List<SBValue> args )
 	{
 		var reference = args[0].Text;
+		var addon = Addon( instance, reference );
+		if ( addon != "" ) return AskAddon( instance, addon, name, args );
 		var provider = Provider( instance, reference );
 		if ( name == "exports.has" ) return SBDataValue.Bool( provider is not null );
 		var about = name == "exports.callFor";
@@ -149,6 +208,7 @@ public sealed class SBSignals
 
 	public void Flush( List<SBInstance> active )
 	{
+		FlushAddons( active );
 		if ( _keys.Count == 0 ) return;
 		var n = 0;
 		var end = _keys.Count;

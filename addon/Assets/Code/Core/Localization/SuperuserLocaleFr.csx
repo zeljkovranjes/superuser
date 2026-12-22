@@ -15,6 +15,7 @@ public static class SuperuserLocaleFr
 		Ranks( d );
 		Logs( d );
 		Modules( d );
+		ExternalAddons( d );
 		CAnticheat( d );
 		CAnticheatChecks( d );
 		PrefixesAndMaps( d );
@@ -1053,5 +1054,36 @@ public static class SuperuserLocaleFr
 		d["Slay, freeze, jail, teleport, spectate, god, health, cleanup, map change, server lock, announcements and scheduled actions."] = "Tuer, geler, emprisonner, téléporter, observer, invincibilité, santé, nettoyage, changement de carte, verrouillage du serveur, annonces et actions planifiées.";
 		d["Staff-set prefixes before names on the scoreboard, nameplates and a body tag, with animated effects."] = "Préfixes définis par le staff devant les noms sur le tableau des scores, les plaques de nom et l'étiquette corporelle, avec effets animés.";
 		d["Only owners, their buddies and higher ranks may move, tool, damage or remove a prop."] = "Seuls les propriétaires, leurs amis et les rangs supérieurs peuvent déplacer, modifier, endommager ou supprimer un objet.";
+	}
+
+	static void ExternalAddons( Dictionary<string, string> d )
+	{
+		d["External addon"] = "Addon externe";
+		d["External addon: full code from the Steam Workshop. It isn't sandboxed, and the Superuser registry didn't review it."] = "Addon externe : du code complet venant du Steam Workshop. Il n'est pas isolé et le registre Superuser ne l'a pas vérifié.";
+		d["External: {0}"] = "Externe : {0}";
+		d["Package unknown"] = "Paquet inconnu";
+		d["Workshop ID {0}"] = "ID Workshop {0}";
+		d["Workshop ID"] = "ID Workshop";
+		d["Workshop page"] = "Page Workshop";
+		d["External"] = "Externe";
+		d["Turn on {0}?"] = "Activer {0} ?";
+		d["This is full code, not a sandboxed module. It can do anything on this server, and it already runs while the addon is mounted. Turn it on only if you trust its author."] = "C'est du code complet, pas un module isolé. Il peut tout faire sur ce serveur et s'exécute déjà tant que l'addon est monté. Activez-le seulement si vous faites confiance à son auteur.";
+		d["Through Superuser, on its own"] = "Via Superuser, de lui-même";
+		d["Permissions it adds"] = "Permissions qu'il ajoute";
+		d["Permissions it asks for"] = "Permissions qu'il demande";
+		d["Turn on"] = "Activer";
+		d["Only an owner can turn on an external addon."] = "Seul un propriétaire peut activer un addon externe.";
+		d["This part of the addon failed. The console says why."] = "Cette partie de l'addon a échoué. La console indique pourquoi.";
+		d["Too many requests. Wait a moment."] = "Trop de requêtes. Patientez un instant.";
+		d["The server didn't answer."] = "Le serveur n'a pas répondu.";
+		d["Can kick players without a staff member asking."] = "Peut expulser des joueurs sans qu'un membre du staff le demande.";
+		d["Can ban players without a staff member asking."] = "Peut bannir des joueurs sans qu'un membre du staff le demande.";
+		d["Can lift bans without a staff member asking."] = "Peut lever des bannissements sans qu'un membre du staff le demande.";
+		d["Can change players' ranks without a staff member asking."] = "Peut changer le rang des joueurs sans qu'un membre du staff le demande.";
+		d["Can mute players without a staff member asking."] = "Peut rendre des joueurs muets sans qu'un membre du staff le demande.";
+		d["Can unmute players without a staff member asking."] = "Peut rendre la parole aux joueurs sans qu'un membre du staff le demande.";
+		d["Can warn players without a staff member asking."] = "Peut avertir des joueurs sans qu'un membre du staff le demande.";
+		d["Can remove warnings without a staff member asking."] = "Peut retirer des avertissements sans qu'un membre du staff le demande.";
+		d["Can add staff notes without a staff member asking."] = "Peut ajouter des notes du staff sans qu'un membre du staff le demande.";
 	}
 }
