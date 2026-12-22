@@ -52,7 +52,7 @@ public sealed class CommendModule : SuperuserModule
 		Superuser.Route( "count", View, 20, 120 );
 		Superuser.Route( "mine", "", 0, 30 );
 
-		// For sBreen: exports.call( "commend@1.0.0/count", steamId ) and on( "hook:commend@1.0.0/given" )
+		// For sBreen: exports.call( "commend@1.0.0+/count", steamId ) and on( "hook:commend@1.0.0+/given" )
 		Superuser.Function( "count" );
 		Superuser.Event( "given" );
 	}

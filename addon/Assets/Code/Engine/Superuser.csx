@@ -223,12 +223,12 @@ public static class Superuser
 	}
 
 	/// <summary>
-	/// A function sBreen modules can call: exports.call( "id@1.0.0/name", data ). <see cref="SuperuserModule.OnFunction"/>
+	/// A function sBreen modules can call: exports.call( "id@1.0.0+/name", data ). <see cref="SuperuserModule.OnFunction"/>
 	/// answers it. Your Version() must be three numbers.
 	/// </summary>
 	public static void Function( string name ) => Offer( name, true );
 
-	/// <summary>An event sBreen modules can listen to: on( "hook:id@1.0.0/name" ). Send it with <see cref="SuperuserModule.Raise"/>.</summary>
+	/// <summary>An event sBreen modules can listen to: on( "hook:id@1.0.0+/name" ). Send it with <see cref="SuperuserModule.Raise"/>.</summary>
 	public static void Event( string name ) => Offer( name, false );
 
 	static void Offer( string name, bool function )
