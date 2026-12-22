@@ -5,7 +5,7 @@
 public static class SuperuserAddonMark
 {
 	public const string Source = "external";
-	public const string Explained = "External addon: full code from the Steam Workshop. It isn't sandboxed, and the Superuser registry didn't review it.";
+	public const string Explained = "From the Steam Workshop: full code. It isn't sandboxed, and the Superuser registry didn't review it.";
 	public const string Undeclared = "This addon doesn't name the permissions it adds, so an update can add more without asking you again.";
 	const string WorkshopPage = "https://steamcommunity.com/sharedfiles/filedetails/?id=";
 
@@ -15,7 +15,7 @@ public static class SuperuserAddonMark
 	/// <summary>The badge, where there is room for words.</summary>
 	public static SuperuserChip Badge( Sandbox.UI.Panel parent )
 	{
-		var badge = StatusBadge.Add( parent, SuperuserLocale.Text( "External addon" ), "warn" );
+		var badge = StatusBadge.Add( parent, SuperuserLocale.Text( "Steam Workshop" ), "warn" );
 		badge.AddClass( "external-mark" );
 		Explain( badge );
 		return badge;
@@ -36,7 +36,7 @@ public static class SuperuserAddonMark
 	public static string Named( SuperuserMenuModule module, string title )
 	{
 		if ( !Is( module ) ) return title;
-		return SuperuserLocale.Format( "External: {0}", title.Length > MaximumNamed ? title.Substring( 0, MaximumNamed ).Trim() + "…" : title );
+		return SuperuserLocale.Format( "Workshop: {0}", title.Length > MaximumNamed ? title.Substring( 0, MaximumNamed ).Trim() + "…" : title );
 	}
 
 	static void Explain( Sandbox.UI.Panel panel )

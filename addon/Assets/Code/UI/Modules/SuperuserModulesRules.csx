@@ -74,7 +74,7 @@ public static class SuperuserModulesRules
 		{
 			if ( !data.IsOwner() )
 			{
-				SuperuserToasts.Show( anyPanel, SuperuserLocale.Text( "Only an owner can turn on an external addon." ), "warn", "", null );
+				SuperuserToasts.Show( anyPanel, SuperuserLocale.Text( "Only an owner can turn on a Steam Workshop addon." ), "warn", "", null );
 				return;
 			}
 			System.Action approved = () => { SuperuserMenuSections.Change( anyPanel, "module " + module.Id + " on", title + " is on", "module " + module.Id + " off" ); };

@@ -1057,14 +1057,13 @@ public static class SuperuserLocaleDe
 
 	static void ExternalAddons( Dictionary<string, string> d )
 	{
-		d["External addon"] = "Externes Addon";
-		d["External addon: full code from the Steam Workshop. It isn't sandboxed, and the Superuser registry didn't review it."] = "Externes Addon: vollständiger Code aus dem Steam Workshop. Er läuft nicht in einer Sandbox und wurde nicht von der Superuser-Registry geprüft.";
-		d["External: {0}"] = "Extern: {0}";
+		d["Steam Workshop"] = "Steam Workshop";
+		d["From the Steam Workshop: full code. It isn't sandboxed, and the Superuser registry didn't review it."] = "Aus dem Steam Workshop: vollständiger Code. Er läuft nicht in einer Sandbox und wurde nicht von der Superuser-Registry geprüft.";
+		d["Workshop: {0}"] = "Workshop: {0}";
 		d["Package unknown"] = "Paket unbekannt";
 		d["Workshop ID {0}"] = "Workshop-ID {0}";
 		d["Workshop ID"] = "Workshop-ID";
 		d["Workshop page"] = "Workshop-Seite";
-		d["External"] = "Extern";
 		d["Turn on {0}?"] = "{0} einschalten?";
 		d["This is full code, not a sandboxed module. It can do anything on this server, and it already runs while the addon is mounted. Turn it on only if you trust its author."] = "Das ist vollständiger Code, kein Modul in einer Sandbox. Er kann auf diesem Server alles tun und läuft bereits, solange das Addon eingebunden ist. Schalte es nur ein, wenn du dem Autor vertraust.";
 		d["Through Superuser"] = "Über Superuser";
@@ -1072,7 +1071,7 @@ public static class SuperuserLocaleDe
 		d["Permissions it adds"] = "Berechtigungen, die es hinzufügt";
 		d["Permissions it asks for"] = "Berechtigungen, die es verlangt";
 		d["Turn on"] = "Einschalten";
-		d["Only an owner can turn on an external addon."] = "Nur ein Besitzer kann ein externes Addon einschalten.";
+		d["Only an owner can turn on a Steam Workshop addon."] = "Nur ein Besitzer kann ein Addon aus dem Steam Workshop einschalten.";
 		d["This part of the addon failed. The console says why."] = "Dieser Teil des Addons ist fehlgeschlagen. Die Konsole nennt den Grund.";
 		d["Too many requests. Wait a moment."] = "Zu viele Anfragen. Warte einen Moment.";
 		d["The server didn't answer."] = "Der Server hat nicht geantwortet.";

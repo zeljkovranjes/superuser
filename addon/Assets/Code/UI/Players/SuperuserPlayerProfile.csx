@@ -318,7 +318,7 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 			var view = _extensions[i];
 			var title = labels.Take( view.Title );
 			var external = SuperuserAddonMark.Has( _data, view.Module );
-			if ( i >= _inline ) _more.AddWithHint( view.Id, title, external ? SuperuserLocale.Text( "External addon" ) : view.Module );
+			if ( i >= _inline ) _more.AddWithHint( view.Id, title, external ? SuperuserLocale.Text( "Steam Workshop" ) : view.Module );
 			else
 			{
 				var tab = _tabs.Add( view.Id, title, "", "" );

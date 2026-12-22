@@ -1057,14 +1057,13 @@ public static class SuperuserLocaleFr
 
 	static void ExternalAddons( Dictionary<string, string> d )
 	{
-		d["External addon"] = "Addon externe";
-		d["External addon: full code from the Steam Workshop. It isn't sandboxed, and the Superuser registry didn't review it."] = "Addon externe : du code complet venant du Steam Workshop. Il n'est pas isolé et le registre Superuser ne l'a pas vérifié.";
-		d["External: {0}"] = "Externe : {0}";
+		d["Steam Workshop"] = "Steam Workshop";
+		d["From the Steam Workshop: full code. It isn't sandboxed, and the Superuser registry didn't review it."] = "Du Steam Workshop : du code complet. Il n'est pas isolé et le registre Superuser ne l'a pas vérifié.";
+		d["Workshop: {0}"] = "Workshop : {0}";
 		d["Package unknown"] = "Paquet inconnu";
 		d["Workshop ID {0}"] = "ID Workshop {0}";
 		d["Workshop ID"] = "ID Workshop";
 		d["Workshop page"] = "Page Workshop";
-		d["External"] = "Externe";
 		d["Turn on {0}?"] = "Activer {0} ?";
 		d["This is full code, not a sandboxed module. It can do anything on this server, and it already runs while the addon is mounted. Turn it on only if you trust its author."] = "C'est du code complet, pas un module isolé. Il peut tout faire sur ce serveur et s'exécute déjà tant que l'addon est monté. Activez-le seulement si vous faites confiance à son auteur.";
 		d["Through Superuser"] = "Via Superuser";
@@ -1072,7 +1071,7 @@ public static class SuperuserLocaleFr
 		d["Permissions it adds"] = "Permissions qu'il ajoute";
 		d["Permissions it asks for"] = "Permissions qu'il demande";
 		d["Turn on"] = "Activer";
-		d["Only an owner can turn on an external addon."] = "Seul un propriétaire peut activer un addon externe.";
+		d["Only an owner can turn on a Steam Workshop addon."] = "Seul un propriétaire peut activer un addon du Steam Workshop.";
 		d["This part of the addon failed. The console says why."] = "Cette partie de l'addon a échoué. La console indique pourquoi.";
 		d["Too many requests. Wait a moment."] = "Trop de requêtes. Patientez un instant.";
 		d["The server didn't answer."] = "Le serveur n'a pas répondu.";

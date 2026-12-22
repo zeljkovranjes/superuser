@@ -107,7 +107,7 @@ public sealed class SuperuserModulesSection : SuperuserMenuSection
 		System.Action sBreen = () => Source( "modules" );
 		System.Action external = () => Source( SuperuserAddonMark.Source );
 		_sBreen = FilterChip.Add( bar, "sBreen", "", sBreen );
-		_external = FilterChip.Add( bar, SuperuserLocale.Text( "External" ), SuperuserLocale.Text( SuperuserAddonMark.Explained ), external );
+		_external = FilterChip.Add( bar, SuperuserLocale.Text( "Steam Workshop" ), SuperuserLocale.Text( SuperuserAddonMark.Explained ), external );
 		_configured = FilterChip.Add( bar, SuperuserLocale.Text( "Has Settings" ), "", configured );
 		System.Action clear = Clear;
 		_clear = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Clear filters" ), "ghost module-link hidden", clear ) );

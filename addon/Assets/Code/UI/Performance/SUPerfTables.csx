@@ -100,7 +100,7 @@ public sealed class SUPerfTables
 			foreach ( var field in columns )
 			{
 				var text = item[field]?.ToString() ?? "—";
-				if ( field == "name" && item["external"] is not null ) text = SuperuserLocale.Format( "External: {0}", text );
+				if ( field == "name" && item["external"] is not null ) text = SuperuserLocale.Format( "Workshop: {0}", text );
 				var numeric = field != "name" && field != "primary" && field != "players";
 				row.SortKeys.Add( numeric && text != "—" ? Math.Round( SUPerfSection.Number( item, field ) * 100000 ).ToString( "F0" ) : text );
 				if ( text != "—" && (field == "perSec" || field == "avgMs" || field == "peakMs" || field == "budgetPct") ) text = SUPerfSection.Value( item, field );

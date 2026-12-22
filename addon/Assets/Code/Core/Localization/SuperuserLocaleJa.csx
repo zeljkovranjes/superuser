@@ -1057,14 +1057,13 @@ public static class SuperuserLocaleJa
 
 	static void ExternalAddons( Dictionary<string, string> d )
 	{
-		d["External addon"] = "外部アドオン";
-		d["External addon: full code from the Steam Workshop. It isn't sandboxed, and the Superuser registry didn't review it."] = "外部アドオン：Steamワークショップの完全なコードです。サンドボックス化されておらず、Superuserレジストリの審査も受けていません。";
-		d["External: {0}"] = "外部：{0}";
+		d["Steam Workshop"] = "Steamワークショップ";
+		d["From the Steam Workshop: full code. It isn't sandboxed, and the Superuser registry didn't review it."] = "Steamワークショップの完全なコードです。サンドボックス化されておらず、Superuserレジストリの審査も受けていません。";
+		d["Workshop: {0}"] = "ワークショップ：{0}";
 		d["Package unknown"] = "パッケージ不明";
 		d["Workshop ID {0}"] = "ワークショップID {0}";
 		d["Workshop ID"] = "ワークショップID";
 		d["Workshop page"] = "ワークショップのページ";
-		d["External"] = "外部";
 		d["Turn on {0}?"] = "{0} をオンにしますか？";
 		d["This is full code, not a sandboxed module. It can do anything on this server, and it already runs while the addon is mounted. Turn it on only if you trust its author."] = "これはサンドボックス化されたモジュールではなく、完全なコードです。このサーバーで何でもでき、アドオンがマウントされている間はすでに動作しています。作者を信頼できる場合だけオンにしてください。";
 		d["Through Superuser"] = "Superuserを通じて行えること";
@@ -1072,7 +1071,7 @@ public static class SuperuserLocaleJa
 		d["Permissions it adds"] = "追加する権限";
 		d["Permissions it asks for"] = "要求する権限";
 		d["Turn on"] = "オンにする";
-		d["Only an owner can turn on an external addon."] = "外部アドオンをオンにできるのはオーナーだけです。";
+		d["Only an owner can turn on a Steam Workshop addon."] = "Steamワークショップのアドオンをオンにできるのはオーナーだけです。";
 		d["This part of the addon failed. The console says why."] = "アドオンのこの部分でエラーが発生しました。理由はコンソールに表示されます。";
 		d["Too many requests. Wait a moment."] = "リクエストが多すぎます。少しお待ちください。";
 		d["The server didn't answer."] = "サーバーが応答しませんでした。";

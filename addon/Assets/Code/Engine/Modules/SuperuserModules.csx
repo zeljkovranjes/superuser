@@ -307,7 +307,7 @@ public sealed class SuperuserModules
 		// The one that was there first keeps the ID: an install can't take over an approved addon's settings and files
 		if ( Entry( name ) is not null && Entry( name ).External )
 		{
-			if ( IsEnabled( state, Entry( name ) ) ) throw new Exception( $"The external addon {Label( Entry( name ) )} already uses the ID '{name}'. Turn it off first." );
+			if ( IsEnabled( state, Entry( name ) ) ) throw new Exception( $"The Steam Workshop addon {Label( Entry( name ) )} already uses the ID '{name}'. Turn it off first." );
 			Remove( state, Index( name ) );
 			Addons.Again();
 		}
@@ -479,7 +479,7 @@ public sealed class SuperuserModules
 		if ( _entries.Count == 0 ) return SuperuserCommandResult.Success( "No modules are installed." );
 		var lines = new List<string>();
 		foreach ( var entry in _entries )
-			lines.Add( $"{Label( entry )} {entry.Version} by {(entry.Author == "" ? "unknown" : entry.Author)}{(entry.External ? ", external addon from " + SuperuserAddonRules.PackageWords( entry.Package ) : "")}: {entry.State}{(entry.Reason == "" ? "" : " (" + entry.Reason + ")")}" );
+			lines.Add( $"{Label( entry )} {entry.Version} by {(entry.Author == "" ? "unknown" : entry.Author)}{(entry.External ? ", Steam Workshop addon from " + SuperuserAddonRules.PackageWords( entry.Package ) : "")}: {entry.State}{(entry.Reason == "" ? "" : " (" + entry.Reason + ")")}" );
 		return SuperuserCommandResult.Success( string.Join( "\n", lines ) );
 	}
 
@@ -840,7 +840,7 @@ public sealed class SuperuserModules
 		var on = IsEnabled( state, entry );
 		if ( on == enabled ) return SuperuserCommandResult.Refused( "nochange", $"{Label( entry )} is already {(enabled ? "on" : "off")}." );
 		if ( enabled && actor != SuperuserRankResolver.Console && state.Resolver.RankGroup( actor ) != SuperuserGroup.OwnerId )
-			return SuperuserCommandResult.Refused( "denied", "Only an owner can turn on an external addon: it is full code that isn't sandboxed." );
+			return SuperuserCommandResult.Refused( "denied", "Only an owner can turn on a Steam Workshop addon: it is full code that isn't sandboxed." );
 		var problem = Addons.Decide( state, entry, enabled );
 		if ( problem is not null ) return SuperuserCommandResult.Refused( "failed", problem );
 		entry.Notice = "";

@@ -19,7 +19,7 @@ Two complete addons are in [`examples`](../examples): [Dice](../examples/minimal
 ## How it works
 
 - You write one class derived from `SuperuserModule`. The server makes one object of it.
-- **Your addon starts off.** Superuser lists it in **Modules > Installed** with the mark **External addon** and its Workshop ID. An owner reads what it asks for and turns it on. Superuser remembers that, and asks again when the Workshop item or the permissions you declare change.
+- **Your addon starts off.** Superuser lists it in **Modules > Installed** with the mark **Steam Workshop** and its Workshop ID. An owner reads what it asks for and turns it on. Superuser remembers that, and asks again when the Workshop item or the permissions you declare change.
 - **Off means "not connected to Superuser", not "not running".** s&box runs the code of every mounted addon. Your own components and static constructors run whether or not Superuser is there or an owner turned your addon on.
 - What you register in `Start` goes away by itself when the addon stops: when an owner turns it off, when scripts reload and when the map changes.
 - An addon whose `OnTick` fails 30 times in a minute, or uses more than 2.5 seconds within 10 seconds, is stopped. Superuser and the other addons keep running. An owner can turn it off and on to try again.

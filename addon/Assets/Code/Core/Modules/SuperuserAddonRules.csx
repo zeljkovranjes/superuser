@@ -169,7 +169,7 @@ public static class SuperuserAddonRules
 		var text = string.IsNullOrWhiteSpace( title ) ? id : title.Trim();
 		if ( text.Length > MaximumLabel ) text = text.Substring( 0, MaximumLabel ).Trim() + "…";
 		foreach ( var c in text ) name.Append( char.IsControl( c ) || c == '[' || c == ']' ? ' ' : c );
-		return "External addon: " + name.ToString().Trim();
+		return "Steam Workshop: " + name.ToString().Trim();
 	}
 
 	static string Brief( string text )

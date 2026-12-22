@@ -1057,14 +1057,13 @@ public static class SuperuserLocaleRu
 
 	static void ExternalAddons( Dictionary<string, string> d )
 	{
-		d["External addon"] = "Внешний аддон";
-		d["External addon: full code from the Steam Workshop. It isn't sandboxed, and the Superuser registry didn't review it."] = "Внешний аддон: полноценный код из Мастерской Steam. Он не изолирован, и реестр Superuser его не проверял.";
-		d["External: {0}"] = "Внешний: {0}";
+		d["Steam Workshop"] = "Мастерская Steam";
+		d["From the Steam Workshop: full code. It isn't sandboxed, and the Superuser registry didn't review it."] = "Из Мастерской Steam: полноценный код. Он не изолирован, и реестр Superuser его не проверял.";
+		d["Workshop: {0}"] = "Мастерская: {0}";
 		d["Package unknown"] = "Пакет неизвестен";
 		d["Workshop ID {0}"] = "ID Мастерской {0}";
 		d["Workshop ID"] = "ID Мастерской";
 		d["Workshop page"] = "Страница Мастерской";
-		d["External"] = "Внешние";
 		d["Turn on {0}?"] = "Включить {0}?";
 		d["This is full code, not a sandboxed module. It can do anything on this server, and it already runs while the addon is mounted. Turn it on only if you trust its author."] = "Это полноценный код, а не изолированный модуль. Он может делать на этом сервере что угодно и уже работает, пока аддон подключён. Включайте его, только если доверяете автору.";
 		d["Through Superuser"] = "Через Superuser";
@@ -1072,7 +1071,7 @@ public static class SuperuserLocaleRu
 		d["Permissions it adds"] = "Права, которые он добавляет";
 		d["Permissions it asks for"] = "Права, которые он запрашивает";
 		d["Turn on"] = "Включить";
-		d["Only an owner can turn on an external addon."] = "Включить внешний аддон может только владелец.";
+		d["Only an owner can turn on a Steam Workshop addon."] = "Включить аддон из Мастерской Steam может только владелец.";
 		d["This part of the addon failed. The console says why."] = "Эта часть аддона дала сбой. Причина указана в консоли.";
 		d["Too many requests. Wait a moment."] = "Слишком много запросов. Подождите немного.";
 		d["The server didn't answer."] = "Сервер не ответил.";

@@ -38,7 +38,7 @@ public sealed class SuperuserAddonApprovals
 	{
 		if ( !SuperuserKey.IsValid( id ) ) throw new Exception( $"Addon ID '{id}' must be a lowercase key." );
 		var next = Read( Write() );
-		if ( !next._addons.ContainsKey( id ) && next._addons.Count >= Maximum ) throw new Exception( $"At most {Maximum} external addons." );
+		if ( !next._addons.ContainsKey( id ) && next._addons.Count >= Maximum ) throw new Exception( $"At most {Maximum} Steam Workshop addons." );
 		next._addons[id] = new SuperuserAddonApproval { Id = id, Enabled = enabled, Package = package ?? "", Declared = permissions ?? "" };
 		return next;
 	}

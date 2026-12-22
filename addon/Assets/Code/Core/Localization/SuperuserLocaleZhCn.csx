@@ -1057,14 +1057,13 @@ public static class SuperuserLocaleZhCn
 
 	static void ExternalAddons( Dictionary<string, string> d )
 	{
-		d["External addon"] = "外部插件";
-		d["External addon: full code from the Steam Workshop. It isn't sandboxed, and the Superuser registry didn't review it."] = "外部插件：来自 Steam 创意工坊的完整代码。它不在沙盒中运行，也未经 Superuser 注册表审核。";
-		d["External: {0}"] = "外部：{0}";
+		d["Steam Workshop"] = "Steam 创意工坊";
+		d["From the Steam Workshop: full code. It isn't sandboxed, and the Superuser registry didn't review it."] = "来自 Steam 创意工坊的完整代码。它不在沙盒中运行，也未经 Superuser 注册表审核。";
+		d["Workshop: {0}"] = "创意工坊：{0}";
 		d["Package unknown"] = "来源包未知";
 		d["Workshop ID {0}"] = "创意工坊 ID {0}";
 		d["Workshop ID"] = "创意工坊 ID";
 		d["Workshop page"] = "创意工坊页面";
-		d["External"] = "外部";
 		d["Turn on {0}?"] = "启用 {0}？";
 		d["This is full code, not a sandboxed module. It can do anything on this server, and it already runs while the addon is mounted. Turn it on only if you trust its author."] = "这是完整代码，不是沙盒模块。它可以在此服务器上做任何事，而且只要插件已挂载就已经在运行。仅在信任作者时启用。";
 		d["Through Superuser"] = "通过 Superuser 执行";
@@ -1072,7 +1071,7 @@ public static class SuperuserLocaleZhCn
 		d["Permissions it adds"] = "它添加的权限";
 		d["Permissions it asks for"] = "它请求的权限";
 		d["Turn on"] = "启用";
-		d["Only an owner can turn on an external addon."] = "只有所有者可以启用外部插件。";
+		d["Only an owner can turn on a Steam Workshop addon."] = "只有所有者可以启用 Steam 创意工坊插件。";
 		d["This part of the addon failed. The console says why."] = "插件的这一部分出错了。控制台会说明原因。";
 		d["Too many requests. Wait a moment."] = "请求过多，请稍候。";
 		d["The server didn't answer."] = "服务器没有响应。";

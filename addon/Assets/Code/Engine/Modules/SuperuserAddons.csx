@@ -74,7 +74,7 @@ public sealed class SuperuserAddons
 		for ( int i = 0; i < _condemned.Count; i++ )
 		{
 			modules.StopAddon( state, host, _condemned[i], "failed", _verdicts[i] );
-			state.NotifyStaff( host, $"External addon {_condemned[i]} was stopped. {_verdicts[i]} Turn it off and on in Modules to try again." );
+			state.NotifyStaff( host, $"Steam Workshop addon {_condemned[i]} was stopped. {_verdicts[i]} Turn it off and on in Modules to try again." );
 		}
 		_condemned.Clear();
 		_verdicts.Clear();
@@ -195,10 +195,10 @@ public sealed class SuperuserAddons
 			if ( approvals.Find( entry.Id ) is null )
 			{
 				if ( Decide( state, entry, false ) is null )
-					state.InformStaff( host, $"Found the external addon {SuperuserModules.Label( entry )} ({SuperuserAddonRules.PackageWords( entry.Package )}). It is off until an owner turns it on in Modules." );
+					state.InformStaff( host, $"Found the Steam Workshop addon {SuperuserModules.Label( entry )} ({SuperuserAddonRules.PackageWords( entry.Package )}). It is off until an owner turns it on in Modules." );
 			}
 			else entry.Notice = approvals.Changed( entry.Id, entry.Package, entry.Declared );
-			if ( entry.Notice != "" ) state.NotifyStaff( host, $"External addon {SuperuserModules.Label( entry )} is off. {entry.Notice}" );
+			if ( entry.Notice != "" ) state.NotifyStaff( host, $"Steam Workshop addon {SuperuserModules.Label( entry )} is off. {entry.Notice}" );
 			if ( !approvals.Allows( entry.Id, entry.Package, entry.Declared ) ) entry.Mark( "disabled", "" );
 		}
 	}
@@ -228,7 +228,7 @@ public sealed class SuperuserAddons
 		catch ( Exception e )
 		{
 			// Nothing runs on a decision that can't be read
-			Log.Warning( "Superuser: the list of approved addons can't be read, so every external addon is off: " + e.Message );
+			Log.Warning( "Superuser: the list of approved addons can't be read, so every Steam Workshop addon is off: " + e.Message );
 			_approvals = new SuperuserAddonApprovals();
 		}
 		return _approvals;

@@ -1057,14 +1057,13 @@ public static class SuperuserLocalePtBr
 
 	static void ExternalAddons( Dictionary<string, string> d )
 	{
-		d["External addon"] = "Addon externo";
-		d["External addon: full code from the Steam Workshop. It isn't sandboxed, and the Superuser registry didn't review it."] = "Addon externo: código completo da Oficina Steam. Ele não é isolado e o registro do Superuser não o revisou.";
-		d["External: {0}"] = "Externo: {0}";
+		d["Steam Workshop"] = "Oficina Steam";
+		d["From the Steam Workshop: full code. It isn't sandboxed, and the Superuser registry didn't review it."] = "Da Oficina Steam: código completo. Ele não é isolado e o registro do Superuser não o revisou.";
+		d["Workshop: {0}"] = "Oficina: {0}";
 		d["Package unknown"] = "Pacote desconhecido";
 		d["Workshop ID {0}"] = "ID da Oficina {0}";
 		d["Workshop ID"] = "ID da Oficina";
 		d["Workshop page"] = "Página da Oficina";
-		d["External"] = "Externos";
 		d["Turn on {0}?"] = "Ativar {0}?";
 		d["This is full code, not a sandboxed module. It can do anything on this server, and it already runs while the addon is mounted. Turn it on only if you trust its author."] = "Isto é código completo, não um módulo isolado. Ele pode fazer qualquer coisa neste servidor e já roda enquanto o addon estiver montado. Ative-o somente se confiar no autor.";
 		d["Through Superuser"] = "Pelo Superuser";
@@ -1072,7 +1071,7 @@ public static class SuperuserLocalePtBr
 		d["Permissions it adds"] = "Permissões que ele adiciona";
 		d["Permissions it asks for"] = "Permissões que ele pede";
 		d["Turn on"] = "Ativar";
-		d["Only an owner can turn on an external addon."] = "Somente um dono pode ativar um addon externo.";
+		d["Only an owner can turn on a Steam Workshop addon."] = "Somente um dono pode ativar um addon da Oficina Steam.";
 		d["This part of the addon failed. The console says why."] = "Esta parte do addon falhou. O console diz o motivo.";
 		d["Too many requests. Wait a moment."] = "Pedidos demais. Aguarde um momento.";
 		d["The server didn't answer."] = "O servidor não respondeu.";

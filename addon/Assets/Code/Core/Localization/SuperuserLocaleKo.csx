@@ -1057,14 +1057,13 @@ public static class SuperuserLocaleKo
 
 	static void ExternalAddons( Dictionary<string, string> d )
 	{
-		d["External addon"] = "외부 애드온";
-		d["External addon: full code from the Steam Workshop. It isn't sandboxed, and the Superuser registry didn't review it."] = "외부 애드온: Steam 창작마당의 전체 코드입니다. 샌드박스에서 실행되지 않으며 Superuser 레지스트리가 검토하지 않았습니다.";
-		d["External: {0}"] = "외부: {0}";
+		d["Steam Workshop"] = "Steam 창작마당";
+		d["From the Steam Workshop: full code. It isn't sandboxed, and the Superuser registry didn't review it."] = "Steam 창작마당의 전체 코드입니다. 샌드박스에서 실행되지 않으며 Superuser 레지스트리가 검토하지 않았습니다.";
+		d["Workshop: {0}"] = "창작마당: {0}";
 		d["Package unknown"] = "패키지 알 수 없음";
 		d["Workshop ID {0}"] = "창작마당 ID {0}";
 		d["Workshop ID"] = "창작마당 ID";
 		d["Workshop page"] = "창작마당 페이지";
-		d["External"] = "외부";
 		d["Turn on {0}?"] = "{0}을(를) 켤까요?";
 		d["This is full code, not a sandboxed module. It can do anything on this server, and it already runs while the addon is mounted. Turn it on only if you trust its author."] = "샌드박스 모듈이 아니라 전체 코드입니다. 이 서버에서 무엇이든 할 수 있으며, 애드온이 마운트되어 있는 동안 이미 실행 중입니다. 제작자를 신뢰할 때만 켜세요.";
 		d["Through Superuser"] = "Superuser를 통해 할 수 있는 일";
@@ -1072,7 +1071,7 @@ public static class SuperuserLocaleKo
 		d["Permissions it adds"] = "추가하는 권한";
 		d["Permissions it asks for"] = "요청하는 권한";
 		d["Turn on"] = "켜기";
-		d["Only an owner can turn on an external addon."] = "외부 애드온은 소유자만 켤 수 있습니다.";
+		d["Only an owner can turn on a Steam Workshop addon."] = "Steam 창작마당 애드온은 소유자만 켤 수 있습니다.";
 		d["This part of the addon failed. The console says why."] = "애드온의 이 부분에서 오류가 발생했습니다. 이유는 콘솔에 있습니다.";
 		d["Too many requests. Wait a moment."] = "요청이 너무 많습니다. 잠시 기다리세요.";
 		d["The server didn't answer."] = "서버가 응답하지 않았습니다.";
