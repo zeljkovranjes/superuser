@@ -184,8 +184,8 @@ public sealed class SBCombatPulls
 
 	static int PickZone( bool left, bool right, bool arm, bool leg, bool head, bool neck, bool stomach, bool chest )
 	{
-		if ( head ) return 0;
 		if ( neck ) return 1;
+		if ( head ) return 0;
 		if ( arm && left && !right ) return 4;
 		if ( arm && right && !left ) return 5;
 		if ( leg && left && !right ) return 6;

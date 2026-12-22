@@ -19,7 +19,9 @@ public static class SBCombatPullTests
 			&& SBCombatPulls.ResolveZone( "", new[] { "leg left lower" } ) == 6
 			&& SBCombatPulls.ResolveZone( "", new[] { "hand right" } ) == 5
 			&& SBCombatPulls.ResolveZone( "", new[] { "foot left" } ) == 6
-			&& SBCombatPulls.ResolveZone( "", new[] { "arm", "left", "upper" } ) == 4,
+			&& SBCombatPulls.ResolveZone( "", new[] { "arm", "left", "upper" } ) == 4
+			&& SBCombatPulls.ResolveZone( "", new[] { "neck", "head" } ) == 1
+			&& SBCombatPulls.ResolveZone( "", new[] { "head", "neck" } ) == 1,
 			"Client limb tags must map cleanly to left/right arm and leg." );
 		Check( failures, SBCombatPulls.ResolveZone( "head", null ) == 0
 			&& SBCombatPulls.ResolveZone( "neck_0", null ) == 1
