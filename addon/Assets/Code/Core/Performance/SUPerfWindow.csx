@@ -2,7 +2,7 @@
 public sealed class SUPerfWindow
 {
 	public const int Capacity = 900;
-	public static readonly string[] Fields = new string[] { "time", "ticks", "target", "frameMs", "peakMs", "p99Ms", "scriptMs", "awake", "bodies", "entities", "inKBs", "outKBs", "fps", "ping", "spikeMs", "props", "ragdolls", "particles", "decals", "joints", "npcs", "physicsMs", "stepMs", "sceneMs" };
+	public static readonly string[] Fields = new string[] { "time", "ticks", "target", "frameMs", "peakMs", "p99Ms", "scriptMs", "awake", "bodies", "entities", "inKBs", "outKBs", "fps", "ping", "spikeMs", "props", "ragdolls", "particles", "decals", "joints", "npcs", "physicsMs", "stepMs", "sceneMs", "intervalMs", "limited", "scanAgeSec" };
 	double[] _data;
 	int _width;
 	int _head = -1;
@@ -47,6 +47,20 @@ public sealed class SUPerfWindow
 	{
 		for ( int i = 0; i < Fields.Length; i++ ) if ( Fields[i] == field ) return At( back, i );
 		return -1;
+	}
+
+	public double Bucket( int newest, int samples, int field, bool maximum )
+	{
+		var total = 0.0;
+		var count = 0;
+		for ( int i = newest; i < newest + samples; i++ )
+		{
+			var value = At( i, field );
+			if ( value < 0 ) continue;
+			total = maximum ? Math.Max( total, value ) : total + value;
+			count++;
+		}
+		return count == 0 ? -1 : maximum ? total : total / count;
 	}
 
 	public JsonObject Row( int back )

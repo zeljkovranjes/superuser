@@ -803,6 +803,9 @@ public sealed class SuperuserHostState
 		if ( !_data.Ranks.IsDefaulted( SuperuserPermissions.Unwarn ) ) GrantDefault( "superuser", SuperuserPermissions.Unwarn, "moderator" );
 		if ( !_data.Ranks.IsDefaulted( SuperuserPermissions.PlayersView ) ) GrantDefault( "superuser", SuperuserPermissions.PlayersView, "moderator" );
 		if ( !_data.Ranks.IsDefaulted( SuperuserPermissions.ModulesView ) ) GrantDefault( "superuser", SuperuserPermissions.ModulesView, "admin" );
+		if ( !_data.Ranks.IsDefaulted( SuperuserPermissions.PerformanceView ) ) GrantDefault( "superuser", SuperuserPermissions.PerformanceView, "admin" );
+		if ( !_data.Ranks.IsDefaulted( SuperuserPermissions.PerformanceAct ) ) GrantDefault( "superuser", SuperuserPermissions.PerformanceAct, "admin" );
+		if ( !_data.Ranks.IsDefaulted( SuperuserPermissions.PerformanceExport ) ) GrantDefault( "superuser", SuperuserPermissions.PerformanceExport, "admin" );
 	}
 
 	// Journaled and audited as the module's default grant; a failure is retried at the module's next start

@@ -1,3 +1,14 @@
+public sealed class SUPerfJob
+{
+	public string Id;
+	public string Actor;
+	public Connection Caller;
+	public SUPerfTarget Target;
+	public string Verb;
+	public List<GameObject> Candidates;
+	public int Cursor;
+	public int Changed;
+}
 public static class SUPerfActions
 {
 	public static void Run( SuperuserHost host, Connection caller, string actor, SUPerfLease lease, string verb, string token, string action )
@@ -16,8 +27,11 @@ public static class SUPerfActions
 		}
 		if ( target is null || state.IsMigrated || host.Scene.IsLoading || !Current( host, actor, target, permission ) )
 		{
-			state.AuditRefusal( SUPerfPolicy.Refusal( actor, verb ), actor, caller.DisplayName, "performance", SBChatText.Clean( verb, 24 ), null, "Permission denied or the selection expired." );
-			state.Notify( host, caller, "Performance: permission denied or the selection expired." );
+			var reason = permission == "" || !state.Has( actor, permission ) ? "Permission denied." :
+				lease is not null && now - lease.LastAction < 0.25 ? "Please wait before trying again." :
+				target is not null && target.Kind == "player" && state.FindPlayer( target.Key ) == target.Player ? "Protected by rank immunity." : "Selection expired. Select a current row.";
+			state.AuditRefusal( SUPerfPolicy.Refusal( actor, verb ), actor, caller.DisplayName, "performance", SBChatText.Clean( verb, 24 ), null, reason );
+			state.Notify( host, caller, "Performance: " + reason );
 			return;
 		}
 		lease.LastAction = now;
@@ -31,6 +45,14 @@ public static class SUPerfActions
 			prompt["confirm"] = JsonValue.Create( lease.Confirm );
 			prompt["verb"] = JsonValue.Create( verb );
 			host.SendProfile( caller, prompt.ToJsonString() );
+			return;
+		}
+		var group = target.Kind;
+		if ( host.Adapter is not null && host.Adapter.ProfileSpawnRecords() && (group == "player" && (verb == "freeze" || verb == "sleep" || verb == "cleanup" || verb == "ragdolls") ||
+			group == "cluster" && (verb == "freezeCluster" || verb == "removeCluster") || group == "model" && verb == "removeModel" ||
+			group == "global" && action != "" && (verb == "freezeAll" || verb == "clearEffects")) )
+		{
+			Queue( host, lease, target, verb );
 			return;
 		}
 		var targets = new List<string>();
@@ -56,19 +78,58 @@ public static class SUPerfActions
 			return target.Module is null;
 		}
 		if ( target.Kind != "cluster" ) return true;
-		var key = SUPerfGrid.Key( target.Position );
 		var seen = 0;
-		var cell = new SUPerfCell();
-		PhysicsBody previous = null;
 		foreach ( var body in host.Scene.PhysicsWorld.Bodies )
 		{
 			if ( ++seen > SUPerfSurvey.ScanLimit ) break;
-			if ( !body.IsValid() || !body.Enabled || !body.MotionEnabled || body.Sleeping || SUPerfGrid.Key( body.Position ) != key ) continue;
-			cell.Include( body.Position, body.Velocity.Length, null );
-			if ( cell.Hot || previous is not null && SUPerfSurvey.DeepOverlap( previous, body ) ) return true;
-			previous = body;
+			if ( !body.IsValid() || !body.Enabled || !body.MotionEnabled ) continue;
+			var root = body.GameObject?.Root;
+			if ( root.IsValid() && root.Active && !root.IsDestroyed && target.Members.ContainsKey( root.Id ) ) return true;
 		}
 		return false;
+	}
+
+	static void Queue( SuperuserHost host, SUPerfLease lease, SUPerfTarget target, string verb )
+	{
+		var state = host.State;
+		if ( state.Performance.Job is not null )
+		{
+			state.AuditRefusal( SUPerfPolicy.Refusal( lease.Actor, verb ), lease.Actor, lease.Viewer.DisplayName, "performance", verb, null, "Another cleanup is in progress." );
+			state.Notify( host, lease.Viewer, "Another cleanup is in progress." );
+			return;
+		}
+		var job = new SUPerfJob { Caller = lease.Viewer, Actor = lease.Actor, Id = Guid.NewGuid().ToString(), Target = target, Verb = verb };
+		var targets = target.Kind == "player" ? new List<string> { target.Key } : new List<string>();
+		state.Journal.Begin( state.Audit( job.Id, SuperuserAuditStage.Intent, job.Actor, job.Caller.DisplayName, "performance", verb + " " + target.Key, targets, "", "" ) );
+		state.Performance.Job = job;
+	}
+
+	public static void Advance( SuperuserHost host )
+	{
+		var state = host.State;
+		var job = state.Performance.Job;
+		var caller = job.Caller;
+		var permission = SUPerfPolicy.Permission( job.Verb );
+		var active = caller.IsActive && state.FindPlayer( job.Actor ) == caller;
+		var allowed = active && !state.IsMigrated && !host.Scene.IsLoading && host.Adapter is not null && state.Has( job.Actor, SuperuserPermissions.PerformanceView ) && state.Has( job.Actor, permission );
+		var result = allowed ? host.Adapter.ProfileChange( state, job ) : SuperuserCommandResult.Refused( "cancelled", "Access changed." );
+		if ( result is null ) return;
+		state.Performance.Job = null;
+		var targets = job.Target.Kind == "player" ? new List<string> { job.Target.Key } : new List<string>();
+		var label = job.Verb + " " + job.Target.Key;
+		var message = $"Changed {job.Changed} player spawns. " + result.Message;
+		state.Journal.End( state.Store, state.Audit( job.Id, SuperuserAuditStage.Outcome, job.Actor, caller.DisplayName, "performance", label, targets, result.Outcome, message ) );
+		state.Activity.Write( state, "performance", caller, label + " · " + message, job.Target.Player, "" );
+		if ( active ) state.Notify( host, caller, "Performance: " + message );
+	}
+
+	public static bool Freeze( SBInstance script, string key )
+	{
+		var server = script.State.Performance;
+		if ( server.CommandModule != script || server.CommandTarget?.Kind != "cluster" || server.CommandTarget.Key != key || server.CommandLease.Viewer != script.Caller || server.Job is not null ) return false;
+		if ( !script.State.Has( server.CommandLease.Actor, SuperuserPermissions.PerformanceAct ) ) return false;
+		server.FreezeRequested = true;
+		return true;
 	}
 
 	static SuperuserCommandResult Execute( SuperuserHost host, SUPerfLease lease, string verb, SUPerfTarget target, string action )
@@ -78,13 +139,31 @@ public static class SUPerfActions
 		{
 			foreach ( var script in state.Modules.Scripts.Active )
 			{
-				if ( script.Profiler is null || !script.Profiler.Actions.ContainsKey( target.Kind ) ) continue;
-				var offer = script.Profiler.Actions[target.Kind];
-				if ( offer.Token != action || !script.Enabled( offer.Gate ) || !script.Enabled( offer.Handler.Gate ) ) continue;
-				return SuperuserCommandRunner.RunModule( state, lease.Viewer, script.Program.Id, offer.Command, new List<string> { target.Key } );
+				if ( script.Profiler is null || script.Failed ) continue;
+				foreach ( var offer in script.Profiler.Actions.Values )
+				{
+					if ( offer.Kind != target.Kind || offer.Token != action || !script.Enabled( offer.Gate ) || !script.Enabled( offer.Handler.Gate ) ) continue;
+					var server = state.Performance;
+					server.CommandModule = script;
+					server.CommandTarget = target;
+					server.CommandLease = lease;
+					try
+					{
+						var result = SuperuserCommandRunner.RunModule( state, lease.Viewer, script.Program.Id, offer.Command, new List<string> { target.Key } );
+						if ( result.Outcome == "success" && server.FreezeRequested ) Queue( host, lease, target, "freezeCluster" );
+						return result;
+					}
+					finally
+					{
+						server.CommandModule = null;
+						server.CommandTarget = null;
+						server.CommandLease = null;
+						server.FreezeRequested = false;
+					}
+				}
 			}
 		}
-		if ( target.Kind == "global" && (verb == "json" || verb == "csv") ) return Export( host, lease.Seconds, verb );
+		if ( target.Kind == "global" && (verb == "json" || verb == "csv") ) return Export( host, lease, verb );
 		if ( target.Kind == "module" && (verb == "pause" || verb == "resume" || verb == "reload") )
 		{
 			if ( verb != "reload" ) return state.Modules.Toggle( state, host, target.Key, verb == "resume" );
@@ -102,16 +181,19 @@ public static class SUPerfActions
 			catch ( Exception error ) { return SuperuserCommandResult.Refused( "failed", error.Message ); }
 		}
 		if ( target.Kind == "cluster" && verb == "travel" ) return Travel( host, lease.Viewer, target.Position );
-		var group = target.Kind;
-		if ( host.Adapter is not null && (group == "player" && (verb == "freeze" || verb == "sleep" || verb == "cleanup" || verb == "ragdolls") ||
-			group == "cluster" && (verb == "freezeCluster" || verb == "removeCluster") || group == "model" && verb == "removeModel" ||
-			group == "global" && action != "" && (verb == "freezeAll" || verb == "clearEffects")) ) return host.Adapter.ProfileChange( state, lease.Actor, verb, target );
+		if ( verb == "highlight" && target.Kind == "model" && target.Locations is not null )
+		{
+			var message = new JsonObject();
+			message["highlight"] = JsonValue.Create( Json.Serialize( target.Locations ) );
+			host.SendProfile( lease.Viewer, message.ToJsonString() );
+			return SuperuserCommandResult.Success( $"Marked {target.Locations.Count} sampled locations for 10 seconds." );
+		}
 		return SuperuserCommandResult.Refused( "unsupported", "Action unavailable for this selection." );
 	}
 
 	static SuperuserCommandResult Travel( SuperuserHost host, Connection viewer, Vector3 center )
 	{
-		var adapter = host.Adapter;
+		var adapter = host.Adapter is not null && host.Adapter.ProfileTravel() ? host.Adapter : null;
 		PlayerController pawn = null;
 		if ( adapter is null )
 		{
@@ -137,12 +219,32 @@ public static class SUPerfActions
 		return SuperuserCommandResult.Refused( "unsupported", "No safe landing or controllable player body." );
 	}
 
-	static SuperuserCommandResult Export( SuperuserHost host, int seconds, string format )
+	public static void Transfer( SuperuserHost host, SUPerfLease lease )
+	{
+		var now = RealTime.NowDouble;
+		if ( now < lease.SendAt ) return;
+		if ( !lease.Viewer.IsActive || lease.Until <= now || host.State.FindPlayer( lease.Actor ) != lease.Viewer || !host.State.Has( lease.Actor, SuperuserPermissions.PerformanceExport ) || !host.State.Has( lease.Actor, SuperuserPermissions.PerformanceView ) ) { lease.Report = null; return; }
+		var size = Math.Min( 8192, lease.Report.Length - lease.Cursor );
+		if ( char.IsHighSurrogate( lease.Report[lease.Cursor + size - 1] ) ) size--;
+		var message = new JsonObject();
+		message["format"] = JsonValue.Create( lease.Format );
+		message["offset"] = JsonValue.Create( lease.Cursor );
+		message["part"] = JsonValue.Create( lease.Report.Substring( lease.Cursor, size ) );
+		lease.Cursor += size;
+		message["end"] = JsonValue.Create( lease.Cursor == lease.Report.Length );
+		if ( lease.Cursor == lease.Report.Length ) lease.Report = null;
+		lease.SendAt = now + 0.1;
+		host.SendProfile( lease.Viewer, message.ToJsonString() );
+	}
+
+	static SuperuserCommandResult Export( SuperuserHost host, SUPerfLease lease, string format )
 	{
 		var server = host.State.Performance;
+		if ( server.Transfer is not null ) return SuperuserCommandResult.Refused( "conflict", "A report is still downloading." );
 		if ( RealTime.NowDouble - server.LastExport < 2 ) return SuperuserCommandResult.Refused( "conflict", "Wait two seconds between exports." );
 		server.LastExport = RealTime.NowDouble;
-		var report = SUPerfSnapshot.Build( host, null, seconds );
+		server.ReportDetails = host.State.Has( lease.Actor, SuperuserPermissions.ModulesView ) || host.State.Has( lease.Actor, SuperuserPermissions.ModulesManage );
+		var report = SUPerfSnapshot.Build( host, null, lease.Seconds );
 		var text = SUPerfReport.Encode( report, format == "csv", SUPerfReport.MaximumBytes );
 		if ( text is null ) return SuperuserCommandResult.Refused( "invalid", "Report exceeds 2 MiB. Choose a shorter window." );
 		// Reports belong on the original host, never in store.db, cloud mirroring or a migration handoff.
@@ -151,6 +253,15 @@ public static class SUPerfActions
 		{
 			FileSystem.Data.CreateDirectory( "superuser/exports" );
 			FileSystem.Data.WriteAllText( path, text );
+			var files = FileSystem.Data.FindFile( "superuser/exports", "performance-*", false ).OrderByDescending( x => x ).ToList();
+			for ( int i = 20; i < files.Count; i++ ) FileSystem.Data.DeleteFile( "superuser/exports/" + files[i] );
+			if ( lease.Viewer != Connection.Local )
+			{
+				server.Transfer = lease;
+				lease.Report = text;
+				lease.Format = format;
+				lease.Cursor = 0;
+			}
 			return SuperuserCommandResult.Success( "Saved on server: " + path );
 		}
 		catch ( Exception error ) { return SuperuserCommandResult.Refused( "storage", error.Message ); }

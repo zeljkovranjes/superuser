@@ -1,4 +1,4 @@
-/// <summary>JSON and long-form CSV carry the same sections. Complex cells contain JSON, never executable formulas.</summary>
+/// <summary>One header per section. Nested evidence stays JSON; user text never becomes a formula.</summary>
 public static class SUPerfReport
 {
 	public const int MaximumBytes = 2097152;
@@ -13,25 +13,29 @@ public static class SUPerfReport
 	{
 		if ( !csv ) return Bound( report.ToJsonString(), maxBytes );
 		var text = new StringBuilder();
-		text.Append( "section,row,field,value\r\n" );
-		foreach ( var section in new string[] { "summary", "timeline", "modules", "components", "players", "models", "clusters", "network", "commands", "spikes", "custom" } )
+		foreach ( var schema in new string[] {
+			"summary,name,health,limited,unavailable,budgetMs,windowSec,scanStart,scanTime,ownership,avgMs,peakMs,p99Ms,clusterSize,fastSpeed,spikeMs,warningPct",
+			"timeline," + string.Join( ",", SUPerfWindow.Fields ), "modules,name,instances,avgMs,peakMs,budgetPct,calls,perSec,hooks,enabled",
+			"components,name,instances,avgMs,peakMs,budgetPct", "players,name,total,props,npcs,ragdolls,awake,estimatedAwakeSharePct",
+			"models,name,total,awake,players", "clusters,name,position,cell,total,awake,fast,deepPairs,testedPairs,primary",
+			"network,name,pingMs,jitterMs,lossEstimatePct,inKBs,outKBs,sentPerSec,receivedPerSec", "commands,name,perSec",
+			"spikes,at,ms,cause,change,scanStart,scanTime,limited,awake,total,clusters,players,models,modules,components", "custom,name,values" } )
 		{
-			var rows = report[section] as JsonArray;
+			var fields = schema.Split( ',' );
+			var rows = report[fields[0]] as JsonArray;
 			if ( rows is null ) continue;
-			// Breen cannot enumerate JsonObject keys. Use the same column schema as the sampler.
-			var fields = section == "timeline" ? SUPerfWindow.Fields :
-				"name,health,limited,unavailable,budgetMs,at,ms,awake,fast,deepPairs,testedPairs,total,props,ragdolls,npcs,estimatedAwakeSharePct,instances,avgMs,peakMs,budgetPct,calls,hooks,primary,position,players,clusters,modules,components,pingMs,jitterMs,lossEstimatePct,inKBs,outKBs,sentPerSec,receivedPerSec,perSec,values,windowSec,scanTime".Split( ',' );
-			for ( int i = 0; i < rows.Count; i++ )
+			text.Append( schema + "\r\n" );
+			foreach ( var row in rows )
 			{
-				var row = rows[i] as JsonObject;
-				var prefix = section + "," + i + ",";
-				foreach ( var field in fields )
+				text.Append( fields[0] );
+				for ( int i = 1; i < fields.Length; i++ )
 				{
-					if ( !row.ContainsKey( field ) ) continue;
-					var cell = row[field];
-					text.Append( prefix + field + "," + Quote( cell is null ? "unavailable" : cell.ToString() ) + "\r\n" );
-					if ( text.Length > maxBytes ) return null;
+					var cell = row[fields[i]];
+					text.Append( "," );
+					text.Append( cell is null ? "unavailable" : Quote( cell is JsonArray ? cell.ToJsonString() : cell.ToString() ) );
 				}
+				text.Append( "\r\n" );
+				if ( text.Length > maxBytes ) return null;
 			}
 		}
 		return Bound( text.ToString(), maxBytes );

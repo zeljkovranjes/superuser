@@ -4,6 +4,9 @@ public sealed class SUPerfTarget
 	public string Token = Guid.NewGuid().ToString();
 	public string Kind;
 	public string Key;
+	public string Stable;
+	public double Until;
+	public List<Vector3> Locations;
 	public string Name;
 	public Vector3 Position;
 	public Connection Player;
@@ -25,27 +28,32 @@ public sealed class SUPerfTarget
 	{
 		var row = new JsonObject();
 		row["name"] = JsonValue.Create( Name );
-		if ( actions ) row["token"] = JsonValue.Create( Token );
+		if ( actions )
+		{
+			row["token"] = JsonValue.Create( Token );
+			if ( Stable is not null ) row["stable"] = JsonValue.Create( Stable );
+		}
 		if ( Kind == "player" )
 		{
 			if ( actions ) row["id"] = JsonValue.Create( Key );
-			row["props"] = ownership ? JsonValue.Create( Props ) : null;
+			row["props"] = JsonValue.Create( Props );
 			row["npcs"] = ownership ? JsonValue.Create( Npcs ) : null;
-			row["ragdolls"] = ownership ? JsonValue.Create( Ragdolls ) : null;
-			row["estimatedAwakeSharePct"] = ownership && awake > 0 ? JsonValue.Create( Math.Round( Awake * 100.0 / awake, 1 ) ) : null;
+			row["ragdolls"] = JsonValue.Create( Ragdolls );
+			row["estimatedAwakeSharePct"] = awake > 0 ? JsonValue.Create( Math.Round( Awake * 100.0 / awake, 1 ) ) : null;
 		}
 		if ( Kind == "cluster" )
 		{
 			row["position"] = JsonValue.Create( Key );
+			row["cell"] = JsonValue.Create( Stable );
 			row["fast"] = JsonValue.Create( Fast );
 			row["deepPairs"] = Tested == 0 ? null : JsonValue.Create( Deep );
 			row["testedPairs"] = JsonValue.Create( Tested );
 			row["primary"] = Primary == "" ? null : JsonValue.Create( Primary );
 		}
 		if ( Kind == "model" ) row["players"] = Owners is null ? null : JsonValue.Create( string.Join( ", ", Owners ) );
-		if ( actions ) row["safe"] = JsonValue.Create( Members.Count > 0 );
-		row["total"] = Kind == "player" && !ownership ? null : JsonValue.Create( Total );
-		row["awake"] = Kind == "player" && !ownership ? null : JsonValue.Create( Awake );
+		if ( actions ) row["safe"] = JsonValue.Create( ownership && Members.Count > 0 );
+		row["total"] = JsonValue.Create( Total );
+		row["awake"] = JsonValue.Create( Awake );
 		return row;
 	}
 }
@@ -80,12 +88,27 @@ public sealed class SUPerfSurvey
 	{
 		var model = root.Components.Get<Prop>()?.Model ?? root.Components.Get<ModelRenderer>()?.Model;
 		var path = model?.ResourcePath;
-		return string.IsNullOrEmpty( path ) ? root.PrefabInstanceSource ?? "" : path;
+		if ( !string.IsNullOrEmpty( path ) ) return path;
+		var prefab = root.PrefabInstanceSource;
+		return !string.IsNullOrEmpty( prefab ) ? prefab : "Object: " + SBChatText.Clean( root.Name, 96 );
 	}
+
+	List<GameObject> _objects;
+	List<PhysicsBody> _bodies;
+	List<Component> _parts;
+	int _index;
+	SUPerfGrid _grid = new SUPerfGrid();
+	Dictionary<Vector3, PhysicsBody> _previous = new Dictionary<Vector3, PhysicsBody>();
+	Dictionary<string, SUPerfTarget> _counts = new Dictionary<string, SUPerfTarget>();
+	int _probes;
+	int _phase;
+	public double Started;
 
 	public SUPerfSurvey( SuperuserHost host, double now )
 	{
-		Time = now;
+		Started = now;
+		_grid.Minimum = host.State.Performance.ClusterSize;
+		_grid.Speed = host.State.Performance.FastSpeed;
 		var adapter = host.Adapter;
 		Ownership = adapter is not null && adapter.ProfileSpawnRecords();
 		foreach ( var person in host.State.Players() )
@@ -96,19 +119,61 @@ public sealed class SUPerfSurvey
 			_players[person.Id] = target;
 			Players.Add( target );
 		}
-		// Bound both work and wall time: large builds must not turn a regular census into a recurring hitch.
-		var seen = 0;
-		var stop = RealTime.NowDouble + 0.004;
-		foreach ( var root in host.Scene.GetAllObjects( true ) )
+	}
+
+	// Snapshot each native collection once. Never hold a live enumerator across a scene mutation.
+	public bool Advance( SuperuserHost host )
+	{
+		var stop = RealTime.NowDouble + 0.0007;
+		if ( _phase == 0 )
 		{
-			if ( ++seen > ScanLimit || seen % 64 == 0 && RealTime.NowDouble >= stop ) { Limited = true; break; }
+			_objects ??= host.Scene.GetAllObjects( true ).Take( ScanLimit + 1 ).ToList();
+			if ( _objects.Count > ScanLimit ) Limited = true;
+			Objects( host.Adapter, stop );
+			if ( _index < Math.Min( _objects.Count, ScanLimit ) ) return false;
+			_objects = null;
+		}
+		else if ( _phase == 1 )
+		{
+			_bodies ??= host.Scene.PhysicsWorld.Bodies.Take( ScanLimit + 1 ).ToList();
+			if ( _bodies.Count > ScanLimit ) Limited = true;
+			Physics( stop );
+			if ( _index < Math.Min( _bodies.Count, ScanLimit ) ) return false;
+			_bodies = null;
+			FinishPhysics();
+			Models.Sort( ( a, b ) => b.Total - a.Total );
+			Players.Sort( ( a, b ) => b.Total - a.Total );
+		}
+		else
+		{
+			_parts ??= host.Scene.GetAllComponents<Component>().Take( ScanLimit * 2 + 1 ).ToList();
+			if ( _parts.Count > ScanLimit * 2 ) Limited = true;
+			Census( stop );
+			if ( _index < Math.Min( _parts.Count, ScanLimit * 2 ) ) return false;
+			_parts = null;
+			Components.Sort( ( a, b ) => b.Total - a.Total );
+			Time = RealTime.NowDouble;
+			return true;
+		}
+		_index = 0;
+		_phase++;
+		return false;
+	}
+
+	void Objects( SuperuserGameAdapter adapter, double stop )
+	{
+		var end = Math.Min( _index + 96, Math.Min( _objects.Count, ScanLimit ) );
+		while ( _index < end && (_index % 8 != 0 || RealTime.NowDouble < stop) )
+		{
+			var root = _objects[_index++];
 			if ( !root.IsValid() || !root.IsRoot || !root.Active || root.IsDestroyed || root.IsStatic || root.Components.Get<MapInstance>() is not null ) continue;
 			Entities++;
 			var prop = adapter is null ? root.Components.Get<Prop>() is not null : adapter.ProfileProp( root );
 			var npc = Ownership && adapter.ProfileNpc( root );
 			if ( prop ) Props++;
 			if ( npc ) Npcs++;
-			var owner = Ownership ? adapter.ProfileOwner( root ) : null;
+			var owner = adapter?.ProfileOwner( root );
+			if ( !Ownership && owner is null ) owner = root.Network.Owner;
 			SUPerfTarget person = null;
 			if ( owner is not null && _players.ContainsKey( owner.Id ) )
 			{
@@ -132,16 +197,15 @@ public sealed class SUPerfSurvey
 			}
 			var group = _models[path];
 			group.Total++;
+			group.Locations ??= new List<Vector3>();
+			if ( group.Locations.Count < 64 ) group.Locations.Add( root.WorldPosition );
 			_rootModels[root.Id] = group;
 			if ( person is null ) continue;
 			group.Members[root.Id] = owner.Id;
 			group.Owners ??= new HashSet<string>();
 			if ( group.Owners.Count < 6 ) group.Owners.Add( person.Name );
 		}
-		Physics( host.Scene );
-		Census( host.Scene );
-		Models.Sort( ( a, b ) => b.Total - a.Total );
-		Players.Sort( ( a, b ) => b.Total - a.Total );
+
 	}
 
 	// Pair overlap is exposed, not the contact manifold. Avoid treating a ragdoll's own bones as a pile.
@@ -151,16 +215,12 @@ public sealed class SUPerfSurvey
 		return first.ComputePenetration( second, out var direction, out var distance ) && distance > 2f;
 	}
 
-	void Physics( Scene scene )
+	void Physics( double stop )
 	{
-		var grid = new SUPerfGrid();
-		var previous = new Dictionary<Vector3, PhysicsBody>();
-		var probes = 0;
-		var seen = 0;
-		var stop = RealTime.NowDouble + 0.003;
-		foreach ( var body in scene.PhysicsWorld.Bodies )
+		var end = Math.Min( _index + 128, Math.Min( _bodies.Count, ScanLimit ) );
+		while ( _index < end && (_index % 8 != 0 || RealTime.NowDouble < stop) )
 		{
-			if ( ++seen > ScanLimit || seen % 64 == 0 && RealTime.NowDouble >= stop ) { Limited = true; break; }
+			var body = _bodies[_index++];
 			if ( !body.IsValid() || !body.Enabled || !body.MotionEnabled ) continue;
 			Bodies++;
 			if ( body.Sleeping ) continue;
@@ -171,29 +231,33 @@ public sealed class SUPerfSurvey
 			var person = _rootOwners.ContainsKey( id ) ? _rootOwners[id] : null;
 			if ( person is not null ) person.Awake++;
 			var position = body.Position;
-			grid.Include( position, body.Velocity.Length, person?.Key );
+			_grid.Include( position, body.Velocity.Length, person?.Key );
 			var key = SUPerfGrid.Key( position );
-			if ( probes < 128 )
+			if ( _probes < 128 )
 			{
-				if ( previous.ContainsKey( key ) )
+				if ( _previous.ContainsKey( key ) && _previous[key].IsValid() )
 				{
-					grid.Probe( key, DeepOverlap( previous[key], body ) );
-					probes++;
+					_grid.Probe( key, DeepOverlap( _previous[key], body ) );
+					_probes++;
 				}
-				previous[key] = body;
+				_previous[key] = body;
 			}
 			else Limited = true;
-			if ( person is null ) continue;
 			if ( !_cells.ContainsKey( key ) ) _cells[key] = new SUPerfTarget();
-			_cells[key].Members[id] = person.Player.Id;
+			if ( root is not null ) _cells[key].Members[id] = person is null ? Guid.Empty : person.Player.Id;
 		}
-		if ( grid.Limited ) Limited = true;
-		foreach ( var cell in grid.Hot() )
+	}
+
+	void FinishPhysics()
+	{
+		if ( _grid.Limited ) Limited = true;
+		foreach ( var cell in _grid.Hot() )
 		{
 			var at = cell.Center;
 			var key = SUPerfGrid.Key( at );
 			var row = _cells.ContainsKey( key ) ? _cells[key] : new SUPerfTarget();
 			row.Kind = "cluster";
+			row.Stable = key.ToString();
 			row.Key = SBGeometry.Point( at.x, at.y, at.z );
 			row.Name = $"{(int)at.x}, {(int)at.y}, {(int)at.z}";
 			row.Position = at;
@@ -207,14 +271,13 @@ public sealed class SUPerfSurvey
 		}
 	}
 
-	void Census( Scene scene )
+	void Census( double stop )
 	{
-		var counts = new Dictionary<string, SUPerfTarget>();
-		var seen = 0;
-		var stop = RealTime.NowDouble + 0.004;
-		foreach ( var part in scene.GetAllComponents<Component>() )
+		var counts = _counts;
+		var end = Math.Min( _index + 224, Math.Min( _parts.Count, ScanLimit * 2 ) );
+		while ( _index < end && (_index % 16 != 0 || RealTime.NowDouble < stop) )
 		{
-			if ( ++seen > ScanLimit * 2 || seen % 128 == 0 && RealTime.NowDouble >= stop ) { Limited = true; break; }
+			var part = _parts[_index++];
 			if ( !part.IsValid() || !part.Active ) continue;
 			if ( part is ModelPhysics ) Ragdolls++;
 			if ( part is ParticleEffect ) Particles++;
@@ -230,7 +293,7 @@ public sealed class SUPerfSurvey
 			}
 			counts[name].Total++;
 		}
-		Components.Sort( ( a, b ) => b.Total - a.Total );
+
 	}
 
 	public JsonArray Rows( List<SUPerfTarget> entries, int limit, SUPerfLease lease )
@@ -250,7 +313,7 @@ public sealed class SUPerfSurvey
 				array.Add( row );
 				continue;
 			}
-			if ( lease is not null ) lease.Targets[entry.Token] = entry;
+			if ( lease is not null ) lease.Offer( entry );
 			array.Add( entry.Row( Ownership, Awake, lease is not null ) );
 		}
 		return array;

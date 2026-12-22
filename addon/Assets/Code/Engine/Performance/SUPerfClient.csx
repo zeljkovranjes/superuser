@@ -13,6 +13,7 @@ public sealed class SUPerfClient
 	double _renew;
 	double _started;
 	int _frames;
+	StringBuilder _report;
 
 	public void Reset()
 	{
@@ -21,6 +22,7 @@ public sealed class SUPerfClient
 		Hud = false;
 		Snapshot = null;
 		Prompt = null;
+		_report = null;
 		Revision++;
 	}
 
@@ -58,6 +60,33 @@ public sealed class SUPerfClient
 	{
 		if ( !Active ) return;
 		var packet = JsonNode.Parse( json ) as JsonObject;
+		if ( packet.ContainsKey( "highlight" ) )
+		{
+			var points = Json.Deserialize<List<Vector3>>( packet["highlight"].ToString() );
+			foreach ( var point in points ) Game.ActiveScene.DebugOverlay.Sphere( new Sphere( point, 36f ), Color.Yellow, 10f, overlay: true );
+			return;
+		}
+		if ( packet.ContainsKey( "part" ) )
+		{
+			var offset = packet["offset"].GetValue<int>();
+			if ( offset == 0 ) _report = new StringBuilder();
+			if ( _report is null || _report.Length != offset ) return;
+			var part = packet["part"].ToString();
+			if ( part.Length > 8192 || offset + part.Length > SUPerfReport.MaximumBytes ) { _report = null; return; }
+			_report.Append( part );
+			if ( packet["end"].GetValue<bool>() )
+			{
+				var format = packet["format"].ToString() == "csv" ? "csv" : "json";
+				try
+				{
+					FileSystem.Data.CreateDirectory( "superuser/exports" );
+					FileSystem.Data.WriteAllText( "superuser/exports/latest." + format, _report.ToString() );
+				}
+				catch ( Exception error ) { Log.Warning( "Performance report: " + error.Message ); }
+				_report = null;
+			}
+			return;
+		}
 		if ( packet.ContainsKey( "confirm" ) ) { Prompt = packet; return; }
 		if ( packet.Count == 0 ) { Reset(); return; }
 		if ( packet["tab"].ToString() != (Panel ? Tab : "hud") ) return;

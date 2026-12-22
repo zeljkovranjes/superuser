@@ -431,6 +431,7 @@ public sealed class SBInstance : SBHost
 		if ( Open > 0 ) vm.Seed = Open;
 		var before = vm.Used;
 		var ended = false;
+		var nested = State.Performance.ScriptMs;
 		var started = RealTime.NowDouble;
 		try
 		{
@@ -450,7 +451,9 @@ public sealed class SBInstance : SBHost
 		}
 		finally
 		{
-			Profiler?.Record( handler.Name, started, RealTime.NowDouble, State.Performance.Frame );
+			var own = Math.Max( 0.0, (RealTime.NowDouble - started) * 1000.0 - (State.Performance.ScriptMs - nested) );
+			State.Performance.ScriptMs += own;
+			Profiler?.Record( handler.Name, own, State.Performance.Frame );
 			Steps += vm.Used - before;
 			_locals.Clear();
 			Caller = null;

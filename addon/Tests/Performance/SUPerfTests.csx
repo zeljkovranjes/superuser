@@ -3,9 +3,12 @@ public static class SUPerfTests
 	public static List<string> Run()
 	{
 		var failures = new List<string>();
+		if ( !SBCatalog.Find( "profiler.read" ).Signature.Contains( "Fields: " + string.Join( ", ", SUPerfWindow.Fields ) + "." ) ) failures.Add( "The profiler.read field list no longer matches available samples." );
 		var history = new SUPerfWindow( 2 );
 		for ( int i = 0; i < 935; i++ ) { history.Begin( i ); history.Set( 1, i * 2 ); }
 		if ( history.At( 899, 1 ) != 70 || history.At( 900, 1 ) != -1 || history.At( 0, 1 ) != 1868 || history.Length( 60 ) != 60 || history.Length( 300 ) != 300 || history.Length( 900 ) != 900 ) failures.Add( "Wrapped or overlapping time windows are incorrect." );
+		history.Set( 1, 0 );
+		if ( history.Bucket( 0, 3, 1, true ) != 1866 || history.Bucket( 0, 3, 1, false ) != (1866 + 1864) / 3.0 ) failures.Add( "A decimated chart omitted a peak or sample." );
 		history.Begin( 950 );
 		if ( history.Length( 60 ) != 45 ) failures.Add( "Gaps counted as live samples." );
 		var frames = new SUPerfFrames();
@@ -14,6 +17,19 @@ public static class SUPerfTests
 		frames.Clear();
 		frames.Add( 2 );
 		if ( frames.P99 != 2 || SUPerfFrames.Spike( 30, 20, -1 ) || !SUPerfFrames.Spike( 31, 20, -1 ) || SUPerfFrames.Spike( 100, 20, 0 ) || !SUPerfFrames.Spike( 10, 20, 9 ) ) failures.Add( "Spike threshold, equality or reset is incorrect." );
+		var distribution = new SUPerfDistribution();
+		for ( int j = 1; j <= 2; j++ )
+		{
+			frames.Clear();
+			for ( int i = 0; i < 100; i++ )
+			{
+				var duration = j == 1 && i < 2 ? 70 : j;
+				frames.Add( duration );
+				distribution.Add( duration );
+			}
+			distribution.Roll( j * 100, frames );
+		}
+		if ( distribution.Stats( 60 )["peakMs"].GetValue<double>() != 2 || distribution.Stats( 300 )["peakMs"].GetValue<double>() != 70 || distribution.Stats( 300 )["p99Ms"].GetValue<double>() != 2 ) failures.Add( "Frame peak or nearest rank did not follow the selected window." );
 		var grid = new SUPerfGrid();
 		for ( int i = 0; i < 5; i++ ) grid.Include( new Vector3( -1 - i, 25, 10 ), 0, i < 3 ? "a" : "b" );
 		grid.Include( new Vector3( 1, 25, 10 ), 900, "b" );

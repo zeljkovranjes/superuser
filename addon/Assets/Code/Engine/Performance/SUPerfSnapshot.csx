@@ -13,11 +13,38 @@ public sealed class SUPerfLease
 	public string ConfirmVerb;
 	public double ConfirmUntil;
 	public SUPerfTarget ConfirmTarget;
+	public string Report;
+	public string Format;
+	public int Cursor;
+	public double SendAt;
+	Dictionary<string, string> _stable = new Dictionary<string, string>();
+	List<string> _expired = new List<string>();
+	public void Rotate()
+	{
+		var now = RealTime.NowDouble;
+		foreach ( var item in Targets.Values ) if ( item.Until <= now ) _expired.Add( item.Token );
+		foreach ( var token in _expired ) Targets.Remove( token );
+		_expired.Clear();
+		_stable.Clear();
+		foreach ( var item in Targets.Values ) _stable[item.Kind + ":" + (item.Stable ?? item.Key)] = item.Token;
+		Actions.Clear();
+	}
+	public void Offer( SUPerfTarget target )
+	{
+		var identity = target.Kind + ":" + (target.Stable ?? target.Key);
+		if ( _stable.ContainsKey( identity ) )
+		{
+			var old = Targets[_stable[identity]];
+			if ( old.Player == target.Player && old.Module == target.Module && old.Project == target.Project && target.Kind != "cluster" ) target.Token = old.Token;
+		}
+		target.Until = RealTime.NowDouble + 15;
+		Targets[target.Token] = target;
+	}
 }
 
 public static class SUPerfSnapshot
 {
-	const string Missing = "Deep pairs = sampled adjacent awake bodies overlapping by more than 2 units (128 probes maximum). Unavailable: actual contact counts, C# and assembly timing, network CPU, external RPCs, managed heap, allocations, GC pauses and collections. Frame = wall interval; script = inclusive sBreen handlers. Physics and scene = elapsed stage times, including hooks. Joints = active joint components. Ragdolls = ModelPhysics estimate. Entity count = non-static roots. Jitter = ping change; loss estimated from connection quality.";
+	const string Missing = "Frame = active scene stage. Interval includes sleep. Scene = variable updates only. Physics includes stage hooks. Script = exclusive handler time. Module avg = ms per tick; peak = slowest call. Deep pairs = sampled overlaps over 2 units (128 probes). Joints = joint components. Ragdolls estimated from ModelPhysics. Entities = dynamic roots. Jitter = ping change. Loss estimated from connection quality. Unavailable: contact count, C# and assembly time, network CPU, external RPCs, heap, allocations and GC. Spike surveys are nearby samples, not exact-tick attribution.";
 	public static JsonObject Build( SuperuserHost host, SUPerfLease lease, int seconds )
 	{
 		var state = host.State;
@@ -29,7 +56,14 @@ public static class SUPerfSnapshot
 		var count = history.Length( seconds );
 		var data = new JsonObject();
 		var limited = survey.Limited;
-		var info = new JsonObject();
+		var details = report ? server.ReportDetails : state.Has( lease.Actor, SuperuserPermissions.ModulesView ) || state.Has( lease.Actor, SuperuserPermissions.ModulesManage );
+		var info = server.Distribution.Stats( seconds );
+		info["ownership"] = JsonValue.Create( survey.Ownership ? "Recorded spawns" : "Network owner estimate" );
+		info["scanStart"] = JsonValue.Create( survey.Started );
+		info["clusterSize"] = JsonValue.Create( server.ClusterSize );
+		info["fastSpeed"] = JsonValue.Create( server.FastSpeed );
+		info["warningPct"] = JsonValue.Create( server.Warning );
+		info["spikeMs"] = JsonValue.Create( server.SpikeLimit < 0 ? server.Budget * 1.5 : server.SpikeLimit );
 		info["name"] = JsonValue.Create( Networking.MapName ?? "" );
 		info["health"] = JsonValue.Create( server.Health );
 		info["budgetMs"] = server.Budget > 0 ? JsonValue.Create( Math.Round( server.Budget, 3 ) ) : null;
@@ -38,15 +72,14 @@ public static class SUPerfSnapshot
 		info["unavailable"] = JsonValue.Create( Missing );
 		if ( !report )
 		{
-			lease.Targets.Clear();
-			lease.Actions.Clear();
-			lease.Targets[survey.AllSpawns.Token] = survey.AllSpawns;
+			lease.Rotate();
+			lease.Offer( survey.AllSpawns );
 			data["global"] = JsonValue.Create( survey.AllSpawns.Token );
 			data["owned"] = JsonValue.Create( survey.Ownership );
-			if ( tab == "physics" )
+			if ( tab == "physics" || tab == "overview" )
 			{
-				var travel = host.Adapter is not null && survey.Ownership;
-				if ( host.Adapter is null )
+				var travel = host.Adapter is not null && host.Adapter.ProfileTravel();
+				if ( !travel )
 					foreach ( var pawn in host.Scene.GetAllComponents<PlayerController>() )
 						if ( pawn.Active && pawn.Network.Owner == lease.Viewer && pawn.GameObject.IsRoot ) { travel = true; break; }
 				data["travel"] = JsonValue.Create( travel );
@@ -67,9 +100,11 @@ public static class SUPerfSnapshot
 				{
 					var point = new JsonArray();
 					point.Add( JsonValue.Create( Math.Round( history.At( i, 0 ), 3 ) ) );
-					point.Add( JsonValue.Create( Math.Round( history.At( i, 3 ), 3 ) ) );
-					point.Add( JsonValue.Create( Math.Round( history.At( i, 6 ), 3 ) ) );
-					point.Add( JsonValue.Create( Math.Round( history.At( i, 21 ), 3 ) ) );
+					var n = Math.Min( step, count - i );
+					point.Add( JsonValue.Create( Math.Round( history.Bucket( i, n, 3, false ), 3 ) ) );
+					point.Add( JsonValue.Create( Math.Round( history.Bucket( i, n, 6, false ), 3 ) ) );
+					point.Add( JsonValue.Create( Math.Round( history.Bucket( i, n, 21, false ), 3 ) ) );
+					point.Add( JsonValue.Create( Math.Round( history.Bucket( i, n, 4, true ), 3 ) ) );
 					timeline.Add( point );
 				}
 			}
@@ -83,7 +118,22 @@ public static class SUPerfSnapshot
 				var spike = server.Spikes[i];
 				if ( spike["at"].GetValue<double>() <= history.At( 0, 0 ) - seconds ) break;
 				if ( !report && spikes.Count >= 8 ) { limited = true; break; }
-				spikes.Add( spike.DeepClone() );
+				var copy = spike.DeepClone();
+				if ( !details ) copy["modules"] = new JsonArray();
+				if ( !report )
+				{
+					foreach ( var cluster in copy["clusters"] as JsonArray )
+					{
+						foreach ( var live in survey.Clusters )
+						{
+							if ( live.Stable != cluster["cell"]?.ToString() ) continue;
+							lease.Offer( live );
+							cluster["token"] = JsonValue.Create( live.Token );
+							break;
+						}
+					}
+				}
+				spikes.Add( copy );
 			}
 			data["spikes"] = spikes;
 		}
@@ -118,31 +168,40 @@ public static class SUPerfSnapshot
 			var modules = new JsonArray();
 			var scripts = state.Modules.Scripts;
 			var hookRows = 0;
+			var sorted = new List<JsonObject>();
 			foreach ( var key in scripts.Projects.Keys )
 			{
-				if ( !report && modules.Count >= 48 ) { limited = true; break; }
+
 				SBInstance active = null;
 				foreach ( var instance in scripts.Active ) if ( instance.Program.Id == key ) active = instance;
 				var profiler = active?.Profiler;
-				var row = profiler is null ? new JsonObject() : profiler.Total.Row( key, server.Budget );
+				var row = profiler is null ? new JsonObject() : profiler.Total.Row( key, server.Budget, seconds );
 				row["name"] = JsonValue.Create( key );
 				var hooks = new JsonArray();
-				if ( profiler is not null )
+				if ( profiler is not null && details )
 				{
 					foreach ( var name in profiler.Hooks.Keys )
 					{
 						if ( !report && (hooks.Count >= 8 || ++hookRows > 48) ) { limited = true; break; }
-						hooks.Add( profiler.Hooks[name].Row( name, server.Budget ) );
+						hooks.Add( profiler.Hooks[name].Row( name, server.Budget, seconds ) );
 					}
 				}
-				else row["instances"] = JsonValue.Create( 0 );
+				if ( profiler is null ) row["instances"] = JsonValue.Create( 0 );
 				row["hooks"] = hooks;
-				if ( !report )
+				if ( details ) row["enabled"] = JsonValue.Create( state.Data.Modules.IsEnabled( key ) );
+				sorted.Add( row );
+			}
+			sorted.Sort( ( a, b ) => (b["avgMs"]?.GetValue<double>() ?? -1).CompareTo( a["avgMs"]?.GetValue<double>() ?? -1 ) );
+			foreach ( var row in sorted )
+			{
+				if ( !report && modules.Count >= 48 ) { limited = true; break; }
+				if ( !report && details )
 				{
-					var target = new SUPerfTarget { Kind = "module", Key = key, Module = active, Project = scripts.Projects[key] };
-					lease.Targets[target.Token] = target;
+					var key = row["name"].ToString();
+					var target = new SUPerfTarget { Kind = "module", Key = key, Project = scripts.Projects[key] };
+					foreach ( var instance in scripts.Active ) if ( instance.Program.Id == key ) target.Module = instance;
+					lease.Offer( target );
 					row["token"] = JsonValue.Create( target.Token );
-					row["enabled"] = JsonValue.Create( state.Data.Modules.IsEnabled( key ) );
 				}
 				modules.Add( row );
 			}
@@ -176,7 +235,7 @@ public static class SUPerfSnapshot
 				if ( actions.Count >= 12 ) { limited = true; break; }
 				var offer = new JsonObject();
 				offer["label"] = JsonValue.Create( action.Label );
-				offer["kind"] = JsonValue.Create( kind );
+				offer["kind"] = JsonValue.Create( action.Kind );
 				offer["token"] = JsonValue.Create( action.Token );
 				lease.Actions.Add( action.Token );
 				actions.Add( offer );

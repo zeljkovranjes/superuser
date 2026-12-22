@@ -35,6 +35,10 @@
 	.superuser-button.perf-pin, .perf-pin { position: absolute; top: 3px; width: 14px; min-width: 14px; height: 14px; min-height: 14px; padding: 0; margin-left: -7px; border-radius: 7px; background-color: $red; cursor: pointer; &:hover { background-color: $amber; } }
 	.perf-track, .perf-used, .perf-script { height: 10px; border-radius: $radius-sm; flex-shrink: 0; }
 	.perf-track { background-color: $bg-well; }
+	.perf-axis { position: absolute; top: 22px; left: 6px; font-size: $fs-badge; color: $text-2; }
+	.perf-start { top: auto; bottom: 4px; }
+	.perf-end { top: auto; left: auto; right: 6px; bottom: 4px; }
+	.superuser-button.perf-pin.perf-selected { border: 2px solid $text; }
 	.perf-used { background-color: $accent; }
 	.perf-script { background-color: $status-info; }
 	.perf-physics { height: 10px; background-color: $amber; }
@@ -46,8 +50,7 @@
 .perf-hud
 {
 	position: absolute;
-	left: 28px;
-	top: 88px;
+	top: 28px;
 	width: 340px;
 	flex-direction: column;
 	padding: $s-3;

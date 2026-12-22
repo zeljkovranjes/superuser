@@ -10,13 +10,15 @@ public sealed class SUPerfCell
 	public int Most;
 	Dictionary<string, int> _owners;
 	public Vector3 Center => Sum / Count;
-	public bool Hot => Count >= 5 || Fast >= 2 || Deep > 0;
+	public int Minimum = 5;
+	public double Speed = 750;
+	public bool Hot => Count >= Minimum || Fast >= 2 || Deep > 0;
 
 	public void Include( Vector3 position, double speed, string owner )
 	{
 		Sum += position;
 		Count++;
-		if ( speed >= 750 ) Fast++;
+		if ( speed >= Speed ) Fast++;
 		if ( string.IsNullOrEmpty( owner ) ) return;
 		_owners ??= new Dictionary<string, int>();
 		var total = _owners.ContainsKey( owner ) ? _owners[owner] + 1 : 1;
@@ -30,6 +32,8 @@ public sealed class SUPerfGrid
 	public const int Limit = 1024;
 	Dictionary<Vector3, SUPerfCell> _cells = new Dictionary<Vector3, SUPerfCell>();
 	public bool Limited;
+	public int Minimum = 5;
+	public double Speed = 750;
 	public static Vector3 Key( Vector3 at ) => new Vector3( MathF.Floor( at.x / 128f ), MathF.Floor( at.y / 128f ), MathF.Floor( at.z / 128f ) );
 	public void Include( Vector3 position, double speed, string owner )
 	{
@@ -37,7 +41,7 @@ public sealed class SUPerfGrid
 		if ( !_cells.ContainsKey( key ) )
 		{
 			if ( _cells.Count == Limit ) { Limited = true; return; }
-			_cells[key] = new SUPerfCell();
+			_cells[key] = new SUPerfCell { Minimum = Minimum, Speed = Speed };
 		}
 		_cells[key].Include( position, speed, owner );
 	}

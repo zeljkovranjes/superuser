@@ -48,6 +48,10 @@ public static class SuperuserCoreSettings
 
 	/// <summary>Whether staff hear when a returning offender or a flagged account joins.</summary>
 	public const string AlertsJoin = "alerts.join";
+	public const string Spike = "alerts.spike_ms";
+	public const string Load = "alerts.load_percent";
+	public const string Performance = "alerts.performance";
+	public const string AlertPeriod = "alerts.performance_cooldown";
 
 	/// <summary>Whether Superuser posts alerts and status notices (CAnticheat alerts, join alerts, save notices) to staff chat.</summary>
 	public const string AlertsChat = "alerts.chat";
@@ -65,6 +69,16 @@ public static class SuperuserCoreSettings
 			"Days of logs kept", "Automatically removes older audit logs and activity, including public chat.", false ).ForOwners();
 		state.Settings.Registry.Declare( retention, state.Data.Settings );
 		DeclareEvasion( state );
+		var scope = SuperuserSettingDefinition.SharedSection;
+		var registry = state.Settings.Registry;
+		registry.Declare( new SuperuserSettingDefinition( AlertsModule, Spike, "integer", "-1", -1, 60000, "", "Performance", scope,
+			"Spike threshold (ms)", "Capture the busiest frame each second above this value. -1 uses 150% of the tick budget. Zero disables captures.", false ).ForOwners(), state.Data.Settings );
+		registry.Declare( new SuperuserSettingDefinition( AlertsModule, Load, "integer", "100", 0, 1000, "", "Performance", scope,
+			"Load warning (%)", "Show Degraded above this share of the tick budget. Zero disables warnings.", false ).ForOwners(), state.Data.Settings );
+		registry.Declare( new SuperuserSettingDefinition( AlertsModule, Performance, "bool", "true", 0, 0, "", "Performance", scope,
+			"Performance alerts", "Notify staff after five overloaded seconds or a spike over 100 ms.", false ).ForOwners(), state.Data.Settings );
+		registry.Declare( new SuperuserSettingDefinition( AlertsModule, AlertPeriod, "integer", "60", 5, 3600, "", "Performance", scope,
+			"Seconds between alerts", "Minimum time between performance alerts.", false ).ForOwners(), state.Data.Settings );
 		state.RegisterPermission( "chatbox", "chatbox.color", "Color chat text", "Start a message with #RRGGBB and a space to color it in rich chat.", "" );
 		var appeal = new SuperuserSettingDefinition( ModerationModule, Appeal, "text", "", 0, 0, "", "Moderation", SuperuserSettingDefinition.SharedSection,
 			"How to appeal a ban", "Shown to banned players under their punishment ID: a link (a Discord invite, a forum) or a sentence. Empty: they are told to quote the ID if they contact staff.", false ).ForOwners();

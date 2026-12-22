@@ -8,6 +8,9 @@ public sealed class SUPerfHud : Sandbox.UI.Panel
 	SUPerfChart _chart;
 	int _revision = -1;
 	bool _held;
+	bool _placed;
+	float _left;
+	float _topAt;
 	Vector2 _offset;
 	public SUPerfHud()
 	{
@@ -30,6 +33,11 @@ public sealed class SUPerfHud : Sandbox.UI.Panel
 	protected override void OnMouseUp( Sandbox.UI.MousePanelEvent e )
 	{
 		base.OnMouseUp( e );
+		if ( _held )
+		{
+			SuperuserUiMemory.SetNumber( "performance/hud-x", (int)_left );
+			SuperuserUiMemory.SetNumber( "performance/hud-y", (int)_topAt );
+		}
 		_held = false;
 	}
 
@@ -39,11 +47,16 @@ public sealed class SUPerfHud : Sandbox.UI.Panel
 		if ( !Host.IsValid() || !Menu.IsValid() || !Host.PerfClient.Hud || !Menu.Data.Has( SuperuserPermissions.PerformanceView ) ) { Delete( true ); return; }
 		Style.PointerEvents = Menu.IsOpen ? Sandbox.UI.PointerEvents.All : Sandbox.UI.PointerEvents.None;
 		if ( !Menu.IsOpen ) _held = false;
-		if ( _held )
+		if ( Box.Rect.Width > 0 && (!_placed || _held) )
 		{
-			var at = Menu.MousePosition - _offset;
-			Style.Left = Sandbox.UI.Length.Pixels( at.x.Clamp( 0, MathF.Max( 0, Menu.Box.Rect.Width - Box.Rect.Width ) ) * ScaleFromScreen );
-			Style.Top = Sandbox.UI.Length.Pixels( at.y.Clamp( 0, MathF.Max( 0, Menu.Box.Rect.Height - Box.Rect.Height ) ) * ScaleFromScreen );
+			var maxX = MathF.Max( 0, Menu.Box.Rect.Width - Box.Rect.Width ) * ScaleFromScreen;
+			var maxY = MathF.Max( 0, Menu.Box.Rect.Height - Box.Rect.Height ) * ScaleFromScreen;
+			var at = (Menu.MousePosition - _offset) * ScaleFromScreen;
+			_left = (_held ? at.x : SuperuserUiMemory.GetNumber( "performance/hud-x", (int)maxX - 28 )).Clamp( 0, maxX );
+			_topAt = (_held ? at.y : SuperuserUiMemory.GetNumber( "performance/hud-y", 28 )).Clamp( 0, maxY );
+			Style.Left = Sandbox.UI.Length.Pixels( _left );
+			Style.Top = Sandbox.UI.Length.Pixels( _topAt );
+			_placed = true;
 		}
 		var client = Host.PerfClient;
 		var snapshot = client.Snapshot;

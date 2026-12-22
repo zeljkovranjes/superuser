@@ -8,12 +8,12 @@ public sealed class SBPerfHooks
 	public Dictionary<string, double> Rules = new Dictionary<string, double>();
 	public Dictionary<string, SBPerfCost> Hooks = new Dictionary<string, SBPerfCost>();
 	public SBPerfCost Total = new SBPerfCost();
+	public string Alert = "";
 	public double LastFrame;
 	public int Frame;
 
-	public void Record( string name, double started, double end, int frame )
+	public void Record( string name, double ms, int frame )
 	{
-		var ms = (end - started) * 1000.0;
 		if ( Frame != frame ) { LastFrame = 0; Frame = frame; }
 		LastFrame += ms;
 		Total.Record( ms );
@@ -25,10 +25,10 @@ public sealed class SBPerfHooks
 		Hooks[name].Record( ms );
 	}
 
-	public void Roll( double now )
+	public void Roll( double now, double elapsed, int ticks )
 	{
-		Total.Roll();
-		foreach ( var cost in Hooks.Values ) cost.Roll();
+		Total.Roll( now, elapsed, ticks );
+		foreach ( var cost in Hooks.Values ) cost.Roll( now, elapsed, ticks );
 		foreach ( var gauge in Gauges.Values )
 		{
 			gauge.History.Begin( now );
@@ -40,6 +40,24 @@ public sealed class SBPerfHooks
 	{
 		var key = args[0].Text;
 		var now = RealTime.NowDouble;
+		if ( name == "profiler.detail" )
+		{
+			var offset = SuperuserArgumentParser.ReadInteger( args[1].Text );
+			var spikes = script.State.Performance.Spikes;
+			if ( !_reads.Allow( now ) || offset < 0 || offset >= spikes.Count ) return SBDataValue.Text( "" );
+			var spike = spikes[spikes.Count - 1 - (int)offset];
+			if ( key == "cause" ) return SBDataValue.Text( spike["cause"].ToString() );
+			var source = key == "owner" ? "players" : key == "cluster" ? "clusters" : key == "model" ? "models" : key == "module" ? "modules" : "";
+			var rows = spike[source] as JsonArray;
+			return SBDataValue.Text( rows is null || rows.Count == 0 ? "" : rows[0][key == "cluster" ? "position" : "name"].ToString() );
+		}
+		if ( name == "profiler.alert" )
+		{
+			if ( !_writes.Allow( now ) || key.Length > 80 || key != SBChatText.Clean( key, 80 ) ) return SBDataValue.Bool( false );
+			Alert = key;
+			return SBDataValue.Bool( true );
+		}
+		if ( name == "profiler.freeze" ) return SBDataValue.Bool( _writes.Allow( now ) && key.Length <= 128 && SUPerfActions.Freeze( script, key ) );
 		if ( name == "profiler.read" )
 		{
 			var back = SuperuserArgumentParser.ReadInteger( args[1].Text );
@@ -51,18 +69,20 @@ public sealed class SBPerfHooks
 		{
 			var label = args[1].Text;
 			var command = args[2].Text;
-			if ( (key != "player" && key != "cluster" && key != "module") || string.IsNullOrWhiteSpace( label ) || label.Length > 24 || SBChatText.Clean( label, 24 ) != label || !SuperuserKey.IsValid( command ) ) return SBDataValue.Bool( false );
+			if ( (key != "player" && key != "cluster" && key != "model" && key != "module") || string.IsNullOrWhiteSpace( label ) || label.Length > 24 || SBChatText.Clean( label, 24 ) != label || !SuperuserKey.IsValid( command ) ) return SBDataValue.Bool( false );
+			var id = key + ":" + command;
+			if ( !Actions.ContainsKey( id ) && Actions.Count >= 8 ) return SBDataValue.Bool( false );
 			foreach ( var handler in script.Program.Commands )
 			{
 				if ( handler.QualifiedName != script.Program.Id + "." + command || handler.Args.Count != 1 || handler.Bulk ) continue;
 				if ( key == "player" ? handler.Args[0].Type != "player" || !handler.Immunity : handler.Args[0].Type != "string" ) continue;
-				Actions[key] = new SBPerfAction { Command = command, Label = label, Handler = handler, Gate = script.Gate };
+				Actions[id] = new SBPerfAction { Kind = key, Command = command, Label = label, Handler = handler, Gate = script.Gate };
 				return SBDataValue.Bool( true );
 			}
 			return SBDataValue.Bool( false );
 		}
 		var value = SuperuserArgumentParser.ReadNumber( args[1].Text );
-		if ( !(value >= 0 && value <= 1000000000) ) return SBDataValue.Bool( false );
+		if ( !(value >= -1000000000 && value <= 1000000000) ) return SBDataValue.Bool( false );
 		if ( name == "profiler.threshold" )
 		{
 			if ( !SUPerfPolicy.Threshold( key, value ) ) return SBDataValue.Bool( false );
@@ -72,7 +92,7 @@ public sealed class SBPerfHooks
 		if ( name != "profiler.metric" || !SBParser.IsId( key ) || SUPerfWindow.Fields.Contains( key ) ) return SBDataValue.Bool( false );
 		if ( !Gauges.ContainsKey( key ) )
 		{
-			if ( Gauges.Count == 2 ) return SBDataValue.Bool( false );
+			if ( Gauges.Count == 4 ) return SBDataValue.Bool( false );
 			Gauges[key] = new SBPerfGauge();
 		}
 		Gauges[key].Value = value;
@@ -89,6 +109,7 @@ public sealed class SBPerfGauge
 public sealed class SBPerfAction
 {
 	public string Token = Guid.NewGuid().ToString();
+	public string Kind;
 	public string Label;
 	public string Command;
 	public string Gate;
@@ -97,33 +118,45 @@ public sealed class SBPerfAction
 
 public sealed class SBPerfCost
 {
-	public double Total;
-	public double Peak;
-	public int Calls;
+	SUPerfWindow _costs = new SUPerfWindow( 6 );
+	double _total;
+	double _peak;
+	int _calls;
 	public double LastTotal;
-	double Recorded;
 	public void Record( double ms )
 	{
-		Total += ms;
-		Calls++;
-		if ( ms > Peak ) Peak = ms;
+		_total += ms;
+		_calls++;
+		if ( ms > _peak ) _peak = ms;
 	}
-	public void Roll()
+	public void Roll( double now, double elapsed, int ticks )
 	{
-		LastTotal = Total;
-		Recorded += Total;
-		Total = 0;
+		_costs.Begin( now );
+		_costs.Set( 1, _total );
+		_costs.Set( 2, _peak );
+		_costs.Set( 3, _calls );
+		_costs.Set( 4, elapsed );
+		_costs.Set( 5, ticks );
+		LastTotal = _total;
+		_total = 0;
+		_peak = 0;
+		_calls = 0;
 	}
-	public JsonObject Row( string name, double budget )
+	public JsonObject Row( string name, double budget, int seconds )
 	{
 		var row = new JsonObject();
+		var count = _costs.Length( seconds );
+		var elapsed = _costs.Bucket( 0, count, 4, false );
+		var ticks = _costs.Bucket( 0, count, 5, false );
+		var calls = _costs.Bucket( 0, count, 3, false );
+		var avg = ticks > 0 ? _costs.Bucket( 0, count, 1, false ) / ticks : -1;
 		row["name"] = JsonValue.Create( name );
-		row["calls"] = JsonValue.Create( Calls );
 		row["instances"] = JsonValue.Create( 1 );
-		var avg = Calls == 0 ? 0 : (Recorded + Total) / Calls;
-		row["avgMs"] = Calls == 0 ? null : JsonValue.Create( Math.Round( avg, 4 ) );
-		row["peakMs"] = Calls == 0 ? null : JsonValue.Create( Math.Round( Peak, 4 ) );
-		row["budgetPct"] = Calls == 0 || budget <= 0 ? null : JsonValue.Create( Math.Round( avg * 100 / budget, 2 ) );
+		row["calls"] = count == 0 ? null : JsonValue.Create( Math.Round( calls * count ) );
+		row["perSec"] = elapsed <= 0 ? null : JsonValue.Create( Math.Round( calls / elapsed, 3 ) );
+		row["avgMs"] = avg < 0 ? null : JsonValue.Create( Math.Round( avg, 5 ) );
+		row["peakMs"] = calls <= 0 ? null : JsonValue.Create( Math.Round( _costs.Bucket( 0, count, 2, true ), 4 ) );
+		row["budgetPct"] = avg < 0 || budget <= 0 ? null : JsonValue.Create( Math.Round( avg * 100 / budget, 3 ) );
 		return row;
 	}
 }

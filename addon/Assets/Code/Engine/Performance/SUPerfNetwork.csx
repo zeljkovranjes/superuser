@@ -23,6 +23,14 @@ public sealed class SUPerfNetwork
 		else if ( _traffic.Count < 128 ) _traffic[name] = 1;
 	}
 
+	public void Idle()
+	{
+		_peers.Clear();
+		_traffic.Clear();
+		Ping = -1;
+		In = -1;
+		Out = -1;
+	}
 	public void Sample( SuperuserHostState state, double elapsed )
 	{
 		In = 0;

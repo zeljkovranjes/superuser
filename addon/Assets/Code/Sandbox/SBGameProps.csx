@@ -34,20 +34,33 @@ public sealed class SBGameProps
 		return claim is not null && claim.Owner is not null && claim.Owner.Id == _spawned[root.Id] ? claim.Owner : null;
 	}
 
-	public SuperuserCommandResult ProfileChange( Scene scene, SuperuserHostState state, string actor, string verb, SUPerfTarget target )
+	public SuperuserCommandResult ProfileChange( Scene scene, SuperuserHostState state, SUPerfJob job )
 	{
+		var actor = job.Actor;
+		var verb = job.Verb;
+		var target = job.Target;
+		if ( job.Candidates is null )
+		{
+			job.Candidates = new List<GameObject>();
+			var scanned = 0;
+			foreach ( var claim in scene.GetAllComponents<Ownable>() )
+			{
+				if ( ++scanned > ScanLimit ) return SuperuserCommandResult.Refused( "conflict", "Too many ownership records to check safely." );
+				var root = claim.GameObject;
+				if ( _spawned.ContainsKey( root.Id ) && (target.Kind != "cluster" || target.Members.ContainsKey( root.Id )) ) job.Candidates.Add( root );
+			}
+		}
 		var held = new HashSet<Guid>();
 		if ( !Grips( scene, held ) ) return SuperuserCommandResult.Refused( "conflict", "Too many tools to check safely." );
 		var permission = SUPerfPolicy.Permission( verb );
 		var effects = verb == "ragdolls" || verb == "clearEffects";
 		var freeze = verb == "freeze" || verb == "freezeCluster" || verb == "freezeAll";
-		var scanned = 0;
+		var end = Math.Min( job.Cursor + Batch, job.Candidates.Count );
 		var changed = 0;
 		var remove = new List<GameObject>();
-		foreach ( var claim in scene.GetAllComponents<Ownable>() )
+		while ( job.Cursor < end )
 		{
-			if ( ++scanned > ScanLimit || changed + remove.Count >= Batch ) break;
-			var item = claim.GameObject;
+			var item = job.Candidates[job.Cursor++];
 			if ( !ProfileSafe( state, actor, permission, target, item, held, effects, verb ) ) continue;
 			if ( !freeze && verb != "sleep" ) { remove.Add( item ); continue; }
 			var body = item.Components.Get<Rigidbody>();
@@ -73,16 +86,18 @@ public sealed class SBGameProps
 				if ( item.IsDestroyed ) changed++;
 			}
 		}
-		if ( changed == 0 ) return SuperuserCommandResult.Refused( "nochange", "No eligible unheld player spawns. Protected objects were skipped." );
-		var note = changed == Batch || scanned > ScanLimit ? " Batch limit reached." : "";
-		return SuperuserCommandResult.Success( $"Changed {changed} player spawns.{note}" );
+		job.Changed += changed;
+		if ( job.Cursor < job.Candidates.Count ) return null;
+		if ( job.Changed == 0 ) return SuperuserCommandResult.Refused( "nochange", "No eligible unheld player spawns." );
+		return SuperuserCommandResult.Success( "Protected objects were skipped." );
 	}
 
 	bool ProfileSafe( SuperuserHostState state, string actor, string permission, SUPerfTarget target, GameObject item, HashSet<Guid> held, bool effects, string verb )
 	{
-		if ( item is null || !item.IsValid() || item.IsDestroyed || item.IsStatic || !target.Members.ContainsKey( item.Id ) || held.Contains( item.Id ) ) return false;
+		if ( item is null || !item.IsValid() || item.IsDestroyed || item.IsStatic || held.Contains( item.Id ) ) return false;
 		var player = RecordedOwner( item );
-		if ( player is null || target.Members[item.Id] != player.Id || !Eligible( item, player.Id, effects ) ) return false;
+		if ( player is null || !Eligible( item, player.Id, effects ) ) return false;
+		if ( target.Kind == "cluster" && (!target.Members.ContainsKey( item.Id ) || target.Members[item.Id] != player.Id) ) return false;
 		var id = SuperuserHostState.PlayerId( player );
 		if ( id is null || state.FindPlayer( id ) != player || state.Vanish.IsVanished( id ) || !state.Resolver.MayAct( actor, permission, id ).IsAllowed ) return false;
 		if ( target.Kind == "player" && player != target.Player ) return false;
@@ -92,7 +107,7 @@ public sealed class SBGameProps
 		if ( ragdoll || item.Components.Get<Prop>()?.IsStatic == true ) return false;
 		var body = item.Components.Get<Rigidbody>();
 		if ( body is not null && body.Joints.Any() ) return false;
-		return target.Kind != "cluster" || body is not null && body.Active && !body.Sleeping && body.MotionEnabled && SUPerfGrid.Key( item.WorldPosition ) == SUPerfGrid.Key( target.Position );
+		return target.Kind != "cluster" || body is not null && body.Active && body.MotionEnabled;
 	}
 
 	// One shared snapshot for every script, no matter how many times it queries during this second.

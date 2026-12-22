@@ -41,7 +41,7 @@ public sealed class SUPerfSection : SuperuserMenuSection
 	bool _pinned;
 
 	public static double Number( JsonNode row, string field ) => row is null || row[field] is null ? -1 : row[field].GetValue<double>();
-	public static string Value( JsonNode row, string field ) => row is null || row[field] is null ? "—" : Math.Round( Number( row, field ), 2 ).ToString();
+	public static string Value( JsonNode row, string field ) => row is null || row[field] is null ? "—" : Number( row, field ).ToString( field.EndsWith( "Ms" ) || field == "ms" ? "F2" : field == "ticks" ? "F1" : "F0" );
 	public static string Gauges( JsonObject snapshot, bool chart )
 	{
 		var text = "";
@@ -188,15 +188,15 @@ public sealed class SUPerfSection : SuperuserMenuSection
 		if ( !Host.IsValid() ) { Shown(); return; }
 		var client = Host.PerfClient;
 		if ( client.Prompt is not null ) { Confirm( client.Prompt ); client.Prompt = null; }
-		if ( _paused ) return;
 		if ( _tables is not null ) _tables.Filter();
+		if ( _paused ) return;
 		if ( _revision == client.Revision || client.Snapshot is null || client.Snapshot["tab"].ToString() != _tab ) return;
 		_revision = client.Revision;
 		Snapshot = client.Snapshot;
 		var row = Snapshot["now"];
 		var summary = Snapshot["summary"][0];
 		var health = summary["health"].ToString();
-		_health.Set( health, health == "Healthy" ? "ok" : health == "Critical" ? "error" : "warn" );
+		_health.Set( SuperuserLocale.Text( health ), health == "Healthy" ? "ok" : health == "Critical" ? "error" : "warn" );
 		var minutes = (int)(Number( Snapshot, "uptime" ) / 60);
 		var map = summary["name"].ToString();
 		_map.Text = (string.IsNullOrWhiteSpace( map ) ? "Server" : map) + $"  ·  {minutes / 60}h {minutes % 60}m";
@@ -215,24 +215,26 @@ public sealed class SUPerfSection : SuperuserMenuSection
 		_meter.Style.Width = Sandbox.UI.Length.Percent( percent );
 		_values[2].Text = Value( row, "stepMs" ) + " ms";
 		_details[2].Text = row["awake"] + " / " + row["bodies"] + " awake";
-		_values[3].Text = row["entities"].ToString();
+		_values[3].Text = Value( row, "entities" );
 		_details[3].Text = row["props"] + " P  " + Value( row, "npcs" ) + " NPC  ~" + row["ragdolls"] + " R";
 		_details[3].Tooltip = "P: props · NPC: tracked NPCs · R: estimated ragdolls (ModelPhysics)";
 		_values[4].Text = client.Local is null ? "— FPS" : Math.Round( client.Local.At( 0, 1 ) ) + " FPS";
 		_details[4].Text = client.Local is null ? "—" : Math.Round( client.Local.At( 0, 2 ) ) + " ms ping";
 		var note = summary["limited"].GetValue<bool>() ? "Scan or display limit reached · " : "";
-		_notice.Text = note + (_tab == "network" ? "Superuser RPCs & commands only · Jitter = ping change · Loss estimated · Heap, GC and force collection unavailable" :
-			_tab == "modules" ? "sBreen per call since start · C# timing, allocations and assembly names unavailable" :
-			_tab == "physics" ? "128-unit cells · Deep pairs sampled (>2 units) · Contact counts unavailable" :
-			_tab == "entities" ? "Cost estimate = share of awake bodies · Ragdolls estimated from ModelPhysics · Select a row" : "Frame interval · First spike per second · C# times unavailable · Hover for details");
-		_notice.Tooltip = _notice.Text + "\n" + summary["unavailable"];
+		_notice.Text = SuperuserLocale.Text( note ) + SuperuserLocale.Text( _tab == "network" ? "Superuser requests only · Jitter is ping change · Loss estimated · Heap and GC unavailable" :
+			_tab == "modules" ? "Selected window · Peak is slowest call · C# times and allocations unavailable" :
+			_tab == "physics" ? "128-unit cells · Deep pairs sampled over 2 units · Contact counts unavailable" :
+			_tab == "entities" ? "Cost estimate: share of awake bodies · Ragdolls estimated from ModelPhysics" : "Busy scene time excludes sleep · Pins show the worst spike per second" );
+		_notice.Tooltip = _notice.Text + "\n" + summary["unavailable"] + "\n" + SuperuserLocale.Text( "Frame interval" ) + " " + Value( row, "intervalMs" ) + " ms";
 		if ( _tables is not null ) { _tables.Refresh(); return; }
 		var physics = Math.Max( 0, Number( row, "physicsMs" ) );
-		_legend.Text = "Frame  " + Value( row, "frameMs" ) + "    Physics  " + Value( row, "physicsMs" ) + "    sBreen  " + Value( row, "scriptMs" ) + "    Scene  " + Value( row, "sceneMs" ) + "    P99  " + Value( row, "p99Ms" ) + " ms";
+		_legend.Text = (_window / 60) + "m   " + SuperuserLocale.Text( "Average" ) + "  " + Value( summary, "avgMs" ) + "     " + SuperuserLocale.Text( "Peak" ) + "  " + Value( summary, "peakMs" ) + "     P99  " + Value( summary, "p99Ms" ) + " ms";
+		_chart.Selected = Number( _selected, "at" );
 		_chart.Plot( Snapshot );
 		_custom.Text = Gauges( Snapshot, true );
 		_custom.SetClass( "perf-hidden", _custom.Text == "" );
-		_budget.Text = "Tick budget   " + Value( summary, "budgetMs" ) + " ms     /     " + (budget > 0 ? Math.Round( avg * 100 / budget, 1 ) + "%" : "—") + " used     /     " + Math.Round( Math.Max( 0, avg - script - physics ), 2 ) + " ms unclassified";
+		_budget.Text = SuperuserLocale.Text( "Physics" ) + " " + Value( row, "physicsMs" ) + "   sBreen " + Value( row, "scriptMs" ) + "   " + SuperuserLocale.Text( "Game code" ) + " " + Math.Max( 0, avg - script - physics ).ToString( "F2" ) + "   " + SuperuserLocale.Text( "Free" ) + " " + (budget > 0 ? Math.Max( 0, budget - avg ).ToString( "F2" ) : "—") + " ms";
+		_budget.Tooltip = SuperuserLocale.Text( "Tick budget" ) + " " + Value( summary, "budgetMs" ) + " ms · " + SuperuserLocale.Text( "Variable updates" ) + " " + Value( row, "sceneMs" ) + " ms";
 		_used.Style.Width = Sandbox.UI.Length.Percent( percent );
 		_stack.Style.Width = Sandbox.UI.Length.Percent( avg > 0 ? (float)Math.Min( 100, script * 100 / avg ) : 0f );
 		_physics.Style.Width = Sandbox.UI.Length.Percent( avg > 0 ? (float)Math.Min( 100, physics * 100 / avg ) : 0f );
@@ -248,7 +250,11 @@ public sealed class SUPerfSection : SuperuserMenuSection
 		SectionHeader.Add( _inspector, "Spike inspector" );
 		if ( spike is null ) { _inspector.AddChild( new Sandbox.UI.Label( "Select a red timeline pin to inspect a captured frame.", "perf-copy" ) ); return; }
 		_inspector.AddChild( new Sandbox.UI.Label( Value( spike, "ms" ) + " ms", "perf-hitch" ) );
-		_inspector.AddChild( new Sandbox.UI.Label( spike["awake"] + " awake · " + spike["total"] + " entities", "perf-copy" ) );
+		_inspector.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Observed" ) + ": " + spike["cause"], "perf-copy" ) );
+		_inspector.AddChild( new Sandbox.UI.Label( Value( spike, "awake" ) + " " + SuperuserLocale.Text( "awake" ) + " · " + Value( spike, "total" ) + " " + SuperuserLocale.Text( "entities" ), "perf-copy" ) );
+		if ( spike["limited"].GetValue<bool>() ) _inspector.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Partial survey" ), "perf-copy" ) );
+		if ( spike["change"] is not null ) _inspector.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Entity change" ) + ": " + spike["change"], "perf-copy" ) );
+		InspectRows( spike, "models", "Top models", "total" );
 		InspectRows( spike, "clusters", "Clusters", "awake" );
 		InspectRows( spike, "modules", "sBreen · ms", "ms" );
 		InspectRows( spike, "components", "C# · instances", "instances" );
@@ -265,9 +271,22 @@ public sealed class SUPerfSection : SuperuserMenuSection
 			var display = key == "components" && name.StartsWith( "Sandbox." ) ? name.Substring( 8 ) : name;
 			var label = SuperuserText.Clip( _inspector.AddChild( new Sandbox.UI.Label( Value( item, field ) + "   " + display, "perf-copy" ) ) );
 			label.Tooltip = name;
+			if ( key == "clusters" && item["primary"] is not null ) _inspector.AddChild( new Sandbox.UI.Label( item["primary"].ToString(), "perf-copy" ) );
+			if ( key == "clusters" && item["token"] is not null && Snapshot is not null && Snapshot["travel"]?.GetValue<bool>() == true && Data.Has( SuperuserPermissions.PerformanceAct ) )
+			{
+				var cell = item["cell"].ToString();
+				System.Action travel = () => Travel( cell );
+				_inspector.AddChild( new SuperuserButton( SuperuserLocale.Text( "Teleport" ), "secondary", travel ) );
+			}
 		}
 	}
 
+	void Travel( string cell )
+	{
+		foreach ( var spike in Snapshot["spikes"] as JsonArray )
+			foreach ( var item in spike["clusters"] as JsonArray )
+				if ( item["cell"]?.ToString() == cell && item["token"] is not null ) { Send( "travel", item["token"].ToString(), "" ); return; }
+	}
 	public void Send( string verb, string token, string action )
 	{
 		if ( Host.IsValid() && Snapshot is not null ) Host.ProfileRequest( verb, token, _window, action );
@@ -278,7 +297,7 @@ public sealed class SUPerfSection : SuperuserMenuSection
 		var menu = SuperuserContextMenu.OpenAt( Body, Mouse.Position );
 		System.Action json = () => Send( "json", Snapshot["global"].ToString(), "" );
 		System.Action csv = () => Send( "csv", Snapshot["global"].ToString(), "" );
-		menu.AddHeading( "Save on server" );
+		menu.AddHeading( SuperuserLocale.Text( "Save on server and here · latest live window" ) );
 		menu.Add( "", "JSON", "", true, "", json );
 		menu.Add( "", "CSV", "", true, "", csv );
 	}
@@ -297,7 +316,7 @@ public sealed class SUPerfSection : SuperuserMenuSection
 		var verb = prompt["verb"].ToString();
 		var title = verb == "freezeAll" ? "Freeze all props" : "Clear ragdolls & decals";
 		var modal = SuperuserModal.Open( Body, "sm", title + "?", "" );
-		modal.Body.AddChild( new Sandbox.UI.Label( "Affects up to 32 verified player spawns at once. Held objects, vehicles and protected owners are skipped. This cannot be undone.", "modal-text" ) );
+		modal.Body.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Checks every recorded player spawn in batches. Held objects, vehicles and protected owners are skipped. This cannot be undone." ), "modal-text" ) );
 		System.Action cancel = modal.Close;
 		System.Action accept = () => { modal.Close(); Send( verb, "", prompt["confirm"].ToString() ); };
 		modal.AddAction( "Cancel", "secondary", cancel );

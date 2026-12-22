@@ -43,12 +43,12 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 	public SBGameContacts Contacts => _contacts;
 	public SBGameActions Actions => _actions;
 	public SBGameProps Props => _props ??= new SBGameProps();
+	public override bool ProfileTravel() => true;
 	public override bool ProfileSpawnRecords() => true;
 	public override bool ProfileNpc( GameObject root ) => root.Components.Get<Sandbox.Npcs.BaseNpc>() is not null;
 	public override bool ProfileProp( GameObject root ) => root.Components.Get<Prop>() is not null || root.Components.Get<BuilderProp>() is not null;
 	public override Connection ProfileOwner( GameObject root ) => Props.RecordedOwner( root );
-	public override SuperuserCommandResult ProfileChange( SuperuserHostState state, string actor, string verb, SUPerfTarget target ) =>
-		Props.ProfileChange( Scene, state, actor, verb, target );
+	public override SuperuserCommandResult ProfileChange( SuperuserHostState state, SUPerfJob job ) => Props.ProfileChange( Scene, state, job );
 
 	public override SBRosterGame ScriptRoster() => _scoreboard;
 	public override SBHudReadout ScriptHud() => new SBHudSandbox();
