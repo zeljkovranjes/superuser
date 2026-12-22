@@ -177,7 +177,6 @@ public static class SuperuserLocaleZhCn
 		d["at {0}"] = "位于 {0}";
 		d["s&box doesn't let addons time C# components, so only their counts are shown."] = "s&box 不允许插件测量 C# 组件耗时，因此仅显示数量。";
 		d["sBreen · ms"] = "sBreen · 毫秒";
-		d["sBreen module"] = "sBreen 模块";
 		d["ms/tick"] = "毫秒/刻";
 	}
 

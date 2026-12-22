@@ -56,7 +56,7 @@ public sealed class SuperuserModules
 
 		Refresh( state, host );
 		foreach ( var entry in _entries )
-			if ( entry.State == "skipped" || entry.State == "failed" ) state.NotifyStaff( host, $"The module {Label( entry )} isn't running: {entry.Reason}" );
+			if ( entry.State == "failed" || entry.State == "skipped" && !Addons.Expects( state, entry ) ) state.NotifyStaff( host, $"The module {Label( entry )} isn't running: {entry.Reason}" );
 		Log.Info( $"Superuser: modules: {Summary()}" );
 	}
 

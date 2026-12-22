@@ -228,6 +228,13 @@ public sealed class SuperuserAddons
 		return _approvals;
 	}
 
+	/// <summary>Whether a module only waits for an addon that an owner turned on and the search hasn't reached yet: no news for staff.</summary>
+	public bool Expects( SuperuserHostState state, SuperuserModuleEntry waiting )
+	{
+		foreach ( var id in waiting.Requires ) if ( Approvals( state ).Find( id ) is SuperuserAddonApproval addon && addon.Enabled ) return true;
+		return false;
+	}
+
 	/// <summary>Saves the owner's decision. Null when saved, else why not (nothing changed).</summary>
 	public string Decide( SuperuserHostState state, SuperuserModuleEntry entry, bool enabled )
 	{

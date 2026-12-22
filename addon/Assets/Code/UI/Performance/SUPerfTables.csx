@@ -23,7 +23,7 @@ public sealed class SUPerfTables
 		_search = SearchInput.Plain( column, SuperuserLocale.Text( hint ), "", 64 );
 		if ( tab == "modules" )
 		{
-			_first = Table( column, "sBreen module,Calls/s,ms/tick,Peak ms,Budget %", new float[] { 0, 84, 92, 92, 98 } );
+			_first = Table( column, "Module,Calls/s,ms/tick,Peak ms,Budget %", new float[] { 0, 84, 92, 92, 98 } );
 			_first.Empty = SuperuserLocale.Text( "No installed modules" );
 			_second = Table( column, "C# component,Instances", new float[] { 0, 100 } );
 		}

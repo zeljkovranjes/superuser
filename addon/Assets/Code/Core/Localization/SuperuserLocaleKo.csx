@@ -177,7 +177,6 @@ public static class SuperuserLocaleKo
 		d["at {0}"] = "위치 {0}";
 		d["s&box doesn't let addons time C# components, so only their counts are shown."] = "s&box에서 C# 구성 요소 시간 측정을 허용하지 않아 개수만 표시됩니다.";
 		d["sBreen · ms"] = "sBreen · ms";
-		d["sBreen module"] = "sBreen 모듈";
 		d["ms/tick"] = "ms/틱";
 	}
 
