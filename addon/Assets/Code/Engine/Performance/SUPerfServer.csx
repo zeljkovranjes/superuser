@@ -104,7 +104,11 @@ public sealed class SUPerfServer
 				_viewers[caller.Id] = lease;
 				host.State.Audit( Guid.NewGuid().ToString(), SuperuserAuditStage.Outcome, id, caller.DisplayName, "performance", "view", null, "success", "Opened Performance." );
 			}
-			if ( lease.Tab != token || lease.Hud != (action == "hud" || action == "freshHud") || lease.Seconds != seconds || action == "fresh" || action == "freshHud" ) lease.Last = null;
+			if ( lease.Tab != token || lease.Hud != (action == "hud" || action == "freshHud") || lease.Seconds != seconds || action == "fresh" || action == "freshHud" )
+			{
+				lease.Last = null;
+				lease.Packet = null;
+			}
 			lease.Tab = token;
 			lease.Hud = action == "hud" || action == "freshHud";
 			lease.Seconds = seconds;
