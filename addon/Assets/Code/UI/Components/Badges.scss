@@ -125,6 +125,7 @@
 	font-size: 16px;
 	color: $text-strong;
 	pointer-events: all;
+	&.hidden { display: none; }
 }
 .external-source { flex-direction: row; align-items: center; gap: $s-2; flex-shrink: 0; min-width: 0; }
 .external-package { font-family: $font-ui; font-size: $fs-label; color: $text-2; min-width: 0; }
