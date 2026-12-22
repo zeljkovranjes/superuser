@@ -24,6 +24,8 @@ public sealed class SBChatTracks : Sandbox.UI.Panel
 		_mine = row.Mine( view );
 		_reverse = _mine && design.Get( "ownSide" ) == "true";
 		AddClass( "sb-chat-tracks" );
+		// An avatar beside the text is placed from the nearest positioned box. That has to be its own message.
+		Style.Position = Sandbox.UI.PositionMode.Relative;
 		var align = design.Get( "align" );
 		if ( _reverse ) align = align == "Right" ? "Left" : "Right";
 		SetClass( "align-right", align == "Right" );
@@ -153,6 +155,8 @@ public sealed class SBChatTracks : Sandbox.UI.Panel
 	{
 		_open = _view.Expanded;
 		_grouped = _row.Panel.HasClass( "grouped" );
+		// Above the text, the avatar's line holds nothing with a baseline and would end up without a height.
+		if ( !_columns.Pinned && _columns.Width[0] > 0 ) _bands[_columns.Band[0]].Style.MinHeight = Sandbox.UI.Length.Pixels( (_mask & 1) != 0 && !_grouped ? _columns.Width[0] : 0 );
 		Style.MinHeight = _columns.Pinned && (_mask & 1) != 0 && !_grouped ? Sandbox.UI.Length.Pixels( _columns.Width[0] ) : Sandbox.UI.Length.Pixels( 0 );
 		var visible = 0;
 		for ( int part = 0; part <= SBChatSurface.Body; part++ )
