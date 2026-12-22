@@ -51,11 +51,13 @@ public static class SuperuserCommandRunner
 		var label = "[sBreen: " + module + "] " + SuperuserTokenizer.Join( tokens, 1 );
 		var targets = new List<string>();
 		if ( target != "" ) targets.Add( target );
-		if ( !state.Has( actor, permission ) || (!map && !access && (player is null || actor == target
-			|| state.Resolver.Immunity( actor ) <= state.Resolver.Immunity( target ) || !state.Resolver.MayAct( actor, permission, target ).IsAllowed)) )
+		var self = actor == target;
+		if ( !state.Has( actor, permission ) || (!map && !access && (player is null || (self ? !SBSelfPolicy.Allows( verb )
+			: state.Resolver.Immunity( actor ) <= state.Resolver.Immunity( target ) || !state.Resolver.MayAct( actor, permission, target ).IsAllowed))) )
 		{
-			state.AuditRefusal( actor + "|" + verb, actor, caller.DisplayName, verb, label, targets, "Permission or immunity denied this action." );
-			return SuperuserCommandResult.Refused( "denied", "Permission or immunity denied this action." );
+			var reason = self && !SBSelfPolicy.Allows( verb ) ? "You can't do this to yourself." : "Permission or immunity denied this action.";
+			state.AuditRefusal( actor + "|" + verb, actor, caller.DisplayName, verb, label, targets, reason );
+			return SuperuserCommandResult.Refused( "denied", reason );
 		}
 		var id = Guid.NewGuid().ToString();
 		state.Journal.Begin( state.Audit( id, SuperuserAuditStage.Intent, actor, caller.DisplayName, verb, label, targets, "", "" ) );

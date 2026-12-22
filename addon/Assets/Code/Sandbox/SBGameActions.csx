@@ -24,7 +24,8 @@ public sealed class SBGameActions
 		if ( verb == "mapcountdown" || verb == "mapcancel" ) return Map( adapter, caller, module, verb, value );
 		if ( verb == "lock" || verb == "unlock" ) return Gate( state, caller, module, verb, value );
 		if ( target is null || Connection.Find( target.Id ) != target ) return SuperuserCommandResult.Refused( "notfound", "That player is no longer online." );
-		if ( caller == target || Protected( adapter, state, target ) ) return SuperuserCommandResult.Refused( "denied", "That player is protected." );
+		var self = caller == target;
+		if ( self ? !SBSelfPolicy.Allows( verb ) : Protected( adapter, state, target ) ) return SuperuserCommandResult.Refused( "denied", "That player is protected." );
 		if ( verb == "cleanprops" || verb == "freezeprops" )
 		{
 			if ( RealTime.Now < _nextCleanup ) return SuperuserCommandResult.Refused( "conflict", "Wait a second before changing props again." );
@@ -33,6 +34,8 @@ public sealed class SBGameActions
 		}
 
 		var player = Player.FindForConnection( target );
+		if ( self && player is not null && SBSelfPolicy.Escapes( verb ) && Held( adapter, player, target ) )
+			return SuperuserCommandResult.Refused( "conflict", "You can't do this while you are being held." );
 		if ( verb == "respawn" )
 		{
 			if ( player is not null && (!Movable( player, target ) || Confined( player )) )
@@ -52,7 +55,12 @@ public sealed class SBGameActions
 		}
 		if ( verb == "unfreeze" ) return End( adapter, module, player, "freeze" );
 		if ( verb == "release" ) return End( adapter, module, player, "jail" );
-		if ( verb == "resetmovement" ) return End( adapter, module, player, "movement" );
+		if ( verb == "resetmovement" )
+		{
+			var limit = self ? Find( player, "movement" ) : null;
+			if ( limit is not null && limit.Caller != caller.Id ) return SuperuserCommandResult.Refused( "denied", "Someone else set your movement." );
+			return End( adapter, module, player, "movement" );
+		}
 		if ( verb == "god" )
 		{
 			if ( value == "false" ) return End( adapter, module, player, "god" );
@@ -129,6 +137,14 @@ public sealed class SBGameActions
 	}
 
 	bool Confined( Player body ) => Find( body, "freeze" ) is not null || Find( body, "jail" ) is not null;
+
+	// Every kind of hold: a jail or freeze, a physgun grip or group session, and a frozen area.
+	bool Held( SuperuserSandboxAdapter adapter, Player body, Connection owner )
+	{
+		if ( Confined( body ) || adapter.Interactions is not null && adapter.Interactions.Busy( owner ) ) return true;
+		var pawn = adapter.Contacts is null ? null : adapter.Contacts.Find( owner );
+		return pawn is not null && pawn.Body == body && pawn.FrozenUntil > RealTime.Now;
+	}
 
 	// A verified release can supersede another script's live jail, never its other holds or stored data.
 	public bool FreeVisitor( SuperuserSandboxAdapter adapter, SuperuserHostState state, Player body, Connection owner, string issuer )
