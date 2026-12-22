@@ -1,0 +1,184 @@
+@import "/Code/UI/Controls/_tokens.scss";
+
+.sb-workbench, .wb-workspace
+{
+	width: 100%;
+	min-width: 0;
+	min-height: 488px;
+	flex-direction: column;
+	flex-basis: 0;
+	flex-grow: 1;
+	flex-shrink: 0;
+	overflow: hidden;
+	&.wb-narrow { min-height: 932px; }
+	.wb-hidden { display: none; }
+	.wb-clear { opacity: 0.45; }
+}
+
+.wb-notice { flex-grow: 1; align-items: center; justify-content: center; }
+.wb-workspace
+{
+	&.wb-expanded
+	{
+		width: 94%;
+		height: 92%;
+		max-width: 1680px;
+		min-height: 0;
+		flex-basis: auto;
+		flex-grow: 0;
+		padding: $s-4;
+		background-color: $bg-window;
+		border: 1px solid $control-edge;
+		border-radius: $radius-lg;
+		box-shadow: 0 16px 48px $bg-recessed;
+	}
+	.wb-part, .wb-frame, .wb-toolbar, .wb-footer, .wb-tools, .wb-row, .wb-slot, .wb-actions,
+	.wb-line, .wb-control, .sgui-field, .wb-foot, .wb-stage, .wb-split, .wb-stack, .wb-section
+	{
+		min-width: 0;
+		min-height: 0;
+	}
+	.wb-root, .wb-frame, .wb-fill, .wb-split, .wb-preview, .wb-inspector, .wb-layers, .wb-properties,
+	.wb-canvas, .wb-screen, .wb-stage
+	{
+		flex-grow: 1;
+		flex-shrink: 1;
+		flex-basis: 0;
+		min-width: 0;
+		min-height: 0;
+		overflow: hidden;
+	}
+	.wb-part, .wb-frame, .wb-inspector, .wb-layers, .wb-canvas, .wb-screen, .wb-properties, .wb-section, .wb-stack
+	{
+		flex-direction: column;
+	}
+	.wb-frame { gap: $s-3; color: $text; font-family: $font-body; font-size: $fs-body; }
+	.wb-split { flex-direction: row; gap: $s-3; }
+	.wb-slot, .wb-actions, .wb-part:not(.wb-fill):not(.wb-root), .sgui-field, .wb-section, .wb-stack, .wb-foot { flex-shrink: 0; }
+	.wb-slot, .wb-stack, .wb-section, .wb-actions { flex-direction: column; gap: $s-1; }
+	.wb-toolbar, .wb-footer, .wb-tools, .wb-row, .wb-line, .wb-foot, .wb-color, .wb-icons
+	{
+		flex-direction: row;
+		align-items: center;
+		min-height: $row;
+		gap: $s-2;
+	}
+	.wb-toolbar, .wb-footer, .wb-tools, .wb-row, .wb-foot, .wb-icons { flex-wrap: wrap; }
+	.wb-tools, .wb-tools > .wb-row, .wb-icons { gap: $s-1; }
+	.wb-row, .wb-line, .wb-control { flex-grow: 1; }
+	.wb-row > .wb-picker, .wb-row > .wb-wide { flex-basis: 128px; flex-grow: 1; flex-shrink: 1; }
+	.wb-toolbar > .wb-row > .wb-picker { flex-basis: 228px; max-width: 380px; }
+	.wb-row .superuser-dropdown, .wb-row .superuser-field { flex-grow: 1; min-width: 0; }
+	.wb-foot, .wb-footer, .wb-footer > .wb-row { justify-content: flex-end; }
+	.wb-actions { flex-shrink: 1; }
+	.wb-state, .wb-help { min-width: 0; font-size: $fs-label; color: $text-2; }
+	.wb-state { flex-basis: 128px; flex-grow: 1; }
+	.wb-help { height: 20px; flex-shrink: 0; }
+	.wb-side, .wb-preview
+	{
+		background-color: $bg-raised;
+		border: 1px solid $hairline;
+		border-radius: $radius;
+		padding: $s-3;
+	}
+	.wb-side { min-width: 0; min-height: 0; flex-shrink: 0; flex-grow: 0; overflow: hidden; }
+	.wb-left { flex-basis: 208px; }
+	.wb-right { flex-basis: 316px; }
+	.wb-layers, .wb-inspector, .wb-canvas, .wb-screen { gap: $s-2; }
+	.ui-heading
+	{
+		align-items: center;
+		gap: $s-2;
+		min-width: 0;
+		flex-shrink: 0;
+		height: $row;
+		> .ui-caption { min-width: 0; flex-basis: 0; flex-grow: 1; }
+	}
+	.wb-properties
+	{
+		overflow-x: hidden;
+		overflow-y: scroll;
+		gap: $s-1;
+		padding-top: $s-1;
+		padding-bottom: $s-2;
+		> * { flex-shrink: 0; }
+		.superuser-field, .superuser-dropdown > .field { background-color: $bg-well; padding: 0 $s-2; }
+		.superuser-field:hover, .superuser-field:focus, .superuser-dropdown:hover > .field, .superuser-dropdown.open > .field { background-color: $bg-well-hover; }
+		.wb-line > .superuser-dropdown, .wb-line > .superuser-field, .wb-line > .superuser-slider, .wb-line > .wb-color
+		{
+			width: 100%;
+			min-width: 0;
+			flex-grow: 0;
+			flex-shrink: 0;
+		}
+		.wb-property > .superuser-dropdown, .wb-property > .superuser-field, .wb-property > .superuser-slider, .wb-property > .wb-color { width: 58%; }
+		.wb-color > .superuser-field { min-width: 0; flex-grow: 1; flex-basis: 0; font-family: $font-ui; font-size: $fs-kbd; }
+		.superuser-button { min-width: 0; padding: 0 $s-2; font-size: $fs-label; }
+	}
+	.wb-key { min-width: 0; color: $text-soft; font-size: $fs-label; flex-grow: 1; }
+	.wb-property > .wb-key { flex-basis: 0; white-space: normal; }
+	.wb-disabled { opacity: 0.5; }
+	.wb-warning { max-width: 100%; font-size: $fs-label; color: $amber; }
+	.wb-note { width: 100%; min-width: 0; color: $text-soft; font-size: $fs-label; white-space: normal; }
+	.wb-unavailable { color: $amber; }
+	.wb-line > .superuser-user-picker { width: 100%; min-width: 0; }
+	.wb-vertical { flex-direction: column; align-items: flex-start; gap: $s-1; }
+	.wb-multiline.superuser-field
+	{
+		height: 196px;
+		padding: $s-2;
+		align-items: flex-start;
+		overflow: scroll;
+		.content-label { font-family: $font-ui; font-size: $fs-kbd; white-space: pre-wrap; }
+	}
+	.wb-line .ui-nav { min-width: 0; width: 100%; overflow-x: scroll; }
+	.wb-line .ui-tabs, .wb-line .superuser-segmented.tabs { min-width: 100%; flex-grow: 1; flex-shrink: 0; }
+	.wb-line .superuser-segmented.tabs .cell { min-width: $row; flex-grow: 1; padding: 0 $s-2; }
+	.wb-line .superuser-segmented.tabs .cell-label { min-width: 0; font-size: $fs-label; font-weight: 600; }
+	.wb-layer
+	{
+		width: 100%;
+		min-width: 0;
+		height: $row;
+		padding: 0 $s-2;
+		gap: $s-2;
+		align-items: center;
+		cursor: pointer;
+		pointer-events: all;
+		background-color: $tone-subtle;
+		border-radius: $radius-sm;
+		> * { pointer-events: none; }
+		.superuser-icon { font-size: $icon; color: $text-2; }
+		&:hover { background-color: $tone-hover; }
+		&.selected { background-color: $bg-selected; .superuser-icon { color: $accent; } }
+		&.dragging { opacity: 0.6; }
+		&.drop { background-color: $tone-active; border: 1px solid $accent; }
+	}
+	.wb-nine { width: 104px; }
+	.wb-diagram .wb-face { position: relative; width: 18px; height: 18px; pointer-events: none; }
+	.wb-bounds { border: 1px solid $text-3; border-radius: 3px; }
+	.wb-mark { position: absolute; border-radius: 1px; pointer-events: none; background-color: $text-2; }
+	.wb-diagram:hover .wb-mark { background-color: $text; }
+	.wb-diagram.active .wb-mark { background-color: $accent; }
+	.wb-stage
+	{
+		position: relative;
+		width: 100%;
+		justify-content: center;
+		align-items: center;
+		border-radius: $radius-sm;
+		background-color: $bg-window;
+		background-image: linear-gradient( 145deg, rgba( $status-info, 0.19 ), rgba( #000000, 0.38 ) 54%, rgba( $accent, 0.16 ) );
+	}
+	.wb-origin { position: absolute; left: 50%; top: 50%; width: 1px; height: 1px; overflow: visible; }
+	.wb-viewport { position: relative; width: 1920px; height: 1080px; flex-shrink: 0; overflow: hidden; background-color: $bg-recessed; }
+	&.wb-narrow
+	{
+		.wb-split { flex-direction: column; overflow-y: scroll; }
+		.wb-side, .wb-preview { padding: $s-2; }
+		.wb-left { flex-basis: 152px; }
+		.wb-right { flex-basis: 336px; }
+		.wb-preview { min-height: 248px; }
+		.wb-toolbar > .wb-row > .wb-picker { max-width: 100%; }
+	}
+}

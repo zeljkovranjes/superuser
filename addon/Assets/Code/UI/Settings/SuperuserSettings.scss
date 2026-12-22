@@ -5,6 +5,18 @@
 {
 	.hidden { display: none; }
 
+	.settings-studio
+	{
+		align-items: center;
+		padding: $s-2;
+		gap: $s-2;
+		flex-shrink: 0;
+		background-color: $tone-subtle;
+		.settings-studio-notice { flex-grow: 1; min-width: 0; white-space: normal; color: $text-strong; }
+		.settings-studio-open { flex-shrink: 0; }
+	}
+	.settings-studio-value { color: $text-time; font-size: $fs-kbd; }
+
 	.settings-toolbar
 	{
 		flex-shrink: 0;
@@ -209,6 +221,29 @@
 		.setting-field { min-width: 0; width: 100%; font-family: $font-ui; }
 		&.setting-text .row-label, &.setting-string .row-label { gap: $s-1; padding-right: $s-2; }
 		&.long-value > .setting-keeper { flex-basis: 100%; max-width: 100%; }
+	}
+
+	.shared-stats
+	{
+		.sharing-info
+		{
+			flex-shrink: 0;
+			align-items: center;
+			padding: $s-2 $s-3;
+			gap: $s-3;
+			.settings-description { flex-grow: 1; }
+		}
+
+		.row-name, .settings-description, .sharing-example { word-break: break-word; }
+		.sharing-example
+		{
+			min-width: 0;
+			max-width: 38%;
+			font-size: $fs-label;
+			color: $text-soft;
+			text-align: right;
+			white-space: normal;
+		}
 	}
 
 	&.compact
