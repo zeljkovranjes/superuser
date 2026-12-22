@@ -7,7 +7,7 @@ public sealed class SBGuiGrip
 	Vector2 _origin, _delta;
 	Rect _initial;
 	bool _sizing, _framed;
-	float _scale;
+	float _scale, _shrink, _shown;
 	public bool Moving;
 
 	public SBGuiGrip( SBGuiWidget item, SBGuiView view ) { _item = item; _view = view; }
@@ -24,18 +24,32 @@ public sealed class SBGuiGrip
 		_corner.Style.Position = PositionMode.Absolute;
 		_corner.Style.Right = Length.Pixels( 0 );
 		_corner.Style.Bottom = Length.Pixels( 0 );
-		_corner.Style.Width = Length.Pixels( 9 );
-		_corner.Style.Height = Length.Pixels( 9 );
+		_shown = 0;
+		Fit();
 		_corner.Style.Set( "background-color", "#69afff" );
 		_corner.Style.PointerEvents = PointerEvents.None;
+	}
+
+	// The corner keeps its size on screen, however small the simulator draws the chat.
+	public void Fit()
+	{
+		if ( _corner is null ) return;
+		var shrink = MathF.Max( 0.01f, SBWorkbenchControl.Scale( _item ) );
+		if ( shrink == _shown ) return;
+		_shown = shrink;
+		_corner.Style.Width = _corner.Style.Height = Length.Pixels( 9 / shrink );
 	}
 
 	public void Start()
 	{
 		_origin = _item.FindRootPanel().MousePosition;
 		_initial = _item.Box.Rect;
-		_scale = _item.ScaleFromScreen / MathF.Max( 0.01f, SBWorkbenchControl.Scale( _item ) );
-		_sizing = _item.Node.Resize && _initial.Right - _origin.x <= 11 / _scale && _initial.Bottom - _origin.y <= 11 / _scale;
+		// A chat simulator is drawn smaller than it is laid out. Boxes and snapping use the layout, the mouse the screen.
+		_shrink = MathF.Max( 0.01f, SBWorkbenchControl.Scale( _item ) );
+		_scale = _item.ScaleFromScreen;
+		var room = _initial.Size - _item.MousePosition;
+		var corner = 11 / (_scale * _shrink);
+		_sizing = _item.Node.Resize && room.x <= corner && room.y <= corner;
 		_delta = Vector2.Zero;
 		Moving = true;
 	}
@@ -79,7 +93,7 @@ public sealed class SBGuiGrip
 
 	public void Move()
 	{
-		var raw = _item.FindRootPanel().MousePosition - _origin;
+		var raw = (_item.FindRootPanel().MousePosition - _origin) / _shrink;
 		var x = _initial.Left + (_sizing ? 0 : raw.x);
 		var y = _initial.Top + (_sizing ? 0 : raw.y);
 		var w = _initial.Width + (_sizing ? raw.x : 0);

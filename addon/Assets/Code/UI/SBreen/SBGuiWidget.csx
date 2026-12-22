@@ -345,6 +345,7 @@ public sealed class SBGuiWidget : Sandbox.UI.Panel
 		base.Tick();
 		if ( IsDeleting || _view.Mount.Run.Closed ) return;
 		if ( Entry is not null && Entry.HasFocus ) Edit();
+		_grip?.Fit();
 		if ( Node.Frames is not null ) ApplyStyle( Node.Animation( RealTime.NowDouble ) );
 		if ( _follow > 0 ) { TryScrollToBottom(); _follow--; }
 		else if ( _restore && ScrollOffset.y != Node.Scroll ) ScrollOffset = new Vector2( ScrollOffset.x, Node.Scroll );
