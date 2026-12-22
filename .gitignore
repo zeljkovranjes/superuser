@@ -33,6 +33,7 @@ docs-dev/
 
 # Local registry projects
 /modules/motdstudio/
+/modules/nametagstudio/
 /modules/sandboxextra/
 
 # example projects (carried over from garrys mod)

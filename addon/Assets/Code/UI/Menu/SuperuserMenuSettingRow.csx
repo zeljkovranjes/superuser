@@ -53,6 +53,14 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 		var title = setting.Title != "" ? SuperuserLocale.Text( setting.Title ) : setting.Key;
 		var description = setting.Description != "" ? SuperuserLocale.Text( setting.Description ) : "";
 		var row = section.Add( new SuperuserPropertyRow( title, "setting-" + setting.Kind ) );
+		if ( setting.Editor != "" )
+		{
+			row.AddClass( "studio-readonly" );
+			row.SetTip( SuperuserLocale.Format( "Now edited in {0}", setting.Editor ) );
+			row.AddControl( new Sandbox.UI.Label( SuperuserLocale.Text( "Read only" ), "settings-studio-value" ) );
+			row.Style.PointerEvents = Sandbox.UI.PointerEvents.None;
+			return row;
+		}
 		row.SetTip( description );
 		var keeper = new SuperuserMenuSettingRow( setting, row, Catalog( setting ) );
 		// Toggle, dropdown and slider controls are direct children of the row. Their binding owns no layout space.

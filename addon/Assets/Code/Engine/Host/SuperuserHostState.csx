@@ -172,6 +172,7 @@ public sealed class SuperuserHostState
 	public SuperuserJoinWatch JoinWatch => _joinWatch ??= new SuperuserJoinWatch();
 
 	public SuperuserMenuHost Menu { get; private set; } = new SuperuserMenuHost();
+	public SUPerfServer Performance { get; private set; } = new SUPerfServer();
 	SuperuserActivityLog _activity;
 	public SuperuserActivityLog Activity => _activity ??= new SuperuserActivityLog();
 
@@ -198,6 +199,36 @@ public sealed class SuperuserHostState
 
 	/// <summary>Warnings on their way to the warned players (shown now, or on their next join).</summary>
 	public SuperuserWarningDelivery Warnings => _warnings ??= new SuperuserWarningDelivery();
+
+	SuperuserOwnerStyle _ownerStyle;
+
+	/// <summary>The owners' name and color. A file that can't be read shows the defaults and is never saved over by reading it.</summary>
+	public SuperuserOwnerStyle OwnerStyle
+	{
+		get
+		{
+			if ( _ownerStyle is not null ) return _ownerStyle;
+			if ( _store is null ) return new SuperuserOwnerStyle( "", "" );
+			try { _ownerStyle = SuperuserOwnerStyle.Read( ReadModuleData( SuperuserOwnerStyle.FileModule, SuperuserOwnerStyle.FileName ) ); }
+			catch ( Exception e )
+			{
+				Log.Warning( "Superuser: the owners' name and color can't be read: " + e.Message );
+				_ownerStyle = new SuperuserOwnerStyle( "", "" );
+			}
+			return _ownerStyle;
+		}
+	}
+
+	/// <summary>Saves the owners' name and color. Null when saved, else why not (nothing changed).</summary>
+	public string SetOwnerStyle( SuperuserOwnerStyle style )
+	{
+		var problem = WriteModuleData( SuperuserOwnerStyle.FileModule, SuperuserOwnerStyle.FileName, style.Write() );
+		if ( problem is not null ) return problem;
+		_ownerStyle = style;
+		LabelsChanged = true;
+		Menu.DataChanged();
+		return null;
+	}
 
 	/// <summary>Staff who vanished: hidden from players without admin.vanish while online.</summary>
 	public SuperuserVanish Vanish => _vanish ??= new SuperuserVanish();
@@ -242,6 +273,7 @@ public sealed class SuperuserHostState
 			Sync( host );
 		}
 
+		Performance.Update( host );
 		Modules.Tick( this, host );
 		Save( host, now );
 		Activity.SaveChat( this, host, now );
@@ -439,6 +471,7 @@ public sealed class SuperuserHostState
 
 	void Left( SuperuserHost host, Connection connection )
 	{
+		Performance.Forget( connection );
 		var key = connection.Id.ToString();
 		ForgetPlayer( key );
 		_limiter.Forget( key );
@@ -623,6 +656,7 @@ public sealed class SuperuserHostState
 	/// <summary>Makes a new resolver over the current ranks, saved and runtime owners and every registered permission.</summary>
 	public void Rebuild( SuperuserHost host )
 	{
+		_ownerStyle = null;
 		// A late game adapter rebuilds the catalog here too. Keep unavailable names reserved for private chat.
 		var adapter = host.Adapter;
 		var hideVanish = adapter is null || !adapter.CanVanish();
@@ -800,6 +834,9 @@ public sealed class SuperuserHostState
 		if ( !_data.Ranks.IsDefaulted( SuperuserPermissions.Unwarn ) ) GrantDefault( "superuser", SuperuserPermissions.Unwarn, "moderator" );
 		if ( !_data.Ranks.IsDefaulted( SuperuserPermissions.PlayersView ) ) GrantDefault( "superuser", SuperuserPermissions.PlayersView, "moderator" );
 		if ( !_data.Ranks.IsDefaulted( SuperuserPermissions.ModulesView ) ) GrantDefault( "superuser", SuperuserPermissions.ModulesView, "admin" );
+		if ( !_data.Ranks.IsDefaulted( SuperuserPermissions.PerformanceView ) ) GrantDefault( "superuser", SuperuserPermissions.PerformanceView, "admin" );
+		if ( !_data.Ranks.IsDefaulted( SuperuserPermissions.PerformanceAct ) ) GrantDefault( "superuser", SuperuserPermissions.PerformanceAct, "admin" );
+		if ( !_data.Ranks.IsDefaulted( SuperuserPermissions.PerformanceExport ) ) GrantDefault( "superuser", SuperuserPermissions.PerformanceExport, "admin" );
 	}
 
 	// Journaled and audited as the module's default grant; a failure is retried at the module's next start
@@ -976,12 +1013,9 @@ public sealed class SuperuserHostState
 					if ( BoardField is not null ) json["custom"] = JsonValue.Create( SBChatText.Clean( BoardField.Resolve( id ), 48 ) );
 				}
 			}
-			if ( tag is not null || board is not null || PublicBoard is not null )
-			{
-				json["ink"] = JsonValue.Create( SBStyles.Color( this, rank ) );
-				if ( tag is not null ) json["tag"] = JsonValue.Create( tag.Resolve( id ) );
-				if ( board is not null ) json["board"] = JsonValue.Create( board.Resolve( id ) );
-			}
+			json["ink"] = JsonValue.Create( SBStyles.Color( this, rank ) );
+			if ( tag is not null ) json["tag"] = JsonValue.Create( tag.Resolve( id ) );
+			if ( board is not null ) json["board"] = JsonValue.Create( board.Resolve( id ) );
 			json["immunity"] = JsonValue.Create( _resolver.Immunity( id ) );
 			var user = _data.Owners.Contains( id ) ? null : _data.Ranks.User( id );
 			if ( user is not null && user.IsTemporary ) json["until"] = JsonValue.Create( user.Until );
@@ -1517,6 +1551,7 @@ public sealed class SuperuserHostState
 	/// <summary>This state gives way to another (a host that took over starts over on what it was handed): its modules stop and what it changed is saved where it keeps its data.</summary>
 	public void Retire()
 	{
+		Performance.Stages.Release();
 		Modules.StopAll( this );
 		Flush();
 	}

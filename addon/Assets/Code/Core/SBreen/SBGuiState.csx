@@ -9,7 +9,8 @@ public sealed class SBGuiState
 
 	public void Set( string key, string value )
 	{
-		if ( key.Length < 1 || key.Length > 96 || value.Length > 4096 ) throw new Exception( "Invalid GUI state value." );
+		// Preview values use "sample:" followed by a public key of up to 129 characters.
+		if ( key.Length < 1 || key.Length > 136 || value.Length > 4096 ) throw new Exception( "Invalid GUI state value." );
 		var exists = _values.ContainsKey( key );
 		if ( exists && _values[key] == value ) return;
 		var size = _size + value.Length + (exists ? -_values[key].Length : key.Length);

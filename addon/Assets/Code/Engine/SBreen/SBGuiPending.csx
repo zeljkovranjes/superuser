@@ -8,6 +8,9 @@ public sealed class SBGuiPending
 	public GameObject Subject;
 	public bool Context;
 	public Guid Version;
+	public SUPerfLease ProfileLease;
+	public SUPerfTarget ProfileTarget;
+	public SBPerfAction ProfileAction;
 	int _settings;
 
 	public bool Alive( Guid id, double now )
@@ -40,7 +43,21 @@ public sealed class SBGuiPending
 		if ( tokens.Count > 1 ) description.Append( "\n" ).Append( SuperuserTokenizer.Join( tokens, 1 ) );
 		if ( description.Length > 1024 ) return SuperuserCommandResult.Refused( "invalid", "Too much text to review safely." );
 		reviews[caller.Id] = pending;
-		if ( caller == Connection.Local ) SBGuiReview.Show( hub, pending.Ticket.Nonce, script.Program.Id, handler.Name, description.ToString() );
+		var server = host.State.Performance;
+		if ( server.CommandModule == script && server.CommandAction.Handler == handler && server.CommandLease.Viewer == caller )
+		{
+			pending.ProfileAction = server.CommandAction;
+			pending.ProfileLease = server.CommandLease;
+			pending.ProfileTarget = server.CommandTarget;
+			var request = new JsonObject();
+			request["confirm"] = JsonValue.Create( pending.Ticket.Nonce.ToString() );
+			request["verb"] = JsonValue.Create( "custom" );
+			request["module"] = JsonValue.Create( script.Program.Id );
+			request["command"] = JsonValue.Create( handler.Name );
+			request["description"] = JsonValue.Create( description.ToString() );
+			host.SendProfile( caller, request.ToJsonString() );
+		}
+		else if ( caller == Connection.Local ) SBGuiReview.Show( hub, pending.Ticket.Nonce, script.Program.Id, handler.Name, description.ToString() );
 		else using ( Rpc.FilterInclude( caller ) ) hub.GuiReview( pending.Ticket.Nonce, script.Program.Id, handler.Name, description.ToString() );
 		return new SuperuserCommandResult( "review", "Review this action before running it." );
 	}
@@ -52,6 +69,7 @@ public sealed class SBGuiPending
 			|| !Alive( caller.Id, RealTime.NowDouble ) || state.FindPlayer( Actor ) != caller || !SBOverrides.Allowed( state, "client_input" ) ) return false;
 		foreach ( var target in Targets ) if ( state.FindPlayer( target ) is null ) return false;
 		if ( state.Vanish.IsVanished( Actor ) ) return false;
+		if ( ProfileLease is not null && !SUPerfActions.ReviewCurrent( host, this ) ) return false;
 		if ( Surface != "" ) return Script.Gui is not null && Script.Gui.Current( caller, Actor, Surface, Version );
 		if ( !SBOverrides.Allowed( state, "menus" ) ) return false;
 		return !Context || Subject.IsValid() && SBMenuOffer.Recheck( Script, caller, Subject, Command, Tokens.Skip( 1 ).ToList() );

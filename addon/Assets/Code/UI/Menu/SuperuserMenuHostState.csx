@@ -189,6 +189,7 @@ public static class SuperuserMenuHostState
 			setting.Group = SuperuserMenuHostRows.Text( json, "group" );
 			setting.Section = SuperuserMenuHostRows.Text( json, "section" );
 			setting.Module = SuperuserMenuHostRows.Text( json, "module" );
+			setting.Editor = SuperuserMenuHostRows.Text( json, "editor" );
 			if ( setting.Module == "" && setting.Section != "settings" ) setting.Module = setting.Section;
 			setting.Kind = SuperuserMenuHostRows.Text( json, "kind" );
 			setting.Inverted = SuperuserMenuHostRows.Bool( json, "inverted" );

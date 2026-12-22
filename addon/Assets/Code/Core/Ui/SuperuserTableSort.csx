@@ -28,13 +28,19 @@ public static class SuperuserTableSort
 		var b = middle;
 		for ( int i = from; i < to; i++ )
 		{
-			var takeA = b >= to || (a < middle && Sign( Compare( keys[order[a]], keys[order[b]] ), descending ) <= 0);
+			var takeA = b >= to || (a < middle && Before( keys[order[a]], keys[order[b]], descending ));
 			scratch[i] = takeA ? order[a++] : order[b++];
 		}
 		for ( int i = from; i < to; i++ ) order[i] = scratch[i];
 	}
 
-	static int Sign( int compared, bool descending ) => descending ? -compared : compared;
+	static bool Before( string left, string right, bool descending )
+	{
+		if ( right == "—" ) return true;
+		if ( left == "—" ) return false;
+		var compared = Compare( left, right );
+		return descending ? compared >= 0 : compared <= 0;
+	}
 
 	/// <summary>Below 0 when <paramref name="a"/> sorts first, 0 when equal, above 0 when <paramref name="b"/> does.</summary>
 	public static int Compare( string a, string b )

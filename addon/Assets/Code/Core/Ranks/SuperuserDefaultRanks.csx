@@ -23,6 +23,7 @@ public static class SuperuserDefaultRanks
 			.Allow( SuperuserPermissions.Ban ).Allow( SuperuserPermissions.Unban ).Allow( SuperuserPermissions.History )
 			.Allow( SuperuserPermissions.Amend ).Allow( SuperuserPermissions.BanIp ).Allow( SuperuserPermissions.Ip )
 			.Allow( SuperuserPermissions.AuditRead )
+			.Allow( SuperuserPermissions.PerformanceView ).Allow( SuperuserPermissions.PerformanceAct ).Allow( SuperuserPermissions.PerformanceExport )
 			.Allow( SuperuserPermissions.EvasionReview ).Allow( SuperuserPermissions.SettingsEdit )
 			.Allow( SuperuserPermissions.RanksManage ).Allow( SuperuserPermissions.ModulesView ) );
 		return ranks;

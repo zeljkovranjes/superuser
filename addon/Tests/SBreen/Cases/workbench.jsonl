@@ -1,0 +1,3 @@
+{"fn":"ui.workbench","script":"SBWorkbenchTests.Example","expect":"pass"}
+{"fn":"gui.region","script":"SBWorkbenchTests.Example","expect":"pass"}
+{"fn":"gui.field","script":"SBWorkbenchTests.Example","expect":"pass"}

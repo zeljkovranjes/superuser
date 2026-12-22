@@ -11,6 +11,7 @@ public sealed class SBViewChecker
 	HashSet<string> _layouts = new HashSet<string>();
 	HashSet<string> _queries = new HashSet<string>();
 	string _pagePermission = "";
+	string _workbench, _workbenchPermission;
 	public bool InContainer => _containers.Count > 0;
 
 	public SBViewChecker( SBChecker checker )
@@ -21,6 +22,8 @@ public sealed class SBViewChecker
 	public void Finish()
 	{
 		var schema = _checker.Program.Collection;
+		if ( _workbench is not null && !SBWorkbenchRules.Panel( _checker.Program, _workbench, _workbenchPermission ) )
+			throw new Exception( "1:1: A workbench needs a panel surface with the same local permission as its page." );
 		if ( (_layouts.Count > 0 || _checker.Program.LayoutPermission != "") && !_providers.Contains( "ui.scoreboard" ) )
 			throw new Exception( "1:1: Layout presets and editors require a ui.scoreboard in this module." );
 		foreach ( var command in _checker.Program.Commands )
@@ -214,7 +217,7 @@ public sealed class SBViewChecker
 		}
 		if ( SBPanelRules.Extended( view ) )
 		{
-			_checker.Program.MinSuperuser = SBProgram.Platform;
+			_checker.Program.RequireBuild( SBProgram.Platform );
 			if ( kind == "ui.table" )
 				foreach ( var item in view.Args.Values )
 					if ( item.StartsWith( "settings." ) ) throw new Exception( node.Site.At + "Use literal rows and options for interactive tables." );
@@ -291,6 +294,14 @@ public sealed class SBViewChecker
 						throw new Exception( node.Site.At + "A row action needs a player or string id. Bulk actions take a string." );
 				}
 			}
+		}
+		if ( kind == "ui.workbench" )
+		{
+			if ( _workbench is not null || !_checker.Program.Sidebar || _containers.Count != 1 || _containers[0] != "ui.page"
+				|| !_pagePermission.StartsWith( _checker.Program.Id + "." ) || !view.Args.ContainsKey( "perm" ) || view.Args["perm"] != _pagePermission )
+				throw new Exception( node.Site.At + "Place one workbench directly inside a sidebar page with the same local perm:." );
+			_workbench = surface;
+			_workbenchPermission = _pagePermission;
 		}
 		if ( kind == "ui.layoutEditor" )
 		{
@@ -373,6 +384,7 @@ public sealed class SBViewChecker
 		{
 			if ( _containers.Count == 0 ) throw new Exception( node.Site.At + "No container to close." );
 			_containers.RemoveAt( _containers.Count - 1 );
+			if ( _containers.Count == 0 ) _pagePermission = "";
 		}
 		else
 		{

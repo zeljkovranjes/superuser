@@ -6,12 +6,13 @@ public sealed class SBGameProps
 	const int GripLimit = 256;
 	Dictionary<Guid, Guid> _spawned = new Dictionary<Guid, Guid>();
 	Guid[] _recent;
+	GameObject[] _roots;
 	int _index;
 	Dictionary<Guid, int> _counts = new Dictionary<Guid, int>();
 	Dictionary<Guid, int> _frozen = new Dictionary<Guid, int>();
 	float _refresh;
 
-	// Ownable alone is not proof of a player spawn. Age out old IDs instead of retaining scene objects.
+	// Ownable alone is not spawn evidence. Breen blocks directory lookup by GUID, so keep the same bounded ring of root handles.
 	public void Record( Connection player, List<GameObject> objects )
 	{
 		if ( player is null ) return;
@@ -20,11 +21,95 @@ public sealed class SBGameProps
 			var item = objects[i];
 			if ( item is null || !item.IsValid() || !item.IsRoot || _spawned.ContainsKey( item.Id ) ) continue;
 			_recent ??= new Guid[ScanLimit];
+			_roots ??= new GameObject[ScanLimit];
 			_spawned.Remove( _recent[_index] );
 			_recent[_index] = item.Id;
+			_roots[_index] = item;
 			_index = (_index + 1) % ScanLimit;
 			_spawned[item.Id] = player.Id;
 		}
+	}
+
+	public Connection RecordedOwner( GameObject root )
+	{
+		if ( !_spawned.ContainsKey( root.Id ) ) return null;
+		var claim = root.Components.Get<Ownable>( FindMode.EverythingInSelf );
+		return claim is not null && claim.Owner is not null && claim.Owner.Id == _spawned[root.Id] ? claim.Owner : null;
+	}
+
+	public SuperuserCommandResult ProfileChange( Scene scene, SuperuserHostState state, SUPerfJob job )
+	{
+		var actor = job.Actor;
+		var verb = job.Verb;
+		var target = job.Target;
+		if ( job.Candidates is null )
+		{
+			job.Candidates = new List<GameObject>();
+			for ( int i = 0; i < _spawned.Count; i++ )
+			{
+				var root = _roots[i];
+				if ( !root.IsValid() || root.Id != _recent[i] || target.Kind == "cluster" && !target.Members.ContainsKey( root.Id ) ) continue;
+				job.Candidates.Add( root );
+			}
+		}
+		var held = new HashSet<Guid>();
+		if ( !Grips( scene, held ) ) return SuperuserCommandResult.Refused( "conflict", "Too many tools to check safely." );
+		var permission = SUPerfPolicy.Permission( verb );
+		var effects = verb == "ragdolls" || verb == "clearEffects";
+		var freeze = verb == "freeze" || verb == "freezeCluster" || verb == "freezeAll";
+		var end = Math.Min( job.Cursor + Batch, job.Candidates.Count );
+		var changed = 0;
+		var remove = new List<GameObject>();
+		while ( job.Cursor < end )
+		{
+			var item = job.Candidates[job.Cursor++];
+			if ( !ProfileSafe( state, actor, permission, target, item, held, effects, verb ) ) continue;
+			if ( !freeze && verb != "sleep" ) { remove.Add( item ); continue; }
+			var body = item.Components.Get<Rigidbody>();
+			if ( item.Tags.Has( "physgun_unfreezable" ) || body is null || !body.Active || !body.MotionEnabled || body.Joints.Any() ) continue;
+			if ( verb == "sleep" )
+			{
+				if ( body.Sleeping ) continue;
+				body.Sleeping = true;
+			}
+			else body.MotionEnabled = false;
+			if ( item.Network.Active ) item.Network.Refresh( body );
+			changed++;
+		}
+		if ( remove.Count > 0 )
+		{
+			var review = new CleanupEvent { Client = state.FindPlayer( actor ), Objects = new List<GameObject>( remove ) };
+			scene.RunEvent<ICleanupEvents>( listener => listener.OnCleaningUp( review ) );
+			if ( review.Cancelled || review.Objects.Count > Batch || !Grips( scene, held ) ) return SuperuserCommandResult.Refused( "cancelled", "Cleanup stopped by the server." );
+			foreach ( var item in remove )
+			{
+				if ( !review.Objects.Contains( item ) || !ProfileSafe( state, actor, permission, target, item, held, effects, verb ) ) continue;
+				item.Destroy();
+				if ( item.IsDestroyed ) changed++;
+			}
+		}
+		job.Changed += changed;
+		if ( job.Cursor < job.Candidates.Count ) return null;
+		if ( job.Changed == 0 ) return SuperuserCommandResult.Refused( "nochange", "No eligible unheld player spawns." );
+		return SuperuserCommandResult.Success( "Protected objects were skipped." );
+	}
+
+	bool ProfileSafe( SuperuserHostState state, string actor, string permission, SUPerfTarget target, GameObject item, HashSet<Guid> held, bool effects, string verb )
+	{
+		if ( item is null || !item.IsValid() || item.IsDestroyed || item.IsStatic || held.Contains( item.Id ) ) return false;
+		var player = RecordedOwner( item );
+		if ( player is null || !Eligible( item, player.Id, effects ) ) return false;
+		if ( target.Kind == "cluster" && (!target.Members.ContainsKey( item.Id ) || target.Members[item.Id] != player.Id) ) return false;
+		var id = SuperuserHostState.PlayerId( player );
+		if ( id is null || state.FindPlayer( id ) != player || state.Vanish.IsVanished( id ) || !state.Resolver.MayAct( actor, permission, id ).IsAllowed ) return false;
+		if ( target.Kind == "player" && player != target.Player ) return false;
+		if ( target.Kind == "model" && SUPerfSurvey.ModelKey( item ) != target.Key ) return false;
+		var ragdoll = item.Components.Get<ModelPhysics>() is not null;
+		if ( effects ) return ragdoll || verb == "clearEffects" && item.Components.Get<DecalRenderer>() is not null;
+		if ( ragdoll || item.Components.Get<Prop>()?.IsStatic == true ) return false;
+		var body = item.Components.Get<Rigidbody>();
+		if ( body is not null && body.Joints.Any() ) return false;
+		return target.Kind != "cluster" || body is not null && body.Active && body.MotionEnabled;
 	}
 
 	// One shared snapshot for every script, no matter how many times it queries during this second.
@@ -95,15 +180,36 @@ public sealed class SBGameProps
 		return SuperuserCommandResult.Success( $"Froze {changed} standalone props owned by {player.DisplayName}." );
 	}
 
-	static bool Eligible( GameObject item, Guid player )
+	// ModelPhysics creates a bone tree. Allow only its own bones, never an attachment or a joint to another root.
+	static bool BoneTree( GameObject item )
+	{
+		if ( item.Components.Get<ModelPhysics>() is null ) return false;
+		var seen = 0;
+		foreach ( var bone in item.GetAllObjects( true ) )
+		{
+			if ( bone == item ) continue;
+			if ( ++seen > 256 || (bone.Flags & GameObjectFlags.Bone) == (GameObjectFlags)0 ) return false;
+			foreach ( var part in bone.Components.GetAll() )
+			{
+				if ( part is Collider || part is Rigidbody ) continue;
+				if ( part is not Joint joint ) return false;
+				if ( joint.Body is not null && joint.Body.Root != item ) return false;
+				if ( joint.AnchorBody is not null && joint.AnchorBody.Root != item ) return false;
+			}
+		}
+		return true;
+	}
+
+	static bool Eligible( GameObject item, Guid player, bool effects = false )
 	{
 		// Destroying a parent would also destroy occupants, attachments and independently owned children.
-		if ( item is null || !item.IsValid() || item.IsDestroyed || !item.IsRoot || item.Children.Count != 0 ) return false;
+		if ( item is null || !item.IsValid() || item.IsDestroyed || !item.IsRoot ) return false;
+		if ( item.Children.Count != 0 && (!effects || !BoneTree( item )) ) return false;
 		if ( !item.Tags.Has( "removable" ) || item.Tags.Has( "world" ) || (Networking.IsActive && !item.Network.Active) ) return false;
 		if ( (item.Flags & (GameObjectFlags.Hidden | GameObjectFlags.DontDestroyOnLoad)) != (GameObjectFlags)0 ) return false;
 		var claim = item.Components.Get<Ownable>( FindMode.EverythingInSelf );
 		if ( claim is null || claim.Owner is null || claim.Owner.Id != player ) return false;
-		if ( item.Components.Get<Prop>() is null && item.Components.Get<BuilderProp>() is null ) return false;
+		if ( !effects && item.Components.Get<Prop>() is null && item.Components.Get<BuilderProp>() is null ) return false;
 		return !item.Tags.Has( "npc" ) && item.Components.Get<Player>( FindMode.EverythingInSelf ) is null
 			&& item.Components.Get<PlayerData>( FindMode.EverythingInSelf ) is null && item.Components.Get<MapInstance>( FindMode.EverythingInSelf ) is null
 			&& item.Components.Get<DrivenProp>( FindMode.EverythingInSelf ) is null && item.Components.Get<FourWheelVehicle>( FindMode.EverythingInSelf ) is null

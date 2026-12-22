@@ -107,6 +107,12 @@ public static class SuperuserMenuRankLists
 		var json = new JsonObject();
 		json["id"] = JsonValue.Create( id );
 		json["title"] = JsonValue.Create( SuperuserMenuJson.Title( state, id ) );
+		if ( id == SuperuserGroup.OwnerId )
+		{
+			var style = state.OwnerStyle;
+			if ( style.DisplayName != "" ) json["displayName"] = JsonValue.Create( style.DisplayName );
+			if ( style.ColorHex != "" ) json["color"] = JsonValue.Create( style.ColorHex );
+		}
 		if ( group is not null && group.DisplayName != "" ) json["displayName"] = JsonValue.Create( group.DisplayName );
 		if ( group is not null && group.ColorHex != "" ) json["color"] = JsonValue.Create( group.ColorHex );
 		if ( state.Has( actor, SuperuserPermissions.RanksManage ) )

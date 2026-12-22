@@ -7,6 +7,7 @@ public sealed class SBChat
 	List<SBChatHook> _hooks = new List<SBChatHook>();
 	Dictionary<string, SBChatChannel> _channels = new Dictionary<string, SBChatChannel>();
 	HashSet<string> _reserved = new HashSet<string>();
+	HashSet<string> _claimed = new HashSet<string>();
 	string _providers = "";
 	SBInstance _provider;
 	SBLabelBinding _label;
@@ -16,6 +17,7 @@ public sealed class SBChat
 	string _layout = "";
 	bool _gui;
 	SBChatLayout _options;
+	SBChatDesign _design;
 	Dictionary<string, float> _posted;
 	SBChatQuotes _quotes;
 
@@ -50,7 +52,13 @@ public sealed class SBChat
 
 	bool AcceptMedia( SuperuserHost host, Connection player, SBValue segments )
 	{
-		if ( player is null || _options is null || _options.MediaCooldown <= 0 || !SBMediaPolicy.HasMedia( segments, _options ) ) return true;
+		if ( player is null || _options is null || (_design is null && _options.MediaCooldown <= 0) || !SBMediaPolicy.HasMedia( segments, _options ) ) return true;
+		if ( _design is not null && !_design.MayPost( host.State, SuperuserHostState.PlayerId( player ) ) )
+		{
+			host.State.Notify( host, player, "You do not have permission to post images or GIFs." );
+			return false;
+		}
+		if ( _options.MediaCooldown <= 0 ) return true;
 		_posted ??= new Dictionary<string, float>();
 		var key = player.Id.ToString();
 		if ( _posted.ContainsKey( key ) && RealTime.Now - _posted[key] < _options.MediaCooldown )
@@ -127,6 +135,7 @@ public sealed class SBChat
 			_provider = null;
 			_layout = "";
 			_options = null;
+			_design = null;
 			_gui = false;
 			var allow = SBOverrides.Allowed( state, "chat" ) && SBOverrides.Allowed( state, "hud" );
 			_channels.Clear();
@@ -150,6 +159,8 @@ public sealed class SBChat
 					if ( spec.Kind == "ui.chatbox" && allow && selected == Choice( program.Id ) && _provider is null )
 					{
 						var layout = SBChatLayout.Project( spec, settings );
+						if ( program.Capabilities.Contains( "gui.chatPreview" ) && module.Designs?.Active is not null )
+							_design = new SBChatDesign( module.Designs.Active, layout );
 						layout["provider"] = JsonValue.Create( program.Id );
 						_layout = layout.ToJsonString();
 						_options = new SBChatLayout( SBChatLayout.Read( layout ) );
@@ -173,7 +184,14 @@ public sealed class SBChat
 						Color = SBChatLayout.Color( color ) ? color : "accent" };
 				}
 			}
-			if ( _provider is not null && _provider.Failed ) { _layout = ""; _options = null; _label = null; }
+			if ( _provider is not null && _provider.Failed ) { _layout = ""; _options = null; _label = null; _design = null; }
+			if ( _design is not null )
+			{
+				_claimed.Clear();
+				foreach ( var prefix in _reserved ) _claimed.Add( prefix );
+				foreach ( var prefix in _provider.Designs.Metadata.Get( "retired" ) ) _claimed.Add( prefix );
+				_design.Routes( _provider, _channels, _claimed, names );
+			}
 			if ( _provider != previous || _options is null || !_options.Media ) Stop();
 			host.ChatboxStyle = _layout;
 		}
@@ -197,16 +215,31 @@ public sealed class SBChat
 		}
 	}
 
+	static void RejectChannel( SuperuserHost host, Connection sender, string text )
+	{
+		if ( host is null || sender is null ) return;
+		host.State.Notify( host, sender, "That chat channel is unavailable. Check the shortcut or choose another channel." );
+		var packet = new JsonObject();
+		packet["rejected"] = JsonValue.Create( SBChatText.Message( text, SBChatText.MaxText ) );
+		using ( Rpc.FilterInclude( sender ) ) host.ChatChannels( packet.ToJsonString() );
+	}
+
 	public SBChatPending Capture( ChatMessageEvent e, string text )
 	{
 		// A recently removed channel must not turn a private message into a public line.
 		var prefix = text.Substring( 0, 1 );
-		var channel = _channels.ContainsKey( prefix ) ? _channels[prefix] : null;
-		if ( channel is null && _reserved.Contains( prefix ) ) { e.Suppress = true; return null; }
-		var state = SuperuserHost.Find( Game.ActiveScene )?.State;
+		var claimed = _design is null ? _reserved.Contains( prefix ) : SBChatText.Shortcut( text, _claimed );
+		var channel = claimed && _channels.ContainsKey( prefix ) ? _channels[prefix] : null;
+		var host = SuperuserHost.Find( Game.ActiveScene );
+		var state = host?.State;
+		if ( channel is null && claimed )
+		{
+			e.Suppress = true;
+			RejectChannel( host, e.Sender, _options?.Rich == true ? SBChatText.FromRelay( e.Message ) : e.Message );
+			return null;
+		}
 		if ( channel is null && prefix == "@" )
 		{
-			// Never reclassify a staff shortcut or a deactivated channel as a public mention.
 			if ( state is null || _options?.Rich != true || text.Length == 1 || char.IsWhiteSpace( text[1] ) ) return null;
 			var online = new SBChatCompletionPlayers();
 			var visible = state.Vanish.Count == 0 || state.Vanish.MayFind( state, SuperuserHostState.PlayerId( e.Sender ) );
@@ -268,7 +301,7 @@ public sealed class SBChat
 			|| _channels[route.Prefix].Module.Program.Id != route.Module.Program.Id || _channels[route.Prefix].Permission != route.Permission
 			|| _channels[route.Prefix].Name != route.Name || !_channels[route.Prefix].Allows( state, id )) )
 		{
-			state.Notify( host, sender, "That chat channel is unavailable." );
+			RejectChannel( host, sender, pending.Raw );
 			return;
 		}
 		text = text.Trim();
@@ -386,6 +419,7 @@ public sealed class SBChat
 		packet["sender"] = JsonValue.Create( id );
 		if ( id != "" )
 		{
+			if ( host.Chatbox._design is not null ) host.Chatbox._design.Decorate( host.State, id, packet );
 			var tag = host.Chatbox._label?.Resolve( id ) ?? "";
 			if ( tag != "" ) packet["tag"] = JsonValue.Create( tag );
 			if ( tag != "" || host.Chatbox._options?.RankColor == true )
@@ -393,11 +427,13 @@ public sealed class SBChat
 		}
 		packet["name"] = JsonValue.Create( sender is null ? source : SBChatText.Clean( sender.DisplayName, 64 ) );
 		packet["channel"] = JsonValue.Create( direct ? "private" : route is null ? "" : route.Name );
+		if ( route is not null && route.Permission != "" ) packet["restricted"] = JsonValue.Create( true );
 		packet["color"] = JsonValue.Create( route is null ? "" : route.Color );
 		packet["segments"] = SBChatText.Pack( segments );
 		var interactions = host.State.Modules.Scripts.Interactions;
 		var isolate = sender is not null && interactions is not null && interactions.PrivateChat();
 		var group = isolate ? interactions.Channel( sender ) : null;
+		if ( host.Chatbox._design is not null && (group is not null || recipients is not null) ) packet["restricted"] = JsonValue.Create( true );
 		if ( id != "" && !direct && !isolate && recipients is null && (route is null || route.Permission == "") && !host.State.Vanish.IsVanished( id ) && SBOverrides.Allowed( host.State, "chat" ) )
 			packet["public"] = JsonValue.Create( true );
 		if ( id != "" && !direct && route is null && recipients is null && !isolate && host.Chatbox._options?.Rich == true )

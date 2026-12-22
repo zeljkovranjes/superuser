@@ -99,6 +99,7 @@
 		.role-remove:hover .superuser-icon { color: $red-text; }
 		.role-access { height: $row-nav; font-size: $fs-kbd; padding: 0 $s-2; }
 	}
+	.owner-style { flex-direction: column; flex-shrink: 0; background-color: rgba( $text, 0.02 ); border: 1px solid $hairline; border-radius: $radius; }
 	.rank-access-only { justify-content: center; align-items: center; gap: $s-2; }
 	.ranks-toolbar, .ranks-bar { flex-shrink: 0; align-items: center; gap: $s-2; min-width: 0; }
 	.ranks-heading, .ranks-field-title { font-size: $fs-label; font-weight: 600; color: $text-2; }

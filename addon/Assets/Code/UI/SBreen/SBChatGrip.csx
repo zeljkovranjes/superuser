@@ -34,6 +34,17 @@ public sealed class SBChatGrip : Sandbox.UI.Panel
 		var x = custom ? SuperuserUiMemory.GetNumber( "chat/x", (int)layout.Margin ) : layout.Margin;
 		var bottom = layout.PlatformAnchor ? bounds.Height * scale * 0.20f : layout.Margin;
 		var y = layout.Top ? layout.Margin : bounds.Height * scale - bottom - MathF.Min( height, bounds.Height * scale * SBChatLayout.ScreenPercent / 100f );
+		var design = layout.Surface;
+		if ( !custom && design.Enabled && design.Get( "position" ) != "Platform" )
+		{
+			var position = design.Get( "position" );
+			var dx = MathF.Max( 0, bounds.Width * scale - width );
+			var dy = MathF.Max( 0, bounds.Height * scale - height );
+			x = position == "Custom" ? design.Number( "x", 0, 0, 1920 ) * bounds.Width * scale / 1920f
+				: position.Contains( "left" ) ? layout.Margin : position.Contains( "right" ) ? dx - layout.Margin : dx / 2;
+			y = position == "Custom" ? design.Number( "y", 0, 0, 1080 ) * bounds.Height * scale / 1080f
+				: position.StartsWith( "Top" ) ? layout.Margin : position.StartsWith( "Bottom" ) ? dy - layout.Margin : dy / 2;
+		}
 		if ( custom ) y = SuperuserUiMemory.GetNumber( "chat/y", (int)y );
 		Place( view, x, y, width, height, false, false );
 	}
@@ -54,7 +65,7 @@ public sealed class SBChatGrip : Sandbox.UI.Panel
 		view.Style.Width = Sandbox.UI.Length.Pixels( width );
 		view.SetClass( "narrow", width < 328f );
 		view.Style.Left = Sandbox.UI.Length.Pixels( x );
-		if ( view.Layout.PlatformAnchor )
+		if ( view.Layout.PlatformAnchor && (!view.Layout.Surface.Enabled || view.Layout.Surface.Get( "position" ) == "Platform") )
 		{
 			// Save the full rectangle, but use only its bottom edge and height limit for layout.
 			view.Style.Top = null;
@@ -85,6 +96,7 @@ public sealed class SBChatGrip : Sandbox.UI.Panel
 		var menu = SuperuserContextMenu.OpenAt( _view, Mouse.Position );
 		System.Action reset = () => { Restore( _view, true ); _view.FocusInput(); };
 		menu.Add( "reset", SuperuserLocale.Text( "Reset chat layout" ), "", true, "", reset );
+		_view.LookAction( menu );
 	}
 
 	protected override void OnMouseDown( Sandbox.UI.MousePanelEvent e )
@@ -97,7 +109,7 @@ public sealed class SBChatGrip : Sandbox.UI.Panel
 		_view.Dragging = true;
 		_origin = FindRootPanel().MousePosition;
 		_initial = _view.Box.Rect;
-		if ( _view.Layout.PlatformAnchor )
+		if ( _view.HasClass( "docked" ) )
 		{
 			var max = _view.Layout.Height;
 			if ( SuperuserUiMemory.GetFlag( "chat/custom", false ) ) max = SuperuserUiMemory.GetNumber( "chat/height", (int)max );

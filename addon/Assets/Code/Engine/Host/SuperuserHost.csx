@@ -48,6 +48,44 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 
 	/// <summary>What this machine heard from the host (every machine).</summary>
 	public SuperuserClientState Client => _client;
+	public SUPerfClient PerfClient { get; private set; } = new SUPerfClient();
+
+	protected override void OnFixedUpdate()
+	{
+		if ( _state is not null ) _state.Performance.Ticks++;
+	}
+
+	[Rpc.Host]
+	public void ProfileRequest( string verb, string token, int seconds, string action )
+	{
+		if ( _state is null || !_state.IsReady || Rpc.Caller is null ) return;
+		_state.Performance.Request( this, Rpc.Caller, verb, token, seconds, action );
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void ProfileData( string json )
+	{
+		if ( FromHost() ) PerfClient.Receive( json );
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void ProfileMove( Guid id, Vector3 point )
+	{
+		if ( !FromHost() || !HasLocalPlayer() ) return;
+		foreach ( var pawn in Scene.GetAllComponents<PlayerController>() )
+		{
+			if ( pawn.GameObject.Id != id || pawn.Network.Owner != Connection.Local || !pawn.Active || !pawn.GameObject.IsRoot ) continue;
+			pawn.WorldPosition = point;
+			pawn.Transform.ClearInterpolation();
+			return;
+		}
+	}
+
+	public void SendProfile( Connection to, string json )
+	{
+		if ( to == Connection.Local ) PerfClient.Receive( json );
+		else using ( Rpc.FilterInclude( to ) ) ProfileData( json );
+	}
 
 	/// <summary>Screenshots on this machine: answering the host as a player, what staff asked and received (every machine).</summary>
 	public SuperuserScreenshotClient Shots => _shots ??= new SuperuserScreenshotClient();
@@ -83,6 +121,7 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 
 		_chatClient.Update( this );
 		_client.Update( this );
+		if ( PerfClient.Active ) PerfClient.Update( this );
 		Shots.Update( this );
 		Vanish.Update( this );
 	}
@@ -165,6 +204,7 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 	public void OnHostChanged( Connection previousHost, Connection newHost )
 	{
 		_client.HostChanged();
+		PerfClient.Reset();
 		_versions?.Stop();
 		Chatbox.Stop();
 		_chatClient.SetMuted( false, "" );
@@ -179,6 +219,8 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 		{
 			if ( _pendingChat.Count > 0 ) RecordPublicChat();
 			SBTrainingHost.Shutdown();
+			SUPerfActions.Cancel( _state );
+			_state.Performance.Stages.Release();
 			_state.Flush();
 		}
 		Chatbox.Stop();
@@ -192,6 +234,7 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 	public void Ask( string json )
 	{
 		if ( _state is null ) return;
+		_state.Performance.Traffic( "RPC · Ask" );
 		_state.Ask( this, Rpc.Caller, json );
 	}
 
@@ -244,6 +287,7 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 	public void MenuAsk( string json )
 	{
 		if ( _state is null || !_state.IsReady || Rpc.Caller is null ) return;
+		_state.Performance.Traffic( "RPC · MenuAsk" );
 		_state.Menu.Ask( _state, this, Rpc.Caller, json );
 	}
 

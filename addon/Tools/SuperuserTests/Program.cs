@@ -118,6 +118,21 @@ if ( parity || args.Contains( "--catalog-cases" ) )
 	return CatalogBatch.Run( module, parity );
 }
 
+var benchmark = Array.IndexOf( args, "--benchmark" );
+if ( benchmark >= 0 )
+{
+	var name = args.ElementAtOrDefault( benchmark + 1 );
+	if ( string.IsNullOrEmpty( name ) || !name.All( char.IsAsciiLetterOrDigit ) || !tests.Any( file => Path.GetFileNameWithoutExtension( file ) == name && File.ReadAllText( file ).Contains( " Measure( Func<long> " ) ) )
+	{
+		Console.WriteLine( $"Unknown benchmark '{name}'. Specify a test class with Measure( Func<long> allocated ) after --benchmark." );
+		return 2;
+	}
+	if ( problems != 0 ) return 2;
+	var inputs = new Dictionary<string, object> { ["Allocated"] = (Func<long>)GC.GetAllocatedBytesForCurrentThread };
+	Console.WriteLine( module.Run<string>( $"return string.Join( \"\\n\", {name}.Measure( Allocated ) );", inputs ) );
+	return 0;
+}
+
 var only = Array.IndexOf( args, "--only" );
 if ( only >= 0 )
 {
@@ -136,6 +151,7 @@ var warming = new CancellationTokenSource();
 var bodies = MethodBodies( module );
 var warmup = Task.Run( () => WarmMethods( bodies, warming.Token ) );
 
+List<string> shippedBundles = null;
 foreach ( var test in tests )
 {
 	var name = Path.GetFileNameWithoutExtension( test );
@@ -150,25 +166,31 @@ foreach ( var test in tests )
 	try
 	{
 		var source = File.ReadAllText( test );
-		if ( name == "SBVersionTests" )
+		if ( name == "SBVersionTests" || name == "SBDesignTests" || name == "SBWorkbenchPickerTests" )
 		{
-			var program = module.Run<object>( "return new SBProgram();", null );
-			var fields = program.GetType().GetFields( BindingFlags.Instance | BindingFlags.Public ).Select( f => f.Name ).ToHashSet();
-			var reviewed = module.Run<string>( "return SBUpdates.ReviewedFields;", null ).Split( ' ' );
-			if ( !fields.SetEquals( reviewed ) )
-				throw new Exception( "Review rules missing or obsolete for SBProgram: " + string.Join( ", ", fields.Except( reviewed ).Concat( reviewed.Except( fields ) ) ) );
+			if ( name == "SBVersionTests" )
+			{
+				var program = module.Run<object>( "return new SBProgram();", null );
+				var fields = program.GetType().GetFields( BindingFlags.Instance | BindingFlags.Public ).Select( f => f.Name ).ToHashSet();
+				var reviewed = module.Run<string>( "return SBUpdates.ReviewedFields;", null ).Split( ' ' );
+				if ( !fields.SetEquals( reviewed ) )
+					throw new Exception( "Review rules missing or obsolete for SBProgram: " + string.Join( ", ", fields.Except( reviewed ).Concat( reviewed.Except( fields ) ) ) );
+			}
 			var shipped = Path.GetFullPath( Path.Combine( root, "..", "modules" ) );
 			if ( Directory.Exists( shipped ) )
 			{
-				var bundles = new List<string>();
-				foreach ( var folder in Directory.GetDirectories( shipped ).Order( StringComparer.Ordinal ) )
+				if ( shippedBundles is null )
 				{
-					var paths = Directory.GetFiles( folder, "*.sbreen" );
-					if ( paths.Length == 0 ) continue;
-					bundles.Add( string.Join( "\n", paths.OrderBy( p => Path.GetFileName( p ) != "main.sbreen" ).ThenBy( p => p, StringComparer.Ordinal ).Select( File.ReadAllText ) ) );
+					shippedBundles = new List<string>();
+					foreach ( var folder in Directory.GetDirectories( shipped ).Order( StringComparer.Ordinal ) )
+					{
+						var paths = Directory.GetFiles( folder, "*.sbreen" );
+						if ( paths.Length == 0 ) continue;
+						shippedBundles.Add( string.Join( "\n", paths.OrderBy( p => Path.GetFileName( p ) != "main.sbreen" ).ThenBy( p => p, StringComparer.Ordinal ).Select( File.ReadAllText ) ) );
+					}
 				}
-				var output = module.Run<string>( "return SBVersionTests.Shipped( Bundles );", new Dictionary<string, object> { ["Bundles"] = bundles } );
-				Console.WriteLine( $"Resolved {bundles.Count} shipped modules. {output}" );
+				var output = module.Run<string>( $"return {name}.Shipped( Bundles );", new Dictionary<string, object> { ["Bundles"] = shippedBundles } );
+				Console.WriteLine( $"Resolved {shippedBundles.Count} shipped modules. {output}" );
 			}
 		}
 		var budget = source.Contains( "public const int Budget" ) ? module.Run<int>( $"return {name}.Budget;", null ) : GameBudget;

@@ -1,0 +1,9 @@
+{"fn":"profiler.read","ctx":"any","src":"profiler.read(\"target\",0)>0 && profiler.read(\"absent\",0)==-1 && profiler.read(\"frameMs\",900)==-1","script":"expr","expect":"true"}
+{"fn":"profiler.metric","ctx":"any","src":"profiler.metric(\"alpha\",-10) && profiler.metric(\"beta\",20) && profiler.metric(\"gamma\",30) && profiler.metric(\"delta\",40) && !profiler.metric(\"fifth\",50)","script":"expr","expect":"true"}
+{"fn":"profiler.threshold","ctx":"any","src":"profiler.threshold(\"spikeMs\",40) && !profiler.threshold(\"alerts\",2)","script":"expr","expect":"true"}
+{"fn":"profiler.action","ctx":"any","src":"profiler.action(\"cluster\",\"Inspect\",\"inspect\") && profiler.action(\"model\",\"Inspect model\",\"inspect\") && !profiler.action(\"player\",\"Inspect\",\"inspect\")","setup":"command \"inspect\"(point:string){perm:\"massprobe.inspect\";let a=1;}","script":"expr","expect":"true"}
+{"fn":"profiler.spike","ctx":"event","src":"on(\"profiler.spike\")(ms:number,awake:int){profiler.metric(\"last\",ms);}","script":"fire","expect":"fired"}
+{"fn":"profiler.health","ctx":"event","src":"on(\"profiler.health\")(previous:string,current:string){let changed=previous!=current;}","script":"fire","expect":"fired"}
+{"fn":"profiler.alert","ctx":"any","src":"profiler.alert(\"Server busy\") && !profiler.alert(\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\")","script":"expr","expect":"true"}
+{"fn":"profiler.detail","ctx":"any","src":"profiler.detail(\"cause\",48)==\"\" && profiler.detail(\"unknown\",0)==\"\"","script":"expr","expect":"true"}
+{"fn":"profiler.freeze","ctx":"command","src":"module \"massprobe\" {}\non(\"permissions\")(){permission.declare(\"massprobe.read\",\"Probe\",\"Read probe\",\"player\");}command \"test\"(){perm:\"massprobe.read\";if(!profiler.freeze(\"0,0,0\")){print(\"refused\");}}","script":"engine","expect":"refused","command":"massprobe.test"}

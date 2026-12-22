@@ -1,7 +1,8 @@
-/// <summary>Trusted native command confirmation in its own screen; it never parents module widgets.</summary>
+/// <summary>Trusted native command confirmation on a native surface; it never parents module widgets.</summary>
 public sealed class SBGuiReview : PanelComponent
 {
 	SBHub _hub;
+	SuperuserMenu _menu;
 	Guid _ticket;
 	string _title, _body, _module, _arguments;
 	float _until;
@@ -9,11 +10,22 @@ public sealed class SBGuiReview : PanelComponent
 	SBGuiConsent _consent = new SBGuiConsent();
 	SuperuserModal _modal;
 
-	public static void Show( SBHub hub, Guid ticket, string module, string command, string arguments )
+	public static void Show( SBHub hub, Guid ticket, string module, string command, string arguments ) =>
+		Present( hub, ticket, module, command, arguments, false );
+
+	public static void InPerformance( JsonObject prompt )
+	{
+		var hub = Game.ActiveScene.Get<SBHub>();
+		if ( !hub.IsValid() ) return;
+		Present( hub, Guid.Parse( prompt["confirm"].ToString() ), prompt["module"].ToString(), prompt["command"].ToString(), prompt["description"].ToString(), true );
+	}
+
+	static void Present( SBHub hub, Guid ticket, string module, string command, string arguments, bool inPerformance )
 	{
 		if ( !SuperuserHost.HasLocalPlayer() || ticket == Guid.Empty || !SBParser.IsId( module ) || !SuperuserKey.IsValid( command ) || arguments is null || arguments.Length > 1024 ) return;
 		var scene = hub.Scene;
-		if ( scene.Get<SBGuiReview>() is not null || scene.Get<SuperuserMenu>()?.IsOpen == true || scene.GetSystem<SBDocumentInput>()?.Reader is not null )
+		var menu = scene.Get<SuperuserMenu>();
+		if ( scene.Get<SBGuiReview>() is not null || inPerformance != (menu?.IsOpen == true) || scene.GetSystem<SBDocumentInput>()?.Reader is not null )
 		{
 			Answer( hub, ticket, false );
 			return;
@@ -25,6 +37,7 @@ public sealed class SBGuiReview : PanelComponent
 		holder.Components.Create<ScreenPanel>().ZIndex = 410;
 		var review = holder.Components.Create<SBGuiReview>();
 		review._hub = hub;
+		if ( inPerformance ) review._menu = menu;
 		review._ticket = ticket;
 		review._title = "Run /" + module + "." + command + "?";
 		review._module = "Module: " + module;
@@ -44,7 +57,9 @@ public sealed class SBGuiReview : PanelComponent
 		Panel.Style.Width = Length.Percent( 100 );
 		Panel.Style.Height = Length.Percent( 100 );
 		Panel.Style.PointerEvents = PointerEvents.All;
-		_modal = SuperuserModal.Open( Panel, "md", _title, _module );
+		// The open menu owns pointer focus. Mount on its trusted modal stack, never a module panel.
+		if ( _menu is not null ) Panel.Style.PointerEvents = PointerEvents.None;
+		_modal = SuperuserModal.Open( _menu is null ? Panel : _menu.Root, "md", _title, _module );
 		_modal.AddClass( "confirm" );
 		Plain( _modal.Body, _body );
 		if ( _arguments != "" )
@@ -97,6 +112,7 @@ public sealed class SBGuiReview : PanelComponent
 
 	void Dismiss()
 	{
+		if ( _modal is not null && _modal.IsValid() && !_modal.Layer.IsClosing ) _modal.Close();
 		Answer( _hub, _ticket, false );
 		_ticket = Guid.Empty;
 		GameObject.Destroy();
@@ -104,7 +120,7 @@ public sealed class SBGuiReview : PanelComponent
 
 	protected override void OnUpdate()
 	{
-		if ( !_hub.IsValid() || RealTime.Now >= _until || _modal is not null && (!_modal.IsValid() || _modal.Layer.IsClosing) ) { Dismiss(); return; }
+		if ( !_hub.IsValid() || _menu is not null && (!_menu.IsValid() || !_menu.IsOpen) || RealTime.Now >= _until || _modal is not null && (!_modal.IsValid() || _modal.Layer.IsClosing) ) { Dismiss(); return; }
 		if ( _run is not null && _run.IsValid() )
 		{
 			var point = Mouse.Position;

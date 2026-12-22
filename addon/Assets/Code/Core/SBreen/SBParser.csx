@@ -77,7 +77,7 @@ public sealed class SBParser : SBReader
 			}
 		}
 		new SBChecker( _program, _result ).Validate( _views );
-		if ( Extended ) _program.MinSuperuser = SBProgram.Platform;
+		if ( Extended ) _program.RequireBuild( SBProgram.Platform );
 		if ( _gui is not null ) ProjectGui();
 		if ( _program.Capabilities.Count > 256 ) throw new Exception( Tokens[1].At + "At most 256 capabilities fit a registry listing." );
 		foreach ( var capability in _program.Capabilities )
@@ -166,9 +166,36 @@ public sealed class SBParser : SBReader
 	{
 		_gui ??= new StringBuilder();
 		var previousWord = false;
+		int start = -1, end = -1, line = 0;
+		string template = null;
 		for ( int i = first; i < Index; i++ )
 		{
 			var token = Tokens[i];
+			// Gates run on the host. Strip them like permissions. Template declarations travel only with their surface.
+			if ( !surface && i + 4 < Index && token.Kind == "word" && token.Text == "gui" && Tokens[i + 1].Text == "." && Tokens[i + 3].Text == "("
+				&& (Tokens[i + 2].Text == "gate" || Tokens[i + 2].Text == "template") )
+			{
+				// A literal may have an argument label or redundant grouping parentheses.
+				var nesting = 1;
+				template = null;
+				end = i + 3;
+				while ( end + 1 < Index && nesting > 0 )
+				{
+					var part = Tokens[++end];
+					if ( part.Kind == "string" && template is null ) template = part.Text;
+					if ( part.Kind != "symbol" ) continue;
+					if ( part.Text == "(" ) nesting++;
+					if ( part.Text == ")" ) nesting--;
+				}
+				if ( Tokens[i + 2].Text == "gate" )
+				{
+					i = end;
+					if ( i + 1 < Index && Tokens[i + 1].Text == ";" ) i++;
+					continue;
+				}
+				start = _gui.Length;
+				line = _guiLine;
+			}
 			if ( surface && token.Kind == "word" && token.Text == "perm" && Tokens[i + 1].Text == ":" )
 			{
 				if ( !_guiWarning ) SBCompiler.Report( _result, "warning", token.At + "Players can read panel code. Keep secrets in server handlers." );
@@ -207,6 +234,12 @@ public sealed class SBParser : SBReader
 			if ( token.Kind == "string" ) _gui.Append( SBLexer.Quote( token.Text ) );
 			else if ( token.Text == "$(" || token.Text == "$)" ) _gui.Append( token.Text[1] );
 			else _gui.Append( token.Text );
+			if ( start >= 0 && i == end )
+			{
+				if ( i + 1 < Index && Tokens[i + 1].Text == ";" ) _gui.Append( Tokens[++i].Text );
+				_program.Gui.Projection.Template( template, start, _gui.Length, _guiLine - line );
+				start = -1;
+			}
 		}
 	}
 
@@ -214,7 +247,7 @@ public sealed class SBParser : SBReader
 	void ProjectGui()
 	{
 		var source = new StringBuilder();
-		source.Append( "module \"" + _program.Id + "\" {} " );
+		source.Append( "module \"" + _program.Id + (_program.Gui.Designs is null ? "\" {} " : "\" { version:\"" + _program.Version + "\" } ") );
 		ProjectFields( source, "player", _program.Data.Player );
 		ProjectFields( source, "server", _program.Data.Server );
 		_program.Gui.Projection.Prefix = source.Length;
@@ -511,7 +544,7 @@ public sealed class SBParser : SBReader
 			spec = new SBSpec( name, "value:string", "void", "event", "Versioned module hook." );
 		}
 		if ( spec is null || spec.Context != "event" ) throw new Exception( site.At + "Unknown event." + SBCompiler.Suggest( name, "event" ) );
-		if ( spec.Since == SBProgram.Platform ) Extended = true;
+		_program.RequireBuild( spec.Since );
 		if ( _program.Events.Count >= 64 ) throw new Exception( site.At + "At most 64 event handlers are allowed." );
 		var handler = new SBHandler { Site = site, Name = name };
 		if ( Take( "," ) )
@@ -613,6 +646,6 @@ public sealed class SBParser : SBReader
 				index++;
 			}
 		}
-		else if ( spec.Since == SBProgram.Platform ) Extended = true;
+		else _program.RequireBuild( spec.Since );
 	}
 }

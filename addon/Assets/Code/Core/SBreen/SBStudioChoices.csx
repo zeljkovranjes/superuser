@@ -23,6 +23,7 @@ public static class SBStudioChoices
 		if ( type == "duration" ) return "duration";
 		if ( type != "string" ) return "";
 		if ( context == "event" ) return Free; // outputs, not input literals
+		if ( name == "profiler.freeze" || name == "profiler.alert" ) return Free;
 		if ( Options( name, key ) != "" ) return "options";
 		if ( context == "pure" ) return Pure( name, key );
 		var source = Exact( name, key );
@@ -65,8 +66,13 @@ public static class SBStudioChoices
 		switch ( name + ":" + key )
 		{
 			case "gui.replaces:area": return "game.panels";
-			case "game.property:component": case "game.property:name": return "game.properties";
-			case "gui.style:css": return "stylesheet";
+			case "game.property:component": case "game.property:name":
+			case "stats.expose:component": case "stats.expose:property": return "game.properties";
+			case "gui.style:css": case "gui.css:declarations": return "stylesheet";
+			case "gui.tint:low": case "gui.tint:high": case "gui.styled:ink": return "game.colours";
+			case "gui.preset:json": case "gui.schema:fields": case "gui.route:equals": case "gui.bind:ink": case "gui.bind:rank": case "gui.title:key":
+			case "gui.bind:missing": case "gui.format:template": case "gui.format:missing":
+			case "gui.use:design": case "gui.read:design": case "gui.number:design": case "gui.flag:design": case "gui.route:design": return Free;
 			case "ui.badge:color": return "tone";
 			case "ui.duration:value": return "duration";
 			case "rule.matches:value": return "game.all";
@@ -144,6 +150,10 @@ public static class SBStudioChoices
 
 	public static string Options( string name, string key )
 	{
+		if ( name == "profiler.read" && key == "field" ) return string.Join( " ", SUPerfWindow.Fields );
+		if ( name == "profiler.threshold" && key == "key" ) return "spikeMs warningPct alerts cooldownSec scanSec clusterSize fastSpeed";
+		if ( name == "profiler.action" && key == "row" ) return "player cluster model module";
+		if ( name == "profiler.detail" && key == "field" ) return "cause owner cluster model module";
 		if ( name == "ui.scoreboard" || name == "ui.layoutPreset" ) return Board( key );
 		if ( key == "field" ) return Fields( name );
 		if ( name.StartsWith( "units." ) ) return Units( name );
@@ -186,6 +196,17 @@ public static class SBStudioChoices
 			case "gui.sound:cue": return "click hover";
 			case "gui.box:drag": return "move resize";
 			case "gui.shape:kind": return "rect circle line";
+			case "gui.field:kind": return "text multiline number automatic toggle color optionalColor slider choice tabs icons icon layer action prompt confirm note designs liveDesigns targetChoice template role requiredRole permission player person target team symbol stat import export";
+			case "gui.region:part": return "frame toolbar tools layers inspector canvas screen footer section";
+			case "gui.chatPreview:sample": return "conversation roles media wide tall small loading failed";
+			case "gui.bind:format": case "gui.format:format": return "plain whole decimal percent time";
+			case "gui.showIf:test": return "present truthy equals contains below above belowKey";
+			case "gui.follow:point": return "head chest feet left right origin";
+			case "gui.flip:side": return "left right";
+			case "gui.project:key": return "x y width height distance aimed clear scale";
+			case "gui.title:kind": return "role player stat";
+			case "gui.info:key": return "presets saved published name source active status dirty sharedDirty unsaved unpublished usage liveUsage undo redo chatbox canForget used maximum";
+			case "gui.edit:action": return "set copy move remove clear new load live undo redo reset save rename delete publish release apply default update forget";
 		}
 		return HostOptions( name + ":" + key );
 	}

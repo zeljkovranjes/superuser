@@ -69,6 +69,10 @@ public static class SuperuserPermissions
 
 	public const string ChatRead = "admin.chat.read";
 	public const string AuditRead = "admin.audit.read";
+	public const string PerformanceView = "admin.performance.view";
+	public const string PerformanceAct = "admin.performance.act";
+	public const string PerformanceExport = "admin.performance.export";
+	public const string PerformanceEmergency = "admin.performance.emergency";
 	public const string PermissionsExplain = "admin.permissions.explain";
 	public const string SecurityManage = "admin.security.manage";
 
@@ -113,6 +117,7 @@ public static class SuperuserPermissions
 		Rollback, Report, ReportsRead, ReportsHandle,
 		LimitsBypass, EvasionReview, EvasionBypass, ChatRead, AuditRead, PermissionsExplain, SecurityManage, SettingsEdit, SettingsPresets,
 		RanksManage, ModulesManage, ModulesView, Vanish, RanksDefine, TestRank, AuditManage, StorageManage, StorageRemote,
+		PerformanceView, PerformanceAct, PerformanceExport, PerformanceEmergency,
 		ScriptMap, ScriptProps, ScriptBulk, "admin.players.goto", "admin.players.bring", "admin.players.hp", "admin.players.freeze", "admin.players.unfreeze",
 		"admin.players.slay", "admin.players.respawn", "admin.players.god", "admin.players.armor", "admin.players.movement",
 		"admin.players.jail", "admin.players.teleport", "admin.world.lock",
@@ -129,6 +134,7 @@ public static class SuperuserPermissions
 		Punish, PunishmentManage, Rollback, ReportsRead, ReportsHandle, LimitsBypass, EvasionReview, ChatRead, AuditRead,
 		PermissionsExplain, SecurityManage, SettingsEdit, SettingsPresets, RanksManage, ModulesManage, ModulesView, Vanish,
 		RanksDefine, AuditManage, StorageManage, StorageRemote,
+		PerformanceView, PerformanceAct, PerformanceExport, PerformanceEmergency,
 		ScriptMap, ScriptProps, ScriptBulk, "admin.players.goto", "admin.players.bring", "admin.players.hp", "admin.players.freeze", "admin.players.unfreeze",
 		"admin.players.slay", "admin.players.respawn", "admin.players.god", "admin.players.armor", "admin.players.movement",
 		"admin.players.jail", "admin.players.teleport", "admin.world.lock",

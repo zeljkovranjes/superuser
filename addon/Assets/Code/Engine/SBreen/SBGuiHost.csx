@@ -29,6 +29,14 @@ public sealed class SBGuiHost
 		{
 			if ( !SBGuiPolicy.Visible( definition, hud, replace, chat, board, input, tags, surface.Id ) ) continue;
 			if ( surface.Perm != "" && !state.Has( actor, surface.Perm ) ) continue;
+			if ( definition.Gates is not null && definition.Gates.ContainsKey( surface.Id ) )
+			{
+				var key = definition.Gates[surface.Id];
+				var enabled = false;
+				foreach ( var setting in _script.Program.Settings )
+					if ( setting.Name == key && setting.Type == "bool" ) { enabled = _script.Enabled( key ); break; }
+				if ( !enabled ) continue;
+			}
 			if ( surface.Layer == "nameplate" && !tags || surface.Layer == "panel" && !input ) continue;
 			mask |= surface.Bit;
 		}
@@ -41,6 +49,10 @@ public sealed class SBGuiHost
 	}
 
 	public bool Allowed( Connection player ) => Mask( SuperuserHostState.PlayerId( player ) ) != 0;
+
+	public SBGuiGrant PublicGrant( Guid id ) => _grants.ContainsKey( id ) ? _grants[id] : null;
+
+	public Guid PublicLease( Connection player, string actor ) => _grants.ContainsKey( player.Id ) && _grants[player.Id].Mask != 0 && _grants[player.Id].Mask == Mask( actor ) ? _grants[player.Id].Version : Guid.Empty;
 
 	public bool Current( Connection caller, string actor, string surface, Guid version )
 	{
@@ -73,7 +85,11 @@ public sealed class SBGuiHost
 			Ensure( hub, player, actor );
 		}
 		foreach ( var grant in _grants.Values ) if ( grant.Seen != _stamp ) _gone.Add( grant.Connection );
-		foreach ( var id in _gone ) _grants.Remove( id );
+		foreach ( var id in _gone )
+		{
+			_script.Designs?.Forget( hub, id );
+			_grants.Remove( id );
+		}
 		_gone.Clear();
 	}
 
@@ -91,8 +107,16 @@ public sealed class SBGuiHost
 		var grant = _grants[key];
 		grant.Seen = _stamp;
 		var previous = grant.Version;
-		if ( !grant.Change( mask ) ) return mask == 0 ? null : grant;
-		if ( previous != Guid.Empty ) Deliver( hub, player, previous, 0, 0, "" );
+		if ( !grant.Change( mask ) )
+		{
+			if ( mask != 0 ) _script.Designs?.Refresh( hub, player, grant.Version );
+			return mask == 0 ? null : grant;
+		}
+		if ( previous != Guid.Empty )
+		{
+			_script.Designs?.Forget( hub, player.Id );
+			Deliver( hub, player, previous, 0, 0, "" );
+		}
 		if ( mask == 0 ) return null;
 		var bits = mask & SBGuiGrant.SurfaceBits;
 		if ( !_sources.ContainsKey( bits ) )
@@ -103,6 +127,7 @@ public sealed class SBGuiHost
 		var parts = SBHub.Pieces( SBGuiGrant.ProjectedMask( mask ) + "\n" + _sources[bits] );
 		for ( int i = 0; i < parts.Count; i++ ) Deliver( hub, player, grant.Version, i, parts.Count, parts[i] );
 		_script.Data?.Mounted( player );
+		_script.Designs?.Mounted( hub, player, grant.Version );
 		return grant;
 	}
 
@@ -115,6 +140,7 @@ public sealed class SBGuiHost
 	public void Stop()
 	{
 		var hub = SBHub.Find();
+		if ( hub is not null ) _script.Designs?.Stop( hub );
 		if ( hub is not null && SuperuserHost.IsHostMachine() )
 			foreach ( var player in Connection.All )
 			{

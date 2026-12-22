@@ -1,0 +1,73 @@
+/// <summary>Only injected into a private VM copy. Reuses the real viewer lease, filtered RPC and decoder.</summary>
+public sealed class SBPublicProvider
+{
+	public static readonly SBPublicProvider Session = new SBPublicProvider();
+	public string Module = "";
+	public int Count = 31;
+	SBPublicFixture _subjects;
+	int _epoch;
+	static readonly Dictionary<string, int> Indices = new Dictionary<string, int>();
+	static readonly SBFollowPlayer[] Actors = new SBFollowPlayer[63];
+
+	public static string Ticket( string id ) => SBPublicFixture.Ticket( id );
+	public static bool Active( string id ) => Session.Module != "" && Indices.ContainsKey( id ) && Indices[id] < Session.Count;
+
+	public static void Append( SBPublicSamples samples )
+	{
+		if ( Session.Module == "" ) return;
+		Session.Begin( samples.Frame );
+	}
+
+	void Begin( SBPublicFrame frame )
+	{
+		if ( _subjects is null || _subjects.Rows.Length != Count ) _subjects = new SBPublicFixture( Count );
+		_subjects.Change( ++_epoch, true );
+		for ( int i = 0; i < Count; i++ )
+		{
+			var row = _subjects.Rows[i];
+			var prefix = row.Values["prefix"];
+			var name = row.Values["name"];
+			row.Values["styledName"] = SBPublicLabel.Styled( prefix, name, false );
+			row.Values["styledLabel"] = SBPublicLabel.Styled( prefix, name, true );
+			row.Values["prefixName"] = row.Values["rank"];
+			row.Slot = 961 + i;
+			row.Ticket = _subjects.Tickets[i];
+			frame.Tickets.Add( row.Ticket );
+			frame.Add( row );
+		}
+	}
+
+	public static void StandIns( SBFollowRoster roster, CameraComponent camera )
+	{
+		if ( Session.Module == "" ) return;
+		var facing = camera.WorldRotation;
+		var now = RealTime.Now;
+		var count = Session.Count;
+		var columns = count > 31 ? 10 : 8;
+		var rows = (count + columns - 1) / columns;
+		for ( int i = 0; i < count; i++ )
+		{
+			var actor = Actors[i];
+			if ( actor is null )
+			{
+				var id = SBPublicFixture.Id( i );
+				actor = new SBFollowPlayer { Id = id, Connected = true };
+				Actors[i] = actor;
+				Indices[id] = i;
+			}
+			if ( !actor.Active )
+			{
+				actor.Active = true;
+				roster.Players.Add( actor );
+				roster.Version++;
+			}
+			var y = ((i % columns) - (columns - 1) * 0.5f) * (432f / columns) + 3f * MathF.Sin( now + i );
+			var z = ((rows - 1) * 0.5f - i / columns) * (192f / rows) + 2f * MathF.Cos( now + i );
+			actor.Head = camera.WorldPosition + facing.Forward * 340f + facing.Left * y + facing.Up * z;
+			actor.Origin = actor.Head - Vector3.Up * 64f;
+			actor.Feet = actor.Origin;
+			actor.Left = facing.Left;
+			actor.Changed = true;
+		}
+	}
+}

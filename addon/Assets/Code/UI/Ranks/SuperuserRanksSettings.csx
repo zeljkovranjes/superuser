@@ -4,6 +4,8 @@ public sealed class SuperuserRanksSettings : Sandbox.UI.Panel
 	const float SettleSeconds = 0.5f;
 
 	SuperuserRanksContext _context;
+	// Owners are not a group: only their name and color can change.
+	bool _owner;
 	SuperuserMenuRank _rank;
 	SuperuserMenuRank _definition;
 	SuperuserTextField _name;
@@ -22,9 +24,10 @@ public sealed class SuperuserRanksSettings : Sandbox.UI.Panel
 	int _immunityRequest;
 	float _movedAt = -1f;
 
-	public SuperuserRanksSettings( SuperuserRanksContext context )
+	public SuperuserRanksSettings( SuperuserRanksContext context, bool owner = false )
 	{
 		_context = context;
+		_owner = owner;
 		AddClass( "ranks-settings" );
 		var identity = AddChild<Sandbox.UI.Panel>( "rank-property-pair" );
 		var name = identity.AddChild( new SuperuserPropertyRow( SuperuserLocale.Text( "Name" ), "rank-name" ) );
@@ -79,6 +82,8 @@ public sealed class SuperuserRanksSettings : Sandbox.UI.Panel
 		var limits = AddChild<Sandbox.UI.Panel>( "rank-property-pair" );
 		_ban = Limit( limits, SuperuserLocale.Text( "Longest ban" ), "ban" );
 		_gag = Limit( limits, SuperuserLocale.Text( "Longest gag" ), "gag" );
+		hierarchy.SetClass( "hidden", owner );
+		limits.SetClass( "hidden", owner );
 	}
 
 	SuperuserDropdown Limit( Sandbox.UI.Panel pair, string title, string kind )
@@ -95,6 +100,7 @@ public sealed class SuperuserRanksSettings : Sandbox.UI.Panel
 	{
 		if ( !_name.IsValid() || _rank is null || !SuperuserRanksRules.MayEdit( _context.Data ) ) return false;
 		var current = _context.Find( _rank.Id );
+		if ( _owner ) return current is not null && current.Id == SuperuserRanksRules.Owner;
 		return current is not null && current.Id != SuperuserRanksRules.Owner && current.EffectiveImmunity < _context.Data.Immunity();
 	}
 

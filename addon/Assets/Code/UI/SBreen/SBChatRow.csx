@@ -13,7 +13,17 @@ public sealed class SBChatRow
 	public int Cost;
 	public float Arrived;
 	public Sandbox.UI.Panel Panel;
-	string _clock = SBChatText.Clock( "HH:mm:ss UTC", DateTime.UtcNow );
+	public string Clock = SBChatText.Clock( "HH:mm:ss UTC", DateTime.UtcNow );
+	public SBChatSenderStyle Person;
+	public bool Pinged;
+	Sandbox.UI.Panel _body;
+	Sandbox.UI.Panel _lines;
+	SBChatView _view;
+	List<string> _extra;
+	public string Sample = "";
+	public bool Restricted;
+	public SBChatTracks Tracks;
+	public bool Mine( SBChatView view ) => view.Previewing ? Name == "Alex" : Sender != "" && Sender == SuperuserHostState.PlayerId( Connection.Local );
 	int _tokens;
 	string _media;
 	public SBChatTrayTile Attachment;
@@ -24,8 +34,13 @@ public sealed class SBChatRow
 	public void Draw( SBChatView view, Sandbox.UI.Panel parent, SBChatLayout layout )
 	{
 		_tokens = 0;
+		_view = view;
 		_media = "";
+		_extra = null;
+		Pinged = false;
+		var design = layout.Surface;
 		Attachment = null;
+		Tracks = null;
 		Cost = 8 + Segments.Items.Count + Math.Min( Tag.Length, 64 );
 		Panel = parent.AddChild<Sandbox.UI.Panel>( "sb-chat-row" );
 		Panel.SetClass( "compact", layout.Compact );
@@ -35,6 +50,10 @@ public sealed class SBChatRow
 		Panel.Style.FontFamily = layout.Font;
 		Panel.Style.FontSize = Sandbox.UI.Length.Pixels( layout.Size );
 		Panel.Style.RowGap = Sandbox.UI.Length.Pixels( layout.Spacing );
+		var bubble = design.Get( "bubble" ) == "true";
+		Panel.SetClass( "columns", design.Columns );
+		if ( !bubble ) RowPaint( Panel, design );
+		if ( design.NewestFirst ) parent.SetChildIndex( Panel, 0 );
 		_breaks = 0;
 		if ( !string.IsNullOrEmpty( Reply ) )
 		{
@@ -43,18 +62,67 @@ public sealed class SBChatRow
 			SuperuserText.Clip( Literal( quote, Reply, "quote-excerpt" ) );
 			Cost += 3;
 		}
-		StartLine( layout );
-		if ( Channel != "" ) Badge( _line, Channel == "private" ? SuperuserLocale.Text( "Private" ) : Channel, ColorKey, "" );
-		if ( Sender != "" )
+		_body = Panel;
+		_lines = Panel;
+		var protectedLine = design.Enabled && (Channel == "private" || Restricted);
+		if ( design.Columns )
 		{
-			var identity = _line.AddChild( new SBChatIdentity( view, Sender, Name ) );
-			if ( layout.Avatar ) identity.AddChild( new SuperuserAvatar() ).Show( Sender );
-			if ( Tag != "" ) identity.AddChild( new SBStyledText() ).Show( Tag, Ink );
-			var author = SuperuserText.Clip( Literal( identity, Name + ":", "sb-chat-author" ) );
-			if ( layout.RankColor ) Tint( author, Ink, false );
+			Tracks = Panel.AddChild( new SBChatTracks( view, this ) );
+			_body = Tracks.Body;
+			var beside = design.Get( "imageSide" ) == "Beside";
+			if ( bubble )
+			{
+				_body = _body.AddChild<Sandbox.UI.Panel>( "sb-chat-bubble" );
+				RowPaint( _body, design );
+			}
+			_lines = _body.AddChild<Sandbox.UI.Panel>( "chat-lines" );
+			_lines.Style.RowGap = Sandbox.UI.Length.Pixels( layout.Spacing );
+			_body.SetClass( "beside", beside );
+			if ( protectedLine ) ProtectedLabel( _lines );
 		}
-		else if ( Name != "" ) Chip( _line, "Module: " + Name, "permissions" );
-		else Chip( _line, SuperuserLocale.Text( "System" ), "info" );
+		StartLine( layout );
+		if ( !design.Columns )
+		{
+			if ( protectedLine ) ProtectedLabel( _line );
+			else if ( Include( design, SBChatSurface.Channel, Channel != "" ) )
+				SBChatPaint.Apply( Badge( _line, Channel == "" ? "All" : Channel == "private" ? SuperuserLocale.Text( "Private" ) : Channel, ColorKey, "" ), design, SBChatSurface.Channel );
+			if ( Sender != "" )
+			{
+				var identity = _line.AddChild( new SBChatIdentity( view, Sender, Name ) );
+				if ( Include( design, SBChatSurface.Avatar, layout.Avatar ) )
+				{
+					var avatar = identity.AddChild( new SuperuserAvatar() );
+					avatar.Show( Sender );
+					var pixels = design.Number( "avatarSize", 22, 12, 64 );
+					if ( pixels != 22 ) { avatar.Style.Width = Sandbox.UI.Length.Pixels( pixels ); avatar.Style.Height = Sandbox.UI.Length.Pixels( pixels ); }
+					SBChatPaint.Apply( avatar, design, SBChatSurface.Avatar );
+				}
+				if ( Include( design, SBChatSurface.Tag, true ) )
+				{
+					if ( !view.PlainLook && Person is not null && Person.Badge != "" ) SBChatPaint.Apply( Badge( identity, Person.Badge, Ink, "" ), design, SBChatSurface.Tag );
+					var choice = design.Get( "prefix" );
+					if ( Tag != "" && choice != "Rank only" )
+					{
+						var prefix = identity.AddChild( new SBStyledText() );
+						prefix.Show( Tag, Ink );
+						SBChatPaint.Apply( prefix, design, SBChatSurface.Tag );
+					}
+					else if ( choice != "Active tag" && Person is not null && Person.Rank != "" )
+						SBChatPaint.Apply( Badge( identity, Person.Rank, Ink, "" ), design, SBChatSurface.Tag );
+				}
+				if ( Include( design, SBChatSurface.Name, true ) )
+				{
+					var author = SuperuserText.Clip( Literal( identity, Name + ":", "sb-chat-author" ) );
+					if ( layout.RankColor ) Tint( author, Ink, false );
+					SBChatPaint.Apply( author, design, SBChatSurface.Name );
+					Author( author );
+				}
+				if ( identity.ChildrenCount == 0 ) identity.Delete( true );
+			}
+			else Origin( _line );
+			if ( Include( design, SBChatSurface.Time, false ) )
+				SBChatPaint.Apply( Literal( _line, Clock.Substring( 0, design.Get( "clock" ) == "Seconds" ? 8 : 5 ) + " UTC", "sb-chat-time" ), design, SBChatSurface.Time );
+		}
 		foreach ( var piece in Segments.Items )
 		{
 			var kind = SBChatText.Field( piece, "type" );
@@ -72,18 +140,34 @@ public sealed class SBChatRow
 			else if ( kind == "timestamp" ) Span( view, piece, piece.Text, "sb-chat-time" );
 			else Body( view, piece );
 		}
-		if ( view.Previewing ) return;
-		if ( _media != "" )
+		if ( _media != "" || view.Previewing && Sample != "" && layout.Media )
 		{
 			// Keep the author and the caption on their text baseline, independent of the image height.
 			if ( _line.ChildrenCount == 0 ) _line.Delete( true );
-			else if ( Sender != "" && Channel == "" && _breaks == 0 && _line.ChildrenCount == 1 ) _line.AddClass( "identity-only" );
-			var block = Panel.AddChild<Sandbox.UI.Panel>( "sb-chat-attachment" );
-			block.SetClass( "indented", layout.Avatar && Sender != "" && Channel == "" );
-			Attachment = block.AddChild( new SBChatTrayTile( view, null, _media, true ) );
+			else if ( !design.Columns && Sender != "" && Channel == "" && _breaks == 0 && _line.ChildrenCount == 1 ) _line.AddClass( "identity-only" );
+			var block = _body.AddChild<Sandbox.UI.Panel>( "sb-chat-attachment" );
+			block.SetClass( "indented", !design.Columns && layout.Avatar && Sender != "" && Channel == "" );
+			if ( design.CustomPicture || Sample != "" )
+			{
+				var align = design.Get( "imageAlign" );
+				block.Style.Set( "align-self", align == "Centre" ? "center" : align == "Right" ? "flex-end" : "flex-start" );
+				var gap = design.Number( "imageGap", 2, 0, 20 );
+				block.Style.Set( "gap", gap + "px" );
+				block.Style.Set( "padding", gap + "px 0px" );
+				block.Style.Set( "flex-direction", "column" );
+				block.Style.Width = Sandbox.UI.Length.Pixels( design.ImageWidth );
+				if ( design.Get( "imageSide" ) == "Beside" && _lines.ChildrenCount > 0 ) block.Style.MaxWidth = Sandbox.UI.Length.Percent( 50 );
+			}
+			if ( Sample != "" ) SBChatPreview.Picture( block, design, Sample );
+			else
+			{
+				Attachment = block.AddChild( new SBChatTrayTile( view, null, _media, true ) );
+				if ( _extra is not null ) foreach ( var url in _extra ) block.AddChild( new SBChatTrayTile( view, null, url, true ) );
+			}
 		}
+		if ( view.Previewing ) return;
 		var tools = Panel.AddChild<Sandbox.UI.Panel>( "sb-chat-tools" );
-		Literal( tools, _clock, "sb-chat-time" );
+		Literal( tools, Clock, "sb-chat-time" );
 		if ( !string.IsNullOrEmpty( QuoteId ) && layout.Rich )
 		{
 			System.Action quote = () => view.Quote( this );
@@ -93,9 +177,52 @@ public sealed class SBChatRow
 		tools.AddChild( new SuperuserIconButton( "copy", SuperuserLocale.Text( "Copy message" ), "Ctrl+C", copy ) ).AcceptsFocus = false;
 	}
 
+	public void Author( Sandbox.UI.Label label )
+	{
+		if ( _view.PlainLook || Person is null ) return;
+		if ( Person.Ink != "" ) Tint( label, Person.Ink, false );
+		if ( Person.Glow != "" ) label.Style.Set( "text-shadow", "0px 0px 6px " + Person.Glow );
+	}
+
+	bool Include( SBChatSurface design, int part, bool fallback )
+	{
+		if ( !design.Enabled ) return fallback;
+		var mine = Mine( _view );
+		return design.Show( part, true, mine, Sender == "", Channel == "private", fallback )
+			|| design.Show( part, false, mine, Sender == "", Channel == "private", fallback );
+	}
+
+	void RowPaint( Sandbox.UI.Panel panel, SBChatSurface design )
+	{
+		SBChatPaint.Apply( panel, design, SBChatSurface.Row );
+		if ( _view.PlainLook || Person is null || Person.Fill == "" ) return;
+		panel.Style.Set( "background-image", "none" );
+		Tint( panel, Person.Fill, true );
+	}
+
+	public void Origin( Sandbox.UI.Panel parent )
+	{
+		if ( Name != "" ) Chip( parent, "Module: " + Name, "permissions" );
+		else Chip( parent, SuperuserLocale.Text( "System" ), "info" );
+	}
+
+	void ProtectedLabel( Sandbox.UI.Panel parent )
+	{
+		var badge = Badge( parent, Channel == "private" || Channel == "" ? SuperuserLocale.Text( "Private" ) : Channel, ColorKey, "" );
+		badge.AddClass( "chat-protected" );
+	}
+
 	void StartLine( SBChatLayout layout )
 	{
-		_line = Panel.AddChild<Sandbox.UI.Panel>( "sb-chat-line" );
+		_line = _lines.AddChild<Sandbox.UI.Panel>( "sb-chat-line" );
+		if ( layout.Surface.Columns )
+		{
+			var align = layout.Surface.Get( "align" );
+			if ( layout.Surface.Get( "ownSide" ) == "true" && Mine( _view ) )
+				align = align == "Right" ? "Left" : "Right";
+			_line.Style.Set( "justify-content", align == "Centre" ? "center" : align == "Right" ? "flex-end" : "flex-start" );
+			_line.Style.Set( "text-align", align == "Centre" ? "center" : align == "Right" ? "right" : "left" );
+		}
 		_line.Style.MinHeight = Sandbox.UI.Length.Pixels( layout.Size * 1.35f );
 		_line.Style.RowGap = Sandbox.UI.Length.Pixels( layout.Spacing );
 		Cost++;
@@ -155,6 +282,7 @@ public sealed class SBChatRow
 	void Span( SBChatView view, SBValue piece, string text, string style )
 	{
 		var label = Literal( _line, text, style );
+		if ( !view.Layout.Surface.Columns ) SBChatPaint.Apply( label, view.Layout.Surface, SBChatSurface.Body );
 		if ( _format is null || !_format.Code ) Tint( label, SBChatText.Field( piece, "color" ), false );
 		Decorate( label, piece );
 		var hover = SBChatText.Field( piece, "hover" );
@@ -181,6 +309,16 @@ public sealed class SBChatRow
 			}
 			else if ( rich && c == '@' )
 			{
+				if ( view.Previewing && text.IndexOf( "@Alex", i ) == i )
+				{
+					if ( i > start ) Span( view, piece, text.Substring( start, i - start ), "sb-chat-span" );
+					var mention = Literal( _line, "@Alex", "sb-chat-span sb-chat-mention" );
+					SBChatPaint.Apply( mention, view.Layout.Surface, SBChatSurface.Mention );
+					Panel.AddClass( "ping" );
+					start = i + 5;
+					i = start - 1;
+					continue;
+				}
 				player = view.Mention( text, i );
 				if ( player is not null ) length = view.MentionLength( text, i );
 			}
@@ -213,15 +351,18 @@ public sealed class SBChatRow
 
 	void Link( SBChatView view, SBValue piece, string url, string text = "" )
 	{
-		if ( _media == "" && !view.Previewing && SBMediaPolicy.Allowed( url, view.Layout ) )
+		if ( !view.Previewing && (_media == "" || 1 + (_extra?.Count ?? 0) < view.Layout.Surface.ImageCount)
+			&& view.Layout.Surface.Get( "part.17.when" ) != "Never" && SBMediaPolicy.Allowed( url, view.Layout ) )
 		{
-			_media = url;
+			if ( _media == "" ) _media = url;
+			else { _extra ??= new List<string>(); _extra.Add( url ); }
 			Cost += 8;
 			if ( text == "" || text == url ) return;
 		}
 		if ( text == "" ) text = url;
 		if ( !view.Layout.Rich || SBWebPolicy.Host( url ) == "" ) { Span( view, piece, text, "sb-chat-span" ); return; }
 		var label = Literal( _line, text, "sb-chat-span sb-chat-link" );
+		SBChatPaint.Apply( label, view.Layout.Surface, SBChatSurface.Link );
 		Decorate( label, piece );
 		if ( view.Previewing ) return;
 		System.Action confirm = () => { view.LinkMenu( url ); };
@@ -234,12 +375,13 @@ public sealed class SBChatRow
 		var name = SBChatText.Clean( player.DisplayName, 64 );
 		var mention = Literal( _line, text, "sb-chat-span sb-chat-mention" );
 		Decorate( mention, piece );
-		if ( player == Connection.Local ) Panel.AddClass( "ping" );
+		SBChatPaint.Apply( mention, view.Layout.Surface, SBChatSurface.Mention );
+		if ( player == Connection.Local ) { Pinged = true; Panel.AddClass( "ping" ); }
 		System.Action choose = () => { view.PlayerMenu( id, name ); };
 		mention.AddEventListener( "onclick", choose );
 	}
 
-	static Sandbox.UI.Label Literal( Sandbox.UI.Panel parent, string text, string style )
+	public static Sandbox.UI.Label Literal( Sandbox.UI.Panel parent, string text, string style )
 	{
 		var label = parent.AddChild( new Sandbox.UI.Label( "", style ) );
 		label.IsRich = false;
@@ -270,13 +412,14 @@ public sealed class SBChatRow
 		return badge;
 	}
 
-	void Badge( Sandbox.UI.Panel parent, string text, string color, string background )
+	SuperuserChip Badge( Sandbox.UI.Panel parent, string text, string color, string background )
 	{
 		var badge = Chip( parent, text, "" );
 		badge.AddClass( "sb-chat-badge" );
 		badge.SetClass( "neutral-fill", !SBChatLayout.Color( background ) );
 		Tint( badge, color, false );
 		Tint( badge, background, true );
+		return badge;
 	}
 
 	// No interpolated styles or generated CSS. Semantic colors are scoped classes from the shared tokens.

@@ -103,6 +103,8 @@ public sealed class SBChoiceTests
 		inventory["game.permissions"] = new List<string> { "other.pay", "lessons.audit" };
 		Pick( "contact.disarm(\"|\")", "carbine", "game.weapons", "mygame.carbine" );
 		Pick( "game.property(caller,\"|\")", "Yard", "game.properties", "YardHealth" );
+		Pick( "stats.expose(\"YardHealth\",\"|\")", "Sig", "game.properties", "Signal" );
+		Pick( "gui.showIf(\"health\",\"|\")", "belowK", "options", "belowKey" );
 		Pick( "game.property(caller,\"YardHealth\",\"|\")", "", "game.properties", "Signal" );
 		if ( _assist.Rows.Count != 1 ) _failures.Add( "An unrelated or private property was suggested." );
 		Pick( "ui.assetList(\"tools\",\"tools\") on(\"props.tool\")(t) { rule.matches(\"tools\",\"|\", \"tool\") }", "", "game.tools", "height-tool" );

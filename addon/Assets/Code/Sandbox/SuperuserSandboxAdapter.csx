@@ -43,6 +43,13 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 	public SBGameContacts Contacts => _contacts;
 	public SBGameActions Actions => _actions;
 	public SBGameProps Props => _props ??= new SBGameProps();
+	public override bool ProfilePlayerObject( GameObject root ) => root.Components.Get<Player>( FindMode.EverythingInSelf ) is not null || root.Components.Get<PlayerData>( FindMode.EverythingInSelf ) is not null;
+	public override bool ProfileTravel() => true;
+	public override bool ProfileSpawnRecords() => true;
+	public override bool ProfileNpc( GameObject root ) => root.Components.Get<Sandbox.Npcs.BaseNpc>() is not null;
+	public override bool ProfileProp( GameObject root ) => root.Components.Get<Prop>() is not null || root.Components.Get<BuilderProp>() is not null;
+	public override Connection ProfileOwner( GameObject root ) => Props.RecordedOwner( root );
+	public override SuperuserCommandResult ProfileChange( SuperuserHostState state, SUPerfJob job ) => Props.ProfileChange( Scene, state, job );
 
 	public override SBRosterGame ScriptRoster() => _scoreboard;
 	public override SBHudReadout ScriptHud() => new SBHudSandbox();
@@ -421,6 +428,12 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 	public override void Watch( GameObject target ) => SuperuserSandboxGrabHook.Attach( target );
 
 	public override bool CanVanish() => true;
+
+	public override Func<bool> ScriptAlive( GameObject body )
+	{
+		var player = body.Components.Get<Player>();
+		return () => player.IsValid() && player.Active && player.Health > 0f;
+	}
 
 	// The player's own object: a seated player's root is the seat or vehicle, which must never be hidden
 	public override GameObject Body( Connection player )

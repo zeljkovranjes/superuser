@@ -23,6 +23,7 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 	SuperuserStatusMark _empty;
 	SuperuserButton _clear;
 	SuperuserSettingsGroup _menu;
+	SuperuserSharedStats _sharing;
 	SuperuserAuroraPalette _palette;
 	SuperuserSlider _seed;
 	Sandbox.UI.Panel _reveal;
@@ -175,6 +176,7 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 	}
 
 	public override void Shown() => _version = -1;
+	public override void Hidden() => _sharing?.Hide();
 
 	public override void Update()
 	{
@@ -182,6 +184,7 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 		if ( _seed is not null && _seed.Value != _palette.Seed ) ShowSeed();
 		RefreshRows();
 		if ( (_search.Text ?? "") != _typed ) Search( _modified );
+		if ( _sharing is not null && _sharing.Update() ) Filter();
 		var changed = false;
 		for ( int i = 0; i < _watch.Count; i++ )
 			if ( _watch[i].UpdateMarker() ) changed = true;
@@ -207,7 +210,8 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 		var modules = data.Modules();
 		var manage = data.Has( SuperuserPermissions.ModulesManage );
 		var view = manage || data.Has( SuperuserPermissions.ModulesView );
-		var rebuild = _modules.Count != modules.Count || _canView != view || _settingsVersion < 0;
+		var rebuild = _modules.Count != modules.Count || _canView != view || _settingsVersion < 0
+			|| (_sharing is null ? data.IsOwner() : !_sharing.Current);
 		var refresh = _canManage != manage;
 		_canManage = manage;
 		_canView = view;
@@ -301,14 +305,28 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 			}
 			// The host's category reset is scoped by both Section and Group, even for equal titles.
 			var key = category + "\n" + setting.Section + "\n" + title;
-			if ( setting.ListUI == "rule_list" ) key += "\nrules";
+			if ( setting.Editor != "" ) key += "\nstudio";
+			else if ( setting.ListUI == "rule_list" ) key += "\nrules";
 			if ( !groups.ContainsKey( key ) )
 			{
 				var group = new SuperuserSettingsGroup( _column, category, source, title, setting.Section, setting.Key );
+				if ( setting.Editor != "" ) group.Studio( setting );
 				groups[key] = group;
 				_groups.Add( group );
 			}
 			_server.Add( groups[key].Register( setting ) );
+		}
+		var data = SuperuserMenuSections.Data( _body );
+		if ( _sharing is not null && !_sharing.Current )
+		{
+			_sharing.Hide();
+			_sharing.Panel.Delete( true );
+			_sharing = null;
+		}
+		if ( data.IsOwner() )
+		{
+			_sharing ??= new SuperuserSharedStats( _column, data );
+			Category( SuperuserSharedStats.Category, SuperuserLocale.Text( SuperuserSharedStat.Title ), null );
 		}
 		if ( registered.Count > 0 ) SectionHeader.Add( _rail, SuperuserLocale.Text( "Modules" ) );
 		for ( int i = 0; i < modules.Count; i++ )
@@ -392,6 +410,7 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 			group.Panel.SetClass( "hidden", !visible );
 			if ( visible ) count++;
 		}
+		if ( _sharing is not null && _sharing.Show( _active == SuperuserSharedStats.Category, _terms, _modified ) ) count++;
 		_expand.SetClass( "hidden", searching || count < 2 );
 		_collapse.SetClass( "hidden", searching || count < 2 );
 		_empty.SetClass( "hidden", !searching || count > 0 );
@@ -442,6 +461,12 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 		if ( _menu is null || string.IsNullOrEmpty( key ) ) return;
 		RefreshRows();
 		if ( key.StartsWith( ":setting:" ) ) key = key.Substring( 9 );
+		if ( _sharing is not null && key == SuperuserSharedStats.Category )
+		{
+			Select( key );
+			_sharing.Panel.SetOpen( true );
+			return;
+		}
 		var words = key.Replace( "menu.", "" ).Replace( '_', ' ' ).ToLowerInvariant();
 		for ( int i = 0; i < _groups.Count; i++ )
 		{
@@ -502,11 +527,26 @@ public sealed class SuperuserSettingsGroup
 		return row;
 	}
 
+	public void Studio( SuperuserMenuSetting setting )
+	{
+		var notice = Panel.Content.AddChild<Sandbox.UI.Panel>( "settings-studio" );
+		var label = notice.AddChild( new Sandbox.UI.Label( "", "settings-studio-notice" ) );
+		label.Text = SuperuserLocale.Format( "Now edited in {0}", setting.Editor );
+		foreach ( var page in SuperuserMenuSections.Data( Panel ).Views )
+		{
+			if ( !page.Page || page.Module != setting.Module || !SuperuserMenuSections.Root( Panel ).Allowed( page.Id ) ) continue;
+			var id = page.Id;
+			System.Action open = () => { SuperuserMenuSections.Go( Panel, id, "" ); };
+			notice.AddChild( new SuperuserButton( "Open " + setting.Editor, "primary", open ) ).AddClass( "settings-studio-open" );
+			break;
+		}
+	}
+
 	public SuperuserSettingsItem Register( SuperuserMenuSetting setting )
 	{
 		var item = new SuperuserSettingsItem( setting.Key, setting.Title, setting.Description );
 		item.Setting = setting;
-		if ( Items.Count == 0 ) _lists = setting.ListUI == "rule_list";
+		if ( Items.Count == 0 ) _lists = setting.Editor == "" && setting.ListUI == "rule_list";
 		Items.Add( item );
 		return item;
 	}
@@ -631,7 +671,7 @@ public sealed class SuperuserSettingsItem
 			if ( _description != "" ) label.AddChild( new Sandbox.UI.Label( _description, "settings-description" ) );
 		}
 		if ( Setting is null ) return;
-		if ( !Setting.HasDefault )
+		if ( !Setting.HasDefault || Setting.Editor != "" )
 		{
 			System.Func<bool> unknown = () => false;
 			row.ChangedWhen = unknown;
@@ -682,7 +722,7 @@ public sealed class SuperuserSettingsItem
 		var old = Setting;
 		if ( Key != next.Key || old.Section != next.Section || old.Group != next.Group || old.Kind != next.Kind ||
 			old.Title != next.Title || old.Description != next.Description || old.Min != next.Min || old.Max != next.Max ||
-			old.Inverted != next.Inverted || old.Document != next.Document ||
+			old.Inverted != next.Inverted || old.Document != next.Document || old.Editor != next.Editor ||
 			old.ListUI != next.ListUI || old.Placeholder != next.Placeholder || old.AllowManualId != next.AllowManualId || old.PickerLayout != next.PickerLayout ||
 			old.Step != next.Step || old.HasDefault != next.HasDefault || old.Default != next.Default || old.Catalog != next.Catalog || old.Choices.Count != next.Choices.Count ) return false;
 		for ( int i = 0; i < old.Choices.Count; i++ )

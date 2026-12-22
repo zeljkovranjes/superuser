@@ -443,7 +443,7 @@ public sealed class SBStudioAssist
 			var property = path.Substring( split + 1 );
 			if ( !SBMenuField.Allowed( component ) || !SBMenuField.Allowed( property ) ) continue;
 			if ( _scope.Key == "component" ) Literal( component, path, 0, Source );
-			else if ( component == _scope.Second ) Literal( property, path, 0, Source );
+			else if ( component == (_scope.Name == "stats.expose" ? _scope.First : _scope.Second) ) Literal( property, path, 0, Source );
 		}
 	}
 
@@ -452,6 +452,7 @@ public sealed class SBStudioAssist
 		// Each selection is a complete declaration. The same validator as compilation
 		// filters the samples so unsupported styles cannot be offered after an update.
 		var samples = "background-color:#191a1e;color:#ffffff;font-size:16px;font-family:Inter;font-weight:600;text-align:center;letter-spacing:1px;white-space:nowrap;text-overflow:ellipsis"
+			+ ";line-height:20px;text-stroke:1px #112233"
 			+ ";position:absolute;left:0;right:0;top:0;bottom:0;width:100%;min-width:0;max-width:100%;height:auto;min-height:0;max-height:100%"
 			+ ";margin:4px;padding:8px;gap:4px;row-gap:4px;column-gap:4px;display:flex;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr"
 			+ ";flex-direction:column;flex-grow:1;flex-shrink:0;flex-wrap:wrap;flex-basis:auto;align-items:center;align-self:center;justify-content:center;overflow:hidden"

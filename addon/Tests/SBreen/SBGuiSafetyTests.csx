@@ -140,6 +140,11 @@ public sealed class SBGuiSafetyTests : SBHost
 		for ( int i = 0; i < 4; i++ )
 			if ( SBGuiFrame.ShouldPause( 0.013, ref slow ) ) failures.Add( "An isolated frame spike paused a panel." );
 		if ( !SBGuiFrame.ShouldPause( 0.013, ref slow ) ) failures.Add( "Repeated panel stalls never paused the app." );
+		slow = 0;
+		for ( int i = 0; i < 40; i++ )
+			if ( SBGuiFrame.ShouldPause( 0.030, ref slow, true ) ) failures.Add( "Quick edits on a studio page closed the page." );
+		for ( int i = 0; i < 5; i++ )
+			if ( SBGuiFrame.ShouldPause( 0.120, ref slow, true ) != (i == 4) ) failures.Add( "A studio page that keeps freezing the game was not paused at the fifth stall." );
 	}
 
 	static void Chat( List<string> failures )

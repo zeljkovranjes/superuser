@@ -19,6 +19,7 @@ public sealed class SuperuserGameBoot : GameObjectSystem, Component.ISceneStage
 		if ( _host.IsValid() && !_host.GameObject.IsDestroyed )
 		{
 			if ( _host.State is not null && _host.State.IsMigrated ) _migrated = _host.State;
+			_host.State?.Performance.BeginFrame();
 			return;
 		}
 		if ( RealTime.NowDouble < _next ) return;
@@ -42,5 +43,8 @@ public sealed class SuperuserGameBoot : GameObjectSystem, Component.ISceneStage
 		if ( Networking.IsActive ) holder.NetworkSpawn( true, null );
 	}
 
-	public void End() { }
+	public void End()
+	{
+		if ( _host.IsValid() ) _host.State?.Performance.EndFrame( _host );
+	}
 }

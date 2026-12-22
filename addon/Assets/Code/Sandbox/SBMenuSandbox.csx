@@ -12,6 +12,7 @@ public sealed class SBMenuSandbox
 	List<SBMenuChoice> _entries = new List<SBMenuChoice>();
 	bool _suspended;
 	bool _barBuilt;
+	double _platesAt;
 
 	public HudElement Hidden()
 	{
@@ -74,6 +75,18 @@ public sealed class SBMenuSandbox
 			Remove();
 			_revision = menus.Revision;
 			_suspended = menus.Hub.Gui.Suspended;
+		}
+		// World-panel roots need not carry the component's element name. Use the same reversible lease.
+		if ( !menus.Hub.Gui.Replaces( "nameplates" ) ) _platesAt = 0;
+		else if ( RealTime.NowDouble >= _platesAt )
+		{
+			_platesAt = RealTime.NowDouble + 0.25;
+			var scanned = 0;
+			foreach ( var plate in menus.Hub.Scene.GetAllComponents<Sandbox.UI.Nameplate>() )
+			{
+				if ( ++scanned > SuperuserArgumentParser.MaximumOnlinePlayers ) break;
+				menus.Panels.LeaseNameplate( plate.Panel );
+			}
 		}
 		if ( _suspended || menus.Choices.Count == 0 ) return;
 		var mode = Sandbox.SpawnMenuHost.IsOpen ? Sandbox.SpawnMenuHost.GetActiveMode() : null;

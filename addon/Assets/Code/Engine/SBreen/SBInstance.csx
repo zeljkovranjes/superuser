@@ -2,6 +2,7 @@
 public sealed class SBInstance : SBHost
 {
 	public SBProgram Program;
+	public SBPerfHooks Profiler = new SBPerfHooks();
 	public bool Starting;
 	List<System.Action> _afterStart;
 	List<string> _legacy;
@@ -18,6 +19,9 @@ public sealed class SBInstance : SBHost
 	public void DropSamples() => _samples = null;
 	public SBArchive Archive;
 	public SBDataRuntime Data;
+	public SBPublicValues Public;
+	SBDocumentStore _designs;
+	public SBDocumentStore Designs => Program.Gui?.Designs is null ? null : (_designs ??= new SBDocumentStore( this ));
 	public SBGuiHost Gui;
 	public string ReleaseHash = "";
 	public string ReleaseBuild = "";
@@ -107,6 +111,7 @@ public sealed class SBInstance : SBHost
 			if ( Archive is null && SBArchiveCatalog.Uses( key ) ) Archive = new SBArchive( this );
 			if ( Data is null && (key.StartsWith( "data" ) || key.StartsWith( "db." ) || key.StartsWith( "sync." ) || key.StartsWith( "table:" )) ) Data = new SBDataRuntime( this );
 		}
+		if ( program.Gui?.Designs is not null ) Data ??= new SBDataRuntime( this );
 		if ( program.Gui is not null && program.Gui.Surfaces.Count > 0 ) Gui = new SBGuiHost( this );
 	}
 
@@ -199,6 +204,7 @@ public sealed class SBInstance : SBHost
 	public void StopObservations()
 	{
 		SBPeerPulse.Forget( this );
+		Profiler = null;
 		_retired = true;
 		SBTrainingHost.Stop( this );
 		var gui = Gui;
@@ -429,6 +435,8 @@ public sealed class SBInstance : SBHost
 		if ( Open > 0 ) vm.Seed = Open;
 		var before = vm.Used;
 		var ended = false;
+		var nested = State.Performance.ScriptMs;
+		var started = RealTime.NowDouble;
 		try
 		{
 			// Run is non-reentrant. Reuse the table, never its contents or execution counters.
@@ -447,6 +455,9 @@ public sealed class SBInstance : SBHost
 		}
 		finally
 		{
+			var own = Math.Max( 0.0, (RealTime.NowDouble - started) * 1000.0 - (State.Performance.ScriptMs - nested) );
+			State.Performance.ScriptMs += own;
+			Profiler?.Record( handler.Name, own, State.Performance.Frame );
 			Steps += vm.Used - before;
 			_locals.Clear();
 			Caller = null;
@@ -612,6 +623,7 @@ public sealed class SBInstance : SBHost
 		// An unstaged provider might write or send on a synchronous request. Never give it a
 		// candidate's identity. Ordinary calls resolve the live provider afresh on every invocation.
 		if ( Starting && (name == "exports.call" || name == "exports.callFor") ) return Text( "" );
+		if ( name.StartsWith( "profiler." ) ) return Profiler.Call( this, name, args );
 		if ( name.StartsWith( "text." ) ) return SBDataText.Call( name, args );
 		if ( name.StartsWith( "math." ) ) return SBMath.Call( name, args );
 		if ( Data is not null && (name.StartsWith( "data." ) || name.StartsWith( "db." ) || name.StartsWith( "sync." )) ) return Data.Call( name, args );
@@ -640,6 +652,7 @@ public sealed class SBInstance : SBHost
 			Declarations.Add( key );
 			return null;
 		}
+		if ( name == "stats.publish" || name == "stats.expose" ) return SBPublicValues.Call( this, name, args, named );
 		if ( name.StartsWith( "stats." ) )
 		{
 			if ( !_command || Caller is null ) throw new Exception( "Stat calls require a command." );

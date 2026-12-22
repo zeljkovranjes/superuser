@@ -18,6 +18,25 @@ public static class SBTextEffectTests
 
 	static void Classic( List<string> failures )
 	{
+		var custom = "[rank]Navigator[/] [bold]%name%[/]";
+		if ( SBPublicLabel.Title( custom, "" ) != "Navigator" || SBPublicLabel.Title( custom, "Crew" ) != "Crew" || SBPublicLabel.Title( "", "Crew" ) != "" ) failures.Add( "Style tags leaked into the caption, a custom style lost its title, or an absent tag appeared." );
+		if ( SBPublicLabel.Title( new string( 'W', 53 ), "" ) != new string( 'W', 48 ) ) failures.Add( "Incorrect public caption limit." );
+		var dual = new SBTextLine( "[rank]A[/]B", "#124678", "#ffefef", true );
+		if ( Colors( dual, 0 ) != "#124678#FFEFEF" ) failures.Add( "A rank span changed its plain neighbor or used the base color." );
+		var prefix = new string( 'X', 64 );
+		var name = new string( '[', 64 );
+		var source = SBPublicLabel.Styled( "[rank]" + prefix + "[/]", name, true );
+		if ( Text( new SBTextLine( source, "", "", true ), 0 ) != prefix + " " + name || Text( new SBTextLine( source, "" ), 0 ) != prefix ) failures.Add( "A combined label lost the name or expanded ordinary text limits." );
+		var version = Guid.NewGuid();
+		var ticket = Guid.NewGuid().ToString();
+		var row = new SBPublicRow();
+		var receiver = new SBPublicCache( version );
+		var sender = new SBPublicView { Limit = 704 };
+		var value = new string( 'y', SBPublicLabel.MaxStyled );
+		row.Values["styledLabel"] = value;
+		sender.Prune( new HashSet<string> { ticket } );
+		sender.Project( ticket, row );
+		if ( !receiver.Receive( version, sender.Packet() ) || receiver.Cell( ticket, "styledLabel" )?.Text != value ) failures.Add( "A full escaped label cannot traverse a public packet." );
 		var wipe = new SBTextLine( "[cycl]DOG[/]", "" );
 		if ( Colors( wipe, 99 ) != "#00FFFF#00FFFF#00FFFF" || Colors( wipe, 100 ) != "#FF3333#00FFFF#00FFFF"
 			|| Colors( wipe, 299 ) != "#FF3333#FF3333#00FFFF" || Colors( wipe, 300 ) != "#FF3333#FF3333#FF3333"

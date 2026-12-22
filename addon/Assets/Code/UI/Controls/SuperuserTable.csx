@@ -12,6 +12,17 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 {
 	/// <summary>Rows a page.</summary>
 	public const int PageSize = 20;
+	int _pageSize = PageSize;
+
+	/// <summary>Opt into whole rows when two paged tables share a limited height.</summary>
+	public void FitRows( int count )
+	{
+		count = Math.Clamp( count, 1, PageSize );
+		if ( count == _pageSize ) return;
+		_pageSize = count;
+		Pager.Set( Pager.Page, SuperuserTableView.PageCount( _order.Count, _pageSize ) );
+		Show();
+	}
 
 	Sandbox.UI.Panel _header;
 	Sandbox.UI.Panel _body;
@@ -336,7 +347,7 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 	void Rearrange()
 	{
 		_order = SuperuserTableView.Arrange( _rows, _query, SortColumn, SortDescending );
-		Pager.Set( Pager.Page, SuperuserTableView.PageCount( _order.Count, PageSize ) );
+		Pager.Set( Pager.Page, SuperuserTableView.PageCount( _order.Count, _pageSize ) );
 		Show();
 	}
 
@@ -346,11 +357,11 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 	void Show()
 	{
 		EnsurePool();
-		var first = Pager.Page * PageSize;
+		var first = Pager.Page * _pageSize;
 		for ( int i = 0; i < _pool.Count; i++ )
 		{
 			var at = first + i;
-			var row = at < _order.Count ? _rows[_order[at]] : null;
+			var row = i < _pageSize && at < _order.Count ? _rows[_order[at]] : null;
 			var view = _pool[i];
 			view.Show( row, i % 2 == 1, row is not null && row.Key == Selected );
 			if ( row is not null && _matching != "" ) view.MatchNames( _matching, _column );
@@ -423,8 +434,8 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 	{
 		if ( button == "left" || button == "right" ) return Pager.Key( button );
 		if ( button != "up" && button != "down" ) return false;
-		var first = Pager.Page * PageSize;
-		var last = Math.Min( first + PageSize, _order.Count ) - 1;
+		var first = Pager.Page * _pageSize;
+		var last = Math.Min( first + _pageSize, _order.Count ) - 1;
 		if ( last < first ) return false;
 		var at = -1;
 		for ( int i = first; i <= last && at < 0; i++ ) if ( _rows[_order[i]].Key == Selected ) at = i;

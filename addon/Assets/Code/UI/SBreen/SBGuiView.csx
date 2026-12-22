@@ -4,11 +4,12 @@ public sealed class SBGuiView : Sandbox.UI.Panel
 	public SBGuiMount Mount;
 	Dictionary<string, SBGuiWidget> _widgets = new Dictionary<string, SBGuiWidget>();
 	List<SBGuiWidget> _removed = new List<SBGuiWidget>();
+	List<SBGuiWidget> _bound;
 	SBGuiWidget _focused;
 	bool _suspended;
 	bool _engaged;
 	public bool Typing => _focused is not null && _focused.IsValid() && _focused.Entry.HasFocus;
-	public bool Interactive => !_suspended && Mount.App.InputAllowed && Mount.App.Interaction.Pointer( Mount.Run.Surface, _engaged );
+	public bool Interactive => !_suspended && Mount.App.InputAllowed && (Mount.App.Workbench || Mount.App.Interaction.Pointer( Mount.Run.Surface, _engaged ));
 	SBGuiWidget _pending;
 	double _focusUntil;
 	public bool WaitingFocus => _pending is not null;
@@ -19,7 +20,8 @@ public sealed class SBGuiView : Sandbox.UI.Panel
 	{
 		var css = new StringBuilder( ".sgui-column,.sgui-scroll { flex-direction: column; } .sgui-scroll { overflow: scroll; } "
 			+ ".sgui-row { flex-direction: row; } .sgui-grid { display: grid; } .sgui-spacer { flex-grow: 1; } "
-			+ ".sgui-avatar,.sgui-image { width: 32px; height: 32px; background-size: cover; } "
+			+ ".sgui-avatar,.sgui-image,.sgui-portrait { width: 32px; height: 32px; background-size: cover; } "
+			+ ".sgui-segments { height: 12px; width: 128px; } "
 			+ ".sgui-entry,.sgui-button,.sgui-toggle,.sgui-select { min-height: 28px; padding: 4px 8px; background-color: #28374a; align-items: center; } "
 			+ ".sgui-button:hover,.sgui-select:hover,.sgui-toggle:hover { background-color: #3c5572; } .sgui-entry > textentry { flex-grow: 1; } "
 			+ ".sgui-progress,.sgui-slider { height: 12px; width: 128px; background-color: #26384c; } .sgui-ring { width: 48px; height: 48px; } "
@@ -57,6 +59,14 @@ public sealed class SBGuiView : Sandbox.UI.Panel
 		Style.Width = spec.Width == 0 ? Length.Percent( 100 ) : Length.Pixels( spec.Width );
 		Style.Height = spec.Height == 0 ? Length.Percent( 100 ) : Length.Pixels( spec.Height );
 		Style.PointerEvents = PointerEvents.None;
+		if ( mount.App.Workbench )
+		{
+			Style.Width = Length.Percent( 100 );
+			Style.Height = Length.Percent( 100 );
+			Style.ZIndex = 0;
+			Style.Overflow = OverflowMode.Hidden;
+			return;
+		}
 		if ( mount.External ) return;
 		Style.Position = PositionMode.Absolute;
 		Style.Left = Length.Percent( spec.Left );
@@ -85,11 +95,21 @@ public sealed class SBGuiView : Sandbox.UI.Panel
 	public void Reconcile()
 	{
 		var tree = Mount.Run.Tree;
+		if ( tree.Partial && _bound is not null && _bound.Count == tree.Ordered.Count )
+		{
+			for ( int i = 0; i < tree.Updates.Count; i++ ) _bound[tree.Updates[i].DisplayIndex].Apply();
+			return;
+		}
+		if ( tree.Updates is not null )
+		{
+			_bound ??= new List<SBGuiWidget>();
+			_bound.Clear();
+		}
 		var focus = Typing ? _focused : null;
 		foreach ( var widget in _widgets.Values )
 		{
 			var node = widget.Node;
-			if ( !tree.Nodes.ContainsKey( node.Id ) || tree.Nodes[node.Id].Serial != node.Serial ) _removed.Add( widget );
+			if ( !tree.Nodes.ContainsKey( node.Id ) || tree.Nodes[node.Id].Serial != node.Serial && (_bound is null || tree.Nodes[node.Id].Kind != node.Kind) ) _removed.Add( widget );
 			else widget.Remember();
 		}
 		foreach ( var old in _removed )
@@ -102,11 +122,14 @@ public sealed class SBGuiView : Sandbox.UI.Panel
 		}
 		foreach ( var node in tree.Ordered )
 		{
-			Sandbox.UI.Panel parent = node.Parent == "" ? this : _widgets[node.Parent];
+			var owner = node.Parent == "" ? null : _widgets[node.Parent];
+			var region = Mount.App.Workbench && owner is not null && owner.Node.Kind == "gui.region";
+			Sandbox.UI.Panel parent = owner is null ? this : region ? SBWorkbenchControl.Parent( owner, node ) : owner;
 			if ( !_widgets.ContainsKey( node.Id ) ) _widgets[node.Id] = parent.AddChild( new SBGuiWidget( this, node ) );
 			var widget = _widgets[node.Id];
+			if ( _bound is not null ) { widget.Node = node; _bound.Add( widget ); }
 			if ( widget.Parent != parent ) widget.Parent = parent;
-			if ( widget.SiblingIndex != node.Order ) parent.SetChildIndex( widget, node.Order );
+			if ( widget.SiblingIndex != node.Order && !(region && owner.Node.Text == "frame") ) parent.SetChildIndex( widget, node.Order );
 			widget.Apply();
 		}
 		foreach ( var old in _removed ) if ( old.IsValid() ) old.Delete( true );
@@ -167,7 +190,9 @@ public sealed class SBGuiView : Sandbox.UI.Panel
 			if ( at.Box is null ) return false;
 			var id = at.Node.Animation( RealTime.NowDouble );
 			var style = id == "" ? null : Mount.App.Program.Gui.Styles[id];
-			if ( at.Node.Kind == "gui.scroll" || style is not null && style.ContainsKey( "overflow" ) && style["overflow"] != "visible" )
+			var inline = at.Node.Inline;
+			if ( at.Node.Kind == "gui.scroll" || style is not null && style.ContainsKey( "overflow" ) && style["overflow"] != "visible"
+				|| inline is not null && inline.ContainsKey( "overflow" ) && inline["overflow"] != "visible" )
 				bounds = Rect.Intersect( bounds, at.Box.Rect );
 		}
 		return SBGuiInteraction.Visible( bounds.Width, bounds.Height, entry.Opacity, Covered( widget, bounds ),
