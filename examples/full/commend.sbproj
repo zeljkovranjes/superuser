@@ -1,0 +1,14 @@
+{
+  "Title": "Commendations",
+  "Type": "addon",
+  "Org": "local",
+  "Ident": "commend",
+  "Schema": 1,
+  "IncludeSourceFiles": false,
+  "Resources": "",
+  "PackageReferences": [],
+  "Metadata": {
+    "ParentPackage": "facepunch.sandbox",
+    "Summary": "Superuser addon example: players thank each other, and staff see who helps."
+  }
+}
