@@ -11,12 +11,11 @@ public sealed class SBPublicRow
 	public int Slot = -1;
 	public string Ticket;
 	public int[] Previous = new int[Fast];
-	public int PriorUsed, Changed, SentRevision = -1;
+	public int PriorUsed, Changed, Round, SentRevision = -1;
 	public bool New;
 	public static readonly string[] Common = new string[] { "role", "roles", "rank", "team", "buddy", "weapon", "playtime", "stamina", "name", "prefix", "prefixTitle", "ink" };
 	public int[] Numbers = new int[Fast];
 	public int Revision;
-	public string Buddy;
 	Dictionary<string, string> _previous, _permissions;
 	readonly List<string> _names = new List<string>();
 	public readonly List<string> Delta = new List<string>();
@@ -59,6 +58,21 @@ public sealed class SBPublicRow
 			foreach ( var key in Values.Keys ) _names.Add( key );
 		}
 		if ( Delta.Count != 0 || !Stable ) Revision++;
+	}
+
+	// Take a value back out of a sample that is still being sent. The next sample compares every key again.
+	public void Withhold( string key )
+	{
+		if ( key == "" ) { Changed = 0; return; }
+		var index = Index( key );
+		if ( index >= 0 )
+		{
+			Numbers[index] = Previous[index] = 0;
+			Changed &= ~(1 << index);
+		}
+		Values.Remove( key );
+		Gates.Remove( key );
+		_names.Clear();
 	}
 
 	public static int Index( string key )

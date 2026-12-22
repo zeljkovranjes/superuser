@@ -6,6 +6,40 @@ public sealed class SBPublicRecipient
 	public Action<string> Send;
 	public bool Waiting;
 	public int Seen;
+	// The viewer's own marks, sent before the first and settled after the last shared packet of an update.
+	public string Marks = SBPublicMarks.None;
+	string _shown = SBPublicMarks.None;
+	bool _open;
+	public bool Holds { get; private set; }
+
+	public void Deliver( string packet )
+	{
+		Holds = true;
+		Send( packet );
+	}
+
+	public void Open()
+	{
+		if ( _shown == Marks ) return;
+		_shown = Marks;
+		_open = true;
+		Deliver( SBPublicMarks.Tag + Marks );
+	}
+
+	public bool Settle()
+	{
+		Open();
+		if ( !_open ) return false;
+		_open = false;
+		Deliver( "*" );
+		return true;
+	}
+
+	void Forget()
+	{
+		Holds = _open = false;
+		_shown = SBPublicMarks.None;
+	}
 
 	public void Leave( bool notify )
 	{
@@ -14,13 +48,22 @@ public sealed class SBPublicRecipient
 		Channel = null;
 		if ( Waiting ) channel.Waiting--;
 		channel.Detach( this );
-		if ( notify ) Send( "~" );
+		if ( !notify ) return;
+		Send( "~" );
+		Forget();
 	}
 
 	public void Join( SBPublicChannel group, Guid version )
 	{
 		if ( Channel == group && Version == version ) return;
-		if ( Channel is not null && Version == version ) Channel.Redact( this, group.Access );
+		if ( Version != version ) Forget();
+		else if ( Channel is not null )
+		{
+			// A viewer still waiting holds the snapshot of an earlier group. This one never recorded what
+			// that was, so it can't take back single values: start over rather than keep a revoked one.
+			if ( !Waiting ) Channel.Redact( this, group.Access );
+			else if ( Holds ) { Send( "~" ); Forget(); }
+		}
 		Leave( false );
 		Version = version;
 		Channel = group;

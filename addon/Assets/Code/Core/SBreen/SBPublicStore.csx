@@ -2,7 +2,6 @@
 public sealed class SBPublicStore
 {
 	public const int Limit = 16;
-	public int Authority;
 	public Dictionary<string, string> Exposed = new Dictionary<string, string>();
 	readonly Dictionary<Guid, SBPublicRow> _players = new Dictionary<Guid, SBPublicRow>();
 	readonly SBWindowLimit _writes = new SBWindowLimit( 128, 5 );
@@ -41,7 +40,6 @@ public sealed class SBPublicStore
 		if ( Exposed.ContainsKey( path ) ) return Exposed[path] == permission;
 		if ( Exposed.Count >= Limit ) return false;
 		Exposed[path] = permission;
-		Authority++;
 		return true;
 	}
 
@@ -59,18 +57,24 @@ public sealed class SBPublicStore
 		var row = _players[connection];
 		if ( value.Text == "" )
 		{
-			if ( row.Values.Remove( name ) ) Authority++;
+			row.Values.Remove( name );
 			row.Gates.Remove( name );
 			if ( row.Values.Count == 0 ) _players.Remove( connection );
 			return true;
 		}
 		if ( row.Values.Count >= Limit && !row.Values.ContainsKey( name ) ) return false;
-		if ( !row.Values.ContainsKey( name ) || row.Gate( name ) != permission ) Authority++;
 		row.Set( name, value.Text, permission );
 		return true;
 	}
 
 	public SBPublicRow Published( Guid connection ) => _players.ContainsKey( connection ) ? _players[connection] : null;
+
+	// The permission a published value asks for, empty for everyone, or null when nothing is published.
+	public string Grant( Guid connection, string name )
+	{
+		var row = Published( connection );
+		return row is not null && row.Values.ContainsKey( name ) ? row.Gate( name ) : null;
+	}
 
 	public void Project( Guid connection, SBPublicRow target, SBPublicKeys keys = null )
 	{

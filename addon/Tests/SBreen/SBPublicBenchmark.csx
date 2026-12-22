@@ -27,7 +27,104 @@ public sealed class SBPublicBenchmark
 			foreach ( var clients in new int[] { 1, 16, 64 } )
 				foreach ( var groups in new int[] { 1, 4 } )
 					if ( clients >= groups ) lines.Add( new SBPublicBenchmark().Run( clients, groups, worst, worst ? 8 : 30, allocated ) );
+		Churn( false, 60, 0 );
+		foreach ( var fps in new double[] { 60, 20 } )
+			foreach ( var changes in new double[] { 0, 2, 5, 20 } )
+				foreach ( var friends in new bool[] { false, true } ) lines.Add( Churn( friends, fps, changes ) );
 		return lines;
+	}
+
+	// How old a value gets while one module sets and clears a status on another player, over 12 simulated seconds.
+	// Grouping, time slices and withdrawal are the shipped ones; the engine's roster and properties are not measured.
+	static string Churn( bool friends, double fps, double changes )
+	{
+		var data = new SBPublicFixture( 64 );
+		var frame = new SBPublicFrame();
+		var keys = new SBPublicKeys();
+		foreach ( var key in new string[] { "name", "rank", "team", "roles", "health", "armor", "ammo", "reserve", "speed", "srv:flag" } ) keys.Add( key );
+		if ( friends ) keys.All();
+		var buddies = new SuperuserPropProtectionBuddies();
+		var visible = new Dictionary<string, SBPublicRow>();
+		for ( int i = 0; i < 64; i++ )
+		{
+			data.Rows[i].Slot = i;
+			data.Rows[i].Ticket = data.Tickets[i];
+			frame.Subject( data.Tickets[i], false );
+			visible["76561198" + SBPublicFixture.Id( i )] = data.Rows[i];
+		}
+		var lease = Guid.NewGuid();
+		var cache = new SBPublicCache( lease );
+		var inbox = new List<string>();
+		var groups = new List<SBPublicChannel>();
+		for ( int i = 0; i < 64; i++ )
+		{
+			var access = new SBPublicAccess { Keys = keys };
+			SBPublicChannel group = null;
+			foreach ( var existing in groups ) if ( existing.Access.Same( access ) ) group = existing;
+			if ( group is null ) { group = new SBPublicChannel( access ); groups.Add( group ); }
+			var viewer = new SBPublicRecipient();
+			if ( i == 0 ) viewer.Send = packet => inbox.Add( packet );
+			else viewer.Send = packet => { };
+			var id = "76561198" + SBPublicFixture.Id( i );
+			if ( friends ) buddies.Add( id, "76561198" + SBPublicFixture.Id( (i + 5) % 64 ) );
+			if ( friends ) viewer.Marks = SBPublicMarks.Encode( buddies, id, visible, access.Hidden );
+			viewer.Join( group, lease );
+		}
+		bool running = false, sampled = false, flag = false;
+		int at = 0, round = 0, done = 0;
+		double nextChange = 1, last = 0, oldest = 0, first = -1, seen = -1;
+		long peak = 0;
+		for ( int f = 0; f < fps * 12; f++ )
+		{
+			var now = f / fps;
+			var start = DateTime.UtcNow.Ticks;
+			var deadline = start + SBPublicFrame.Budget( 1 / fps );
+			if ( changes > 0 && now >= nextChange )
+			{
+				nextChange += 1 / changes;
+				flag = !flag;
+				if ( !flag )
+				{
+					data.Rows[7].SentRevision = -2;
+					var slot = frame.Withdraw( data.Tickets[7], "srv:flag" );
+					foreach ( var group in groups ) group.Withdraw( data.Tickets[7], slot, "srv:flag" );
+				}
+			}
+			if ( running || frame.Due( now ) )
+			{
+				if ( !running ) { frame.Begin( keys.Hot ); running = true; sampled = false; at = 0; round++; }
+				while ( at < 64 && DateTime.UtcNow.Ticks < deadline )
+				{
+					var row = data.Rows[at++];
+					row.Begin();
+					var v = 1 + round % 100;
+					row.Vitals( v, v, v, v, v );
+					row.Values["team"] = "Blue";
+					row.Values["rank"] = "Builder";
+					row.Values["roles"] = "builder,player";
+					if ( flag && row == data.Rows[7] ) row.Values["srv:flag"] = "x";
+					row.End();
+					frame.Add( row );
+				}
+				if ( at == 64 && !sampled ) { frame.Finish(); sampled = true; }
+				if ( sampled && frame.Dispatch( groups, deadline, SBPublicFrame.Burst( 1 / fps ) ) ) { running = false; done++; }
+			}
+			if ( f > 60 ) peak = Math.Max( peak, DateTime.UtcNow.Ticks - start );
+			foreach ( var packet in inbox ) if ( !cache.Receive( lease, packet ) ) throw new Exception( "Rejected a busy update." );
+			inbox.Clear();
+			var cell = cache.Cell( data.Tickets[63], "health" );
+			if ( cell is not null && cell.Available && cell.Number != seen )
+			{
+				if ( first < 0 ) first = now;
+				else oldest = Math.Max( oldest, now - last );
+				seen = cell.Number;
+				last = now;
+			}
+			if ( first >= 0 ) oldest = Math.Max( oldest, now - last );
+		}
+		if ( friends && cache.Value( data.Tickets[5], "buddy", true ) != "true" ) throw new Exception( "Lost the viewer's own mark." );
+		return "churn viewers=64 own_buddies=" + friends + " groups=" + groups.Count + " fps=" + fps + " changes_s=" + changes + " first_ms=" + Math.Round( first * 1000 )
+			+ " oldest_ms=" + Math.Round( oldest * 1000 ) + " rounds=" + done + " max_slice_us=" + peak / 10.0;
 	}
 
 	static string Slots()

@@ -1,6 +1,18 @@
 /// <summary>Usernames are literal content, never style commands.</summary>
 public static class SBPublicLabel
 {
+	public const int MaxStyled = SBStyleBook.Limit + 1 + 2 * 64;
+
+	public static string Title( string source, string saved )
+	{
+		if ( string.IsNullOrEmpty( source ) ) return "";
+		if ( !string.IsNullOrEmpty( saved ) ) return SBChatText.Clean( saved, 48 );
+		var letters = new SBTextLine( source.Replace( "%name%", "" ), "" ).Glyphs;
+		var plain = new StringBuilder();
+		foreach ( var glyph in letters ) plain.Append( glyph.Original );
+		return SBChatText.Clean( plain.ToString().Trim(), 48 );
+	}
+
 	public static string Escape( string name ) => name.Replace( "[", "[[" ).Replace( "^", "^^" );
 
 	public static string Styled( string source, string name, bool full )

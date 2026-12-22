@@ -83,11 +83,20 @@ public sealed class SBPublicSharing
 		if ( action != "list" )
 		{
 			if ( action == "allow" && !fields.ContainsKey( key ) ) return Reply( "Property unavailable.", null );
-			var error = policy.Save( state.Store, key, action == "allow" );
-			state.Audit( Guid.NewGuid().ToString(), SuperuserAuditStage.Outcome, actor, caller.DisplayName, "sharing", Game.Ident + " " + action + " " + key,
-				null, error == "" ? "success" : "failed", error );
+			var audit = Guid.NewGuid().ToString();
+			var summary = Game.Ident + " " + action + " " + key;
+			System.Func<bool> record = () =>
+			{
+				var intent = state.Audit( audit, SuperuserAuditStage.Intent, actor, caller.DisplayName, "sharing", summary, null, "", "" );
+				if ( intent is null ) return false;
+				state.Journal.Begin( intent );
+				return true;
+			};
+			System.Action<string> outcome = result =>
+				state.Journal.End( state.Store, state.Audit( audit, SuperuserAuditStage.Outcome, actor, caller.DisplayName, "sharing", summary, null, result == "" ? "success" : "failed", result ) );
+			var error = policy.Change( state.Store, key, action == "allow", record, outcome );
 			if ( error != "" ) return Reply( error, null );
-			samples.Changed( Guid.Empty, key );
+			samples.Dirty = true;
 		}
 		var rows = new JsonArray();
 		var game = host.Adapter?.ScriptRoster() ?? new SBRosterGame();

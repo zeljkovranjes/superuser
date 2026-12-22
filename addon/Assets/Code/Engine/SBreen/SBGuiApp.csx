@@ -204,7 +204,7 @@ public sealed class SBGuiApp
 				{
 					if ( !full )
 					{
-						if ( Reader.Withdrawn( item.Run.Subject ) ) item.Withdraw();
+						if ( (item.Run.Subject != "" || item.Run.Templates is not null) && Reader.Withdrawn( item.Run.Subject ) ) item.Withdraw();
 						continue;
 					}
 					item.Run.Revoke();

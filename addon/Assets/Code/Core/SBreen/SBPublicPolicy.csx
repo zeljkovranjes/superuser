@@ -4,7 +4,6 @@ public sealed class SBPublicPolicy
 	public const int Limit = 32;
 	public readonly HashSet<string> Paths = new HashSet<string>();
 	public string Game;
-	public int Revision;
 	SuperuserDocumentFile _file;
 
 	public static bool Owner( SuperuserRankResolver resolver, string actor ) => actor is not null && actor != SuperuserRankResolver.Console
@@ -86,6 +85,16 @@ public sealed class SBPublicPolicy
 		}
 	}
 
+	// The audit entry comes first. Without one nothing changes, so no property is ever shared unrecorded.
+	public string Change( SuperuserStore store, string path, bool enable, Func<bool> record, Action<string> outcome )
+	{
+		if ( !record.Invoke() ) return "Could not write to the audit log. Nothing changed.";
+		var error = "Could not save shared properties.";
+		try { error = Save( store, path, enable ); }
+		finally { outcome.Invoke( error ); }
+		return error;
+	}
+
 	public string Save( SuperuserStore store, string path, bool enable )
 	{
 		if ( !Path( path ) || _file is null ) return "Invalid sharing request.";
@@ -100,7 +109,6 @@ public sealed class SBPublicPolicy
 		if ( _file.Save( store, data ) is not null ) return "Could not save shared properties.";
 		if ( enable ) Paths.Add( path );
 		else Paths.Remove( path );
-		Revision++;
 		return "";
 	}
 }

@@ -7,7 +7,7 @@ public sealed class SBPublicView
 	public System.Func<string, bool> Allowed;
 	public SBPublicAccess Access;
 	public void Visible( HashSet<string> tickets ) => _visible = tickets;
-	public bool Knows( string ticket, string key ) => _sent.ContainsKey( ticket ) && (key == "" || _sent[ticket].Values.ContainsKey( key ));
+	public bool Knows( string ticket, string key ) => _sent.ContainsKey( ticket ) && (key == "" || SBPublicRow.Index( key ) >= 0 || _sent[ticket].Values.ContainsKey( key ));
 	public bool Room => _packet.Length + 16 <= Limit;
 	public static string Withdraw( string ticket, string key ) => "!" + ticket + key;
 
@@ -27,7 +27,7 @@ public sealed class SBPublicView
 	int _next;
 	bool _header;
 	HashSet<string> _visible;
-	string _resumeTicket, _resumeKey;
+	string _resumeTicket, _resumeKey, _deltaTicket;
 	int _delta;
 
 	public void Prune( HashSet<string> visible )
@@ -48,12 +48,54 @@ public sealed class SBPublicView
 
 	public void Forget( string ticket, string key )
 	{
+		// The next look at this row compares everything again, so a half-sent delta must not resume.
+		if ( ticket == _deltaTicket ) { _delta = 0; _deltaTicket = null; }
+		if ( ticket == _resumeTicket ) _resumeTicket = null;
 		if ( key == "" ) { _sent.Remove( ticket ); return; }
 		if ( !_sent.ContainsKey( ticket ) ) return;
 		var sent = _sent[ticket];
 		sent.Values.Remove( key );
 		sent.Gates.Remove( key );
 		sent.Source = null;
+		var index = SBPublicRow.Index( key );
+		if ( index >= 0 ) sent.Numbers[index] = 0;
+	}
+
+	/// <summary>Cuts one withdrawn field, or a whole subject when the key is empty, out of an encoded packet.</summary>
+	public static string Strip( string packet, int slot, string key )
+	{
+		var result = new StringBuilder();
+		var address = 256 + slot * SBPublicRow.Fast;
+		var number = SBPublicRow.Index( key );
+		var owner = -1;
+		var i = 0;
+		while ( i < packet.Length )
+		{
+			var from = i;
+			var tag = packet[i++];
+			var cut = false;
+			if ( tag >= 256 )
+			{
+				i++;
+				cut = key == "" ? tag >= address && tag < address + SBPublicRow.Fast : number >= 0 && tag == address + number;
+			}
+			else if ( tag == '=' || tag == '-' ) cut = packet[i++] == 256 + slot && key == "";
+			else if ( tag == '>' || tag == '+' )
+			{
+				owner = packet[i++] - 256;
+				if ( tag == '+' ) i += 36;
+				cut = key == "" && owner == slot;
+			}
+			else
+			{
+				var size = tag == ':' ? packet[i++] - 32 : 0;
+				var length = packet[i++] - 33;
+				if ( owner == slot ) cut = key == "" || (tag == ':' ? packet.Substring( i, size ) : SBPublicRow.Common[tag - 65]) == key;
+				i += size + Math.Max( 0, length );
+			}
+			if ( !cut ) result.Append( packet.Substring( from, i - from ) );
+		}
+		return result.ToString();
 	}
 
 	// Redact only what this recipient lost. The surviving cohort's baseline is unchanged.
@@ -65,7 +107,6 @@ public sealed class SBPublicView
 			var sent = _sent[ticket];
 			foreach ( var key in sent.Gates.Keys )
 				if ( !next.Allows( sent.Gates[key] ) ) send( Withdraw( ticket, key ) );
-			if ( !string.IsNullOrEmpty( sent.Buddy ) && next.Buddy( ticket ) != sent.Buddy ) send( Withdraw( ticket, "buddy" ) );
 		}
 	}
 
@@ -122,6 +163,7 @@ public sealed class SBPublicView
 		// rescan all keys (or re-evaluate their grants) in each audience.
 		if ( coldOnly && row.Stable && sent.Source == row && sent.Revision + 1 == row.Revision )
 		{
+			_deltaTicket = ticket;
 			while ( _delta < row.Delta.Count )
 			{
 				var key = row.Delta[_delta];
@@ -134,6 +176,7 @@ public sealed class SBPublicView
 				_delta++;
 			}
 			_delta = 0;
+			_deltaTicket = null;
 			sent.Revision = row.Revision;
 			return true;
 		}
@@ -164,12 +207,6 @@ public sealed class SBPublicView
 			if ( previous[i] == value || Access is not null && !Access.Keys.Number( i ) ) continue;
 			_packet.Append( (char)(offset + i) ).Append( (char)(32 + value) );
 			previous[i] = value;
-		}
-		var buddy = Access is null ? row.Buddy : Access.Buddy( ticket );
-		if ( sent.Buddy != buddy )
-		{
-			if ( (!string.IsNullOrEmpty( sent.Buddy ) || !string.IsNullOrEmpty( buddy )) && !Append( sent, "buddy", buddy == "" ? null : buddy ) ) return false;
-			sent.Buddy = buddy;
 		}
 		if ( !cold ) return true;
 		// A busy first field must not starve later fields in a multi-packet row.

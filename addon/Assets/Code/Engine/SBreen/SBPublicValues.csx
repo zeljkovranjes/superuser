@@ -14,12 +14,15 @@ public sealed class SBPublicValues
 		if ( !SuperuserHost.IsHostMachine() || !script.Enabled( "" ) || !script.Program.Enabled ) return SBDataValue.Bool( false );
 		var self = script.Public ??= new SBPublicValues();
 		var store = self.Store ??= new SBPublicStore( script.Program );
-		var before = store.Authority;
 		if ( name == "stats.publish" )
 		{
 			var player = args[0].IsPlayer ? SBMotion.Resolve( script, args[0] ) : null;
-			var result = store.Call( name, args, named, player is null ? Guid.Empty : player.Id, false, RealTime.NowDouble );
-			if ( store.Authority != before ) SBHub.Find()?.PublicSamples?.Changed( player.Id, script.Program.Id + ":" + args[1].Text );
+			var id = player is null ? Guid.Empty : player.Id;
+			var published = script.Program.Id + ":" + args[1].Text;
+			var gate = store.Grant( id, published );
+			var result = store.Call( name, args, named, id, false, RealTime.NowDouble );
+			var next = store.Grant( id, published );
+			if ( gate != next ) SBHub.Find()?.PublicSamples?.Published( id, published, gate, next );
 			return result;
 		}
 		if ( name != "stats.expose" ) return SBDataValue.Bool( false );
@@ -27,8 +30,10 @@ public sealed class SBPublicValues
 		var claimed = false;
 		foreach ( var other in script.State.Modules.Scripts.Active )
 			if ( other != script && other.Enabled( "" ) && other.Program.Enabled && other.Public?.Store?.Exposed.ContainsKey( key ) == true ) { claimed = true; break; }
+		var exposed = store.Exposed.Count;
 		var reply = store.Call( name, args, named, Guid.Empty, claimed, RealTime.NowDouble );
-		if ( store.Authority != before ) SBHub.Find()?.PublicSamples?.Changed( Guid.Empty, key );
+		var samples = SBHub.Find()?.PublicSamples;
+		if ( store.Exposed.Count != exposed && samples is not null ) samples.Dirty = true;
 		return reply;
 	}
 
@@ -91,9 +96,9 @@ public sealed class SBPublicValues
 		return !Demand.Ready && DateTime.UtcNow.Ticks < deadline && Demand.Build( deadline );
 	}
 
-	public void Withdraw( string ticket, string key )
+	public void Withdraw( string ticket, int slot, string key )
 	{
-		foreach ( var group in Groups ) group.Withdraw( ticket, key );
+		foreach ( var group in Groups ) group.Withdraw( ticket, slot, key );
 	}
 
 	public void Authorize( SBHub hub, SBPublicSamples samples )
@@ -129,16 +134,22 @@ public sealed class SBPublicValues
 				if ( !keys.Dynamic && keys.Names.Count == 0 ) continue;
 				foreach ( var gate in samples.Permissions.Keys )
 					if ( keys.Uses( samples.Permissions[gate] ) && Script.State.Has( viewer.Id, gate ) ) access.Gates.Add( gate );
-				if ( keys.Buddy && samples.BuddyVersion is not null ) access.FromViewer( samples.Game.Buddies(), viewer.Id, samples.VisibleIds );
 				if ( samples.Range && keys.Far > 0 && keys.Far < 8192 && viewer.Body.IsValid() )
 				{
 					var from = viewer.Body.WorldPosition;
 					foreach ( var subject in samples.Visible )
 						if ( subject.Body.IsValid() && (from - subject.Body.WorldPosition).LengthSquared > keys.Far * keys.Far ) access.Hidden.Add( subject.Ticket );
 				}
+				recipient.Marks = keys.Buddy && samples.BuddyVersion is not null
+					? SBPublicMarks.Encode( samples.Game.Buddies(), viewer.Id, samples.VisibleRows, access.Hidden ) : SBPublicMarks.None;
 				SBPublicChannel group = null;
 				foreach ( var existing in Groups ) if ( existing.Access.Same( access ) ) { group = existing; break; }
-				if ( group is null ) { group = new SBPublicChannel( access ); Groups.Add( group ); }
+				if ( group is null )
+				{
+					group = new SBPublicChannel( access );
+					group.Skip( samples.Frame.Round );
+					Groups.Add( group );
+				}
 				recipient.Seen = _stamp;
 				if ( target.NeedsBaseline ) { recipient.Leave( true ); target.NeedsBaseline = false; }
 				recipient.Join( group, grant.Version );

@@ -14,6 +14,11 @@ public sealed class SBPublicFrame
 	// A viewer can receive public data even when their own subject is withheld.
 	public bool Subject( string ticket, bool vanished ) => !vanished && Tickets.Add( ticket );
 
+	// A slow server has fewer frames, not less time: 2.4% of each, never above a millisecond, and as many packets
+	// a second as at 60 frames.
+	public static long Budget( double elapsed ) => Math.Clamp( (long)(elapsed * 240000), 4000L, 8500L );
+	public static int Burst( double elapsed ) => Math.Clamp( (int)(elapsed * 60 + 0.5), 1, 3 );
+
 	public bool Due( double now )
 	{
 		if ( now < _next ) return false;
@@ -21,11 +26,11 @@ public sealed class SBPublicFrame
 		return true;
 	}
 
-	public bool Dispatch( List<SBPublicChannel> groups, long deadline )
+	public bool Dispatch( List<SBPublicChannel> groups, long deadline, int burst = 1 )
 	{
-		// One packet per audience per frame. Small groups use spare time instead of waiting
+		// A few packets per audience per frame. Small groups use spare time instead of waiting
 		// behind every page of an unrelated group's catch-up snapshot.
-		for ( int pass = 0; pass < groups.Count && _complete < groups.Count && DateTime.UtcNow.Ticks < deadline; pass++ )
+		for ( int pass = 0; pass < groups.Count * burst && _complete < groups.Count && DateTime.UtcNow.Ticks < deadline; pass++ )
 		{
 			var channel = groups[_cursor++];
 			if ( _cursor == groups.Count ) _cursor = 0;
@@ -34,6 +39,29 @@ public sealed class SBPublicFrame
 			_complete++;
 		}
 		return _complete == groups.Count;
+	}
+
+	// Viewers can move between groups while a round is under way. Finished groups stay finished.
+	public void Regroup( List<SBPublicChannel> groups )
+	{
+		_cursor = _complete = 0;
+		foreach ( var group in groups ) if ( group.Finished == Round ) _complete++;
+	}
+
+	// Nothing withdrawn may still leave in this round. Returns the subject's slot, or -1 if the round doesn't hold it.
+	public int Withdraw( string ticket, string key )
+	{
+		SBPublicRow row = null;
+		foreach ( var item in Rows ) if ( item.Ticket == ticket ) { row = item; break; }
+		if ( row is null ) return -1;
+		row.Withhold( key );
+		// Only whole subjects and the common readings travel in the shared number packets.
+		if ( key != "" && SBPublicRow.Index( key ) < 0 ) return row.Slot;
+		var numbers = SBPublicView.Strip( Numbers.ToString(), row.Slot, key );
+		Numbers.Clear();
+		Numbers.Append( numbers );
+		for ( int i = 0; i < Pulses.Count; i++ ) Pulses[i] = SBPublicView.Strip( Pulses[i], row.Slot, key );
+		return row.Slot;
 	}
 
 	public void Begin( int hot )
@@ -51,6 +79,7 @@ public sealed class SBPublicFrame
 	{
 		if ( !Tickets.Contains( row.Ticket ) ) return;
 		Rows.Add( row );
+		row.Round = Round;
 		row.New = row.SentRevision == -1;
 		if ( row.Revision != row.SentRevision )
 		{
@@ -80,5 +109,6 @@ public sealed class SBPublicFrame
 	{
 		// A listen host also decodes these immediately. Bound that work per packet.
 		for ( int i = 0; i < Numbers.Length; i += 384 ) Pulses.Add( Numbers.ToString( i, Math.Min( 384, Numbers.Length - i ) ) );
+		Numbers.Clear();
 	}
 }

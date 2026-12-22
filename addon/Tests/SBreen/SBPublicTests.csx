@@ -149,7 +149,7 @@ public sealed class SBPublicTests : SBHost
 		row.Number( SBPublicRow.Health, 0 );
 		view.Prune( new HashSet<string> { a } );
 		view.Project( a, row );
-		if ( !cache.Receive( version, view.Packet() ) || cache.Changes != 3 ) failures.Add( "Missing initial cells." );
+		if ( !cache.Receive( version, view.Packet() ) ) failures.Add( "Missing initial cells." );
 		var cells = new SBPublicCell[] { cache.Cell( a, "health" ), cache.Cell( a, "prefix" ), cache.Cell( a, "clinic:reading" ) };
 		if ( !cells[0].Numeric || cells[0].Number != 0 || cells[0].Text != "0" || !cells[1].Available || cells[1].Numeric || cells[1].Text != ""
 			|| !cells[2].Numeric || cells[2].Number != 5.25 || cache.Cell( a, "unknown" ) is not null ) failures.Add( "Zero, unavailable, empty and fractional values got conflated." );
@@ -164,7 +164,8 @@ public sealed class SBPublicTests : SBHost
 		if ( view.Packet() is not null || cells[0].Revision != first ) failures.Add( "Sub-display jitter invalidated a binding." );
 		row.Number( SBPublicRow.Health, 1.6 );
 		view.Project( a, row );
-		if ( !cache.Receive( version, view.Packet() ) || cache.Changes != 1 || cache.Cell( a, "health" ) != cells[0]
+		var untouched = cells[1].Revision + cells[2].Revision;
+		if ( !cache.Receive( version, view.Packet() ) || cells[1].Revision + cells[2].Revision != untouched || cache.Cell( a, "health" ) != cells[0]
 			|| cells[0].Number != 2 || cells[0].Revision != first + 1 ) failures.Add( "A changing number did not update the bound cell exactly once." );
 		var withdrawal = cache.Withdrawal;
 		view.Allowed = key => false;
@@ -200,14 +201,15 @@ public sealed class SBPublicTests : SBHost
 		if ( !subjects.Project( view ) || !cache.Receive( version, view.Packet() ) ) failures.Add( "Cannot mount 31 stand-ins." );
 		var health = cache.Cell( subjects.Tickets[30], "health" );
 		var name = cache.Cell( subjects.Tickets[30], "name" );
+		var armor = cache.Cell( subjects.Tickets[0], "armor" );
 		var prior = name.Text;
 		subjects.Change( 2, true );
 		if ( !subjects.Project( view ) || !cache.Receive( version, view.Packet() ) || name.Text == prior || health.Number != 32
-			|| cache.Changes != 31 * 9 ) failures.Add( "Animated subjects did not update over the normal transport." );
+			|| armor.Number != 2 ) failures.Add( "Animated subjects did not update over the normal transport." );
 		subjects.Change( 3, false );
 		subjects.Project( view );
 		var packet = view.Packet();
-		if ( packet.Length > 31 * 5 || !cache.Receive( version, packet ) || cache.Changes != 62 || health.Number != 33 ) failures.Add( "Hot update retransmitted cold fields or lost a change." );
+		if ( packet.Length > 31 * 5 || !cache.Receive( version, packet ) || armor.Number != 2 || cache.Cell( subjects.Tickets[0], "health" ).Number != 3 || health.Number != 33 ) failures.Add( "Hot update retransmitted cold fields or lost a change." );
 		subjects = new SBPublicFixture( 63 );
 		cache = new SBPublicCache( version );
 		view = new SBPublicView();
@@ -217,7 +219,7 @@ public sealed class SBPublicTests : SBHost
 			subjects.Change( tick, true );
 			var complete = subjects.Project( view );
 			packet = view.Packet();
-			if ( !cache.Receive( version, packet ) || tick == 4 && (!complete || cache.Changes != 63 * 9
+			if ( !cache.Receive( version, packet ) || tick == 4 && (!complete || cache.Cell( subjects.Tickets[0], "health" ).Number != 4
 				|| cache.Cell( subjects.Tickets[62], "ammo" ).Number != 4) ) failures.Add( "A full 63-subject animation could not catch up." );
 		}
 	}

@@ -8,7 +8,7 @@ public sealed class SBPublicPlayer
 	readonly List<SBPublicComponent> _components = new List<SBPublicComponent>();
 	SuperuserRankResolver _resolver;
 	string _membership, _rank, _role;
-	string _source, _display, _nameStyle, _labelStyle;
+	string _source, _title, _display, _nameStyle, _labelStyle;
 	int _labels = -1;
 	long _nextMinute;
 	string _played;
@@ -38,12 +38,14 @@ public sealed class SBPublicPlayer
 			tags.Read( host.Ranks );
 			var source = samples.Styles?.Get( "player", Id ) ?? "";
 			if ( source == "" ) source = samples.Styles?.Get( "rank", host.State.Resolver.RankGroup( Id ) ) ?? "";
-			_source = source == tags.Source( Id, false ) ? source : "";
+			_source = tags.Source( Id, false );
+			if ( source == "" && _source == SBPublicLabel.Escape( tags.Title( Id ) ) ) _source = "";
+			_title = SBPublicLabel.Title( _source, samples.Prefixes.ContainsKey( _source ) ? samples.Prefixes[_source] : "" );
 			var name = SBChatText.Clean( _display, 64 );
-			_nameStyle = SBChatText.Clean( SBPublicLabel.Styled( _source, name, false ), 256 );
-			_labelStyle = SBChatText.Clean( SBPublicLabel.Styled( _source, name, true ), 256 );
+			_nameStyle = SBChatText.Clean( SBPublicLabel.Styled( _source, name, false ), SBPublicLabel.MaxStyled );
+			_labelStyle = SBChatText.Clean( SBPublicLabel.Styled( _source, name, true ), SBPublicLabel.MaxStyled );
 		}
-		if ( _source != "" && keys.Has( "prefixName" ) && samples.Prefixes.ContainsKey( _source ) ) Row.Values["prefixName"] = samples.Prefixes[_source];
+		if ( _title != "" && keys.Has( "prefixName" ) ) Row.Values["prefixName"] = _title;
 		if ( keys.Has( "styledName" ) ) Row.Values["styledName"] = _nameStyle;
 		if ( keys.Has( "styledLabel" ) ) Row.Values["styledLabel"] = _labelStyle;
 	}

@@ -21,7 +21,7 @@ public sealed class SBPublicCells
 		_stale.Clear();
 		foreach ( var key in _named.Keys )
 		{
-			if ( key == "id" || key == "name" || key == "prefix" || key == "prefixTitle" || key == "ink" ) continue;
+			if ( key == "id" || key == "name" || key == "prefix" || key == "prefixTitle" || key == "ink" || key == "buddy" ) continue;
 			if ( _named[key].Available ) _stale.Add( key );
 		}
 		_numbers = 0;
@@ -45,14 +45,15 @@ public sealed class SBPublicCells
 	}
 
 	// Only the compiled plan asks to bind an unavailable input. Arbitrary local.value reads never grow a row.
+	// A cell that already has a value is kept as well, or clearing it would leave the label on an orphan.
 	public SBPublicCell Bind( string key )
 	{
 		var value = Find( key, false );
-		if ( value is not null ) return value;
+		if ( SBPublicRow.Index( key ) >= 0 ) return value ?? Find( key, true );
 		_bound ??= new HashSet<string>();
-		if ( _bound.Count >= MaxMissing ) return null;
+		if ( value is null && _bound.Count >= MaxMissing ) return null;
 		_bound.Add( key );
-		return Find( key, true );
+		return value ?? Find( key, true );
 	}
 
 	public SBPublicCell Find( string key, bool create )

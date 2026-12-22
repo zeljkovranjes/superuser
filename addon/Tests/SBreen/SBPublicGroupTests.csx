@@ -68,7 +68,7 @@ public sealed class SBPublicGroupTests
 		frame.Add( a ); frame.Add( b ); frame.Add( hidden );
 		frame.Finish();
 		Send( frame, groups );
-		if ( staff.Encoded != 1 || vanishedViewer.Value( a.Ticket, "track:score" ) != "private" || vanishedViewer._cache.Contains( hidden.Ticket )
+		if ( vanishedViewer._received.Count != 1 || promoted._received[0] != vanishedViewer._received[0] || vanishedViewer.Value( a.Ticket, "track:score" ) != "private" || vanishedViewer._cache.Contains( hidden.Ticket )
 			|| guest._received[0].Contains( "private" ) || guest._received[0].Contains( "track:score" ) || distant._cache.Contains( a.Ticket ) ) errors.Add( "A hidden subject, gated key or out-of-range subject crossed the grant." );
 		var stable = promoted._cache.Cell( b.Ticket, "health" );
 		var blocked = promoted._cache.Cell( a.Ticket, "track:score" );
@@ -109,13 +109,15 @@ public sealed class SBPublicGroupTests
 		if ( lost._cache.Missing || lost.Value( a.Ticket, "health" ) != "21" || lost.Value( b.Ticket, "health" ) != "9" ) errors.Add( "Fresh baseline didn't repair the missing row." );
 		guest._cache.Pending.Clear();
 		// A replacement snapshot must not retain a reading missing from the new sample.
-		ordinary.Rebase();
+		var second = new SBPublicChannel( visitor );
+		guest.Join( second );
+		groups.Add( second );
 		a.Begin(); a.Vitals( 21, -1, -1, -1, -1 ); a.End();
 		b.Begin(); b.Vitals( -1, -1, -1, -1, -1 ); b.End();
 		frame.Begin( keys.Hot ); frame.Add( a ); frame.Add( b ); frame.Add( hidden ); frame.Finish(); Send( frame, groups );
 		if ( guest._cache.Pending.Count != 1 || !guest._cache.Pending.Contains( b.Ticket ) || guest._cache.FullWithdrawal != 0 || guest.Value( a.Ticket, "health" ) != "21" || guest.Value( b.Ticket, "health" ) != "" )
 			errors.Add( "An unavailable numeric reading repainted other subjects or turned into zero." );
-		ordinary.Withdraw( hidden.Ticket, "" );
+		second.Withdraw( hidden.Ticket, frame.Withdraw( hidden.Ticket, "" ), "" );
 		if ( guest._cache.Contains( hidden.Ticket ) || !guest._cache.Contains( a.Ticket ) ) errors.Add( "Hiding one subject withdrew another." );
 	}
 
@@ -143,12 +145,11 @@ public sealed class SBPublicGroupTests
 		var user = "76561198000000001";
 		var other = "76561198000000002";
 		links.Add( user, other );
-		var visible = new Dictionary<string, string> { [user] = "a", [other] = "b" };
-		var viewer = new SBPublicAccess();
-		viewer.FromViewer( links, user, visible );
-		var opposite = new SBPublicAccess();
-		opposite.FromViewer( links, other, visible );
-		if ( viewer.Buddy( "b" ) != "true" || opposite.Buddy( "a" ) != "false" || new SBPublicAccess().Buddy( "b" ) != "" ) errors.Add( "Buddy marks were reversed or simulated for an unavailable integration." );
+		var visible = new Dictionary<string, SBPublicRow> { [user] = new SBPublicRow { Ticket = "a", Slot = 0 }, [other] = new SBPublicRow { Ticket = "b", Slot = 1 } };
+		var nobody = new HashSet<string>();
+		var mark = "1" + (char)257;
+		if ( SBPublicMarks.Encode( links, user, visible, nobody ) != mark || SBPublicMarks.Encode( links, other, visible, nobody ) != "1"
+			|| SBPublicMarks.Encode( links, user, visible, new HashSet<string> { "b" } ) != "1" || SBPublicMarks.Encode( null, user, visible, nobody ) != "0" ) errors.Add( "Buddy marks were reversed, shown for a hidden player or simulated for an unavailable integration." );
 	}
 
 	static void Sharing( List<string> errors )
@@ -177,8 +178,15 @@ public sealed class SBPublicGroupTests
 		policy.Open( disk, "hidden.roles", 102 );
 		policy.Resolve( producers, approved );
 		if ( !approved.ContainsKey( "Runner.Team" ) || approved["Runner.Team"] != Gate ) errors.Add( "Saving or reloading bypassed the producer's permission." );
+		var log = new List<string>();
+		System.Func<bool> refuse = () => false;
+		System.Func<bool> record = () => { log.Add( policy.Paths.Contains( "Runner.Stamina" ) ? "late" : "intent" ); return true; };
+		System.Action<string> outcome = result => log.Add( result );
+		if ( policy.Change( disk, "Runner.Stamina", true, refuse, outcome ) == "" || policy.Paths.Contains( "Runner.Stamina" ) || log.Count != 0 ) errors.Add( "A property was shared without an audit entry." );
+		if ( policy.Change( disk, "Runner.Stamina", true, record, outcome ) != "" || !policy.Paths.Contains( "Runner.Stamina" ) || string.Join( "|", log ) != "intent|" ) errors.Add( "Sharing did not record its intent before the change." );
+		log.Clear();
 		disk.CutWrites = true;
-		if ( policy.Save( disk, "Runner.Stamina", true ) == "" || policy.Paths.Contains( "Runner.Stamina" ) ) errors.Add( "Failed write enabled a property." );
+		if ( policy.Change( disk, "Runner.Speed", true, record, outcome ) == "" || policy.Paths.Contains( "Runner.Speed" ) || log.Count != 2 || log[1] == "" ) errors.Add( "Failed write enabled a property or was recorded as a success." );
 	}
 
 	public static List<string> Run()

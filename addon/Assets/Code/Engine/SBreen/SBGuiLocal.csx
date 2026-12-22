@@ -45,11 +45,48 @@ public sealed class SBGuiLocal : SBHost
 
 	public override int Withdrawal => _localWithdrawal + (_public is null ? 0 : _public.Withdrawal);
 	public int FullWithdrawal => _public is null ? 0 : _public.FullWithdrawal;
-	public bool Withdrawn( string subject ) => !string.IsNullOrEmpty( subject ) && _withdrawn.Contains( subject );
+	// An empty subject is the viewer: a HUD that binds their own values.
+	public bool Withdrawn( string subject ) => _withdrawn.Count > 0 && _withdrawn.Contains( subject == "" ? SuperuserHostState.PlayerId( Connection.Local ) ?? "" : subject );
 	public SBGuiLocal Authority() => _hub.Gui.Find( _program.Id )?.Reader;
+
+	SuperuserMenuRoot _menu;
+	Dictionary<string, string> _offline;
+
+	public void Remember( SuperuserMenuRoot menu, string id, string name )
+	{
+		if ( menu is null || !menu.IsOpen || !menu.Allowed( "players" ) || !SuperuserSteamId.IsValid( id ) ) return;
+		_menu = menu;
+		_offline ??= new Dictionary<string, string>();
+		if ( _offline.Count >= 64 && !_offline.ContainsKey( id ) ) _offline.Clear();
+		_offline[id] = SBChatText.Clean( name, 64 );
+	}
+
+	public override string Title( string kind, string key )
+	{
+		if ( kind == "stat" )
+		{
+			if ( key == "distance" ) return "Distance";
+			if ( key == "aimed" ) return "Looking at player";
+			if ( key == "clear" ) return "In clear view";
+			var stats = Authority()?.Choices;
+			return stats is not null && stats.ContainsKey( key ) ? stats[key] : "";
+		}
+		if ( kind != "player" || !SuperuserSteamId.IsValid( key ) ) return "";
+		if ( !_host.IsValid() ) _host = SuperuserHost.Find( _hub.Scene );
+		if ( !_host.IsValid() || _host.Vanish.IsVanished( key ) ) return "";
+		foreach ( var player in Connection.All )
+		{
+			if ( SuperuserHostState.PlayerId( player ) != key ) continue;
+			return _host.Vanish.IsOnlineVanished( player ) ? "" : SBChatText.Clean( player.DisplayName, 64 );
+		}
+		if ( _offline is null || !_offline.ContainsKey( key ) || !_menu.IsValid() || !_menu.IsOpen || !_menu.Allowed( "players" ) ) return "";
+		return _offline[key];
+	}
 
 	public void Withdraw()
 	{
+		_offline?.Clear();
+		_menu = null;
 		_public?.Clear();
 		foreach ( var cell in _anonymous.Values ) cell.Clear();
 		_anonymous.Clear();
