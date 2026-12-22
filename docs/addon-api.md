@@ -19,7 +19,7 @@ Two complete addons are in [`examples`](../examples): [Dice](../examples/minimal
 ## How it works
 
 - You write one class derived from `SuperuserModule`. The server makes one object of it.
-- **Your addon starts off.** Superuser lists it in **Modules > Installed** with the Steam logo and its Workshop ID. An owner reads what it asks for and turns it on. Superuser remembers that, and asks again when the Workshop item or the permissions you declare change.
+- **Your addon starts off.** Superuser lists it in **Modules > Installed** with the Steam logo and its Workshop ID, or with a globe when it can't tell where the addon comes from. An owner reads what it asks for and turns it on. Superuser remembers that, and asks again when the Workshop item or the permissions you declare change.
 - **Off means "not connected to Superuser", not "not running".** s&box runs the code of every mounted addon. Your own components and static constructors run whether or not Superuser is there or an owner turned your addon on.
 - What you register in `Start` goes away by itself when the addon stops: when an owner turns it off, when scripts reload and when the map changes.
 - An addon whose `OnTick` fails 30 times in a minute, or uses more than 2.5 seconds within 10 seconds, is stopped. Superuser and the other addons keep running. An owner can turn it off and on to try again.
@@ -93,7 +93,7 @@ if ( TypeLibrary.GetType( "Superuser" ) is not null && Superuser.IsReady() ) Sup
 
 The names listed in the [reference](#reference) are the contract. They keep working for as long as the API version is supported. Anything else in Superuser's code can change with any update, also when your script can reach it.
 
-An addon written for Superuser's first C# API, before 2.0, also uses version 1. Most load again without a change, and an owner has to turn them on.
+An addon written for Superuser's first C# API also uses version 1. Most load again without a change, and an owner has to turn them on.
 
 ## Rules that keep addons apart
 
@@ -250,7 +250,7 @@ Superuser.Command( new SuperuserCommandDescriptor( "arena", "arena.open", "Send 
 	.Argument( SuperuserArgumentDescriptor.Duration( "length", "For how long." ).Optional() ) );
 ```
 
-- `Superuser.Permission( key, title, description, defaultRank )`, and the same with a `category` at the end. The key starts with your ID and must be in `Permissions()`. `defaultRank` is `player`, `moderator`, `admin` or `""` for nobody. It counts only the first time a server sees the key; after that, owners decide in **Ranks**.
+- `Superuser.Permission( key, title, description, defaultRank )`, and the same with a `category` at the end. The key starts with your ID. If `Permissions()` names any permissions, the key must be one of them. `defaultRank` is `player`, `moderator`, `admin` or `""` for nobody. It counts only the first time a server sees the key; after that, owners decide in **Ranks**.
 - `Superuser.Command( descriptor )`. The permission must be registered first. Superuser checks the permission, the arguments and, for a punitive player argument, the rank of the target before it calls `OnCommand`.
 
 | Descriptor member | Meaning |
@@ -347,7 +347,7 @@ public sealed class ArenaPage : SuperuserPanel
 | `Addon`, `SteamId` | Your ID, and on a profile tab the player. |
 | `Ask( route, body, answered )` | Asks your route by its short name. |
 | `Has( permission )` | Whether this staff member holds it. For hiding buttons only: the server decides. Always false on a HUD. |
-| `Toast( text, tone )`, `Confirm( title, text, button, confirmed )` | A short notice; a question before something final. Both name your addon. |
+| `Toast( text, tone )`, `Confirm( title, text, button, confirmed )` | A short notice, with the tone `ok`, `info`, `warn` or `error`, but not on a HUD; a question before something final. Both name your addon. |
 | `OpenCommand( command, values )` | Opens Superuser's form for one of your commands, with the values filled in. Staff see your addon's name, what it may do for them and every value, and run it themselves. It opens once for each click on a button of your panel, or on the answer to `Confirm`. For a command with an argument that is hidden, such as a `password`, it opens only without values. |
 | `Column`, `Row( parent )`, `Card( parent, title )` | Containers with the menu's spacing. |
 | `Heading`, `Text`, `Empty( parent, text )`, `Stat( parent, label, value )`, `Badge( parent, text, tone )` | Text. Tones: `ok`, `info`, `warn`, `error`, `muted`. |
