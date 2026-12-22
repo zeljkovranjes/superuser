@@ -462,6 +462,11 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 	public void OnChatMessage( ChatMessageEvent e )
 	{
 		if ( e is null || e.Suppress ) return;
+		if ( e.Sender is null && Vanish.HidesDeparture( e.Message ) )
+		{
+			e.Suppress = true;
+			return;
+		}
 		if ( e.Sender is null || !IsHostMachine() )
 		{
 			if ( e.RecipientFilter is null ) _chatClient.Native( this, e );
