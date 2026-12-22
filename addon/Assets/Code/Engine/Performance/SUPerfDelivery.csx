@@ -114,7 +114,8 @@ public sealed class SUPerfDelivery
 			Page.Values["owned"] = _survey.Ownership ? "true" : "false";
 			Page.Values["uptime"] = (SuperuserHostState.Now() - host.State.Menu.Started).ToString();
 			Page.Values["now"] = server.History.Row( 0 ).ToJsonString();
-			if ( Content.Tab == "physics" ) Page.Values["clustersTotal"] = _survey.Clusters.Count.ToString();
+			// Counting a pile that was left out because its owner vanished would give them away.
+			if ( Content.Tab == "physics" ) Page.Values["clustersTotal"] = (_survey.Clusters.Count <= SUPerfSource.MostClusters ? Page.Logs["clusters"].Items.Count : _survey.Clusters.Count( x => !x.Hidden( host.State ) )).ToString();
 			return;
 		}
 		Page.Values["summary"] = "[" + SUPerfSnapshot.Summary( server, _survey, Content.Seconds, false, _source.Limited ).ToJsonString() + "]";

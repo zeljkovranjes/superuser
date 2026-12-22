@@ -28,8 +28,9 @@ public sealed class SUPerfServer
 
 	public bool Watching( SUPerfLease lease ) => lease.Until > RealTime.NowDouble && _viewers.ContainsKey( lease.Viewer.Id ) && _viewers[lease.Viewer.Id] == lease;
 	public string AlertText = "Performance";
-	// Seconds of scanning, and of preparing pages, in one frame.
-	const double Slice = 0.00025;
+	// Seconds of this work in one frame. Twice as long when frames are few, so pages stay current on a slow server.
+	double _slice = 0.00025;
+	int _turn;
 	// Refreshed once a second. Nearly every frame ends at this comparison.
 	double _limit = SUPerfFrames.DefaultLimit( -1 );
 	double _frameAt;
@@ -143,17 +144,20 @@ public sealed class SUPerfServer
 			_scanning = new SUPerfSurvey( host, now );
 		// One spike a frame, so a module that reads spike 0 in its event gets the spike it was told about.
 		if ( _captures.Count > 0 && Survey is not null && _captures[0]["at"].GetValue<double>() <= Survey.Started ) Capture( host );
-		// One kind of work a frame, whatever the size of the map and however many are watching.
-		var stop = now + Slice;
-		var streaming = (_publishing is not null || _publish.Count > 0) && Survey is not null;
-		if ( Network.Busy ) Network.Advance( host.State, now, stop );
-		else if ( Report is not null && Frame % 3 == 0 ) SUPerfActions.AdvanceReport( host, stop );
-		else if ( streaming && (_scanning is null || Frame % 2 == 0) ) Stream( host, now, stop );
-		else if ( _scanning is not null && _scanning.Advance( host, stop ) )
+		// One kind of work a frame, taking turns: at ten frames a second, none of them may keep another waiting for good.
+		var stop = now + _slice;
+		for ( int i = 0; i < 4; i++ )
 		{
+			_turn = (_turn + 1) % 4;
+			if ( _turn == 0 && Network.Busy ) { Network.Advance( host.State, now, stop ); return; }
+			if ( _turn == 1 && Report is not null ) { SUPerfActions.AdvanceReport( host, stop ); return; }
+			if ( _turn == 2 && Survey is not null && (_publishing is not null || _publish.Count > 0) ) { Stream( host, now, stop ); return; }
+			if ( _turn != 3 || _scanning is null ) continue;
+			if ( !_scanning.Advance( host, stop ) ) return;
 			_previousScan = Survey;
 			Survey = _scanning;
 			_scanning = null;
+			return;
 		}
 	}
 
@@ -256,6 +260,7 @@ public sealed class SUPerfServer
 		History.Set( 22, Stages.StepMs );
 		History.Set( 23, Stages.SceneMs );
 		History.Set( 24, elapsed * 1000 / _frames.Count );
+		_slice = _frames.Count < 25 * elapsed ? 0.0005 : 0.00025;
 		History.Set( 25, !scanned ? -1 : Survey.Limited ? 1 : 0 );
 		History.Set( 26, Survey is null ? -1 : now - Survey.Time );
 		History.Set( 27, load );
