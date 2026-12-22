@@ -6,12 +6,13 @@ public sealed class SBGameProps
 	const int GripLimit = 256;
 	Dictionary<Guid, Guid> _spawned = new Dictionary<Guid, Guid>();
 	Guid[] _recent;
+	GameObject[] _roots;
 	int _index;
 	Dictionary<Guid, int> _counts = new Dictionary<Guid, int>();
 	Dictionary<Guid, int> _frozen = new Dictionary<Guid, int>();
 	float _refresh;
 
-	// Ownable alone is not proof of a player spawn. Age out old IDs instead of retaining scene objects.
+	// Ownable alone is not spawn evidence. Breen blocks directory lookup by GUID, so keep the same bounded ring of root handles.
 	public void Record( Connection player, List<GameObject> objects )
 	{
 		if ( player is null ) return;
@@ -20,8 +21,10 @@ public sealed class SBGameProps
 			var item = objects[i];
 			if ( item is null || !item.IsValid() || !item.IsRoot || _spawned.ContainsKey( item.Id ) ) continue;
 			_recent ??= new Guid[ScanLimit];
+			_roots ??= new GameObject[ScanLimit];
 			_spawned.Remove( _recent[_index] );
 			_recent[_index] = item.Id;
+			_roots[_index] = item;
 			_index = (_index + 1) % ScanLimit;
 			_spawned[item.Id] = player.Id;
 		}
@@ -42,12 +45,11 @@ public sealed class SBGameProps
 		if ( job.Candidates is null )
 		{
 			job.Candidates = new List<GameObject>();
-			var scanned = 0;
-			foreach ( var claim in scene.GetAllComponents<Ownable>() )
+			for ( int i = 0; i < _spawned.Count; i++ )
 			{
-				if ( ++scanned > ScanLimit ) return SuperuserCommandResult.Refused( "conflict", "Too many ownership records to check safely." );
-				var root = claim.GameObject;
-				if ( _spawned.ContainsKey( root.Id ) && (target.Kind != "cluster" || target.Members.ContainsKey( root.Id )) ) job.Candidates.Add( root );
+				var root = _roots[i];
+				if ( !root.IsValid() || root.Id != _recent[i] || target.Kind == "cluster" && !target.Members.ContainsKey( root.Id ) ) continue;
+				job.Candidates.Add( root );
 			}
 		}
 		var held = new HashSet<Guid>();

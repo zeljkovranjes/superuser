@@ -17,7 +17,7 @@ public static class SUPerfActions
 		var now = RealTime.NowDouble;
 		var permission = SUPerfPolicy.Permission( verb );
 		var allowed = lease is not null && lease.Viewer == caller && lease.Actor == actor && lease.Until > now && now - lease.LastAction >= 0.25 && permission != "" && state.Has( actor, permission );
-		var target = allowed && lease.Targets.ContainsKey( token ) ? lease.Targets[token] : null;
+		var target = allowed ? lease.Resolve( token, now ) : null;
 		var emergency = permission == SuperuserPermissions.PerformanceEmergency;
 		if ( allowed && emergency && action != "" )
 		{
@@ -25,7 +25,7 @@ public static class SUPerfActions
 			lease.Confirm = null;
 			lease.ConfirmTarget = null;
 		}
-		if ( target is null || state.IsMigrated || host.Scene.IsLoading || !Current( host, actor, target, permission ) )
+		if ( target is null || target.Hidden( state ) || state.IsMigrated || host.Scene.IsLoading || !Current( host, actor, target, permission ) )
 		{
 			var reason = permission == "" || !state.Has( actor, permission ) ? "Permission denied." :
 				lease is not null && now - lease.LastAction < 0.25 ? "Please wait before trying again." :
@@ -100,8 +100,17 @@ public static class SUPerfActions
 		}
 		var job = new SUPerfJob { Caller = lease.Viewer, Actor = lease.Actor, Id = Guid.NewGuid().ToString(), Target = target, Verb = verb };
 		var targets = target.Kind == "player" ? new List<string> { target.Key } : new List<string>();
-		state.Journal.Begin( state.Audit( job.Id, SuperuserAuditStage.Intent, job.Actor, job.Caller.DisplayName, "performance", verb + " " + target.Key, targets, "", "" ) );
+		state.Audit( job.Id, SuperuserAuditStage.Intent, job.Actor, job.Caller.DisplayName, "performance", verb + " " + target.Key, targets, "", "" );
 		state.Performance.Job = job;
+	}
+
+	public static void Cancel( SuperuserHostState state )
+	{
+		var job = state.Performance.Job;
+		if ( job is null ) return;
+		state.Performance.Job = null;
+		var targets = job.Target.Kind == "player" ? new List<string> { job.Target.Key } : new List<string>();
+		state.Audit( job.Id, SuperuserAuditStage.Outcome, job.Actor, job.Caller.DisplayName, "performance", job.Verb + " " + job.Target.Key, targets, "cancelled", $"Scene changed after {job.Changed} player spawns." );
 	}
 
 	public static void Advance( SuperuserHost host )
@@ -118,7 +127,7 @@ public static class SUPerfActions
 		var targets = job.Target.Kind == "player" ? new List<string> { job.Target.Key } : new List<string>();
 		var label = job.Verb + " " + job.Target.Key;
 		var message = $"Changed {job.Changed} player spawns. " + result.Message;
-		state.Journal.End( state.Store, state.Audit( job.Id, SuperuserAuditStage.Outcome, job.Actor, caller.DisplayName, "performance", label, targets, result.Outcome, message ) );
+		state.Audit( job.Id, SuperuserAuditStage.Outcome, job.Actor, caller.DisplayName, "performance", label, targets, result.Outcome, message );
 		state.Activity.Write( state, "performance", caller, label + " · " + message, job.Target.Player, "" );
 		if ( active ) state.Notify( host, caller, "Performance: " + message );
 	}

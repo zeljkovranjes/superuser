@@ -1,8 +1,15 @@
-/// <summary>One recycled texture for all traces. Only actionable spike pins are panels.</summary>
+/// <summary>A single bitmap for the traces. Labels and clickable pins use screen-space panels.</summary>
 public sealed class SUPerfChart : Sandbox.UI.Panel
 {
 	Bitmap _ink;
 	Texture _texture;
+	Sandbox.UI.Panel _surface;
+	Sandbox.UI.Label _upper;
+	Sandbox.UI.Label _middle;
+	Sandbox.UI.Label _start;
+	double _end;
+	double _seconds;
+	float _high;
 	public System.Action<JsonObject> Inspect;
 	public bool Mini;
 	public double Selected = -1;
@@ -10,103 +17,176 @@ public sealed class SUPerfChart : Sandbox.UI.Panel
 
 	public override void OnDeleted()
 	{
-		Style.BackgroundImage = null;
 		_texture?.Dispose();
 		_ink?.Dispose();
 		base.OnDeleted();
 	}
 
+	public static Color Ink( int series )
+	{
+		switch ( series )
+		{
+			case 1: return new Color( 0.47f, 0.85f, 0.80f );
+			case 2: return new Color( 0.38f, 0.65f, 1f );
+			case 3: return new Color( 1f, 0.71f, 0.25f );
+			case 4: return new Color( 0.89f, 0.91f, 0.97f );
+			case 5: return new Color( 0.72f, 0.56f, 1f );
+			case 6: return new Color( 0.97f, 0.37f, 0.33f );
+			case 7: return new Color( 0.28f, 0.32f, 0.37f );
+			case 8: return new Color( 1f, 0.45f, 0.76f );
+			case 9: return new Color( 0.65f, 0.86f, 0.34f );
+			case 10: return new Color( 0.61f, 0.69f, 0.79f );
+			case 11: return new Color( 0.18f, 0.8f, 0.43f );
+			case 12: return new Color( 0.32f, 0.87f, 1f );
+			case 13: return new Color( 0.85f, 0.41f, 0.94f );
+			case 14: return new Color( 0.97f, 0.95f, 0.46f );
+			default: return new Color( 0.86f, 0.66f, 0.69f );
+		}
+	}
+
+	public static void Chip( Sandbox.UI.Panel strip, int series, string name, string value )
+	{
+		var chip = strip.AddChild<Sandbox.UI.Panel>( "perf-chip" );
+		if ( series > 0 ) chip.AddChild<Sandbox.UI.Panel>( "perf-dot" ).Style.BackgroundColor = Ink( series );
+		chip.AddChild( new Sandbox.UI.Label( series < 8 ? SuperuserLocale.Text( name ) : name ) );
+		chip.AddChild( new Sandbox.UI.Label( value, "perf-amount" ) );
+	}
+
+	void CreatePlot()
+	{
+		var plot = AddChild<Sandbox.UI.Panel>( "perf-plot" );
+		if ( !Mini )
+		{
+			var axis = plot.AddChild<Sandbox.UI.Panel>( "perf-y" );
+			_upper = axis.AddChild( new Sandbox.UI.Label( "" ) );
+			_middle = axis.AddChild( new Sandbox.UI.Label( "" ) );
+			axis.AddChild( new Sandbox.UI.Label( "0" ) );
+		}
+		_surface = plot.AddChild<Sandbox.UI.Panel>( "perf-surface" );
+		if ( !Mini )
+		{
+			var time = AddChild<Sandbox.UI.Panel>( "perf-x" );
+			_start = time.AddChild( new Sandbox.UI.Label( "" ) );
+			time.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Now" ) ) );
+		}
+		_ink = new Bitmap( Mini ? 360 : 1000, Mini ? 60 : 320, false );
+		_ink.SetAntialias( true );
+	}
+
+	float X( double time ) => 0.018f + 0.964f * (float)Math.Clamp( 1 - (_end - time) / _seconds, 0.0, 1.0 );
+	float Y( float ms ) => 0.96f - 0.92f * ms / _high;
 	public void Plot( JsonObject snapshot )
 	{
 		var points = snapshot["timeline"] as JsonArray;
 		if ( points is null || points.Count == 0 ) return;
-		if ( _ink is null )
-		{
-			_ink = new Bitmap( Mini ? 360 : 1000, Mini ? 52 : 260, false );
-			_ink.SetAntialias( true );
-		}
+		if ( _ink is null ) CreatePlot();
+		_surface.DeleteChildren( true );
 		_ink.Clear( Color.Transparent );
-		DeleteChildren( true );
 		var width = (float)_ink.Width;
 		var height = (float)_ink.Height;
-		var budget = (float)SUPerfSection.Number( snapshot["summary"][0], "budgetMs" );
-		var high = MathF.Max( 1, budget );
-		foreach ( var point in points ) high = MathF.Max( high, point[4].GetValue<float>() );
-		var scale = (height - 10f) / (high * 1.18f);
+		var summary = snapshot["summary"][0];
+		var budget = (float)SUPerfSection.Number( summary, "budgetMs" );
+		_end = points[points.Count - 1][0].GetValue<double>();
+		_seconds = SUPerfSection.Number( summary, "windowSec" );
+		_high = MathF.Max( 1, budget );
+		foreach ( var point in points ) _high = MathF.Max( _high, point[4].GetValue<float>() );
+		_high = MathF.Ceiling( _high * 1.08f / 10 ) * 10;
 		if ( !Mini )
 		{
-			_ink.SetPen( Color.White.WithAlpha( 0.07f ), 1f );
-			for ( int j = 1; j < 5; j++ ) _ink.DrawLine( new Vector2( 0, j * height / 5f ), new Vector2( width, j * height / 5f ) );
-			for ( int j = 1; j < 10; j++ ) _ink.DrawLine( new Vector2( j * width / 10f, 0 ), new Vector2( j * width / 10f, height ) );
+			_upper.Text = _high + " ms";
+			_middle.Text = (_high / 2).ToString();
+			_start.Text = "−" + _seconds + " s";
+			_ink.SetPen( Color.White.WithAlpha( 0.09f ), 1f );
+			for ( int j = 0; j <= 4; j++ )
+			{
+				var y = height * Y( j * _high / 4 );
+				_ink.DrawLine( new Vector2( 0, y ), new Vector2( width, y ) );
+			}
 		}
 		if ( budget > 0 )
-			{
-				var y = height - 5f - budget * scale;
-				_ink.SetPen( new Color( 0.92f, 0.37f, 0.32f ), 2f );
-				for ( float x = 0; x < width; x += 15f ) _ink.DrawLine( new Vector2( x, y ), new Vector2( x + 8f, y ) );
-			}
-		Trace( points, 4, scale, new Color( 0.82f, 0.88f, 0.96f, 0.65f ) );
+		{
+			var y = height * Y( budget );
+			_ink.SetPen( Ink( 6 ), 2f );
+			for ( float x = 0; x < width; x += 15f ) _ink.DrawLine( new Vector2( x, y ), new Vector2( x + 8f, y ) );
+		}
+		Trace( points, 4 );
 		if ( !Mini )
 		{
-			Trace( points, 2, scale, new Color( 0.45f, 0.62f, 1f ) );
-			Trace( points, 3, scale, new Color( 0.95f, 0.68f, 0.27f ) );
+			Trace( points, 2 );
+			Trace( points, 3 );
+			Trace( points, 5 );
+			Gauges( snapshot["custom"] as JsonArray );
+			Pins( points, snapshot["spikes"] as JsonArray );
 		}
-		Trace( points, 1, scale, new Color( 0.47f, 0.85f, 0.8f ) );
-		if ( !Mini ) Gauges( snapshot["custom"] as JsonArray );
-		if ( !Mini )
-		{
-			var first = points[0][0].GetValue<double>();
-			var last = points[points.Count - 1][0].GetValue<double>();
-			var previous = 2f;
-			var group = new List<JsonObject>();
-			var gap = 22f / MathF.Max( 250, Box.Rect.Width * ScaleFromScreen );
-			var axis = AddChild( new Sandbox.UI.Label( MathF.Ceiling( high ) + " ms", "perf-axis" ) );
-			axis.Tooltip = SuperuserLocale.Text( "Peak · Frame · Physics · sBreen · Tick budget" );
-			AddChild( new Sandbox.UI.Label( "−" + Math.Round( last - first ) + " s", "perf-axis perf-start" ) );
-			AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Now" ), "perf-axis perf-end" ) );
-			foreach ( var spike in snapshot["spikes"] as JsonArray )
-			{
-				var t = SUPerfSection.Number( spike, "at" );
-				var x = (float)Math.Clamp( (t - first) / Math.Max( last - first, 0.001 ), 0.015, 0.985 );
-				if ( previous - x < gap ) { group.Add( spike as JsonObject ); continue; }
-				if ( group.Count > 0 ) Pin( group, previous );
-				group = new List<JsonObject> { spike as JsonObject };
-				previous = x;
-				_ink.SetPen( new Color( 1f, 0.42f, 0.35f, 0.6f ), 1.5f );
-				_ink.DrawLine( new Vector2( x * width, 14 ), new Vector2( x * width, height ) );
-				_ink.SetFill( new Color( 1f, 0.42f, 0.35f ) );
-				_ink.DrawCircle( new Vector2( x * width, 12 ), 7f );
-			}
-			if ( group.Count > 0 ) Pin( group, previous );
-		}
-		if ( _texture is null ) { _texture = _ink.ToTexture( false ); Style.BackgroundImage = _texture; }
+		Trace( points, 1 );
+		if ( _texture is null ) { _texture = _ink.ToTexture( false ); _surface.Style.BackgroundImage = _texture; }
 		else _texture.Update( _ink );
 	}
 
-	// Custom gauges need independent ranges: metres or counts must never change the millisecond axis.
+	void Trace( JsonArray points, int column )
+	{
+		_ink.SetPen( Ink( column ), 2.5f );
+		var previous = Vector2.Zero;
+		for ( int i = 0; i < points.Count; i++ )
+		{
+			var row = points[i];
+			var value = column == 5 ? MathF.Max( 0, row[1].GetValue<float>() - row[2].GetValue<float>() - MathF.Max( 0, row[3].GetValue<float>() ) ) : row[column].GetValue<float>();
+			var point = new Vector2( _ink.Width * X( row[0].GetValue<double>() ), _ink.Height * Y( value ) );
+			if ( i > 0 ) _ink.DrawLine( previous, point );
+			previous = point;
+		}
+	}
+
 	void Gauges( JsonArray gauges )
 	{
-		var index = 0;
+		var index = 8;
 		foreach ( var item in gauges )
 		{
 			var values = item["values"] as JsonArray;
 			if ( values.Count == 0 ) continue;
 			var high = 0.001f;
 			foreach ( var value in values ) high = MathF.Max( high, MathF.Abs( value.GetValue<float>() ) );
-			_ink.SetPen( new Color( 0.99f, 0.72f - index * 0.06f, 0.36f + index * 0.08f, 0.9f ), 2f );
+			_ink.SetPen( Ink( index++ ), 2f );
 			var last = Vector2.Zero;
 			for ( int i = 0; i < values.Count; i++ )
 			{
-				var x = _ink.Width * (float)i / Math.Max( 1, values.Count - 1 );
-				var point = new Vector2( x, _ink.Height - 40f - values[i].GetValue<float>() / high * 32f );
+				var x = _ink.Width * X( item["times"][i].GetValue<double>() );
+				var point = new Vector2( x, _ink.Height * (0.75f - values[i].GetValue<float>() / high * 0.15f) );
 				if ( i > 0 ) _ink.DrawLine( last, point );
 				last = point;
 			}
-			index++;
 		}
 	}
 
-	void Pin( List<JsonObject> group, float x )
+	void Pins( JsonArray points, JsonArray spikes )
+	{
+		var group = new List<JsonObject>();
+		var gap = 16f / MathF.Max( 240, _surface.Box.Rect.Width * ScaleFromScreen );
+		var column = points.Count - 1;
+		var previous = 2f;
+		var peak = -1f;
+		var x = 0f;
+		foreach ( var spike in spikes )
+		{
+			// Timeline points are bucket ends. Both marker coordinates use the actual plotted peak.
+			var at = SUPerfSection.Number( spike, "at" );
+			while ( column > 0 && points[column - 1][0].GetValue<double>() >= at - 0.0005 ) column--;
+			var next = X( points[column][0].GetValue<double>() );
+			if ( previous - next >= gap && group.Count > 0 )
+			{
+				Pin( group, x, Y( peak ) );
+				group = new List<JsonObject>();
+				peak = -1;
+			}
+			group.Add( spike as JsonObject );
+			previous = next;
+			var value = points[column][4].GetValue<float>();
+			if ( value > peak ) { peak = value; x = next; }
+		}
+		if ( group.Count > 0 ) Pin( group, x, Y( peak ) );
+	}
+
+	void Pin( List<JsonObject> group, float x, float y )
 	{
 		var index = 0;
 		var selected = false;
@@ -116,21 +196,11 @@ public sealed class SUPerfChart : Sandbox.UI.Panel
 			if ( SUPerfSection.Number( group[i], "ms" ) > SUPerfSection.Number( group[index], "ms" ) ) index = i;
 		}
 		System.Action open = () => { Inspect( group[index] ); index = (index + 1) % group.Count; };
-		var pin = AddChild( new SuperuserButton( group.Count > 1 ? group.Count.ToString() : "", "perf-pin", open ) );
+		var pin = _surface.AddChild( new SuperuserButton( group.Count > 1 ? group.Count.ToString() : "", "ghost", open ) );
+		pin.AddClass( "perf-pin" );
 		pin.SetClass( "perf-selected", selected );
-		pin.Tooltip = group[index]["ms"].ToString() + " ms · " + SuperuserLocale.Text( "Inspect frame" );
+		pin.Tooltip = SUPerfSection.Value( group[index], "ms" ) + " ms · " + SuperuserLocale.Text( "Inspect frame" );
 		pin.Style.Left = Sandbox.UI.Length.Percent( x * 100 );
-	}
-
-	void Trace( JsonArray points, int column, float scale, Color color )
-	{
-		_ink.SetPen( color, 2.8f );
-		var previous = Vector2.Zero;
-		for ( int i = 0; i < points.Count; i++ )
-		{
-			var point = new Vector2( _ink.Width * (float)i / Math.Max( 1, points.Count - 1 ), _ink.Height - 5f - points[i][column].GetValue<float>() * scale );
-			if ( i > 0 ) _ink.DrawLine( previous, point );
-			previous = point;
-		}
+		pin.Style.Top = Sandbox.UI.Length.Percent( y * 100 );
 	}
 }

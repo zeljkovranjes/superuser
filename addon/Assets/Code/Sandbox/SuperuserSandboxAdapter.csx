@@ -43,6 +43,7 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 	public SBGameContacts Contacts => _contacts;
 	public SBGameActions Actions => _actions;
 	public SBGameProps Props => _props ??= new SBGameProps();
+	public override bool ProfilePlayerObject( GameObject root ) => root.Components.Get<Player>( FindMode.EverythingInSelf ) is not null || root.Components.Get<PlayerData>( FindMode.EverythingInSelf ) is not null;
 	public override bool ProfileTravel() => true;
 	public override bool ProfileSpawnRecords() => true;
 	public override bool ProfileNpc( GameObject root ) => root.Components.Get<Sandbox.Npcs.BaseNpc>() is not null;

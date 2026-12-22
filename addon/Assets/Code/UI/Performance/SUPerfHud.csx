@@ -2,9 +2,9 @@ public sealed class SUPerfHud : Sandbox.UI.Panel
 {
 	public SuperuserMenuRoot Menu;
 	public SuperuserHost Host;
-	Sandbox.UI.Label _top;
-	Sandbox.UI.Label _bottom;
-	Sandbox.UI.Label _extra;
+	Sandbox.UI.Panel _top;
+	Sandbox.UI.Panel _bottom;
+	Sandbox.UI.Panel _extra;
 	SUPerfChart _chart;
 	int _revision = -1;
 	bool _held;
@@ -16,10 +16,10 @@ public sealed class SUPerfHud : Sandbox.UI.Panel
 	{
 		StyleSheet.Load( "/Code/UI/Performance/SUPerf.scss" );
 		AddClass( "perf-hud" );
-		_top = AddChild( new Sandbox.UI.Label( "Server performance", "perf-main" ) );
-		_bottom = AddChild( new Sandbox.UI.Label( "Waiting for a sample" ) );
+		_top = AddChild<Sandbox.UI.Panel>( "perf-strip" );
+		_bottom = AddChild<Sandbox.UI.Panel>( "perf-strip" );
 		_chart = AddChild( new SUPerfChart { Mini = true } );
-		_extra = AddChild( new Sandbox.UI.Label( "" ) );
+		_extra = AddChild<Sandbox.UI.Panel>( "perf-strip" );
 	}
 
 	protected override void OnMouseDown( Sandbox.UI.MousePanelEvent e )
@@ -64,10 +64,16 @@ public sealed class SUPerfHud : Sandbox.UI.Panel
 		_revision = client.Revision;
 		var latest = snapshot["now"];
 		var fps = client.Local is null ? "—" : Math.Round( client.Local.At( 0, 1 ) ).ToString();
-		_top.Text = "Tick " + SUPerfSection.Value( latest, "ticks" ) + "    Frame " + SUPerfSection.Value( latest, "frameMs" ) + " ms    FPS " + fps;
-		_bottom.Text = "Phys " + SUPerfSection.Value( latest, "stepMs" ) + " ms    Awake " + latest["awake"] + "    Entities " + latest["entities"];
-		_extra.Text = SUPerfSection.Gauges( snapshot, false );
-		_extra.SetClass( "perf-hidden", _extra.Text == "" );
+		_top.DeleteChildren( true );
+		_bottom.DeleteChildren( true );
+		SUPerfChart.Chip( _top, 0, "Tickrate", SUPerfSection.Value( latest, "ticks" ) );
+		SUPerfChart.Chip( _top, 1, "Frame", SUPerfSection.Value( latest, "frameMs" ) + " ms" );
+		SUPerfChart.Chip( _top, 0, "FPS", fps );
+		SUPerfChart.Chip( _bottom, 6, "Budget", SUPerfSection.Value( snapshot["summary"][0], "budgetMs" ) + " ms" );
+		SUPerfChart.Chip( _bottom, 0, "Physics", SUPerfSection.Value( latest, "stepMs" ) + " ms" );
+		SUPerfChart.Chip( _bottom, 0, "Awake", SUPerfSection.Value( latest, "awake" ) );
+		SUPerfChart.Chip( _bottom, 0, "Entities", SUPerfSection.Value( latest, "entities" ) );
+		SUPerfSection.Gauges( snapshot, _extra, false );
 		_chart.Plot( snapshot );
 	}
 

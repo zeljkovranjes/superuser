@@ -5,6 +5,9 @@ public sealed class SUPerfStages
 	IDisposable _after;
 	IDisposable _open;
 	IDisposable _close;
+	SUPerfServer _server;
+	double _scriptsAt;
+	public double PhysicsTotal => _physics;
 	double _physicsAt;
 	double _sceneAt;
 	double _physics;
@@ -15,8 +18,9 @@ public sealed class SUPerfStages
 	public double PhysicsMs => _frames == 0 ? -1 : _physics / _frames;
 	public double SceneMs => _frames == 0 ? -1 : _scene / _frames;
 
-	public void Attach( Scene scene )
+	public void Attach( Scene scene, SUPerfServer server )
 	{
+		_server = server;
 		System.Action before = BeforePhysics;
 		System.Action after = AfterPhysics;
 		System.Action start = BeforeUpdate;
@@ -34,10 +38,14 @@ public sealed class SUPerfStages
 		_open?.Dispose();
 		_close?.Dispose();
 	}
-	void BeforePhysics() => _physicsAt = RealTime.NowDouble;
+	void BeforePhysics()
+	{
+		_scriptsAt = _server.ScriptMs;
+		_physicsAt = RealTime.NowDouble;
+	}
 	void AfterPhysics()
 	{
-		_physics += (RealTime.NowDouble - _physicsAt) * 1000;
+		_physics += Math.Max( 0, (RealTime.NowDouble - _physicsAt) * 1000 - (_server.ScriptMs - _scriptsAt) );
 		_steps++;
 	}
 	void BeforeUpdate() => _sceneAt = RealTime.NowDouble;

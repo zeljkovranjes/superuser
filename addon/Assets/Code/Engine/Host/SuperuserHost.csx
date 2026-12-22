@@ -219,6 +219,7 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 		{
 			if ( _pendingChat.Count > 0 ) RecordPublicChat();
 			SBTrainingHost.Shutdown();
+			SUPerfActions.Cancel( _state );
 			_state.Performance.Stages.Release();
 			_state.Flush();
 		}

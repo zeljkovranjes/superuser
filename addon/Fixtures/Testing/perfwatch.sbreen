@@ -16,7 +16,8 @@ on("timer")(key) {
 }
 on("profiler.spike")(ms, awake) {
 	profiler.metric("hitch", ms);
-	print(profiler.detail("cause", 0));
+	let cause = profiler.detail("cause", 0);
+	print("Measured: {cause}");
 }
 on("profiler.health")(previous, current) { print("Health: {previous} to {current}"); }
 command "load"(target:player) {

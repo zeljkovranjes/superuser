@@ -17,6 +17,32 @@ public static class SUPerfTests
 		frames.Clear();
 		frames.Add( 2 );
 		if ( frames.P99 != 2 || SUPerfFrames.Spike( 30, 20, -1 ) || !SUPerfFrames.Spike( 31, 20, -1 ) || SUPerfFrames.Spike( 100, 20, 0 ) || !SUPerfFrames.Spike( 10, 20, 9 ) ) failures.Add( "Spike threshold, equality or reset is incorrect." );
+		if ( SUPerfPolicy.Permission( "highlight" ) != SuperuserPermissions.PerformanceAct ) failures.Add( "Viewers may not mark locations." );
+		if ( !SUPerfFrames.Outside( 52, 10, -1 ) || SUPerfFrames.Outside( 20, 10, 1 ) || SUPerfFrames.Spike( 22, 10, -1 ) || SUPerfFrames.Load( 125, 1.25 ) != 10 ) failures.Add( "Load or idle time was confused with tick duration." );
+		var hitch = new JsonObject();
+		hitch["ms"] = JsonValue.Create( 86.0 );
+		hitch["gameMs"] = JsonValue.Create( 84.0 );
+		hitch["physicsMs"] = JsonValue.Create( 1.0 );
+		hitch["scriptMs"] = JsonValue.Create( 1.0 );
+		hitch["part"] = JsonValue.Create( SUPerfReason.Dominant( 1, 1, 84, 1, 1, 2 ) );
+		hitch["change"] = JsonValue.Create( 160 );
+		hitch["likelyPile"] = JsonValue.Create( "1, 2, 3" );
+		hitch["likelyOwner"] = JsonValue.Create( "Guest" );
+		if ( SUPerfReason.Describe( hitch ) != "Mostly game code: 84 of 86 ms. s&box doesn't let addons see which component." || SUPerfReason.Change( hitch ) != "160 more objects since the last scan" ) failures.Add( "A nearby pile or burst was blamed for unrelated game work." );
+		hitch["part"] = JsonValue.Create( SUPerfReason.Dominant( 61, 1, 16, 1, 1, 2 ) );
+		hitch["physicsMs"] = JsonValue.Create( 61.0 );
+		hitch["ms"] = JsonValue.Create( 78.0 );
+		if ( SUPerfReason.Describe( hitch ) != "Mostly physics: 61 of 78 ms" || SUPerfReason.Context( hitch ) != "Likely pile at 1, 2, 3 (Guest)" || !SUPerfReason.LikelyPile( "physics", 18, 20, false, 1 ) || SUPerfReason.LikelyPile( "physics", 10, 20, false, 1 ) || SUPerfReason.LikelyPile( "game", 20, 20, false, 1 ) || SUPerfReason.LikelyPile( "physics", 20, 20, false, 7 ) ) failures.Add( "Pile evidence is ambiguous or stale." );
+		hitch["part"] = JsonValue.Create( SUPerfReason.Dominant( 1, 40, 11, 1, 1, 2 ) );
+		hitch["ms"] = JsonValue.Create( 52.0 );
+		hitch["scriptMs"] = JsonValue.Create( 40.0 );
+		var moduleCosts = new JsonArray();
+		var cost = new JsonObject();
+		cost["name"] = JsonValue.Create( "perfwatch" );
+		cost["ms"] = JsonValue.Create( 40.0 );
+		moduleCosts.Add( cost );
+		hitch["modules"] = moduleCosts;
+		if ( SUPerfReason.Describe( hitch ) != "Mostly module perfwatch: 40 of 52 ms" || SUPerfReason.Dominant( 20, 20, 1, 1, 1, 1 ) != "" ) failures.Add( "Exclusive module work or an unclear cause was misclassified." );
 		var distribution = new SUPerfDistribution();
 		for ( int j = 1; j <= 2; j++ )
 		{
@@ -32,10 +58,11 @@ public static class SUPerfTests
 		if ( distribution.Stats( 60 )["peakMs"].GetValue<double>() != 2 || distribution.Stats( 300 )["peakMs"].GetValue<double>() != 70 || distribution.Stats( 300 )["p99Ms"].GetValue<double>() != 2 ) failures.Add( "Frame peak or nearest rank did not follow the selected window." );
 		var grid = new SUPerfGrid();
 		for ( int i = 0; i < 5; i++ ) grid.Include( new Vector3( -1 - i, 25, 10 ), 0, i < 3 ? "a" : "b" );
-		grid.Include( new Vector3( 1, 25, 10 ), 900, "b" );
+		grid.Include( new Vector3( 1, 25, 10 ), 900, "a" );
 		var groups = grid.Hot();
-		if ( groups.Count != 1 || groups[0].Owner != "a" || groups[0].Center.x != -3 || groups[0].Count != 5 ) failures.Add( "Negative cell, centroid or primary owner failed." );
-		grid.Include( new Vector3( 2, 25, 10 ), 900, "b" );
+		if ( groups.Count != 1 || groups[0].Owner != "a" || Math.Abs( groups[0].Center.x + 14f / 6 ) > 0.001 || groups[0].Count != 6 ) failures.Add( "A pile across a cell border was split." );
+		grid.Include( new Vector3( 452, 25, 10 ), 900, "b" );
+		grid.Include( new Vector3( 456, 25, 10 ), 900, "b" );
 		if ( grid.Hot().Count != 2 ) failures.Add( "High-speed cluster missed." );
 		var other = new Vector3( 200, 200, 0 );
 		grid.Include( other, 0, null );

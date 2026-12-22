@@ -51,6 +51,9 @@ public sealed class SUPerfNetwork
 			var received = (double)player.MessagesRecieved;
 			var ping = (double)player.Ping;
 			var row = new JsonObject();
+			var subjects = new JsonArray();
+			subjects.Add( JsonValue.Create( id ) );
+			row["subjects"] = subjects;
 			row["name"] = JsonValue.Create( SBChatText.Clean( player.DisplayName, 48 ) );
 			row["pingMs"] = JsonValue.Create( ping );
 			row["jitterMs"] = peer.Started ? JsonValue.Create( Math.Abs( ping - peer.Ping ) ) : null;

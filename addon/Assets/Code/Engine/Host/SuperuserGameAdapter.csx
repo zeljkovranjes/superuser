@@ -29,6 +29,7 @@ public class SuperuserGameAdapter : Component
 
 	public virtual Connection ScriptOwner( GameObject target ) => null;
 	/// <summary>True only if ScriptTravel moves the caller safely. Otherwise use a root PlayerController.</summary>
+	public virtual bool ProfilePlayerObject( GameObject root ) => false;
 	public virtual bool ProfileTravel() => false;
 	/// <summary>Opt in only with authoritative spawn records, ProfileOwner and a guarded ProfileChange implementation.</summary>
 	public virtual bool ProfileSpawnRecords() => false;

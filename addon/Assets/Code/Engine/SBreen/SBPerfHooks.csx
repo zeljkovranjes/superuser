@@ -46,10 +46,11 @@ public sealed class SBPerfHooks
 			var spikes = script.State.Performance.Spikes;
 			if ( !_reads.Allow( now ) || offset < 0 || offset >= spikes.Count ) return SBDataValue.Text( "" );
 			var spike = spikes[spikes.Count - 1 - (int)offset];
-			if ( key == "cause" ) return SBDataValue.Text( spike["cause"].ToString() );
+			if ( (key == "likelyOwner" || key == "likelyPile") && (spike["clusters"] as JsonArray).Count > 0 && SUPerfSnapshot.Hidden( script.State, spike["clusters"][0] ) ) return SBDataValue.Text( "" );
+			if ( key == "cause" || key == "part" || key == "change" || key == "scanOffsetSec" || key == "likelyPile" || key == "likelyOwner" ) return SBDataValue.Text( spike[key]?.ToString() ?? "" );
 			var source = key == "owner" ? "players" : key == "cluster" ? "clusters" : key == "model" ? "models" : key == "module" ? "modules" : "";
 			var rows = spike[source] as JsonArray;
-			return SBDataValue.Text( rows is null || rows.Count == 0 ? "" : rows[0][key == "cluster" ? "position" : "name"].ToString() );
+			return SBDataValue.Text( rows is null || rows.Count == 0 || SUPerfSnapshot.Hidden( script.State, rows[0] ) ? "" : rows[0][key == "cluster" ? "position" : "name"].ToString() );
 		}
 		if ( name == "profiler.alert" )
 		{
@@ -122,7 +123,6 @@ public sealed class SBPerfCost
 	double _total;
 	double _peak;
 	int _calls;
-	public double LastTotal;
 	public void Record( double ms )
 	{
 		_total += ms;
@@ -137,7 +137,6 @@ public sealed class SBPerfCost
 		_costs.Set( 3, _calls );
 		_costs.Set( 4, elapsed );
 		_costs.Set( 5, ticks );
-		LastTotal = _total;
 		_total = 0;
 		_peak = 0;
 		_calls = 0;

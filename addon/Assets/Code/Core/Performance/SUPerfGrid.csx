@@ -8,6 +8,7 @@ public sealed class SUPerfCell
 	public int Deep;
 	public string Owner = "";
 	public int Most;
+	public List<Vector3> Keys;
 	Dictionary<string, int> _owners;
 	public Vector3 Center => Sum / Count;
 	public int Minimum = 5;
@@ -19,11 +20,28 @@ public sealed class SUPerfCell
 		Sum += position;
 		Count++;
 		if ( speed >= Speed ) Fast++;
-		if ( string.IsNullOrEmpty( owner ) ) return;
+		if ( !string.IsNullOrEmpty( owner ) ) AddOwner( owner, 1 );
+	}
+
+	public void Merge( Vector3 key, SUPerfCell other )
+	{
+		Keys ??= new List<Vector3>();
+		Keys.Add( key );
+		Sum += other.Sum;
+		Count += other.Count;
+		Fast += other.Fast;
+		Tested += other.Tested;
+		Deep += other.Deep;
+		if ( other._owners is not null ) foreach ( var id in other._owners.Keys ) AddOwner( id, other._owners[id] );
+	}
+
+	void AddOwner( string owner, int count )
+	{
 		_owners ??= new Dictionary<string, int>();
-		var total = _owners.ContainsKey( owner ) ? _owners[owner] + 1 : 1;
+		var total = _owners.ContainsKey( owner ) ? _owners[owner] + count : count;
 		_owners[owner] = total;
 		if ( total > Most ) { Owner = owner; Most = total; }
+		else if ( total == Most && Owner != owner ) Owner = "";
 	}
 }
 
@@ -57,7 +75,30 @@ public sealed class SUPerfGrid
 	public List<SUPerfCell> Hot()
 	{
 		var result = new List<SUPerfCell>();
-		foreach ( var cell in _cells.Values ) if ( cell.Hot ) result.Add( cell );
+		// Merge neighbours whose centres are actually close, not every occupied adjacent cell.
+		var seen = new HashSet<Vector3>();
+		foreach ( var key in _cells.Keys )
+		{
+			if ( seen.Contains( key ) ) continue;
+			var group = new SUPerfCell { Minimum = Minimum };
+			group.Merge( key, _cells[key] );
+			seen.Add( key );
+			for ( int i = 0; i < group.Keys.Count; i++ )
+			{
+				var from = group.Keys[i];
+				var center = _cells[from].Center;
+				for ( int x = -1; x <= 1; x++ )
+				for ( int y = -1; y <= 1; y++ )
+				for ( int z = -1; z <= 1; z++ )
+				{
+					var next = from + new Vector3( x, y, z );
+					if ( !_cells.ContainsKey( next ) || seen.Contains( next ) || (_cells[next].Center - center).Length > 128 ) continue;
+					seen.Add( next );
+					group.Merge( next, _cells[next] );
+				}
+			}
+			if ( group.Hot ) result.Add( group );
+		}
 		result.Sort( ( a, b ) => b.Count - a.Count );
 		return result;
 	}

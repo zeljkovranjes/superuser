@@ -2,7 +2,7 @@
 public sealed class SUPerfWindow
 {
 	public const int Capacity = 900;
-	public static readonly string[] Fields = new string[] { "time", "ticks", "target", "frameMs", "peakMs", "p99Ms", "scriptMs", "awake", "bodies", "entities", "inKBs", "outKBs", "fps", "ping", "spikeMs", "props", "ragdolls", "particles", "decals", "joints", "npcs", "physicsMs", "stepMs", "sceneMs", "intervalMs", "limited", "scanAgeSec" };
+	public static readonly string[] Fields = new string[] { "time", "ticks", "target", "frameMs", "peakMs", "p99Ms", "scriptMs", "awake", "bodies", "entities", "inKBs", "outKBs", "fps", "ping", "spikeMs", "props", "ragdolls", "particles", "decals", "joints", "npcs", "physicsMs", "stepMs", "sceneMs", "intervalMs", "limited", "scanAgeSec", "loadPct", "longestIntervalMs" };
 	double[] _data;
 	int _width;
 	int _head = -1;
@@ -104,7 +104,10 @@ public sealed class SUPerfFrames
 		_high[_high.Length - 1] = 0;
 	}
 
-	public static bool Spike( double ms, double budget, double limit ) => limit > 0 && ms > limit || limit < 0 && budget > 0 && ms > budget * 1.5;
+	public static double DefaultLimit( double budget ) => Math.Max( budget, 1000.0 / 60 ) * 1.5;
+	public static bool Spike( double ms, double budget, double limit ) => limit > 0 && ms > limit || limit < 0 && ms > DefaultLimit( budget );
+	public static bool Outside( double gap, double budget, double limit ) => gap > 25 && Spike( gap, budget, limit );
+	public static double Load( double busyMs, double elapsedSeconds ) => busyMs / (elapsedSeconds * 10);
 	public static string Health( double average, double budget, bool spike, double warning ) => spike ? "Critical" :
 		warning > 0 && budget > 0 && average > warning * budget / 100 ? "Degraded" : "Healthy";
 }

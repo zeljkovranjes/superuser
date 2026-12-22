@@ -12,7 +12,7 @@ public sealed class SUPerfTables
 	List<Sandbox.UI.Label> _hookRows = new List<Sandbox.UI.Label>();
 	Dictionary<string, JsonNode> _rows = new Dictionary<string, JsonNode>();
 	Sandbox.UI.Panel _side;
-	Sandbox.UI.Label _status;
+	Sandbox.UI.Panel _status;
 
 	public SUPerfTables( SUPerfSection page, Sandbox.UI.Panel canvas, string tab )
 	{
@@ -21,31 +21,31 @@ public sealed class SUPerfTables
 		var column = canvas.AddChild<Sandbox.UI.Panel>( "perf-main-column" );
 		if ( tab == "modules" )
 		{
-			_search = SearchInput.Plain( column, "Search modules and components", "", 64 );
-			_first = Table( column, "sBreen module,Calls/s,ms/tick,Peak ms,Budget %", new float[] { 0, 74, 82, 84, 88 } );
+			_search = SearchInput.Plain( column, SuperuserLocale.Text( "Search modules and components" ), "", 64 );
+			_first = Table( column, "sBreen module,Calls/s,ms/tick,Peak ms,Budget %", new float[] { 0, 84, 92, 92, 98 } );
 			_first.Empty = SuperuserLocale.Text( "No installed modules" );
 			_second = Table( column, "C# component,Instances", new float[] { 0, 100 } );
 		}
 		if ( tab == "entities" )
 		{
-			_status = column.AddChild( new Sandbox.UI.Label( "", "perf-legend" ) );
-			_first = Table( column, "Player,Owned,Props,Awake,NPC,Rag ~,Cost ~%", new float[] { 0, 64, 60, 64, 52, 60, 74 } );
-			SectionHeader.Add( column, "Heavy models & prefabs" );
+			_status = column.AddChild<Sandbox.UI.Panel>( "perf-strip" );
+			_first = Table( column, "Player,Owned,Props,Awake,NPC,Ragdolls,Physics share", new float[] { 0, 68, 62, 68, 54, 82, 116 } );
+			SectionHeader.Add( column, SuperuserLocale.Text( "Heavy models & prefabs" ) );
 			_second = Table( column, "Path,Count,Awake,Owners", new float[] { 0, 72, 76, 140 } );
 		}
 		if ( tab == "physics" )
 		{
-			_status = column.AddChild( new Sandbox.UI.Label( "", "perf-legend" ) );
-			_first = Table( column, "Location,Awake,Fast,Deep pairs,Primary owner", new float[] { 0, 80, 64, 104, 140 } );
-			_first.Empty = "No dense or fast-moving groups detected";
+			_status = column.AddChild<Sandbox.UI.Panel>( "perf-strip" );
+			_first = Table( column, "Location,Awake,Fast-moving,Overlapping,Primary owner", new float[] { 0, 80, 116, 116, 140 } );
+			_first.Empty = SuperuserLocale.Text( "No dense or fast-moving groups detected" );
 		}
 		if ( tab == "network" )
 		{
-			SectionHeader.Add( column, "Connections · rates per second" );
+			SectionHeader.Add( column, SuperuserLocale.Text( "Connections · rates per second" ) );
 			_first = Table( column, "Player,Ping ms,Jitter ms,Loss ~%,In KB/s,Out KB/s,Sent,Received", new float[] { 0, 76, 80, 76, 74, 84, 66, 86 } );
-			SectionHeader.Add( column, "Superuser · top requests and commands" );
+			SectionHeader.Add( column, SuperuserLocale.Text( "Superuser · top requests and commands" ) );
 			_second = Table( column, "Request,Calls / second", new float[] { 0, 150 } );
-			_second.Empty = "No measured requests this second";
+			_second.Empty = SuperuserLocale.Text( "No measured requests this second" );
 			return;
 		}
 		_side = canvas.AddChild<Sandbox.UI.Panel>( "perf-inspector superuser-scroll" );
@@ -71,8 +71,16 @@ public sealed class SUPerfTables
 		}
 		return table;
 	}
+	static void Fit( SuperuserTable table )
+	{
+		if ( table is null ) return;
+		var height = table.ScrollBody.Box.Rect.Height * table.ScaleFromScreen;
+		if ( height >= 32 ) table.FitRows( (int)((height + 0.1f) / 32) );
+	}
 	public void Filter()
 	{
+		Fit( _first );
+		Fit( _second );
 		if ( _search is null || _query == (_search.Text ?? "") ) return;
 		_query = _search.Text ?? "";
 		_first.Search( _query );
@@ -92,8 +100,10 @@ public sealed class SUPerfTables
 				var text = item[field]?.ToString() ?? "—";
 				var numeric = field != "name" && field != "primary" && field != "players";
 				row.SortKeys.Add( numeric && text != "—" ? Math.Round( SUPerfSection.Number( item, field ) * 100000 ).ToString( "F0" ) : text );
+				if ( text != "—" && (field == "perSec" || field == "avgMs" || field == "peakMs" || field == "budgetPct") ) text = SUPerfSection.Value( item, field );
+				if ( field == "estimatedAwakeSharePct" && text != "—" ) text = "~" + text + "%";
 				row.Cells.Add( text );
-				row.Tips.Add( text );
+				row.Tips.Add( field == "deepPairs" ? SuperuserLocale.Format( "Pairs sampled: {0}", item["testedPairs"].ToString(), null, null ) : text );
 			}
 			rows.Add( row );
 		}
@@ -108,17 +118,26 @@ public sealed class SUPerfTables
 		{
 			Append( first, "modules", "name,perSec,avgMs,peakMs,budgetPct" );
 			Append( second, "components", "name,instances" );
+			_first.Style.FlexGrow = 0;
+			_first.Style.FlexBasis = Sandbox.UI.Length.Pixels( 36 + Math.Clamp( first.Count, 1, 3 ) * 32 + (first.Count > 3 ? 36 : 0) );
 		}
 		if ( _tab == "entities" )
 		{
-			_status.Text = SuperuserLocale.Text( _page.Snapshot["owned"].GetValue<bool>() ? "Recorded spawns" : "Network owners (estimate)" ) + "    " + SuperuserLocale.Text( "Particles" ) + "  " + sample["particles"] + "    " + SuperuserLocale.Text( "Decals" ) + "  " + sample["decals"];
+			_status.DeleteChildren( true );
+			SUPerfChart.Chip( _status, 0, _page.Snapshot["owned"].GetValue<bool>() ? "Recorded spawns" : "Network owners (estimate)", "" );
+			SUPerfChart.Chip( _status, 0, "Particles", SUPerfSection.Value( sample, "particles" ) );
+			SUPerfChart.Chip( _status, 0, "Decals", SUPerfSection.Value( sample, "decals" ) );
 			Append( first, "players", "name,total,props,awake,npcs,ragdolls,estimatedAwakeSharePct" );
 			Append( second, "models", "name,total,awake,players" );
 		}
 		if ( _tab == "physics" )
 		{
 			var sleeping = SUPerfSection.Number( sample, "bodies" ) - SUPerfSection.Number( sample, "awake" );
-			_status.Text = "Awake  " + sample["awake"] + "     Sleeping  " + sleeping + "     Joint components  " + sample["joints"] + "     Ragdolls (est.)  " + sample["ragdolls"];
+			_status.DeleteChildren( true );
+			SUPerfChart.Chip( _status, 0, "Awake", SUPerfSection.Value( sample, "awake" ) );
+			SUPerfChart.Chip( _status, 0, "Sleeping", sample["bodies"] is null ? "—" : sleeping.ToString() );
+			SUPerfChart.Chip( _status, 0, "Joint components", SUPerfSection.Value( sample, "joints" ) );
+			SUPerfChart.Chip( _status, 0, "Ragdolls (est.)", SUPerfSection.Value( sample, "ragdolls" ) );
 			Append( first, "clusters", "name,awake,fast,deepPairs,primary" );
 		}
 		if ( _tab == "network" )
@@ -150,7 +169,7 @@ public sealed class SUPerfTables
 		_shape = shape;
 		_hookRows.Clear();
 		_side.DeleteChildren( true );
-		SectionHeader.Add( _side, "Details & actions" );
+		SectionHeader.Add( _side, SuperuserLocale.Text( "Details & actions" ) );
 		if ( !_rows.ContainsKey( key ) )
 		{
 			_side.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( key == "" ? "Select a row to inspect it." : "Selection expired. Choose a current row." ), "perf-copy" ) );
@@ -159,14 +178,14 @@ public sealed class SUPerfTables
 		var item = _rows[key];
 		_name = _side.AddChild( new Sandbox.UI.Label( item["name"].ToString(), "perf-copy" ) );
 		var kind = key.Substring( 0, key.IndexOf( ':' ) - 1 );
-		if ( kind == "component" ) _side.AddChild( new Sandbox.UI.Label( "C# · " + item["instances"] + " instances. Method timings and allocation data are not exposed to addons.", "perf-copy" ) );
+		if ( kind == "component" ) _side.AddChild( new Sandbox.UI.Label( SuperuserLocale.Format( "{0} instances. Timings and allocations are unavailable.", item["instances"].ToString(), null, null ), "perf-copy" ) );
 		if ( kind == "module" )
 		{
 			if ( item["enabled"] is null ) { _side.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Module access required for hook details." ), "perf-copy" ) ); return; }
 			var enabled = item["enabled"].GetValue<bool>();
 			ActionButton( enabled ? "Pause module" : "Resume module", enabled ? "pause" : "resume", "" );
 			if ( enabled ) ActionButton( "Reload module", "reload", "" );
-			SectionHeader.Add( _side, "Hooks · calls / peak ms" );
+			SectionHeader.Add( _side, SuperuserLocale.Text( "Hooks · calls / peak ms" ) );
 			foreach ( var hook in item["hooks"] as JsonArray ) _hookRows.Add( _side.AddChild( new Sandbox.UI.Label( Hook( hook ), "perf-copy" ) ) );
 		}
 		var safe = item["safe"] is not null && item["safe"].GetValue<bool>();
@@ -174,7 +193,7 @@ public sealed class SUPerfTables
 		{
 			var id = item["id"].ToString();
 			System.Action inspect = () => SuperuserMenuSections.PlayerWindow( _page.Body, id );
-			if ( _page.Data.Has( SuperuserPermissions.PlayersView ) ) _side.AddChild( new SuperuserButton( "Inspect player", "secondary", inspect ) );
+			if ( _page.Data.Has( SuperuserPermissions.PlayersView ) ) _side.AddChild( new SuperuserButton( SuperuserLocale.Text( "Inspect player" ), "secondary", inspect ) );
 			if ( safe && id != _page.Data.SteamId() )
 			{
 				if ( SUPerfSection.Number( item, "props" ) > 0 )
@@ -185,13 +204,13 @@ public sealed class SUPerfTables
 				}
 				if ( SUPerfSection.Number( item, "ragdolls" ) > 0 ) ActionButton( "Cleanup ragdolls", "ragdolls", "" );
 			}
-			else _side.AddChild( new Sandbox.UI.Label( "No eligible spawns from another player.", "perf-copy" ) );
+			else _side.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Nothing to clean up for this player." ), "perf-copy" ) );
 		}
 		if ( kind == "cluster" )
 		{
-			_side.AddChild( new Sandbox.UI.Label( "Pairs sampled: " + item["testedPairs"], "perf-copy" ) );
+			_name.Tooltip = SuperuserLocale.Format( "Pairs sampled: {0}", item["testedPairs"].ToString(), null, null );
 			if ( _page.Snapshot["travel"].GetValue<bool>() ) ActionButton( "Teleport to cluster", "travel", "" );
-			else _side.AddChild( new Sandbox.UI.Label( "No controllable player body for teleport.", "perf-copy" ) );
+			else _side.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "No controllable player body for teleport." ), "perf-copy" ) );
 			if ( safe ) { ActionButton( "Freeze cluster", "freezeCluster", "" ); ActionButton( "Remove cluster props", "removeCluster", "" ); }
 		}
 		if ( kind == "model" ) ActionButton( "Highlight for 10s", "highlight", "" );

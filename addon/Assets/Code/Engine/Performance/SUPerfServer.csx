@@ -21,6 +21,12 @@ public sealed class SUPerfServer
 	public SBInstance CommandModule;
 	public string AlertText = "Performance";
 	double _frameAt;
+	double _scriptAt;
+	double _physicsAt;
+	double _spikePhysics;
+	double _spikeScript;
+	double _measuredScript;
+	string _lastReason = "";
 	double _criticalUntil;
 	double _spikeTime;
 	int _badSeconds;
@@ -28,7 +34,11 @@ public sealed class SUPerfServer
 	SUPerfSurvey _previousScan;
 	JsonArray _costs;
 	JsonObject _capture;
-	bool _publish;
+	double _lastEnd;
+	double _longest;
+	bool _outside;
+	bool _ownerAlerts;
+	Queue<SUPerfLease> _publish = new Queue<SUPerfLease>();
 	public int Frame;
 	public int Ticks;
 	public double Budget;
@@ -38,7 +48,6 @@ public sealed class SUPerfServer
 	public double LastExport = -60;
 	SUPerfFrames _frames = new SUPerfFrames();
 	Dictionary<Guid, SUPerfLease> _viewers = new Dictionary<Guid, SUPerfLease>();
-	List<Guid> _expired = new List<Guid>();
 	double _start;
 
 	double _captured;
@@ -92,6 +101,8 @@ public sealed class SUPerfServer
 	public void BeginFrame()
 	{
 		Frame++;
+		_physicsAt = Stages.PhysicsTotal;
+		_scriptAt = ScriptMs;
 		_frameAt = RealTime.NowDouble;
 	}
 
@@ -106,7 +117,7 @@ public sealed class SUPerfServer
 			if ( Transfer.Report is null ) Transfer = null;
 		}
 		var now = RealTime.NowDouble;
-		if ( _start == 0 ) { Stages.Attach( host.Scene ); _start = now; return; }
+		if ( _start == 0 ) { Stages.Attach( host.Scene, this ); _start = now; return; }
 		if ( _scanning is null && (_capture is not null || _captured > 0 || _viewers.Count > 0 && (Survey is null || now - Survey.Time >= ScanSeconds)) )
 			_scanning = new SUPerfSurvey( host, now );
 		if ( _scanning is not null && _scanning.Advance( host ) )
@@ -116,11 +127,7 @@ public sealed class SUPerfServer
 			_scanning = null;
 			if ( _capture is not null ) Capture( host );
 		}
-		if ( _publish && Survey is not null )
-		{
-			_publish = false;
-			if ( _viewers.Count > 0 ) Stream( host, now );
-		}
+		if ( _publish.Count > 0 && Survey is not null ) Stream( host, now );
 	}
 
 	// The time between frames includes the server's sleep. Only charge the active scene stage.
@@ -128,16 +135,31 @@ public sealed class SUPerfServer
 	{
 		if ( _frameAt == 0 || _start == 0 ) return;
 		var now = RealTime.NowDouble;
+		var gap = _lastEnd > 0 ? (_frameAt - _lastEnd) * 1000 : 0;
+		_lastEnd = now;
 		var ms = (now - _frameAt) * 1000;
+		_longest = Math.Max( _longest, gap + ms );
 		_frameAt = 0;
+		var script = ScriptMs - _scriptAt;
+		_measuredScript += script;
 		_frames.Add( ms );
 		Distribution.Add( ms );
 		var target = host.Scene.FixedUpdateFrequency;
 		Budget = target > 0 ? 1000.0 / target : -1;
+		// Include sleep in the outside gap; it cannot be attributed to any particular RPC.
+		if ( gap > _captured && SUPerfFrames.Outside( gap, Budget, SpikeLimit ) )
+		{
+			_outside = true;
+			_captured = gap;
+			_spikeTime = now;
+		}
 		if ( ms > _captured && SUPerfFrames.Spike( ms, Budget, SpikeLimit ) )
 		{
+			_outside = false;
 			_captured = ms;
 			_spikeTime = now;
+			_spikePhysics = Stages.PhysicsTotal - _physicsAt;
+			_spikeScript = script;
 			_costs = Costs( host );
 		}
 		var elapsed = now - _start;
@@ -145,11 +167,11 @@ public sealed class SUPerfServer
 		Distribution.Roll( now, _frames );
 		if ( _viewers.Count > 0 ) Network.Sample( host.State, elapsed );
 		else Network.Idle();
-		var scriptTime = 0.0;
 		var settings = host.State.Settings.Registry;
 		SpikeLimit = settings.Number( SuperuserCoreSettings.Spike );
 		Warning = settings.Number( SuperuserCoreSettings.Load );
-		Alerts = settings.Value( SuperuserCoreSettings.Performance ) == "true";
+		_ownerAlerts = settings.Value( SuperuserCoreSettings.Performance ) == "true";
+		Alerts = _ownerAlerts;
 		Cooldown = settings.Number( SuperuserCoreSettings.AlertPeriod );
 		ClusterSize = 5;
 		FastSpeed = 750;
@@ -160,10 +182,9 @@ public sealed class SUPerfServer
 			var hooks = module.Profiler;
 			if ( hooks is null || module.Failed ) continue;
 			hooks.Roll( now, elapsed, Ticks );
-			scriptTime += hooks.Total.LastTotal;
 			if ( hooks.Rules.ContainsKey( "spikeMs" ) ) SpikeLimit = hooks.Rules["spikeMs"];
 			if ( hooks.Rules.ContainsKey( "warningPct" ) ) Warning = hooks.Rules["warningPct"];
-			if ( hooks.Rules.ContainsKey( "alerts" ) ) Alerts = hooks.Rules["alerts"] == 1;
+			if ( hooks.Rules.ContainsKey( "alerts" ) ) Alerts = _ownerAlerts && hooks.Rules["alerts"] == 1;
 			if ( hooks.Rules.ContainsKey( "clusterSize" ) ) ClusterSize = (int)hooks.Rules["clusterSize"];
 			if ( hooks.Rules.ContainsKey( "fastSpeed" ) ) FastSpeed = hooks.Rules["fastSpeed"];
 			if ( hooks.Rules.ContainsKey( "scanSec" ) ) ScanSeconds = hooks.Rules["scanSec"];
@@ -171,13 +192,21 @@ public sealed class SUPerfServer
 			if ( hooks.Alert != "" ) AlertText = hooks.Alert;
 		}
 		var avg = _frames.Total / _frames.Count;
+		var load = SUPerfFrames.Load( _frames.Total, elapsed );
+		if ( _captured > 0 )
+		{
+			if ( _capture is not null ) Capture( host );
+			_capture = MeasuredSpike();
+			_lastReason = _capture["cause"].ToString();
+		}
 		History.Begin( now );
 		History.Set( 1, Ticks / elapsed );
 		History.Set( 2, target );
 		History.Set( 3, avg );
 		History.Set( 4, _frames.Peak );
 		History.Set( 5, _frames.P99 );
-		History.Set( 6, scriptTime / _frames.Count );
+		History.Set( 6, _measuredScript / _frames.Count );
+		_measuredScript = 0;
 		var scanned = Survey is not null && now - Survey.Time < ScanSeconds + 3;
 		History.Set( 7, scanned ? Survey.Awake : -1 );
 		History.Set( 8, scanned ? Survey.Bodies : -1 );
@@ -198,32 +227,31 @@ public sealed class SUPerfServer
 		History.Set( 23, Stages.SceneMs );
 		History.Set( 24, elapsed * 1000 / _frames.Count );
 		History.Set( 25, !scanned ? -1 : Survey.Limited ? 1 : 0 );
-		History.Set( 26, scanned ? now - Survey.Time : -1 );
+		History.Set( 26, Survey is null ? -1 : now - Survey.Time );
+		History.Set( 27, load );
+		History.Set( 28, _longest );
+		_longest = 0;
 		Stages.Clear();
 		_previous = Health;
 		if ( _captured > 0 )
 		{
 			_criticalUntil = now + 10;
-			if ( _capture is not null ) Capture( host );
-			_capture = new JsonObject();
-			_capture["at"] = JsonValue.Create( _spikeTime );
-			_capture["ms"] = JsonValue.Create( Math.Round( _captured, 3 ) );
-			_capture["modules"] = _costs;
 			if ( Survey is not null && Survey.Time >= _spikeTime ) Capture( host );
 		}
-		Health = SUPerfFrames.Health( avg, Budget, now < _criticalUntil, Warning );
+		Health = SUPerfFrames.Health( load, 100, now < _criticalUntil, Warning );
 		if ( _previous != Health ) _pending = true;
-		_badSeconds = Warning > 0 && avg > Budget * Warning / 100 ? _badSeconds + 1 : 0;
+		_badSeconds = Warning > 0 && load > Warning ? _badSeconds + 1 : 0;
 		if ( Alerts && (_badSeconds >= 5 || _captured > 100) && now - _lastAlert >= Cooldown )
 		{
 			_lastAlert = now;
-			host.State.TellHolders( host, SuperuserPermissions.PerformanceView, $"{AlertText}: {Health} · {Math.Round( _frames.Peak, 1 )} ms peak. See the timeline." );
+			host.State.TellHolders( host, SuperuserPermissions.PerformanceView, $"{AlertText}: {Health} · {Math.Round( Math.Max( _frames.Peak, _captured ), 1 )} ms peak. " + (_captured > 0 ? _lastReason : "See the timeline.") );
 		}
 		_start = now;
 		Ticks = 0;
 		_frames.Clear();
 		_captured = 0;
-		_publish = _viewers.Count > 0 && scanned;
+		if ( _publish.Count == 0 )
+			foreach ( var lease in _viewers.Values ) _publish.Enqueue( lease );
 	}
 
 	void Dispatch( SuperuserHostState state )
@@ -238,13 +266,41 @@ public sealed class SUPerfServer
 		_previous = Health;
 	}
 
+	JsonObject MeasuredSpike()
+	{
+		var spike = new JsonObject();
+		spike["at"] = JsonValue.Create( _spikeTime );
+		spike["ms"] = JsonValue.Create( Math.Round( _captured, 3 ) );
+		if ( _outside )
+		{
+			spike["modules"] = new JsonArray();
+			spike["part"] = JsonValue.Create( "outside" );
+			spike["cause"] = JsonValue.Create( SUPerfReason.Describe( spike ) );
+			return spike;
+		}
+		spike["modules"] = _costs;
+		var game = Math.Max( 0, _captured - _spikeScript - _spikePhysics );
+		var window = History.Length( 60 );
+		var normalPhysics = Math.Max( 0, History.Bucket( 0, window, 21, false ) );
+		var normalScript = Math.Max( 0, History.Bucket( 0, window, 6, false ) );
+		var normalGame = Math.Max( 0, History.Bucket( 0, window, 3, false ) - normalPhysics - normalScript );
+		spike["physicsMs"] = JsonValue.Create( Math.Round( _spikePhysics, 3 ) );
+		spike["scriptMs"] = JsonValue.Create( Math.Round( _spikeScript, 3 ) );
+		spike["gameMs"] = JsonValue.Create( Math.Round( game, 3 ) );
+		spike["normalPhysicsMs"] = JsonValue.Create( Math.Round( normalPhysics, 3 ) );
+		spike["normalScriptMs"] = JsonValue.Create( Math.Round( normalScript, 3 ) );
+		spike["normalGameMs"] = JsonValue.Create( Math.Round( normalGame, 3 ) );
+		spike["part"] = JsonValue.Create( SUPerfReason.Dominant( _spikePhysics, _spikeScript, game, normalPhysics, normalScript, normalGame ) );
+		spike["cause"] = JsonValue.Create( SUPerfReason.Describe( spike ) );
+		return spike;
+	}
+
 	void Capture( SuperuserHost host )
 	{
 		var spike = _capture;
 		_capture = null;
-		if ( Survey is null )
+		if ( Survey is null || Survey.Time < spike["at"].GetValue<double>() )
 		{
-			spike["cause"] = JsonValue.Create( "Survey in progress" );
 			spike["limited"] = JsonValue.Create( true );
 			spike["clusters"] = new JsonArray();
 			spike["models"] = new JsonArray();
@@ -255,13 +311,16 @@ public sealed class SUPerfServer
 		}
 		spike["scanTime"] = JsonValue.Create( Survey.Time );
 		spike["scanStart"] = JsonValue.Create( Survey.Started );
-		var delta = _previousScan is null ? 0 : Survey.Entities - _previousScan.Entities;
-		spike["change"] = _previousScan is null ? null : JsonValue.Create( delta );
+		var offset = Survey.Time - spike["at"].GetValue<double>();
+		spike["scanOffsetSec"] = JsonValue.Create( Math.Round( offset, 3 ) );
+		spike["change"] = _previousScan is null || Survey.Time - _previousScan.Time > 10 || Survey.Limited || _previousScan.Limited ? null : JsonValue.Create( Survey.Entities - _previousScan.Entities );
 		spike["models"] = Survey.Rows( Survey.Models, 3, null );
-		var costs = spike["modules"] as JsonArray;
-		var cause = delta >= 10 ? $"{delta} more entities" : costs.Count > 0 && costs[0]["ms"].GetValue<double>() > 2 ? "Busy module: " + costs[0]["name"] :
-			Survey.Clusters.Count > 0 ? "Active pile: " + Survey.Clusters[0].Name : "No clear cause";
-		spike["cause"] = JsonValue.Create( cause );
+		if ( Survey.Clusters.Count > 0 && SUPerfReason.LikelyPile( spike["part"].ToString(), Survey.Clusters[0].Awake, Survey.Awake, Survey.Limited, offset ) )
+		{
+			var pile = Survey.Clusters[0];
+			spike["likelyPile"] = JsonValue.Create( pile.Name );
+			if ( Survey.Ownership && pile.Primary != "" ) spike["likelyOwner"] = JsonValue.Create( pile.Primary );
+		}
 		spike["awake"] = JsonValue.Create( Survey.Awake );
 		spike["total"] = JsonValue.Create( Survey.Entities );
 		spike["limited"] = JsonValue.Create( Survey.Limited );
@@ -279,7 +338,10 @@ public sealed class SUPerfServer
 		_signalAwake = awake;
 		_pending = true;
 		var limited = spike["limited"].GetValue<bool>() ? " · partial survey" : "";
-		host.State.Activity.Performance( host.State, "Frame spike · " + _signal + " ms · " + (spike["awake"]?.ToString() ?? "—") + " awake · " + (spike["clusters"] as JsonArray).Count + " clusters · " + (spike["total"]?.ToString() ?? "—") + " entities · " + spike["cause"] + limited );
+		var context = spike["likelyPile"] is null ? "" : "Likely pile at " + spike["likelyPile"];
+		var change = SUPerfReason.Change( spike );
+		var around = awake < 0 ? "" : " · Around that time: " + awake + " awake · " + (spike["clusters"] as JsonArray).Count + " clusters · " + spike["total"] + " objects";
+		host.State.Activity.Performance( host.State, "Frame spike · " + _signal + " ms · " + spike["cause"] + (context == "" ? "" : " · " + context) + around + (change == "" ? "" : " · " + change) + limited );
 	}
 
 	JsonArray Costs( SuperuserHost host )
@@ -301,18 +363,16 @@ public sealed class SUPerfServer
 
 	void Stream( SuperuserHost host, double now )
 	{
-		foreach ( var lease in _viewers.Values )
+		var lease = _publish.Dequeue();
+		var id = lease.Viewer.Id;
+		if ( !_viewers.ContainsKey( id ) || _viewers[id] != lease ) return;
+		if ( !lease.Viewer.IsActive || host.State.FindPlayer( lease.Actor ) != lease.Viewer || lease.Until <= now || !host.State.Has( lease.Actor, SuperuserPermissions.PerformanceView ) )
 		{
-			if ( !lease.Viewer.IsActive || host.State.FindPlayer( lease.Actor ) != lease.Viewer || lease.Until <= now || !host.State.Has( lease.Actor, SuperuserPermissions.PerformanceView ) )
-			{
-				_expired.Add( lease.Viewer.Id );
-				if ( lease.Viewer.IsActive ) host.SendProfile( lease.Viewer, "{}" );
-				continue;
-			}
-			var data = SUPerfSnapshot.Build( host, lease, lease.Seconds );
-			host.SendProfile( lease.Viewer, data.ToJsonString() );
+			_viewers.Remove( id );
+			if ( lease.Viewer.IsActive ) host.SendProfile( lease.Viewer, "{}" );
+			return;
 		}
-		foreach ( var key in _expired ) _viewers.Remove( key );
-		_expired.Clear();
+		var data = SUPerfSnapshot.Build( host, lease, lease.Seconds );
+		host.SendProfile( lease.Viewer, data.ToJsonString() );
 	}
 }

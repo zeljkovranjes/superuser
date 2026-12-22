@@ -17,8 +17,8 @@ public static class SUPerfPolicy
 			case "json": case "csv": return SuperuserPermissions.PerformanceExport;
 			case "freezeAll": case "clearEffects": return SuperuserPermissions.PerformanceEmergency;
 			case "pause": case "reload": case "resume": return SuperuserPermissions.ModulesManage;
-			case "freeze": case "sleep": case "cleanup": case "ragdolls": case "travel": case "freezeCluster": case "removeCluster": case "removeModel": return SuperuserPermissions.PerformanceAct;
-			case "custom": case "view": case "highlight": return SuperuserPermissions.PerformanceView;
+			case "highlight": case "freeze": case "sleep": case "cleanup": case "ragdolls": case "travel": case "freezeCluster": case "removeCluster": case "removeModel": return SuperuserPermissions.PerformanceAct;
+			case "custom": case "view": return SuperuserPermissions.PerformanceView;
 		}
 		return "";
 	}

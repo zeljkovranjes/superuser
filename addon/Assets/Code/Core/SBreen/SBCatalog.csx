@@ -618,11 +618,11 @@ public static class SBCatalog
 		foreach ( var spec in Builtins.Values )
 			if ( index++ >= known && spec.Name != "ui.table" ) spec.Since = SBProgram.Platform;
 		known = Builtins.Count;
-		Add( "profiler.read", "field:string back:int", "number", "any", "Server sample, 0 for latest or 1–899 samples ago. -1 if absent. Fields: time, ticks, target, frameMs, peakMs, p99Ms, scriptMs, awake, bodies, entities, inKBs, outKBs, fps, ping, spikeMs, props, ragdolls, particles, decals, joints, npcs, physicsMs, stepMs, sceneMs, intervalMs, limited, scanAgeSec." );
+		Add( "profiler.read", "field:string back:int", "number", "any", "Server sample, 0 for latest or 1–899 samples ago. -1 if absent. Fields: time, ticks, target, frameMs, peakMs, p99Ms, scriptMs, awake, bodies, entities, inKBs, outKBs, fps, ping, spikeMs, props, ragdolls, particles, decals, joints, npcs, physicsMs, stepMs, sceneMs, intervalMs, limited, scanAgeSec, loadPct, longestIntervalMs." );
 		Add( "profiler.metric", "key:string value:number", "bool", "any", "Publish up to four signed gauges per module. The latest values are sampled once a second." );
 		Add( "profiler.threshold", "key:string value:number", "bool", "any", "Set spikeMs, warningPct, alerts (1 on), cooldownSec, scanSec, clusterSize or fastSpeed. Zero disables a spike, warning or alert. Stop to restore previous rules." );
 		Add( "profiler.alert", "text:string", "bool", "any", "Custom staff alert prefix, up to 80 characters. Empty resets it." );
-		Add( "profiler.detail", "field:string back:int", "string", "any", "Read cause, owner, cluster, model or module from the latest spike (back 0) or up to 47 older ones. Empty if unavailable." );
+		Add( "profiler.detail", "field:string back:int", "string", "any", "Read measured cause, part or module for spike 0–47. Separate scan context: change, scanOffsetSec, likelyPile, likelyOwner, owner, cluster and model. Empty if unavailable." );
 		Add( "profiler.action", "row:string label:string command:string", "bool", "any", "Offer a local command on player, cluster, model or module rows. Requires one player argument with immunity, or one string for cluster centre, model path or module ID. Eight offers per module." );
 		Add( "profiler.freeze", "position:string", "bool", "command", "Queue a freeze for the selected cluster from its row command. Requires admin.performance.act, active selection and live spawn checks." );
 		Event( "profiler.spike", "ms:number awake:int", "After a spike is captured. Never runs in the sampler." );

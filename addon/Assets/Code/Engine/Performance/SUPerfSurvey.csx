@@ -1,11 +1,9 @@
 /// <summary>Private server-side selection. Only the random token crosses the network as an action argument.</summary>
 public sealed class SUPerfTarget
 {
-	public string Token = Guid.NewGuid().ToString();
 	public string Kind;
 	public string Key;
 	public string Stable;
-	public double Until;
 	public List<Vector3> Locations;
 	public string Name;
 	public Vector3 Position;
@@ -22,15 +20,27 @@ public sealed class SUPerfTarget
 	public int Npcs;
 	public string Primary = "";
 	public HashSet<string> Owners;
+	public HashSet<string> Subjects;
+	public void Subject( string id )
+	{
+		Subjects ??= new HashSet<string>();
+		Subjects.Add( id );
+	}
+	public bool Hidden( SuperuserHostState state )
+	{
+		if ( Subjects is not null ) foreach ( var id in Subjects ) if ( state.Vanish.IsVanished( id ) ) return true;
+		return false;
+	}
 	public Dictionary<Guid, Guid> Members = new Dictionary<Guid, Guid>();
 
-	public JsonObject Row( bool ownership, int awake, bool actions )
+	public JsonObject Row( bool ownership, int awake, string token )
 	{
+		var actions = token is not null;
 		var row = new JsonObject();
 		row["name"] = JsonValue.Create( Name );
 		if ( actions )
 		{
-			row["token"] = JsonValue.Create( Token );
+			row["token"] = JsonValue.Create( token );
 			if ( Stable is not null ) row["stable"] = JsonValue.Create( Stable );
 		}
 		if ( Kind == "player" )
@@ -90,7 +100,7 @@ public sealed class SUPerfSurvey
 		var path = model?.ResourcePath;
 		if ( !string.IsNullOrEmpty( path ) ) return path;
 		var prefab = root.PrefabInstanceSource;
-		return !string.IsNullOrEmpty( prefab ) ? prefab : "Object: " + SBChatText.Clean( root.Name, 96 );
+		return prefab;
 	}
 
 	List<GameObject> _objects;
@@ -103,10 +113,13 @@ public sealed class SUPerfSurvey
 	int _probes;
 	int _phase;
 	public double Started;
+	SuperuserHostState _state;
+	HashSet<Guid> _excluded = new HashSet<Guid>();
 
 	public SUPerfSurvey( SuperuserHost host, double now )
 	{
 		Started = now;
+		_state = host.State;
 		_grid.Minimum = host.State.Performance.ClusterSize;
 		_grid.Speed = host.State.Performance.FastSpeed;
 		var adapter = host.Adapter;
@@ -116,6 +129,7 @@ public sealed class SUPerfSurvey
 			var id = SuperuserHostState.PlayerId( person );
 			if ( id is null || host.State.Vanish.IsVanished( id ) ) continue;
 			var target = new SUPerfTarget { Player = person, Kind = "player", Name = SBChatText.Clean( person.DisplayName, 48 ), Key = id };
+			target.Subject( id );
 			_players[person.Id] = target;
 			Players.Add( target );
 		}
@@ -168,12 +182,18 @@ public sealed class SUPerfSurvey
 			var root = _objects[_index++];
 			if ( !root.IsValid() || !root.IsRoot || !root.Active || root.IsDestroyed || root.IsStatic || root.Components.Get<MapInstance>() is not null ) continue;
 			Entities++;
+			if ( root.Components.Get<PlayerController>( FindMode.EverythingInSelfAndDescendants ) is not null || adapter is not null && adapter.ProfilePlayerObject( root ) )
+			{
+				_excluded.Add( root.Id );
+				continue;
+			}
 			var prop = adapter is null ? root.Components.Get<Prop>() is not null : adapter.ProfileProp( root );
 			var npc = Ownership && adapter.ProfileNpc( root );
 			if ( prop ) Props++;
 			if ( npc ) Npcs++;
 			var owner = adapter?.ProfileOwner( root );
 			if ( !Ownership && owner is null ) owner = root.Network.Owner;
+			if ( owner is not null && !_players.ContainsKey( owner.Id ) ) { _excluded.Add( root.Id ); continue; }
 			SUPerfTarget person = null;
 			if ( owner is not null && _players.ContainsKey( owner.Id ) )
 			{
@@ -201,6 +221,7 @@ public sealed class SUPerfSurvey
 			if ( group.Locations.Count < 64 ) group.Locations.Add( root.WorldPosition );
 			_rootModels[root.Id] = group;
 			if ( person is null ) continue;
+			group.Subject( person.Key );
 			group.Members[root.Id] = owner.Id;
 			group.Owners ??= new HashSet<string>();
 			if ( group.Owners.Count < 6 ) group.Owners.Add( person.Name );
@@ -227,12 +248,14 @@ public sealed class SUPerfSurvey
 			Awake++;
 			var root = body.GameObject?.Root;
 			var id = root is null ? Guid.Empty : root.Id;
+			if ( _excluded.Contains( id ) ) continue;
 			if ( _rootModels.ContainsKey( id ) ) _rootModels[id].Awake++;
 			var person = _rootOwners.ContainsKey( id ) ? _rootOwners[id] : null;
 			if ( person is not null ) person.Awake++;
 			var position = body.Position;
 			_grid.Include( position, body.Velocity.Length, person?.Key );
 			var key = SUPerfGrid.Key( position );
+			// Pair tests are sampled independently; reaching 128 never truncates the body census.
 			if ( _probes < 128 )
 			{
 				if ( _previous.ContainsKey( key ) && _previous[key].IsValid() )
@@ -242,8 +265,8 @@ public sealed class SUPerfSurvey
 				}
 				_previous[key] = body;
 			}
-			else Limited = true;
 			if ( !_cells.ContainsKey( key ) ) _cells[key] = new SUPerfTarget();
+			if ( person is not null ) _cells[key].Subject( person.Key );
 			if ( root is not null ) _cells[key].Members[id] = person is null ? Guid.Empty : person.Player.Id;
 		}
 	}
@@ -255,7 +278,13 @@ public sealed class SUPerfSurvey
 		{
 			var at = cell.Center;
 			var key = SUPerfGrid.Key( at );
-			var row = _cells.ContainsKey( key ) ? _cells[key] : new SUPerfTarget();
+			var row = _cells[cell.Keys[0]];
+			for ( int i = 1; i < cell.Keys.Count; i++ )
+			{
+				var other = _cells[cell.Keys[i]];
+				foreach ( var id in other.Members.Keys ) row.Members[id] = other.Members[id];
+				if ( other.Subjects is not null ) foreach ( var id in other.Subjects ) row.Subject( id );
+			}
 			row.Kind = "cluster";
 			row.Stable = key.ToString();
 			row.Key = SBGeometry.Point( at.x, at.y, at.z );
@@ -282,11 +311,11 @@ public sealed class SUPerfSurvey
 			if ( part is ModelPhysics ) Ragdolls++;
 			if ( part is ParticleEffect ) Particles++;
 			if ( part is DecalRenderer ) Decals++;
-			var name = part.ToString();
+			var name = SBChatText.Clean( part.ToString(), 128 );
 			if ( part is Joint ) Joints++;
 			if ( !counts.ContainsKey( name ) )
 			{
-				if ( Components.Count >= 512 || name.Length > 128 ) { Limited = true; continue; }
+				if ( Components.Count >= 512 ) { Limited = true; continue; }
 				var row = new SUPerfTarget { Kind = "component", Name = name };
 				counts[name] = row;
 				Components.Add( row );
@@ -313,8 +342,15 @@ public sealed class SUPerfSurvey
 				array.Add( row );
 				continue;
 			}
-			if ( lease is not null ) lease.Offer( entry );
-			array.Add( entry.Row( Ownership, Awake, lease is not null ) );
+			if ( entry.Hidden( _state ) ) continue;
+			var item = entry.Row( Ownership, Awake, lease?.Offer( entry ) );
+			if ( lease is null && entry.Subjects is not null )
+			{
+				var subjects = new JsonArray();
+				foreach ( var id in entry.Subjects ) subjects.Add( JsonValue.Create( id ) );
+				item["subjects"] = subjects;
+			}
+			array.Add( item );
 		}
 		return array;
 	}

@@ -48,7 +48,7 @@ public static class SBStudioTemplates
 					+ "}\n"
 					+ "on(\"profiler.spike\")(ms, awake) {\n"
 					+ "\tprofiler.metric(\"hitch\", ms);\n"
-					+ "\tprint(profiler.detail(\"cause\", 0));\n"
+					+ "\tlet cause = profiler.detail(\"cause\", 0);\n\tprint(\"Measured: {cause}\");\n"
 					+ "}\n"
 					+ "on(\"profiler.health\")(previous, current) { print(\"Health: {previous} to {current}\"); }\n"
 					+ "command \"load\"(target:player) {\n"
