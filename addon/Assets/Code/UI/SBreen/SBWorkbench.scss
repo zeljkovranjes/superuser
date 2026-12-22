@@ -171,6 +171,9 @@
 		background-image: linear-gradient( 145deg, rgba( $status-info, 0.19 ), rgba( #000000, 0.38 ) 54%, rgba( $accent, 0.16 ) );
 	}
 	.wb-origin { position: absolute; left: 50%; top: 50%; width: 1px; height: 1px; overflow: visible; }
+	// The engine keeps four separate clips. Each rounded box takes one, and a scaled box another. Past four it mixes
+	// their coordinates and drops what lies in the scaled one. The viewport already clips to the simulated screen.
+	.wb-preview, .wb-screen .wb-stage { overflow: visible; }
 	.wb-viewport { position: relative; width: 1920px; height: 1080px; flex-shrink: 0; overflow: hidden; background-color: $bg-recessed; }
 	&.wb-narrow
 	{
