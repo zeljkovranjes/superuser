@@ -29,7 +29,7 @@ public sealed class SBStyles
 	public static string Color( SuperuserHostState state, string rank )
 	{
 		var group = state.Data.Ranks.Group( rank );
-		if ( rank == SuperuserGroup.OwnerId ) return "#e0a84a";
+		if ( rank == SuperuserGroup.OwnerId ) return state.OwnerStyle.ColorHex != "" ? state.OwnerStyle.ColorHex : SuperuserOwnerStyle.DefaultColor;
 		if ( group is null ) return "";
 		if ( group.ColorHex != "" ) return group.ColorHex;
 		return rank == "admin" ? "#c7b7ef" : rank == "moderator" ? "#91c9ff" : "#b2bfce";

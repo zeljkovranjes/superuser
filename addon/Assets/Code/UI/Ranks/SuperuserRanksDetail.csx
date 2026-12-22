@@ -16,6 +16,7 @@ public sealed class SuperuserRanksDetail : Sandbox.UI.Panel
 	SuperuserRanksGameplay _gameplay;
 	SuperuserRanksMembers _members;
 	SuperuserRanksPermissions _permissions;
+	SuperuserRanksSettings _ownerStyle;
 	SuperuserMenuRank _rank;
 	SuperuserMenuQuery _query = SuperuserRanksRules.Query( "rank", "", "", 0 );
 	int _version = -1;
@@ -50,6 +51,8 @@ public sealed class SuperuserRanksDetail : Sandbox.UI.Panel
 		System.Action<string> picked = value => { _preferred = value; ShowTab( value ); };
 		_tabs.Changed = picked;
 		AddChild( new SBExtensionTabs( "ranks", _nav ) );
+		_ownerStyle = AddChild( new SuperuserRanksSettings( context, true ) );
+		_ownerStyle.AddClass( "owner-style" );
 		_members = AddChild( new SuperuserRanksMembers( context ) );
 		_gameplay = AddChild( new SuperuserRanksGameplay( context ) );
 		_permissions = AddChild( new SuperuserRanksPermissions( context ) );
@@ -64,6 +67,8 @@ public sealed class SuperuserRanksDetail : Sandbox.UI.Panel
 	}
 
 	bool Editable() => _rank is not null && _rank.Id != SuperuserRanksRules.Owner && SuperuserRanksRules.MayEdit( _context.Data );
+
+	bool OwnerEditable() => _rank is not null && _rank.Id == SuperuserRanksRules.Owner && SuperuserRanksRules.MayEdit( _context.Data );
 
 	void Duplicate()
 	{
@@ -106,6 +111,7 @@ public sealed class SuperuserRanksDetail : Sandbox.UI.Panel
 		_facts.Text = facts;
 		_members.TakeIn( rank, fresh );
 		if ( Editable() ) _permissions.TakeIn( rank, fresh );
+		if ( OwnerEditable() ) _ownerStyle.TakeIn( rank, fresh );
 		RefreshTabs();
 	}
 
@@ -121,6 +127,7 @@ public sealed class SuperuserRanksDetail : Sandbox.UI.Panel
 		_permissionsTab.SetClass( "hidden", !edit );
 		_gameplayTab.SetClass( "hidden", !gameplay );
 		_nav.SetClass( "hidden", !edit && !gameplay );
+		_ownerStyle.SetClass( "hidden", !OwnerEditable() );
 		var tab = _preferred;
 		if ( (tab == "permissions" && !edit) || (tab == "gameplay" && !gameplay) ) tab = "members";
 		ShowTab( tab );
@@ -144,6 +151,7 @@ public sealed class SuperuserRanksDetail : Sandbox.UI.Panel
 				}
 			}
 		}
+		if ( OwnerEditable() ) _ownerStyle.Pulse();
 		if ( _tabs.Value == "members" ) _members.Pulse();
 		else if ( _tabs.Value == "gameplay" ) _gameplay.Pulse( _rank );
 		else if ( Editable() ) _permissions.Pulse();

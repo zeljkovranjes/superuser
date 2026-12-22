@@ -8,8 +8,8 @@ public static class SuperuserMenuJson
 	public static string Title( SuperuserHostState state, string rank )
 	{
 		if ( string.IsNullOrEmpty( rank ) ) return "";
-		var group = state.Data.Ranks.Group( rank );
-		if ( group is not null && group.DisplayName != "" ) return group.DisplayName;
+		var name = rank == SuperuserGroup.OwnerId ? state.OwnerStyle.DisplayName : state.Data.Ranks.Group( rank )?.DisplayName;
+		if ( !string.IsNullOrEmpty( name ) ) return name;
 		return char.ToUpperInvariant( rank[0] ) + rank.Substring( 1 ).Replace( '_', ' ' );
 	}
 
