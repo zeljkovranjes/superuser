@@ -15,6 +15,10 @@ public class SuperuserPanel : Sandbox.UI.Panel
 	bool _built;
 	bool _failed;
 	bool _hud;
+	bool _clicking;
+
+	/// <summary>One of this panel's buttons is being clicked, or a question it asked is being answered.</summary>
+	internal void Clicking( bool now ) => _clicking = now;
 
 	/// <summary>Add your controls. Called once, when the panel is in place.</summary>
 	public virtual void Build()
@@ -98,15 +102,22 @@ public class SuperuserPanel : Sandbox.UI.Panel
 
 	/// <summary>
 	/// Opens Superuser's form for one of your addon's commands, with <paramref name="values"/> filled in, in the order of
-	/// its arguments. Staff read it and run it themselves, so your OnCommand may use AsCaller(). False when this staff
-	/// member may not run it. Only in the menu.
+	/// its arguments. Staff see every value and run it themselves, so your OnCommand may use AsCaller(). Call it from a
+	/// click on one of this panel's buttons: once for each click, and only in the menu. False when it didn't open: also
+	/// when this staff member may not run the command, or with values for a command that takes a secret.
 	/// </summary>
 	public bool OpenCommand( string command, List<string> values )
 	{
 		var data = SuperuserMenuSections.Data( this );
-		if ( data is null || _failed || data.CommandInfo( command ).Module != Addon ) return false;
+		if ( data is null || _failed || !_clicking || data.CommandInfo( command ).Module != Addon ) return false;
 		foreach ( var known in data.Commands() )
-			if ( known.Name == command ) return SuperuserCommandForm.Open( this, known, values ?? new List<string>(), null, false ) is not null;
+		{
+			if ( known.Name != command ) continue;
+			// The form hides what such a command is given: staff couldn't see what they run
+			if ( values is not null && values.Count > 0 && SuperuserCommandLine.Sensitive( known ) ) return false;
+			_clicking = false;
+			return SuperuserCommandForm.Open( this, known, values ?? new List<string>(), null, false ) is not null;
+		}
 		return false;
 	}
 

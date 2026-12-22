@@ -65,6 +65,7 @@ path code/core/moderation/superuserrollbackplan.csx
 path code/core/moderation/superuserrollbackpreviews.csx
 path code/core/modules/superuseraddonapproval.csx
 path code/core/modules/superuseraddonapprovals.csx
+path code/core/modules/superuseraddonbudget.csx
 path code/core/modules/superuseraddonhealth.csx
 path code/core/modules/superuseraddonnews.csx
 path code/core/modules/superuseraddonroute.csx
@@ -624,6 +625,7 @@ path code/engine/moderation/superuserreportactions.csx
 path code/engine/moderation/superuserrollbackactions.csx
 path code/engine/moderation/superuserwarningdelivery.csx
 path code/engine/modules/superuseractor.csx
+path code/engine/modules/superuseraddonqueue.csx
 path code/engine/modules/superuseraddons.csx
 path code/engine/modules/superuseraddonscan.csx
 path code/engine/modules/superuserdamageevent.csx
@@ -1971,12 +1973,14 @@ class SuperuserActor
 class SuperuserAddonApproval
 class SuperuserAddonApprovalDialog
 class SuperuserAddonApprovals
+class SuperuserAddonBudget
 class SuperuserAddonClient
 class SuperuserAddonHealth
 class SuperuserAddonHud
 class SuperuserAddonMark
 class SuperuserAddonMount
 class SuperuserAddonNews
+class SuperuserAddonQueue
 class SuperuserAddonRoute
 class SuperuserAddonRoutes
 class SuperuserAddonRules

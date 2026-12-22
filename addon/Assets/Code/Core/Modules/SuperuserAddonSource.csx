@@ -20,6 +20,17 @@ public static class SuperuserAddonSource
 		return found;
 	}
 
+	/// <summary>The events in <see cref="Protections"/> that a script handles: when the addon can't be asked in time, these are refused.</summary>
+	public static List<string> Protects( string source )
+	{
+		var words = Words( source ?? "" );
+		var found = new List<string>();
+		foreach ( var hook in Protections.Split( ',' ) ) if ( words.Contains( hook ) ) found.Add( hook );
+		return found;
+	}
+
+	public const string Protections = "OnDamage,OnDamageEvent,OnPlayerEvent,OnSpawn,OnTool,OnPhysgunGrab,OnCarry,OnChat";
+
 	/// <summary>The number ApiVersion() returns in the source; 0 when it isn't written as a plain number.</summary>
 	public static int Api( string source )
 	{

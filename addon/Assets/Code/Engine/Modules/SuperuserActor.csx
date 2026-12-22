@@ -35,13 +35,13 @@ public sealed class SuperuserActor
 	public SuperuserCommandResult Kick( string steamId, string reason ) => Run( SuperuserPermissions.Kick, steamId, With( new List<string> { "kick", steamId }, reason ) );
 
 	/// <summary>Bans a player, online or not. <paramref name="seconds"/> 0 is permanent.</summary>
-	public SuperuserCommandResult Ban( string steamId, long seconds, string reason ) => Run( SuperuserPermissions.Ban, steamId, With( new List<string> { "ban", steamId, Length( seconds ) }, reason ) );
+	public SuperuserCommandResult Ban( string steamId, long seconds, string reason ) => seconds < 0 ? Negative() : Run( SuperuserPermissions.Ban, steamId, With( new List<string> { "ban", steamId, Length( seconds ) }, reason ) );
 
 	/// <summary>Lifts a player's ban.</summary>
 	public SuperuserCommandResult Unban( string steamId, string reason ) => Run( SuperuserPermissions.Unban, steamId, With( new List<string> { "unban", steamId }, reason ) );
 
 	/// <summary>Mutes a player's chat and, where the game supports it, their voice. <paramref name="seconds"/> 0 is permanent.</summary>
-	public SuperuserCommandResult Gag( string steamId, long seconds, string reason ) => Run( SuperuserPermissions.Gag, steamId, With( new List<string> { "gag", steamId, Length( seconds ) }, reason ) );
+	public SuperuserCommandResult Gag( string steamId, long seconds, string reason ) => seconds < 0 ? Negative() : Run( SuperuserPermissions.Gag, steamId, With( new List<string> { "gag", steamId, Length( seconds ) }, reason ) );
 
 	/// <summary>Lifts a player's gag.</summary>
 	public SuperuserCommandResult Ungag( string steamId, string reason ) => Run( SuperuserPermissions.Ungag, steamId, With( new List<string> { "ungag", steamId }, reason ) );
@@ -63,6 +63,7 @@ public sealed class SuperuserActor
 	{
 		// As /rank reads it: "Owner" is the same rank
 		if ( (rank ?? "").Trim().ToLowerInvariant() == SuperuserGroup.OwnerId ) return SuperuserCommandResult.Refused( "denied", "An addon can't make someone an owner." );
+		if ( seconds < 0 ) return Negative();
 		var tokens = new List<string> { "rank", steamId, rank ?? "" };
 		if ( seconds > 0 ) tokens.Add( Length( seconds ) );
 		return Run( SuperuserPermissions.RanksManage, steamId, tokens );
@@ -70,7 +71,10 @@ public sealed class SuperuserActor
 
 	const long MostSeconds = 100L * 365 * 86400;
 
-	static string Length( long seconds ) => seconds <= 0 ? SuperuserDuration.Permanent().Text() : SuperuserDuration.OfSeconds( Math.Min( seconds, MostSeconds ) ).Text();
+	// A time that is already over must not become a permanent one
+	static SuperuserCommandResult Negative() => SuperuserCommandResult.Refused( "invalid", "A length can't be less than 0 seconds." );
+
+	static string Length( long seconds ) => seconds == 0 ? SuperuserDuration.Permanent().Text() : SuperuserDuration.OfSeconds( Math.Min( seconds, MostSeconds ) ).Text();
 
 	static List<string> With( List<string> tokens, string text )
 	{
@@ -96,7 +100,9 @@ public sealed class SuperuserActor
 		if ( state.Resolver.TargetImmunity( target ) >= SuperuserOwners.OwnerImmunity ) return SuperuserCommandResult.Refused( "denied", "An addon can't act on an owner." );
 		var addons = state.Modules.Addons;
 		if ( addons.TooDeep ) return SuperuserCommandResult.Refused( "conflict", "Too many actions started one another." );
-		if ( !addons.MayAct( _addon, IsServer ) ) return SuperuserCommandResult.Refused( "cancelled", "The addon does too much at once. Try again in a moment." );
+		var who = _addon + "|" + (IsServer ? "" : SuperuserHostState.PlayerId( _caller ));
+		var action = tokens[0];
+		if ( !addons.Budget.Allows( who, action, target, RealTime.NowDouble ) ) return SuperuserCommandResult.Refused( "cancelled", "The addon does this too often. Try again in a moment." );
 		var news = addons.News;
 		var ledger = state.Data.Ledger;
 		var origin = news.Origin;
@@ -104,7 +110,12 @@ public sealed class SuperuserActor
 		addons.Depth++;
 		news.Origin = _addon;
 		ledger.Addon = IsServer ? _addon : "";
-		try { return SuperuserCommandRunner.RunAddon( state, host, _caller, _label, tokens ); }
+		try
+		{
+			var result = SuperuserCommandRunner.RunAddon( state, host, _caller, _label, tokens );
+			if ( result.Outcome != "denied" ) addons.Budget.Spend( who, action, target, result.IsOk, RealTime.NowDouble );
+			return result;
+		}
 		finally
 		{
 			addons.Depth--;

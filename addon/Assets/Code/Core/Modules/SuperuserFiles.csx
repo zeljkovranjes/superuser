@@ -72,6 +72,7 @@ core/moderation/superuserrollbackplan
 core/moderation/superuserrollbackpreviews
 core/modules/superuseraddonapproval
 core/modules/superuseraddonapprovals
+core/modules/superuseraddonbudget
 core/modules/superuseraddonhealth
 core/modules/superuseraddonnews
 core/modules/superuseraddonroute
@@ -631,6 +632,7 @@ engine/moderation/superuserreportactions
 engine/moderation/superuserrollbackactions
 engine/moderation/superuserwarningdelivery
 engine/modules/superuseractor
+engine/modules/superuseraddonqueue
 engine/modules/superuseraddons
 engine/modules/superuseraddonscan
 engine/modules/superuserdamageevent

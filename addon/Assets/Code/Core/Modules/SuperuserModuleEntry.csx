@@ -35,6 +35,17 @@ public sealed class SuperuserModuleEntry
 
 	public SuperuserAddonHealth Health { get; private set; }
 
+	/// <summary>The events an external addon can stop things in (<see cref="SuperuserAddonSource.Protects"/>). All of them until its script was read.</summary>
+	public List<string> Protects = SuperuserAddonSource.Protections.Split( ',' ).ToList();
+
+	/// <summary>Whether it would have a say in this: OnDamage, OnChat, OnPhysgunGrab, OnCarry, or the name of a player's event.</summary>
+	public bool Protecting( string what )
+	{
+		if ( what == "OnDamage" ) return Protects.Contains( what ) || Protects.Contains( "OnDamageEvent" );
+		if ( SuperuserAddonSource.Protections.Contains( what ) ) return Protects.Contains( what );
+		return Protects.Contains( "OnPlayerEvent" ) || what == "prop_spawn" && Protects.Contains( "OnSpawn" ) || what == "tool" && Protects.Contains( "OnTool" );
+	}
+
 	public string Description { get; private set; } = "";
 
 	/// <summary>Makes this an external addon's entry: never one an sBreen module's rules apply to.</summary>

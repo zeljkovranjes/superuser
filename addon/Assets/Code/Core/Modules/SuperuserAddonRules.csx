@@ -110,6 +110,18 @@ public static class SuperuserAddonRules
 		return lines;
 	}
 
+	/// <summary>What it can do when staff run one of its commands, whichever way it declared that.</summary>
+	public static List<string> StaffPowers( string permissions )
+	{
+		var lines = new List<string>();
+		foreach ( var key in List( permissions ) )
+		{
+			var plain = key.StartsWith( ForCaller ) ? key.Substring( ForCaller.Length ) : key;
+			if ( Actions.Contains( plain ) ) lines.Add( StaffPower( plain ) );
+		}
+		return lines;
+	}
+
 	// Whole sentences: each is translated as one
 	static string StaffPower( string key )
 	{

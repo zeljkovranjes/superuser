@@ -19,6 +19,7 @@ public sealed class SuperuserAddonScan
 	Dictionary<string, string> _paths = new Dictionary<string, string>();
 	Dictionary<string, string> _packages = new Dictionary<string, string>();
 	Dictionary<string, int> _apis = new Dictionary<string, int>();
+	Dictionary<string, List<string>> _protects = new Dictionary<string, List<string>>();
 
 	/// <summary>The class names found, in file order.</summary>
 	public List<string> Types { get; private set; } = new List<string>();
@@ -77,6 +78,7 @@ public sealed class SuperuserAddonScan
 			_paths[type] = Plain( file );
 			_packages[type] = SuperuserAddonSource.Workshop( FileSystem.Mounted.GetFullPath( file ) );
 			_apis[type] = SuperuserAddonSource.Api( source );
+			_protects[type] = SuperuserAddonSource.Protects( source );
 		}
 		return types.Count > 0;
 	}
@@ -95,6 +97,9 @@ public sealed class SuperuserAddonScan
 
 	public string Path( string type ) => _paths.ContainsKey( type ) ? _paths[type] : "";
 	public string Package( string type ) => _packages.ContainsKey( type ) && !_twice.Contains( type ) ? _packages[type] : "";
+
+	/// <summary>The events it can stop things in; null when it can't be told.</summary>
+	public List<string> Protects( string type ) => _protects.ContainsKey( type ) && !_twice.Contains( type ) ? _protects[type] : null;
 
 	/// <summary>The API its source asks for; 0 when it couldn't be read.</summary>
 	public int Api( string type ) => _apis.ContainsKey( type ) ? _apis[type] : 0;

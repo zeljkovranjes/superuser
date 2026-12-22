@@ -238,13 +238,15 @@ public static class SuperuserCommandRunner
 			state.AuditRefusal( actor + "|" + command.Name, actor, actorName, command.Name, "", null, "Cancelled by sBreen." );
 			return SuperuserCommandResult.Refused( "denied", "Cancelled by a server module." );
 		}
-		if ( hooks && state.Modules.AddonMayCancel( state, "OnCommandRunning", module => module.OnCommandRunning( command.Name, caller, dispatch.Targets.ToList() ) ) )
+		// An addon may kick or demote the caller now. Compared, because open commands decide for themselves who may run them
+		var addons = hooks && state.Modules.AnyAddon();
+		var stood = addons && Stands( state, caller, actor, command );
+		if ( addons && state.Modules.AddonMayCancel( state, "OnCommandRunning", module => module.OnCommandRunning( command.Name, caller, dispatch.Targets.ToList() ) ) )
 		{
 			state.AuditRefusal( actor + "|" + command.Name, actor, actorName, command.Name, "", dispatch.Targets, "Cancelled by " + state.Modules.CancelledBy + "." );
 			return SuperuserCommandResult.Refused( "denied", state.Modules.CancelledWhy == "" ? "Cancelled by a server addon." : state.Modules.CancelledBy + ": " + state.Modules.CancelledWhy );
 		}
-		// An addon may have kicked or demoted the caller meanwhile
-		if ( hooks && state.Modules.AnyAddon() && (state.FindPlayer( actor ) != caller || !state.Has( actor, command.PermissionFor( state.Resolver, actor ) )) )
+		if ( stood && !Stands( state, caller, actor, command ) && (state.FindPlayer( actor ) != caller || !state.Dispatcher.IsOpen( command.Name )) )
 			return SuperuserCommandResult.Refused( "denied", "You can't run this any more." );
 		var audited = command.ExecutionPolicy == SuperuserExecutionPolicy.ChangesState;
 		if ( command.Name == "storage" && (dispatch.Arguments.Text( "action" ) == "status" || dispatch.Arguments.Text( "action" ) == "remote") ) audited = false;
@@ -274,10 +276,13 @@ public static class SuperuserCommandRunner
 		if ( hooks )
 		{
 			state.Modules.Scripts.Intercept( caller, command.Name, result.Outcome );
-			state.Modules.Addon( "OnCommandRan", module => module.OnCommandRan( command.Name, caller, dispatch.Targets.ToList(), result.Outcome ) );
+			state.Modules.Addon( "OnCommandRan", module => module.OnCommandRan( command.Name, caller, dispatch.Targets.ToList(), result.Outcome ), "", false );
 		}
 		return result;
 	}
+
+	static bool Stands( SuperuserHostState state, Connection caller, string actor, SuperuserCommandDescriptor command ) =>
+		state.FindPlayer( actor ) == caller && state.Has( actor, command.PermissionFor( state.Resolver, actor ) );
 
 	static SuperuserCommandResult Execute( SuperuserHostState state, SuperuserHost host, Connection caller, string actor, string actorName,
 		SuperuserDispatch dispatch, bool audited )

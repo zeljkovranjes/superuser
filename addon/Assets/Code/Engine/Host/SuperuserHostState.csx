@@ -445,6 +445,15 @@ public sealed class SuperuserHostState
 	/// </summary>
 	public bool Rejoining { get; private set; }
 
+	/// <summary>A module hears OnJoin later than it happened: <see cref="Rejoining"/> is as it was then.</summary>
+	public void DuringRejoin( bool again, System.Action call )
+	{
+		var outer = Rejoining;
+		Rejoining = again;
+		try { call(); }
+		finally { Rejoining = outer; }
+	}
+
 	/// <summary>After the modules (re)started: the new instances hear OnJoin for every player already online.</summary>
 	public void RejoinModules() => RejoinChanged( null );
 

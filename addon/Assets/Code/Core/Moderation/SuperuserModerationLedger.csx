@@ -26,8 +26,8 @@ public sealed class SuperuserModerationLedger
 	public const int MaximumTallies = 5000;
 
 	/// <summary>
-	/// What external addons record as the server has this and the addon's ID as its template. Such records only ever make
-	/// room for one another, so no addon can push a staff member's out of the history.
+	/// What an external addon records as the server has this and the addon's ID as its template. Past so many notes,
+	/// warnings and kicks, and in a full history, its own oldest one makes room before anyone else's.
 	/// </summary>
 	public const string AddonTemplate = "addon.";
 	public const int MaximumAddonRecords = 1000;
@@ -35,7 +35,8 @@ public sealed class SuperuserModerationLedger
 	/// <summary>The external addon acting as the server right now: what is drafted meanwhile is its record. "" otherwise.</summary>
 	public string Addon = "";
 
-	int _addonRecords;
+	// Notes, warnings and kicks by addon
+	Dictionary<string, int> _addonRecords = new Dictionary<string, int>();
 	List<SuperuserModerationRecord> _records = new List<SuperuserModerationRecord>();
 	Dictionary<string, SuperuserModerationRecord> _byId = new Dictionary<string, SuperuserModerationRecord>();
 
@@ -172,8 +173,7 @@ public sealed class SuperuserModerationLedger
 	{
 		var problem = record.Problem() ?? Admissible( record, now );
 		if ( problem is not null ) return problem;
-		// Checked just now: there is one to drop
-		if ( Full( record ) && !DropOldestAddon( now ) && !DropOldestInactive( now ) )
+		if ( Full( record ) && !(FromAddon( record ) && DropOldestInactive( now, record.Template )) && !DropOldestInactive( now, "" ) )
 			return $"The moderation history is full: {MaximumRecords} active restrictions.";
 		Add( record );
 		return null;
@@ -523,27 +523,20 @@ public sealed class SuperuserModerationLedger
 		if ( _byId.ContainsKey( added.Id ) ) return $"Record {added.Id} already exists.";
 		if ( !Full( added ) ) return null;
 		if ( _pruned.Count >= MaximumPruned ) return "The moderation history is full and its pruned records haven't been archived yet.";
-		var addon = FromAddon( added );
 		foreach ( var record in _records )
-			if ( !record.IsActive( now ) && (!addon || FromAddon( record )) ) return null;
-		return addon ? "The moderation history has no room for more records of external addons." : $"The moderation history is full: {MaximumRecords} active restrictions.";
+			if ( !record.IsActive( now ) ) return null;
+		return $"The moderation history is full: {MaximumRecords} active restrictions.";
 	}
 
 	static bool FromAddon( SuperuserModerationRecord record ) => record.Template.StartsWith( AddonTemplate );
 
-	bool Full( SuperuserModerationRecord added ) => _records.Count >= MaximumRecords || _addonRecords >= MaximumAddonRecords && FromAddon( added );
+	bool Full( SuperuserModerationRecord added ) => _records.Count >= MaximumRecords
+		|| FromAddon( added ) && !added.IsRestriction && _addonRecords.ContainsKey( added.Template ) && _addonRecords[added.Template] >= MaximumAddonRecords;
 
-	// An addon's record goes before anyone else's. It leaves no tally: those are kept for what staff did
-	bool DropOldestAddon( long now )
+	void CountAddon( SuperuserModerationRecord record, int change )
 	{
-		if ( _addonRecords == 0 ) return false;
-		for ( var i = 0; i < _records.Count; i++ )
-		{
-			if ( !FromAddon( _records[i] ) || _records[i].IsActive( now ) ) continue;
-			Prune( i );
-			return true;
-		}
-		return false;
+		if ( !FromAddon( record ) || record.IsRestriction ) return;
+		_addonRecords[record.Template] = (_addonRecords.ContainsKey( record.Template ) ? _addonRecords[record.Template] : 0) + change;
 	}
 
 	// Records arrive in the order they were made (appends, and Restore in file order), so the newest is the latest
@@ -551,21 +544,22 @@ public sealed class SuperuserModerationLedger
 	void Add( SuperuserModerationRecord record )
 	{
 		_records.Add( record );
-		if ( FromAddon( record ) ) _addonRecords++;
+		CountAddon( record, 1 );
 		_byId[record.Id] = record;
 		_points = null;
 		if ( record.IsRestriction ) _latest[(int)record.Kind][record.Target] = record;
 		if ( record.Ip != "" ) _ipBans.Add( record );
 	}
 
-	// The oldest record nothing counts any more goes first; else the oldest inactive one, leaving its tally behind
-	bool DropOldestInactive( long now )
+	// The oldest record nothing counts any more goes first; else the oldest inactive one, leaving its tally behind. For
+	// an addon's template: the same among its own notes, warnings and kicks
+	bool DropOldestInactive( long now, string addon )
 	{
 		var counted = -1;
 		for ( var i = 0; i < _records.Count; i++ )
 		{
 			var record = _records[i];
-			if ( record.IsActive( now ) ) continue;
+			if ( record.IsActive( now ) || addon != "" && (record.Template != addon || record.IsRestriction) ) continue;
 			if ( !Counts( record.Template, record.IsRevoked, record.IsRevoked ? 0 : record.Points, record.Created, now ) )
 			{
 				Prune( i );
@@ -586,7 +580,7 @@ public sealed class SuperuserModerationLedger
 	{
 		var record = _records[index];
 		_records.RemoveAt( index );
-		if ( FromAddon( record ) ) _addonRecords--;
+		CountAddon( record, -1 );
 		_byId.Remove( record.Id );
 		_points = null;
 		if ( record.IsRestriction && _latest[(int)record.Kind].ContainsKey( record.Target ) && _latest[(int)record.Kind][record.Target].Id == record.Id )
@@ -634,7 +628,8 @@ public sealed class SuperuserModerationLedger
 	bool Counts( string template, bool revoked, int points, long created, long now )
 	{
 		if ( points > 0 && (_warningDays == 0 || created > now - _warningDays * SuperuserDuration.Day) ) return true;
-		if ( template == "" || revoked ) return false;
+		// An addon's name isn't a punishment ladder
+		if ( template == "" || template.StartsWith( AddonTemplate ) || revoked ) return false;
 		if ( !_forgetDays.ContainsKey( template ) ) return true;
 		var days = _forgetDays[template];
 		return days == 0 || created > now - days * SuperuserDuration.Day;

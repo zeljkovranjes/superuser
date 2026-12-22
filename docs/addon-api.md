@@ -22,7 +22,8 @@ Two complete addons are in [`examples`](../examples): [Dice](../examples/minimal
 - **Your addon starts off.** Superuser lists it in **Modules > Installed** with the mark **External addon** and its Workshop ID. An owner reads what it asks for and turns it on. Superuser remembers that, and asks again when the Workshop item or the permissions you declare change.
 - **Off means "not connected to Superuser", not "not running".** s&box runs the code of every mounted addon. Your own components and static constructors run whether or not Superuser is there or an owner turned your addon on.
 - What you register in `Start` goes away by itself when the addon stops: when an owner turns it off, when scripts reload and when the map changes.
-- An addon whose `OnTick` fails 30 times in a minute, or uses more than 250 ms of every second for 10 seconds, is stopped. Superuser and the other addons keep running. An owner can turn it off and on to try again. Errors in every other event are only written to the console, because a player can cause those. **Performance** shows staff what each addon costs.
+- An addon whose `OnTick` fails 30 times in a minute, or uses more than 2.5 seconds within 10 seconds, is stopped. Superuser and the other addons keep running. An owner can turn it off and on to try again.
+- Nothing else can stop your addon, because a player can cause it. Errors in other events are written to the console, and [slow events pause](#slow-events). **Performance** shows staff what each addon costs.
 
 ## Your first addon
 
@@ -199,6 +200,18 @@ public override void OnChat( Connection player, string text )
 }
 ```
 
+### Slow events
+
+All your events together, your commands and requests included, but not `OnTick`, may use 250 ms of a second. When they use more, they pause until your addon is back at that share: about a second after a call of 300 ms, 8 seconds after one of 2 seconds, and never more than 10. While they pause:
+
+- What you could have cancelled is refused, so nobody gets past a protection by overloading it: damage, spawns, tools, weapons, grabs and chat, each only if your script handles that event.
+- Commands of Superuser and other addons run without `OnCommandRunning`, so a slow addon can't lock staff out.
+- Your own commands and requests answer "The addon is busy. Try again in a moment.", and sBreen modules get an empty answer from your functions.
+- You hear `OnJoin`, your settings and what happened to punishments, reports, ranks and hidden players afterwards, in order, at most 512 of them. `OnLeave` always comes at once. For a player who left before you heard of them, you get neither.
+- `OnCommandRan`, `OnMoved`, `OnRequest` and `OnSpike` are left out.
+
+Staff see a red problem on Home that names your addon and the slow event.
+
 ## Commands and permissions
 
 ```csharp
@@ -306,7 +319,7 @@ public sealed class ArenaPage : SuperuserPanel
 | `Ask( route, body, answered )` | Asks your route by its short name. |
 | `Has( permission )` | Whether this staff member holds it. For hiding buttons only: the server decides. Always false on a HUD. |
 | `Toast( text, tone )`, `Confirm( title, text, button, confirmed )` | A short notice; a question before something final. Both name your addon. |
-| `OpenCommand( command, values )` | Opens Superuser's form for one of your commands, with the values filled in. Staff run it themselves. |
+| `OpenCommand( command, values )` | Opens Superuser's form for one of your commands, with the values filled in. Staff see your addon's name, what it may do for them and every value, and run it themselves. It opens once for each click on a button of your panel, or on the answer to `Confirm`. For a command with an argument that is hidden, such as a `password`, it opens only without values. |
 | `Column`, `Row( parent )`, `Card( parent, title )` | Containers with the menu's spacing. |
 | `Heading`, `Text`, `Empty( parent, text )`, `Stat( parent, label, value )`, `Badge( parent, text, tone )` | Text. Tones: `ok`, `info`, `warn`, `error`, `muted`. |
 | `Button( parent, text, style, clicked )` | Styles: `primary`, `secondary`, `ghost`, `destructive`. Change its `Text`. |
@@ -338,8 +351,9 @@ Every action runs Superuser's own command, with its checks, audit entry and hist
 
 - **Declare the permission of each action you use.** The owner reads a plain line for each before turning your addon on.
 - **No action works on an owner, makes one or removes one**, whoever asks.
-- One addon can act 20 times at once and then once every 3 seconds as the server, and 64 times at once and then once a second for staff. More are refused with the outcome `cancelled`.
-- The moderation history keeps at most 1,000 records an addon made as the server. When there are more, the oldest of those make room, never a record made by staff.
+- **An addon can act 64 times at once, and then once a second.** Bans, kicks and gags count apart from everything else, and each staff member you act for counts apart from the others and from the server. The same player can be noted 5 times at once and then every 10 seconds, and the same for warnings. An action that keeps failing on a player is also limited like that. More are refused with the outcome `cancelled`.
+- A refused action costs nothing of the 64.
+- The moderation history keeps at most 1,000 notes, warnings and kicks an addon made as the server. Past that, and when the whole history is full, the addon's own oldest one makes room first. Nothing is lost: old records are archived, and warning points still count.
 
 ### Acting as the player who ran your command
 
@@ -372,7 +386,7 @@ if ( !result.IsOk ) Superuser.Reply( result.Message );
 | `Note( steamId, text )` | `admin.players.note` |
 | `SetRank( steamId, rank, seconds )` | `admin.ranks.manage` |
 
-`seconds` 0 is permanent; `ArgSeconds` gives the same unit. `Has( permission )` says whether the actor can use one, and `IsServer` which of the two it is.
+`seconds` 0 is permanent, and less than 0 is refused as `invalid`. `ArgSeconds` gives the same unit. `Has( permission )` says whether the actor can use one, and `IsServer` which of the two it is.
 
 ## Players, ranks and punishments
 
@@ -385,7 +399,7 @@ if ( !result.IsOk ) Superuser.Reply( result.Message );
 | `MayAct( actor, permission, steamId )` | Whether the actor may use it against that player: permission, rank and immunity. |
 | `RankOf( steamId )` | Their highest rank: `owner`, a group's ID or `player`. |
 | `RanksOf( player )`, `DirectRanksOf( player )` | All ranks that count for them, with or without inherited ones. |
-| `Ranks()`, `IsRank( id )`, `RankBelow( actor, rank )` | The server's ranks; whether one exists; whether `actor` is above it. |
+| `Ranks()`, `IsRank( id )`, `RankBelow( actor, rank )` | The server's ranks; whether one exists; whether `actor` is above it (false for null). |
 | `HasTemporaryRank( steamId )` | Whether their rank ends on its own. |
 | `ActivePunishment( steamId, kind )` | The `ban` or `gag` in force, or null. |
 | `Punishments( steamId )`, `Punishment( id )` | Their last 100 records; one record or null. |
@@ -413,7 +427,7 @@ if ( problem is not null ) Log.Warning( problem );
 var text = ReadFile( "scores" );
 ```
 
-`ReadFile( name )`, `WriteFile( name, json )`, `DeleteFile( name )` and `ListFiles()` are members of your module. A file is a JSON object of at most 512 KB, and an addon has at most 256. Superuser writes it safely and includes it in its backups. You can write from `Start()` to `Stop()`, not while the addon is off.
+`ReadFile( name )`, `WriteFile( name, json )`, `DeleteFile( name )` and `ListFiles()` are members of your module. A file is a JSON object of at most 512 KB, and an addon has at most 256. Superuser writes it safely and includes it in its backups. You can write from `Start()` to `Stop()`, not while the addon is off. Save regularly and not only in `Stop()`: when the host of a player-hosted game leaves, its last writes may come too late for the next host.
 
 ## sBreen modules
 
@@ -454,6 +468,8 @@ on("hook:commend@1.0.0+/given")(id) { print(id) }
 **"Didn't load" or nothing at all loads.** A class name is used twice. Run `check-addon.py`, and check other addons on that server.
 
 **It was on and is now off.** The reason is on its page in Modules: another Workshop item, another permission, or an `OnTick` that was too slow or kept failing.
+
+**"Its events are too slow" on Home.** See [slow events](#slow-events). Do heavy work in steps in `OnTick`, or once in `Start`.
 
 **An action answers `denied`.** `Message` says why: a permission you didn't declare, a player who may not do it, or an owner as the target.
 

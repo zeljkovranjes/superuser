@@ -17,6 +17,9 @@ public sealed class SuperuserAddons
 	bool _found;
 	float _lookedAt = -100f;
 	float _hudAt = -100f;
+	const float SlowSeconds = 60f;
+	Dictionary<string, SuperuserAddonQueue> _waiting = new Dictionary<string, SuperuserAddonQueue>();
+	Dictionary<string, float> _slowAt = new Dictionary<string, float>();
 	List<string> _condemned = new List<string>();
 	List<string> _verdicts = new List<string>();
 	Dictionary<string, List<string>> _functions = new Dictionary<string, List<string>>();
@@ -34,15 +37,10 @@ public sealed class SuperuserAddons
 	/// <summary>Whether staff may be told something more now: one addon in a loop must not fill their chat.</summary>
 	public bool MayNotify() => _notices.Allow( "staff", RealTime.NowDouble, 1 );
 
-	// What one addon may do to players: enough for a command on a full server at once, and for the server a third of a
-	// record a second in the long run
-	SuperuserRateLimiter _staffActions = new SuperuserRateLimiter( 64, 1 );
-	SuperuserRateLimiter _serverActions = new SuperuserRateLimiter( 20, 1.0 / 3.0 );
+	/// <summary>What each addon may still do to players.</summary>
+	public SuperuserAddonBudget Budget { get; private set; } = new SuperuserAddonBudget();
 
-	/// <summary>Spends one action of the addon's budget, for a staff member or on its own.</summary>
-	public bool MayAct( string id, bool server ) => (server ? _serverActions : _staffActions).Allow( id, RealTime.NowDouble, 1 );
-
-	/// <summary>How many actions of addons are running inside one another. What an addon does later about news of another's is held by its budget (<see cref="MayAct"/>).</summary>
+	/// <summary>How many actions of addons are running inside one another. What an addon does later about news of another's is held by its <see cref="Budget"/>.</summary>
 	public int Depth { get; set; }
 	public bool TooDeep => Depth >= MaximumDepth;
 
@@ -87,7 +85,9 @@ public sealed class SuperuserAddons
 			return;
 		}
 		Deliver( modules );
+		modules.CatchUp();
 		modules.TickAddons();
+		Recovered( state );
 		if ( RealTime.Now - _hudAt >= HudSeconds ) SendHud( state, host );
 	}
 
@@ -146,6 +146,7 @@ public sealed class SuperuserAddons
 			}
 			if ( module is SuperuserHostModule ) problem = "Its class must derive from SuperuserModule.";
 			entry.FromAddon( _scan.Package( type ), declared, SBChatText.Clean( module.Description() ?? "", 256 ) );
+			entry.Protects = _scan.Protects( type ) ?? entry.Protects;
 			if ( problem is not null ) entry.Refuse( problem );
 		}
 		catch ( Exception e )
@@ -275,9 +276,51 @@ public sealed class SuperuserAddons
 		_verdicts.Add( verdict );
 	}
 
+	// ---- Events that pause because the addon is slow
+
+	/// <summary>What an addon hears once its events go on; null for nothing.</summary>
+	public SuperuserAddonQueue Waiting( string id ) => _waiting.ContainsKey( id ) && _waiting[id].Count > 0 ? _waiting[id] : null;
+
+	public void Later( string id, string hook, Connection about, System.Action<SuperuserModule> call )
+	{
+		if ( !_waiting.ContainsKey( id ) ) _waiting[id] = new SuperuserAddonQueue();
+		if ( !_waiting[id].Add( hook, about, call ) ) Log.Warning( $"Superuser: the addon {id} is so slow that it doesn't hear {hook}." );
+	}
+
+	// With a space: no addon can name, and so clear, this one
+	static string SlowProblem( string id ) => id + ".slow events";
+
+	/// <summary>The addon's events pause: staff read which one is slow, and an owner decides.</summary>
+	public void Slow( SuperuserHostState state, SuperuserModuleEntry entry, string hook, double milliseconds )
+	{
+		_slowAt[entry.Id] = RealTime.Now;
+		var problem = new SuperuserMenuModuleProblem();
+		problem.Id = SlowProblem( entry.Id );
+		problem.Owner = entry.Id;
+		problem.Severity = "red";
+		problem.Title = "Its events are too slow";
+		problem.Detail = $"{hook} took {(int)milliseconds} ms. While its events pause, what it decides about is refused. Turn it off, or tell its author.";
+		problem.Section = "modules";
+		problem.Key = entry.Id;
+		state.Menu.Problem( problem );
+	}
+
+	void Recovered( SuperuserHostState state )
+	{
+		if ( _slowAt.Count == 0 ) return;
+		foreach ( var id in _slowAt.Keys.ToList() )
+		{
+			if ( RealTime.Now - _slowAt[id] < SlowSeconds ) continue;
+			_slowAt.Remove( id );
+			state.Menu.ClearProblem( SlowProblem( id ) );
+		}
+	}
+
 	/// <summary>Everything the addon registered here is gone.</summary>
 	public void Forget( string id )
 	{
+		_waiting.Remove( id );
+		_slowAt.Remove( id );
 		Routes.Unregister( id );
 		Views.Unregister( id );
 		_functions.Remove( id );
@@ -317,7 +360,7 @@ public sealed class SuperuserAddons
 				case "setting": modules.Addon( "OnAnySettingChanged", module => module.OnAnySettingChanged( (string)item ) ); break;
 				case "vanished": modules.Addon( "OnVanish", module => module.OnVanish( (string)item, true ) ); break;
 				case "visible": modules.Addon( "OnVanish", module => module.OnVanish( (string)item, false ) ); break;
-				case "spike": modules.Addon( "OnSpike", module => module.OnSpike( (double)item ) ); break;
+				case "spike": modules.Addon( "OnSpike", module => module.OnSpike( (double)item ), "", false ); break;
 			}
 		}
 	}
@@ -379,6 +422,11 @@ public sealed class SuperuserAddons
 			return;
 		}
 		var owner = Routes.Find( route ).Owner;
+		if ( state.Modules.IsBusy( owner ) )
+		{
+			host.SendAddonAnswer( caller, id, false, SuperuserModules.Busy );
+			return;
+		}
 		var answer = state.Modules.Ask( owner, route.Substring( owner.Length + 1 ), caller, body );
 		if ( answer is not null && answer.Length > SuperuserAddonRoutes.MaximumAnswer )
 		{

@@ -28,8 +28,10 @@ public static class SuperuserAddonMount
 		if ( clicked is null ) return null;
 		System.Action guarded = () =>
 		{
+			panel.Clicking( true );
 			try { clicked(); }
 			catch ( Exception e ) { panel.Fail( e.Message ); }
+			panel.Clicking( false );
 		};
 		return guarded;
 	}

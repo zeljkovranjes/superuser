@@ -675,10 +675,9 @@ public static class Superuser
 	{
 		var id = SuperuserHostState.PlayerId( player );
 		if ( id is null ) return false;
-		var host = SuperuserHost.Find( Game.ActiveScene );
-		if ( host is null || host.State is null ) throw new Exception( "This part of Superuser runs on the host only." );
-		return host.State.Has( id, permission ) || ((host.State.Resolver is null || !host.State.Resolver.Testing( id ))
-			&& host.State.IsPermission( permission ) && host.State.IsRuntimeOwner( host.Adapter, player ));
+		var state = State();
+		return state.Has( id, permission ) || ((state.Resolver is null || !state.Resolver.Testing( id ))
+			&& state.IsPermission( permission ) && state.IsRuntimeOwner( SuperuserHost.Find( Game.ActiveScene )?.Adapter, player ));
 	}
 
 	/// <summary>
@@ -753,12 +752,11 @@ public static class Superuser
 	}
 
 	/// <summary>
-	/// Whether <paramref name="actor"/> may decide things for a whole rank: true for the console (null) and owners;
-	/// otherwise the rank must be a group below the actor's level ("owner" never is). The rule per-rank settings use.
+	/// Whether <paramref name="actor"/> may decide things for a whole rank: true for owners, false for null; otherwise the rank must be a group below the actor's level ("owner" never is). The rule per-rank settings use.
 	/// </summary>
 	public static bool RankBelow( Connection actor, string rank )
 	{
-		if ( actor is null ) return true;
+		if ( actor is null ) return false;
 		var id = SuperuserHostState.PlayerId( actor );
 		var state = State();
 		if ( id is null || state.Resolver is null ) return false;

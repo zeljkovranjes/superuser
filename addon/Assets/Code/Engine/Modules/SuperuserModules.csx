@@ -488,6 +488,7 @@ public sealed class SuperuserModules
 	{
 		var index = Index( dispatch.Owner );
 		if ( index < 0 || !_entries[index].IsRunning ) return SuperuserCommandResult.Refused( "unsupported", $"The module behind /{dispatch.Command.Name} isn't running." );
+		if ( IsPaused( index ) ) return SuperuserCommandResult.Refused( "cancelled", Busy );
 		var invocation = new SuperuserInvocation( caller, dispatch.Arguments, dispatch.Targets );
 		// A command can run another one: the outer one goes on with its own arguments, replies and caller
 		var outer = state.Invocation;
@@ -528,6 +529,11 @@ public sealed class SuperuserModules
 		for ( var i = 0; i < _entries.Count && !e.Cancelled; i++ )
 		{
 			if ( !_entries[i].IsRunning ) continue;
+			if ( IsPaused( i ) )
+			{
+				e.Cancelled = _entries[i].Protecting( "OnDamage" );
+				continue;
+			}
 			state.BeginEvent();
 			var started = Begin( i );
 			try
@@ -559,6 +565,11 @@ public sealed class SuperuserModules
 		for ( var i = 0; i < _entries.Count && !cancelled; i++ )
 		{
 			if ( !_entries[i].IsRunning ) continue;
+			if ( IsPaused( i ) )
+			{
+				cancelled = _entries[i].Protecting( name );
+				continue;
+			}
 			state.BeginEvent();
 			var started = Begin( i );
 			try
@@ -598,6 +609,11 @@ public sealed class SuperuserModules
 		for ( var i = 0; i < _entries.Count && !cancelled; i++ )
 		{
 			if ( !_entries[i].IsRunning ) continue;
+			if ( IsPaused( i ) )
+			{
+				cancelled = _entries[i].Protecting( carry ? "OnCarry" : "OnPhysgunGrab" );
+				continue;
+			}
 			state.BeginEvent();
 			var started = Begin( i );
 			try
@@ -623,7 +639,7 @@ public sealed class SuperuserModules
 	{
 		for ( var i = 0; i < _entries.Count; i++ )
 		{
-			if ( !_entries[i].IsRunning ) continue;
+			if ( !_entries[i].IsRunning || IsPaused( i ) ) continue;
 			var started = Begin( i );
 			try
 			{
@@ -641,7 +657,7 @@ public sealed class SuperuserModules
 	{
 		for ( var i = 0; i < _entries.Count; i++ )
 		{
-			if ( !_entries[i].IsRunning ) continue;
+			if ( !_entries[i].IsRunning || IsPaused( i ) ) continue;
 			var started = Begin( i );
 			try
 			{
@@ -662,6 +678,12 @@ public sealed class SuperuserModules
 		for ( var i = 0; i < _entries.Count; i++ )
 		{
 			if ( !_entries[i].IsRunning || selected is not null && !selected.Contains( _entries[i].Id ) ) continue;
+			if ( IsBehind( i ) )
+			{
+				var again = state.Rejoining;
+				Addons.Later( _entries[i].Id, "OnJoin", player, module => state.DuringRejoin( again, () => module.OnJoin( player ) ) );
+				continue;
+			}
 			var started = Begin( i );
 			try
 			{
@@ -680,6 +702,8 @@ public sealed class SuperuserModules
 		for ( var i = 0; i < _entries.Count; i++ )
 		{
 			if ( !_entries[i].IsRunning ) continue;
+			// Never later: s&box forgets their Steam ID right after this, and the addon needs it to clean up
+			if ( _entries[i].External && Addons.Waiting( _entries[i].Id ) is SuperuserAddonQueue waiting && waiting.Forget( player ) ) continue;
 			var started = Begin( i );
 			try
 			{
@@ -698,6 +722,11 @@ public sealed class SuperuserModules
 	{
 		var index = Index( id );
 		if ( index < 0 || !_entries[index].IsRunning ) return;
+		if ( IsBehind( index ) )
+		{
+			Addons.Later( id, "OnSettingChanged", null, module => module.OnSettingChanged( key ) );
+			return;
+		}
 		var started = Begin( index );
 		try
 		{
@@ -842,19 +871,58 @@ public sealed class SuperuserModules
 		return index < 0 ? null : _entries[index];
 	}
 
-	/// <summary>Runs <paramref name="call"/> on every running external addon but <paramref name="except"/>, each guarded and timed like any module event.</summary>
-	public void Addon( string where, System.Action<SuperuserModule> call, string except = "" )
+	/// <summary>What a request or command reads while an addon's events pause.</summary>
+	public const string Busy = "The addon is busy. Try again in a moment.";
+
+	/// <summary>Whether an addon's events pause (<see cref="SuperuserAddonHealth"/>).</summary>
+	public bool IsBusy( string id )
+	{
+		var index = Index( id );
+		return index >= 0 && IsPaused( index );
+	}
+
+	bool IsPaused( int index ) => _entries[index].External && _entries[index].Health.Paused( RealTime.NowDouble );
+
+	// Also while it still has something to hear: what comes later must not overtake that
+	bool IsBehind( int index ) => IsPaused( index ) || _entries[index].External && Addons.Waiting( _entries[index].Id ) is not null;
+
+	/// <summary>Tells the addons what they missed while their events paused.</summary>
+	public void CatchUp()
+	{
+		for ( int i = 0; i < _entries.Count; i++ )
+		{
+			if ( !_entries[i].External || !_entries[i].IsRunning ) continue;
+			var waiting = Addons.Waiting( _entries[i].Id );
+			while ( waiting is not null && waiting.Count > 0 && !IsPaused( i ) )
+			{
+				var hook = waiting.Hook;
+				Guarded( i, hook, waiting.Take() );
+			}
+		}
+	}
+
+	void Guarded( int index, string where, System.Action<SuperuserModule> call )
+	{
+		var started = Begin( index );
+		try
+		{
+			call( _instances[index] );
+			End( index, started, where );
+		}
+		catch ( Exception e ) { Fault( index, where, e, started ); }
+	}
+
+	/// <summary>
+	/// Runs <paramref name="call"/> on every running external addon but <paramref name="except"/>, each guarded and timed
+	/// like any module event. One whose events pause hears it later, or never when it isn't to be kept.
+	/// </summary>
+	public void Addon( string where, System.Action<SuperuserModule> call, string except = "", bool keep = true )
 	{
 		for ( int i = 0; i < _entries.Count; i++ )
 		{
 			if ( !_entries[i].External || !_entries[i].IsRunning || _entries[i].Id == except ) continue;
-			var started = Begin( i );
-			try
-			{
-				call( _instances[i] );
-				End( i, started, where );
-			}
-			catch ( Exception e ) { Fault( i, where, e, started ); }
+			if ( !(keep ? IsBehind( i ) : IsPaused( i )) ) Guarded( i, where, call );
+			else if ( keep ) Addons.Later( _entries[i].Id, where, null, call );
 		}
 	}
 
@@ -875,13 +943,9 @@ public sealed class SuperuserModules
 		{
 			if ( !_entries[i].External || !_entries[i].IsRunning ) continue;
 			state.BeginEvent();
-			var started = Begin( i );
-			try
-			{
-				call( _instances[i] );
-				End( i, started, where );
-			}
-			catch ( Exception e ) { Fault( i, where, e, started ); }
+			if ( !IsPaused( i ) ) Guarded( i, where, call );
+			// Not about commands: a slow addon must not lock staff out
+			else if ( where != "OnCommandRunning" && _entries[i].Protecting( where ) ) state.Cancel( Busy );
 			if ( !state.Cancelled ) continue;
 			CancelledBy = SuperuserAddonRules.Label( _entries[i].Title, _entries[i].Id );
 			CancelledWhy = state.CancelReason;
@@ -931,7 +995,7 @@ public sealed class SuperuserModules
 	public string Function( string id, string name, string steamId, string data )
 	{
 		var index = Index( id );
-		if ( index < 0 || !_entries[index].External || !_entries[index].IsRunning ) return null;
+		if ( index < 0 || !_entries[index].External || !_entries[index].IsRunning || IsPaused( index ) ) return null;
 		var started = Begin( index );
 		try
 		{
@@ -1085,10 +1149,15 @@ public sealed class SuperuserModules
 		if ( _timings is not null ) _timings.Record( index, started, now );
 		var entry = _entries[index];
 		if ( !entry.External || !entry.IsRunning ) return;
-		var host = SuperuserHost.Find( Game.ActiveScene );
-		if ( host is not null && host.State is not null ) Addons.Spent( entry.Id, hook, (now - started) * 1000.0, host.State.Performance.Frame );
-		if ( hook != SuperuserAddonHealth.Judged ) return;
-		var verdict = entry.Health.Record( (now - started) * 1000.0, error is not null, error, now );
+		var spent = (now - started) * 1000.0;
+		var state = SuperuserHost.Find( Game.ActiveScene )?.State;
+		if ( state is not null ) Addons.Spent( entry.Id, hook, spent, state.Performance.Frame );
+		if ( hook != SuperuserAddonHealth.Judged )
+		{
+			if ( entry.Health.Event( spent, now ) && state is not null ) Addons.Slow( state, entry, hook, spent );
+			return;
+		}
+		var verdict = entry.Health.Tick( spent, error is not null, error, now );
 		// Never here: the caller may be walking the list this would change
 		if ( verdict is not null ) Addons.Condemn( entry.Id, verdict );
 	}
