@@ -340,6 +340,7 @@ public static class SuperuserSettingActions
 		if ( preset is null ) return Refused( "notfound", $"{module} has no preset '{name}'. /preset list {module} shows them." );
 		var keys = new List<string>();
 		var values = new List<string>();
+		List<string> skipped = null;
 		var inGroup = 0;
 		foreach ( var definition in registry.Definitions( module ) )
 		{
@@ -348,7 +349,13 @@ public static class SuperuserSettingActions
 			if ( !preset.ContainsKey( definition.Key ) || definition.Refusal( preset[definition.Key] ) is not null ) continue;
 			var value = definition.Canonical( preset[definition.Key] );
 			if ( value == registry.Value( definition.Key ) ) continue;
-			var denied = OwnersRefusal( state, actor, definition ) ?? EditorRefusal( state, definition );
+			if ( SuperuserSettings.Editor( state, definition ) != "" )
+			{
+				skipped ??= new List<string>();
+				skipped.Add( definition.Title );
+				continue;
+			}
+			var denied = OwnersRefusal( state, actor, definition );
 			if ( denied is not null ) return denied;
 			var refusal = state.Settings.Assets.Refusal( state, actor, definition, registry.Value( definition.Key ), value );
 			if ( refusal is not null ) return Refused( "invalid", refusal );
@@ -358,7 +365,8 @@ public static class SuperuserSettingActions
 
 		if ( inGroup == 0 ) return Refused( "notfound", $"{module} has no settings group '{group}'." );
 		var where = group == "" ? module : $"{module} ({group})";
-		if ( keys.Count == 0 ) return Refused( "nochange", $"{where} already matches the preset {name}." );
+		var note = skipped is null ? "" : " Skipped settings managed in a studio: " + string.Join( ", ", skipped ) + ".";
+		if ( keys.Count == 0 ) return Refused( "nochange", skipped is null ? $"{where} already matches the preset {name}." : $"No settings changed in {where}." + note );
 		var ranks = new List<string>();
 		for ( var i = 0; i < keys.Count; i++ ) ranks.Add( "" );
 		var previous = SuperuserJournalChange.ModuleState( SuperuserModuleChanges.Preset( module, SuperuserSettingRegistry.PreviousPreset, Current( state, module ) ) );
@@ -369,7 +377,7 @@ public static class SuperuserSettingActions
 		var refused = state.Commit( previous ) ?? state.Commit( change );
 		if ( refused is not null ) return refused;
 		state.Settings.Applied( state, module, keys );
-		return SuperuserCommandResult.Undoable( $"Loaded the preset {name} into {where}: {keys.Count} setting(s) changed.",
+		return SuperuserCommandResult.Undoable( $"Loaded the preset {name} into {where}: {keys.Count} setting(s) changed." + note,
 			$"preset load {module} {SuperuserSettingRegistry.PreviousPreset}" );
 	}
 
