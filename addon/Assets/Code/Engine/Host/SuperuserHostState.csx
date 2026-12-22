@@ -1187,9 +1187,8 @@ public sealed class SuperuserHostState
 
 	public SuperuserInvocation Invocation => _invocation;
 
+	/// <summary>The module command being run now; null for none.</summary>
 	public void BeginInvocation( SuperuserInvocation invocation ) => _invocation = invocation;
-
-	public void EndInvocation() => _invocation = null;
 
 	public void BeginEvent() => _cancelled = false;
 
