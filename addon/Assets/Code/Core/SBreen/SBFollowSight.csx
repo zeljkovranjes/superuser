@@ -10,6 +10,8 @@ public sealed class SBFollowSight
 	public int UncheckedHides;
 	List<long> _order = new List<long>();
 	int _cursor, _required;
+	int _late = -1;
+	bool _rescue, _granted;
 
 	public void Begin( double elapsed )
 	{
@@ -17,12 +19,19 @@ public sealed class SBFollowSight
 		Ticks = Math.Clamp( (long)(elapsed * 51000 + 0.5), 255L, 3400L );
 		_order.Clear();
 		_cursor = _required = UncheckedHides = 0;
+		// Subjects on screen can use every slice in a crowd. After a frame which left out all the others, one ray goes
+		// to whoever waits longest.
+		_rescue = _late >= 0 && !_granted;
+		_late = -1;
+		_granted = false;
 	}
 
 	public void Offer( bool visible, int checkedFrame )
 	{
 		var group = visible ? 0L : 1L << 52;
-		_order.Add( group | ((long)checkedFrame << 18) | (long)_order.Count );
+		var entry = group | ((long)checkedFrame << 18) | (long)_order.Count;
+		if ( !visible && (_late < 0 || entry < _order[_late]) ) _late = _order.Count;
+		_order.Add( entry );
 	}
 
 	public void Reserve( int checkedFrame )
@@ -42,8 +51,17 @@ public sealed class SBFollowSight
 
 	public int Take( long elapsed )
 	{
+		if ( _cursor == 0 && _rescue && _late >= 0 )
+		{
+			_order[_late] = long.MinValue / 2 | (long)_late;
+			_required++;
+			_rescue = false;
+			_granted = true;
+		}
 		if ( _cursor >= _order.Count || elapsed >= Ticks && _cursor >= _required ) return -1;
 		if ( _cursor == 0 && _order.Count > 1 ) _order.Sort();
-		return (int)(_order[_cursor++] & 262143L);
+		var entry = _order[_cursor++];
+		if ( entry >= 1L << 52 ) _granted = true;
+		return (int)(entry & 262143L);
 	}
 }
