@@ -50,6 +50,8 @@ public sealed class SBVm
 	}
 	public void Limit( int steps ) { if ( steps < _steps ) _steps = steps; }
 	public int Allocated => _byteLimit - _memory;
+	/// <summary>Where the last statement or expression stands, ready to go in front of an error.</summary>
+	public string Where => _site is null ? "" : _site.At;
 
 	public static void Run( SBHandler handler, Dictionary<string, SBValue> locals, SBHost host )
 	{

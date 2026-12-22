@@ -80,6 +80,7 @@ public sealed class SBPublicFrame
 		if ( !Tickets.Contains( row.Ticket ) ) return;
 		Rows.Add( row );
 		row.Round = Round;
+		row.Gone = false;
 		row.New = row.SentRevision == -1;
 		if ( row.Revision != row.SentRevision )
 		{

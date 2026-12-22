@@ -31,13 +31,17 @@ public sealed class SBGuiNode
 	SBDesign _design;
 	int _revision;
 	Dictionary<string, string> _paint;
+	string _css;
 
 	public void Paint( string template, string prefix, SBDesign design, int revision )
 	{
 		if ( Inline is not null ) throw new Exception( "Use one dynamic style per node." );
 		if ( template != _template || prefix != _prefix || design != _design || revision != _revision )
 		{
-			_paint = SBGuiBinding.Css( template, design, prefix );
+			// Most edits change one node. The rest keep their parsed style, and with it their panel's.
+			var css = SBGuiBinding.Css( template, design, prefix );
+			if ( css != _css ) _paint = SBGuiCss.Parse( css );
+			_css = css;
 			_template = template;
 			_prefix = prefix;
 			_design = design;

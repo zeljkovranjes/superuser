@@ -6,7 +6,7 @@ public sealed class SBGuiGrip
 	Sandbox.UI.Panel _corner, _vertical, _horizontal;
 	Vector2 _origin, _delta;
 	Rect _initial;
-	bool _sizing;
+	bool _sizing, _framed;
 	float _scale;
 	public bool Moving;
 
@@ -60,7 +60,10 @@ public sealed class SBGuiGrip
 		}
 		if ( line is null )
 		{
-			line = _view.AddChild<Sandbox.UI.Panel>();
+			// Lines are placed from the box that holds this part, so that box has to be the one they measure from.
+			var frame = _item.Parent;
+			if ( frame.ComputedStyle.Position == PositionMode.Static ) { frame.Style.Position = PositionMode.Relative; _framed = true; }
+			line = frame.AddChild<Sandbox.UI.Panel>();
 			line.Style.Position = PositionMode.Absolute;
 			line.Style.PointerEvents = PointerEvents.None;
 			line.Style.ZIndex = 200;
@@ -69,8 +72,8 @@ public sealed class SBGuiGrip
 			line.Style.Height = vertical ? Length.Percent( 100 ) : Length.Pixels( 1 );
 		}
 		line.Style.Display = DisplayMode.Flex;
-		if ( vertical ) line.Style.Left = Length.Pixels( (position - _view.Box.Rect.Left) * _view.ScaleFromScreen );
-		else line.Style.Top = Length.Pixels( (position - _view.Box.Rect.Top) * _view.ScaleFromScreen );
+		if ( vertical ) line.Style.Left = Length.Pixels( (position - line.Parent.Box.Rect.Left) * _scale );
+		else line.Style.Top = Length.Pixels( (position - line.Parent.Box.Rect.Top) * _scale );
 		return line;
 	}
 
@@ -95,9 +98,12 @@ public sealed class SBGuiGrip
 				Axis( y, h, rect.Top + rect.Height * i / 2, _sizing, ref dy, ref sy );
 			}
 		}
-		var center = _item.Parent.Box.Rect.Center;
-		Axis( x, w, center.x, _sizing, ref dx, ref sx );
-		Axis( y, h, center.y, _sizing, ref dy, ref sy );
+		var frame = _item.Parent.Box.Rect;
+		for ( var i = 0; i < 3; i++ )
+		{
+			Axis( x, w, frame.Left + frame.Width * i / 2, _sizing, ref dx, ref sx );
+			Axis( y, h, frame.Top + frame.Height * i / 2, _sizing, ref dy, ref sy );
+		}
 		_vertical = Guide( _vertical, true, sx );
 		_horizontal = Guide( _horizontal, false, sy );
 		_delta = (raw + new Vector2( float.IsFinite( sx ) ? dx : 0, float.IsFinite( sy ) ? dy : 0 )) * _scale;
@@ -119,6 +125,7 @@ public sealed class SBGuiGrip
 		Moving = false;
 		if ( _vertical is not null ) { _vertical.Delete( true ); _vertical = null; }
 		if ( _horizontal is not null ) { _horizontal.Delete( true ); _horizontal = null; }
+		if ( _framed ) { _item.Parent.Style.Position = null; _framed = false; }
 		if ( _sizing ) { _item.Style.Width = null; _item.Style.Height = null; }
 		else { _item.Style.MarginLeft = null; _item.Style.MarginTop = null; }
 		_item.RestorePaint();

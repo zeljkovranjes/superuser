@@ -41,7 +41,8 @@ public sealed class SBPublicPlayer
 			var source = samples.Styles?.Get( "player", Id ) ?? "";
 			if ( source == "" ) source = samples.Styles?.Get( "rank", host.State.Resolver.RankGroup( Id ) ) ?? "";
 			_source = tags.Source( Id, false );
-			if ( source == "" && _source == SBPublicLabel.Escape( tags.Title( Id ) ) ) _source = "";
+			// The tag of a player without a style is their rank's name, which is no prefix.
+			if ( source == "" && _source == SBPublicLabel.Escape( SuperuserMenuJson.Title( host.State, host.State.Resolver.RankGroup( Id ) ) ) ) _source = "";
 			_title = SBPublicLabel.Title( _source, samples.Prefixes.ContainsKey( _source ) ? samples.Prefixes[_source] : "" );
 			var name = SBChatText.Clean( _display, 64 );
 			_nameStyle = SBChatText.Clean( SBPublicLabel.Styled( _source, name, false ), SBPublicLabel.MaxStyled );

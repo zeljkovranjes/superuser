@@ -129,6 +129,8 @@ public sealed class SBGuiApp
 
 	void Dispatch()
 	{
+		// A studio page finishes drawing before it reacts. What waits is a few frames old at most.
+		if ( Workbench ) foreach ( var mount in Mounts ) if ( mount.Run.Drawing ) return;
 		for ( int n = _events.Count; n > 0 && Mounts.Count > 0 && !Client.Frame.Full && !Blocked && !Failed; n-- )
 		{
 			var item = _events.Take();
@@ -156,7 +158,7 @@ public sealed class SBGuiApp
 		var elapsed = RealTime.NowDouble - start;
 		Client.Frame.Charge( steps, elapsed );
 		if ( steps == 0 || _paused ) return;
-		if ( !SBGuiFrame.ShouldPause( elapsed, ref _slow ) ) return;
+		if ( !SBGuiFrame.ShouldPause( elapsed, ref _slow, Workbench ) ) return;
 		_paused = true;
 		Suspend();
 		var message = "Superuser paused " + Program.Id + " because its panels slowed the game. Use /panels on to retry.";

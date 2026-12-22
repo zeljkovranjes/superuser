@@ -104,7 +104,7 @@ public sealed class SBGuiMount
 			if ( !Open ) View.Suspend();
 		}
 		if ( !Open || !Wanted || App.Blocked ) return;
-		var changed = Run.Render( now );
+		var changed = Run.Render( now, App.Workbench ? DateTime.UtcNow.Ticks + SBGuiFrame.Page : 0 );
 		if ( changed ) View.Reconcile();
 		if ( Follow is null && !Run.Revoked && (Run.Templates is null || Run.Renders > 0) ) View.Resume();
 		if ( Follow is not null && (changed || Run.Follow is not null || Follow.Withdrawn) ) Follow.Rendered( changed );

@@ -46,8 +46,15 @@ public sealed class SBPublicView
 		_removed.Clear();
 	}
 
-	public void Forget( string ticket, string key )
+	public void Forget( string ticket, int slot, string key )
 	{
+		// The time limit can stop an update with rows already written here that nobody has been sent yet.
+		if ( _packet.Length > 0 && slot >= 0 )
+		{
+			var packet = Strip( _packet.ToString(), slot, key );
+			_packet.Clear();
+			_packet.Append( packet );
+		}
 		// The next look at this row compares everything again, so a half-sent delta must not resume.
 		if ( ticket == _deltaTicket ) { _delta = 0; _deltaTicket = null; }
 		if ( ticket == _resumeTicket ) _resumeTicket = null;

@@ -39,8 +39,8 @@ public sealed class SBPublicChannel
 		var known = _view?.Knows( ticket, key ) == true || _building?.Knows( ticket, key ) == true;
 		var packet = SBPublicView.Withdraw( ticket, key );
 		foreach ( var member in Members ) if ( known || member.Waiting && member.Holds ) member.Send( packet );
-		_view?.Forget( ticket, key );
-		if ( _building != _view ) _building?.Forget( ticket, key );
+		_view?.Forget( ticket, slot, key );
+		if ( _building != _view ) _building?.Forget( ticket, slot, key );
 		if ( _packet is not null && slot >= 0 ) _packet = SBPublicView.Strip( _packet, slot, key );
 	}
 
@@ -87,7 +87,7 @@ public sealed class SBPublicChannel
 		while ( _row < rows.Count )
 		{
 			var row = rows[_row];
-			if ( !Access.Hidden.Contains( row.Ticket ) && !_building.Project( row.Ticket, row, !_baseline && !row.New ) ) break;
+			if ( !row.Gone && !Access.Hidden.Contains( row.Ticket ) && !_building.Project( row.Ticket, row, !_baseline && !row.New ) ) break;
 			_row++;
 			if ( DateTime.UtcNow.Ticks >= deadline ) return false;
 		}

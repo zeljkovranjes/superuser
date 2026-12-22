@@ -16,7 +16,7 @@ public sealed class SBGuiRun : SBHost
 	SBGuiBound _bound;
 	SBGuiPlan _immediate;
 	int _handler;
-	bool _resuming;
+	bool _resuming, _drawing, _drawn;
 	public SBPublicCell Input( string key ) => _reader?.Cell( Subject, key );
 	public void Revoke() { Revoked = Dirty = true; _bound = null; }
 	public Func<string, string> Projection;
@@ -40,9 +40,10 @@ public sealed class SBGuiRun : SBHost
 	public bool GestureOpen;
 	public bool Gesture;
 	public int TotalSteps;
+	public bool Drawing => _drawing;
 	public bool Pending => Templates is not null ? !Templates.Waiting && (Dirty || _bound is null || _bound.Pending( this ))
-		: Dirty || State.Revision != _revision || Designs is not null && Designs.Revision != _documentRevision;
-	public bool Due( double now ) => !Closed && (Templates is not null ? Pending : now >= _soonest && (Pending || Surface.Fps > 0 && now >= _next));
+		: _drawing || _drawn || Dirty || State.Revision != _revision || Designs is not null && Designs.Revision != _documentRevision;
+	public bool Due( double now ) => !Closed && (Templates is not null ? Pending : _drawing || _drawn || now >= _soonest && (Pending || Surface.Fps > 0 && now >= _next));
 	public bool TracksProjection => _bound is null || _bound.TracksProjection;
 	public bool ProjectionChanged => _bound is not null && _bound.Moved( Projected );
 
@@ -65,6 +66,14 @@ public sealed class SBGuiRun : SBHost
 			_event = "gui.render";
 			Tree.Begin();
 		}
+		if ( !Handlers( deadline ) ) return false;
+		Tree.Finish();
+		_event = null;
+		return true;
+	}
+
+	bool Handlers( long deadline )
+	{
 		while ( _handler < Program.Events.Count )
 		{
 			var handler = Program.Events[_handler];
@@ -74,19 +83,26 @@ public sealed class SBGuiRun : SBHost
 				_locals.Clear();
 				if ( handler.Args.Count > 0 ) _locals[handler.Args[0].Name] = SBDataValue.Text( Surface.Id );
 			}
+			var before = _render.Used;
 			_resuming = !_render.DisplaySlice( handler, _locals, this, deadline );
-			TotalSteps = _render.Used;
+			TotalSteps += _render.Used - before;
 			if ( _resuming ) return false;
 			_handler++;
 			if ( _handler < Program.Events.Count && DateTime.UtcNow.Ticks >= deadline ) return false;
 		}
-		Tree.Finish();
-		_event = null;
 		return true;
 	}
 
-	public bool Render( double now )
+	// An event never meets a half drawn page. Finish it first; the next redraw shows it.
+	public void Settle()
 	{
+		if ( _drawing ) _drawn = Render( _now );
+	}
+
+	/// <summary>A studio page may stop at the deadline (0: none) and go on with the next call. The rest draws in one go.</summary>
+	public bool Render( double now, long deadline = 0 )
+	{
+		if ( _drawn ) { _drawn = false; return true; }
 		if ( !Due( now ) ) return false;
 		if ( Templates is not null )
 		{
@@ -96,6 +112,50 @@ public sealed class SBGuiRun : SBHost
 			Renders++;
 			return true;
 		}
+		if ( !_drawing ) Start( now );
+		try
+		{
+			if ( Workbench )
+			{
+				_event = "gui.render";
+				var done = false;
+				try { done = Handlers( deadline == 0 ? long.MaxValue : deadline ); }
+				catch ( Exception error ) { throw new Exception( Surface.Id + " / gui.render: " + _render.Where + error.Message ); }
+				finally
+				{
+					_event = null;
+					Steps = _render.Used;
+					Allocated = _render.Allocated;
+				}
+				if ( !done ) return false;
+			}
+			else Fire( "gui.render", SBDataValue.Text( Surface.Id ) );
+			if ( _immediate is not null )
+			{
+				var slots = new SBGuiSlots( this, _immediate );
+				slots.Refresh( this );
+				SBGuiBound.Apply( Tree, slots );
+			}
+			Tree.Finish();
+		}
+		catch ( Exception error )
+		{
+			_drawing = false;
+			_render = null;
+			Effects.Clear();
+			Closed = true;
+			if ( !Tree.PreviewError( error.Message ) ) throw;
+			Closed = false;
+		}
+		_drawing = false;
+		_render = null;
+		Revoked = false;
+		Renders++;
+		return true;
+	}
+
+	void Start( double now )
+	{
 		var tick = Surface.Fps > 0 && now >= _next;
 		_soonest = now + 1.0 / 30.0;
 		_render = SBVm.Display( Workbench, Designs is not null );
@@ -114,36 +174,19 @@ public sealed class SBGuiRun : SBHost
 		Tree.Workbench = Workbench;
 		Tree.Begin();
 		_immediate = null;
-		try
-		{
-			Fire( "gui.render", id );
-			if ( _immediate is not null )
-			{
-				var slots = new SBGuiSlots( this, _immediate );
-				slots.Refresh( this );
-				SBGuiBound.Apply( Tree, slots );
-			}
-			Tree.Finish();
-		}
-		catch ( Exception error )
-		{
-			Effects.Clear();
-			Closed = true;
-			if ( !Tree.PreviewError( error.Message ) ) throw;
-			Closed = false;
-		}
-		_render = null;
-		Revoked = false;
+		_handler = 0;
+		_resuming = _acted = Gesture = false;
+		_drawing = true;
+		// Taken before drawing: whatever changes from here on asks for another redraw.
 		_revision = State.Revision;
 		_documentRevision = Designs?.Revision ?? 0;
 		Dirty = false;
-		Renders++;
-		return true;
 	}
 
 	public void Fire( string name, SBValue a, SBValue b = null, SBValue c = null, SBValue d = null )
 	{
 		if ( Closed || Templates is not null || !SBGuiCatalog.ClientEvent( name ) || _event is not null ) return;
+		if ( Workbench ) Settle();
 		_event = name;
 		_acted = false;
 		Gesture = SBGuiInteraction.Direct( name, b?.Text ?? "" ) || name == "gui.open" && GestureOpen;

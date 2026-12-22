@@ -165,7 +165,7 @@ public sealed class SBGuiWidget : Sandbox.UI.Panel
 		var next = Node.Inline;
 		if ( _paint == next ) return;
 		if ( _paint is not null ) foreach ( var key in _paint.Keys )
-			if ( next is null || !next.ContainsKey( key ) ) InlineStyle( key, "unset" );
+			if ( next is null || !next.ContainsKey( key ) ) InlineStyle( key, null );
 		if ( next is not null ) foreach ( var key in next.Keys )
 		{
 			if ( _paint is not null && _paint.ContainsKey( key ) && _paint[key] == next[key] ) continue;
@@ -181,12 +181,16 @@ public sealed class SBGuiWidget : Sandbox.UI.Panel
 
 	void InlineStyle( string key, string value )
 	{
-		Style.Set( key, value );
+		// Letters inherit an ellipsis and each run would shorten itself. Styled text is cut at its box instead.
+		if ( key == "text-overflow" && _styled is not null ) return;
+		SBInlineStyle.Set( Style, key, value );
 		var text = key == "text-stroke" || key == "text-shadow" || key == "line-height" || key == "letter-spacing" || key == "text-overflow" || key == "white-space" || key == "overflow";
-		if ( key == "text-overflow" && (_styled is not null || _label is not null) )
-			(_styled is not null ? (Sandbox.UI.Panel)_styled : _label).Style.Set( "max-width", value == "unset" ? "unset" : "100%" );
-		if ( _label is not null && text ) _label.Style.Set( key, value );
-		if ( _styled is not null && (text || key == "font-family" || key == "font-weight" || key == "font-size") ) _styled.Style.Set( key, value );
+		// A label that sizes itself to an already shortened text never grows back. Give it the whole box and align inside it.
+		if ( key == "text-overflow" && _label is not null ) SBInlineStyle.Set( _label.Style, "width", value is null ? null : "100%" );
+		if ( key == "justify-content" && _label is not null && Node.Inline?.ContainsKey( "text-align" ) != true )
+			SBInlineStyle.Set( _label.Style, "text-align", value is null ? null : value == "center" ? "center" : value == "flex-end" ? "right" : "left" );
+		if ( _label is not null && text ) SBInlineStyle.Set( _label.Style, key, value );
+		if ( _styled is not null && (text || key == "font-family" || key == "font-weight" || key == "font-size") ) SBInlineStyle.Set( _styled.Style, key, value );
 	}
 
 	void Bind()
@@ -361,6 +365,7 @@ public sealed class SBGuiWidget : Sandbox.UI.Panel
 	protected override void OnMouseDown( Sandbox.UI.MousePanelEvent e )
 	{
 		base.OnMouseDown( e );
+		if ( _view.Mount.App.Workbench ) _view.Mount.Run.Settle();
 		if ( !_view.Interactive || e.MouseButton != MouseButtons.Left || Node.Drag == "" && Node.Grip == "" && Node.Kind != "gui.slider" ) return;
 		e.StopPropagation();
 		_pressed = true;
@@ -384,7 +389,7 @@ public sealed class SBGuiWidget : Sandbox.UI.Panel
 	}
 
 	protected override void OnMouseMove( Sandbox.UI.MousePanelEvent e ) { base.OnMouseMove( e ); MoveGrip(); }
-	protected override void OnMouseUp( Sandbox.UI.MousePanelEvent e ) { base.OnMouseUp( e ); _grip?.Finish( true ); Release(); }
+	protected override void OnMouseUp( Sandbox.UI.MousePanelEvent e ) { base.OnMouseUp( e ); MoveGrip(); _grip?.Finish( true ); Release(); }
 	public void Release()
 	{
 		_grip?.Finish( false );

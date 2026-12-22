@@ -12,7 +12,8 @@ public sealed class SBPublicRow
 	public string Ticket;
 	public int[] Previous = new int[Fast];
 	public int PriorUsed, Changed, Round, SentRevision = -1;
-	public bool New;
+	// Withdrawn as a whole. A player who returns starts with the next update, not halfway through this one.
+	public bool New, Gone;
 	public static readonly string[] Common = new string[] { "role", "roles", "rank", "team", "buddy", "weapon", "playtime", "stamina", "name", "prefix", "prefixTitle", "ink" };
 	public int[] Numbers = new int[Fast];
 	public int Revision;
@@ -63,7 +64,7 @@ public sealed class SBPublicRow
 	// Take a value back out of a sample that is still being sent. The next sample compares every key again.
 	public void Withhold( string key )
 	{
-		if ( key == "" ) { Changed = 0; return; }
+		if ( key == "" ) { Changed = 0; Gone = true; return; }
 		var index = Index( key );
 		if ( index >= 0 )
 		{

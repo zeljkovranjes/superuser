@@ -47,10 +47,10 @@ public static class SBGuiBinding
 		return SBChatText.Clean( result.ToString(), 4096 );
 	}
 
-	public static Dictionary<string, string> Css( string text, SBDesign design, string prefix )
+	public static string Css( string text, SBDesign design, string prefix )
 	{
 		if ( text.Length > 2048 || prefix.Length > 96 ) throw new Exception( "GUI style exceeds the limit." );
-		if ( text.IndexOf( '{' ) < 0 ) return SBGuiCss.Parse( text );
+		if ( text.IndexOf( '{' ) < 0 ) return text;
 		var result = new StringBuilder();
 		var last = 0;
 		for ( var i = 0; i < 64; i++ )
@@ -66,6 +66,6 @@ public static class SBGuiBinding
 			last = end + 1;
 		}
 		result.Append( text, last, text.Length - last );
-		return SBGuiCss.Parse( result.ToString() );
+		return result.ToString();
 	}
 }
