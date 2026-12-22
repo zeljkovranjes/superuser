@@ -1,264 +1,462 @@
-/// <summary>
-/// The host's embedded record table at superuser/store.db. Documents live here instead of one JSON file each.
-/// A backup is kept at store.db.bak. Client layout, the storage marker, owners import, and append-only logs stay files.
-/// </summary>
+/// <summary>A SUTR1 checkpoint plus a redo log. Each frame contains only final puts/deletes, never relative changes:
+/// replaying it on the new checkpoint after a crash between replacement and log removal is idempotent.</summary>
 public sealed class SuperuserRecordFile
 {
 	public const string Path = "superuser/store.db";
 	public const string Backup = "superuser/store.db.bak";
 	public const string Temporary = "superuser/store.db.new";
-
-	List<string> _keys = new List<string>();
-	List<string> _values = new List<string>();
-	Dictionary<string, int> _positions = new Dictionary<string, int>();
-	HashSet<string> _removed = new HashSet<string>();
-	string _verified;
+	SuperuserTableIO _disk;
+	SuperuserTableLog _log;
+	SuperuserRecordIndex _index = new SuperuserRecordIndex();
+	Dictionary<string, string> _rows;
+	Dictionary<string, string> _changed = new Dictionary<string, string>();
+	string _damaged;
+	string _stamp;
+	string _checkpoint;
 	bool _recovering;
+	bool _fromTemporary;
+	bool _retryCompact;
+	bool _checkBackup;
+	bool _compact;
+	// During a /claim only, a complete but unconfirmed frame must not grant ownership after a crash.
+	const string ClaimGuard = "superuser/store.db.claiming";
+	string _claimBase;
+	string _claimFrame;
 	bool _open;
-	bool _dirty;
-	bool _legacy;
 
-	public int Count => _keys.Count;
-
-	/// <summary>While remote storage tracks changes: the list each changed mirrored path joins. Written before the table is saved.</summary>
+	public SuperuserRecordFile( SuperuserTableIO disk ) { _disk = disk; }
+	public int Count => _rows is null ? 0 : _rows.Count;
+	public bool Scheduled { get; set; }
+	public bool Large => _log is not null && (_log.Offset >= SuperuserTableLog.Threshold || _log.Frames >= SuperuserTableLog.MaximumFrames);
 	public SuperuserRemotePending Remote { get; set; }
-
-	/// <summary>Goes up with every put or removal (remote storage caches its totals until it changes).</summary>
 	public int Version { get; private set; }
-
-	/// <summary>Adds every record name, in table order.</summary>
-	public void CopyKeys( List<string> into )
-	{
-		Open();
-		into.AddRange( _keys );
-	}
-
-	/// <summary>The file that was opened was the previous table. The next save writes the current one.</summary>
-	public bool Legacy => _legacy;
+	public bool Legacy { get; private set; }
+	public string Warning { get; private set; }
 
 	public void Open()
 	{
 		if ( _open ) return;
-		if ( FileSystem.Data.FileExists( Path ) )
+		var primary = _disk.Read( Path );
+		if ( string.IsNullOrEmpty( primary ) && _disk.Length( Path ) > 0 ) throw new Exception( "Could not read " + Path + ". Check disk access and retry." );
+		var text = primary;
+		var keys = new List<string>();
+		var values = new List<string>();
+		_recovering = primary is null;
+		if ( primary is not null )
 		{
-			try { Load( Path ); }
+			try { SuperuserDatabase.Read( primary, keys, values ); }
 			catch ( Exception e )
 			{
-				Log.Warning( "Superuser: " + Path + " could not be read (" + e.Message + "). Trying the backup." );
-				Load( Backup );
+				Warning = Path + ": " + e.Message + " Trying the backup.";
+				_damaged = primary;
+				_recovering = true;
 			}
 		}
-		else if ( FileSystem.Data.FileExists( Backup ) ) Load( Backup );
+		if ( _recovering ) text = Recover( primary, keys, values );
+		_rows = new Dictionary<string, string>();
+		for ( var i = 0; i < keys.Count; i++ ) _rows.Add( keys[i], values[i] );
+		_log = new SuperuserTableLog();
+		_log.Replay( _disk, _rows );
+		_stamp = _disk.Stamp( Path );
+		if ( _log.Frames > 0 && _log.BaseStamp != (_recovering ? _disk.Stamp( Backup ) : _stamp) && !AlreadyApplied( keys, values ) )
+			IsolateLog( keys, values );
+		var guard = _disk.Read( ClaimGuard );
+		var guarded = false;
+		if ( !string.IsNullOrEmpty( guard ) )
+		{
+			var at = guard.IndexOf( '\n' );
+			if ( at > 0 )
+			{
+				var key = guard.Substring( 0, at );
+				if ( key.StartsWith( SuperuserJournalBuffer.Folder + "/" ) && _rows.ContainsKey( key ) && _disk.Checksum( _rows[key] ) == guard.Substring( at + 1 ) )
+					guarded = _rows.Remove( key );
+			}
+		}
+		_index.Load( guarded || _log.Frames > 0 ? _rows.Keys.ToList() : keys );
+		Legacy = SuperuserDatabase.IsPrevious( text );
+		if ( guarded ) _log.Torn = true;
+		_compact = guarded || Legacy || (_recovering && text is not null) || _log.Offset > 0;
+		_checkBackup = !_compact && primary is not null;
+		if ( _log.Torn ) Warning = "Ignored an unfinished final store.db.log transaction.";
+		// Seal the recovered prefix before accepting new operations (especially after a torn append).
+		if ( _compact )
+		{
+			var error = Checkpoint();
+			if ( error is not null ) Warning = (Warning ?? "") + " Could not checkpoint recovered records; saves pending: " + error;
+		}
+		if ( guard is not null && !_compact ) _disk.Delete( ClaimGuard );
 		_open = true;
 	}
 
-	void Load( string path )
+	string Recover( string primary, List<string> keys, List<string> values )
 	{
-		var text = FileSystem.Data.ReadAllText( path ) ?? "";
-		SuperuserDatabase.Read( text, _keys, _values );
-		_legacy = SuperuserDatabase.IsPrevious( text );
-		_recovering = path == Backup;
-		_verified = text;
-		_dirty = _legacy || _recovering;
-	}
-
-	/// <summary>Copies records this table does not already have. Returns how many were added.</summary>
-	public int ImportMissing( string text )
-	{
-		Open();
-		if ( string.IsNullOrEmpty( text ) ) return 0;
-		if ( SuperuserDatabase.IsPrevious( text ) ) _legacy = true;
-		var keys = new List<string>();
-		var values = new List<string>();
-		SuperuserDatabase.Read( text, keys, values );
-		var added = 0;
-		for ( var i = 0; i < keys.Count; i++ )
+		var backup = _disk.Read( Backup );
+		if ( backup is not null )
 		{
-			if ( keys[i].StartsWith( "superuser/private/" ) || _removed.Contains( keys[i] ) || Index( keys[i] ) >= 0 ) continue;
-			Put( keys[i], values[i] );
-			added++;
+			if ( backup == "" && _disk.Length( Backup ) > 0 ) throw new Exception( "Could not read " + Backup + "." );
+			try
+			{
+				SuperuserDatabase.Read( backup, keys, values );
+				return backup;
+			}
+			catch ( Exception e )
+			{
+				if ( primary is not null ) throw new Exception( "Both store.db copies are damaged: " + e.Message );
+				_damaged = backup;
+			}
 		}
-		return added;
+		if ( _disk.Length( SuperuserTableLog.Path ) > 0 ) throw new Exception( "No readable store.db checkpoint or backup." );
+		if ( primary is null && backup is null ) return null;
+		// The first verified .new may be the sole complete copy if either first write
+		// was interrupted. Never rewrite this file until both replacements are verified.
+		var temporary = _disk.Read( Temporary );
+		if ( temporary is null ) throw new Exception( "No readable store.db checkpoint or backup." );
+		SuperuserDatabase.Read( temporary, keys, values );
+		_fromTemporary = true;
+		Warning = "Recovered the interrupted initial save from " + Temporary + ".";
+		return temporary;
 	}
 
-	/// <summary>Writes the current table in the new format over the backup.</summary>
-	public string WriteSnapshot()
+	// After replacement but before log deletion the base stamp differs, yet every operation
+	// is already reflected in the checkpoint. Never apply a foreign log that would change it.
+	bool AlreadyApplied( List<string> keys, List<string> values )
 	{
-		Open();
-		return WriteChecked( Backup, SuperuserDatabase.Write( _keys, _values ) );
+		if ( _rows.Count != keys.Count ) return false;
+		for ( var i = 0; i < keys.Count; i++ )
+			if ( !_rows.ContainsKey( keys[i] ) || _rows[keys[i]] != values[i] ) return false;
+		return true;
 	}
 
-	/// <summary>Export the checkpoint, not the data directory: credentials, sidecars and recovery files stay on the host.</summary>
-	public string Export( string path )
+	void IsolateLog( List<string> keys, List<string> values )
 	{
-		Open();
-		if ( _dirty ) return "The database still has unsaved changes.";
-		for ( int i = 0; i < _keys.Count; i++ )
-			if ( _keys[i].StartsWith( "superuser/private/" ) ) return "The database contains private files. Backup refused.";
-		return SuperuserRemoteDisk.Put( path, _verified ?? SuperuserDatabase.Write( _keys, _values ) );
+		var path = SuperuserTableLog.Path;
+		var text = _disk.Read( path );
+		var saved = path + "." + _disk.Stamp( path ) + ".orphan";
+		if ( string.IsNullOrEmpty( text ) || _log.Replaced( _disk ) || _disk.Write( saved, text ) is not null || _disk.Read( saved ) != text )
+			throw new Exception( "Could not preserve the unrelated " + path + ". Keep it with the original database." );
+		if ( _log.Replaced( _disk ) || !_disk.Delete( path ) ) throw new Exception( "Could not retire unrelated " + path + "." );
+		Warning = "A change log did not match store.db. Its changes were not applied. The log was kept as " + saved + ".";
+		_rows.Clear();
+		for ( var i = 0; i < keys.Count; i++ ) _rows.Add( keys[i], values[i] );
+		_log = new SuperuserTableLog();
 	}
 
-	public bool Contains( string key )
-	{
-		Open();
-		return Index( key ) >= 0;
-	}
-
-	public string Get( string key )
-	{
-		Open();
-		var at = Index( key );
-		return at < 0 ? null : _values[at];
-	}
+	public void CopyKeys( List<string> into ) { Open(); into.AddRange( _rows.Keys ); }
+	public bool Contains( string key ) { Open(); return _rows.ContainsKey( key ); }
+	public string Get( string key ) => Contains( key ) ? _rows[key] : null;
+	public List<string> Names( string folder ) { Open(); return _index.List( folder, false ); }
+	public List<string> Folders( string folder ) { Open(); return _index.List( folder, true ); }
 
 	public void Put( string key, string value )
 	{
 		Open();
-		var at = Index( key );
-		if ( at < 0 )
-		{
-			_removed.Remove( key );
-			_positions[key] = _keys.Count;
-			_keys.Add( key );
-			_values.Add( value ?? "" );
-			if ( Remote is not null && SuperuserRemotePaths.IsMirrored( key ) ) Remote.Mark( key );
-		}
-		else
-		{
-			if ( Remote is not null && _values[at] != (value ?? "") && SuperuserRemotePaths.IsMirrored( key ) ) Remote.Mark( key );
-			_values[at] = value ?? "";
-		}
-		_dirty = true;
-		Version++;
+		if ( string.IsNullOrEmpty( key ) || key.IndexOf( '\n' ) >= 0 || key.IndexOf( '\r' ) >= 0 ) throw new Exception( "Invalid record name." );
+		value ??= "";
+		var before = _rows.ContainsKey( key ) ? _rows[key] : null;
+		if ( before is null ) _index.Add( key );
+		else if ( before == value ) return;
+		_rows[key] = value;
+		Changed( key, before );
 	}
 
 	public void Remove( string key )
 	{
 		Open();
-		var at = Index( key );
-		if ( at < 0 ) return;
-		_removed.Add( key );
-		_positions.Clear();
-		_keys.RemoveAt( at );
-		_values.RemoveAt( at );
-		_dirty = true;
-		Version++;
-		if ( Remote is not null && SuperuserRemotePaths.IsMirrored( key ) ) Remote.Mark( key );
+		if ( !_rows.ContainsKey( key ) ) return;
+		Changed( key, _rows[key] );
+		_rows.Remove( key );
+		_index.Remove( key );
 	}
 
 	public void RemovePrefix( string prefix )
 	{
 		Open();
-		for ( var i = _keys.Count - 1; i >= 0; i-- )
+		foreach ( var key in _index.Take( prefix ) )
 		{
-			if ( !_keys[i].StartsWith( prefix ) ) continue;
-			_removed.Add( _keys[i] );
-			if ( Remote is not null && SuperuserRemotePaths.IsMirrored( _keys[i] ) ) Remote.Mark( _keys[i] );
-			Version++;
-			_positions.Clear();
-			_keys.RemoveAt( i );
-			_values.RemoveAt( i );
-			_dirty = true;
+			Changed( key, _rows[key] );
+			_rows.Remove( key );
 		}
 	}
 
-	public List<string> Names( string folder )
+	void Changed( string key, string before )
 	{
-		Open();
-		var names = new List<string>();
-		var prefix = folder + "/";
-		for ( var i = 0; i < _keys.Count; i++ )
-		{
-			if ( !_keys[i].StartsWith( prefix ) ) continue;
-			var rest = _keys[i].Substring( prefix.Length );
-			if ( rest.IndexOf( '/' ) >= 0 ) continue;
-			names.Add( rest );
-		}
-		return names;
+		if ( !_changed.ContainsKey( key ) ) _changed.Add( key, before );
+		Version++;
+		if ( Remote is not null && SuperuserRemotePaths.IsMirrored( key ) ) Remote.Mark( key );
 	}
 
-	public List<string> Folders( string folder )
+	/// <summary>Preserve additions from an older session, but never revive our pending deletes or import private files.</summary>
+	public int ImportMissing( string text )
 	{
 		Open();
-		var names = new List<string>();
-		var prefix = folder + "/";
-		for ( var i = 0; i < _keys.Count; i++ )
+		var keys = new List<string>();
+		var values = new List<string>();
+		SuperuserDatabase.Read( text, keys, values );
+		return Missing( keys, values );
+	}
+
+	int Missing( List<string> keys, List<string> values )
+	{
+		var added = 0;
+		for ( var i = 0; i < keys.Count; i++ )
 		{
-			if ( !_keys[i].StartsWith( prefix ) ) continue;
-			var rest = _keys[i].Substring( prefix.Length );
-			var slash = rest.IndexOf( '/' );
-			if ( slash <= 0 ) continue;
-			var name = rest.Substring( 0, slash );
-			if ( !names.Contains( name ) ) names.Add( name );
+			var key = keys[i];
+			if ( key.StartsWith( "superuser/private/" ) || _changed.ContainsKey( key ) || _rows.ContainsKey( key ) ) continue;
+			Put( key, values[i] );
+			added++;
 		}
-		return names;
+		return added;
+	}
+
+	string Snapshot() => SuperuserDatabase.Write( _rows.Keys.ToList(), _rows.Values.ToList() );
+
+	public string Export( string path )
+	{
+		Open();
+		if ( _changed.Count != 0 || _log.Writing is not null || _checkpoint is not null ) return "The database still has unsaved changes.";
+		foreach ( var key in _rows.Keys )
+			if ( key.StartsWith( "superuser/private/" ) ) return "The database contains private files. Backup refused.";
+		return _disk.Write( path, Snapshot() );
+	}
+
+	// Recheck the checkpoint as well as the append offset before writing. Never combine diverging logs.
+	string Writers()
+	{
+		if ( _log.Replaced( _disk ) ) return "Another writer changed store.db.log. Restart with one writer.";
+		var stamp = _disk.Stamp( Path );
+		if ( stamp == _stamp ) return null;
+		if ( _log.Offset != 0 || stamp is null ) return "Another writer replaced store.db. Restart with one writer.";
+		var keys = new List<string>();
+		var values = new List<string>();
+		SuperuserDatabase.Read( _disk.Read( Path ), keys, values );
+		// Only a strict superset of our original checkpoint is mergeable. Check previous
+		// values too, so concurrent edits of even the same key cannot silently overwrite.
+		var missing = _rows.Count;
+		foreach ( var key in _changed.Keys )
+		{
+			if ( _changed[key] is null ) missing--;
+			if ( !_rows.ContainsKey( key ) ) missing++;
+		}
+		for ( var i = 0; i < keys.Count; i++ )
+		{
+			var key = keys[i];
+			if ( _changed.ContainsKey( key ) )
+			{
+				if ( _changed[key] != values[i] ) return "Another writer edited " + key + ". Restart with one writer.";
+			}
+			else if ( !_rows.ContainsKey( key ) ) continue;
+			else if ( _rows[key] != values[i] ) return "Another writer edited " + key + ". Restart with one writer.";
+			missing--;
+		}
+		if ( missing != 0 ) return "Another writer removed records. Restart with one writer.";
+		Missing( keys, values );
+		_stamp = stamp;
+		_checkBackup = true;
+		_compact = true;
+		return null;
+	}
+
+	// An older host's .bak is one generation behind (or absent). Before the first append make sure
+	// both bases hold *all* untouched rows. Do not rewrite or replace an older table simply by opening it.
+	string MirrorBase()
+	{
+		if ( !_checkBackup ) return null;
+		if ( _disk.Stamp( Backup ) != _stamp )
+		{
+			var primary = _disk.Read( Path );
+			if ( string.IsNullOrEmpty( primary ) ) return "Cannot verify the checkpoint before appending.";
+			var problem = _disk.Write( Backup, primary );
+			if ( problem is not null ) return problem;
+		}
+		_checkBackup = false;
+		return null;
+	}
+
+	string Pending()
+	{
+		if ( Remote is null || !Remote.IsDirty ) return null;
+		var text = Remote.Text();
+		var path = SuperuserRemotePaths.Pending;
+		var failed = _disk.Write( path + ".bak", text ) ?? _disk.Write( path, text );
+		if ( failed is null ) Remote.Saved();
+		return failed;
 	}
 
 	public string Save()
 	{
 		Open();
-		if ( !_dirty ) return null;
-		// Read once for backup. Only parse again when another session added rows.
-		string previous = null;
-		if ( !_recovering && FileSystem.Data.FileExists( Path ) )
+		if ( !_compact && _changed.Count == 0 && _log.Writing is null && !_retryCompact && _claimFrame is null ) return null;
+		try
 		{
-			try
+			if ( _claimFrame is not null )
 			{
-				previous = FileSystem.Data.ReadAllText( Path );
-				if ( previous != _verified ) ImportMissing( previous );
+				var failedClaim = SettleRefusal();
+				if ( failedClaim is not null ) return failedClaim;
 			}
-			catch ( Exception e ) { return Path + ": " + e.Message; }
+			// A retry must finish exactly the old bytes even if more records changed in the meantime.
+			if ( _checkpoint is not null )
+			{
+				if ( _stamp != _disk.Stamp( Path ) || _log.Replaced( _disk ) )
+					return "Another writer changed the pending checkpoint. Restart with one writer.";
+				var seal = Checkpoint();
+				if ( seal is not null || _changed.Count == 0 ) return seal;
+			}
+			if ( _log.Writing is not null )
+			{
+				if ( _stamp != _disk.Stamp( Path ) ) return "Another writer replaced store.db during an append. Restart with one writer.";
+				var retry = _log.Commit( _disk );
+				if ( retry is not null ) return retry;
+			}
+			if ( _retryCompact && _changed.Count == 0 ) _compact = true;
+			var failed = Writers() ?? MirrorBase() ?? Pending();
+			if ( failed is not null ) return failed;
+			if ( _changed.Count > 0 && _stamp is not null )
+			{
+				_log.BaseStamp = _stamp;
+				_log.Writing = Frame();
+				_changed.Clear();
+				failed = _log.Commit( _disk );
+				if ( failed is not null ) return failed;
+			}
+			if ( _compact || _stamp is null || (!Scheduled && !_retryCompact && Large) ) return Checkpoint();
+			return null;
 		}
-		var text = SuperuserDatabase.Write( _keys, _values );
-		// Remote storage's change list first (once a save, both copies): a crash may send a record again, never lose one
-		if ( Remote is not null && Remote.IsDirty )
-		{
-			var unsaved = SuperuserRemoteCopies.Write( new SuperuserRemoteDisk(), SuperuserRemotePaths.Pending, Remote.Text() );
-			if ( unsaved is not null ) return unsaved;
-			Remote.Saved();
-		}
-		var problem = WriteChecked( Temporary, text );
-		if ( problem is not null ) return problem;
-		if ( previous is not null )
-		{
-			problem = WriteChecked( Backup, previous );
-			if ( problem is not null ) return problem;
-		}
-		// A failed primary write must not replace the known-good backup on retry.
-		_recovering = true;
-		problem = WriteChecked( Path, text );
-		if ( problem is not null ) return problem;
-		_recovering = false;
-		_verified = text;
-		_removed.Clear();
-		try { if ( FileSystem.Data.FileExists( Temporary ) ) FileSystem.Data.DeleteFile( Temporary ); }
-		catch ( Exception ) { }
-		_dirty = false;
-		return null;
+		catch ( Exception e ) { return Path + ": " + e.Message; }
 	}
 
-	static string WriteChecked( string path, string text )
+	/// <summary>A claim is never queued for later acceptance. Isolate its append so a refused partial
+	/// frame can be abandoned and checkpointed away rather than completed on the next retry.</summary>
+	public string Claim( string key, string text, string journalBase )
 	{
 		try
 		{
-			FileSystem.Data.CreateDirectory( "superuser" );
-			FileSystem.Data.WriteAllText( path, text );
-			return FileSystem.Data.ReadAllText( path ) == text ? null : path + " failed verification.";
+			Open();
+			if ( _stamp is null ) _compact = true;
+			var problem = Save() ?? Writers() ?? MirrorBase();
+			if ( problem is not null ) return problem;
+			if ( _rows.ContainsKey( key ) ) return "Claim journal entry already exists.";
+			var next = _log.Next();
+			next.BaseStamp = _stamp;
+			var anchor = SuperuserJournalBuffer.Base;
+			next.Writing = next.Frame( _disk, new List<string> { "+" + key, "+" + anchor }, new List<string> { text, journalBase } );
+			var previous = _disk.Read( SuperuserTableLog.Path ) ?? "";
+			problem = _disk.Write( ClaimGuard, key + "\n" + _disk.Checksum( text ) );
+			if ( problem is not null ) return problem;
+			_claimBase = previous;
+			_claimFrame = next.Writing;
+			problem = next.Commit( _disk );
+			if ( problem is not null ) return problem;
+			if ( !_disk.Delete( ClaimGuard ) ) return "Could not confirm ownership.";
+			_claimBase = null;
+			_claimFrame = null;
+			_log = next;
+			if ( !_rows.ContainsKey( anchor ) ) _index.Add( anchor );
+			_rows[anchor] = journalBase;
+			_rows[key] = text;
+			_index.Add( key );
+			Version++;
+			return null;
 		}
-		catch ( Exception e )
-		{
-			return path + ": " + e.Message;
-		}
+		catch ( Exception e ) { return Path + ": " + e.Message; }
 	}
 
-	int Index( string key )
+	// Retry the inspection, not the refused claim. No other appends can start until the old log
+	// plus a prefix of exactly our attempted frame has been sealed without that frame.
+	string SettleRefusal()
 	{
-		// Positions shift after deletion; rebuild once on the next lookup, not per removed row.
-		if ( _positions.Count != _keys.Count )
+		var actual = _disk.Read( SuperuserTableLog.Path ) ?? "";
+		if ( _stamp != _disk.Stamp( Path ) || !actual.StartsWith( _claimBase, System.StringComparison.Ordinal ) ||
+			!_claimFrame.StartsWith( actual.Substring( _claimBase.Length ), System.StringComparison.Ordinal ) )
+			return "Another writer changed store.db during a claim. Restart with one writer.";
+		if ( actual.Length > _claimBase.Length )
 		{
-			_positions.Clear();
-			for ( var i = 0; i < _keys.Count; i++ ) _positions[_keys[i]] = i;
+			var replacement = new SuperuserTableLog();
+			replacement.Replay( _disk, new Dictionary<string, string>() );
+			// This suffix must never be reused, even when all its bytes landed.
+			replacement.Torn = true;
+			_log = replacement;
+			_compact = true;
+			_checkpoint = Snapshot();
 		}
-		return _positions.ContainsKey( key ) ? _positions[key] : -1;
+		else _disk.Delete( ClaimGuard );
+		_claimFrame = null;
+		_claimBase = null;
+		return null;
+	}
+
+	string Frame()
+	{
+		var keys = new List<string>( _changed.Count );
+		var values = new List<string>( _changed.Count );
+		for ( var phase = 0; phase < 3; phase++ )
+			foreach ( var key in _changed.Keys )
+			{
+				var order = !_rows.ContainsKey( key ) ? 2 : key.StartsWith( "superuser/index_" ) ? 1 : 0;
+				if ( phase != order ) continue;
+				keys.Add( (phase == 2 ? "-" : "+") + key );
+				values.Add( phase == 2 ? "" : _rows[key] );
+			}
+		return _log.Frame( _disk, keys, values );
+	}
+
+	public string Compact()
+	{
+		Open();
+		if ( _log.Offset > 0 || _changed.Count > 0 || _log.Writing is not null ) _compact = true;
+		return Save();
+	}
+
+	// Always retain a verified base for the redo log. Never overwrite the only good copy first.
+	string Checkpoint()
+	{
+		_compact = true;
+		if ( _checkpoint is null )
+		{
+			_checkpoint = Snapshot();
+			_changed.Clear();
+		}
+		if ( _damaged is not null )
+		{
+			var saved = _disk.Write( Path + ".damaged", _damaged );
+			if ( saved is not null ) return saved;
+			_damaged = null;
+		}
+		var text = _checkpoint;
+		var error = _fromTemporary ? null : _disk.Write( Temporary, text );
+		if ( error is not null )
+		{
+			// A full disk may still have room for a small append. Only unfreeze the snapshot
+			// before either base was touched, with a complete, appendable log on matching bases.
+			if ( !_recovering && !_log.Torn && _log.Frames > 0 && _stamp == _log.BaseStamp && _disk.Stamp( Backup ) == _stamp )
+			{
+				_checkpoint = null;
+				_compact = false;
+				_retryCompact = true;
+			}
+			return error;
+		}
+		if ( !_recovering )
+		{
+			error = _disk.Write( Backup, text );
+			if ( error is not null ) return error;
+		}
+		error = _disk.Write( Path, text );
+		_stamp = _disk.Stamp( Path );
+		if ( error is not null ) { _recovering = true; return error; }
+		if ( _recovering )
+		{
+			error = _disk.Write( Backup, text );
+			if ( error is not null ) return error;
+		}
+		_recovering = false;
+		_fromTemporary = false;
+		if ( _log.Offset > 0 && !_disk.Delete( SuperuserTableLog.Path ) ) return "Could not retire store.db.log.";
+		_disk.Delete( Temporary );
+		if ( _log.Torn ) _disk.Delete( ClaimGuard );
+		_checkpoint = null;
+		_log = new SuperuserTableLog();
+		_retryCompact = false;
+		_compact = false;
+		return null;
 	}
 }

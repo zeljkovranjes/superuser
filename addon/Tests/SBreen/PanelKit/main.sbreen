@@ -1,0 +1,58 @@
+module "panelkit" {
+    title: "Activity lab"
+    version: "1.0.0"
+    description: "Review activity and test the Superuser panel controls."
+}
+
+data server { resolved:int = 17 @sync("staff") }
+
+command "review"(ids:string) {
+    perm: "panelkit.review"
+    print("Review: " + ids)
+}
+
+command "save"(target:player, rank:string, start:string, duration:string, hotkey:string) {
+    perm: "panelkit.review"
+    print("Draft: " + rank + " from " + start + " for " + duration + " on " + hotkey)
+    data.addServer("resolved", 1)
+}
+
+ui.page("Activity lab", perm:"panelkit.review");
+ui.breadcrumbs(["Workspace", "Moderation", "Activity"], "path");
+ui.grid(3);
+    ui.live("Resolved", "resolved", bind:"total");
+    ui.progress("Weekly goal", 17, 25, "success", bind:"total");
+    ui.toast("About this report", "Figures cover the last seven days.", "info");
+ui.end();
+ui.grid(3);
+    ui.chart("Daily reviews", "line", [5,8,6,11,13,12,"server.resolved"], ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]);
+    ui.chart("New reports", "bar", [3,6,4,9,7,3,5], ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"], "info");
+    ui.chart("Queue", "donut", ["server.resolved",6,2], ["Resolved","Pending","Urgent"], "success");
+ui.end();
+ui.table(["Team","Reviews","Open"], [
+    ["North","9","2"],["West","6","1"],["Central","12","5"],["South","8","1"],
+    ["East","4","2"],["Harbour","11","1"],["Quarry","5","4"],["Market","16","1"],
+    ["Depot","7","4"],["Garden","8","3"],["Campus","1","2"],["Ridge","11","5"],
+    ["Uptown","5","2"],["Fort","6","3"],["Hill","3","5"],["Gate","4","3"],
+    ["Old Town","6","1"],["Station","8","2"],["River","7","1"],["Square","5","1"],["Arena","3","2"]
+], "Team activity", search:true, sort:1, descending:true, bind:"team", actions:"Inspect:review", bulk:"Review checked:review");
+ui.grid(2);
+    ui.tree("Queues", [["open","Open"],["urgent","Urgent","open"],["normal","Normal","open"],["done","Resolved"]], "queue");
+    ui.when("team", "");
+        ui.emptyState("Select a team to inspect its reviews.");
+    ui.end();
+ui.end();
+ui.accordion("Review assignment", true);
+    ui.grid(2);
+        ui.playerPicker("Reviewer", "target");
+        ui.rankPicker("Group", "rank");
+        ui.date("Start", "2028-02-29", "start");
+        ui.duration("Duration", "1h", "duration");
+        ui.keyBind("Shortcut", "k", "hotkey");
+        ui.stack();
+            ui.validation("target", "Choose an online reviewer.");
+            ui.confirm("Save draft", "save", "Review this assignment before saving?");
+        ui.end();
+    ui.end();
+ui.end();
+ui.end();

@@ -1,0 +1,45 @@
+module "roundsheet" {}
+gui.surface("scores",layer:"panel",width:830,height:570,cursor:true,fps:2)
+gui.replaces("scoreboard")
+gui.style("sheet","width:100%;background-color:#0c1425ee;border-radius:18px;padding:22px;gap:8px;backdrop-filter:blur(9px)")
+gui.style("title","font-size:24px;color:#e7f4ff;font-weight:700")
+gui.style("row","align-items:center;gap:8px;padding:8px;height:52px;width:100%;background-color:#1b2c45;border-radius:6px")
+gui.style("player","width:200px;font-size:16px;color:#ffffff;overflow:hidden;white-space:nowrap")
+gui.style("team","width:118px;font-size:15px;color:#93efcb;overflow:hidden")
+gui.style("rank","width:112px;color:#e6c58f;font-size:15px;overflow:hidden")
+gui.style("stat","width:78px;color:#c7dfef;font-family:Roboto Mono;font-size:15px;text-align:right")
+gui.style("portrait","width:32px;height:32px;border-radius:16px")
+gui.style("action","background-color:#294261;color:#e6efff;font-size:16px;padding:8px;border-radius:6px")
+on("gui.render")(surface){
+    let total=local.players()
+    let start=text.integer(gui.get("start"))
+    if start>=total {start=0}
+    gui.column("sheet")
+    gui.text("Scoreboard   /   "+total+" connected","title")
+    gui.row("row")
+    gui.spacer("portrait")
+    gui.text("Player","player") gui.text("Rank","rank") gui.text("Team","team")
+    gui.text("Kills","stat") gui.text("Deaths","stat") gui.text("Ping","stat")
+    gui.end()
+    let index=start
+    while index<total && index<start+6 {
+        let p=local.at(index)
+        gui.row("row","row"+index)
+        gui.avatar(p,"portrait")
+        gui.text(local.name(p),"player") gui.text(local.rank(p),"rank") gui.text(local.team(p),"team")
+        gui.text(local.kills(p),"stat") gui.text(local.deaths(p),"stat") gui.text(local.ping(p)+" ms","stat")
+        gui.end()
+        index=index+1
+    }
+    gui.row("row")
+    gui.button("prev","Previous","action") gui.spacer()
+    gui.text("Page "+(1+start/6),"team") gui.spacer()
+    gui.button("next","Next","action")
+    gui.end() gui.end()
+}
+on("gui.click")(surface,id){
+    let start=text.integer(gui.get("start"))
+    if id=="next" && start+6<local.players() {gui.set("start",start+6)}
+    if id=="prev" && start>=6 {gui.set("start",start-6)}
+}
+on("gui.close")(surface){gui.set("start",0)}

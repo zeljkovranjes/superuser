@@ -22,6 +22,9 @@ public sealed class SuperuserModuleData
 	List<string> _waitingNames = new List<string>();
 	List<string> _waitingJson = new List<string>();
 	List<long> _waitingGenerations = new List<long>();
+	// A coalesced retry can advance more than one generation. A deletion removes both
+	// disk copies. Retain these exceptions until the end of this host session.
+	Dictionary<string, long> _advanced = new Dictionary<string, long>();
 
 	List<string> _warnings = new List<string>();
 	SuperuserStore _store;
@@ -116,6 +119,12 @@ public sealed class SuperuserModuleData
 		if ( json is not null )
 		{
 			if ( json.Length > MaximumLength ) return $"{module}.{name} would be {json.Length} characters; a module file holds at most {MaximumLength}.";
+			if ( !store.ModuleRoom( json.Length ) )
+			{
+				var saved = File( store, module, name, now );
+				if ( saved.Text is null || json.Length > (Read( store, module, name, now )?.Length ?? 0) )
+					return "Module storage full: remaining space is reserved for server data.";
+			}
 			try
 			{
 				SuperuserJson.Parse( json );
@@ -152,7 +161,7 @@ public sealed class SuperuserModuleData
 		string failed = null;
 		for ( var i = _waitingNames.Count - 1; i >= 0; i-- )
 		{
-			var problem = Apply( store, _waitingModules[i], _waitingNames[i], _waitingJson[i], _waitingGenerations[i], now );
+			var problem = Save( store, _waitingModules[i], _waitingNames[i], _waitingJson[i], _waitingGenerations[i], now );
 			if ( problem is null ) Forget( i );
 			else if ( WriteProblem( _waitingModules[i], _waitingNames[i] ) is not null )
 			{
@@ -188,14 +197,25 @@ public sealed class SuperuserModuleData
 	}
 
 	/// <summary>The generation the next write of this file gets.</summary>
-	public long NextGeneration( SuperuserStore store, string module, string name, long now ) => File( store, module, name, now ).NextGeneration;
+	public long NextGeneration( SuperuserStore store, string module, string name, long now )
+	{
+		var generation = File( store, module, name, now ).NextGeneration;
+		var key = BasePath( module, name );
+		if ( _advanced.ContainsKey( key ) ) generation = Math.Max( generation, _advanced[key] );
+		var index = Waiting( module, name );
+		return index < 0 ? generation : Math.Max( generation, _waitingGenerations[index] + 1 );
+	}
 
 	/// <summary>
-	/// Writes <c>json</c> (or deletes the file, when null) over the older copy. Every write is applied, in the order
-	/// written: at startup the journal replays its writes in order, so the newest lands last. <c>generation</c> is the
-	/// one the write was journaled with (kept for the record). Null when done, else why.
+	/// A delayed caller cannot supersede a newer write. Already committed requests are settled, not retried.
 	/// </summary>
 	public string Apply( SuperuserStore store, string module, string name, string json, long generation, long now )
+	{
+		if ( generation < NextGeneration( store, module, name, now ) ) return null;
+		return Save( store, module, name, json, generation, now );
+	}
+
+	string Save( SuperuserStore store, string module, string name, string json, long generation, long now )
 	{
 		var file = File( store, module, name, now );
 		if ( file.IsNewer ) return $"Superuser won't write {module}.{name} ({file.Error})";
@@ -203,7 +223,12 @@ public sealed class SuperuserModuleData
 		{
 			// A file with no good copy starts again (its damaged copies were kept when it was opened)
 			var deleted = Delete( store, module, name, file );
-			if ( deleted is not null || json is null ) return deleted;
+			if ( deleted is not null ) return deleted;
+			if ( json is null )
+			{
+				if ( file.Text is not null ) _advanced[BasePath( module, name )] = generation + 1;
+				return null;
+			}
 			file = File( store, module, name, now );
 		}
 
@@ -211,7 +236,9 @@ public sealed class SuperuserModuleData
 		{
 			var data = new JsonObject();
 			data["value"] = SuperuserJson.Parse( json );
-			return file.Save( store, data );
+			var problem = file.Save( store, data );
+			if ( problem is null && generation >= file.NextGeneration ) _advanced[BasePath( module, name )] = generation + 1;
+			return problem;
 		}
 		catch ( Exception e )
 		{

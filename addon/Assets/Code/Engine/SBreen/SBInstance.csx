@@ -2,6 +2,9 @@
 public sealed class SBInstance : SBHost
 {
 	public SBProgram Program;
+	public bool Starting;
+	List<System.Action> _afterStart;
+	List<string> _legacy;
 	public SBRuleBinding Binding;
 	public SBRecords Records;
 	public SBTableQuery Query;
@@ -14,6 +17,8 @@ public sealed class SBInstance : SBHost
 	SBBuffers _samples;
 	public void DropSamples() => _samples = null;
 	public SBArchive Archive;
+	public SBDataRuntime Data;
+	public SBGuiHost Gui;
 	public string ReleaseHash = "";
 	public string ReleaseBuild = "";
 	SBLedgerPage[] _ledger;
@@ -40,6 +45,7 @@ public sealed class SBInstance : SBHost
 	string _propAction;
 	public SuperuserHostState State;
 	public bool Failed;
+	public bool MissingAddon;
 	public string Problem = "";
 	public Connection Caller;
 	public SBChatMessage Chat;
@@ -57,7 +63,7 @@ public sealed class SBInstance : SBHost
 	Dictionary<string, List<SBHandler>> _events = new Dictionary<string, List<SBHandler>>();
 	HashSet<SBHandler> _trainingOnly;
 	readonly Dictionary<string, SBValue> _locals = new Dictionary<string, SBValue>();
-	JsonObject _kv;
+	SBFields _kv;
 	string _from;
 	JsonObject _previous;
 	bool _running;
@@ -86,7 +92,7 @@ public sealed class SBInstance : SBHost
 		if ( program.NeedsAppearance ) Appearance = new SBAppearance( this );
 		foreach ( var handler in program.Events )
 		{
-			if ( handler.Name.StartsWith( "editor." ) || handler.Name.StartsWith( "preview." ) ) continue;
+			if ( handler.Name.StartsWith( "editor." ) || handler.Name.StartsWith( "preview." ) || SBGuiCatalog.ClientEvent( handler.Name ) ) continue;
 			if ( !_events.ContainsKey( handler.Name ) ) _events[handler.Name] = new List<SBHandler>();
 			_events[handler.Name].Add( handler );
 			if ( SBTrainingHost.Guarded( handler ) ) (_trainingOnly ??= new HashSet<SBHandler>()).Add( handler );
@@ -96,10 +102,12 @@ public sealed class SBInstance : SBHost
 		{
 			var key = capability.StartsWith( "events." ) ? capability.Substring( 7 ) : capability;
 			if ( Motion is null && SBMotionCatalog.Uses( key ) ) Motion = new SBMotion( this );
-			if ( World is null && SBWorldSignalCatalog.Uses( key ) ) World = new SBWorldSignal( this );
+			if ( World is null && (SBWorldSignalCatalog.Uses( key ) || SBMenuCatalog.Combat( key )) ) World = new SBWorldSignal( this );
 			if ( Evidence is null && SBEvidenceCatalog.Uses( key ) ) Evidence = new SBEvidence( this );
 			if ( Archive is null && SBArchiveCatalog.Uses( key ) ) Archive = new SBArchive( this );
+			if ( Data is null && (key.StartsWith( "data" ) || key.StartsWith( "db." ) || key.StartsWith( "sync." ) || key.StartsWith( "table:" )) ) Data = new SBDataRuntime( this );
 		}
+		if ( program.Gui is not null && program.Gui.Surfaces.Count > 0 ) Gui = new SBGuiHost( this );
 	}
 
 	void ReadGates()
@@ -167,6 +175,25 @@ public sealed class SBInstance : SBHost
 	}
 	public List<SBHandler> Rules( string name ) => _events[name];
 
+	// A rejected candidate never owned the old release's id-scoped panels, keys or tags.
+	// It can still have registered instance-scoped observers during a read in start.
+	public void DiscardStart()
+	{
+		_retired = true;
+		_afterStart = null;
+		SBTrainingHost.Stop( this );
+		var hub = SBHub.Find();
+		if ( hub is not null ) hub.Menus.Tags.Forget( hub, this );
+		Data?.Discard();
+		try { World?.Stop(); }
+		catch ( Exception error ) { Log.Warning( "sBreen world cleanup: " + error.Message ); }
+		try { Motion?.Stop(); }
+		catch ( Exception error ) { Log.Warning( "sBreen motion cleanup: " + error.Message ); }
+		try { Contacts?.Stop(); }
+		catch ( Exception error ) { Log.Warning( "sBreen contact cleanup: " + error.Message ); }
+		Stats?.Stop();
+	}
+
 	// Disconnect sources before tearing down their resources. A failed instance remains in
 	// the host catalog for diagnostics, so it cannot rely on collection to release data.
 	public void StopObservations()
@@ -174,6 +201,18 @@ public sealed class SBInstance : SBHost
 		SBPeerPulse.Forget( this );
 		_retired = true;
 		SBTrainingHost.Stop( this );
+		var gui = Gui;
+		var data = Data;
+		Gui = null;
+		Data = null;
+		// A failing cleanup must not leave another module service on screen.
+		try { gui?.Stop(); }
+		catch ( Exception error ) { Log.Warning( "sBreen panel cleanup: " + error.Message ); }
+		try { SBMenuService.Stop( this ); }
+		catch ( Exception error ) { Log.Warning( "sBreen menu cleanup: " + error.Message ); }
+		if ( Starting ) data?.Discard();
+		try { data?.Stop(); }
+		catch ( Exception error ) { Log.Warning( "sBreen data cleanup: " + error.Message ); }
 		DropSamples();
 		Archive = null;
 		var motion = Motion;
@@ -203,6 +242,13 @@ public sealed class SBInstance : SBHost
 		if ( Failed ) return;
 		Failed = true;
 		Problem = reason.Length > 220 ? reason.Substring( 0, 220 ) : reason;
+		if ( Starting )
+		{
+			var scripts = State.Modules.Scripts;
+			scripts.FailedStart = scripts.Startup?.Problem is null;
+			Data?.Discard();
+			return;
+		}
 		if ( Binding is not null ) State.Modules.Scripts.RefreshRules = true;
 		StopObservations();
 		Contacts?.Stop();
@@ -300,15 +346,16 @@ public sealed class SBInstance : SBHost
 	}
 
 	// Native event adapters can veto their own event without cancelling an outer dispatch.
-	public bool Observer( string name, List<SBValue> args, Connection viewer = null )
+	public bool Observer( string name, List<SBValue> args, Connection viewer = null, SBVm budget = null )
 	{
 		if ( !Listens( name ) ) return false;
+		budget ??= SBEventBudget.Begin( name );
 		var skipTraining = _trainingOnly is not null && (name == "motion.sample" || name == "motion.tick") && !SBTrainingHost.Available( this );
 		foreach ( var handler in _events[name] )
 		{
 			if ( skipTraining && _trainingOnly.Contains( handler ) ) continue;
-			Run( handler, viewer, args, false );
-			if ( Failed ) break;
+			Run( handler, viewer, args, false, budget );
+			if ( Failed || budget is not null && _aborted ) break;
 			if ( Cancelled ) return true;
 		}
 		return false;
@@ -321,6 +368,37 @@ public sealed class SBInstance : SBHost
 		var values = new List<SBValue> { new SBValue( "string", name ), new SBValue( "player", caller.SteamId.ToString() ) };
 		if ( handler.Name == "command.after" ) values.Add( new SBValue( "string", outcome ) );
 		Run( handler, caller, values, false );
+	}
+
+	int _asks;
+	public int Runs { get; private set; }
+	public long Steps { get; private set; }
+	/// <summary>Script calls another module already has open while it waits for this one.</summary>
+	public int Open;
+	bool _aborted;
+	bool _over;
+	string _reported = "";
+
+	/// <summary>A spent quota ends the current handler. It never disables the module: a player or another module could cause it.</summary>
+	public Exception Over( string message )
+	{
+		_over = true;
+		return new Exception( message );
+	}
+
+	// Players and other modules choose the values these handlers receive, so an error in one must not switch the module off.
+	static bool Outside( string name ) => name == "gui.message" || name == "ui.query" || name == "hooks.request" || name == "http.response"
+		|| name == "exports.request" || name == "exports.requestFor";
+
+	void Stopped( string name, string message )
+	{
+		_aborted = true;
+		if ( Starting || !_over && !Outside( name ) ) { Fail( name + ": " + message ); return; }
+		var problem = SBChatText.Clean( name + ": " + message, 220 );
+		State.Modules.Scripts.Print( Program.Id, problem );
+		if ( _reported == problem ) return;
+		_reported = problem;
+		Log.Warning( "[sBreen: " + Program.Id + "] " + problem );
 	}
 
 	void Run( SBHandler handler, Connection caller, List<SBValue> args, bool command, SBVm budget = null )
@@ -342,18 +420,34 @@ public sealed class SBInstance : SBHost
 		_event = handler.Name;
 		_permission = command ? handler.Perm : "";
 		_calls = 0;
+		_asks = 0;
 		_cancel = false;
+		_over = false;
+		_aborted = false;
+		Runs++;
+		var vm = SBEventBudget.Handler( budget );
+		if ( Open > 0 ) vm.Seed = Open;
+		var before = vm.Used;
+		var ended = false;
 		try
 		{
 			// Run is non-reentrant. Reuse the table, never its contents or execution counters.
 			if ( command ) _locals["caller"] = new SBValue( "player", caller.SteamId.ToString() );
 			for ( int i = 0; i < handler.Args.Count; i++ ) _locals[handler.Args[i].Name] = args[i];
-			(budget ?? new SBVm()).Execute( handler, _locals, this );
+			vm.Execute( handler, _locals, this );
 			Cancelled = _cancel;
+			ended = true;
 		}
-		catch ( Exception e ) { Fail( handler.Name + ": " + e.Message ); }
+		catch ( Exception e )
+		{
+			ended = true;
+			// The waiting module used up the room, so this one must not be switched off for it.
+			if ( vm.TooDeep && vm.Seed > 0 ) _over = true;
+			Stopped( handler.Name, e.Message );
+		}
 		finally
 		{
+			Steps += vm.Used - before;
 			_locals.Clear();
 			Caller = null;
 			Gate = "";
@@ -364,12 +458,14 @@ public sealed class SBInstance : SBHost
 			_running = false;
 			Motion?.ClearTrace();
 			if ( Query is null ) Appearance?.EndRun();
+			// An error the engine lets nobody catch still has to switch the module off, or it would return every frame.
+			if ( !ended ) Fail( handler.Name + ": the script engine stopped this handler." );
 		}
 	}
 
 	public void SpendMessage()
 	{
-		if ( !SpendSignal() ) throw new Exception( "Chat/notification quota exceeded." );
+		if ( !SpendSignal() ) throw Over( "Chat/notification quota exceeded." );
 	}
 
 	public bool SpendSignal() => (_messages ??= new SBWindowLimit( 8, 5 )).Allow( RealTime.NowDouble );
@@ -391,6 +487,7 @@ public sealed class SBInstance : SBHost
 			World?.Tick( now );
 			Evidence?.Tick( now );
 			Archive?.Tick();
+			Data?.Tick();
 		}
 		catch ( Exception error ) { Fail( "Observation update: " + error.Message ); return; }
 	}
@@ -447,11 +544,80 @@ public sealed class SBInstance : SBHost
 		return new SBValue( "nil", "" );
 	}
 
+	public SuperuserStore ArchiveStore()
+	{
+		if ( Starting && State.Modules.Scripts.Startup is not null ) return State.Modules.Scripts.Startup;
+		return State.Store;
+	}
+
+	// No outside observer sees a candidate. Buffers, timers, data, sync and queued hooks are private to
+	// the running instance until the next tick. Durable writes are intercepted by SBStartupStore.
+	static bool Defer( string name )
+	{
+		return name == "print" || name == "chat.broadcast" || name == "chat.sendTo" || name.StartsWith( "gui." );
+	}
+
+	public void AfterStart( System.Action deliver )
+	{
+		_afterStart ??= new List<System.Action>();
+		if ( _afterStart.Count >= SBVm.MaximumHostCalls ) throw new Exception( "Startup effects limit reached." );
+		_afterStart.Add( deliver );
+	}
+
+	SBValue Hold( string name, List<SBValue> args, Dictionary<string, SBValue> named )
+	{
+		if ( SBCatalog.Find( name ).Result != "void" ) throw new Exception( "A result must be checked during startup." );
+		if ( name == "chat.broadcast" || name == "chat.sendTo" )
+		{
+			SpendMessage();
+			SBChatText.Validate( args[args.Count - 1], "" );
+		}
+		if ( name == "print" && !(_prints ??= new SBWindowLimit( 40, 5 )).Allow( RealTime.NowDouble ) ) throw Over( "Console quota exceeded." );
+		var gate = Gate;
+		System.Action apply = () =>
+		{
+			Gate = gate;
+			_calls = 0;
+			Call( name, args, named );
+		};
+		AfterStart( apply );
+		return new SBValue( "nil", "" );
+	}
+
+	public void Activated()
+	{
+		Starting = false;
+		SBHub.Find()?.Pages.FinishStart( this, true );
+		if ( _afterStart is null ) return;
+		_event = "start";
+		_running = true;
+		var messages = _messages;
+		_messages = null;
+		_prints = null;
+		try
+		{
+			foreach ( var apply in _afterStart )
+			{
+				try { apply(); }
+				catch ( Exception e ) { State.Modules.Scripts.Print( Program.Id, "Startup delivery: " + e.Message ); }
+			}
+		}
+		finally { _afterStart = null; _messages = messages; _running = false; Gate = ""; }
+	}
+
 	public override SBValue Call( string name, List<SBValue> args, Dictionary<string, SBValue> named )
 	{
 		if ( !_running || Failed || _retired || ++_calls > SBVm.MaximumHostCalls ) throw new Exception( "Host-call limit reached." );
+		if ( Starting && Defer( name ) ) return Hold( name, args, named );
+		// An unstaged provider might write or send on a synchronous request. Never give it a
+		// candidate's identity. Ordinary calls resolve the live provider afresh on every invocation.
+		if ( Starting && (name == "exports.call" || name == "exports.callFor") ) return Text( "" );
 		if ( name.StartsWith( "text." ) ) return SBDataText.Call( name, args );
 		if ( name.StartsWith( "math." ) ) return SBMath.Call( name, args );
+		if ( Data is not null && (name.StartsWith( "data." ) || name.StartsWith( "db." ) || name.StartsWith( "sync." )) ) return Data.Call( name, args );
+		if ( name.StartsWith( "gui." ) ) return SBGuiHost.Call( this, name, args, named );
+		if ( name.StartsWith( "tag." ) ) return SBTagHost.Call( this, name, args );
+		if ( name == "game.property" ) return SBMenuProperty.Read( this, args );
 		if ( name.StartsWith( "pages." ) || name == "ui.web_view" || name == "ui.html_view" ) return Page( name, args );
 		if ( name == "http.get" || name == "http.head" )
 		{
@@ -562,14 +728,20 @@ public sealed class SBInstance : SBHost
 			var reference = args[0].Text;
 			if ( !Program.LabelImports.Contains( reference ) ) throw new Exception( "Undeclared player label." );
 			var label = SBLabelBinding.Find( State, reference );
-			return Text( label is null ? "" : label.Resolve( SBDataValue.Handle( args[1] ) ) );
+			return Text( label is null ? "" : label.Resolve( SBDataValue.Handle( args[1] ), Stack + 8 ) );
 		}
 		if ( name.StartsWith( "ranks." ) ) return SBStyles.Rank( State, name, args[0].Text );
 		if ( name == "label.show" && !_command && _event == "label.resolve" ) return Styles.Answer( args[0].Text, args[1].Text );
 		if ( name == "styles.get" ) return Text( Styles.Book.Get( args[0].Text, args[1].Text ) );
 		if ( name == "styles.mayAssign" && _command ) return SBDataValue.Bool( Styles.MayAssign( SuperuserHostState.PlayerId( Caller ), _permission, args[0].Text ) );
 		if ( name == "styles.set" && _command ) return SBDataValue.Bool( SpendWrite() && Styles.Save( _permission, args ) );
-		if ( name.StartsWith( "hooks." ) ) return State.Modules.Scripts.Signals.Call( this, name, args );
+		if ( name == "exports.call" || name == "exports.callFor" )
+		{
+			// SBSignals limits the work these calls may cause. The count keeps one handler from flooding a provider.
+			if ( ++_asks > 8 ) throw Over( "Use at most 8 module calls per handler." );
+		}
+		if ( name == "exports.trusts" ) return SBDataValue.Bool( SBExportsCatalog.Trusts( args[0].Text, args[1].Text ) );
+		if ( name.StartsWith( "hooks." ) || name.StartsWith( "exports." ) ) return State.Modules.Scripts.Signals.Call( this, name, args );
 		if ( name == "records.set" || name == "records.toggle" || name == "records.delete" || name == "records.travel" )
 		{
 			if ( !_command || Caller is null || Records is null ) throw new Exception( "Record management requires an authorized caller." );
@@ -626,12 +798,12 @@ public sealed class SBInstance : SBHost
 			var tag = "[sBreen: " + Program.Id + "] ";
 			var entry = State.Audit( Guid.NewGuid().ToString(), SuperuserAuditStage.Outcome, actor ?? SuperuserRankResolver.Console,
 				Caller is null ? "Server" : Caller.DisplayName, "event." + Program.Id + "." + args[0].Text,
-				tag + SBChatText.Clean( args[1].Text, 440 ), targets, "success", "" );
+				tag + SBChatText.Clean( args[1].Text, 440 ), targets, "success", "", Starting ? State.Modules.Scripts.Startup : null );
 			return SBDataValue.Bool( entry is not null );
 		}
 		if ( name == "print" )
 		{
-			if ( !(_prints ??= new SBWindowLimit( 40, 5 )).Allow( RealTime.NowDouble ) ) throw new Exception( "Console quota exceeded." );
+			if ( !(_prints ??= new SBWindowLimit( 40, 5 )).Allow( RealTime.NowDouble ) ) throw Over( "Console quota exceeded." );
 			State.Modules.Scripts.Print( Program.Id, args[0].Text );
 		}
 		else if ( name.StartsWith( "timers." ) )
@@ -648,6 +820,15 @@ public sealed class SBInstance : SBHost
 	static SBValue Text( string text ) => new SBValue( "string", text );
 
 	string FieldFile( string version ) => (Registry ? "" : "local-") + SBFields.File( version );
+
+	public string Persistent( string file, string prefix, string suffix )
+	{
+		var value = State.ReadModuleData( Program.Id, file );
+		if ( value is not null ) return value;
+		_legacy ??= State.Data.ModuleData.Names( State.Store, Program.Id );
+		var prior = SBUpdates.LegacyFile( _legacy, prefix, suffix, Program.Version );
+		return prior == "" ? null : State.ReadModuleData( Program.Id, prior );
+	}
 
 	SBValue Ledger( string name, List<SBValue> args )
 	{
@@ -674,33 +855,54 @@ public sealed class SBInstance : SBHost
 	{
 		var key = args[0].Text;
 		if ( !SuperuserKey.IsValid( key ) || key.Length > 48 ) throw new Exception( "Invalid storage key." );
+		var file = Registry ? "sbreen-kv" : "local-sbreen-kv";
+		_kv ??= new SBFields( Persistent( file, file + "-", "" ), Program.Version );
+		var fields = _kv.Values;
 		if ( name == "kv.previous" )
 		{
 			var version = args[1].Text;
 			if ( !SBRegistryWire.Version( version ) || !SBRegistryWire.Newer( Program.Version, version ) ) throw new Exception( "Read only an earlier release." );
 			if ( _previous is null || _from != version )
 			{
-				if ( !SpendWrite() ) throw new Exception( "Storage migration quota exceeded." );
-				_previous = SBFields.Load( State.ReadModuleData( Program.Id, FieldFile( version ) ) );
+				if ( !SpendWrite() ) throw Over( "Storage migration quota exceeded." );
+				var writer = _kv.WriterAt( version );
+				var saved = writer == _kv.Previous ? _kv.Snapshot : null;
+				saved ??= State.ReadModuleData( Program.Id, FieldFile( writer ) );
+				if ( saved is null )
+				{
+					var names = State.Data.ModuleData.Names( State.Store, Program.Id );
+					var prior = SBUpdates.LegacyFile( names, file + "-", "", version );
+					if ( prior != "" ) saved = State.ReadModuleData( Program.Id, prior );
+				}
+				_previous = SBFields.Load( saved );
 				_from = version;
 			}
 			return Text( SBFields.Field( _previous, key ) );
 		}
-		if ( _kv is null ) _kv = SBFields.Load( State.ReadModuleData( Program.Id, FieldFile( Program.Version ) ) );
-		if ( name == "kv.get" ) return Text( SBFields.Field( _kv, key ) );
-		if ( !SpendWrite() ) throw new Exception( "Storage write quota exceeded." );
-		if ( name == "kv.delete" ) { if ( !_kv.Remove( key ) ) return Text( "" ); }
+		if ( name == "kv.get" ) return Text( SBFields.Field( fields, key ) );
+		if ( !SpendWrite() ) throw Over( "Storage write quota exceeded." );
+		if ( name == "kv.delete" ) { if ( !fields.Remove( key ) ) return Text( "" ); }
 		else if ( name == "kv.set" )
 		{
-			if ( args[1].Text.Length > 1024 || _kv.Count >= 128 && !_kv.ContainsKey( key ) ) throw new Exception( "Module storage full." );
-			if ( _kv.ContainsKey( key ) && _kv[key].GetValue<string>() == args[1].Text ) return Text( args[1].Text );
-			_kv[key] = JsonValue.Create( args[1].Text );
+			if ( args[1].Text.Length > 1024 || fields.Count >= 128 && !fields.ContainsKey( key ) ) throw new Exception( "Module storage full." );
+			if ( fields.ContainsKey( key ) && fields[key].GetValue<string>() == args[1].Text ) return Text( args[1].Text );
+			fields[key] = JsonValue.Create( args[1].Text );
 		}
 		else throw new Exception( "Unknown storage operation." );
-		var json = _kv.ToJsonString();
-		if ( json.Length > 32768 ) throw new Exception( "Module storage full." );
-		var problem = State.WriteModuleData( Program.Id, FieldFile( Program.Version ), json );
+		// Freeze the previous writer before replacing its stable document. During startup both
+		// writes are staged, in this order. Never overwrite the stable copy if preserving it fails.
+		var updated = _kv;
+		_kv = null;
+		var json = updated.Pack( Program.Version );
+		if ( updated.Snapshot is not null )
+		{
+			var failed = State.WriteModuleData( Program.Id, FieldFile( updated.Previous ), updated.Snapshot );
+			if ( failed is not null ) throw new Exception( failed );
+			updated.Snapshot = null;
+		}
+		var problem = State.WriteModuleData( Program.Id, file, json );
 		if ( problem is not null ) throw new Exception( problem );
+		_kv = updated;
 		return Text( "" );
 	}
 

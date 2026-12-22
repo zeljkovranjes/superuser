@@ -1,0 +1,1 @@
+{"fn":"metrics.packetLoss","ctx":"any","src":"module \"massprobe\" {}\non(\"start\")(){timers.every(1,\"loss\");}on(\"timer\")(key){let loss=metrics.packetLoss(people.at(0));if loss >= 0 && loss <= 100 { print(\"measured\");timers.cancel(\"loss\");}}","script":"sample","expect":"measured"}

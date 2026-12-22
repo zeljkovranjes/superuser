@@ -1,9 +1,42 @@
 /// <summary>Registry boundaries: exact UTF-8 pins, immutable source maps, transport framing and update review.</summary>
 public static class SBRegistryTests
 {
+	static void Abilities( List<string> failures )
+	{
+		var names = new List<string> { "console.print", "storage.kv", "permissions.read", "settings.read", "settings.register",
+			"commands.register", "commands.bulk", "bans.create", "players.read", "chat.read", "ui.webview", "ui.web_view",
+			"http.read", "domain:configured", "domain:images.example.org", "game:sandbox", "addon:org.addon", "requires:pack@1",
+			"optional:pack@1", "slot:account", "ui.tab:home", "ui.contextAction:player", "events.hook:arena@1.0.0+/score",
+			"module:arena@1.0.0+", "module:arena@1.0.0", "exports:score", "game.property:Runner.Score", "table:cars",
+			"gui:hud", "gui:world", "gui:panel", "gui:nameplate", "bind:k", "menu:bar", "menu:context", "menu:tab",
+			"tag:prop", "tag:world", "tag:remove", "tag:player", "picker.getItems", "picker.filterItem", "picker.validateManualId", "picker.formatManualItem" };
+		foreach ( var area in "chat scoreboard nameplates vitals ammo inventory killfeed notices toolinfo pickups ownerlabel hints panel:Health".Split( ' ' ) )
+			names.Add( "replaces:" + area );
+		foreach ( var audience in new List<string> { "host", "staff", "owner", "everyone", "perm:arena.view" } )
+			names.Add( "data:player.score:" + audience );
+		foreach ( var spec in SBCatalog.All() )
+			if ( spec.Context != "pure" ) names.Add( spec.Context == "event" ? "events." + spec.Name : spec.Name );
+		foreach ( var name in names )
+		{
+			var review = new SBRegistryAbility( name );
+			if ( review.Unknown || string.IsNullOrWhiteSpace( review.Explanation ) || string.IsNullOrEmpty( review.Switch ) )
+				failures.Add( "No owner explanation for " + name );
+		}
+		var unknown = new SBRegistryAbility( "future.special" );
+		if ( !unknown.Risky || !unknown.Unknown || unknown.Explanation != "Unknown ability: future.special" ) failures.Add( "Unknown ability was hidden or trusted." );
+		if ( !new SBRegistryAbility( "module:arena@1.0.0+" ).Explanation.Contains( "newer 1.x" ) || !new SBRegistryAbility( "module:arena@1.0.0" ).Explanation.Contains( "exactly" ) )
+			failures.Add( "Module ranges and exact requirements were not distinguished." );
+		var web = new SBRegistryAbility( "domain:images.example.org", true );
+		if ( !web.Risky || !web.Explanation.Contains( "images.example.org" ) || web.Switch != "moderation.module_images" )
+			failures.Add( "Web image exposure was not explained." );
+		foreach ( var name in new List<string> { "replaces:chat", "replaces:scoreboard", "replaces:ammo", "data:server.score:everyone", "bans.create", "gui.run" } )
+			if ( !new SBRegistryAbility( name ).Risky ) failures.Add( "Risky ability was not highlighted: " + name );
+	}
+
 	public static List<string> Run()
 	{
 		var failures = new List<string>();
+		Abilities( failures );
 		if ( SBRegistryWire.Identified( "" ) || SBRegistryWire.Identified( "123456" ) || SBRegistryWire.Identified( "7656119800000000x" )
 			|| !SBRegistryWire.Identified( "76561198000000001" ) ) failures.Add( "Registry viewer verification accepted an offline identity or rejected an authenticated Steam ID." );
 		var offline = SuperuserJson.Parse( SBRegistryWire.Unavailable( 60, false ) );
@@ -32,6 +65,7 @@ public static class SBRegistryTests
 		Manifest( failures, text, hash );
 		Publication( failures, text, hash );
 		Moderation( failures, text, hash );
+		Removals( failures, text, hash );
  		Reviews( failures, text, hash );
 		var diff = SBRegistryDiff.Compare( "same\nfirst\nkeep\nlast\n", "same\nnew\nkeep\nend\n" );
 		if ( !diff.Contains( "- first\n+ new" ) || !diff.Contains( "  keep\n- last\n+ end" ) || diff.Contains( "same" ) ) failures.Add( "Review omitted a changed line or an unchanged anchor." );
@@ -60,6 +94,65 @@ public static class SBRegistryTests
 			try { new SBRegistryWire( "registry." + op, input, text, "", "76561198000000001" ); }
 			catch ( Exception ) { refused = true; }
 			if ( !refused ) failures.Add( "Allowed a private request on the public catalog: " + op );
+		}
+	}
+
+	static void Removals( List<string> failures, SuperuserRemoteText text, string hash )
+	{
+		if ( !SBRegistryWire.CanModerate( "withdraw", "", true, false ) || !SBRegistryWire.CanModerate( "dependents", "", true, false )
+			|| SBRegistryWire.CanModerate( "withdraw", "admin", false, true ) || SBRegistryWire.CanModerate( "dependents", "", false, false ) )
+			failures.Add( "Authors must be able to preview and withdraw only their own releases." );
+		foreach ( var action in new List<string> { "unlist", "delete", "security", "purge" } )
+		{
+			if ( SBRegistryWire.CanModerate( action, "", true, false ) || !SBRegistryWire.CanModerate( action, "admin", false, false )
+				|| SBRegistryWire.CanModerate( action, "moderator", false, false ) != (action != "purge" && action != "security") )
+				failures.Add( "Incorrect registry role for " + action );
+		}
+
+		var viewer = "76561198000000001";
+		foreach ( var action in new List<string> { "dependents", "withdraw", "security", "purge", "unlist", "delete" } )
+		{
+			var input = SuperuserJson.Parse( "{\"target\":\"arena\",\"reason\":\"Unsafe permission check\"}" );
+			input["action"] = JsonValue.Create( action );
+			var exact = action == "dependents" || action == "withdraw" || action == "security";
+			var security = action == "security" || action == "purge";
+			if ( exact ) input["hash"] = JsonValue.Create( hash );
+			if ( security ) input["security"] = JsonValue.Create( true );
+			var wire = new SBRegistryWire( "registry.mod", input, text, hash, viewer );
+			var payload = text.FromBase64Url( wire.Query.Substring( 2 ) );
+			var sent = SuperuserJson.Parse( text.FromUtf8( payload, 0, payload.Length ) );
+			if ( sent["target"].GetValue<string>() != "arena" || sent["viewer"].GetValue<string>() != viewer
+				|| exact && sent["hash"].GetValue<string>() != hash || security != sent.ContainsKey( "security" )
+				|| security && (!sent["security"].GetValue<bool>() || sent["reason"].GetValue<string>() != "Unsafe permission check") )
+				failures.Add( "Removal changed the chosen release, security intent, reason or principal: " + action );
+			var receipt = SuperuserJson.Parse( "{\"dependents\":[\"duels\",\"skirmish\"],\"dependentsTotal\":2,\"dependentsTruncated\":false,\"dependentsIncomplete\":true}" );
+			if ( security ) receipt["security"] = JsonValue.Create( true );
+			wire.CheckModeration( receipt );
+			receipt["security"] = JsonValue.Create( !security );
+			var accepted = true;
+			try { wire.CheckModeration( receipt ); } catch ( Exception ) { accepted = false; }
+			if ( accepted ) failures.Add( "Removal receipt changed security intent: " + action );
+		}
+
+		var check = new SBRegistryWire( "registry.mod", SuperuserJson.Parse( "{\"action\":\"dependents\",\"ids\":[\"arena\",\"kit\"]}" ), text, hash, viewer );
+		foreach ( var body in new List<string> { "{}", "{\"dependents\":[null]}", "{\"dependents\":[\"a.b\"]}", "{\"dependents\":[\"duels\",\"duels\"]}",
+			"{\"dependents\":[],\"dependentsTotal\":2,\"dependentsTruncated\":false}", "{\"dependents\":[],\"dependentsIncomplete\":\"no\"}" } )
+		{
+			var accepted = true;
+			try { check.CheckModeration( SuperuserJson.Parse( body ) ); } catch ( Exception ) { accepted = false; }
+			if ( accepted ) failures.Add( "Unsafe dependency preview: " + body );
+		}
+		foreach ( var body in new List<string> {
+			"{\"action\":\"security\",\"target\":\"arena\",\"hash\":\"" + hash + "\",\"reason\":\"Unsafe\"}",
+			"{\"action\":\"security\",\"target\":\"arena\",\"hash\":\"" + hash + "\",\"reason\":\"  \",\"security\":true}",
+			"{\"action\":\"security\",\"target\":\"arena\",\"hash\":\"bad\",\"reason\":\"Unsafe\",\"security\":true}",
+			"{\"action\":\"withdraw\",\"target\":\"arena\"}", "{\"action\":\"withdraw\",\"target\":\"arena\",\"hash\":\"" + hash + "\",\"security\":true}",
+			"{\"action\":\"delete\",\"target\":\"arena\",\"reason\":\"Unsafe\",\"security\":true}",
+			"{\"action\":\"purge\",\"target\":\"arena\",\"reason\":\"Unsafe\",\"security\":false}" } )
+		{
+			var accepted = true;
+			try { new SBRegistryWire( "registry.mod", SuperuserJson.Parse( body ), text, hash, viewer ); } catch ( Exception ) { accepted = false; }
+			if ( accepted ) failures.Add( "Unpinned or ambiguous removal: " + body );
 		}
 	}
 

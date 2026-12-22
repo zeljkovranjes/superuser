@@ -11,8 +11,10 @@ public sealed class SuperuserBufferedStore : SuperuserStore
 	SuperuserSessionStore _memory = new SuperuserSessionStore();
 	SuperuserStorageConfig _settings = new SuperuserStorageConfig();
 	HashSet<string> _dirty = new HashSet<string>();
-	List<string> _batch = new List<string>();
 	bool _removeImport;
+	SuperuserJournalBuffer _commands = new SuperuserJournalBuffer();
+	public bool CommandsPending => _commands.Pending;
+	public bool DocumentsRequired => _commands.Overflow;
 
 	public SuperuserStorageService Players { get; private set; }
 	public SuperuserDataStore Disk => _disk;
@@ -23,6 +25,7 @@ public sealed class SuperuserBufferedStore : SuperuserStore
 	public SuperuserBufferedStore( SuperuserDataStore disk )
 	{
 		_disk = disk;
+		disk.Records.Scheduled = true;
 		Players = new SuperuserStorageService( disk, SuperuserStoragePaths.Root );
 		Logs = new SuperuserDailyLog( disk );
 	}
@@ -33,6 +36,8 @@ public sealed class SuperuserBufferedStore : SuperuserStore
 		if ( problem is not null ) throw new Exception( problem );
 		_settings.Load( _disk, Root + "config.json", _memory );
 		Documents( false );
+		_commands.Load( _memory, _disk, _disk.ListRequired( SuperuserJournalBuffer.Folder, false ) );
+		if ( _commands.Aside is not null ) Log.Warning( "Superuser: another version changed the journal mark. Unrelated pending commands were set aside in " + _commands.Aside );
 		problem = _disk.MigrateRecords();
 		if ( problem is not null ) throw new Exception( problem );
 	}
@@ -40,7 +45,7 @@ public sealed class SuperuserBufferedStore : SuperuserStore
 	public void Import( SuperuserSeenBook book, long now )
 	{
 		Documents( true );
-		var problem = Players.Convert( book, now ) ?? FlushDirty();
+		var problem = Flush( book, now );
 		if ( problem is not null ) throw new Exception( problem );
 	}
 
@@ -133,6 +138,33 @@ public sealed class SuperuserBufferedStore : SuperuserStore
 		return disk.Read( path ) == text ? null : $"{path} failed verification.";
 	}
 
+	public override int JournalLimit() => SuperuserJournal.MaximumReplay;
+
+	public override string Journaled( string path, string text, bool claim )
+	{
+		if ( claim )
+		{
+			if ( DocumentsRequired ) return "Save the earlier changes before claiming ownership.";
+			var failed = FlushCommands() ?? _disk.Records.Claim( SuperuserJournalBuffer.Physical( path ), text, SuperuserJournalBuffer.Stamp( _disk ) );
+			if ( failed is not null ) return failed;
+		}
+		_commands.Queue( path, text );
+		return null;
+	}
+
+	public string FlushCommands()
+	{
+		if ( !_commands.Pending ) return null;
+		_disk.BeginBatch();
+		string staged = null;
+		string commit = null;
+		try { staged = _commands.Stage( _disk, false ); }
+		finally { commit = _disk.EndBatch(); }
+		if ( staged is null && commit is null ) _commands.Saved( false );
+		return staged ?? commit;
+	}
+
+	public override bool ModuleRoom( int characters ) => _memory.ModuleRoom( characters );
 	public override bool UsesDailyAudit() => true;
 	public override string AppendDailyAudit( SuperuserAuditEntry entry ) => Logs.Append( entry );
 
@@ -164,43 +196,79 @@ public sealed class SuperuserBufferedStore : SuperuserStore
 			return true;
 		}
 		if ( !Cached( path ) ) return _disk.Delete( path );
-		if ( !path.StartsWith( "superuser/journal/" ) ) _dirty.Add( path );
+		if ( path.StartsWith( "superuser/journal/" ) ) _commands.Retire( path );
+		else _dirty.Add( path );
 		return _memory.Delete( path );
 	}
 
-	public string FlushDirty()
+	public string FlushDirty( long now ) => Flush( null, now );
+
+	string Flush( SuperuserSeenBook import, long now )
+	{
+		// Only retire a command when both its audit day and its documents have landed.
+		// If the daily log is locked, retain the entries but still save owners, ranks and bans.
+		var audit = Logs.Flush();
+		_disk.BeginBatch();
+		string problem = null;
+		string failed = null;
+		try
+		{
+			if ( import is not null ) problem = Players.Convert( import, now ) ?? Stage( audit is null );
+			else
+			{
+				var playerError = Players.FlushDirty( now );
+				problem = Stage( audit is null ) ?? playerError;
+			}
+		}
+		finally
+		{
+			// If a document could not be staged, the acknowledged command still gets this slot.
+			if ( problem is not null && _commands.Pending ) _commands.Stage( _disk, false );
+			failed = _disk.EndBatch();
+		}
+		if ( failed is not null || problem is not null ) return failed ?? problem;
+		_commands.Saved( audit is null );
+		if ( audit is not null ) return audit;
+		_dirty.Clear();
+		if ( _removeImport && !_disk.Delete( SuperuserStoragePaths.OwnersImport ) ) return "Failed to retire the owners import.";
+		_removeImport = false;
+		return null;
+	}
+
+	string Stage( bool retire )
 	{
 		try
 		{
-			var problem = Logs.Flush() ?? _settings.Save( _disk, Root + "config.json" );
-			if ( problem is not null ) return problem;
-			_batch.Clear();
-			foreach ( var path in _dirty ) if ( !IsIndex( path ) && _memory.Read( path ) is not null ) _batch.Add( path );
-			foreach ( var path in _dirty ) if ( IsIndex( path ) ) _batch.Add( path );
-			foreach ( var path in _dirty ) if ( !IsIndex( path ) && _memory.Read( path ) is null ) _batch.Add( path );
-			foreach ( var key in _batch )
+			// Never advance a journal mark past an unstaged document.
+			foreach ( var key in _dirty )
 			{
-				var physical = Physical( key );
-				var text = _memory.Read( key );
-				if ( text is null )
-				{
-					if ( !_disk.Delete( physical ) ) return "Could not delete " + physical;
-				}
-				else
-				{
-					var json = SuperuserJson.Parse( text );
-					json["v"] = JsonValue.Create( 1 );
-					var encoded = json.ToJsonString();
-					if ( encoded.Length > SuperuserJson.MaximumLength ) return physical + " exceeds the file size limit.";
-					problem = Verified( _disk, physical, encoded );
-					if ( problem is not null ) return problem;
-				}
-				_dirty.Remove( key );
+				if ( key.StartsWith( "superuser/journal-mark." ) ) continue;
+				var error = Document( key );
+				if ( error is not null ) return error;
 			}
-			if ( _removeImport && !_disk.Delete( SuperuserStoragePaths.OwnersImport ) ) return "Failed to retire the owners import.";
-			_removeImport = false;
-			return null;
+			var failed = _settings.Save( _disk, Root + "config.json" );
+			if ( failed is not null ) return failed;
+			if ( !retire ) return _commands.Stage( _disk, false );
+			foreach ( var key in _dirty )
+			{
+				if ( !key.StartsWith( "superuser/journal-mark." ) ) continue;
+				var error = Document( key );
+				if ( error is not null ) return error;
+			}
+			return _commands.Stage( _disk, true );
 		}
 		catch ( Exception e ) { return e.Message; }
+	}
+
+	string Document( string key )
+	{
+		var physical = Physical( key );
+		var text = _memory.Read( key );
+		if ( text is null ) return _disk.Delete( physical ) ? null : "Could not delete " + physical;
+		var json = SuperuserJson.Parse( text );
+		json["v"] = JsonValue.Create( 1 );
+		var encoded = json.ToJsonString();
+		if ( encoded.Length > SuperuserJson.MaximumLength ) return physical + " exceeds the file size limit.";
+		return Verified( _disk, physical, encoded );
 	}
 }

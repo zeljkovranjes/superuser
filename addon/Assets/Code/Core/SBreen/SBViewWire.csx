@@ -27,7 +27,7 @@ public sealed class SBViewWire
 	public string Command { get; private set; } = "";
 
 	public static bool Confirm( string kind ) => kind == "ui.holdButton" || kind == "ui.slideCommit" || kind == "ui.fuseButton";
-	public static bool Button( string kind ) => kind == "ui.button" || Confirm( kind );
+	public static bool Button( string kind ) => kind == "ui.button" || kind == "ui.confirm" || Confirm( kind );
 	public static bool Choices( string kind ) => kind == "ui.glideSelect" || kind == "ui.rubberSegment" || kind == "ui.jellyRadio" || kind == "ui.animatedList";
 	public static bool Numeric( string kind ) => kind == "ui.scrubField" || kind == "ui.cometDial" || kind == "ui.wakeSlider";
 	public static bool Field( string kind ) => Choices( kind ) || Numeric( kind ) || kind == "ui.pulseHeart" || kind == "ui.bellToggle"
@@ -60,6 +60,7 @@ public sealed class SBViewWire
 	public static bool Container( string kind )
 	{
 		return Extension( kind ) || kind == "ui.page" || IsWindow( kind ) || kind == "ui.card" || kind == "ui.collection"
+			|| kind == "ui.accordion" || kind == "ui.when"
 			|| kind == "ui.scroll" || kind == "ui.tabs" || kind == "ui.dock" || kind == "ui.pillNav" || kind == "ui.stack" || kind == "ui.row" || kind == "ui.grid" || kind == "ui.splitPane";
 	}
 
@@ -67,7 +68,7 @@ public sealed class SBViewWire
 
 	static bool Known( string kind )
 	{
-		return Container( kind ) || kind == "ui.variant" || kind == "ui.attribute" || kind == "ui.assignments" || kind == "ui.statEditor"
+		return Container( kind ) || SBPanelRules.Known( kind ) || kind == "ui.variant" || kind == "ui.attribute" || kind == "ui.assignments" || kind == "ui.statEditor"
 			|| kind == "ui.layoutEditor" || kind == "ui.readerEditor" || kind == "ui.markup" || kind == "ui.records" || kind == "ui.settings" || kind == "ui.settingsSave"
 			|| kind == "ui.slot" || kind == "ui.contextAction" || kind == "ui.playerBadge" || kind == "ui.playerAction" || kind == "ui.stat" || kind == "ui.table"
 			|| kind == "ui.callout" || kind == "ui.divider" || kind == "ui.badge" || kind == "ui.button" || kind == "ui.input"
@@ -175,6 +176,7 @@ public sealed class SBViewWire
 		var pairs = SuperuserJson.Texts( json, "args", 50, MaxText, "view" );
 		for ( int i = 0; i < pairs.Count; i += 2 ) node.Spec.Args[pairs[i]] = pairs[i + 1];
 		if ( node.Kind == "ui.webView" && SBWebPolicy.Host( node.Arg( "url", 0, "" ) ) == "" ) return null;
+		if ( SBPanelRules.Extended( node.Spec ) && SBPanelRules.Error( node, null ) != "" ) return null;
 		node.BindCommand();
 		if ( node.Kind == "ui.slot" ) node.Slot = SuperuserJson.Text( json, "slot", 166, "view" );
 		if ( node.Kind == "ui.playerAction" || json.ContainsKey( "targets" ) ) node.Targets = SuperuserJson.Texts( json, "targets", SuperuserArgumentParser.MaximumOnlinePlayers, 20, "view" );

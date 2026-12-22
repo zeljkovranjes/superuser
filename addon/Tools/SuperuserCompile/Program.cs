@@ -2,12 +2,12 @@ using System.Reflection;
 
 // Compiles every Superuser .csx under Assets/ (and Fixtures/ with --fixtures) the way the s&box editor publishes them:
 // the installed s&box's Breen, the engine's own script resolver over the engine and Sandbox game types the game
-// context exposes, the engine's networking code generation and type checks, one module, one batch (SuperuserEngine,
+// context exposes, its script networking wrappers and type checks, one module, one batch (SuperuserEngine,
 // SuperuserCompiler). A host whose scripts fail to compile disconnects every client, so this must be clean before
 // anything ships. Then what publishes but fails when the line runs: names nothing declares, method bodies that don't
-// compile, instance members the engine's script access list refuses (SuperuserMembers), and the Breen traps of
+// compile, members the engine's script access list refuses (SuperuserMembers), and the Breen traps of
 // SuperuserLint.
-// Prints `error|lint|warning path(line,column): CODE message`; exits 1 on any error or lint finding (warnings are
+// Prints `error|not checked|lint|warning path(line,column): CODE message`; exits 1 on any error, unchecked site or lint finding (warnings are
 // house rules that don't reproduce as failures, see SuperuserLint.HouseRules).
 // The engine comes from SUPERUSER_SANDBOX_MANAGED (s&box's bin/managed folder), else the usual Steam install; the
 // Sandbox game from SUPERUSER_SANDBOX_GAME, else the package the install built under addons/sandbox/.bin (required: the
@@ -33,7 +33,8 @@ static class Check
 {
 	public static int Run( string managed, string[] args )
 	{
-		var root = FindRoot( Directory.GetCurrentDirectory() );
+		var requestedRoot = args.FirstOrDefault( a => !a.StartsWith( "--" ) && File.Exists( Path.Combine( a, "superuser.sbproj" ) ) );
+		var root = requestedRoot is null ? FindRoot( Directory.GetCurrentDirectory() ) : Path.GetFullPath( requestedRoot );
 		if ( root is null )
 		{
 			Console.WriteLine( "superuser.sbproj not found above the current directory." );
@@ -54,39 +55,52 @@ static class Check
 		var lint = !args.Contains( "--no-lint" );
 		var folders = new List<string> { Path.Combine( root, "Assets" ) };
 		if ( args.Contains( "--fixtures" ) ) folders.Add( Path.Combine( root, "Fixtures" ) );
-		folders.AddRange( args.Where( a => !a.StartsWith( "--" ) ).Select( Path.GetFullPath ) );
-		var sources = Sources( root, folders, out var locations );
+		folders.AddRange( args.Where( a => !a.StartsWith( "--" ) && a != requestedRoot ).Select( Path.GetFullPath ) );
+		var sources = Sources( root, folders, out var locations, out var skipped );
 		Console.WriteLine( $"{sources.Count} scripts, Breen {breen}, game {Path.GetRelativePath( Path.Combine( managed, "..", ".." ), game )} ({File.GetLastWriteTimeUtc( game ):yyyy-MM-dd HH:mm} UTC)" );
 
 		var (errors, findings, warnings) = Problems( engine, sources, lint );
+		skipped.AddRange( errors.Where( p => p.Code == "SCR_UNCHECKED" ) );
+		errors.RemoveAll( p => p.Code == "SCR_UNCHECKED" );
 		foreach ( var p in Sort( errors ) ) Console.WriteLine( $"error {Where( p, locations )}: {p.Code} {p.Message}" );
+		foreach ( var p in Sort( skipped ) ) Console.WriteLine( $"not checked {Where( p, locations )}: {p.Code} {p.Message}" );
 		foreach ( var p in Sort( findings ) ) Console.WriteLine( $"lint {Where( p, locations )}: {p.Code} {p.Message}" );
 		foreach ( var p in Sort( warnings ) ) Console.WriteLine( $"warning {Where( p, locations )}: {p.Code} {p.Message}" );
-		var failed = errors.Count + findings.Count;
-		Console.WriteLine( failed == 0 ? $"Compiles clean, nothing to lint ({warnings.Count} house-rule warning(s))." : $"{errors.Count} error(s), {findings.Count} lint finding(s), {warnings.Count} house-rule warning(s)." );
+		var failed = errors.Count + findings.Count + skipped.Count;
+		Console.WriteLine( failed == 0 ? $"Compiles clean ({(lint ? "nothing to lint" : "lint disabled")}, {warnings.Count} house-rule warning(s))." : $"{errors.Count} error(s), {skipped.Count} not checked, {findings.Count} lint finding(s), {warnings.Count} house-rule warning(s)." );
 		return failed == 0 ? 0 : 1;
 	}
 
 	// Keyed like the editor's resource scan: the lowercase path under Assets/ (other folders: under the repository). The
 	// key decides the publication order; reports use the real path.
-	static Dictionary<string, string> Sources( string root, List<string> folders, out Dictionary<string, string> locations )
+	static Dictionary<string, string> Sources( string root, List<string> folders, out Dictionary<string, string> locations, out List<CompileProblem> skipped )
 	{
 		var assets = Path.Combine( root, "Assets" ) + Path.DirectorySeparatorChar;
+		var calibration = Path.Combine( root, "Tools", "SuperuserCompile", "Calibration" ) + Path.DirectorySeparatorChar;
 		var sources = new Dictionary<string, string>( StringComparer.Ordinal );
 		locations = new Dictionary<string, string>( StringComparer.Ordinal );
+		skipped = new();
 		foreach ( var folder in folders )
-			foreach ( var file in File.Exists( folder ) ? new[] { folder } : Directory.Exists( folder ) ? Directory.GetFiles( folder, "*.csx", SearchOption.AllDirectories ) : Array.Empty<string>() )
+		{
+			var found = false;
+			foreach ( var file in File.Exists( folder ) ? new[] { folder } : Directory.Exists( folder ) ? Directory.EnumerateFiles( folder, "*.csx", SearchOption.AllDirectories ) : Array.Empty<string>() )
 			{
-				var key = (file.StartsWith( assets ) ? file[assets.Length..] : Path.GetRelativePath( root, file )).Replace( '\\', '/' ).ToLowerInvariant();
-				if ( sources.TryAdd( key, File.ReadAllText( file ) ) ) locations[key] = Path.GetRelativePath( root, file ).Replace( '\\', '/' );
+				if ( file.StartsWith( calibration, StringComparison.OrdinalIgnoreCase ) && !folder.StartsWith( calibration, StringComparison.OrdinalIgnoreCase ) ) continue;
+				found = true;
+				var relative = Path.GetRelativePath( root, file ).Replace( '\\', '/' );
+				var key = (file.StartsWith( assets, StringComparison.Ordinal ) ? file[assets.Length..] : relative).Replace( '\\', '/' ).ToLowerInvariant();
+				if ( locations.TryAdd( key, relative ) ) sources.Add( key, File.ReadAllText( file ) );
+				else if ( locations[key] != relative ) skipped.Add( new CompileProblem( file, 1, 1, "SCR_UNCHECKED", $"Script path collides with {locations[key]}." ) );
 			}
+			if ( !found ) skipped.Add( new CompileProblem( folder, 0, 0, "SCR_UNCHECKED", "No scripts found." ) );
+		}
 		return sources;
 	}
 
 	static (List<CompileProblem> Errors, List<CompileProblem> Findings, List<CompileProblem> Warnings) Problems( SuperuserEngine engine, Dictionary<string, string> sources, bool lint )
 	{
-		var errors = SuperuserCompiler.Compile( engine, sources );
-		errors.AddRange( SuperuserMembers.Run( engine, sources ) );
+		var errors = SuperuserCompiler.Compile( engine, sources, out var published );
+		errors.AddRange( SuperuserMembers.Run( engine, sources, published ) );
 		var found = lint ? SuperuserLint.Run( engine, sources ) : new List<CompileProblem>();
 		return (errors, found.Where( p => !SuperuserLint.HouseRules.Contains( p.Code ) ).ToList(), found.Where( p => SuperuserLint.HouseRules.Contains( p.Code ) ).ToList());
 	}
@@ -98,7 +112,7 @@ static class Check
 		var failures = 0;
 		foreach ( var dir in Directory.GetDirectories( folder ).OrderBy( d => d, StringComparer.Ordinal ) )
 		{
-			var sources = Sources( dir, new List<string> { dir }, out var locations );
+			var sources = Sources( dir, new List<string> { dir }, out var locations, out var skipped );
 			var expected = new HashSet<(string, int, string)>();
 			foreach ( var (key, text) in sources )
 			{
@@ -108,11 +122,13 @@ static class Check
 						expected.Add( (key, i + 1, m.Groups[1].Value) );
 			}
 			var (errors, findings, _) = Problems( engine, sources, lint: true );
-			var actual = errors.Concat( findings ).Select( p => (p.File, p.Line, p.Code) ).ToHashSet();
+			var results = errors.Concat( findings ).Concat( skipped ).ToLookup( p => (p.File, p.Line, p.Code) );
+			var actual = results.Select( g => g.Key ).ToHashSet();
 			var missed = expected.Except( actual ).ToList();
 			var extra = actual.Except( expected ).ToList();
 			foreach ( var (file, line, code) in missed ) Console.WriteLine( $"missed {Path.GetFileName( dir )}/{locations.GetValueOrDefault( file, file )}({line}): {code}" );
-			foreach ( var (file, line, code) in extra ) Console.WriteLine( $"extra {Path.GetFileName( dir )}/{locations.GetValueOrDefault( file, file )}({line}): {code}" );
+			foreach ( var (file, line, code) in extra )
+				foreach ( var problem in results[(file, line, code)] ) Console.WriteLine( $"extra {Path.GetFileName( dir )}/{Where( problem, locations )}: {code} {problem.Message}" );
 			Console.WriteLine( $"{(missed.Count + extra.Count == 0 ? "ok" : "FAIL")} {Path.GetFileName( dir )}: {expected.Count} expected" );
 			failures += missed.Count + extra.Count;
 		}

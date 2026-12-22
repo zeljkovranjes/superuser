@@ -13,7 +13,8 @@ public sealed class SBHud
 		var state = instance.State;
 		if ( !SuperuserHost.IsHostMachine() || host is null || host.State != state || !state.IsReady || instance.Failed
 			|| !state.Modules.Scripts.Active.Contains( instance ) ) throw new Exception( "No active HUD host." );
-		if ( !instance.IsCommand && !instance.IsJoin ) return Answer( false );
+		if ( !instance.IsCommand && !instance.IsJoin || !SBOverrides.Allowed( state, "hud" )
+			|| (name == "hud.names" || name == "hud.badge") && !SBOverrides.Allowed( state, "nametags" ) ) return Answer( false );
 		var hub = SBHub.Ensure( host );
 		return Answer( hub.Hud.Project( hub, instance, name, args ) );
 	}
@@ -119,8 +120,9 @@ public sealed class SBHud
 		var module = packet.Module;
 		if ( !_sent.ContainsKey( module ) ) _sent[module] = new HashSet<Guid>();
 		var touched = _sent[module];
+		if ( packet.Kind == "names" || packet.Kind == "badge" ) _hadTags = true;
 		if ( packet.Kind == "clear" ) touched.Remove( player.Id );
-		else
+		else if ( packet.Kind != "clearTags" )
 		{
 			if ( touched.Count >= SuperuserArgumentParser.MaximumOnlinePlayers )
 				foreach ( var old in touched.ToList() ) if ( Connection.Find( old ) is null ) touched.Remove( old );
@@ -128,6 +130,28 @@ public sealed class SBHud
 		}
 		if ( player == Connection.Local ) Receive( hub, module, packet.Kind, packet.Title, packet.Text, packet.Seconds, packet.Value, packet.Subject );
 		else using ( Rpc.FilterInclude( player ) ) hub.ShowHud( module, packet.Kind, packet.Title, packet.Text, packet.Seconds, packet.Value, packet.Subject );
+	}
+
+	bool _hadTags;
+	public void Refresh( SuperuserHostState state )
+	{
+		if ( _sent.Count == 0 ) return;
+		if ( !SBOverrides.Allowed( state, "hud" ) )
+		{
+			foreach ( var id in _sent.Keys.ToList() ) Stop( id );
+			_hadTags = false;
+			return;
+		}
+		if ( !_hadTags || SBOverrides.Allowed( state, "nametags" ) ) return;
+		var hub = SBHub.Find();
+		if ( hub is null ) return;
+		foreach ( var pair in _sent )
+		{
+			var packet = new SBHudPacket { Module = pair.Key, Kind = "clearTags" };
+			foreach ( var player in Connection.All )
+				if ( pair.Value.Contains( player.Id ) ) Send( hub, player, packet );
+		}
+		_hadTags = false;
 	}
 
 	public static void Stop( string id )

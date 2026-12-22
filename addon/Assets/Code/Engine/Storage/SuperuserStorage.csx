@@ -15,6 +15,12 @@ public static class SuperuserStorage
 			return SuperuserStorageMigration.CreateFresh( disk );
 		}
 		if ( marker != SuperuserBufferedStore.Version ) throw new Exception( "Invalid or unsupported superuser/storage.json. Restore the storage marker before restarting." );
+		if ( FileSystem.Data.FileExists( SuperuserRemotePaths.Restore ) )
+		{
+			// A restore merges and saves the previous *complete* table. Never replay its old log over the restore.
+			disk.Records.Open();
+			disk = new SuperuserDataStore();
+		}
 		return SuperuserRemoteRestore.Load( disk, SuperuserRemoteRestore.Apply() );
 	}
 

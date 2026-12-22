@@ -1,0 +1,54 @@
+// Session-only provider exercising the public addon boundary, including effect revocation.
+// Only the isolated guest's existing body renderer is tinted. Never load a model by user input.
+public sealed class SBCasePalette : SBAppearanceProvider
+{
+	SkinnedModelRenderer _body;
+	Color _base;
+	public string Last;
+	public override string Ident() => "studio.palette";
+	public override bool Active() => SuperuserHost.IsHostMachine();
+	public override void Sources( object into )
+	{
+		var rows = (List<SBAppearanceInfo>)into;
+		rows.Add( new SBAppearanceInfo { SourceId = "local", SourceName = "Palette", SourceType = "mount" } );
+	}
+	public override void Get( Connection player, object into )
+	{
+		var value = (SBAppearanceInfo)into;
+		value.SourceId = "local";
+		value.SourceType = "mount";
+		value.SourceName = "Palette";
+		value.ModelName = "Blue";
+		value.ModelPath = "models/blue.vmdl";
+		value.Effects = _body is not null && player.SteamId.ToString() == SBCaseLive.Guest ? 1 : 0;
+	}
+	public override string Apply( Connection player, string modelPath, string sourceId )
+	{
+		if ( player.SteamId.ToString() != SBCaseLive.Guest || modelPath != "models/blue.vmdl" || sourceId != "local" ) return "Unsupported appearance";
+		Clear();
+		var host = SuperuserHost.Find( Game.ActiveScene );
+		_body = host.Adapter.Body( player ).Components.GetInChildren<SkinnedModelRenderer>();
+		if ( _body is null ) return "No body renderer";
+		_base = _body.Tint;
+		_body.Tint = Color.Blue;
+		Last = "apply:" + player.SteamId;
+		return "";
+	}
+	public override string Release( Connection player ) { Clear(); Last = "release:" + player.SteamId; return ""; }
+	public override string StripEffects( Connection player ) { Clear(); Last = "strip:" + player.SteamId; return ""; }
+	public override string Reset( Connection player, string reason ) { Clear(); Last = "reset:" + player.SteamId + ":" + reason; return ""; }
+	public override void Revalidate()
+	{
+		var selected = SuperuserHost.Find( Game.ActiveScene ).State.FindPlayer( SBCaseLive.Guest );
+		var info = new SBAppearanceInfo();
+		Get( selected, info );
+		var result = SBAppearance.Applying( this, selected, info );
+		if ( result is not null && !string.IsNullOrEmpty( result.Reason ) ) Clear();
+		Last = "revalidated";
+	}
+	public override void Clear()
+	{
+		if ( _body is not null && _body.IsValid() ) _body.Tint = _base;
+		_body = null;
+	}
+}

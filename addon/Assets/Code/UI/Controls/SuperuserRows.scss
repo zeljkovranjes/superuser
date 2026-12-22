@@ -49,12 +49,12 @@
 
 	&.open
 	{
-		.section-title { color: $text; }
-		.section-chevron { transform: rotate( 90deg ); color: $accent; }
-		.section-rows { display: flex; animation: superuser-fade $t-section $ease-out 1; }
+		> .section-header > .section-title { color: $text; }
+		> .section-header > .section-chevron, > .live-header .section-chevron { transform: rotate( 90deg ); color: $accent; }
+		> .section-rows { display: flex; animation: superuser-fade $t-section $ease-out 1; }
 	}
 
-	&.searching .section-rows { display: flex; }
+	&.searching > .section-rows { display: flex; }
 	&.hidden { display: none; }
 }
 

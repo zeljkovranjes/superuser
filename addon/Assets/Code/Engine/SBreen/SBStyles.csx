@@ -43,16 +43,18 @@ public sealed class SBStyles
 		return SBDataValue.Text( exists ? SuperuserMenuJson.Title( state, id ) : "" );
 	}
 
-	public string Query( string key, string id )
+	public string Query( string key, string id, int open )
 	{
+		var before = _module.Open;
 		_query = key;
 		_answer = null;
 		try
 		{
+			_module.Open = open;
 			_module.Event( "label.resolve", new List<SBValue> { new SBValue( "player", id ) } );
 			return _module.Failed ? "" : _answer ?? "";
 		}
-		finally { _query = null; _answer = null; }
+		finally { _module.Open = before; _query = null; _answer = null; }
 	}
 
 	public SBValue Answer( string key, string source )

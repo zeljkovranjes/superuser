@@ -151,7 +151,8 @@ public sealed class SuperuserDispatcher
 			return SuperuserDispatch.Refused( null, "notfound", $"There is no /{Shorten( name )} command. Type /help for yours.", null );
 		}
 		var command = _commands[index];
-		if ( command.Disabled ) return SuperuserDispatch.Refused( command, "unsupported", "This command is disabled.", null );
+		if ( command.Disabled ) return SuperuserDispatch.Refused( command, "unsupported",
+			_owners[index] == SuperuserOwner ? "This command is not available in this game." : "This command is disabled.", null );
 		if ( !_open[index] )
 		{
 			var decision = resolver.Explain( actor, command.PermissionFor( resolver, actor ) );

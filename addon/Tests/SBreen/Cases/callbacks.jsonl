@@ -1,0 +1,4 @@
+{"fn":"event.cancel","ctx":"cancel","src":"SBLanguageTests: enforce command.before cancellation, signed health amount and delivered chat style","script":"SBLanguageTests.Run","expect":"pass"}
+{"fn":"players.health","ctx":"command","src":"SBLanguageTests: enforce command.before cancellation, signed health amount and delivered chat style","script":"SBLanguageTests.Run","expect":"pass"}
+{"fn":"msg.setSegments","ctx":"chat","src":"SBLanguageTests: enforce command.before cancellation, signed health amount and delivered chat style","script":"SBLanguageTests.Run","expect":"pass"}
+{"fn":"picker.contains","ctx":"picker","src":"SBViewWireTests: selected list and case-insensitive item tags matched by picker.filterItem","script":"SBViewWireTests.Run","expect":"pass"}

@@ -1,0 +1,90 @@
+{"fn":"vec2.flatten","ctx":"pure","src":"SBSpatialKitTests.csx:37  Check( failures, \"vec2.flatten\", xy, xyz );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"vec2.polar","ctx":"pure","src":"SBSpatialKitTests.csx:38  Check( failures, \"vec2.polar\", P( \"0,-4,0\" ), N( -90 ), N( 4 ) );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"vec2.heading","ctx":"pure","src":"SBSpatialKitTests.csx:39  Check( failures, \"vec2.heading\", N( 45 ), P( \"1,1,-5\" ) );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"vec2.rotate","ctx":"pure","src":"SBSpatialKitTests.csx:40  Check( failures, \"vec2.rotate\", P( \"-4,3,0\" ), xyz, N( 90 ) );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"vec2.distance","ctx":"pure","src":"SBSpatialKitTests.csx:41  Check( failures, \"vec2.distance\", N( 5 ), xyz, zero );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"vec2.direction","ctx":"pure","src":"SBSpatialKitTests.csx:42  Check( failures, \"vec2.direction\", P( \"0.6,0.8,0\" ), z, xyz );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"vec2.signed_angle","ctx":"pure","src":"SBSpatialKitTests.csx:43  Check( failures, \"vec2.signed_angle\", N( -90 ), y, x );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"vec2.side","ctx":"pure","src":"SBSpatialKitTests.csx:44  Check( failures, \"vec2.side\", I( -1 ), zero, y, x );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"vec2.segment_hit","ctx":"pure","src":"SBSpatialKitTests.csx:45  Check( failures, \"vec2.segment_hit\", P( \"1,1,0\" ), zero, P( \"2,2,8\" ), P( \"0,2,1\" ), P( \"2,0,9\" ) );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"vec3.add","ctx":"pure","src":"SBSpatialKitTests.csx:48  Check( failures, \"vec3.add\", P( \"3,4,1\" ), xy, z );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"vec3.sub","ctx":"pure","src":"SBSpatialKitTests.csx:49  Check( failures, \"vec3.sub\", P( \"0,0,12\" ), xyz, xy );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"vec3.scale","ctx":"pure","src":"SBSpatialKitTests.csx:50  Check( failures, \"vec3.scale\", P( \"-6,-8,0\" ), xy, N( -2 ) );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"vec3.multiply","ctx":"pure","src":"SBSpatialKitTests.csx:51  Check( failures, \"vec3.multiply\", P( \"9,16,0\" ), xyz, xy );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"vec3.dot","ctx":"pure","src":"SBSpatialKitTests.csx:52  Check( failures, \"vec3.dot\", N( 25 ), xyz, xy );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"vec3.cross","ctx":"pure","src":"SBSpatialKitTests.csx:53  Check( failures, \"vec3.cross\", z, x, y );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"vec3.length_squared","ctx":"pure","src":"SBSpatialKitTests.csx:54  Check( failures, \"vec3.length_squared\", N( 169 ), xyz );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"vec3.distance_squared","ctx":"pure","src":"SBSpatialKitTests.csx:55  Check( failures, \"vec3.distance_squared\", N( 144 ), xyz, xy );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"vec3.normalized","ctx":"pure","src":"SBSpatialKitTests.csx:56  Check( failures, \"vec3.normalized\", P( \"0.6,0.8,0\" ), xy );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"vec3.direction","ctx":"pure","src":"SBSpatialKitTests.csx:58  Check( failures, \"vec3.direction\", x, P( \"-99999.99,0,0\" ), P( \"99999.99,0,0\" ) );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"vec3.with_length","ctx":"pure","src":"SBSpatialKitTests.csx:59  Check( failures, \"vec3.with_length\", P( \"6,8,0\" ), xy, N( 10 ) );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"vec3.clamp_length","ctx":"pure","src":"SBSpatialKitTests.csx:60  Check( failures, \"vec3.clamp_length\", P( \"1.5,2,0\" ), xy, N( 2.5 ) );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"vec3.lerp","ctx":"pure","src":"SBSpatialKitTests.csx:61  Check( failures, \"vec3.lerp\", P( \"3,4,6\" ), xy, xyz, N( 0.5 ) );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"vec3.approach","ctx":"pure","src":"SBSpatialKitTests.csx:62  Check( failures, \"vec3.approach\", P( \"3,4,2\" ), xy, xyz, N( 2 ) );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"vec3.angle","ctx":"pure","src":"SBSpatialKitTests.csx:64  Check( failures, \"vec3.angle\", N( 90 ), xy, z );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"vec3.project","ctx":"pure","src":"SBSpatialKitTests.csx:65  Check( failures, \"vec3.project\", P( \"0,0,12\" ), xyz, P( \"0,0,3\" ) );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"vec3.reject","ctx":"pure","src":"SBSpatialKitTests.csx:66  Check( failures, \"vec3.reject\", xy, xyz, z );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"vec3.reflect","ctx":"pure","src":"SBSpatialKitTests.csx:67  Check( failures, \"vec3.reflect\", P( \"3,4,-12\" ), xyz, z );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"vec3.rotate_axis","ctx":"pure","src":"SBSpatialKitTests.csx:68  Check( failures, \"vec3.rotate_axis\", z, y, x, N( 90 ) );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"vec3.snap","ctx":"pure","src":"SBSpatialKitTests.csx:69  Check( failures, \"vec3.snap\", P( \"5,5,10\" ), xyz, N( 5 ) );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"vec3.closest_on_line","ctx":"pure","src":"SBSpatialKitTests.csx:70  Check( failures, \"vec3.closest_on_line\", P( \"3,0,0\" ), xyz, zero, x );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"vec3.closest_on_segment","ctx":"pure","src":"SBSpatialKitTests.csx:71  Check( failures, \"vec3.closest_on_segment\", x, xyz, zero, x );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"vec3.plane_distance","ctx":"pure","src":"SBSpatialKitTests.csx:73  Check( failures, \"vec3.plane_distance\", N( -1 ), xy, z, z );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"vec3.project_plane","ctx":"pure","src":"SBSpatialKitTests.csx:74  Check( failures, \"vec3.project_plane\", P( \"3,4,1\" ), xyz, z, z );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"vec3.ray_plane","ctx":"pure","src":"SBSpatialKitTests.csx:75  Check( failures, \"vec3.ray_plane\", P( \"3,4,1\" ), xy, z, z, z );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"vec3.triangle_normal","ctx":"pure","src":"SBSpatialKitTests.csx:78  Check( failures, \"vec3.triangle_normal\", z, zero, x, y );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"vec3.barycentric","ctx":"pure","src":"SBSpatialKitTests.csx:80  Check( failures, \"vec3.barycentric\", P( \"0.25,0.5,0.25\" ), P( \"0.5,0.25,-3\" ), zero, x, y );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"vec3.ray_triangle","ctx":"pure","src":"SBSpatialKitTests.csx:81  Check( failures, \"vec3.ray_triangle\", P( \"0.1,0.2,0\" ), P( \"0.1,0.2,-1\" ), z, zero, x, y );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"vec3.trajectory","ctx":"pure","src":"SBSpatialKitTests.csx:83  Check( failures, \"vec3.trajectory\", P( \"6,8,-19\" ), z, xy, P( \"0,0,-10\" ), N( 2 ) );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"vec3.intercept_time","ctx":"pure","src":"SBSpatialKitTests.csx:84  Check( failures, \"vec3.intercept_time\", N( 2 ), zero, P( \"4,0,0\" ), x, N( 3 ) );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"vec3.closest_time","ctx":"pure","src":"SBSpatialKitTests.csx:87  Check( failures, \"vec3.closest_time\", N( 3 ), zero, x, xy, zero );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"angles.wrap","ctx":"pure","src":"SBSpatialKitTests.csx:90  Check( failures, \"angles.wrap\", N( -180 ), N( 540 ) );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"angles.delta","ctx":"pure","src":"SBSpatialKitTests.csx:91  Check( failures, \"angles.delta\", N( 20 ), N( 170 ), N( -170 ) );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"angles.lerp","ctx":"pure","src":"SBSpatialKitTests.csx:92  Check( failures, \"angles.lerp\", N( -180 ), N( 170 ), N( -170 ), N( 0.5 ) );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"angles.approach","ctx":"pure","src":"SBSpatialKitTests.csx:93  Check( failures, \"angles.approach\", N( 175 ), N( 170 ), N( -170 ), N( 5 ) );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"angles.look_at","ctx":"pure","src":"SBSpatialKitTests.csx:94  Check( failures, \"angles.look_at\", P( \"-90,0,0\" ), xy, xyz );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"angles.forward","ctx":"pure","src":"SBSpatialKitTests.csx:95  Check( failures, \"angles.forward\", y, yaw );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"angles.left","ctx":"pure","src":"SBSpatialKitTests.csx:96  Check( failures, \"angles.left\", z, P( \"0,0,90\" ) );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"angles.up","ctx":"pure","src":"SBSpatialKitTests.csx:97  Check( failures, \"angles.up\", x, P( \"90,0,0\" ) );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"angles.in_cone","ctx":"pure","src":"SBSpatialKitTests.csx:98  Check( failures, \"angles.in_cone\", B( true ), yaw, zero, P( \"1,1,0\" ), N( 45 ) );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"angles.compose","ctx":"pure","src":"SBSpatialKitTests.csx:100  Check( failures, \"angles.compose\", P( \"30,90,20\" ), yaw, P( \"30,0,20\" ) );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"angles.relative","ctx":"pure","src":"SBSpatialKitTests.csx:101  Check( failures, \"angles.relative\", P( \"30,0,20\" ), yaw, P( \"30,90,20\" ) );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"transform.rotate","ctx":"pure","src":"SBSpatialKitTests.csx:102  Check( failures, \"transform.rotate\", P( \"-4,3,12\" ), yaw, xyz );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"transform.unrotate","ctx":"pure","src":"SBSpatialKitTests.csx:103  Check( failures, \"transform.unrotate\", P( \"4,-3,12\" ), yaw, xyz );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"transform.to_world","ctx":"pure","src":"SBSpatialKitTests.csx:104  Check( failures, \"transform.to_world\", P( \"-1,7,12\" ), yaw, xy, xyz );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"transform.to_local","ctx":"pure","src":"SBSpatialKitTests.csx:105  Check( failures, \"transform.to_local\", xyz, yaw, xy, P( \"-1,7,12\" ) );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"bounds.from_center","ctx":"pure","src":"SBSpatialKitTests.csx:111  Check( failures, \"bounds.from_center\", box, middle, middle );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"bounds.center","ctx":"pure","src":"SBSpatialKitTests.csx:112  Check( failures, \"bounds.center\", P( \"1.5,2,0\" ), prism );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"bounds.size","ctx":"pure","src":"SBSpatialKitTests.csx:113  Check( failures, \"bounds.size\", P( \"2,2,2\" ), sphere );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"bounds.enclosing","ctx":"pure","src":"SBSpatialKitTests.csx:114  Check( failures, \"bounds.enclosing\", P( \"box:0,0,-1;3,4,1\" ), prism );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"bounds.corners","ctx":"pure","src":"SBSpatialKitTests.csx:115  Check( failures, \"bounds.corners\", P( \"0,0,0;2,0,0;2,2,0;0,2,0;0,0,2;2,0,2;2,2,2;0,2,2\" ), box );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"bounds.bounding_sphere","ctx":"pure","src":"SBSpatialKitTests.csx:116  Check( failures, \"bounds.bounding_sphere\", P( \"sphere:1.74:1,1,1\" ), box );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"bounds.expand","ctx":"pure","src":"SBSpatialKitTests.csx:117  Check( failures, \"bounds.expand\", P( \"box:-1,-1,-1;3,3,3\" ), box, N( 1 ) );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"bounds.translate","ctx":"pure","src":"SBSpatialKitTests.csx:119  Check( failures, \"bounds.translate\", P( \"prism:0:2:1,1,1;4,1,1;1,5,1\" ), prism, middle );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"bounds.union","ctx":"pure","src":"SBSpatialKitTests.csx:120  Check( failures, \"bounds.union\", P( \"box:-1,-1,-1;2,2,2\" ), box, sphere );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"bounds.intersection","ctx":"pure","src":"SBSpatialKitTests.csx:121  Check( failures, \"bounds.intersection\", P( \"box:1,1,1;2,2,2\" ), box, P( \"box:1,1,1;3,3,3\" ) );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"bounds.overlaps","ctx":"pure","src":"SBSpatialKitTests.csx:123  Check( failures, \"bounds.overlaps\", B( true ), box, P( \"sphere:1:3,1,1\" ) );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"bounds.signed_distance","ctx":"pure","src":"SBSpatialKitTests.csx:126  Check( failures, \"bounds.signed_distance\", N( -1 ), box, middle );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"bounds.closest","ctx":"pure","src":"SBSpatialKitTests.csx:127  Check( failures, \"bounds.closest\", P( \"0.6,0.8,0\" ), sphere, xy );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"bounds.segment_hit","ctx":"pure","src":"SBSpatialKitTests.csx:128  Check( failures, \"bounds.segment_hit\", P( \"2,1,1\" ), box, P( \"4,1,1\" ), middle );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"bounds.volume","ctx":"pure","src":"SBSpatialKitTests.csx:131  Check( failures, \"bounds.volume\", N( 12 ), prism );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"bounds.surface_area","ctx":"pure","src":"SBSpatialKitTests.csx:132  Check( failures, \"bounds.surface_area\", N( 36 ), prism );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"path3.length","ctx":"pure","src":"SBSpatialKitTests.csx:137  Check( failures, \"path3.length\", N( 7 ), path );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"path3.ascent","ctx":"pure","src":"SBSpatialKitTests.csx:138  Check( failures, \"path3.ascent\", N( 5 ), footprint );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"path3.sample","ctx":"pure","src":"SBSpatialKitTests.csx:139  Check( failures, \"path3.sample\", P( \"3,0.5,0\" ), path, N( 0.5 ) );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"path3.point_at","ctx":"pure","src":"SBSpatialKitTests.csx:140  Check( failures, \"path3.point_at\", P( \"3,2,0\" ), path, N( 5 ) );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"path3.tangent","ctx":"pure","src":"SBSpatialKitTests.csx:141  Check( failures, \"path3.tangent\", y, path, N( 0.5 ) );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"path3.resample","ctx":"pure","src":"SBSpatialKitTests.csx:144  Check( failures, \"path3.resample\", P( \"0,0,0;3,0.5,0;3,4,0\" ), path, I( 3 ) );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"path3.nearest_index","ctx":"pure","src":"SBSpatialKitTests.csx:146  Check( failures, \"path3.nearest_index\", I( 1 ), path, target );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"path3.closest","ctx":"pure","src":"SBSpatialKitTests.csx:148  Check( failures, \"path3.closest\", P( \"3,2,0\" ), path, target );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"path3.distance","ctx":"pure","src":"SBSpatialKitTests.csx:149  Check( failures, \"path3.distance\", N( 1 ), path, target );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"path3.progress","ctx":"pure","src":"SBSpatialKitTests.csx:150  Check( failures, \"path3.progress\", N( 5.0 / 7.0 ), path, target );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"path3.look_ahead","ctx":"pure","src":"SBSpatialKitTests.csx:151  Check( failures, \"path3.look_ahead\", P( \"2,0,0\" ), path, target, N( -3 ) );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"path3.reverse","ctx":"pure","src":"SBSpatialKitTests.csx:152  Check( failures, \"path3.reverse\", P( \"3,4,0;3,0,0;0,0,0\" ), path );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"path3.bezier","ctx":"pure","src":"SBSpatialKitTests.csx:153  Check( failures, \"path3.bezier\", P( \"2.25,1,0\" ), path, N( 0.5 ) );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"path3.catmull_rom","ctx":"pure","src":"SBSpatialKitTests.csx:154  Check( failures, \"path3.catmull_rom\", P( \"1.5,-0.25,0\" ), path, N( 0.25 ) );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"path3.area","ctx":"pure","src":"SBSpatialKitTests.csx:155  Check( failures, \"path3.area\", N( 6 ), footprint );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"path3.perimeter","ctx":"pure","src":"SBSpatialKitTests.csx:156  Check( failures, \"path3.perimeter\", N( 12 ), footprint );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"path3.winding","ctx":"pure","src":"SBSpatialKitTests.csx:157  Check( failures, \"path3.winding\", I( -1 ), P( \"0,4,0;3,0,0;0,0,0\" ) );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"path3.convex","ctx":"pure","src":"SBSpatialKitTests.csx:158  Check( failures, \"path3.convex\", B( false ), P( \"0,0,0;4,0,0;4,4,0;2,1,0;0,4,0\" ) );","script":"SBSpatialKitTests.Run","expect":"pass"}
+{"fn":"path3.centroid","ctx":"pure","src":"SBSpatialKitTests.csx:159  Check( failures, \"path3.centroid\", P( \"1,1.33,0\" ), footprint );","script":"SBSpatialKitTests.Run","expect":"pass"}

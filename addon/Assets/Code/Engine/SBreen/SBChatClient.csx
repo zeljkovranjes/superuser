@@ -7,12 +7,20 @@ public sealed class SBChatClient
 	float _checked;
 	string _style = "";
 	string _channels = "[]";
+	SBHub _routed;
 	string _applied;
 	string _rejected;
 	bool _muted;
 	string _reason = "";
 
 	public void Stop()
+	{
+		Unmount();
+		_channels = "[]";
+		_routed = null;
+	}
+
+	void Unmount()
 	{
 		if ( _screen is not null && _screen.IsValid() )
 		{
@@ -21,7 +29,6 @@ public sealed class SBChatClient
 		}
 		_screen = null;
 		_style = "";
-		_channels = "[]";
 		_applied = null;
 	}
 
@@ -38,6 +45,8 @@ public sealed class SBChatClient
 		if ( json[0] == '[' )
 		{
 			_channels = json;
+			_routed = null;
+			Route( SBHub.Find() );
 			return;
 		}
 		if ( json[0] != '{' ) return;
@@ -50,12 +59,46 @@ public sealed class SBChatClient
 		catch ( Exception ) { Log.Warning( "Superuser: invalid chat control packet." ); }
 	}
 
+	void Route( SBHub hub )
+	{
+		if ( hub is null || hub == _routed ) return;
+		try { hub.Gui.Routes( ReadRoutes( true ) ); }
+		catch ( Exception )
+		{
+			_channels = "[]";
+			hub.Gui.Routes( new Dictionary<string, string>() );
+			Log.Warning( "Superuser: invalid channel list." );
+		}
+		_routed = hub;
+	}
+
+	Dictionary<string, string> ReadRoutes( bool publicOnly )
+	{
+		var routes = new Dictionary<string, string>();
+		var rows = SuperuserJson.Array( SuperuserJson.Parse( "{\"routes\":" + _channels + "}" ), "routes", SBChatLayout.MaxChannels, "chat" );
+		for ( int i = 0; i < rows.Count; i++ )
+		{
+			var row = SuperuserJson.Item( rows, i, "chat" );
+			if ( publicOnly && (!row.ContainsKey( "public" ) || !row["public"].GetValue<bool>()) ) continue;
+			var id = SuperuserJson.Text( row, "name", 20, "chat" );
+			var prefix = SuperuserJson.Text( row, "prefix", 1, "chat" );
+			if ( SBChatText.Channel( id ) && SBChatText.Prefix( prefix ) ) routes[id] = prefix;
+		}
+		return routes;
+	}
+
 	public void Update( SuperuserHost host )
 	{
-		var style = host.ChatboxStyle ?? "";
+		var style = SBGuiPreferences.Hidden() ? "" : host.ChatboxStyle ?? "";
+		var gui = host.Scene.Get<SBGuiScreen>();
+		if ( gui is not null && gui.Hub.IsValid() )
+		{
+			Route( gui.Hub );
+			if ( gui.Hub.Gui.Replaces( "chat" ) ) style = "";
+		}
 		if ( !Sandbox.Platform.Chat.Enabled || style == "" )
 		{
-			if ( _screen is not null ) Stop();
+			if ( _screen is not null ) Unmount();
 			_rejected = null;
 			return;
 		}
@@ -73,16 +116,7 @@ public sealed class SBChatClient
 		{
 			var root = SuperuserJson.Parse( style );
 			var spec = SBChatLayout.Read( root );
-			var routes = new Dictionary<string, string>();
-			var rows = SuperuserJson.Array( SuperuserJson.Parse( "{\"routes\":" + _channels + "}" ), "routes", SBChatLayout.MaxChannels, "chat" );
-			for ( int i = 0; i < rows.Count; i++ )
-			{
-				var row = SuperuserJson.Item( rows, i, "chat" );
-				var id = SuperuserJson.Text( row, "name", 20, "chat" );
-				var prefix = SuperuserJson.Text( row, "prefix", 1, "chat" );
-				if ( SBChatText.Channel( id ) && SBChatText.Prefix( prefix ) ) routes[id] = prefix;
-			}
-			_screen.View.Configure( spec, routes, false );
+			_screen.View.Configure( spec, ReadRoutes( false ), false );
 			_screen.View.SetMuted( _muted, _reason );
 			_canary = () => { };
 			_applied = _channels;
@@ -125,6 +159,11 @@ public sealed class SBChatClient
 			if ( sender != "" && !SuperuserSteamId.IsValid( sender ) ) return;
 			if ( channel == "private" ? sender == "" : channel != "" && !SBChatText.Channel( channel ) ) return;
 			var segments = SBChatText.Read( root, sender );
+			if ( sender != "" && channel != "private" && root.ContainsKey( "public" ) && root["public"].GetValue<bool>() )
+			{
+				var hub = SBHub.Find();
+				if ( hub is not null && hub.Gui.Chat( sender, name, channel, SBChatText.Body( segments ) ) ) return;
+			}
 			Update( host );
 			if ( Ready() )
 			{

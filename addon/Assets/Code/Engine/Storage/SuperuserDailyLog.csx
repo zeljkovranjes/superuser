@@ -14,9 +14,11 @@ public sealed class SuperuserDailyLog
 		_disk = disk;
 	}
 
+	public bool CanAppend( int held ) => _count + held < MaximumPending;
+
 	public string Append( SuperuserAuditEntry entry )
 	{
-		if ( _count >= MaximumPending ) return "Audit buffer full. Check the storage error and flush again.";
+		if ( !CanAppend( 0 ) ) return "Audit buffer full. Check the storage error and flush again.";
 		var day = SuperuserUtc.Day( entry.Time );
 		if ( !_pending.ContainsKey( day ) )
 		{

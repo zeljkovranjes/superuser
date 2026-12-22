@@ -43,6 +43,50 @@ public sealed class SBRegistryDetail : Sandbox.UI.Panel
  
  	public bool Idle => _pending == "";
 	public bool PublicCatalog => _owner.PublicCatalog;
+	public SBRegistry Owner => _owner;
+	JsonObject _request;
+
+	public static void Disable( SBRegistry owner, JsonObject installed )
+	{
+		if ( installed is null || !SBClient.Allowed( owner ) ) return;
+		var query = new JsonObject();
+		var id = SuperuserMenuHostRows.Text( installed, "id" );
+		query["id"] = JsonValue.Create( id );
+		query["hash"] = JsonValue.Create( SuperuserMenuHostRows.Text( installed, "hash" ) );
+		System.Action<string> done = text =>
+		{
+			if ( owner.Parent is null || owner.IsDeleting ) return;
+			var reply = SuperuserJson.Parse( text );
+			if ( !SuperuserMenuHostRows.Bool( reply, "ok" ) ) SuperuserToasts.Show( owner, SuperuserMenuHostRows.Text( reply, "error" ), "error", "", null );
+			else owner.RefreshInstalled();
+		};
+		System.Action disable = () => SBClient.Send( "disable", query.ToJsonString(), done );
+		SuperuserModal.Confirm( owner, "Disable " + id + "?", "The module will stop. Saved data will be kept.", "Disable", disable );
+	}
+
+	void Identity( JsonObject input )
+	{
+		input["hash"] = JsonValue.Create( _entry.Hash );
+		input["version"] = JsonValue.Create( _entry.Version );
+		input["publisher"] = JsonValue.Create( _entry.Publisher );
+		input["legacy"] = JsonValue.Create( _entry.Legacy );
+		input["previous"] = JsonValue.Create( SuperuserMenuHostRows.Text( _installed, "hash" ) );
+	}
+
+	public void ReviewPlan( string op, JsonObject reply )
+	{
+		_pending = "";
+		var request = _request;
+		System.Action approve = () =>
+		{
+			if ( Parent is null || IsDeleting || !Idle || !SBClient.Allowed( this ) || request != _request ) return;
+			request["approval"] = JsonValue.Create( SuperuserMenuHostRows.Text( reply, "approval" ) );
+			Send( op, request );
+		};
+		SuperuserModal.Confirm( this, "Apply these changes?", SuperuserMenuHostRows.Text( reply, "review" ), "Apply", approve );
+		Account();
+		Footer();
+	}
  
  	public SBRegistryDetail( SBRegistry owner, SBRegistryEntry entry, JsonObject installed )
  	{
@@ -50,7 +94,7 @@ public sealed class SBRegistryDetail : Sandbox.UI.Panel
  		_entry = entry;
  		_installed = installed;
  		_state = SBRegistryRow.State( entry, installed );
- 		_compatible = !SBRegistryWire.Newer( entry.MinSuperuser, SuperuserMenuParts.SuperuserVersion );
+		_compatible = !entry.Security && !SBRegistryWire.Newer( entry.MinSuperuser, SuperuserMenuParts.SuperuserVersion );
  		AddClass( "player-profile modules-detail registry-detail" );
  		Hero();
  		var columns = AddChild<Sandbox.UI.Panel>( "registry-columns" );
@@ -91,7 +135,8 @@ public sealed class SBRegistryDetail : Sandbox.UI.Panel
  		if ( _stack != (width < 680f) ) { _stack = width < 680f; SetClass( "registry-stack", _stack ); }
  	}
  
- 	bool Updating() => _state == "Update available" || _state == "Older version";
+	bool Repair() => SuperuserMenuHostRows.Text( _installed, "error" ) != "" && _state != "Local version" && _state != "Pin conflict";
+	bool Updating() => !Repair() && (_state == "Update available" || _state == "Older version");
  
  	bool Following() => SuperuserMenuHostRows.Bool( _installed, "follow" );
  
@@ -205,6 +250,7 @@ public sealed class SBRegistryDetail : Sandbox.UI.Panel
  	{
  		input["id"] = JsonValue.Create( _entry.Id );
  		_pending = op;
+		if ( op == "registry.install" || op == "registry.subscribe" ) _request = input;
  		_owner.Queue( op, input.ToJsonString() );
  		Account();
  		Footer();
@@ -337,6 +383,17 @@ public sealed class SBRegistryDetail : Sandbox.UI.Panel
  
  	void Overview()
  	{
+		SBRegistryTrust.RemovalNotice( _scroll, _entry, _installed, this );
+		if ( !_compatible && _entry.Compatible != "" && _entry.CompatibleHash != _entry.Hash )
+		{
+			System.Action open = () =>
+			{
+				var query = new JsonObject();
+				query["hash"] = JsonValue.Create( _entry.CompatibleHash );
+				if ( Idle ) Send( "registry.get", query );
+			};
+			SuperuserModulesParts.Link( _scroll, "Review compatible version " + _entry.Compatible, "download", open );
+		}
  		var heading = SectionHeader.Add( _scroll, "Description" );
  		StatusBadge.Add( heading, SuperuserLocale.Text( _state ), Updating() ? "warn" : _state == "Installed" ? "ok" : "muted" );
  		var empty = string.IsNullOrWhiteSpace( _entry.Description );
@@ -360,7 +417,11 @@ public sealed class SBRegistryDetail : Sandbox.UI.Panel
  		}
  		SBRegistryRow.Plain( updates, "registry-secondary", SubscriptionNotice( Following(), _entry.Hash != latest.Hash ) );
  		var paused = SuperuserMenuHostRows.Text( _installed, "updateError" );
- 		if ( paused != "" ) SBRegistryRow.Plain( updates, "registry-secondary error", "Automatic updates paused: " + paused );
+		if ( Following() && paused != "" )
+		{
+			SBRegistryRow.Plain( updates, "registry-secondary error", "Automatic updates paused: " + paused );
+			SuperuserModulesParts.Link( updates, "Choose another version", "chevron-right", versions );
+		}
  		Pin( "Registry SHA-256", _entry.Hash );
  		if ( _installed is not null && _state != "Installed" )
  			Pin( "Installed v" + SuperuserMenuHostRows.Text( _installed, "version" ) + " SHA-256", SuperuserMenuHostRows.Text( _installed, "hash" ) );
@@ -392,7 +453,7 @@ public sealed class SBRegistryDetail : Sandbox.UI.Panel
 		if ( enabled && (!CanSubscribe() || !Reviewed()) ) return;
  		var input = new JsonObject();
 		input["enabled"] = JsonValue.Create( enabled );
-		if ( enabled && _installed is null ) input["hash"] = JsonValue.Create( _entry.Hash );
+		Identity( input );
  		_accountError = "";
  		Send( "registry.subscribe", input );
 	}
@@ -542,7 +603,7 @@ public sealed class SBRegistryDetail : Sandbox.UI.Panel
 
 	void Footer()
 	{
-		var canInstall = Updating() || _state == "Not installed";
+		var canInstall = Repair() || Updating() || _state == "Not installed";
 		var waiting = _pending != "";
 		var failed = _error != "";
 		SuperuserLatticeLoader.SetBusy( _action, _pending == "registry.install" );
@@ -551,13 +612,14 @@ public sealed class SBRegistryDetail : Sandbox.UI.Panel
 		_notice.SetClass( "warning", blocked );
 		if ( blocked )
 		{
-			_notice.Text = _problem != "" ? _problem : "Update Superuser to " + _entry.MinSuperuser + " or choose a compatible release.";
+			_notice.Text = _entry.Security ? "This version was removed for security reasons." : _problem != "" ? _problem : "Update Superuser to " + _entry.MinSuperuser + " or choose a compatible release.";
 			_action.RemoveClass( "hidden" );
 			_action.Text = "Versions";
 			_action.SetEnabled( !waiting, "" );
 			return;
 		}
 		_notice.Text = failed ? _error : waiting ? "" : SuperuserLocale.Text( _state == "Installed" ? "Pinned to this version" : _state == "Local version" ? "Local versions cannot be overwritten" : Updating() ? "Review changes before replacing the installed version" : "Check permissions in Trust & Stats before installing" );
+		if ( !failed && !waiting && Repair() ) _notice.Text = "The installed copy cannot load. Review the full source before reinstalling.";
 		if ( !failed && canInstall && Following() && _reviewed && (!Updating() || _compared) )
 		{
 			_notice.Text = "Unsubscribe in Overview before changing the installed version manually.";
@@ -567,7 +629,7 @@ public sealed class SBRegistryDetail : Sandbox.UI.Panel
 			return;
 		}
 		_action.SetClass( "hidden", !failed && _reviewed && !canInstall );
-		var action = _state == "Older version" ? "Roll back to v" : Updating() ? "Update to v" : "Install v";
+		var action = Repair() ? "Reinstall v" : _state == "Older version" ? "Roll back to v" : Updating() ? "Update to v" : "Install v";
 		_action.Text = failed ? "Retry" : !_reviewed ? "Review source" : Updating() && !_compared ? "Review diff" : action + _entry.Version;
 		_action.SetEnabled( !waiting, "" );
 	}
@@ -579,13 +641,9 @@ public sealed class SBRegistryDetail : Sandbox.UI.Panel
  		if ( !_compatible || _problem != "" ) { _tabs.Set( "versions", true ); return; }
 		if ( !Reviewed() ) return;
 		if ( Following() ) { _tabs.Set( "overview", true ); return; }
-		if ( !Updating() && _state != "Not installed" ) return;
+		if ( !Repair() && !Updating() && _state != "Not installed" ) return;
 		var input = new JsonObject();
- 		input["hash"] = JsonValue.Create( _entry.Hash );
- 		input["previous"] = JsonValue.Create( SuperuserMenuHostRows.Text( _installed, "hash" ) );
-		var files = new JsonObject();
-		foreach ( var name in _files.Keys ) files[name] = JsonValue.Create( _files[name] );
-		input["files"] = files;
+		Identity( input );
  		Send( "registry.install", input );
 	}
 
@@ -639,7 +697,14 @@ public sealed class SBRegistryDetail : Sandbox.UI.Panel
 		{
 			var fetched = new SBRegistryEntry( result );
 			var source = SuperuserJson.Text( result, "source", SBRegistryWire.MaxSource, "registry" );
-			if ( fetched.Id != _entry.Id || fetched.Hash != _entry.Hash || fetched.Version != _entry.Version || fetched.Verified != _entry.Verified || fetched.Author != _entry.Author || fetched.Publisher != _entry.Publisher || SBRegistryHost.Hash( source ) != _entry.Hash )
+			if ( !_compatible && !fetched.Security && fetched.Id == _entry.Id && fetched.Hash == _entry.CompatibleHash && fetched.Version == _entry.Compatible )
+			{
+				_owner.SelectRelease( fetched, false );
+				return;
+			}
+			if ( fetched.Id != _entry.Id || fetched.Hash != _entry.Hash || fetched.Version != _entry.Version || fetched.Security
+				|| fetched.MinSuperuser != _entry.MinSuperuser || fetched.Legacy != _entry.Legacy || fetched.Verified != _entry.Verified
+				|| fetched.Author != _entry.Author || fetched.Publisher != _entry.Publisher || SBRegistryHost.Hash( source ) != _entry.Hash )
 			{
 				Failed( "The publisher or version changed. Reopen the registry to review it again." );
 				return;
@@ -665,6 +730,11 @@ public sealed class SBRegistryDetail : Sandbox.UI.Panel
 			var files = Json.Deserialize<Dictionary<string, string>>( map.ToJsonString() );
 			if ( SBRegistryHost.Hash( SBCompiler.Join( files ) ) != previous ) { Failed( "Local source does not match the installed pin." ); return; }
 			_old = files;
+			// A broken previous release still has a useful source diff, just no trusted capability list.
+			SBProgram installed = null;
+			try { installed = SBCompiler.Compile( SBCompiler.Join( files ) ); }
+			catch ( Exception ) { _notice.Text = "Can't read permissions from the installed version. Review all permissions."; }
+			_trust.Installed( installed );
 		}
 		else
 		{

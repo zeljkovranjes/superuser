@@ -18,6 +18,7 @@ public sealed class SBRegistryWire
 	string _viewer;
 	string _codec;
 	string _manifest;
+	string _moderation;
  	string _filter;
  	string _reviewKey;
  	bool _enabled;
@@ -53,7 +54,7 @@ public sealed class SBRegistryWire
 	// No lexical version comparisons (1.10 > 1.9) or integer overflow. Unknown local versions cannot be overwritten.
 	public static bool Version( string value )
 	{
-		if ( string.IsNullOrEmpty( value ) || value.Length > 64 ) return false;
+		if ( string.IsNullOrEmpty( value ) || value.Length > 20 ) return false;
 		var parts = value.Split( '.' );
 		if ( parts.Length != 3 ) return false;
 		foreach ( var part in parts )
@@ -93,7 +94,63 @@ public sealed class SBRegistryWire
 		return reply.ToJsonString();
 	}
 
-	public static bool PublicRead( string op ) => op == "registry.list" || op == "registry.history" || op == "registry.get" || op == "registry.reviews";
+	// Presentation policy only. The registry checks the signed caller against the
+	// current role, account ownership and release before committing a change.
+	public static bool CanModerate( string action, string role, bool own, bool canApprove )
+	{
+		var admin = role == "admin";
+		var staff = admin || role == "moderator";
+		if ( action == "withdraw" ) return own;
+		if ( action == "dependents" ) return staff || own;
+		if ( action == "submissions" || action == "submissionSource" || action == "approve" || action == "reject" ) return admin && canApprove;
+		if ( action == "verify" || action == "unverify" || action == "security" || action == "purge" || action == "reverse" || action == "role" || action == "staff" ) return admin;
+		return staff || action == "report";
+	}
+
+	public static bool NeedsPreview( string action ) => action == "withdraw" || action == "security" || action == "purge" || action == "delete" || action == "unlist";
+
+	void Moderation( JsonObject input )
+	{
+		_moderation = SuperuserJson.Text( input, "action", 24, "registry" );
+		var security = _moderation == "security" || _moderation == "purge";
+		if ( security )
+		{
+			if ( input["security"] is null || !input["security"].GetValue<bool>() || string.IsNullOrWhiteSpace( SuperuserJson.Text( input, "reason", 256, "registry" ) ) )
+				throw new Exception( "Permanent removal requires an explicit security decision and reason." );
+		}
+		else if ( input.ContainsKey( "security" ) ) throw new Exception( "Unexpected security flag." );
+		var pinned = _moderation == "withdraw" || _moderation == "security";
+		if ( pinned || _moderation == "dependents" && input.ContainsKey( "hash" ) )
+		{
+			Id = SuperuserJson.Text( input, "target", 48, "registry" );
+			Pin = SuperuserJson.Text( input, "hash", 64, "registry" );
+			if ( !SBCompiler.LegalId( Id ) || !Digest( Pin ) || input.ContainsKey( "ids" ) ) throw new Exception( "Select one exact registry release." );
+		}
+		else if ( input.ContainsKey( "hash" ) ) throw new Exception( "Unexpected release hash." );
+	}
+
+	public void CheckModeration( JsonObject result )
+	{
+		if ( _moderation == "dependents" || NeedsPreview( _moderation ) || result.ContainsKey( "dependents" ) )
+		{
+			var ids = SuperuserJson.Texts( result, "dependents", 256, 48, "registry" );
+			if ( result.ContainsKey( "dependentsTotal" ) )
+			{
+				var total = SuperuserJson.Long( result, "dependentsTotal", "registry" );
+				if ( total < ids.Count || total > ids.Count != result["dependentsTruncated"].GetValue<bool>() )
+					throw new Exception( "Invalid dependent module count." );
+			}
+			if ( result.ContainsKey( "dependentsIncomplete" ) ) result["dependentsIncomplete"].GetValue<bool>();
+			var seen = new HashSet<string>();
+			foreach ( var id in ids )
+				if ( !SBCompiler.LegalId( id ) || !seen.Add( id ) ) throw new Exception( "Invalid dependent module list." );
+		}
+		if ( (_moderation == "security" || _moderation == "purge") != (result.ContainsKey( "security" ) && result["security"].GetValue<bool>()) )
+			throw new Exception( "Unexpected security removal receipt." );
+	}
+
+	public static bool PublicRead( string op ) => op == "registry.list" || op == "registry.history" || op == "registry.resolve" || op == "registry.get" || op == "registry.reviews";
+	public bool Resolving;
 
 	public SBRegistryWire( string op, JsonObject input, SuperuserRemoteText text, string author, string viewer = "" )
 	{
@@ -114,10 +171,31 @@ public sealed class SBRegistryWire
 		{
 			// The host supplies the RPC caller. A client cannot select a different principal on the server's key.
 			if ( viewer == "" || input.ContainsKey( "viewer" ) ) throw new Exception( "An authenticated registry viewer is required." );
+			Moderation( input );
 			Operation = "mod";
 			input["viewer"] = JsonValue.Create( viewer );
 			Query = "d=" + text.Text64( input.ToJsonString() );
 			if ( Query.Length > 7800 ) throw new Exception( "Moderation request too large." );
+			return;
+		}
+		if ( op == "registry.resolve" )
+		{
+			Operation = "list";
+			Resolving = true;
+			var ids = SuperuserJson.Texts( input, "ids", 25, 48, op );
+			if ( ids.Count == 0 ) throw new Exception( "Select a module." );
+			foreach ( var id in ids ) if ( !SBCompiler.LegalId( id ) ) throw new Exception( "Invalid module ID." );
+			Query = "resolve=" + text.Base64Url( text.Utf8( string.Join( ",", ids ) ) );
+			if ( input["installed"] is not null )
+			{
+				var pins = SuperuserJson.Texts( input, "installed", 26, 113, op );
+				foreach ( var pin in pins )
+				{
+					var pair = pin.Split( '@' );
+					if ( pair.Length != 2 || !ids.Contains( pair[0] ) || !Digest( pair[1] ) ) throw new Exception( "Invalid installed release." );
+				}
+				if ( pins.Count != 0 ) Query += "&installed=" + text.Base64Url( text.Utf8( string.Join( ",", pins ) ) );
+			}
 			return;
 		}
 		if ( op == "registry.list" )
@@ -397,7 +475,11 @@ public sealed class SBRegistryWire
 	{
 		var reply = new JsonObject();
 		reply["ok"] = JsonValue.Create( false );
-		reply["error"] = JsonValue.Create( SuperuserJson.Text( result, "error", 1024, Operation ) );
+		var error = SuperuserJson.Text( result, "error", 1024, Operation );
+		if ( Resolving && error == "Unknown or repeated request parameter." )
+			error = "This registry does not support dependency checks yet. Installed modules keep running. Try again later.";
+		reply["error"] = JsonValue.Create( error );
+		if ( Resolving && SBReleasePlan.Incomplete( result ) ) reply["status"] = JsonValue.Create( 413 );
 		if ( result["banned"] is not null && result["banned"].GetValue<bool>() ) reply["banned"] = JsonValue.Create( true );
 		if ( result["role"] is not null )
 		{

@@ -29,6 +29,8 @@ public sealed class SuperuserJournalChange
 	string _value;
 	bool _enabled;
 	bool _claim;
+	public bool IsClaim => _claim;
+	public bool IsModuleFile => _moduleChange is not null && _type == SuperuserModuleChanges.DataType;
 	JsonObject _moduleChange;
 	JsonObject _evasionChange;
 	// The groups a temporary rank goes back to (_time is when it ends)

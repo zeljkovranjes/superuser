@@ -139,7 +139,9 @@ public static class SuperuserModuleChanges
 		var module = Module( change, "change" );
 		var name = Name( change, "change" );
 		var json = change["json"] is null ? null : SuperuserJson.Text( change, "json", SuperuserModuleData.MaximumLength, "change" );
-		var generation = SuperuserJson.Long( change, "generation", "change" );
+		// Old journals can repeat a generation after a refused write. Replay is already in commit
+		// order, so issue each entry its own live generation rather than treating it as a stale caller.
+		var generation = data.ModuleData.NextGeneration( store, module, name, now );
 		var problem = data.ModuleData.Apply( store, module, name, json, generation, now );
 		if ( problem is null ) data.ModuleData.Settled( module, name );
 		else if ( data.ModuleData.WriteProblem( module, name ) is null ) data.ModuleData.Defer( module, name, json, generation );

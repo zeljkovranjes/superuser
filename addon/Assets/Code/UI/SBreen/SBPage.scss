@@ -149,7 +149,64 @@
 	.sb-field > .superuser-field, .sb-field > .superuser-dropdown { width: 100%; min-width: 0; }
 	.sb-switch { min-height: $row; flex-direction: row; align-items: center; gap: $s-2; }
 	.sb-switch .sb-field-label { flex-grow: 1; }
-	.sb-table { min-width: 0; flex-basis: auto; flex-grow: 0; flex-shrink: 0; }
+	.sb-panel-table
+	{
+		flex-direction: column;
+		min-width: 0;
+		flex-basis: auto;
+		flex-grow: 0;
+		flex-shrink: 0;
+		gap: $s-3;
+		> .ui-heading > .ui-caption { flex-grow: 0; color: $text-2; }
+	}
+	.sb-table-scroll { flex-direction: column; min-width: 0; flex-shrink: 0; overflow-x: scroll; }
+	.sb-table { width: 100%; flex-basis: auto; flex-grow: 0; flex-shrink: 0; }
+	.sb-check { align-items: center; justify-content: center; padding: 0; }
+	.sb-check .ui-checkbox { padding: 0; min-width: $row; justify-content: center; gap: 0; }
+	.sb-panel-input
+	{
+		.command-field { align-items: center; min-width: 0; gap: $s-2; flex-wrap: wrap; }
+		.command-field .superuser-user-picker, .command-field .superuser-field { flex-grow: 1; flex-basis: 90px; min-width: 0; }
+		.command-presets { flex-grow: 1; flex-basis: 168px; min-width: 148px; }
+		.command-presets .cell { padding: 0 $s-1; }
+		.command-presets .cell-label { font-size: $fs-kbd; }
+		.waiting { border-color: $accent; }
+	}
+	.sb-panel-error { color: $red-text; font-size: $fs-label; line-height: 18px; white-space: normal; }
+	.sb-progress-track { height: $s-2; flex-shrink: 0; background-color: $tone-active; border-radius: $radius-compact; overflow: hidden; }
+	.sb-progress-fill { height: 100%; border-radius: $radius-compact; }
+	.sb-row.sb-crumbs, .sb-row.sb-tree-item { gap: $s-1; }
+	.sb-crumbs .superuser-icon { color: $text-2; }
+	.sb-crumbs .sb-picked, .sb-tree-item.sb-picked { color: $accent; background-color: $tone-active; border-radius: $radius-compact; }
+	.sb-tree, .sb-tree-branch { gap: $s-1; }
+	.sb-tree-branch { margin-left: $s-3; padding-left: $s-2; border-left: 1px solid $hairline; }
+	.sb-tree-item { min-height: $row; flex-wrap: nowrap; }
+	.sb-tree-item .superuser-button { min-width: 0; flex-shrink: 1; }
+	.sb-tree-item.folded .sb-expander { transform: rotate(-90deg); }
+	.sb-chart
+	{
+		.sb-plot { position: relative; height: 96px; min-width: 0; margin: $s-1; }
+		.sb-baseline, .sb-point, .sb-bar, .sb-line, .sb-sector { position: absolute; }
+		.sb-baseline { height: 1px; width: 100%; background-color: $hairline; }
+		.sb-point { width: 6px; height: 6px; border-radius: 50%; }
+		.sb-bar { border-radius: $radius-compact; }
+		.sb-line { height: 2px; pointer-events: none; }
+		.sb-point, .sb-bar { pointer-events: all; &:hover { background-color: $text-strong; } }
+		.sb-axis { align-items: center; justify-content: space-between; color: $text-2; font-size: $fs-kbd; }
+		.sb-axis > .superuser-clip { max-width: 48%; }
+		.sb-ring { position: relative; width: 104px; height: 104px; flex-shrink: 0; }
+		.sb-sector { width: 5px; height: 18px; pointer-events: none; }
+		.sb-key { width: $s-2; height: $s-2; border-radius: $radius-compact; flex-shrink: 0; }
+		.sb-legend { gap: $s-1; }
+		.sb-legend .sb-row { flex-wrap: nowrap; }
+		.sb-legend .sb-field-label { min-width: 0; flex-shrink: 1; }
+	}
+	.sb-ink-accent { background-color: $accent; }
+	.sb-ink-ok { background-color: $green; }
+	.sb-ink-info { background-color: $status-info; }
+	.sb-ink-warn { background-color: $amber; }
+	.sb-ink-error { background-color: $red; }
+	.sb-ink-muted { background-color: $text-2; }
 	// Carry free vertical space through the tab and list wrappers to their loading state.
 	.sb-page-content > .sb-tabs, .sb-tabs > .sb-stack,
 	.sb-page-content > .sb-live-table, .sb-tabs > .sb-stack > .sb-live-table,

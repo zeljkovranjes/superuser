@@ -12,6 +12,8 @@
 	gap: $s-4;
 	.hidden { display: none; }
 
+	.assignment-search { flex-shrink: 0; align-self: center; }
+
 	.assignment-library, .assignment-workspace, .assignment-tile, .assignment-editor,
 	.assignment-group, .assignment-identity
 	{

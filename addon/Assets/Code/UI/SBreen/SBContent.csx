@@ -41,6 +41,8 @@ public sealed class SBContent : Sandbox.UI.Panel
 	public bool Watch( List<SuperuserMenuSettingRow> rows )
 	{
 		if ( _node.Kind != "ui.html" ) return false;
+		if ( _body is not null && (!_body.IsValid() || _body.IsDeleting) ) { _body = null; Schedule(); }
+		if ( _format is not null && (!_format.IsValid() || _format.IsDeleting) ) { _format = null; Schedule(); }
 		var body = _node.Module + "." + _node.Arg( "draftContent", -1, "" );
 		var format = _node.Module + "." + _node.Arg( "draftFormat", -1, "" );
 		foreach ( var row in rows )

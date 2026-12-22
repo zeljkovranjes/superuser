@@ -11,6 +11,7 @@ public sealed class SBViewChecker
 	HashSet<string> _layouts = new HashSet<string>();
 	HashSet<string> _queries = new HashSet<string>();
 	string _pagePermission = "";
+	public bool InContainer => _containers.Count > 0;
 
 	public SBViewChecker( SBChecker checker )
 	{
@@ -38,6 +39,7 @@ public sealed class SBViewChecker
 	public void Add( SBNode node )
 	{
 		var kind = node.Name;
+		var panel = SBPanelRules.Known( kind );
 		if ( _containers.Count > 0 && _containers[_containers.Count - 1] == "ui.dock" && kind != "ui.end" && kind != "ui.button" )
 			throw new Exception( node.Site.At + "A dock accepts only ui.button children." );
 		var member = kind == "ui.variant" || kind == "ui.attribute";
@@ -91,9 +93,18 @@ public sealed class SBViewChecker
 			}
 			if ( (list || record || kind == "ui.records" || kind == "ui.readerEditor") && child.Op != "literal" && !(record && child.Op == "unary" && child.Name == "-") )
 				throw new Exception( child.Site.At + field + " requires a literal." );
-			if ( record ) key = field;
-			var value = Value( child, field, spec.Types[slot] );
+			if ( record || panel ) key = field;
+			if ( (panel || kind == "ui.table" && slot >= 3) && child.Op == "read" ) throw new Exception( child.Site.At + "Use literal control options." );
+			var value = kind == "ui.chart" && field == "values" && child.Op == "array" ? Points( child ) : Value( child, field, spec.Types[slot] );
 			if ( field == "perm" ) _checker.Permission( child.Site, value );
+			if ( kind == "ui.page" && field == "title" )
+			{
+				var title = value;
+				if ( child.Op == "read" )
+					foreach ( var option in _checker.Program.Settings ) if ( "settings." + option.Name == value ) { title = option.Default; break; }
+				if ( !SBReader.VisibleLabel( title ) )
+					throw new Exception( child.Site.At + "Page titles cannot contain control characters or hidden direction marks." );
+			}
 			if ( kind == "ui.layoutPreset" && child.Op != "literal" && child.Op != "array" )
 				throw new Exception( child.Site.At + "Use literal preset options." );
 			if ( field == "command" ) command = value;
@@ -200,6 +211,15 @@ public sealed class SBViewChecker
 				else program.Collection = SBRecordSchema.Read( wire );
 			}
 			catch ( Exception e ) { throw new Exception( node.Site.At + e.Message ); }
+		}
+		if ( SBPanelRules.Extended( view ) )
+		{
+			_checker.Program.MinSuperuser = SBProgram.Platform;
+			if ( kind == "ui.table" )
+				foreach ( var item in view.Args.Values )
+					if ( item.StartsWith( "settings." ) ) throw new Exception( node.Site.At + "Use literal rows and options for interactive tables." );
+			var error = SBPanelRules.Error( new SBViewWire { Spec = view }, _checker.Program );
+			if ( error != "" ) throw new Exception( node.Site.At + error );
 		}
 		if ( picker is not null ) picker.Bind( _checker.Program, node.Site, view.Args );
 		if ( kind == "ui.page" || kind == "ui.profileTab" ) _pagePermission = view.Args.ContainsKey( "perm" ) ? view.Args["perm"] : "";
@@ -464,6 +484,19 @@ public sealed class SBViewChecker
 		if ( expected == "list" || expected == "rows" ) expected = "string";
 		if ( !SBChecker.Matches( expected, type ) ) throw new Exception( node.Site.At + key + " requires " + expected + "." );
 		return text;
+	}
+
+	static string Points( SBNode node )
+	{
+		if ( node.Children is null || node.Children.Count == 0 || node.Children.Count > 32 ) throw new Exception( node.Site.At + "Use 1–32 chart values." );
+		var points = new List<string>();
+		foreach ( var child in node.Children )
+		{
+			if ( child.Op == "literal" && (SBChecker.Number( child.Type ) || child.Type == "string") && !child.Name.Contains( "," ) ) points.Add( child.Name );
+			else if ( child.Op == "unary" && child.Name == "-" && child.Children[0].Op == "literal" && SBChecker.Number( child.Children[0].Type ) ) points.Add( "-" + child.Children[0].Name );
+			else throw new Exception( child.Site.At + "Use chart numbers or synced field names." );
+		}
+		return string.Join( ",", points );
 	}
 
 	static string ListValue( SBNode node, bool rows )

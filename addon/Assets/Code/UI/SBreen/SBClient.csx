@@ -9,6 +9,7 @@ public sealed class SBClient
 	System.Action<string> _callback;
 	double _registryRetry;
 	bool _personal;
+	bool _inventory;
 	public SBSteamAccount Steam { get; private set; } = new SBSteamAccount();
 	public bool RegistryPaused => RealTime.NowDouble < _registryRetry;
 
@@ -36,9 +37,12 @@ public sealed class SBClient
 
 	void Start( SBHub hub, string op, string json, System.Action<string> result )
 	{
-		if ( _callback is not null || string.IsNullOrEmpty( json ) || json.Length > SBHub.Chunk * SBHub.MaxParts )
+		// Inventory is a polled read. A foreground action can take its slot; advancing the
+		// serial below drops the old reply and the picker can request the page again.
+		var busy = _callback is not null && (!_inventory || op == "inventory");
+		if ( busy || string.IsNullOrEmpty( json ) || json.Length > SBHub.Chunk * SBHub.MaxParts )
 		{
-			result.Invoke( SBHub.Failure( _callback is not null ? "Another request is in progress." : "Request exceeds the transfer limit." ) );
+			result.Invoke( SBHub.Failure( busy ? "Another request is in progress." : "Request exceeds the transfer limit." ) );
 			return;
 		}
 		// No menu RPC can start a device exchange. Installation and automatic updates always
@@ -61,6 +65,7 @@ public sealed class SBClient
 			}
 		}
 		_serial++;
+		_inventory = op == "inventory";
 		_callback = result;
 		_deadline = RealTime.NowDouble + 90.0;
 		if ( _personal )

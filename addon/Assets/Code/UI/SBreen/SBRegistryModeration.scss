@@ -260,6 +260,8 @@
 	.superuser-field, .superuser-dropdown { width: 100%; min-width: 0; }
 	.superuser-segmented, .superuser-segmented .selection, .superuser-dropdown .field { border-radius: $radius-compact; }
 	.superuser-segmented .cell { padding: 0 $s-1; }
+	.mod-impact { flex-shrink: 0; max-height: 112px; align-items: center; }
+	.superuser-button { align-items: center; }
 	.mod-locked { pointer-events: none; }
 	.mod-cleanup.superuser-button
 	{

@@ -17,7 +17,7 @@ public static class SBCatalog
 	}
 
 	public static void Event( string name, string args, string help ) => Add( name, args, "void", "event", help );
-	static void View( string name, string args, string help )
+	public static void View( string name, string args, string help )
 	{
 		if ( name != "ui.end" && name != "ui.chatbox" && name != "ui.scoreboard" && name != "ui.layoutPreset" && name != "ui.playerTag" && name != "ui.stylePreset" && name != "chat.channel" )
 			args += (args == "" ? "" : " ") + "@perm?:string";
@@ -268,7 +268,7 @@ public static class SBCatalog
 		Add( "logs.include", "limit?:int", "void", "activity", "Include the current damage.applied, player.spawned or weapon.acquired event once. Keep 1–200 entries per stream (default 200). The largest matching limit wins." );
 		Add( "logs.open", "target:player", "bool", "command", "Request the caller's Logs view for an explicit online player argument. Requires admin.audit.read. No log data is returned to scripts." );
 		Add( "hooks.emit", "key:string value:string", "void", "any", "Export a literal hook. Publish up to 1024 characters to listeners without passing caller authority." );
-		Add( "hooks.read", "reference:string", "string", "any", "Read the latest text from module@version/hook. Empty before the first emission. Requires the exact provider release." );
+		Add( "hooks.read", "reference:string", "string", "any", "Read the latest text from module@version/hook. Empty before the first emission. Write 1.0.0+ to accept newer 1.x releases of the provider." );
 		Add( "hooks.send", "reference:string target:player data:string", "bool", "any", "Queue a request to a declared module@version/hook. True means queued, not accepted. At most 256 characters. No authority is delegated." );
 		Event( "hooks.request", "sender:string target:player topic:string data:string", "Receive a versioned request. Check the authenticated sender id@version against trusted modules and validate all data." );
 		Event( "label.resolve", "target:player", "Read-only query for one player. Use label.show to return a named styled label; no chat text or caller authority is supplied." );
@@ -281,10 +281,10 @@ public static class SBCatalog
 		Add( "styles.mayAssign", "key:string", "bool", "command", "Test visibility and this caller's command permission and immunity against a player ID." );
 		Add( "styles.set", "scope:string key:string source:string", "bool", "command", "Persist up to 512 characters in this module's rank, player or preset scope. Empty removes it. False on refusal or write failure." );
 		Add( "hasPerm", "key:string", "bool", "any", "Check a literal permission in this module's namespace." );
-		Add( "kv.get", "key:string", "string", "any", "Read this module's data; absent keys return an empty string." );
+		Add( "kv.get", "key:string", "string", "any", "Read this module's saved text. It stays when the module updates. Absent keys return an empty string." );
 		Add( "kv.set", "key:string value:string", "void", "any", "Store text under a key scoped to this module." );
-		Add( "kv.delete", "key:string", "void", "any", "Remove one key from the running module release only." );
-		Add( "kv.previous", "key:string version:string", "string", "any", "Read a field from an older release of this module for migration. Absent keys return empty text." );
+		Add( "kv.delete", "key:string", "void", "any", "Remove one saved key of this module." );
+		Add( "kv.previous", "key:string version:string", "string", "any", "Read a key that a release from before Superuser 0.1.17 saved separately. Newer data carries over by itself, so new modules don't need this. Absent keys return empty text." );
 		Add( "math.pi", "", "number", "any", "Half a turn in radians." );
 		Add( "math.tau", "", "number", "any", "One full turn in radians." );
 		Add( "math.e", "", "number", "any", "Natural logarithm base." );
@@ -361,7 +361,7 @@ public static class SBCatalog
 		Add( "addons.is_installed", "ident:string", "bool", "any", "Check a literal addon identifier against enabled host integrations." );
 		Add( "addons.matches", "pin:string", "bool", "any", "Match the current tool or weapon against a literal export. Automatically requires its exact revision." );
 		Add( "addons.optional", "pin:string", "bool", "any", "Match this export only if installed. Missing or different revisions return false." );
-		Add( "addons.available", "pin:string", "bool", "any", "Check an optional export without testing an event. Requires installation on the author's server only." );
+		Add( "addons.available", "pin:string", "bool", "any", "Whether this addon export is installed. Never blocks loading: false when it is missing or a different revision." );
 		Add( "addons.require", "pin:string", "bool", "any", "Require a literal addon or export and its revision at module load." );
 		Add( "game.require", "id:string", "bool", "any", "Restrict this project to one literal game ID. Omit to allow compatible forks." );
 		Add( "event.tool", "", "string", "any", "Lowercase tool mode name in a tool action, otherwise empty." );
@@ -397,7 +397,7 @@ public static class SBCatalog
 		Add( "game.movement", "target:player stat:string", "number", "any", "Read walk, run, crouch, jump, acceleration, deceleration, speed, horizontal, vx, vy or vz. Times are seconds." );
 		Add( "game.propCount", "target:player", "int", "any", "Count standalone owned props in a bounded host snapshot." );
 		Add( "game.frozenPropCount", "target:player", "int", "any", "Count frozen standalone owned props in that snapshot." );
-		Add( "game.map", "", "string", "any", "Current map package identifier if known." );
+		Add( "game.map", "", "string", "any", "The current map: its package identifier, or its name when the map is a scene. Use game.mapKey to recognise a map in saved data." );
 		Add( "game.mapKey", "", "string", "any", "Opaque 64-character fingerprint of this game's map or scene, empty if unavailable. Never exposes file paths." );
 		Add( "game.pendingMap", "", "string", "any", "Pending package, or empty if none." );
 		Add( "game.mapSeconds", "", "int", "any", "Countdown seconds remaining, or zero outside the countdown." );
@@ -497,7 +497,7 @@ public static class SBCatalog
 		Add( "buffer.size", "", "int", "any", "Number of keys in this module's transient buffers." );
 		Add( "buffer.key", "index:int", "string", "any", "Read a zero-based buffer key in insertion order, or empty text if absent." );
 		Add( "buffer.clear", "key:string", "void", "any", "Release a ring and its reserved capacity. All rings are released on unload." );
-		Add( "ledger.count", "page:int", "int", "any", "Count persisted rows of this module, source and version on page 0 to 31. Each cold page costs 16 host calls." );
+		Add( "ledger.count", "page:int", "int", "any", "Count this module's saved rows on page 0 to 31. They stay when the module updates. Each cold page costs 16 host calls." );
 		Add( "ledger.key", "page:int index:int", "string", "any", "Read a key by insertion order, zero-based. Empty if missing." );
 		Add( "ledger.get", "page:int key:string", "string", "any", "Read a persisted row as plain text. Empty if missing." );
 		Add( "ledger.put", "page:int key:string value:string", "bool", "any", "Insert or replace one key (1 to 128 characters). Up to 128 rows and 32768 serialized characters per page. Shares 12 writes per five seconds with kv. False on storage refusal." );
@@ -552,7 +552,6 @@ public static class SBCatalog
 		View( "ui.divider", "", "Separate sections with a hairline." );
 		View( "ui.badge", "text:string color?:string", "Show a compact colored label." );
 		View( "ui.stat", "label:string value:scalar", "Show one labeled value or setting." );
-		View( "ui.table", "columns:list rows:rows title?:string", "Show column labels and rows of cells." );
 		View( "ui.records", "key:string @actions?:string @filters?:string @add?:string @bulk?:string @toolbar?:string @confirm?:string @placeholder?:string @journal?:string @inspect?:string @archive?:string @review?:string @layout?:string @fields?:string @tones?:string @events?:string @jump?:string @storage?:string @empty?:string @emptyTab?:string @groups?:string @cue?:string @eventSource?:string @icons?:string @unit?:string @bannerAction?:string @dangerMenu?:string @dangerActions?:string @emptyIcon?:string @emptyHint?:string @linked?:string", "Private table with page permission. Label:command actions receive the row ID. confirm: command:message pairs separated by semicolons. journal: evidence category. review: actions by entry ID. archive: open command. linked: open a recording from another module's journal. layout: inspector accepts fields (Label:title, badge, date or slot 0 to 7), groups (Badge:Filter), tones (Filter:tone), icons (command:icon), events and storage headings, jump (id,offset command), cue and eventSource streams, empty and emptyTab (Label:Tab). Profile summary shows a meter, metrics, bannerAction and a dangerMenu of dangerActions; @spectate uses the native permission check. Profile feed presents journal entries with counted filters, details and optional emptyIcon and emptyHint." );
 		View( "ui.readerEditor", "style:string pages:string display:string behavior:string revision:string notify:string", "Edit this module’s reader settings with an interactive preview. Provide the style key, comma-separated page groups, display and behavior groups, revision key and update label." );
 		View( "ui.settingsSave", "label:string", "Stage the scalar settings in the enclosing stack and commit their changes with this button. Other groups still save immediately." );
@@ -603,12 +602,33 @@ public static class SBCatalog
 		View( "ui.html", "content:string bind?:string @format?:string", "Render HTML, Markdown or plain text in the shared theme. Links need consent. Bind a setting for live preview." );
 		View( "ui.domainStatus", "name:string", "Show whether the URL setting is trusted. Only owners can edit domains." );
 		View( "ui.end", "", "Close the current container." );
+		Platform();
+	}
+
+	// Everything added after the original catalogs needs the runtime that introduced it.
+	static void Platform()
+	{
+		var known = Builtins.Count;
+		SBExportsCatalog.Load();
+		SBPanelCatalog.Load();
+		SBMenuCatalog.Load();
+		SBGuiCatalog.Load();
+		SBDataCatalog.Load();
+		var index = 0;
+		foreach ( var spec in Builtins.Values )
+			if ( index++ >= known && spec.Name != "ui.table" ) spec.Since = SBProgram.Platform;
 	}
 
 	public static SBSpec Find( string name )
 	{
 		Load();
 		return Builtins.ContainsKey( name ) ? Builtins[name] : null;
+	}
+
+	public static IEnumerable<SBSpec> All()
+	{
+		Load();
+		return Builtins.Values;
 	}
 
 	public static List<string> Signatures()

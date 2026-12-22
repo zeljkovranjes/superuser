@@ -17,6 +17,9 @@ public sealed class SBHub : Component, Component.INetworkListener
 	[Sync( SyncFlags.FromHost )] public int CatalogVersion { get; set; }
 	public SBHud Hud { get; private set; } = new SBHud();
 	public SBSessionHud Session { get; private set; } = new SBSessionHud();
+	public SBGuiClient Gui { get; private set; } = new SBGuiClient();
+	public SBSyncClient Sync { get; private set; } = new SBSyncClient();
+	public SBMenuService Menus { get; private set; } = new SBMenuService();
 	public Dictionary<Guid, SBPicker> Picks = new Dictionary<Guid, SBPicker>();
 	SBPickView _view;
 	float _expire;
@@ -40,6 +43,46 @@ public sealed class SBHub : Component, Component.INetworkListener
 		_view = null;
 		Hud.Reset();
 		Session.Reset();
+		Gui.Stop();
+		Sync.Clear();
+		Menus.Reset();
+	}
+
+	// Host-to-client packets count only from the host, on the host's own service object.
+	bool FromHost() => Rpc.Caller is not null && Rpc.Caller.IsHost && GameObject.Network.Owner is null;
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void GuiPart( string module, Guid version, int index, int count, string data )
+	{
+		if ( FromHost() ) Gui.Part( this, module, version, index, count, data );
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void GuiReview( Guid ticket, string module, string command, string arguments )
+	{
+		if ( FromHost() ) SBGuiReview.Show( this, ticket, module, command, arguments );
+	}
+
+	[Rpc.Host( NetFlags.Reliable )]
+	public void GuiConfirm( Guid ticket, bool run ) => SuperuserCommandRunner.ConfirmModule( this, Rpc.Caller, ticket, run );
+
+	[Rpc.Host( NetFlags.Reliable )]
+	public void GuiInput( string module, Guid version, string surface, string kind, string topic, string value ) =>
+		SBGuiHost.Receive( this, Rpc.Caller, module, version, surface, kind, topic, value );
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void ReceiveSync( string module, string packet )
+	{
+		if ( FromHost() ) Sync.Receive( module, packet );
+	}
+
+	[Rpc.Host( NetFlags.Reliable )]
+	public void GameRequest( string module, int slot, Guid token, GameObject target ) => Menus.Request( this, Rpc.Caller, module, slot, token, target );
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void GameReply( string module, string data, GameObject target )
+	{
+		if ( FromHost() ) Menus.Receive( this, module, data, target );
 	}
 
 	protected override void OnDestroy() => Clear();
@@ -120,6 +163,8 @@ public sealed class SBHub : Component, Component.INetworkListener
 		_pulses?.Disconnect( player );
 		_samples.Remove( player.Id );
 		Pages.Disconnect( player );
+		Menus.Disconnect( player );
+		Gui.Reviews.Remove( player.Id );
 	}
 
 	[Rpc.Host( NetFlags.Reliable )]
@@ -275,6 +320,8 @@ public sealed class SBHub : Component, Component.INetworkListener
 			Client.Tick();
 			Session.Frame( this );
 		}
+		Gui.Tick( this );
+		Menus.Frame( this );
 		Records.Tick();
 		Pages.Tick( this );
 		_pulses?.Tick( this );
@@ -287,12 +334,18 @@ public sealed class SBHub : Component, Component.INetworkListener
 		if ( _request is not null && RealTime.NowDouble > _expires ) _request = null;
 	}
 
+	public const string Throttled = "Too many requests. Try again shortly.";
+	public const string Transferring = "Another transfer is in progress.";
+
 	static bool Allows( SuperuserHostState state, string actor, string op )
 	{
 		if ( actor is null || state is null || !state.IsReady || state.Resolver is null ) return false;
 		if ( state.Resolver.RankGroup( actor ) == SuperuserGroup.OwnerId ) return true;
 		return op == "inspect" && (state.Has( actor, SuperuserPermissions.ModulesView ) || state.Has( actor, SuperuserPermissions.ModulesManage ));
 	}
+
+	// Searching while typing must never consume a token needed by Save or a command.
+	readonly SuperuserRateLimiter _inventoryRequests = new SuperuserRateLimiter( 8, 4 );
 
 	[Rpc.Host( NetFlags.Reliable )]
 	public void Ask( string op, int serial, int index, int count, string piece )
@@ -305,8 +358,10 @@ public sealed class SBHub : Component, Component.INetworkListener
 		if ( !Allows( state, actor, op ) ) return;
 		if ( index == 0 )
 		{
-			if ( !state.SpendRequest( sender ) ) return;
-			if ( _request is not null && RealTime.NowDouble <= _expires ) { Respond( sender, serial, Failure( "Another transfer is in progress." ) ); return; }
+			// Only people allowed to use Studio get here. Without an answer their client waits for a reply that never comes.
+			var allowed = op == "inventory" ? _inventoryRequests.Allow( actor, RealTime.NowDouble, 1 ) : state.SpendRequest( sender );
+			if ( !allowed ) { Respond( sender, serial, Failure( Throttled ) ); return; }
+			if ( _request is not null && RealTime.NowDouble <= _expires ) { Respond( sender, serial, Failure( Transferring ) ); return; }
 			_sender = actor;
 			_operation = op;
 			_serial = serial;
@@ -323,7 +378,7 @@ public sealed class SBHub : Component, Component.INetworkListener
 		_request = null;
 		try
 		{
-			if ( op == "registry.list" || op == "registry.history" || op == "registry.get" || op == "registry.publish" || op == "registry.rate"
+			if ( op == "save" || op == "registry.list" || op == "registry.history" || op == "registry.get" || op == "registry.publish" || op == "registry.rate"
  				|| op == "registry.visit" || op == "registry.stats" || op == "registry.subscribe"
  				|| op == "registry.reviews" || op == "registry.review" || op == "registry.helpful" || op == "registry.mod" || op == "registry.install" )
 			{
@@ -331,19 +386,10 @@ public sealed class SBHub : Component, Component.INetworkListener
 				System.Action<string> answer = text =>
 				{
 					if ( GameObject.IsDestroyed || !Allows( host.State, actor, op ) || host.State.IsMigrated || host.State.FindPlayer( actor ) != sender ) return;
-					if ( op == "registry.install" )
-					{
-						try
-						{
-							if ( SuperuserJson.Parse( text )["ok"].GetValue<bool>() ) text = Handle( host, actor, op, json );
-						}
-						catch ( Exception e ) { text = Failure( e.Message ); }
-					}
 					Respond( sender, serial, text );
 				};
-				if ( op == "registry.subscribe" ) state.Modules.Scripts.Subscriptions.Change( host, actor, json, answer );
-				// Check the pinned version again before installing: access or listing state can change during review.
-				else SBRegistryHost.Request( op == "registry.install" ? "registry.get" : op, json, actor, answer );
+				if ( op == "registry.subscribe" || op == "registry.install" || op == "save" ) state.Modules.Scripts.Subscriptions.Change( host, actor, op, json, answer );
+				else SBRegistryHost.Request( op, json, actor, answer );
 				return;
 			}
 			Respond( sender, serial, Handle( host, actor, op, json ) );
@@ -414,7 +460,9 @@ public sealed class SBHub : Component, Component.INetworkListener
 		foreach ( var key in catalog.Keys )
 		{
 			if ( id != "" && key != id || viewer && !catalog[key].Registry ) continue;
-			rows.Add( catalog[key].Export( index ) );
+			var row = catalog[key].Export( index );
+			row["enabled"] = JsonValue.Create( state.Data.Modules.IsEnabled( key ) );
+			rows.Add( row );
 		}
 		return rows;
 	}
@@ -424,6 +472,7 @@ public sealed class SBHub : Component, Component.INetworkListener
 		var state = host.State;
 		if ( !Allows( state, actor, op ) ) throw new Exception( "Owner access required." );
 		var input = SuperuserJson.Parse( json );
+		if ( op == "inventory" ) return SBStudioInventory.Read( host, actor, input );
 		var id = Get( input, "id", 48 );
 		var result = new JsonObject();
 		result["ok"] = JsonValue.Create( true );
@@ -440,49 +489,21 @@ public sealed class SBHub : Component, Component.INetworkListener
 				var inventory = SBAddons.Get( host, true );
 				result["pins"] = SuperuserJson.TextArray( inventory.Pins );
 				result["features"] = SuperuserJson.TextArray( inventory.ActiveFeatures() );
-				var hooks = new List<string>();
-				var labels = new List<string>();
-				var slots = new List<string>();
-				foreach ( var project in runtime.Projects.Values )
-				{
-					var p = project.Program;
-					if ( p is null ) continue;
-					var prefix = p.Id + "@" + p.Version + "/";
-					foreach ( var name in p.Exports )
-						if ( !p.Labels.Contains( name ) ) hooks.Add( prefix + name );
-					foreach ( var name in p.Labels ) labels.Add( prefix + name );
-					foreach ( var slot in p.Slots ) slots.Add( prefix + slot );
-				}
-				result["hooks"] = SuperuserJson.TextArray( hooks );
-				result["labels"] = SuperuserJson.TextArray( labels );
-				result["slots"] = SuperuserJson.TextArray( slots );
 			}
 		}
 		else if ( op == "console" ) result["lines"] = runtime.Console( id );
-		else if ( op == "save" || op == "remove" || op == "registry.install" )
+		else if ( op == "disable" )
 		{
-			var registry = op == "registry.install";
-			var hash = Get( input, "hash", 64 );
-			var previous = registry ? Get( input, "previous", 64 ) : hash;
-			if ( registry && !input.ContainsKey( "files" ) )
-			{
-				var files = new JsonObject();
-				files["main.sbreen"] = JsonValue.Create( Get( input, "source", SBCompiler.MaximumBytes ) );
-				input["files"] = files;
-			}
-			var next = op == "remove" ? null : SBProject.Read( input, registry, registry ? hash : null );
-			if ( op == "save" && input.ContainsKey( "customize" ) ) next.Localizing = input["customize"].GetValue<bool>();
-			if ( registry )
-			{
-				var release = SBRegistryHost.Reviewed( id, hash );
-				next.ReleaseBuild = release.MinSuperuser;
-				next.Program.Version = release.Version;
-			}
-			runtime.Commit( state, host, id, previous, next );
+			runtime.Previous( id, Get( input, "hash", 64 ) );
+			if ( state.IsMigrated ) throw new Exception( "Only the original host can change modules." );
+			var change = state.Modules.Toggle( state, host, id, false );
+			if ( change.Outcome != "success" ) throw new Exception( change.Message );
+		}
+		else if ( op == "remove" )
+		{
+			runtime.Remove( state, host, id, Get( input, "hash", 64 ) );
 			result["id"] = JsonValue.Create( id );
-			result["version"] = JsonValue.Create( next is null ? "" : next.Program.Version );
-			result["hash"] = JsonValue.Create( next is null ? "" : next.Hash );
-			state.Audit( Guid.NewGuid().ToString(), SuperuserAuditStage.Outcome, actor, state.Who( actor ), "sbreen." + op, id, new List<string>(), "success", "[sBreen: " + id + "] " + op );
+			state.Audit( Guid.NewGuid().ToString(), SuperuserAuditStage.Outcome, actor, state.Who( actor ), "sbreen.remove", id, new List<string>(), "success", "[sBreen: " + id + "] remove" );
 		}
 		else throw new Exception( "Unknown Studio operation." );
 		return result.ToJsonString();

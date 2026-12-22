@@ -213,9 +213,11 @@ public sealed class SBWorldSignalFeed
 		foreach ( var id in _expired ) _samples.Remove( id );
 	}
 
-	public void Fired( Connection owner, BaseCombatWeapon weapon )
+	public void WeaponEvent( Connection owner, BaseCombatWeapon weapon, bool reload )
 	{
-		if ( _fire ) Weapon( "combat.fired", owner, weapon );
+		if ( !_fire ) return;
+		if ( !reload ) Weapon( "combat.fired", owner, weapon );
+		if ( weapon.IsValid() ) Weapon( reload ? "weapon.reload" : "weapon.fired", owner, weapon );
 	}
 
 	// A handler can fail and detach itself synchronously. Walk backwards and never reuse another VM's object key.
@@ -353,10 +355,12 @@ public sealed class SBWorldSignalFeed
 			for ( int i = _readers.Count - 1; i >= 0; i-- )
 			{
 				var view = _readers[i];
-				if ( !view.Listening( "combat.died" ) || Private( view, death.Instigator ) || Private( view, death.Weapon ) ) continue;
+				if ( !view.Listening( "combat.died" ) && !view.Listening( "player.death" ) || Private( view, death.Instigator ) || Private( view, death.Weapon ) ) continue;
 				var id = view.Id( victim.Network.Owner );
+				if ( id == "" ) continue;
 				var by = view.Id( SBGameContacts.PlayerOwner( death.Instigator ) );
-				if ( id != "" ) view.Emit( "combat.died", new List<SBValue> { new SBValue( "player", id ), SBDataValue.Text( by ) }, victim.GameObject );
+				if ( view.Listening( "combat.died" ) ) view.Emit( "combat.died", new List<SBValue> { new SBValue( "player", id ), SBDataValue.Text( by ) }, victim.GameObject );
+				if ( view.Listening( "player.death" ) ) view.Emit( "player.death", new List<SBValue> { new SBValue( "player", id ), SBDataValue.Text( by ), SBDataValue.Text( view.Objects.Observe( death.Weapon ) ) }, victim.GameObject );
 			}
 		}
 		finally { _death = default; }

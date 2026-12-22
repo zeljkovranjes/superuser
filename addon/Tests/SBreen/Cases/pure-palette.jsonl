@@ -1,0 +1,50 @@
+{"fn":"color.valid","ctx":"pure","src":"SBPaletteTests.csx:62  Expect( f, \"color.valid\", B( true ), T( \"#abc\" ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"color.normalize","ctx":"pure","src":"SBPaletteTests.csx:69  Expect( f, \"color.normalize\", T( \"#AABBCC\" ), T( \"#abc\" ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"color.rgb","ctx":"pure","src":"SBPaletteTests.csx:74  Expect( f, \"color.rgb\", T( \"#4CD280\" ), I( 76 ), I( 210 ), I( 128 ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"color.hsv","ctx":"pure","src":"SBPaletteTests.csx:76  Expect( f, \"color.hsv\", T( \"#00FF00\" ), N( 120 ), N( 1 ), N( 1 ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"color.hsl","ctx":"pure","src":"SBPaletteTests.csx:78  Expect( f, \"color.hsl\", T( \"#FF8080\" ), N( 360 ), N( 1 ), N( 0.75 ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"color.hwb","ctx":"pure","src":"SBPaletteTests.csx:80  Expect( f, \"color.hwb\", T( \"#FF8080\" ), N( 0 ), N( 0.5 ), N( 0 ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"color.named","ctx":"pure","src":"SBPaletteTests.csx:83  Expect( f, \"color.named\", T( \"#79D9CC\" ), T( \" Accent \" ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"color.kelvin","ctx":"pure","src":"SBPaletteTests.csx:89  Expect( f, \"color.kelvin\", T( \"#FFA757\" ), N( 2700 ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"color.red","ctx":"pure","src":"SBPaletteTests.csx:96  Expect( f, \"color.red\", I( 18 ), T( \"#12345680\" ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"color.green","ctx":"pure","src":"SBPaletteTests.csx:97  Expect( f, \"color.green\", I( 52 ), T( \"#12345680\" ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"color.blue","ctx":"pure","src":"SBPaletteTests.csx:98  Expect( f, \"color.blue\", I( 86 ), T( \"#12345680\" ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"color.alpha","ctx":"pure","src":"SBPaletteTests.csx:99  Expect( f, \"color.alpha\", N( 128.0 / 255.0 ), T( \"#12345680\" ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"color.hue","ctx":"pure","src":"SBPaletteTests.csx:102  Expect( f, \"color.hue\", N( 300 ), T( \"#FF00FF\" ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"color.saturation","ctx":"pure","src":"SBPaletteTests.csx:104  Expect( f, \"color.saturation\", N( 0.5 ), T( \"#336666\" ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"color.value","ctx":"pure","src":"SBPaletteTests.csx:105  Expect( f, \"color.value\", N( 1 ), T( \"#80FFFF\" ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"color.lightness","ctx":"pure","src":"SBPaletteTests.csx:106  Expect( f, \"color.lightness\", N( 0.8 ), T( \"#99FFFF\" ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"color.hsl_saturation","ctx":"pure","src":"SBPaletteTests.csx:107  Expect( f, \"color.hsl_saturation\", N( 1 ), T( \"#FF8080\" ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"color.with_alpha","ctx":"pure","src":"SBPaletteTests.csx:113  Expect( f, \"color.with_alpha\", T( \"#12345680\" ), T( \"#123456\" ), N( 0.5 ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"color.scale_alpha","ctx":"pure","src":"SBPaletteTests.csx:115  Expect( f, \"color.scale_alpha\", T( \"#12345640\" ), T( \"#12345680\" ), N( 0.5 ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"color.set_hue","ctx":"pure","src":"SBPaletteTests.csx:118  Expect( f, \"color.set_hue\", T( \"#0000FF80\" ), T( \"#FF000080\" ), N( 240 ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"color.shift_hue","ctx":"pure","src":"SBPaletteTests.csx:119  Expect( f, \"color.shift_hue\", T( \"#00FF00\" ), T( \"#FF0000\" ), N( 120 ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"color.saturate","ctx":"pure","src":"SBPaletteTests.csx:121  Expect( f, \"color.saturate\", T( \"#808080\" ), T( \"#FF0000\" ), N( -1 ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"color.lighten","ctx":"pure","src":"SBPaletteTests.csx:122  Expect( f, \"color.lighten\", T( \"#FF8080\" ), T( \"#FF0000\" ), N( 0.25 ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"color.shade","ctx":"pure","src":"SBPaletteTests.csx:124  Expect( f, \"color.shade\", T( \"#80C0FF\" ), T( \"#0080FF\" ), N( 0.5 ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"color.invert","ctx":"pure","src":"SBPaletteTests.csx:126  Expect( f, \"color.invert\", T( \"#EDCBAA80\" ), T( \"#12345580\" ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"color.grayscale","ctx":"pure","src":"SBPaletteTests.csx:127  Expect( f, \"color.grayscale\", T( \"#36363680\" ), T( \"#FF000080\" ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"color.gamma","ctx":"pure","src":"SBPaletteTests.csx:128  Expect( f, \"color.gamma\", T( \"#404040\" ), T( \"#808080\" ), N( 2 ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"color.mix","ctx":"pure","src":"SBPaletteTests.csx:133  Expect( f, \"color.mix\", T( \"#808080\" ), T( \"#000000\" ), T( \"#FFFFFF\" ), N( 0.5 ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"color.mix_hsv","ctx":"pure","src":"SBPaletteTests.csx:135  Expect( f, \"color.mix_hsv\", T( \"#FFFF00\" ), T( \"#FF0000\" ), T( \"#00FF00\" ), N( 0.5 ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"color.mix_hsl","ctx":"pure","src":"SBPaletteTests.csx:137  Expect( f, \"color.mix_hsl\", T( \"#FF00FF\" ), T( \"#FF0000\" ), T( \"#0000FF\" ), N( 0.5 ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"color.over","ctx":"pure","src":"SBPaletteTests.csx:138  Expect( f, \"color.over\", T( \"#800000\" ), T( \"#FF000080\" ), T( \"#000000\" ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"color.multiply","ctx":"pure","src":"SBPaletteTests.csx:139  Expect( f, \"color.multiply\", T( \"#80400080\" ), T( \"#FF800080\" ), T( \"#808080\" ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"color.screen","ctx":"pure","src":"SBPaletteTests.csx:140  Expect( f, \"color.screen\", T( \"#FF8080\" ), T( \"#FF0000\" ), T( \"#008080\" ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"color.distance","ctx":"pure","src":"SBPaletteTests.csx:141  Expect( f, \"color.distance\", N( 0 ), T( \"#123456\" ), T( \"#123456FF\" ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"color.luminance","ctx":"pure","src":"SBPaletteTests.csx:147  Expect( f, \"color.luminance\", N( 0 ), T( \"#000000\" ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"color.contrast","ctx":"pure","src":"SBPaletteTests.csx:149  Expect( f, \"color.contrast\", N( 21 ), T( \"#000000\" ), T( \"#FFFFFF\" ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"color.is_dark","ctx":"pure","src":"SBPaletteTests.csx:151  Expect( f, \"color.is_dark\", B( true ), T( \"#191A1E\" ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"color.readable","ctx":"pure","src":"SBPaletteTests.csx:153  Expect( f, \"color.readable\", B( true ), T( \"#F0F1F3\" ), T( \"#121316\" ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"color.on","ctx":"pure","src":"SBPaletteTests.csx:155  Expect( f, \"color.on\", T( \"#FFFFFF\" ), T( \"#121316\" ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"color.ensure_contrast","ctx":"pure","src":"SBPaletteTests.csx:159  var fixedFg = SBPalette.Call( \"color.ensure_contrast\", Args( T( \"#79D9CC\" ), T( \"#FFFFFF\" ), N( 4.5 ) ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"palette.valid","ctx":"pure","src":"SBPaletteTests.csx:171  Expect( f, \"palette.valid\", B( true ), row );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"palette.theme","ctx":"pure","src":"SBPaletteTests.csx:175  var theme = SBPalette.Call( \"palette.theme\", Args( T( \"status\" ) ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"palette.ramp","ctx":"pure","src":"SBPaletteTests.csx:179  Expect( f, \"palette.ramp\", Pack( \"#000000,#808080,#FFFFFF\" ), T( \"#000000\" ), T( \"#FFFFFF\" ), I( 3 ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"palette.stops","ctx":"pure","src":"SBPaletteTests.csx:182  Expect( f, \"palette.stops\", T( \"#00FF00\" ), row, N( 0.5 ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"palette.harmony","ctx":"pure","src":"SBPaletteTests.csx:185  var triadic = SBPalette.Call( \"palette.harmony\", Args( T( \"#FF0000\" ), T( \"triadic\" ) ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"palette.shades","ctx":"pure","src":"SBPaletteTests.csx:188  var shades = SBPalette.Call( \"palette.shades\", Args( T( \"#79D9CC\" ), I( 4 ) ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"palette.distinct","ctx":"pure","src":"SBPaletteTests.csx:192  var distinct = SBPalette.Call( \"palette.distinct\", Args( I( 5 ) ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"palette.best_contrast","ctx":"pure","src":"SBPaletteTests.csx:196  Expect( f, \"palette.best_contrast\", T( \"#F0F1F3\" ), Pack( \"#22242A,#F0F1F3,#79D9CC\" ), T( \"#121316\" ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"palette.nearest","ctx":"pure","src":"SBPaletteTests.csx:197  Expect( f, \"palette.nearest\", T( \"#4CC27E\" ), Pack( \"#4CC27E,#E0584A,#91C9FF\" ), T( \"#3FD078\" ) );","script":"SBPaletteTests.Run","expect":"pass"}
+{"fn":"palette.surface_pair","ctx":"pure","src":"SBPaletteTests.csx:199  var pair = SBPalette.Call( \"palette.surface_pair\", Args( T( \"#79D9CC\" ), B( false ) ) );","script":"SBPaletteTests.Run","expect":"pass"}

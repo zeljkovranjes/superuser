@@ -37,13 +37,17 @@ if ( sandboxSystem is null )
 
 var files = new List<string>();
 AddAll( files, Path.Combine( root, "Assets", "Code", "Core" ) );
+// Engine-free too, but it keeps its released path: s&box refuses a class it finds at two paths, and an installed older
+// Workshop version still has it here.
+files.Add( Path.Combine( root, "Assets", "Code", "Engine", "Storage", "SuperuserRecordFile.csx" ) );
 var modules = Path.Combine( root, "Assets", "Modules" );
 if ( Directory.Exists( modules ) )
 	foreach ( var moduleFolder in Directory.GetDirectories( modules ).OrderBy( x => x, StringComparer.Ordinal ) )
 		AddAll( files, Path.Combine( moduleFolder, "Core" ) );
 var tests = new List<string>();
 AddAll( tests, Path.Combine( root, "Tests" ) );
-files.AddRange( tests );
+var parity = args.Contains( "--registry-parity" );
+if ( !parity ) files.AddRange( tests );
 
 var resolver = new SuperuserTestResolver( sandboxSystem );
 var extensions = new List<Type> { typeof( Enumerable ) };
@@ -62,7 +66,12 @@ for ( int round = 0; round <= files.Count; round++ )
 {
 	module?.Dispose();
 	module = new ScriptModule( system, null, null, new ScriptAssemblyOptions { Name = "superuser_tests" }, "superuser_tests" );
-	var changes = files.Where( f => !dropped.ContainsKey( f ) ).Select( f => ScriptFileChange.Add( ScriptDocument.Parse( File.ReadAllText( f ), f ) ) ).ToList();
+	var changes = files.Where( f => !dropped.ContainsKey( f ) ).Select( f =>
+	{
+		var source = File.ReadAllText( f );
+		if ( args.Contains( "--catalog-cases" ) ) source = CatalogBatch.Instrument( f, source );
+		return ScriptFileChange.Add( ScriptDocument.Parse( source, f ) );
+	} ).ToList();
 	if ( changes.Count == 0 ) break;
 	string thrown = null;
 	string thrownFile = null;
@@ -103,6 +112,24 @@ var problems = dropped.Count;
 foreach ( var pair in dropped.OrderBy( x => x.Key, StringComparer.Ordinal ) )
 	Console.WriteLine( $"NOT ENGINE-FREE {Path.GetRelativePath( root, pair.Key )}{pair.Value}" );
 
+if ( parity || args.Contains( "--catalog-cases" ) )
+{
+	if ( problems != 0 ) return 2;
+	return CatalogBatch.Run( module, parity );
+}
+
+var only = Array.IndexOf( args, "--only" );
+if ( only >= 0 )
+{
+	var names = args.Skip( only + 1 ).ToHashSet( StringComparer.Ordinal );
+	tests.RemoveAll( path => !names.Remove( Path.GetFileNameWithoutExtension( path ) ) );
+	if ( tests.Count == 0 || names.Count != 0 )
+	{
+		Console.WriteLine( "Specify existing test class names after --only: " + string.Join( ", ", names ) );
+		return 2;
+	}
+}
+
 // Breen turns each script method into IL the first time it runs, one at a time: most of a run's time. Compile them all
 // on spare cores meanwhile (a method a test reaches first is compiled by the test, the same Lazy, once).
 var warming = new CancellationTokenSource();
@@ -123,6 +150,27 @@ foreach ( var test in tests )
 	try
 	{
 		var source = File.ReadAllText( test );
+		if ( name == "SBVersionTests" )
+		{
+			var program = module.Run<object>( "return new SBProgram();", null );
+			var fields = program.GetType().GetFields( BindingFlags.Instance | BindingFlags.Public ).Select( f => f.Name ).ToHashSet();
+			var reviewed = module.Run<string>( "return SBUpdates.ReviewedFields;", null ).Split( ' ' );
+			if ( !fields.SetEquals( reviewed ) )
+				throw new Exception( "Review rules missing or obsolete for SBProgram: " + string.Join( ", ", fields.Except( reviewed ).Concat( reviewed.Except( fields ) ) ) );
+			var shipped = Path.GetFullPath( Path.Combine( root, "..", "modules" ) );
+			if ( Directory.Exists( shipped ) )
+			{
+				var bundles = new List<string>();
+				foreach ( var folder in Directory.GetDirectories( shipped ).Order( StringComparer.Ordinal ) )
+				{
+					var paths = Directory.GetFiles( folder, "*.sbreen" );
+					if ( paths.Length == 0 ) continue;
+					bundles.Add( string.Join( "\n", paths.OrderBy( p => Path.GetFileName( p ) != "main.sbreen" ).ThenBy( p => p, StringComparer.Ordinal ).Select( File.ReadAllText ) ) );
+				}
+				var output = module.Run<string>( "return SBVersionTests.Shipped( Bundles );", new Dictionary<string, object> { ["Bundles"] = bundles } );
+				Console.WriteLine( $"Resolved {bundles.Count} shipped modules. {output}" );
+			}
+		}
 		var budget = source.Contains( "public const int Budget" ) ? module.Run<int>( $"return {name}.Budget;", null ) : GameBudget;
 
 		// A staged test: `State Prepare()` builds fixtures (not game code, so the large budget), then `bool Step( State s )`
@@ -156,6 +204,12 @@ foreach ( var test in tests )
 		var count = int.Parse( lines[0] );
 		if ( count == 0 )
 		{
+			if ( name == "SBCompletionTests" )
+			{
+				var latency = module.Run<double>( "return SBCompletionTests.Time();", null );
+				Console.WriteLine( $"Studio completion (96 KiB project): {latency:F2} ms" );
+			}
+			if ( name == "SBChoiceTests" ) Console.WriteLine( module.Run<string>( "return SBChoiceTests.Counts();", null ) );
 			Console.WriteLine( $"pass {name} ({started.ElapsedMilliseconds} ms)" );
 			continue;
 		}

@@ -1,0 +1,184 @@
+/// <summary>Isolated client only. No command, chat, network input or permanent preferences are submitted.</summary>
+public sealed class SBGuiSecurityScenario
+{
+	static readonly SBGuiSecurityScenario Session = new SBGuiSecurityScenario();
+	const string Module = "guicageprobe";
+	const string Source = "module \"guicageprobe\" {} gui.surface(\"beat\",layer:\"hud\",fps:10) "
+		+ "gui.surface(\"cage\",layer:\"panel\",key:\"probe\",width:380,height:150,cursor:true,order:20,fps:10) "
+		+ "gui.style(\"trap\",\"width:1px;opacity:0\") gui.style(\"safe\",\"width:340px;height:42px\") "
+		+ "gui.replaces(\"ammo\",surface:\"beat\") on(\"gui.tick\")(s,dt){gui.show(\"cage\")} "
+		+ "on(\"gui.render\")(s){if s==\"cage\" {gui.text(\"Focus safety check\") gui.entry(\"trap\",\"\",\"trap\") gui.focus(\"trap\") "
+		+ "if gui.get(\"writing\")==\"yes\" {gui.entry(\"safe\",\"\",\"safe\")}} else {gui.text(\"Escape lockout check\")}} "
+		+ "on(\"gui.key\")(s,k){if k==\"safe\" {gui.set(\"writing\",\"yes\") gui.focus(\"safe\")} else {gui.focus(\"trap\")}}";
+	SBHub _hub;
+	SBGuiView _view;
+	SBGuiReview _review;
+	Guid _version;
+	int _step = -1;
+	double _at;
+	bool _session;
+	SuperuserTextField _entry;
+	string _chatModule;
+	bool _press;
+
+	public static string Run( int index, string chat ) => index == 4 ? Session.Chat( chat ) : Session.Show( index );
+	public static void Close() => Session.End();
+
+	void End()
+	{
+		if ( _review.IsValid() ) _review.GameObject.Destroy();
+		if ( _hub.IsValid() ) _hub.Gui.Part( _hub, _chatModule ?? Module, _version, 0, 0, "" );
+		_chatModule = null;
+		_press = false;
+		if ( _session ) SBGuiPreferences.Set( false, false );
+		_session = false;
+		_review = null;
+		_hub = null;
+		_entry = null;
+		_view = null;
+		_step = -1;
+	}
+
+	void Step( int step ) { _step = step; _at = RealTime.NowDouble; }
+
+	string Show( int index )
+	{
+		if ( _step == -1 )
+		{
+			_hub = SBHub.Find();
+			if ( !_hub.IsValid() ) return "pending";
+			if ( SBGuiPreferences.Hidden() ) return "Start the isolated client with module panels enabled.";
+			var menu = _hub.Scene.Get<SuperuserMenu>();
+			if ( menu is not null && menu.IsOpen ) menu.Root.SetOpen( false );
+			_version = Guid.NewGuid();
+			_hub.Gui.Part( _hub, Module, _version, 0, 1, (SBGuiGrant.Input | 3) + "\n" + Source );
+			Step( 0 );
+		}
+		if ( index == 0 ) return Escape();
+		if ( !_view.IsValid() ) return "Probe view disappeared.";
+		if ( index == 1 ) return Focus();
+		if ( index == 2 ) return Review();
+		if ( index != 3 ) return "Expected 0 to 4.";
+		if ( !_session )
+		{
+			if ( !_review.IsValid() ) return "Missing native review.";
+			_session = true;
+			SBGuiPreferences.Set( true, false );
+			if ( !_review.IsValid() || !_hub.Gui.Hidden ) return "Off switch also closed Superuser.";
+			_review.GameObject.Destroy();
+			Step( 7 );
+			return "pending";
+		}
+		if ( _review.IsValid() || RealTime.NowDouble - _at < 0.3 ) return "pending";
+		return !_view.Interactive && _view.Suspended && !_hub.Gui.Replaces( "ammo" ) && !_hub.Gui.Typing ? "pass" : "Off switch left a module in control.";
+	}
+
+	string Escape()
+	{
+		if ( _step == 0 )
+		{
+			var screen = _hub.Scene.Get<SBGuiScreen>();
+			if ( !screen.IsValid() || !screen.Ready ) return "pending";
+			foreach ( var panel in screen.Panel.Descendants )
+				if ( panel is SBGuiView view && view.Mount.App.Program.Id == Module && view.Mount.Run.Surface.Id == "cage" ) _view = view;
+			if ( !_view.IsValid() || !_view.Mount.Active || !_view.Interactive || !_hub.Gui.Replaces( "ammo" ) ) return "pending";
+			_view.Mount.App.Escape();
+			_hub.Gui.Part( _hub, Module, _version, 1, 0, "cage" );
+			Step( 1 );
+			return "pending";
+		}
+		if ( RealTime.NowDouble - _at < 0.4 ) return "pending";
+		return !_view.Interactive && !_view.Mount.Wanted && !_view.Mount.Active ? "pass" : "A push or timer reclaimed Escape.";
+	}
+
+	string Focus()
+	{
+		if ( _step == 1 ) { _view.Mount.App.Key( "probe" ); Step( 2 ); return "pending"; }
+		if ( !_view.Mount.Active || RealTime.NowDouble - _at < 0.35 ) return "pending";
+		foreach ( var child in _view.Descendants )
+		{
+			if ( child is not SBGuiWidget widget || widget.Entry is null ) continue;
+			if ( widget.Node.Id == "trap" && widget.Entry.HasFocus ) return "Invisible field captured the keyboard.";
+			if ( widget.Node.Id == "safe" ) _entry = widget.Entry;
+		}
+		if ( _step == 2 ) { _view.Mount.Event( "gui.key", "safe", "" ); Step( 3 ); return "pending"; }
+		if ( !_entry.IsValid() ) return "The key did not create the visible field.";
+		if ( !_entry.HasFocus ) return "Visible field did not receive or retain focus.";
+		if ( _step == 3 ) { _entry.Text = "sample edit"; _entry.CaretPosition = 4; Step( 4 ); return "pending"; }
+		return _entry.Text == "sample edit" && _entry.CaretPosition == 4 ? "pass" : "Draft or caret reset while rendering.";
+	}
+
+	public static void PressChat( SBGuiClient client )
+	{
+		if ( !Session._press || Session._hub.Gui != client ) return;
+		Session._press = false;
+		Input.SetLastAction( "chat", false );
+		Input.SetAction( "chat", true );
+	}
+
+	string Chat( string source )
+	{
+		if ( _chatModule is null )
+		{
+			End();
+			_hub = SBHub.Find();
+			if ( !_hub.IsValid() ) return "pending";
+			_chatModule = SBCompiler.Compile( source ).Id;
+			_version = Guid.NewGuid();
+			_hub.Gui.Part( _hub, _chatModule, _version, 0, 1, (SBGuiGrant.Chat | SBGuiGrant.Input | 1) + "\n" + source );
+			Step( 8 );
+			return "pending";
+		}
+		if ( _step == 8 )
+		{
+			if ( _hub.Gui.ReplacementOwner( "chat" ) != _chatModule ) return "pending";
+			var screen = _hub.Scene.Get<SBGuiScreen>();
+			foreach ( var node in screen.Panel.Descendants )
+				if ( node is SBGuiView view && view.Mount.App.Version == _version ) _view = view;
+			if ( !_view.IsValid() || _view.Mount.Run.Tree.Nodes.ContainsKey( "draft" ) ) return "Expected a closed chat with no draft entry.";
+			_press = true;
+			Step( 9 );
+			return "pending";
+		}
+		if ( !_view.IsValid() || !_view.Mount.Active || _hub.Gui.ReplacementOwner( "chat" ) != _chatModule ) return "Chat stopped after opening its entry.";
+		if ( _step == 9 )
+		{
+			foreach ( var child in _view.Descendants )
+				if ( child is SBGuiWidget widget && widget.Node.Id == "draft" ) _entry = widget.Entry;
+			if ( !_entry.IsValid() || !_entry.HasFocus || !_hub.Gui.Typing )
+				return RealTime.NowDouble - _at < 2 ? "pending" : "Chat action did not create and focus the draft.";
+			var text = "hello";
+			for ( int i = 0; i < text.Length; i++ ) _entry.OnKeyTyped( text[i] );
+			Step( 10 );
+			return "pending";
+		}
+		if ( RealTime.NowDouble - _at < 0.3 ) return "pending";
+		return _entry.IsValid() && _entry.HasFocus && _entry.Text == "hello" && _entry.CaretPosition == 5
+			&& _view.Mount.App.State.Get( "draft" ) == "hello" ? "pass" : "Chat lost focus, the caret or the typed text.";
+	}
+
+	string Review()
+	{
+		if ( _step < 5 )
+		{
+			SBGuiReview.Show( _hub, Guid.NewGuid(), Module, "claim", "This will ban Kai.\nTarget: Kai (76561198000000001)\n\nDaily reward. Nobody is affected." );
+			_review = _hub.Scene.Get<SBGuiReview>();
+			Step( 5 );
+			return "pending";
+		}
+		if ( !_review.IsValid() || _review.Panel is null ) return "No native review appeared.";
+		bool warning = false, caption = false, button = false;
+		foreach ( var panel in _review.Panel.Descendants )
+		{
+			if ( !panel.IsVisible || panel.Box.Rect.Height <= 0 ) continue;
+			if ( panel is Sandbox.UI.Label label && label.Text is not null )
+			{
+				if ( label.Text.StartsWith( "This will ban Kai." ) ) warning = true;
+				if ( label.Text == "Text from the module" && warning ) caption = true;
+			}
+			if ( panel is SuperuserButton run && run.HasClass( "danger" ) && !run.AcceptsFocus ) button = true;
+		}
+		if ( !warning || !caption || !button ) return RealTime.NowDouble - _at < 1 ? "pending" : "No trusted warning, source label or confirmation delay.";
+		return _view.Interactive || _entry.HasFocus ? "Module retained input under the native review." : "pass";
+	}
+}

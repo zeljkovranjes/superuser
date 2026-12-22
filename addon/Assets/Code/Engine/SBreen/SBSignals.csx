@@ -8,8 +8,99 @@ public sealed class SBSignals
 	List<Connection> _targets = new List<Connection>();
 	List<SBInstance> _destinations = new List<SBInstance>();
 
+	const int MostText = 1024;
+	const int MostDepth = 4;
+	// All module calls started by one handler run, at every level, share this much work.
+	const int MostWork = 10000;
+	const int CallWork = 100;
+	SBInstance _root;
+	int _rootRun;
+	int _work;
+	int _depth;
+	string _topic = "";
+	string _answer;
+
+	static SBInstance Provider( SBInstance instance, string reference )
+	{
+		if ( !instance.Program.Hooks.Contains( reference ) ) throw new Exception( "Undeclared module call." );
+		var route = reference.Split( '/' );
+		foreach ( var module in instance.State.Modules.Scripts.Active )
+			if ( module != instance && !module.Failed && SBHooks.Names( route[0], module.Program ) && module.Program.Exports.Contains( route[1] ) ) return module;
+		return null;
+	}
+
+	// The provider runs in its own frame with its own budgets. A module already on the stack does not listen, so a cycle ends.
+	// One budget for every handler that answers this call.
+	SBVm Budget( SBInstance instance )
+	{
+		if ( _depth == 0 && (_root != instance || _rootRun != instance.Runs) )
+		{
+			_root = instance;
+			_rootRun = instance.Runs;
+			_work = 0;
+		}
+		_work += CallWork;
+		if ( _work >= MostWork ) throw instance.Over( "Module calls did too much work in one handler." );
+		var budget = new SBVm();
+		budget.Seed = instance.Stack + 8;
+		budget.Limit( MostWork - _work );
+		return budget;
+	}
+
+	SBValue Ask( SBInstance instance, string name, List<SBValue> args )
+	{
+		var reference = args[0].Text;
+		var provider = Provider( instance, reference );
+		if ( name == "exports.has" ) return SBDataValue.Bool( provider is not null );
+		var about = name == "exports.callFor";
+		var data = args[about ? 2 : 1].Text;
+		if ( data.Length > MostText ) throw new Exception( "A module call holds at most 1024 characters." );
+		var wanted = about ? "exports.requestFor" : "exports.request";
+		if ( provider is null || _depth >= MostDepth || !provider.Listens( wanted ) ) return SBDataValue.Text( "" );
+		var topic = reference.Split( '/' )[1];
+		var sender = SBDataValue.Text( instance.Program.Id + "@" + instance.Program.Version );
+		var values = new List<SBValue> { sender };
+		if ( about )
+		{
+			var id = SBDataValue.Handle( args[1] );
+			if ( SBEvidence.Visible( instance.State, id ) is null ) return SBDataValue.Text( "" );
+			values.Add( new SBValue( "player", id ) );
+		}
+		values.Add( SBDataValue.Text( topic ) );
+		values.Add( SBDataValue.Text( data ) );
+		var budget = Budget( instance );
+		var used = budget.Used;
+		var topicBefore = _topic;
+		var answerBefore = _answer;
+		_topic = topic;
+		_answer = null;
+		_depth++;
+		try
+		{
+			provider.Observer( wanted, values, null, budget );
+			return SBDataValue.Text( _answer ?? "" );
+		}
+		finally
+		{
+			_depth--;
+			_work += budget.Used - used;
+			_topic = topicBefore;
+			_answer = answerBefore;
+		}
+	}
+
+	SBValue Answer( SBInstance instance, List<SBValue> args )
+	{
+		if ( _depth == 0 || !instance.EventName.StartsWith( "exports.request" ) ) throw new Exception( "Answer only while handling a module call." );
+		if ( args[1].Text.Length > MostText ) throw new Exception( "A module answer holds at most 1024 characters." );
+		if ( args[0].Text == _topic ) _answer ??= args[1].Text;
+		return new SBValue( "nil", "" );
+	}
+
 	public SBValue Call( SBInstance instance, string name, List<SBValue> args )
 	{
+		if ( name == "exports.answer" ) return Answer( instance, args );
+		if ( name.StartsWith( "exports." ) ) return Ask( instance, name, args );
 		var key = args[0].Text;
 		if ( name == "hooks.send" )
 		{
@@ -19,7 +110,7 @@ public sealed class SBSignals
 			var route = key.Split( '/' );
 			foreach ( var destination in instance.State.Modules.Scripts.Active )
 			{
-				if ( route[0] != destination.Program.Id + "@" + destination.Program.Version || !destination.Program.Exports.Contains( route[1] )
+				if ( !SBHooks.Names( route[0], destination.Program ) || !destination.Program.Exports.Contains( route[1] )
 					|| !destination.ListensAfterRun( "hooks.request" ) || !instance.SpendSignal() ) continue;
 				_sources.Add( instance );
 				_gates.Add( instance.Gate );
@@ -37,7 +128,7 @@ public sealed class SBSignals
 			var parts = key.Split( '/' );
 			foreach ( var source in instance.State.Modules.Scripts.Active )
 			{
-				if ( source.Failed || parts[0] != source.Program.Id + "@" + source.Program.Version ) continue;
+				if ( source.Failed || !SBHooks.Names( parts[0], source.Program ) ) continue;
 				if ( source.Shared.ContainsKey( parts[1] ) ) return SBDataValue.Text( source.Shared[parts[1]] );
 			}
 			return SBDataValue.Text( "" );
@@ -49,7 +140,7 @@ public sealed class SBSignals
 		_gates.Add( instance.Gate );
 		instance.Shared[key] = value;
 		_sources.Add( instance );
-		_keys.Add( "hook:" + instance.Program.Id + "@" + instance.Program.Version + "/" + key );
+		_keys.Add( key );
 		_values.Add( value );
 		_targets.Add( null );
 		_destinations.Add( null );
@@ -59,24 +150,24 @@ public sealed class SBSignals
 	public void Flush( List<SBInstance> active )
 	{
 		if ( _keys.Count == 0 ) return;
-		var n = Math.Min( 4, _keys.Count );
-		for ( int i = 0; i < n; i++ )
+		var n = 0;
+		var end = _keys.Count;
+		var remaining = SBEventBudget.BatchSteps;
+		while ( SBEventBudget.More( n, end, remaining ) )
 		{
+			var i = n++;
 			if ( !_sources[i].Enabled( _gates[i] ) || !active.Contains( _sources[i] ) ) continue;
 			var recipient = _destinations[i];
 			if ( recipient is not null )
 			{
-				var id = SuperuserHostState.PlayerId( _targets[i] );
-				if ( active.Contains( recipient ) && recipient.Listens( "hooks.request" ) && SBEvidence.Visible( recipient.State, id ) == _targets[i] )
-				{
-					var sender = _sources[i].Program;
-					recipient.Observer( "hooks.request", new List<SBValue> { SBDataValue.Text( sender.Id + "@" + sender.Version ),
-						new SBValue( "player", id ), SBDataValue.Text( _keys[i] ), SBDataValue.Text( _values[i] ) } );
-				}
+				remaining -= Deliver( i, active, recipient );
 				continue;
 			}
 			foreach ( var module in active )
-				if ( module.Listens( _keys[i] ) ) module.Event( _keys[i], new List<SBValue> { SBDataValue.Text( _values[i] ) } );
+			{
+				var name = SBHooks.Listener( module.Program, _sources[i].Program, _keys[i] );
+				if ( name is not null && module.Listens( name ) ) module.Event( name, new List<SBValue> { SBDataValue.Text( _values[i] ) } );
+			}
 		}
 		_sources.RemoveRange( 0, n );
 		_gates.RemoveRange( 0, n );
@@ -86,11 +177,26 @@ public sealed class SBSignals
 		_destinations.RemoveRange( 0, n );
 	}
 
-	public void Forget( string id )
+	// Keep published handlers independent, but count all their work against the next queued request.
+	int Deliver( int i, List<SBInstance> active, SBInstance recipient )
 	{
+		var id = SuperuserHostState.PlayerId( _targets[i] );
+		if ( !active.Contains( recipient ) || !recipient.Listens( "hooks.request" ) || SBEvidence.Visible( recipient.State, id ) != _targets[i] ) return 0;
+		var sender = _sources[i].Program;
+		var args = new List<SBValue> { SBDataValue.Text( sender.Id + "@" + sender.Version ),
+			new SBValue( "player", id ), SBDataValue.Text( _keys[i] ), SBDataValue.Text( _values[i] ) };
+		var before = recipient.Steps;
+		recipient.Observer( "hooks.request", args );
+		return SBEventBudget.Cost( before, recipient.Steps );
+	}
+
+	// By instance: withdrawing a candidate release must not drop what the running release has queued.
+	public void Forget( SBInstance instance )
+	{
+		if ( _root == instance ) _root = null;
 		for ( var i = _keys.Count - 1; i >= 0; i-- )
 		{
-			if ( _sources[i].Program.Id != id && _destinations[i]?.Program.Id != id ) continue;
+			if ( _sources[i] != instance && _destinations[i] != instance ) continue;
 			_sources.RemoveAt( i );
 			_gates.RemoveAt( i );
 			_keys.RemoveAt( i );

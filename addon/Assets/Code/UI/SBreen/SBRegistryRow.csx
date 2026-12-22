@@ -97,6 +97,9 @@ public sealed class SBRegistryRow : Sandbox.UI.Panel
 		}
 	}
 
+	public static bool Security( JsonObject installed ) => SuperuserMenuHostRows.Bool( installed, "registry" )
+		&& SuperuserMenuHostRows.Bool( installed, "security" ) && SBRegistryWire.Digest( SuperuserMenuHostRows.Text( installed, "hash" ) );
+
 	public static string State( SBRegistryEntry entry, JsonObject installed )
 	{
 		if ( installed is null ) return "Not installed";
@@ -120,7 +123,9 @@ public sealed class SBRegistryRow : Sandbox.UI.Panel
 		TagPill.Set( _category, SuperuserLocale.Text( entry.CategoryName() ), tone );
 		_trust.Set( SuperuserLocale.Text( entry.Verified ? "Verified" : "Community" ), entry.Verified ? "ok" : "muted" );
 		var state = State( entry, installed );
-		if ( SuperuserMenuHostRows.Text( installed, "updateError" ) != "" ) _state.Set( "Updates paused", "warn" );
+		if ( Security( installed ) || entry.Security ) _state.Set( "Security removal", "error" );
+		else if ( entry.Removed ) _state.Set( "Withdrawn", "warn" );
+		else if ( SuperuserMenuHostRows.Text( installed, "updateError" ) != "" ) _state.Set( "Updates paused", "warn" );
 		else if ( SBRegistryWire.Newer( entry.MinSuperuser, SuperuserMenuParts.SuperuserVersion ) ) _state.Set( "Needs v" + entry.MinSuperuser, "warn" );
 		else if ( state == "Installed" && SuperuserMenuHostRows.Bool( installed, "follow" ) ) _state.Set( "Auto-updates on", "ok" );
 		else _state.Set( SuperuserLocale.Text( state ), state == "Update available" ? "warn" : state == "Installed" ? "ok" : "muted" );

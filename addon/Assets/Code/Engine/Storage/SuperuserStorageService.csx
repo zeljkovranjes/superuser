@@ -5,6 +5,7 @@
 public sealed class SuperuserStorageService
 {
 	SuperuserPlayerFiles _files;
+	SuperuserDataStore _disk;
 	Dictionary<string, SuperuserSeenPlayer> _active = new Dictionary<string, SuperuserSeenPlayer>();
 	Dictionary<string, string> _rows = new Dictionary<string, string>();
 	HashSet<string> _dirty = new HashSet<string>();
@@ -20,6 +21,7 @@ public sealed class SuperuserStorageService
 	public SuperuserStorageService( SuperuserStore disk, string root )
 	{
 		_files = new SuperuserPlayerFiles( disk, root );
+		_disk = disk as SuperuserDataStore;
 	}
 
 	/// <summary>Reads the offline index once at startup. Null on success, else the file problem.</summary>
@@ -144,6 +146,16 @@ public sealed class SuperuserStorageService
 	/// <summary>Checkpoints active sessions and retries any unsaved departures, retention changes and index writes.</summary>
 	public string FlushDirty( long now )
 	{
+		_disk?.BeginBatch();
+		string commit = null;
+		string error = null;
+		try { error = StagePlayers( now ); }
+		finally { if ( _disk is not null ) commit = _disk.EndBatch(); }
+		return commit ?? error;
+	}
+
+	string StagePlayers( long now )
+	{
 		if ( !_ready ) return "Player storage isn't open.";
 		foreach ( var player in _active.Values )
 		{
@@ -172,8 +184,16 @@ public sealed class SuperuserStorageService
 	public string FlushKey( string id, long now )
 	{
 		if ( !_ready ) return "Player storage isn't open.";
-		if ( !_dirty.Contains( id ) && !_pruned.Contains( id ) && !_forgotten.Contains( id ) ) return SaveIndex();
-		return SavePlayer( id, now ) ?? SaveIndex();
+		_disk?.BeginBatch();
+		string commit = null;
+		string error = null;
+		try
+		{
+			if ( _dirty.Contains( id ) || _pruned.Contains( id ) || _forgotten.Contains( id ) ) error = SavePlayer( id, now );
+			error ??= SaveIndex();
+		}
+		finally { if ( _disk is not null ) commit = _disk.EndBatch(); }
+		return commit ?? error;
 	}
 
 	string SavePlayer( string id, long now )

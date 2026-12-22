@@ -107,6 +107,22 @@ public sealed class SuperuserAuditLog
 		return true;
 	}
 
+	// Check the current part and the next free part without rolling over a live log
+	// for an uncommitted script. The entire pending batch fits in one fresh part.
+	public bool CanAppend( SuperuserStore store, long time, int held, int chars )
+	{
+		if ( IsLoading ) return false;
+		var day = SuperuserUtc.Day( time );
+		if ( day == _day && _entries.Count + held < SuperuserAuditFormat.MaximumEntriesPerFile && _chars + chars <= MaximumPartChars ) return true;
+		var first = day == _day ? _part + 1 : 1 + SuperuserDayParts.LastPart( store, SuperuserDayParts.Folder( SuperuserStoragePaths.AuditDay( time, 0 ) ), day );
+		for ( int i = first; i < SuperuserAuditFormat.MaximumPartsPerDay; i++ )
+		{
+			var part = SuperuserDayParts.Base( SuperuserStoragePaths.AuditDay( time, i ) );
+			if ( store.Read( part + ".a.json" ) is null && store.Read( part + ".b.json" ) is null ) return true;
+		}
+		return false;
+	}
+
 	/// <summary>Adds an entry, rolling over as needed. Null when it was added, else why it couldn't be.</summary>
 	public string Append( SuperuserStore store, SuperuserAuditEntry entry )
 	{

@@ -85,11 +85,63 @@ public sealed class SuperuserCodeEntry : SuperuserEntry
 	public bool HasUndo => _history.CanUndo;
 	public bool HasRedo => _history.CanRedo;
 
-	public int CaretAt => Math.Clamp( CaretPosition, 0, Source.Length );
+	// The engine edits graphemes. Parsing, history, highlight spans and all editor
+	// callers use UTF-16. Measure only non-trivial strings, without touching the live selection.
+	Sandbox.UI.Label _measure;
+	Dictionary<int, int> _offsets;
 
-	/// <summary>The selection's first and last place (both the caret without one).</summary>
-	public int SelectionFrom => _label is not null && _label.HasSelection() ? Math.Min( _label.SelectionStart, _label.SelectionEnd ) : CaretAt;
-	public int SelectionTo => _label is not null && _label.HasSelection() ? Math.Max( _label.SelectionStart, _label.SelectionEnd ) : CaretAt;
+	Sandbox.UI.Label Measure( string text )
+	{
+		if ( _measure is null )
+		{
+			_measure = AddChild( new Sandbox.UI.Label() );
+			_measure.Style.Display = Sandbox.UI.DisplayMode.None;
+			_measure.Tokenize = false;
+			_measure.IsRich = false;
+		}
+		if ( _measure.Text != text ) _measure.Text = text;
+		return _measure;
+	}
+
+	int SourceOffset( string text, int element )
+	{
+		if ( element <= 0 ) return 0;
+		var length = TextLength;
+		if ( element >= length ) return text.Length;
+		if ( length == text.Length ) return element;
+		if ( _offsets is null ) _offsets = new Dictionary<int, int>();
+		if ( _offsets.ContainsKey( element ) ) return _offsets[element];
+		var label = Measure( text );
+		// Hidden labels never lay out a selection. RemoveText slices by grapheme
+		// directly on StringInfo, even before layout. Keep the shorter side.
+		var prefix = element <= length / 2;
+		if ( prefix ) label.RemoveText( element, length - element );
+		else label.RemoveText( 0, element );
+		var offset = prefix ? label.Text.Length : text.Length - label.Text.Length;
+		if ( _offsets.Count >= 32 ) _offsets.Clear();
+		_offsets[element] = offset;
+		return offset;
+	}
+
+	int ElementOffset( int offset )
+	{
+		if ( offset <= 0 ) return 0;
+		var text = Source;
+		var length = TextLength;
+		if ( offset >= text.Length ) return length;
+		if ( length == text.Length ) return offset;
+		if ( _offsets is not null )
+			foreach ( var element in _offsets.Keys ) if ( _offsets[element] == offset ) return element;
+		return Measure( text.Substring( 0, offset ) ).TextLength;
+	}
+
+	public int CaretAt => SourceOffset( Source, CaretPosition );
+
+	// Label.HasSelection also checks whether the last paint drew the highlight.
+	// An editor selection must be readable immediately, including before focus.
+	bool RangeSelected => _label is not null && _label.SelectionStart != _label.SelectionEnd;
+	public int SelectionFrom => RangeSelected ? SourceOffset( Source, Math.Min( _label.SelectionStart, _label.SelectionEnd ) ) : CaretAt;
+	public int SelectionTo => RangeSelected ? SourceOffset( Source, Math.Max( _label.SelectionStart, _label.SelectionEnd ) ) : CaretAt;
 
 	int Most => MostLength > 0 ? Math.Min( MostLength, SuperuserUiLimits.MostCodeLength ) : SuperuserUiLimits.MostCodeLength;
 
@@ -97,7 +149,7 @@ public sealed class SuperuserCodeEntry : SuperuserEntry
 	public void LoadText( string text )
 	{
 		text = Clean( text );
-		if ( text.Length > Most ) text = text.Substring( 0, Most );
+		if ( text.Length > Most ) text = text.Substring( 0, char.IsHighSurrogate( text[Most - 1] ) ? Most - 1 : Most );
 		_history.Load( text );
 		ShowText();
 		PutCaret( 0 );
@@ -107,6 +159,7 @@ public sealed class SuperuserCodeEntry : SuperuserEntry
 	// The entry shows the history's text (the engine's own undo is never used: its history is let go)
 	void ShowText()
 	{
+		if ( _offsets is not null ) _offsets.Clear();
 		if ( (Text ?? "") != _history.Text ) Text = _history.Text;
 		ClearUndoHistory();
 	}
@@ -115,8 +168,8 @@ public sealed class SuperuserCodeEntry : SuperuserEntry
 	public void SelectRange( int start, int end )
 	{
 		if ( _label is null ) return;
-		start = Math.Clamp( start, 0, Source.Length );
-		end = Math.Clamp( end, 0, Source.Length );
+		start = ElementOffset( start );
+		end = ElementOffset( end );
 		_label.SetSelection( start, end );
 		CaretPosition = end;
 	}
@@ -125,7 +178,7 @@ public sealed class SuperuserCodeEntry : SuperuserEntry
 	public void PutCaret( int at )
 	{
 		if ( _label is not null ) _label.SetSelection( 0, 0 );
-		CaretPosition = Math.Clamp( at, 0, Source.Length );
+		CaretPosition = ElementOffset( at );
 	}
 
 	/// <summary>Replaces <paramref name="start"/> to <paramref name="end"/> with <paramref name="text"/>, as one step undo takes back; refused (false) past the most it may hold.</summary>
@@ -157,7 +210,9 @@ public sealed class SuperuserCodeEntry : SuperuserEntry
 	/// <summary>The engine changed the shown text (typing, Backspace, Delete, a paste, a drop): the change goes into the history.</summary>
 	public override void OnValueChanged()
 	{
-		_history.Become( Text ?? "", CaretPosition, RealTime.Now );
+		if ( _offsets is not null ) _offsets.Clear();
+		var text = Text ?? "";
+		if ( text != Source ) _history.Become( text, SourceOffset( text, CaretPosition ), RealTime.Now );
 		base.OnValueChanged();
 	}
 
@@ -170,8 +225,7 @@ public sealed class SuperuserCodeEntry : SuperuserEntry
 		text = Clean( text );
 		// The engine indexes selections by text element, but the limit counts UTF-16 units.
 		var available = Most - Source.Length;
-		if ( text.Length > available && _label is not null && _label.HasSelection() )
-			available += _label.GetSelectedText().Length;
+		if ( text.Length > available && RangeSelected ) available += SelectionTo - SelectionFrom;
 		if ( text.Length > available )
 		{
 			var refused = Refused;
@@ -208,11 +262,16 @@ public sealed class SuperuserCodeEntry : SuperuserEntry
 	public Rect RectAt( int at )
 	{
 		if ( _label is null || _label.Box.Rect.Width <= 0f ) return new Rect( 0, 0, 0, 0 );
-		return _label.GetCaretRect( Math.Clamp( at, 0, Source.Length ) );
+		return _label.GetCaretRect( ElementOffset( at ) );
 	}
 
 	/// <summary>The place under <paramref name="screen"/> (screen pixels; the nearest on that line), or -1.</summary>
-	public int OffsetAt( Vector2 screen ) => _label is null ? -1 : _label.GetCharacterAtScreenPosition( screen );
+	public int OffsetAt( Vector2 screen )
+	{
+		if ( _label is null ) return -1;
+		var element = _label.GetCharacterAtScreenPosition( screen );
+		return element < 0 ? -1 : SourceOffset( Source, element );
+	}
 
 	/// <summary>
 	/// Colours places <paramref name="from"/> on: <paramref name="keys"/> holds a class per character (0 to

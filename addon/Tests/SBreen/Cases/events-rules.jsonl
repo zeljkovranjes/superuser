@@ -1,0 +1,11 @@
+{"fn":"props.configure","ctx":"event","src":"on(\"props.configure\")(){let proof=2+3;}","script":"fire","expect":"fired"}
+{"fn":"props.presets","ctx":"event","src":"on(\"props.presets\")(){let proof=2+3;}","script":"fire","expect":"fired"}
+{"fn":"props.access","ctx":"event","src":"on(\"props.access\")(a0:string,a1:bool,a2:bool){let proof=2+3;}","script":"fire","expect":"fired"}
+{"fn":"props.asset","ctx":"event","src":"on(\"props.asset\")(a0:string,a1:string){let proof=2+3;}","script":"fire","expect":"fired"}
+{"fn":"props.batch","ctx":"event","src":"on(\"props.batch\")(a0:int,a1:bool){let proof=2+3;}","script":"fire","expect":"fired"}
+{"fn":"props.tool","ctx":"event","src":"on(\"props.tool\")(a0:string,a1:string,a2:bool){let proof=2+3;}","script":"fire","expect":"fired"}
+{"fn":"props.impact","ctx":"event","src":"on(\"props.impact\")(a0:bool,a1:bool,a2:bool,a3:bool,a4:bool){let proof=2+3;}","script":"fire","expect":"fired"}
+{"fn":"wire.input","ctx":"event","src":"on(\"wire.input\")(a0:string,a1:string,a2:bool,a3:bool){let proof=2+3;}","script":"fire","expect":"fired"}
+{"fn":"world.light","ctx":"event","src":"on(\"world.light\")(a0:string,a1:int,a2:bool){let proof=2+3;}","script":"fire","expect":"fired"}
+{"fn":"world.tracking","ctx":"event","src":"on(\"world.tracking\")(a0:string){let proof=2+3;}","script":"fire","expect":"fired"}
+{"fn":"permissions","ctx":"event","src":"on(\"permissions\")(){permission.declare(\"massprobe.check\",\"Check\",\"Test\",\"admin\");}","script":"fire","expect":"fired"}

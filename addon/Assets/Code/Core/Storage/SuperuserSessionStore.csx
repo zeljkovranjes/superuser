@@ -15,6 +15,10 @@ public sealed class SuperuserSessionStore : SuperuserStore
 	/// <summary>Files kept.</summary>
 	public int Count => _files.Count;
 
+	// Leave a quarter of both budgets for ranks, moderation, settings and their journals.
+	public override bool ModuleRoom( int characters ) => _files.Count + 2 <= MaximumFiles * 3 / 4
+		&& _chars + 2L * characters + 4096 <= MaximumChars * 3 / 4;
+
 	/// <summary>Every path kept (a copy).</summary>
 	public List<string> Paths() => _files.Keys.ToList();
 

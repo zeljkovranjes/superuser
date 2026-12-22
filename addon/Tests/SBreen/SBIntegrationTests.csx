@@ -25,8 +25,24 @@ public static class SBIntegrationTests
 			+ "on(\"combat.fired\")(who,key) { print(combat.read(key,\"delay\")) } on(\"combat.strike\")(who) { if combat.tag(\"bullet\") && combat.hit(\"shooter\") == who.id { event.cancel() } }" );
 		if ( SBRequirements.Problem( telemetry, new List<string> { "bodies" }, pins, false ) != "" || SBRequirements.Problem( telemetry, features, pins, false ) != "" )
 			failures.Add( "Optional motion observations must work without a game-specific body contract." );
+		var property = SBCompiler.Compile( "module \"signal\" {} on(\"join\")(p){print(game.property(p,\"YardHealth\",\"Signal\"))}" );
+		if ( SBRequirements.Problem( property, features, pins, false ) != "" ) failures.Add( "Public component reads must not require a Sandbox player adapter." );
 		var positional = SBCompiler.Compile( "module \"locator\" {} on(\"join\")(p){print(space.position(p))}" );
 		if ( SBRequirements.Problem( positional, features, pins, false ) == "" ) failures.Add( "Explicit pawn-dependent operations still require a bodies adapter." );
+		foreach ( var source in new string[] {
+			"command \"move\"(p:player) { perm:\"safe.move\"; players.teleport(p,0,0,0) }",
+			"command \"mute\"(p:player) { perm:\"safe.mute\"; players.gag(p,\"1m\",\"Spam\") }",
+			"command \"info\"(){perm:\"safe.info\";print(\"ok\")} menu.bar(\"Menu\",\"Info\",\"info\");",
+			"ui.collection(\"areas\",\"Area\",\"Parts\",spatial:true,perm:\"safe.edit\"); ui.end();",
+			"on(\"player.death\")(p,killer,weapon){print(p.name)}",
+			"on(\"prop.removed\")(p,name){print(name)}"
+		} )
+		{
+			var gated = SBCompiler.Compile( "module \"safe\" {} " + source );
+			var supported = new List<string> { "players", "menus", "contacts", "worlds", "props", "gag" };
+			if ( SBRequirements.Problem( gated, features, pins, false ) == "" || SBRequirements.Problem( gated, supported, pins, false ) != "" )
+				failures.Add( "Wrong game requirements for " + source );
+		}
 		if ( SBObservationCatalog.Scale( 1.234567, -0.000125, 1024 ) != "1.234567,-0.000125,1024"
 			|| SBObservationCatalog.Scale( 1, double.NaN, 1 ) != "" || SBObservationCatalog.Scale( double.PositiveInfinity, 1, 1 ) != ""
 			|| SBObservationCatalog.Scale( 1, 1, -1024.01 ) != "" )
@@ -47,7 +63,9 @@ public static class SBIntegrationTests
 			|| SBRequirements.Problem( playerEvents, new List<string> { "activity" }, pins, false ) != "" )
 			failures.Add( "Pickup logging accepted a veto-only game or rejected a post-event provider." );
 		var optional = SBCompiler.Compile( "module \"safe\" {} on(\"tool\")(p) { if addons.optional(\"tool/wire@r2\") { event.cancel() } }" );
-		if ( SBRequirements.Problem( optional, features, new List<string>(), true ) == "" || SBRequirements.Problem( optional, features, new List<string>(), false ) != "" ) failures.Add( "Optional dependency was not checked only for author." );
+		var available = SBCompiler.Compile( "module \"safe\" {} on(\"start\")() { print(addons.available(\"tool/wire@r2\")) }" );
+		foreach ( var probe in new List<SBProgram> { optional, available } )
+			if ( SBRequirements.Problem( probe, features, new List<string>(), true ) != "" || SBRequirements.Problem( probe, features, new List<string>(), false ) != "" ) failures.Add( "An optional dependency prevented a save or install." );
 		var reader = SBCompiler.Compile( "module \"reader\" {} on(\"join\")(player) { print(hooks.read(\"safe@1.2.0/value\")) }" );
 		var writer = SBCompiler.Compile( "module \"safe\" {version:\"1.2.0\"} on(\"join\")(player) { hooks.emit(\"value\",\"hi\") }" );
 		if ( reader.Requires != "safe" || SBHooks.Problem( reader, "safe", writer ) != "" || SBHooks.Problem( reader, "safe", null ) == "" ) failures.Add( "Incorrect module link." );

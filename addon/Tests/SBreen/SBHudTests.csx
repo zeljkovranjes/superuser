@@ -30,6 +30,11 @@ public static class SBHudTests
 		state.Apply( new SBHudPacket { Module = "vital", Kind = "notify", Text = "Changed", Seconds = 8 }, 3 );
 		state.Expire( 5 );
 		if ( state.Options != 15 || state.Notice is null || state.Notice.Text != "Changed" ) failures.Add( "An expired message erased its successor or merged options incorrectly." );
+		state.Apply( new SBHudPacket { Module = "rules", Kind = "badge", Text = "Guide", Seconds = 5, Subject = Guid.NewGuid() }, 5 );
+		var clearTags = new SBHudPacket { Module = "rules", Kind = "clearTags" };
+		state.Apply( clearTags, 5 );
+		if ( !clearTags.Valid() || state.Options != 7 || state.Badges.Count != 0 || state.Banner != banner || state.Notice is null )
+			failures.Add( "Turning off nametags should revoke names and badges without losing any meters or messages." );
 		state.Apply( new SBHudPacket { Module = "rules", Kind = "clear" }, 6 );
 		if ( state.Banner is not null || state.Options != 3 || state.Notice is null ) failures.Add( "Disabling one project must remove only its own display state." );
 		state.Expire( 11 );

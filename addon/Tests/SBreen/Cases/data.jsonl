@@ -1,0 +1,26 @@
+{"fn":"data.get","ctx":"any","script":"SBDataPlatformTests.Fields","expect":"pass"}
+{"fn":"data.set","ctx":"any","script":"SBDataPlatformTests.Fields","expect":"pass"}
+{"fn":"data.add","ctx":"any","script":"SBDataPlatformTests.Fields","expect":"pass"}
+{"fn":"data.reset","ctx":"any","script":"SBDataPlatformTests.Fields","expect":"pass"}
+{"fn":"data.server","ctx":"any","script":"SBDataPlatformTests.Fields","expect":"pass"}
+{"fn":"data.setServer","ctx":"any","script":"SBDataPlatformTests.Fields","expect":"pass"}
+{"fn":"data.addServer","ctx":"any","script":"SBDataPlatformTests.Fields","expect":"pass"}
+{"fn":"data.changed","ctx":"event","script":"SBDataPlatformTests.Fields","expect":"pass"}
+{"fn":"data.serverChanged","ctx":"event","script":"SBDataSafetyTests.Events","expect":"pass"}
+{"fn":"db.insert","ctx":"any","script":"SBDataPlatformTests.Tables","expect":"pass"}
+{"fn":"db.get","ctx":"any","script":"SBDataPlatformTests.Tables","expect":"pass"}
+{"fn":"db.set","ctx":"any","script":"SBDataPlatformTests.Tables","expect":"pass"}
+{"fn":"db.delete","ctx":"any","script":"SBDataPlatformTests.Tables","expect":"pass"}
+{"fn":"db.has","ctx":"any","script":"SBDataPlatformTests.Tables","expect":"pass"}
+{"fn":"db.count","ctx":"any","script":"SBDataPlatformTests.Tables","expect":"pass"}
+{"fn":"db.id","ctx":"any","script":"SBDataPlatformTests.Tables","expect":"pass"}
+{"fn":"db.find","ctx":"any","script":"SBDataPlatformTests.Tables","expect":"pass"}
+{"fn":"db.next","ctx":"any","script":"SBDataPlatformTests.Tables","expect":"pass"}
+{"fn":"db.top","ctx":"any","script":"SBDataPlatformTests.Tables","expect":"pass"}
+{"fn":"db.clear","ctx":"any","script":"SBDataPlatformTests.Tables","expect":"pass"}
+{"fn":"sync.get","ctx":"gui","script":"SBDataPlatformTests.Sync","expect":"pass"}
+{"fn":"sync.server","ctx":"gui","script":"SBDataPlatformTests.Sync","expect":"pass"}
+{"fn":"sync.of","ctx":"gui","script":"SBDataPlatformTests.Sync","expect":"pass"}
+{"fn":"sync.set","ctx":"any","script":"SBDataPlatformTests.Sync","expect":"pass"}
+{"fn":"sync.setFor","ctx":"any","script":"SBDataPlatformTests.Sync","expect":"pass"}
+{"fn":"sync.set","ctx":"private field shadowing","script":"SBDataPlatformTests.Shadow","expect":"pass","deny":true}

@@ -127,7 +127,7 @@ public static class SuperuserCommands
 				.OrNarrow( SuperuserPermissions.UnbanOwn ).Argument( Reason() ),
 			Change( "banip", SuperuserPermissions.BanIp, "Ban a player and the network address they joined from (dedicated servers).", anyone )
 				.Argument( Length() ).Argument( Reason() ),
-			Change( "gag", SuperuserPermissions.Gag, "Stop a player's voice and drop their public chat for a length of time.", anyone ).Argument( Length() ).Argument( Reason() ),
+			Change( "gag", SuperuserPermissions.Gag, "Mute a player's public chat and, in supported games, their voice for a length of time.", anyone ).Argument( Length() ).Argument( Reason() ),
 			Change( "ungag", SuperuserPermissions.Ungag, "Lift a player's gag.", SuperuserTargetPolicy.AnyPlayer ).Argument( Reason() ),
 			Change( "warn", SuperuserPermissions.Warn, "Warn a player; enough warnings punish on their own.", anyone ).Argument( Reason() ),
 			Change( "unwarn", SuperuserPermissions.Unwarn, "Remove one of a player's warnings; it stays in their history.", anyone )

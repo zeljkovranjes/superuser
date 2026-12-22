@@ -1,9 +1,10 @@
 // This layer shares the host ownership table. Disabling it leaves the base policy in place.
 module "antipropgriefing" {
     title: "Anti Prop Griefing",
+    version: "1.0.1",
     sidebar: false,
     author: "chomnr",
-    requires: "propprotection@1.0.0",
+    requires: "propprotection@1.0.0+",
     description: "Guards held props, duplications, tool bursts, lights and wire inputs. Requires Prop Protection."
 }
 

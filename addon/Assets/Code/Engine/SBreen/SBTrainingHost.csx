@@ -24,6 +24,7 @@ public sealed class SBTrainingHost
 	long _serial;
 	List<string> _waiting = new List<string>();
 	bool _off;
+	bool _preview;
 	List<string> _entries = new List<string>();
 	SuperuserRateLimiter _limit = new SuperuserRateLimiter( 32, 16 );
 
@@ -49,8 +50,20 @@ public sealed class SBTrainingHost
 	{
 		if ( !Host() || !script.Registry || !SBTrainingWire.Hex( script.ReleaseHash, 64 )
 			|| string.IsNullOrEmpty( script.ReleaseBuild ) || script.State.IsMigrated || Current( script ) is not null ) return;
-		Active.Add( new SBTrainingHost { _script = script, _optOut = script.Program.Id + ".training_opt_out" } );
+		Active.Add( new SBTrainingHost { _script = script, _optOut = script.Program.Id + ".training_opt_out", _preview = script.Starting } );
 		Refresh( script );
+	}
+
+	// Read and validate the grant before start, but never touch the relay's mailbox, owner
+	// or heartbeat until the whole set is durable. Reuse the session returned by epoch().
+	public static void Connect( SBInstance script )
+	{
+		var host = Current( script );
+		if ( host is null ) { Start( script ); return; }
+		if ( !host._preview ) return;
+		host._preview = false;
+		host._next = 0;
+		host.Check( Now(), true );
 	}
 
 	public static void Refresh( SBInstance script )
@@ -89,7 +102,7 @@ public sealed class SBTrainingHost
 		_waiting.Clear();
 		_entries.Clear();
 		_script.DropSamples();
-		try { FileSystem.Data.WriteAllText( Live, flush ? Heartbeat( Now(), "flush" ) : "stop" ); }
+		try { if ( !_preview ) FileSystem.Data.WriteAllText( Live, flush ? Heartbeat( Now(), "flush" ) : "stop" ); }
 		catch ( Exception ) { /* A lost heartbeat also expires at the relay. */ }
 		_session = "";
 	}
@@ -127,7 +140,7 @@ public sealed class SBTrainingHost
 			if ( renew ) _next = now + 1000;
 			if ( _script.State.Settings.Registry.Value( _optOut ) != "false" )
 			{
-				if ( !_off ) Withdraw();
+				if ( !_preview && !_off ) Withdraw();
 				return false;
 			}
 			_off = false;
@@ -149,12 +162,16 @@ public sealed class SBTrainingHost
 				_epoch = epoch;
 				_scope = scope;
 				_session = Guid.NewGuid().ToString( "N" );
-				FileSystem.Data.WriteAllText( Owner, _script.Program.Id );
+				if ( !_preview ) FileSystem.Data.WriteAllText( Owner, _script.Program.Id );
 				_wire = new SBTrainingWire( text, grant["salt"].GetValue<string>(), SuperuserReplayMap.Key( Game.ActiveScene ), Game.Ident ?? "" );
 				renew = true;
 			}
 			_until = Math.Min( grant["expires"].GetValue<long>(), grant["stamp"].GetValue<long>() + 3000 );
-			if ( renew ) FileSystem.Data.WriteAllText( Live, Heartbeat( now, "active" ) );
+			if ( renew && !_preview )
+			{
+				if ( _script.Starting ) FileSystem.Data.WriteAllText( Owner, _script.Program.Id );
+				FileSystem.Data.WriteAllText( Live, Heartbeat( now, "active" ) );
+			}
 			return true;
 		}
 		catch ( Exception ) { Close( false ); return false; }

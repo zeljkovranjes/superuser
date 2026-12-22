@@ -76,6 +76,7 @@ public sealed class SBAddons
 		inventory._host = host;
 		inventory._next = RealTime.Now + 5f;
 		inventory.Features.Add( "game:" + (Game.Ident ?? "").ToLowerInvariant() );
+		if ( host.State.Dispatcher.Find( "gag" )?.Disabled == false ) inventory.Features.Add( "gag" );
 		if ( host.Adapter is not null ) host.Adapter.ScriptExports( inventory );
 		inventory.Pins.Sort();
 		runtime.Inventory = inventory;

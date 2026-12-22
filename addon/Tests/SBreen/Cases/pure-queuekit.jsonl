@@ -1,0 +1,50 @@
+{"fn":"queue.valid","ctx":"pure","src":"SBQueueKitTests.csx:46  Check( f, \"queue.valid\", B( true ), T( \"\" ) );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"queue.count","ctx":"pure","src":"SBQueueKitTests.csx:53  Check( f, \"queue.count\", I( 0 ), T( \"\" ) );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"queue.push","ctx":"pure","src":"SBQueueKitTests.csx:57  var q = Call( \"queue.push\", T( \"\" ), T( \"first\" ) );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"queue.peek","ctx":"pure","src":"SBQueueKitTests.csx:60  Check( f, \"queue.peek\", T( \"first\" ), q );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"queue.pop","ctx":"pure","src":"SBQueueKitTests.csx:64  Check( f, \"queue.pop\", T( \"4:true;\" ), q );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"queue.take","ctx":"pure","src":"SBQueueKitTests.csx:70  Check( f, \"queue.take\", T( \"1:a;1:b;\" ), abc, I( 2 ) );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"queue.drop","ctx":"pure","src":"SBQueueKitTests.csx:75  Check( f, \"queue.drop\", T( \"1:c;\" ), abc, I( 2 ) );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"queue.push_bounded","ctx":"pure","src":"SBQueueKitTests.csx:79  Check( f, \"queue.push_bounded\", T( \"1:b;1:c;1:d;\" ), abc, T( \"d\" ), I( 3 ) );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"queue.interleave","ctx":"pure","src":"SBQueueKitTests.csx:84  Check( f, \"queue.interleave\", T( \"1:a;1:1;1:b;1:2;1:c;\" ), abc, T( \"1:1;1:2;\" ) );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"queue.batch_count","ctx":"pure","src":"SBQueueKitTests.csx:88  Check( f, \"queue.batch_count\", I( 0 ), T( \"\" ), I( 2 ) );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"queue.batch_at","ctx":"pure","src":"SBQueueKitTests.csx:90  Check( f, \"queue.batch_at\", T( \"1:a;1:b;\" ), abc, I( 2 ), I( 0 ) );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"deque.push_front","ctx":"pure","src":"SBQueueKitTests.csx:98  Check( f, \"deque.push_front\", T( \"1:z;1:a;1:b;1:c;\" ), abc, T( \"z\" ) );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"deque.peek_back","ctx":"pure","src":"SBQueueKitTests.csx:100  Check( f, \"deque.peek_back\", T( \"c\" ), abc );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"deque.pop_back","ctx":"pure","src":"SBQueueKitTests.csx:102  Check( f, \"deque.pop_back\", T( \"1:a;1:b;\" ), abc );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"deque.take_back","ctx":"pure","src":"SBQueueKitTests.csx:104  Check( f, \"deque.take_back\", T( \"1:b;1:c;\" ), abc, I( 2 ) );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"deque.drop_back","ctx":"pure","src":"SBQueueKitTests.csx:106  Check( f, \"deque.drop_back\", T( \"1:a;\" ), abc, I( 2 ) );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"deque.push_front_bounded","ctx":"pure","src":"SBQueueKitTests.csx:108  Check( f, \"deque.push_front_bounded\", T( \"1:z;1:a;1:b;\" ), abc, T( \"z\" ), I( 3 ) );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"deque.rotate","ctx":"pure","src":"SBQueueKitTests.csx:110  Check( f, \"deque.rotate\", T( \"1:b;1:c;1:a;\" ), abc, I( 1 ) );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"stack.dup","ctx":"pure","src":"SBQueueKitTests.csx:116  Check( f, \"stack.dup\", T( \"1:a;1:b;1:c;1:c;\" ), abc );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"stack.swap","ctx":"pure","src":"SBQueueKitTests.csx:119  Check( f, \"stack.swap\", T( \"1:a;1:c;1:b;\" ), abc );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"stack.over","ctx":"pure","src":"SBQueueKitTests.csx:121  Check( f, \"stack.over\", T( \"1:a;1:b;1:c;1:b;\" ), abc );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"stack.rot","ctx":"pure","src":"SBQueueKitTests.csx:123  Check( f, \"stack.rot\", T( \"1:b;1:c;1:a;\" ), abc );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"stack.peek_at","ctx":"pure","src":"SBQueueKitTests.csx:125  Check( f, \"stack.peek_at\", T( \"c\" ), abc, I( 0 ) );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"stack.replace_top","ctx":"pure","src":"SBQueueKitTests.csx:129  Check( f, \"stack.replace_top\", T( \"1:a;1:b;1:z;\" ), abc, T( \"z\" ) );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"stack.unwind","ctx":"pure","src":"SBQueueKitTests.csx:131  Check( f, \"stack.unwind\", T( \"1:a;1:b;\" ), T( \"1:a;1:b;1:c;1:d;\" ), T( \"b\" ) );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"waitlist.join","ctx":"pure","src":"SBQueueKitTests.csx:135  Check( f, \"waitlist.join\", T( \"1:a;1:b;1:c;1:d;\" ), abc, T( \"d\" ) );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"waitlist.leave","ctx":"pure","src":"SBQueueKitTests.csx:138  Check( f, \"waitlist.leave\", T( \"1:a;1:c;\" ), abc, T( \"b\" ) );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"waitlist.position","ctx":"pure","src":"SBQueueKitTests.csx:140  Check( f, \"waitlist.position\", I( 1 ), abc, T( \"a\" ) );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"waitlist.prioritize","ctx":"pure","src":"SBQueueKitTests.csx:143  Check( f, \"waitlist.prioritize\", T( \"1:c;1:a;1:b;\" ), abc, T( \"c\" ) );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"waitlist.bump","ctx":"pure","src":"SBQueueKitTests.csx:147  Check( f, \"waitlist.bump\", T( \"1:c;1:a;1:b;\" ), abc, T( \"c\" ), I( 5 ) );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"waitlist.next_after","ctx":"pure","src":"SBQueueKitTests.csx:150  Check( f, \"waitlist.next_after\", T( \"c\" ), abc, T( \"b\" ) );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"waitlist.prev_before","ctx":"pure","src":"SBQueueKitTests.csx:154  Check( f, \"waitlist.prev_before\", T( \"c\" ), abc, T( \"a\" ) );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"waitlist.ready_batch","ctx":"pure","src":"SBQueueKitTests.csx:157  Check( f, \"waitlist.ready_batch\", T( \"1:a;1:c;\" ), T( \"1:a;1:b;1:c;1:d;\" ), T( \"1:d;1:c;1:a;\" ), I( 2 ) );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"waitlist.defer_unready","ctx":"pure","src":"SBQueueKitTests.csx:159  Check( f, \"waitlist.defer_unready\", T( \"1:a;1:c;1:b;\" ), abc, T( \"1:c;1:a;\" ) );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"waitlist.deal","ctx":"pure","src":"SBQueueKitTests.csx:160  Check( f, \"waitlist.deal\", T( \"1:a;1:c;\" ), T( \"1:a;1:b;1:c;1:d;\" ), I( 2 ), I( 0 ) );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"pack.of","ctx":"pure","src":"SBQueueKitTests.csx:165  Check( f, \"pack.of\", T( \"\" ) );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"pack.repeat","ctx":"pure","src":"SBQueueKitTests.csx:167  Check( f, \"pack.repeat\", T( \"1:7;1:7;1:7;\" ), I( 7 ), I( 3 ) );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"pack.range","ctx":"pure","src":"SBQueueKitTests.csx:170  Check( f, \"pack.range\", T( \"2:10;1:7;1:4;\" ), I( 10 ), I( 3 ), I( -3 ) );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"pack.last_index","ctx":"pure","src":"SBQueueKitTests.csx:174  Check( f, \"pack.last_index\", I( 2 ), dupes, T( \"a\" ) );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"pack.find_prefix","ctx":"pure","src":"SBQueueKitTests.csx:177  Check( f, \"pack.find_prefix\", I( 1 ), prefixed, T( \"admin:\" ) );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"pack.remove_all","ctx":"pure","src":"SBQueueKitTests.csx:180  Check( f, \"pack.remove_all\", T( \"1:a;1:a;\" ), dupes, T( \"b\" ) );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"pack.replace_all","ctx":"pure","src":"SBQueueKitTests.csx:181  Check( f, \"pack.replace_all\", T( \"1:a;1:9;1:a;1:9;1:9;\" ), dupes, T( \"b\" ), I( 9 ) );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"pack.dedupe_runs","ctx":"pure","src":"SBQueueKitTests.csx:183  Check( f, \"pack.dedupe_runs\", T( \"1:a;1:b;1:a;1:b;\" ), dupes );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"pack.frequencies","ctx":"pure","src":"SBQueueKitTests.csx:184  Check( f, \"pack.frequencies\", T( \"{\\\"a\\\":\\\"2\\\",\\\"b\\\":\\\"3\\\"}\" ), dupes );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"pack.mode","ctx":"pure","src":"SBQueueKitTests.csx:186  Check( f, \"pack.mode\", T( \"b\" ), dupes );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"pack.same_bag","ctx":"pure","src":"SBQueueKitTests.csx:189  Check( f, \"pack.same_bag\", B( true ), T( \"1:a;1:b;1:a;\" ), T( \"1:b;1:a;1:a;\" ) );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"pack.sort_numbers","ctx":"pure","src":"SBQueueKitTests.csx:191  Check( f, \"pack.sort_numbers\", T( \"2:-3;1:2;2:10;4:10.0;\" ), T( \"2:10;1:2;4:10.0;2:-3;\" ) );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"pack.sort_by","ctx":"pure","src":"SBQueueKitTests.csx:194  Check( f, \"pack.sort_by\", T( \"3:bob;3:ada;3:cye;\" ), T( \"3:ada;3:bob;3:cye;\" ), T( \"2:10;1:2;2:20;\" ), B( true ) );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"pack.shuffle","ctx":"pure","src":"SBQueueKitTests.csx:199  var s1 = Call( \"pack.shuffle\", abc, I( 7 ) );","script":"SBQueueKitTests.Run","expect":"pass"}
+{"fn":"pack.weighted_pick","ctx":"pure","src":"SBQueueKitTests.csx:203  Check( f, \"pack.weighted_pick\", T( \"b\" ), T( \"1:a;1:b;1:c;\" ), T( \"1:0;1:2;1:6;\" ), N( 0 ) );","script":"SBQueueKitTests.Run","expect":"pass"}

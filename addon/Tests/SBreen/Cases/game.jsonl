@@ -1,0 +1,29 @@
+{"fn":"bind.key","ctx":"view","script":"SBMenuTests.Entries","expect":"pass"}
+{"fn":"menu.context","ctx":"view","script":"SBMenuTests.Entries","expect":"pass"}
+{"fn":"menu.context","ctx":"native request: grants, permission, distance, sight, ownership, vanish","script":"engine","exercise":"menu.guards","src":"module \"massprobe\" {} on(\"permissions\")(){permission.declare(\"massprobe.accept\",\"Probe\",\"Record click\",\"player\");permission.declare(\"massprobe.staff\",\"Staff\",\"Private action\",\"admin\")} command \"inspect\"(){perm:\"massprobe.accept\";print(\"approved\")} command \"staff\"(){perm:\"massprobe.staff\";print(\"private\")} menu.context(\"Inspect\",\"inspect\") menu.context(\"Staff\",\"staff\") menu.context(\"Target\",\"inspect\",\"person\",\"player\") on(\"prop.removed\")(p,name){if name != \"Menu guard sample\" {print(name)}}","expect":"pass"}
+{"fn":"menu.bar","ctx":"view","script":"SBMenuTests.Entries","expect":"pass"}
+{"fn":"menu.tab","ctx":"view","script":"SBMenuTests.Entries","expect":"pass"}
+{"fn":"bind.key","ctx":"reserved key, conflict and stale grant","script":"SBMenuTests.Authorization","expect":"pass","deny":true}
+{"fn":"menu.context","ctx":"distance, occlusion, ownership, visibility, immunity and target","script":"SBMenuTests.Authorization","expect":"pass","deny":true}
+{"fn":"menu.bar","ctx":"foreign commands, malformed labels, overflow and stale offers","script":"SBMenuTests.Authorization","expect":"pass","deny":true}
+{"fn":"menu.tab","ctx":"unavailable and non-panel surfaces","script":"SBMenuTests.Authorization","expect":"pass","deny":true}
+{"fn":"game.property","ctx":"any","script":"expr","src":"game.property(people.at(0),\"Player\",\"MaxHealth\") != \"\"","expect":"true"}
+{"fn":"game.property","ctx":"private properties and nonliteral requests","script":"SBMenuTests.Fields","expect":"pass","deny":true}
+{"fn":"tag.world","ctx":"any","script":"engine","src":"module \"massprobe\" {} gui.surface(\"pin\",layer:\"world\") on(\"gui.render\")(s){gui.text(s)} on(\"permissions\")(){permission.declare(\"massprobe.read\",\"Probe\",\"Read probe\",\"player\")} command \"test\"(){perm:\"massprobe.read\";print(tag.world(\"site\",\"pin\",\"1,2,3\"));print(tag.remove(\"site\"));print(tag.remove(\"site\"))}","command":"massprobe.test","expect":"true\ntrue\nfalse"}
+{"fn":"tag.remove","ctx":"any","script":"engine","src":"module \"massprobe\" {} gui.surface(\"pin\",layer:\"world\") on(\"gui.render\")(s){gui.text(s)} on(\"permissions\")(){permission.declare(\"massprobe.read\",\"Probe\",\"Read probe\",\"player\")} command \"test\"(){perm:\"massprobe.read\";print(tag.world(\"site\",\"pin\",\"1,2,3\"));print(tag.remove(\"site\"));print(tag.remove(\"site\"))}","command":"massprobe.test","expect":"true\ntrue\nfalse"}
+{"fn":"tag.remove","ctx":"not owned","script":"engine","src":"module \"massprobe\" {} on(\"permissions\")(){permission.declare(\"massprobe.read\",\"Probe\",\"Read probe\",\"player\")} command \"test\"(){perm:\"massprobe.read\";print(tag.remove(\"missing\"))}","command":"massprobe.test","expect":"false","deny":true}
+{"fn":"tag.player","ctx":"any","script":"engine","src":"module \"massprobe\" {} gui.surface(\"badge\",layer:\"nameplate\") on(\"gui.render\")(s){gui.text(s)} on(\"permissions\")(){permission.declare(\"massprobe.read\",\"Probe\",\"Read probe\",\"player\")} command \"test\"(){perm:\"massprobe.read\";print(tag.player(\"pilot\",\"badge\",caller,3))}","command":"massprobe.test","expect":"true"}
+{"fn":"tag.prop","ctx":"owned prop wire format","script":"SBMenuTests.Tags","expect":"pass"}
+{"fn":"tag.prop","ctx":"owned prop","script":"tag","exercise":"tag.prop","src":"module \"massprobe\" {} gui.surface(\"pin\",layer:\"world\") on(\"gui.render\")(s){gui.text(\"Observed supply\")} on(\"spawnInfo.placed\")(p,n){ if n==2 {print(tag.prop(\"left\",\"pin\",scene.created(0),15,512,0));print(tag.prop(\"right\",\"pin\",scene.created(1),15,512,0));}}","expect":"pass"}
+{"fn":"tag.prop","ctx":"stale prop","script":"engine","src":"module \"massprobe\" {} gui.surface(\"pin\",layer:\"world\") on(\"gui.render\")(s){gui.text(s)} on(\"permissions\")(){permission.declare(\"massprobe.read\",\"Probe\",\"Read probe\",\"player\")} command \"test\"(){perm:\"massprobe.read\";print(tag.prop(\"lost\",\"pin\",\"stale-key\"))}","command":"massprobe.test","expect":"false","deny":true}
+{"fn":"tag.world","ctx":"invalid geometry, lifetime, distance and height","script":"SBMenuTests.Tags","expect":"pass","deny":true}
+{"fn":"tag.player","ctx":"foreign player and wrong surface layer","script":"SBMenuTests.Tags","expect":"pass","deny":true}
+{"fn":"player.death","ctx":"event","src":"on(\"player.death\")(victim:player,killer:string,weapon:string){print(weapon)}","script":"fire","expect":"fired"}
+{"fn":"weapon.fired","ctx":"event","src":"on(\"weapon.fired\")(p:player,weapon:string){print(weapon)}","script":"fire","expect":"fired"}
+{"fn":"weapon.reload","ctx":"event","src":"on(\"weapon.reload\")(p:player,weapon:string){print(weapon)}","script":"fire","expect":"fired"}
+{"fn":"player.use","ctx":"event","src":"on(\"player.use\")(p:player){print(1)}","script":"fire","expect":"fired"}
+{"fn":"vehicle.enter","ctx":"event","src":"on(\"vehicle.enter\")(p:player){print(2)}","script":"fire","expect":"fired"}
+{"fn":"vehicle.exit","ctx":"event","src":"on(\"vehicle.exit\")(p:player){print(3)}","script":"fire","expect":"fired"}
+{"fn":"prop.removed","ctx":"event","src":"on(\"prop.removed\")(p:player,label:string){print(label)}","script":"fire","expect":"fired"}
+{"fn":"chat.typing","ctx":"event","src":"on(\"chat.typing\")(p:player,typing:bool){print(typing)}","script":"fire","expect":"fired"}
+{"fn":"game.state","ctx":"event","src":"on(\"game.state\")(phase:string){print(phase)}","script":"fire","expect":"fired"}

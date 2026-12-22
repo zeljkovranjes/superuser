@@ -214,7 +214,7 @@ public sealed class SuperuserJournal
 
 	string Write( SuperuserStore store, SuperuserJournalChange change, SuperuserAuditEntry outcome )
 	{
-		var refused = Refusal();
+		var refused = Refusal( store.JournalLimit() );
 		if ( refused is not null ) return refused;
 		string text;
 		try
@@ -231,6 +231,7 @@ public sealed class SuperuserJournal
 		_sequence++;
 		var failed = store.Write( path, text );
 		if ( failed is null && store.Read( path ) != text ) failed = "it didn't read back as written.";
+		if ( failed is null && change?.IsModuleFile != true ) failed = store.Journaled( path, text, change?.IsClaim == true );
 		if ( failed is not null )
 		{
 			// Never leave a refused change to be replayed: blank it (a blank file replays as nothing), then remove it
@@ -247,17 +248,17 @@ public sealed class SuperuserJournal
 	}
 
 	// Why no file may be written now, or null
-	string Refusal()
+	string Refusal( int limit )
 	{
 		if ( _overflow ) return $"{Folder}/ holds too many files for Superuser to journal changes safely.";
 		if ( _markBroken ) return "The journal mark can't be saved: " + _mark.Error;
-		if ( _waiting.Count < MaximumFiles )
+		if ( _waiting.Count < limit )
 		{
 			_full = false;
 			return null;
 		}
 
-		if ( !_full ) _warnings.Add( $"The journal holds {MaximumFiles} changes not yet saved: new changes are refused until saving catches up." );
+		if ( !_full ) _warnings.Add( $"The journal holds {limit} changes not yet saved: new changes are refused until saving catches up." );
 		_full = true;
 		return $"{_waiting.Count} changes are still waiting to be saved; try again once saving catches up.";
 	}

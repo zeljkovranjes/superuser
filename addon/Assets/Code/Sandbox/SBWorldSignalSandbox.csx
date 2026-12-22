@@ -21,13 +21,14 @@ public sealed class SBWorldSignalSandbox : SBWorldSignalGame
 		Host = host;
 		Adapter = host.Adapter as SuperuserSandboxAdapter;
 		Objects = new SBWorldSignalScene( this );
-		WatchFire = script.ListensAfterRun( "combat.fired" );
+		if ( script.Program.Capabilities.Contains( "tag:prop" ) ) Adapter.Observations[script] = Objects;
+		WatchFire = script.ListensAfterRun( "combat.fired" ) || script.ListensAfterRun( "weapon.fired" ) || script.ListensAfterRun( "weapon.reload" );
 		WatchAmmo = script.ListensAfterRun( "combat.ammo" );
 		WatchGrips = script.ListensAfterRun( "gripState.request" ) || script.ListensAfterRun( "gripState.settled" ) || script.ListensAfterRun( "gripState.dropped" ) || script.ListensAfterRun( "observe.grab" );
 		WatchProjectiles = script.ListensAfterRun( "observe.projectile" );
 		foreach ( var handler in script.Program.Events )
 		{
-			if ( !SBWorldSignalCatalog.Uses( handler.Name ) || !script.ListensAfterRun( handler.Name ) ) continue;
+			if ( !SBWorldSignalCatalog.Uses( handler.Name ) && !SBMenuCatalog.Combat( handler.Name ) || !script.ListensAfterRun( handler.Name ) ) continue;
 			Hub = SBWorldSignalHub.Join( this );
 			break;
 		}
@@ -35,6 +36,7 @@ public sealed class SBWorldSignalSandbox : SBWorldSignalGame
 
 	public override void Stop()
 	{
+		if ( Adapter is not null && Script is not null ) Adapter.Observations.Remove( Script );
 		if ( Release is not null && Release.IsValid() ) Release.End();
 		Release = null;
 		Hub?.Leave( this );

@@ -1,0 +1,62 @@
+// Compiled only in the disposable test copy. Supply native inputs, never script results.
+public static class SBCaseLive
+{
+	public const string Owner = "90071996842377217";
+	public const string Guest = "90071996842377218";
+
+	public static string Exercise( SBInstance instance, string exercise )
+	{
+		var state = instance.State;
+		var caller = state.FindPlayer( Owner );
+		var guest = state.FindPlayer( Guest );
+		if ( exercise == "tag.prop" ) return SBTagCase.Prop( instance );
+		if ( exercise == "menu.guards" ) return SBMenuCase.Guards( instance );
+		if ( exercise == "rules" )
+		{
+			var decision = new SBPropDecision();
+			instance.Binding.Decide( "props.batch", Guest, "spawn", new List<SBValue> { SBDataValue.Int( 15 ), SBDataValue.Bool( false ) }, decision );
+			instance.Binding.Decide( "props.asset", Guest, "spawn", new List<SBValue> { SBDataValue.Text( "model" ), SBDataValue.Text( "models/dev/box.vmdl" ) }, decision );
+			instance.Binding.Decide( "world.light", Guest, "light", new List<SBValue> { SBDataValue.Text( "lamp" ), SBDataValue.Int( 1 ), SBDataValue.Bool( true ) }, decision );
+			return decision.Reason + "|" + decision.Maximum;
+		}
+		if ( exercise == "query" )
+		{
+			var table = SBTableQuery.Read( state, caller, instance.Program.Id, "list", Guest );
+			return table["rows"][0]["label"].GetValue<string>() + "|" + table["meter"]["percent"].GetValue<int>() + "|" + table["metrics"]["score"].GetValue<string>() + "|" + ((JsonArray)table["rows"]).Count;
+		}
+		if ( exercise == "chat" )
+		{
+			var message = new SBChatMessage { Sender = Guest, Text = "Hi", Segments = SBChatText.Plain( "Hi" ) };
+			instance.Chat = message;
+			try { instance.Observer( "chat.send", new List<SBValue> { new SBValue( "msg", "" ) }, guest ); }
+			finally { instance.Chat = null; }
+			return (message.Cancelled ? "cancelled" : "sent") + "|" + SBChatText.Body( message.Segments );
+		}
+		if ( exercise == "motion" )
+		{
+			var now = SBDataValue.Number( RealTime.NowDouble );
+			instance.Observer( "motion.sample", new List<SBValue> { new SBValue( "player", Guest ), now } );
+			instance.Observer( "motion.tick", new List<SBValue> { now } );
+			return null;
+		}
+		if ( exercise == "activity" )
+		{
+			instance.Observer( "player.spawned", new List<SBValue> { new SBValue( "player", Guest ), SBDataValue.Bool( false ) } );
+			return instance.IncludeActivity.ToString();
+		}
+		if ( exercise.StartsWith( "contact." ) )
+		{
+			const string data = "{\"id\":\"room\",\"name\":\"Lab\",\"shape\":\"box:-80,-80,0;80,80,128\",\"parts\":[{\"enabled\":true,\"type\":\"weight\",\"config\":{\"scale\":\"2\",\"enabled\":\"true\",\"users\":\"90071996842377218\"}}]}";
+			var row = new SBContactRow( SuperuserJson.Parse( data ), Owner, data );
+			var contacts = instance.Contacts;
+			var subject = new SBContactSubject { Actor = guest, Row = row, Family = "prop", Root = contacts.Host.Adapter.Body( guest ), Entered = RealTime.Now };
+			var scope = new SBContactScope( contacts, subject, row, guest, exercise, exercise == "contact.attempt" ? "damage.in" : "enter" );
+			scope.Asset = "pvp";
+			scope.Other = caller;
+			contacts.Dispatch( scope );
+			if ( exercise == "contact.attempt" ) return (scope.Denied ? "deny" : "allow") + "|" + scope.Scale;
+			return scope.Terminal;
+		}
+		throw new Exception( "Unknown fixture " + exercise );
+	}
+}

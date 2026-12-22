@@ -8,11 +8,17 @@ public sealed class SBParser : SBReader
 	List<SBNode> _views = new List<SBNode>();
 	Dictionary<string, SBToken> _settings = new Dictionary<string, SBToken>();
 	HashSet<string> _commands = new HashSet<string>();
+	StringBuilder _gui;
+	bool _guiWarning;
+	int _guiLine = 1;
+	int _guiLineStart;
 
 	public SBParser( string source, SBResult result )
 	{
 		_source = source;
-		Tokens = new SBLexer( source ).Scan();
+		var lexer = new SBLexer( source );
+		Tokens = lexer.Scan();
+		Extended = lexer.Extended;
 		_result = result;
 	}
 
@@ -47,8 +53,10 @@ public sealed class SBParser : SBReader
 				else if ( Take( "command" ) ) Command();
 				else if ( Take( "on" ) ) Event();
 				else if ( Take( "picker" ) ) Picker();
-				else if ( Code == "ui" || Code == "chat" ) View();
-				else throw new Exception( Here.At + "Expected settings, command, on, picker callback or an approved UI declaration." );
+				else if ( Take( "data" ) ) Schema( false );
+				else if ( Take( "table" ) ) Schema( true );
+				else if ( ViewRoot( Code ) ) View();
+				else throw new Exception( Here.At + "Expected settings, data, table, command, on, picker or an approved UI or game declaration." );
 				Take( ";" );
 			}
 			catch ( Exception error )
@@ -61,7 +69,7 @@ public sealed class SBParser : SBReader
 				while ( Here.Kind != "eof" )
 				{
 					var code = Code;
-					if ( Index > begin && braces == 0 && (code == "command" || code == "settings" || code == "when" || code == "on" || code == "picker" || code == "ui" || code == "chat") ) break;
+					if ( Index > begin && braces == 0 && (code == "command" || code == "settings" || code == "when" || code == "on" || code == "picker" || code == "data" || code == "table" || ViewRoot( code )) ) break;
 					if ( code == "{" ) braces++;
 					if ( code == "}" && braces > 0 ) braces--;
 					Index++;
@@ -69,6 +77,8 @@ public sealed class SBParser : SBReader
 			}
 		}
 		new SBChecker( _program, _result ).Validate( _views );
+		if ( Extended ) _program.MinSuperuser = SBProgram.Platform;
+		if ( _gui is not null ) ProjectGui();
 		if ( _program.Capabilities.Count > 256 ) throw new Exception( Tokens[1].At + "At most 256 capabilities fit a registry listing." );
 		foreach ( var capability in _program.Capabilities )
 			if ( capability.Length > 176 ) throw new Exception( Tokens[1].At + "Capability exceeds 176 characters. Use a shorter domain or identifier." );
@@ -80,6 +90,152 @@ public sealed class SBParser : SBReader
 			catch ( Exception error ) { SBCompiler.Report( _result, "error", _settings[item.Name].At + error.Message ); }
 		}
 		return _program;
+	}
+
+	static bool ViewRoot( string name ) => name == "ui" || name == "chat" || name == "gui" || name == "bind" || name == "menu" || name == "tag";
+
+	void Schema( bool table )
+	{
+		Extended = true;
+		var site = Here;
+		var scope = Read( table ? "string" : "word" );
+		var data = _program.Data;
+		Dictionary<string, SBDataField> fields;
+		if ( table )
+		{
+			if ( !IsId( scope ) || scope.Length > 32 || scope == "server" || scope == "player" || data.Tables.ContainsKey( scope ) || data.Tables.Count >= 16 )
+				throw new Exception( site.At + "Use up to 16 unique lowercase table names of 1–32 characters, not player or server." );
+			fields = new Dictionary<string, SBDataField>();
+			data.Tables.Add( scope, fields );
+			_program.Capabilities.Add( "table:" + scope );
+		}
+		else if ( scope == "player" ) fields = data.Player;
+		else if ( scope == "server" ) fields = data.Server;
+		else throw new Exception( site.At + "Use data player or data server." );
+		Need( "{" );
+		if ( Code == "}" ) throw new Exception( Here.At + "Declare at least one field." );
+		while ( !Take( "}" ) )
+		{
+			var key = Here;
+			var name = Read( "word" );
+			if ( !IsId( name ) || name.Length > 32 || fields.ContainsKey( name ) || fields.Count >= 32 )
+				throw new Exception( key.At + "Use up to 32 unique lowercase field names of 1–32 characters." );
+			Need( ":" );
+			var field = new SBDataField { Name = name, Kind = Primitive() };
+			var value = field.Kind == "bool" ? "false" : field.Kind == "string" ? "" : "0";
+			if ( !table )
+			{
+				Need( "=" );
+				value = DefaultValue( field.Kind, "" );
+				if ( value.Length > 512 ) throw new Exception( key.At + "Data defaults may contain at most 512 characters." );
+			}
+			field.Default = new SBValue( field.Kind, value );
+			if ( Take( "@" ) ) Annotation( field, table );
+			if ( Code == "@" ) throw new Exception( Here.At + "Use a single field annotation." );
+			fields.Add( name, field );
+			if ( !table ) _program.Capabilities.Add( "data:" + scope + "." + name + ":" + (field.Audience == "" ? "host" : field.Audience) );
+			if ( !Take( "," ) ) Take( ";" );
+		}
+	}
+
+	void Annotation( SBDataField field, bool table )
+	{
+		if ( table )
+		{
+			Need( "index" );
+			field.Indexed = true;
+			return;
+		}
+		Need( "sync" );
+		Need( "(" );
+		var site = Here;
+		var audience = Read( "string" );
+		Need( ")" );
+		if ( audience == "none" ) return;
+		if ( audience != "everyone" && audience != "owner" && audience != "staff"
+			&& !(audience.StartsWith( "perm:" + _program.Id + "." ) && SuperuserKey.IsValid( audience.Substring( 5 ) )) )
+			throw new Exception( site.At + "Sync to none, owner, staff, everyone or perm:" + _program.Id + ".key." );
+		if ( audience.StartsWith( "perm:" ) && !_program.Permissions.Contains( audience.Substring( 5 ) ) )
+			_program.Permissions.Add( audience.Substring( 5 ) );
+		field.Audience = audience;
+	}
+
+	// Emit only the lexed program. Comments (including in interpolated expressions)
+	// are not client code, and access rules stay on the authoritative host.
+	void GuiPart( int first, bool surface )
+	{
+		_gui ??= new StringBuilder();
+		var previousWord = false;
+		for ( int i = first; i < Index; i++ )
+		{
+			var token = Tokens[i];
+			if ( surface && token.Kind == "word" && token.Text == "perm" && Tokens[i + 1].Text == ":" )
+			{
+				if ( !_guiWarning ) SBCompiler.Report( _result, "warning", token.At + "Players can read panel code. Keep secrets in server handlers." );
+				_guiWarning = true;
+				// The permission can be first, last, or the only intervening named option.
+				var depth = 0;
+				i += 2;
+				while ( i < Index - 1 )
+				{
+					var item = Tokens[i];
+					if ( item.Kind == "symbol" )
+					{
+						if ( item.Text == "(" ) depth++;
+						if ( item.Text == ")" ) depth--;
+						if ( item.Text == "," && depth == 0 ) break;
+					}
+					i++;
+				}
+				if ( i == Index - 1 ) i--;
+				continue;
+			}
+			// A runtime error names the author's line, even when server handlers or
+			// comments have been omitted. Keep columns where projection allows it.
+			if ( token.Line > _guiLine )
+			{
+				_gui.Append( '\n', token.Line - _guiLine );
+				_guiLine = token.Line;
+				_guiLineStart = _gui.Length;
+				previousWord = false;
+			}
+			var word = token.Kind == "word" || token.Kind == "number";
+			var padding = token.Column - 1 - (_gui.Length - _guiLineStart);
+			if ( _guiLine > 1 && padding > 0 ) _gui.Append( ' ', padding );
+			else if ( previousWord && word ) _gui.Append( " " );
+			previousWord = word;
+			if ( token.Kind == "string" ) _gui.Append( SBLexer.Quote( token.Text ) );
+			else if ( token.Text == "$(" || token.Text == "$)" ) _gui.Append( token.Text[1] );
+			else _gui.Append( token.Text );
+		}
+	}
+
+	// The client needs type information, never a server default, private key or permission list.
+	void ProjectGui()
+	{
+		var source = new StringBuilder();
+		source.Append( "module \"" + _program.Id + "\" {} " );
+		ProjectFields( source, "player", _program.Data.Player );
+		ProjectFields( source, "server", _program.Data.Server );
+		_program.Gui.Projection.Prefix = source.Length;
+		source.Append( _gui.ToString() );
+		_program.GuiSource = source.ToString();
+		if ( SBCompiler.Bytes( _program.GuiSource ) > SBCompiler.MaximumBytes )
+			throw new Exception( "1:1: Client GUI source exceeds 96 KiB." );
+	}
+
+	static void ProjectFields( StringBuilder source, string scope, Dictionary<string, SBDataField> fields )
+	{
+		var open = false;
+		foreach ( SBDataField field in fields.Values )
+		{
+			if ( field.Audience == "" ) continue;
+			if ( !open ) source.Append( "data " + scope + " {" );
+			open = true;
+			var value = field.Kind == "bool" ? "false" : field.Kind == "string" ? "\"\"" : "0";
+			source.Append( field.Name + ":" + field.Kind + "=" + value + "@sync(\"everyone\");" );
+		}
+		if ( open ) source.Append( "} " );
 	}
 
 	void Module()
@@ -108,11 +264,8 @@ public sealed class SBParser : SBReader
 				case "sidebar": _program.Sidebar = Boolean(); break;
 				case "version":
 					_program.Version = Read( "string" );
-					var parts = _program.Version.Split( '.' );
-					if ( parts.Length != 3 ) throw new Exception( site.At + "Expected version major.minor.patch." );
-					foreach ( var part in parts )
-						if ( part.Length > 6 || !SuperuserSteamId.IsDigits( part ) || (part.Length > 1 && part[0] == '0') )
-							throw new Exception( site.At + "Version numbers must be 0–999999 without leading zeros." );
+					if ( !SBRegistryWire.Version( _program.Version ) )
+						throw new Exception( site.At + "Expected version major.minor.patch, each 0–999999 without leading zeros." );
 					break;
 				case "permissions":
 					Need( "[" );
@@ -346,7 +499,8 @@ public sealed class SBParser : SBReader
 
 	void Event()
 	{
-		var start = Tokens[Index - 1].Offset;
+		var first = Index - 1;
+		var start = Tokens[first].Offset;
 		Need( "(" );
 		var site = Here;
 		var name = Read( "string" );
@@ -356,7 +510,8 @@ public sealed class SBParser : SBReader
 			SBHooks.Import( _program, name.Substring( 5 ), true, site.At );
 			spec = new SBSpec( name, "value:string", "void", "event", "Versioned module hook." );
 		}
-		if ( spec is null || spec.Context != "event" ) throw new Exception( site.At + "Unknown event." );
+		if ( spec is null || spec.Context != "event" ) throw new Exception( site.At + "Unknown event." + SBCompiler.Suggest( name, "event" ) );
+		if ( spec.Since == SBProgram.Platform ) Extended = true;
 		if ( _program.Events.Count >= 64 ) throw new Exception( site.At + "At most 64 event handlers are allowed." );
 		var handler = new SBHandler { Site = site, Name = name };
 		if ( Take( "," ) )
@@ -398,6 +553,7 @@ public sealed class SBParser : SBReader
 				_program.PreviewSource = "module \"" + _program.Id + "\" {}\n";
 			_program.PreviewSource += _source.Substring( start, Tokens[Index - 1].Offset + 1 - start ) + "\n";
 		}
+		if ( SBGuiCatalog.ClientEvent( name ) ) GuiPart( first, false );
 		_program.Events.Add( handler );
 	}
 
@@ -428,16 +584,35 @@ public sealed class SBParser : SBReader
 
 	void View()
 	{
+		var first = Index;
 		var site = Here;
 		var root = Read( "word" );
 		Need( "." );
 		var name = root + "." + Read( "word" );
 		var spec = SBCatalog.Find( name );
-		if ( spec is null || spec.Context != "view" ) throw new Exception( site.At + "Unknown UI declaration: " + name );
+		if ( spec is null || spec.Context != "view" ) throw new Exception( site.At + "Unknown UI declaration: " + name + SBCompiler.Suggest( name, "view" ) );
 		if ( _views.Count >= SBViewWire.MaxNodes ) throw new Exception( site.At + "At most " + SBViewWire.MaxNodes + " UI declarations are allowed." );
 		Need( "(" );
 		var view = new SBNode( site, "view", name );
 		Arguments( view, ")", 0, true, Math.Max( 32, spec.Keys.Count ) );
 		_views.Add( view );
+		if ( root == "gui" )
+		{
+			var offset = _gui is null ? 0 : _gui.Length;
+			var line = _guiLine;
+			GuiPart( first, name == "gui.surface" );
+			_program.Gui.Projection.Declare( view, offset, _gui.Length, _guiLine - line );
+		}
+		if ( name == "ui.table" )
+		{
+			var index = 0;
+			foreach ( SBNode child in view.Children )
+			{
+				var key = child.Key == "" && index < spec.Keys.Count ? spec.Keys[index] : child.Key;
+				if ( key != "columns" && key != "rows" && key != "title" && key != "perm" ) Extended = true;
+				index++;
+			}
+		}
+		else if ( spec.Since == SBProgram.Platform ) Extended = true;
 	}
 }

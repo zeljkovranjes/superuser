@@ -1,0 +1,92 @@
+// Server only, in the isolated two-client game. The test build exposes the issued grant, not a bypass.
+public static class SBMenuCase
+{
+	static GameObject Box( Scene scene, Vector3 position, Connection owner )
+	{
+		var box = scene.CreateObject( false );
+		box.Name = "Menu guard sample";
+		box.WorldPosition = position;
+		box.WorldScale = Vector3.One * 0.06f;
+		var prop = box.Components.Create<Prop>();
+		prop.Model = Model.Load( "models/dev/box.vmdl" );
+		prop.IsStatic = true;
+		var shape = box.Components.Create<BoxCollider>();
+		shape.Scale = new Vector3( 100, 100, 100 );
+		shape.Static = true;
+		Ownable.Set( box, owner );
+		box.Enabled = true;
+		box.NetworkSpawn();
+		return box;
+	}
+
+	public static string Guards( SBInstance instance )
+	{
+		var host = SuperuserHost.Find( Game.ActiveScene );
+		var state = instance.State;
+		var owner = state.FindPlayer( SBCaseLive.Owner );
+		var guest = state.FindPlayer( SBCaseLive.Guest );
+		var id = instance.Program.Id;
+		var hub = SBHub.Ensure( host );
+		var menus = hub.Menus;
+		menus.Frame( hub );
+		menus.Refresh( state );
+		var admin = menus._peers[owner.Id].Offers[id];
+		var visitor = menus._peers[guest.Id].Offers[id];
+		if ( admin.Mask != 7 || visitor.Mask != 5 ) return "incorrect permission mask " + admin.Mask + "/" + visitor.Mask;
+		var initial = state.Modules.Scripts.Console( id ).Count;
+		var camera = Player.FindForConnection( owner ).EyeTransform;
+		var eye = camera.Position;
+		var ahead = camera.Rotation.Forward;
+		var side = camera.Rotation.Right;
+		var scene = host.Scene;
+		var own = Box( scene, eye + ahead * 40f + side * 12f, owner );
+		var other = Box( scene, eye + ahead * 40f - side * 12f, guest );
+		var blocked = Box( scene, eye + ahead * 80f + side * 24f, owner );
+		var far = Box( scene, eye + ahead * 540f + side * 300f, owner );
+		try
+		{
+			if ( !host.Adapter.ScriptContext( owner, own, "prop" ) ) return "clear target refused";
+			if ( host.Adapter.ScriptContext( owner, other, "prop" ) ) return "unowned prop accepted";
+			if ( host.Adapter.ScriptContext( owner, blocked, "prop" ) ) return "click through solid prop";
+			if ( host.Adapter.ScriptContext( owner, far, "prop" ) ) return "distant target accepted";
+			menus.Request( hub, owner, id, 0, visitor.Token, own );
+			menus.Request( hub, guest, id, 1, visitor.Token, other );
+			menus.Request( hub, owner, id, 0, admin.Token, other );
+			menus.Request( hub, owner, id, 0, admin.Token, blocked );
+			menus.Request( hub, owner, id, 0, admin.Token, far );
+			if ( state.Modules.Scripts.Console( id ).Count != initial ) return "a forged request executed";
+			menus.Request( hub, owner, id, 0, admin.Token, own );
+			var output = state.Modules.Scripts.Console( id );
+			if ( output.Count != initial + 1 || output[initial].GetValue<string>() != "approved" ) return "authorized click failed: " + output.ToJsonString();
+			var events = new SBMenuEvents();
+			events.Frame( host );
+			events.Removed( guest, "public" );
+			var body = host.Adapter.Body( guest );
+			if ( !host.Adapter.ScriptContext( owner, body, "player" ) ) return "guest outside menu range or line of sight";
+			try
+			{
+				menus.Request( hub, owner, id, 2, admin.Token, body );
+				output = state.Modules.Scripts.Console( id );
+				if ( output.Count != initial + 3 || output[initial + 1].GetValue<string>() != "public" || output[initial + 2].GetValue<string>() != "approved" )
+					return "visible player or event refused: " + output.ToJsonString();
+				var hidden = state.Vanish.Run( state, host, guest, SBCaseLive.Guest, true );
+				if ( !state.Vanish.IsVanished( SBCaseLive.Guest ) ) return hidden.Message;
+				events.Removed( guest, "private" );
+				menus.Request( hub, owner, id, 2, admin.Token, body );
+				output = state.Modules.Scripts.Console( id );
+				return output.Count == initial + 3 ? "pass" : "incorrect vanished event or target: " + output.ToJsonString();
+			}
+			finally
+			{
+				if ( state.Vanish.IsVanished( SBCaseLive.Guest ) ) state.Vanish.Run( state, host, guest, SBCaseLive.Guest, false );
+			}
+		}
+		finally
+		{
+			own.Destroy();
+			other.Destroy();
+			blocked.Destroy();
+			far.Destroy();
+		}
+	}
+}

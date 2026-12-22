@@ -222,19 +222,21 @@ public sealed class SuperuserMenuHost
 		_changed = true;
 	}
 
-	/// <summary>A module's problem for staff's Home (same id replaces); null when kept, else why not.</summary>
-	public string Problem( SuperuserMenuModuleProblem problem )
+	public static string CheckProblem( SuperuserMenuModuleProblem problem, int kept )
 	{
 		if ( !problem.Id.StartsWith( problem.Owner + "." ) || problem.Id.Length > SuperuserKey.MaximumLength ) return $"Problem id '{problem.Id}' must start with '{problem.Owner}.'.";
 		if ( problem.Severity != "red" && problem.Severity != "amber" ) return "A problem's severity is \"red\" or \"amber\".";
-		var kept = 0;
-		for ( var i = _problems.Count - 1; i >= 0; i-- )
-		{
-			if ( _problems[i].Id == problem.Id ) _problems.RemoveAt( i );
-			else if ( _problems[i].Owner == problem.Owner ) kept++;
-		}
+		return kept >= KeptModuleProblems ? $"At most {KeptModuleProblems} problems per module." : null;
+	}
 
-		if ( kept >= KeptModuleProblems ) return $"At most {KeptModuleProblems} problems per module.";
+	/// <summary>A module's problem for staff's Home (same id replaces); null when kept, else why not.</summary>
+	public string Problem( SuperuserMenuModuleProblem problem )
+	{
+		var kept = 0;
+		foreach ( var row in _problems ) if ( row.Owner == problem.Owner && row.Id != problem.Id ) kept++;
+		var reason = CheckProblem( problem, kept );
+		if ( reason is not null ) return reason;
+		ClearProblem( problem.Id );
 		_problems.Add( problem );
 		_changed = true;
 		return null;

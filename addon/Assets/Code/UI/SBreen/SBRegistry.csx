@@ -2,6 +2,7 @@
 public sealed class SBRegistry : Sandbox.UI.Panel
 {
 	Sandbox.UI.Panel _list;
+	Sandbox.UI.Panel _warnings;
 	Sandbox.UI.Panel _bar;
 	Sandbox.UI.Panel _ban;
 	Sandbox.UI.Label _banText;
@@ -113,6 +114,8 @@ public sealed class SBRegistry : Sandbox.UI.Panel
 			Retry();
 		};
 		SuperuserModulesParts.Link( bar, SuperuserLocale.Text( "Refresh" ), "reset", refresh );
+		_warnings = list.AddChild<Sandbox.UI.Panel>( "registry-warnings superuser-scroll hidden" );
+		_warnings.CanDragScroll = false;
 		var table = list.AddChild<Sandbox.UI.Panel>( "superuser-table dense modules-table registry-table" );
 		var header = table.AddChild<Sandbox.UI.Panel>( "table-header" );
 		Header( header, "Module", "modules-named" );
@@ -183,6 +186,7 @@ public sealed class SBRegistry : Sandbox.UI.Panel
 		ClearBan();
 		Access( "" );
 		_index.Clear();
+		Warnings();
 		_indexed = false;
 		_query = "";
 		_due = 0;
@@ -448,18 +452,38 @@ public sealed class SBRegistry : Sandbox.UI.Panel
 		Retry();
 	}
 
-	bool CanModerate( string action )
+	public void RefreshInstalled()
 	{
-		if ( action == "submissions" || action == "submissionSource" || action == "approve" || action == "reject" ) return CanApprove;
-		if ( action == "verify" || action == "unverify" || action == "purge" || action == "reverse" || action == "role" || action == "staff" ) return Admin;
-		return Staff || action == "report";
+		_indexed = false;
+		Browse();
+	}
+
+	void Warnings()
+	{
+		_warnings.DeleteChildren( true );
+		var any = false;
+		foreach ( var project in _index.Values )
+		{
+			if ( !SBRegistryRow.Security( project ) ) continue;
+			SBRegistryTrust.SecurityNotice( _warnings, this, project, SuperuserMenuHostRows.Text( project, "reason" ) );
+			any = true;
+		}
+		_warnings.SetClass( "hidden", !any );
+	}
+
+	public bool CanModerate( JsonObject input )
+	{
+		if ( PublicCatalog ) return false;
+		var own = Listing is not null && Listing.Mine && Listing.Id == SuperuserMenuHostRows.Text( input, "target" )
+			&& SBRegistryWire.Digest( SuperuserMenuHostRows.Text( input, "hash" ) );
+		return SBRegistryWire.CanModerate( SuperuserMenuHostRows.Text( input, "action" ), _role, own, CanApprove );
 	}
 
 	// All reads and writes share the registry ticket. A newer query supersedes a read, never a write.
 	public void ModRequest( JsonObject input, bool write, System.Action<JsonObject> receive )
 	{
 		if ( !_open || _ban is not null || Writing() || !SBClient.Allowed( this ) ) return;
-		if ( !CanModerate( SuperuserMenuHostRows.Text( input, "action" ) ) ) return;
+		if ( !CanModerate( input ) ) return;
 		Cancel();
 		Queue( "registry.mod", input.ToJsonString() );
 		_modReply = receive;
@@ -492,8 +516,8 @@ public sealed class SBRegistry : Sandbox.UI.Panel
 	public void Prompt( JsonObject input, string caption )
 	{
 		if ( !_open || _form is not null || Writing() || _ban is not null || !SBClient.Allowed( this ) ) return;
-		if ( !CanModerate( SuperuserMenuHostRows.Text( input, "action" ) ) ) return;
-		System.Action closed = () => { _form = null; };
+		if ( !CanModerate( input ) ) return;
+		System.Action closed = () => { _form = null; CancelRead(); };
 		_form = new SBRegistryAction( this, input, caption, closed );
 	}
 
@@ -502,6 +526,8 @@ public sealed class SBRegistry : Sandbox.UI.Panel
 		var message = action == "report" ? "Report sent to registry staff." : "Registry updated.";
 		if ( action == "approve" ) message = "First release published.";
 		if ( action == "reject" ) message = "Submission rejected.";
+		if ( action == "withdraw" ) message = "Release withdrawn. Exact pins remain available.";
+		if ( action == "security" || action == "purge" ) message = "Removed for security. Installed copies were not disabled.";
 		SuperuserToasts.Show( this, message, "ok", "", null );
 		if ( _moderation is not null ) { _moderation.Refresh(); return; }
 		if ( action == "report" ) return;
@@ -725,17 +751,30 @@ public sealed class SBRegistry : Sandbox.UI.Panel
 				var project = projects[i] as JsonObject;
 				_index[SuperuserMenuHostRows.Text( project, "id" )] = project;
 			}
+			Warnings();
 			_indexed = true;
 			Ask( _page );
 			return;
 		}
  		if ( op == "registry.install" || op == "registry.subscribe" || op == "registry.rate" || op == "registry.review" ) Stats = null;
+		if ( reply["approval"] is not null && (op == "registry.install" || op == "registry.subscribe") ) { _detail.ReviewPlan( op, reply ); return; }
+		if ( reply["changed"] is JsonArray changed )
+		{
+			for ( int i = 0; i < changed.Count && i < SBReleasePlan.Limit; i++ )
+			{
+				var project = changed[i] as JsonObject;
+				var id = SuperuserMenuHostRows.Text( project, "id" );
+				_index[id] = project;
+				foreach ( var row in _rows ) if ( !row.HasClass( "hidden" ) && row.Entry.Id == id ) row.Bind( row.Entry, project );
+			}
+		}
 		if ( op == "registry.install" || op == "registry.subscribe" && reply["project"] is JsonObject )
 		{
 			var project = op == "registry.install" ? reply : reply["project"] as JsonObject;
 			var id = SuperuserMenuHostRows.Text( project, "id" );
 			project["registry"] = JsonValue.Create( true );
 			_index[id] = project;
+			Warnings();
 			foreach ( var row in _rows ) if ( !row.HasClass( "hidden" ) && row.Entry.Id == id ) row.Bind( row.Entry, project );
 		}
 		_detail.Receive( op, reply );

@@ -54,7 +54,7 @@ public sealed class SBSessionHud
 		var script = session.Script;
 		var state = script.State;
 		var actor = SuperuserHostState.PlayerId( session.Owner );
-		if ( actor is null || !script.Enabled( session.Gate ) || !state.Has( actor, session.Permission ) )
+		if ( actor is null || !SBOverrides.Allowed( state, "hud" ) || !script.Enabled( session.Gate ) || !state.Has( actor, session.Permission ) )
 		{
 			Stop( session );
 			return;
@@ -121,7 +121,14 @@ public sealed class SBSessionHud
 
 	public void Frame( SBHub hub )
 	{
-		if ( _module == "" || _panel is not null && _panel.IsValid() ) return;
+		if ( _module == "" ) return;
+		if ( SBGuiPreferences.Hidden() )
+		{
+			if ( _panel is not null && _panel.IsValid() ) _panel.Close();
+			_panel = null;
+			return;
+		}
+		if ( _panel is not null && _panel.IsValid() ) return;
 		foreach ( var menu in hub.Scene.GetAllComponents<SuperuserMenu>() )
 		{
 			if ( menu.Root is null || !menu.Root.IsValid() || !menu.Data.IsAdmin() ) continue;

@@ -117,6 +117,10 @@ public sealed class SBDocs : Sandbox.UI.Panel
 		if ( page.Title == "chat.broadcast" || page.Title == "chat.sendTo" || page.Title == "print" || page.Title == "kv.set" || page.Title == "kv.delete" ) StatusBadge.Add( tags, "Rate-limited", "warn" );
 		if ( spec.Context == "chat" ) StatusBadge.Add( tags, "chat.send only", "info" );
 		if ( spec.Context == "view" ) StatusBadge.Add( tags, "Top level", "muted" );
+		if ( spec.Context == "event" && SBGuiCatalog.ClientEvent( spec.Name ) || spec.Context == "gui" || spec.Context == "gui.render" || spec.Context == "gui.submit" )
+			StatusBadge.Add( tags, "Client", "info" );
+		if ( spec.Since != SBProgram.Baseline ) StatusBadge.Add( tags, "Since " + spec.Since, "muted" );
+		if ( spec.Context == "gui.both" ) Block( spec.Name + "(surface:string) — client", false );
 		Block( spec.Signature.Substring( 0, spec.Signature.IndexOf( " - " ) ), false );
 	}
 

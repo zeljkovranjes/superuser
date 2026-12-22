@@ -1,0 +1,36 @@
+{"fn":"ui.table","ctx":"view","script":"render","src":"module \"massprobe\" {} command \"review\"(ids:string) { perm:\"massprobe.review\"; print(ids) } ui.table([\"Name\",\"Wins\"],[[\"A\",\"10\"],[\"B\",\"7\"]],\"Teams\",search:true,sort:1,descending:true,bind:\"team\",actions:\"Review:review\",bulk:\"Review:review\");","class":"sb-table","text":"Teams","expect":"rendered"}
+{"fn":"ui.chart","ctx":"view","script":"render","src":"module \"massprobe\" {} ui.chart(\"Trend\",\"line\",[3,-1,4]);","class":"sb-line","expect":"rendered"}
+{"fn":"ui.chart","ctx":"view","script":"render","src":"module \"massprobe\" {} ui.chart(\"Wins\",\"bar\",[4,1]);","class":"sb-bar","expect":"rendered"}
+{"fn":"ui.chart","ctx":"view","script":"render","src":"module \"massprobe\" {} ui.chart(\"Status\",\"donut\",[5,3,1],[\"Open\",\"Done\",\"Held\"]);","class":"sb-sector","expect":"rendered"}
+{"fn":"ui.progress","ctx":"view","script":"render","src":"module \"massprobe\" {} ui.progress(\"Tasks\",7,10,\"success\");","class":"sb-progress-fill","text":"7 / 10","expect":"rendered"}
+{"fn":"ui.live","ctx":"view","script":"render","src":"module \"massprobe\" {} data server { score:int = 7 @sync(\"everyone\") } ui.live(\"Score\",\"score\",bind:\"points\");","class":"metric-value","text":"7","expect":"rendered"}
+{"fn":"ui.date","ctx":"view","script":"render","src":"module \"massprobe\" {} ui.date(\"Date\",\"2028-02-29\",\"start\");","class":"superuser-field","text":"Date","expect":"rendered"}
+{"fn":"ui.duration","ctx":"view","script":"render","src":"module \"massprobe\" {} ui.duration(\"Time\",\"1h\",\"token_life\");","class":"command-presets","text":"Time","expect":"rendered"}
+{"fn":"ui.keyBind","ctx":"view","script":"render","src":"module \"massprobe\" {} ui.keyBind(\"Key\",\"k\",\"key\");","class":"menu-key-field","expect":"rendered"}
+{"fn":"ui.playerPicker","ctx":"view","script":"render","src":"module \"massprobe\" {} ui.playerPicker(\"Reviewer\",\"reviewer\");","class":"superuser-user-picker","text":"Reviewer","expect":"rendered"}
+{"fn":"ui.rankPicker","ctx":"view","script":"render","src":"module \"massprobe\" {} ui.rankPicker(\"Group\",\"rank\");","class":"superuser-dropdown","text":"Group","expect":"rendered"}
+{"fn":"ui.tree","ctx":"view","script":"render","src":"module \"massprobe\" {} ui.tree(\"Topics\",[[\"root\",\"All\"],[\"staff\",\"Staff\",\"root\"]],\"topic\");","class":"sb-tree-branch","expect":"rendered"}
+{"fn":"ui.breadcrumbs","ctx":"view","script":"render","src":"module \"massprobe\" {} ui.breadcrumbs([\"Home\",\"Events\"],\"path\");","class":"sb-crumbs","expect":"rendered"}
+{"fn":"ui.accordion","ctx":"view","script":"render","src":"module \"massprobe\" {} ui.accordion(\"Form\",true);ui.accordion(\"Details\");ui.stat(\"Score\",9);ui.end();ui.end();","class":"section-rows","text":"Details","expect":"rendered"}
+{"fn":"ui.when","ctx":"view","script":"render","src":"module \"massprobe\" {} ui.toggle(\"Open\",true,\"open\");ui.when(\"open\",true);ui.stat(\"Score\",9);ui.end();","class":"metric-value","text":"9","expect":"rendered"}
+{"fn":"ui.validation","ctx":"view","script":"render","src":"module \"massprobe\" {} ui.input(\"Name\",\"\",\"name\");ui.validation(\"name\",\"A name is required.\");","class":"sb-panel-error","text":"A name is required.","expect":"rendered"}
+{"fn":"ui.confirm","ctx":"view","script":"render","src":"module \"massprobe\" {} command \"review\"() { perm:\"massprobe.review\";print(\"reviewed\") } ui.confirm(\"Review\",\"review\",\"Open review?\");","class":"superuser-button","text":"Open review?","expect":"rendered"}
+{"fn":"ui.toast","ctx":"view","script":"render","src":"module \"massprobe\" {} ui.toast(\"Help\",\"Pick a team.\",\"info\");","class":"superuser-button","text":"Help","expect":"rendered"}
+{"fn":"ui.emptyState","ctx":"view","script":"render","src":"module \"massprobe\" {} ui.emptyState(\"No events.\");","class":"ui-empty","text":"No events.","expect":"rendered"}
+{"fn":"ui.table","ctx":"view","script":"SBPanelTests.Run","src":"ui.table([\"ID\"],[[\"a\"]],actions:\"Open:other.review\")","deny":true,"expect":"pass"}
+{"fn":"ui.chart","ctx":"view","script":"SBPanelTests.Run","src":"ui.chart(\"Test\",\"donut\",[1,-1])","deny":true,"expect":"pass"}
+{"fn":"ui.progress","ctx":"view","script":"SBPanelTests.Run","src":"ui.progress(\"X\",1,0)","deny":true,"expect":"pass"}
+{"fn":"ui.live","ctx":"view","script":"SBPanelTests.Run","src":"ui.live(\"Secret\",\"secret\")","deny":true,"expect":"pass"}
+{"fn":"ui.date","ctx":"view","script":"SBPanelTests.Run","src":"ui.date(\"Date\",\"2027-02-29\")","deny":true,"expect":"pass"}
+{"fn":"ui.duration","ctx":"view","script":"SBPanelTests.Run","src":"ui.duration(\"Time\",\"0s\")","deny":true,"expect":"pass"}
+{"fn":"ui.keyBind","ctx":"view","script":"SBPanelTests.Run","src":"ui.keyBind(\"Key\",\"escape\")","deny":true,"expect":"pass"}
+{"fn":"ui.playerPicker","ctx":"view","script":"SBPanelTests.Run","src":"ui.playerPicker(\"Player\",\"\")","deny":true,"expect":"pass"}
+{"fn":"ui.rankPicker","ctx":"view","script":"SBPanelTests.Run","src":"ui.rankPicker(\"Rank\",\"other.field\")","deny":true,"expect":"pass"}
+{"fn":"ui.tree","ctx":"view","script":"SBPanelTests.Run","src":"ui.tree(\"Topics\",[[\"a\",\"A\",\"a\"]])","deny":true,"expect":"pass"}
+{"fn":"ui.breadcrumbs","ctx":"view","script":"SBPanelTests.Run","src":"ui.breadcrumbs([\"1\",\"2\",\"3\",\"4\",\"5\",\"6\",\"7\",\"8\",\"9\"])","deny":true,"expect":"pass"}
+{"fn":"ui.accordion","ctx":"view","script":"SBPanelTests.Run","src":"ui.accordion(\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\");ui.end();","deny":true,"expect":"pass"}
+{"fn":"ui.when","ctx":"view","script":"SBPanelTests.Run","src":"ui.when(\"other.field\",true);ui.end();","deny":true,"expect":"pass"}
+{"fn":"ui.validation","ctx":"view","script":"SBPanelTests.Run","src":"ui.validation(\"x\",\"No\",\"eval\")","deny":true,"expect":"pass"}
+{"fn":"ui.confirm","ctx":"view","script":"SBPanelTests.Run","src":"ui.confirm(\"Run\",\"other.review\",\"Run?\")","deny":true,"expect":"pass"}
+{"fn":"ui.toast","ctx":"view","script":"SBPanelTests.Run","src":"ui.toast(\"Show\",\"Help\",\"#fff\")","deny":true,"expect":"pass"}
+{"fn":"ui.emptyState","ctx":"view","script":"SBPanelTests.Run","src":"ui.emptyState(\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\")","deny":true,"expect":"pass"}

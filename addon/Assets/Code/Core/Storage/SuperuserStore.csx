@@ -5,6 +5,14 @@
 /// </summary>
 public class SuperuserStore
 {
+	/// <summary>Can a new module value fit, including its journal copy, without consuming the staff reserve?</summary>
+	public virtual bool ModuleRoom( int characters ) => true;
+
+	/// <summary>After successful journal readback. A disk-backed buffer schedules a fast append;
+	/// ownership claims must reach disk here before being applied. Other stores already wrote the entry.</summary>
+	public virtual string Journaled( string path, string text, bool claim ) => null;
+	public virtual int JournalLimit() => SuperuserJournal.MaximumFiles;
+
 	// The active store owns the daily writer. A retained script delegate can go stale across an editor hotload.
 	public virtual bool UsesDailyAudit() => false;
 	public virtual string AppendDailyAudit( SuperuserAuditEntry entry ) => "This store doesn't support daily audit logs.";

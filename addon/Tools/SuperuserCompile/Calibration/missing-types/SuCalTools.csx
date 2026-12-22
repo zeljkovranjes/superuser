@@ -10,4 +10,11 @@ public static class SuCalTools
 		var known = tool is RemoverTool;
 		return removed || known || cast is not null;
 	}
+
+	public static bool Optional( object node )
+	{
+		if ( TypeLibrary.GetType( "OptionalTool" ) is null ) return false;
+		if ( node is OptionalTool ) return true;
+		return node is DifferentOptionalTool; // expect SCR_TYPE
+	}
 }

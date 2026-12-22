@@ -14,6 +14,7 @@ public sealed class SBChat
 	int _catalog = -1;
 	string _ranks;
 	string _layout = "";
+	bool _gui;
 	SBChatLayout _options;
 	Dictionary<string, float> _posted;
 	SBChatQuotes _quotes;
@@ -126,12 +127,16 @@ public sealed class SBChat
 			_provider = null;
 			_layout = "";
 			_options = null;
+			_gui = false;
+			var allow = SBOverrides.Allowed( state, "chat" ) && SBOverrides.Allowed( state, "hud" );
 			_channels.Clear();
 			_label = null;
 			var names = new HashSet<string>();
 			foreach ( var module in state.Modules.Scripts.Active )
 			{
-				if ( module.Failed || module.Program.Ui.Count == 0 ) continue;
+				if ( module.Failed ) continue;
+				if ( allow && module.Gui is not null && module.Program.Capabilities.Contains( "events.gui.chat" ) ) _gui = true;
+				if ( module.Program.Ui.Count == 0 ) continue;
 				var program = module.Program;
 				var settings = new Dictionary<string, string>();
 				foreach ( var setting in program.Settings )
@@ -142,7 +147,7 @@ public sealed class SBChat
 				}
 				foreach ( var spec in program.Ui )
 				{
-					if ( spec.Kind == "ui.chatbox" && selected == Choice( program.Id ) && _provider is null )
+					if ( spec.Kind == "ui.chatbox" && allow && selected == Choice( program.Id ) && _provider is null )
 					{
 						var layout = SBChatLayout.Project( spec, settings );
 						layout["provider"] = JsonValue.Create( program.Id );
@@ -172,7 +177,7 @@ public sealed class SBChat
 			if ( _provider != previous || _options is null || !_options.Media ) Stop();
 			host.ChatboxStyle = _layout;
 		}
-		if ( _layout == "" || (!changed && _ranks == host.Ranks && _catalog == state.CatalogsSent) ) return;
+		if ( _layout == "" && !_gui || !changed && _ranks == host.Ranks && _catalog == state.CatalogsSent ) return;
 		_ranks = host.Ranks;
 		_catalog = state.CatalogsSent;
 		foreach ( var player in state.Players() )
@@ -185,6 +190,7 @@ public sealed class SBChat
 				var item = new JsonObject();
 				item["name"] = JsonValue.Create( route.Name );
 				item["prefix"] = JsonValue.Create( route.Prefix );
+				if ( route.Permission == "" ) item["public"] = JsonValue.Create( true );
 				rows.Add( item );
 			}
 			using ( Rpc.FilterInclude( player ) ) host.ChatChannels( rows.ToJsonString() );
@@ -213,9 +219,18 @@ public sealed class SBChat
 		}
 		var interactions = state?.Modules.Scripts.Interactions;
 		// A player tag alone must never intercept the game's own chat relay.
-		var held = channel is not null || _hooks.Count != 0 || _layout != "" || interactions is not null && interactions.PrivateChat();
+		var held = channel is not null || _hooks.Count != 0 || _layout != "" || interactions is not null && interactions.PrivateChat() || GuiListener( state );
 		if ( held ) e.Suppress = true;
 		return new SBChatPending { Event = e, Sender = e.Sender, Raw = _options?.Rich == true ? SBChatText.FromRelay( e.Message ) : e.Message, Channel = channel, Held = held, Group = interactions?.Channel( e.Sender ) };
+	}
+
+	bool GuiListener( SuperuserHostState state )
+	{
+		if ( !_gui || !SBOverrides.Allowed( state, "chat" ) ) return false;
+		foreach ( var module in state.Modules.Scripts.Active )
+			if ( module.Gui is not null && module.Program.Capabilities.Contains( "events.gui.chat" ) )
+				foreach ( var player in Connection.All ) if ( module.Gui.Allowed( player ) ) return true;
+		return false;
 	}
 
 	public void Finish( SuperuserHost host, SBChatPending pending )
@@ -383,6 +398,8 @@ public sealed class SBChat
 		var interactions = host.State.Modules.Scripts.Interactions;
 		var isolate = sender is not null && interactions is not null && interactions.PrivateChat();
 		var group = isolate ? interactions.Channel( sender ) : null;
+		if ( id != "" && !direct && !isolate && recipients is null && (route is null || route.Permission == "") && !host.State.Vanish.IsVanished( id ) && SBOverrides.Allowed( host.State, "chat" ) )
+			packet["public"] = JsonValue.Create( true );
 		if ( id != "" && !direct && route is null && recipients is null && !isolate && host.Chatbox._options?.Rich == true )
 		{
 			var book = host.Chatbox._quotes ??= new SBChatQuotes();

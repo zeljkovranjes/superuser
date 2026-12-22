@@ -231,6 +231,7 @@ public static class SuperuserMenuPlayerLists
 		for ( var i = 0; i < names.Count && i < MostActions; i++ )
 		{
 			string name = names[i];
+			if ( (name == "gag" || name == "ungag") && state.Dispatcher.Find( name ).Disabled ) continue;
 			if ( (name == "kick" && !online) || (name == "screenshot" && !online) || (name == "ungag" && !gagged) || (name == "gag" && gagged)
 				|| (name == "unban" && !banned) || ((name == "ban" || name == "banip") && banned) ) continue;
 			var key = ActionKey( state, actor, name, keys[i], ban );

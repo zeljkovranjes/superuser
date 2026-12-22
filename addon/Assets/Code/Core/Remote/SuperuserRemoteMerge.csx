@@ -27,7 +27,9 @@ public static class SuperuserRemoteMerge
 		var removed = 0;
 		for ( var i = 0; i < keys.Count; i++ )
 		{
-			if ( SuperuserRemotePaths.IsMirrored( keys[i] ) && (staged.Contains( keys[i] ) || Carried( keys[i], values[i], text )) )
+			// Local transactions awaiting document retirement belong to the replaced timeline.
+			if ( keys[i].StartsWith( SuperuserJournalBuffer.Folder + "/" ) ||
+				SuperuserRemotePaths.IsMirrored( keys[i] ) && (staged.Contains( keys[i] ) || Carried( keys[i], values[i], text )) )
 			{
 				removed++;
 				continue;

@@ -1,0 +1,8 @@
+{"script":"version","fn":"kv.set","ctx":"any","expect":"pass","src":"SBVersionScenario.Run"}
+{"script":"version","fn":"kv.previous","ctx":"any","expect":"pass","src":"migration"}
+{"script":"version","fn":"scene.pvp","ctx":"any","expect":"pass","src":"rollback"}
+{"script":"version","fn":"exports.answer","ctx":"any","expect":"pass","src":"skipped"}
+{"script":"version","fn":"kv.get","ctx":"any","expect":"pass","src":"recovery"}
+{"script":"engine","fn":"evidence.clear","ctx":"any","expect":"false\ntrue\ntrue\nfalse","src":"module \"massprobe\" {} on(\"permissions\")(){permission.declare(\"massprobe.read\",\"Probe\",\"Read probe\",\"player\");} on(\"start\")(){print(evidence.clear(\"absent\"));print(evidence.problem(\"massprobe.read\",\"ready\",\"amber\",\"Title\",\"Detail\"));print(evidence.clear(\"ready\"));print(evidence.clear(\"ready\"));}"}
+{"script":"engine","fn":"tag.remove","ctx":"any","expect":"false\ntrue\ntrue\nfalse","src":"module \"massprobe\" {} gui.surface(\"pin\",layer:\"world\") on(\"gui.render\")(s){gui.text(s)} on(\"start\")(){print(tag.remove(\"absent\"));print(tag.world(\"site\",\"pin\",\"1,2,3\"));print(tag.remove(\"site\"));print(tag.remove(\"site\"));}"}
+{"script":"engine","fn":"logs.record","ctx":"any","expect":"true\nfalse","src":"module \"massprobe\" {} on(\"start\")(){print(logs.record(\"test\",\"first\"));for n in 0..11 {let result=logs.record(\"test\",\"batch\");}print(logs.record(\"test\",\"over quota\"));}"}

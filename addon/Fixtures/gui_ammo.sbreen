@@ -1,0 +1,23 @@
+module "ammogauge" {}
+gui.surface("magazine",layer:"hud",anchor:"bottom-right",x:-38,y:-42,width:280,height:106,fps:12)
+gui.replaces("ammo")
+gui.style("card","width:100%;padding:14px;gap:4px;border-radius:14px;background:linear-gradient(to right,#142131ee,#0b1323dd);box-shadow:0 4px 14px #06091580")
+gui.style("label","font-size:14px;color:#a5bacd;font-weight:600")
+gui.style("digits","font-family:Roboto Mono;font-size:32px;font-weight:700;color:#e5fff9")
+gui.style("warn","font-size:32px;color:#ffad65;font-weight:700")
+gui.style("track","width:100%;height:6px;border-radius:3px;background-color:#38485e")
+on("gui.render")(surface){
+    let loaded=local.clip()
+    let capacity=loaded+local.reserve()
+    let style="digits"
+    if loaded<=3 {style="warn"}
+    gui.column("card")
+    gui.text(local.weapon(),"label")
+    gui.row()
+    gui.text(loaded,style)
+    gui.spacer()
+    gui.text("Reserve  "+local.reserve(),"label")
+    gui.end()
+    gui.progress(loaded/math.max(1,capacity),"track")
+    gui.end()
+}

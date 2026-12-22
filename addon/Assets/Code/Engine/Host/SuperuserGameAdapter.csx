@@ -29,6 +29,17 @@ public class SuperuserGameAdapter : Component
 
 	public virtual Connection ScriptOwner( GameObject target ) => null;
 	public virtual SBHudReadout ScriptHud() => null;
+	/// <summary>Client-side game UI bridge. Attach only host-offered actions, and dispose them on reset.</summary>
+	public virtual void ScriptMenus( SBMenuService menus ) { }
+	public virtual void ScriptMenusClosed() { }
+	/// <summary>Game-specific client inventory, including the game's team IDs and menu titles. Append only public entries.</summary>
+	public virtual void ScriptInventory( string area, SBMenuInventory inventory ) { }
+	public virtual string ScriptHudArea( string element ) => "";
+	public virtual bool ScriptContext( Connection actor, GameObject target, string kind ) => false;
+	public virtual GameObject ScriptTagProp( SBInstance script, string observedKey ) => null;
+	public virtual GameObject ScriptVehicle( Connection actor ) => null;
+	public virtual string ScriptGameState() => Game.IsPaused ? "paused" : "playing";
+	public virtual void ScriptPropEvents( SBMenuEvents events ) { }
 	public virtual SBPropHost ScriptProtection() => null;
 	public virtual SBWorldSignalGame ScriptWorld() => null;
 	public virtual SBWeaponHost ScriptWeapons() => null;

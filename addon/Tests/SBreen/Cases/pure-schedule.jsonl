@@ -1,0 +1,50 @@
+{"fn":"tick.interval","ctx":"pure","src":"SBScheduleTests.csx:64  Check( failures, \"tick.interval\", N( 0.015625 ), I( 64 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"tick.from_seconds","ctx":"pure","src":"SBScheduleTests.csx:66  Check( failures, \"tick.from_seconds\", I( 32 ), N( 0.5 ), I( 64 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"tick.to_seconds","ctx":"pure","src":"SBScheduleTests.csx:69  Check( failures, \"tick.to_seconds\", N( 0.5 ), I( 32 ), I( 64 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"tick.step_count","ctx":"pure","src":"SBScheduleTests.csx:71  Check( failures, \"tick.step_count\", I( 3 ), N( 0.01 ), N( 0.05 ), I( 50 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"tick.step_remainder","ctx":"pure","src":"SBScheduleTests.csx:75  Check( failures, \"tick.step_remainder\", N( 0 ), N( 0 ), N( 1 ), I( 50 ), I( 4 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"tick.frame_alpha","ctx":"pure","src":"SBScheduleTests.csx:76  Check( failures, \"tick.frame_alpha\", N( 0.5 ), N( 0.015625 ), I( 32 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"tick.snap_time","ctx":"pure","src":"SBScheduleTests.csx:78  Check( failures, \"tick.snap_time\", N( 0.1 ), N( 0.09 ), I( 20 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"tick.every_n","ctx":"pure","src":"SBScheduleTests.csx:80  Check( failures, \"tick.every_n\", B( true ), I( 15 ), I( 5 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"tick.delta_clamped","ctx":"pure","src":"SBScheduleTests.csx:84  Check( failures, \"tick.delta_clamped\", N( 0.05 ), N( 0.25 ), N( 0.1 ), N( 0.5 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"tick.fps_from_ms","ctx":"pure","src":"SBScheduleTests.csx:86  Check( failures, \"tick.fps_from_ms\", N( 62.5 ), I( 16 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"tick.budget_ratio","ctx":"pure","src":"SBScheduleTests.csx:87  Check( failures, \"tick.budget_ratio\", N( 0.5 ), N( 10 ), I( 50 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"tick.interp_delay","ctx":"pure","src":"SBScheduleTests.csx:89  Check( failures, \"tick.interp_delay\", N( 0.03125 ), I( 64 ), I( 2 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"tick.rewind_tick","ctx":"pure","src":"SBScheduleTests.csx:90  Check( failures, \"tick.rewind_tick\", I( 990 ), I( 1000 ), I( 100 ), I( 100 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"schedule.reps_done","ctx":"pure","src":"SBScheduleTests.csx:97  Check( failures, \"schedule.reps_done\", I( 0 ), N( 10 ), N( 2 ), I( 5 ), N( 11.5 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"schedule.reps_left","ctx":"pure","src":"SBScheduleTests.csx:100  Check( failures, \"schedule.reps_left\", I( 3 ), N( 10 ), N( 2 ), I( 5 ), N( 14 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"schedule.time_left","ctx":"pure","src":"SBScheduleTests.csx:102  Check( failures, \"schedule.time_left\", N( 2.5 ), N( 10 ), N( 2 ), I( 5 ), N( 9.5 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"schedule.next_fire","ctx":"pure","src":"SBScheduleTests.csx:105  Check( failures, \"schedule.next_fire\", N( 12 ), N( 10 ), N( 2 ), I( 5 ), N( 9.5 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"schedule.in_window","ctx":"pure","src":"SBScheduleTests.csx:108  Check( failures, \"schedule.in_window\", B( true ), N( 10 ), N( 10 ), N( 5 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"schedule.window_remaining","ctx":"pure","src":"SBScheduleTests.csx:111  Check( failures, \"schedule.window_remaining\", N( 3.5 ), N( 11.5 ), N( 10 ), N( 5 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"schedule.in_cycle_window","ctx":"pure","src":"SBScheduleTests.csx:114  Check( failures, \"schedule.in_cycle_window\", B( true ), N( 62 ), N( 10 ), N( 4 ), N( 50 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"schedule.backoff","ctx":"pure","src":"SBScheduleTests.csx:117  Check( failures, \"schedule.backoff\", N( 2 ), N( 2 ), I( 0 ), N( 3 ), N( 60 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"schedule.jitter","ctx":"pure","src":"SBScheduleTests.csx:128  Check( failures, \"schedule.jitter\", N( 10 ), N( 10 ), N( 0 ), I( 42 ), I( 7 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"schedule.stagger_at","ctx":"pure","src":"SBScheduleTests.csx:130  Check( failures, \"schedule.stagger_at\", N( 107.5 ), N( 100 ), N( 2.5 ), I( 3 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"schedule.phase_index","ctx":"pure","src":"SBScheduleTests.csx:132  Check( failures, \"schedule.phase_index\", I( 0 ), N( 0 ), phases );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"schedule.phase_remaining","ctx":"pure","src":"SBScheduleTests.csx:136  Check( failures, \"schedule.phase_remaining\", N( 10 ), N( 0 ), phases );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"schedule.overlap","ctx":"pure","src":"SBScheduleTests.csx:139  Check( failures, \"schedule.overlap\", N( 5 ), N( 10 ), N( 20 ), N( 15 ), N( 25 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"cooldown.ready","ctx":"pure","src":"SBScheduleTests.csx:145  Check( failures, \"cooldown.ready\", B( false ), N( 15 ), N( 14.5 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"cooldown.remaining","ctx":"pure","src":"SBScheduleTests.csx:147  Check( failures, \"cooldown.remaining\", N( 2.5 ), N( 15 ), N( 12.5 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"cooldown.until","ctx":"pure","src":"SBScheduleTests.csx:149  Check( failures, \"cooldown.until\", N( 17.5 ), N( 12.5 ), N( 5 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"cooldown.trigger","ctx":"pure","src":"SBScheduleTests.csx:150  Check( failures, \"cooldown.trigger\", N( 20 ), N( 20 ), N( 15 ), N( 5 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"cooldown.extend","ctx":"pure","src":"SBScheduleTests.csx:152  Check( failures, \"cooldown.extend\", N( 18 ), N( 15 ), N( 10 ), N( 3 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"cooldown.reduce","ctx":"pure","src":"SBScheduleTests.csx:155  Check( failures, \"cooldown.reduce\", N( 16 ), N( 20 ), N( 10 ), N( 4 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"cooldown.gcd","ctx":"pure","src":"SBScheduleTests.csx:157  Check( failures, \"cooldown.gcd\", N( 3 ), N( 12 ), N( 13 ), N( 10 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"cooldown.tokens","ctx":"pure","src":"SBScheduleTests.csx:159  Check( failures, \"cooldown.tokens\", N( 3.5 ), N( 1 ), N( 10 ), N( 15 ), N( 0.5 ), I( 5 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"cooldown.token_wait","ctx":"pure","src":"SBScheduleTests.csx:161  Check( failures, \"cooldown.token_wait\", N( 0 ), N( 1 ), N( 10 ), N( 15 ), N( 0.5 ), I( 5 ), N( 3 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"cooldown.window_count","ctx":"pure","src":"SBScheduleTests.csx:166  Check( failures, \"cooldown.window_count\", I( 0 ), S( \"\" ), N( 20 ), N( 10 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"cooldown.window_wait","ctx":"pure","src":"SBScheduleTests.csx:168  Check( failures, \"cooldown.window_wait\", N( 0 ), S( \"\" ), N( 20 ), N( 10 ), I( 3 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"cooldown.escalate","ctx":"pure","src":"SBScheduleTests.csx:172  Check( failures, \"cooldown.escalate\", N( 0 ), N( 5 ), I( 0 ), N( 2 ), N( 60 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"stopwatch.elapsed","ctx":"pure","src":"SBScheduleTests.csx:180  Check( failures, \"stopwatch.elapsed\", N( 12.5 ), N( 100 ), N( 112.5 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"stopwatch.pause_add","ctx":"pure","src":"SBScheduleTests.csx:183  Check( failures, \"stopwatch.pause_add\", N( 7.5 ), N( 4 ), N( 20 ), N( 23.5 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"stopwatch.lap_durations","ctx":"pure","src":"SBScheduleTests.csx:186  Check( failures, \"stopwatch.lap_durations\", S( \"\" ), S( \"\" ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"stopwatch.best_lap_index","ctx":"pure","src":"SBScheduleTests.csx:192  Check( failures, \"stopwatch.best_lap_index\", I( 1 ), laps );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"stopwatch.split_delta","ctx":"pure","src":"SBScheduleTests.csx:193  Check( failures, \"stopwatch.split_delta\", N( -1.5 ), N( 23.5 ), splits, I( 1 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"stopwatch.pace_eta","ctx":"pure","src":"SBScheduleTests.csx:196  Check( failures, \"stopwatch.pace_eta\", N( 30 ), N( 10 ), N( 0.25 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"stopwatch.playtime_total","ctx":"pure","src":"SBScheduleTests.csx:200  Check( failures, \"stopwatch.playtime_total\", I( 3645 ), I( 3600 ), I( 100 ), I( 145 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"stopwatch.active_playtime","ctx":"pure","src":"SBScheduleTests.csx:202  Check( failures, \"stopwatch.active_playtime\", N( 85 ), N( 100 ), N( 15 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"stopwatch.active_ratio","ctx":"pure","src":"SBScheduleTests.csx:204  Check( failures, \"stopwatch.active_ratio\", N( 0.75 ), N( 100 ), N( 25 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"stopwatch.milestone_remaining","ctx":"pure","src":"SBScheduleTests.csx:206  Check( failures, \"stopwatch.milestone_remaining\", N( 45 ), N( 55 ), N( 100 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"stopwatch.format_hms_ms","ctx":"pure","src":"SBScheduleTests.csx:208  Check( failures, \"stopwatch.format_hms_ms\", S( \"01:02:03.045\" ), N( 3723.045 ) );","script":"SBScheduleTests.Run","expect":"pass"}
+{"fn":"stopwatch.format_nice","ctx":"pure","src":"SBScheduleTests.csx:210  Check( failures, \"stopwatch.format_nice\", S( \"0s\" ), I( 0 ) );","script":"SBScheduleTests.Run","expect":"pass"}

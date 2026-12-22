@@ -32,7 +32,7 @@ public sealed class SBHudPacket
 		if ( Text != "" || Seconds != 0 ) return false;
 		if ( Kind == "meters" ) return Value >= 0 && Value <= 7;
 		if ( Kind == "names" ) return Value == 0 || Value == 1;
-		return Kind == "clear" && Value == 0;
+		return (Kind == "clear" || Kind == "clearTags") && Value == 0;
 	}
 
 	static int Number( SBValue value )

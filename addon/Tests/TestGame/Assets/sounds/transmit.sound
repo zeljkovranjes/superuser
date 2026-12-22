@@ -1,0 +1,6 @@
+{
+  "UI": true,
+  "Volume": "0.3",
+  "Pitch": "1",
+  "Sounds": [ "sounds/kenney/ui/click1.vsnd" ]
+}

@@ -1,0 +1,290 @@
+// Disposable VM only. Poll Run(i) until pass or an error; capture the still-open picker before advancing.
+public sealed class SBStudioPickerScenario
+{
+	static readonly SBStudioPickerScenario Session = new SBStudioPickerScenario();
+	SuperuserMenuRoot _root;
+	SuperuserCodeEntry _entry;
+	SBStudioPicker _picker;
+	SuperuserUserPickerField _search;
+	SuperuserTable _table;
+	string _original;
+	string _draft;
+	string _query;
+	string _accepted;
+	int _index = -1;
+	int _caret;
+	int _stage;
+	double _deadline;
+	SuperuserWindow _window;
+	float _width;
+	float _height;
+	SBChatScreen _chat;
+
+	public static string Run( int index )
+	{
+		try { return Session.Step( index ); }
+		catch ( Exception error ) { return "Studio picker " + index + ": " + error.Message; }
+	}
+
+	// Resize the real Studio window through the same minimum-size clamp used by its grip.
+	public static string Window( bool smallest )
+	{
+		var run = Session;
+		if ( run._root is null ) return "Menu is not open.";
+		foreach ( var child in run._root.Children )
+		{
+			if ( child is not SuperuserWindow window || !window.HasClass( "menu-main" ) ) continue;
+			if ( smallest && run._window is null )
+			{
+				run._window = window;
+				run._width = window.Frame.Width;
+				run._height = window.Frame.Height;
+				window.SizeTo( 0f, 0f );
+			}
+			return window.Frame.Width + "x" + window.Frame.Height;
+		}
+		return "Missing window.";
+	}
+
+	// Exercise the real composer's Tab key with trailing text. Never submit the draft.
+	public static string Chat( int step )
+	{
+		if ( Session._chat is null ) Session._chat = SBChatScreen.CreateIn( Game.ActiveScene );
+		var view = Session._chat.View;
+		if ( view is null ) return "pending";
+		if ( !view.Configured )
+		{
+			var spec = new SBView { Kind = "ui.chatbox" };
+			spec.Args["completion"] = "true";
+			view.Configure( spec, new Dictionary<string, string>(), false );
+		}
+		if ( !view.Typing ) { view.Begin(); return "pending"; }
+		var entry = view.Entry;
+		if ( !entry.HasFocus ) return "pending";
+		var glyph = char.ConvertFromUtf32( 128640 );
+		var prefix = step < 2 ? glyph + " @" : "!ban \"" + glyph + "\" 12";
+		var suffix = step < 2 ? ", hello" : "  details";
+		if ( step == 0 || step == 2 )
+		{
+			entry.Text = prefix + suffix;
+			entry.CaretPosition = entry.TextLength - suffix.Length;
+			return "ready";
+		}
+		if ( !entry.Keys.Invoke( "tab" ) ) return "Tab found no completion.";
+		var text = entry.Text;
+		if ( !text.StartsWith( prefix ) || !text.EndsWith( suffix ) ) return "Completion changed text around the argument.";
+		if ( step == 1 )
+		{
+			if ( view.Mention( text, glyph.Length + 1 ) is null || entry.CaretPosition != entry.TextLength - suffix.Length )
+				return "Mention or caret not resolved.";
+		}
+		else if ( text != prefix + "s" + suffix || entry.CaretPosition != entry.TextLength - suffix.Length + 1 ) return "Wrong duration or caret.";
+		return "pass";
+	}
+
+	public static string Close()
+	{
+		Session.Finish();
+		return "closed";
+	}
+
+	void Finish()
+	{
+		if ( _chat.IsValid() )
+		{
+			if ( _chat.View is not null ) _chat.View.Dismiss();
+			_chat.GameObject.Destroy();
+		}
+		_chat = null;
+		if ( _window.IsValid() ) _window.SizeTo( _width, _height );
+		_window = null;
+		if ( _picker is not null && _picker.IsValid() && _picker.Showing ) _picker.ClosePicker();
+		if ( _entry is not null && _entry.IsValid() && _original is not null ) _entry.LoadText( _original );
+		if ( _root is not null && _root.IsValid() ) _root.SetOpen( false );
+		_root = null;
+		_entry = null;
+		_original = null;
+		_index = -1;
+	}
+
+	string Step( int index )
+	{
+		if ( index < 0 || index > 6 ) return "Expected a scenario index from 0 through 6.";
+		if ( _index != index )
+		{
+			if ( _picker is not null && _picker.IsValid() && _picker.Showing ) _picker.ClosePicker();
+			_index = index;
+			_stage = 0;
+			_deadline = RealTime.NowDouble + 20.0;
+		}
+		if ( RealTime.NowDouble > _deadline ) return "Timed out at step " + _stage + " for " + _query + ": " + (_table is null ? "waiting for Studio" : _table.Empty);
+		if ( _root is null ) return Navigate();
+		if ( _entry is null )
+		{
+			if ( SBClient.Busy() ) return "pending";
+			foreach ( var panel in _root.Descendants ) if ( panel is SBStudio studio && studio.Editable )
+				foreach ( var item in studio.Descendants ) if ( item is SuperuserCodeEditor editor ) { _entry = editor.Code; break; }
+			if ( _entry is null ) return "pending";
+			_original = _entry.Source;
+		}
+		if ( _stage == 0 ) return _entry.IsVisible && _entry.Box.Rect.Width > 0f ? Prepare() : "pending";
+		if ( _stage == 1 || _stage == 4 ) return Open();
+		if ( _stage == 2 || _stage == 5 )
+		{
+			if ( !_search.HasFocus ) return "Picker did not focus the search field.";
+			_search.Text = _query;
+			_stage++;
+			return "pending";
+		}
+		if ( !_search.HasFocus ) return "Focus lost while waiting for " + _query;
+		if ( _table.HasClass( "loading" ) || _table.Selected == "" || _table.Selected.IndexOf( _query, System.StringComparison.OrdinalIgnoreCase ) < 0 ) return "pending";
+		if ( _stage == 6 )
+		{
+			if ( _table.Selected != _accepted ) return "Result changed on reopen.";
+			if ( _index != 6 ) return "pass";
+			_search.Keys.Invoke( "down" );
+			if ( _table.Selected != "\"safe@1.2.0/value\"" ) return "No exact pin after compatible export.";
+			foreach ( var item in _root.Descendants )
+				if ( item is SuperuserModal modal && !modal.Layer.IsClosing && modal.HasClass( "studio-picker-modal" ) )
+					foreach ( var button in modal.Tools.Children ) if ( button is SuperuserIconButton refresh && !refresh.HasClass( "ui-close" ) )
+					{
+						refresh.Press();
+						_stage = 7;
+						return "pending";
+					}
+			return "Missing refresh button.";
+		}
+		if ( _stage == 7 )
+		{
+			if ( _table.Selected != "\"safe@1.2.0/value\"" ) return "Refresh changed the selected pin.";
+			_search.Keys.Invoke( "up" );
+			return _table.Selected == _accepted ? "pass" : "Lost compatible pin after refresh.";
+		}
+		return Accept();
+	}
+
+	string Navigate()
+	{
+		if ( !SuperuserMenu.OpenIn( Game.ActiveScene ) ) return "pending";
+		foreach ( var menu in Game.ActiveScene.GetAllComponents<SuperuserMenu>() ) if ( menu.IsOpen ) { _root = menu.Root; break; }
+		if ( _root is null ) return "pending";
+		if ( !_root.Data.IsOwner() ) return "The connected client does not have module editing access.";
+		_root.Go( "modules", ":new" );
+		return "pending";
+	}
+
+	string Prepare()
+	{
+		var source = "module \"pickerprobe\" {}\n// " + char.ConvertFromUtf32( 128640 ) + " e" + (char)769 + " 中文\n";
+		if ( _index == 0 ) { _query = "join"; source += "on(\"|\")"; }
+		if ( _index == 1 )
+		{
+			_query = "pickerprobe.use";
+			source += "command \"review\"(p:player) { perm:\"pickerprobe.use\";\n print(people.hasPerm(p,\"|\")); }";
+		}
+		if ( _index == 2 || _index == 5 )
+		{
+			_query = ".sound";
+			if ( _index == 2 )
+			{
+				var weapons = SBHub.Find().Menus.Inventory.List( Game.ActiveScene, "weapons" );
+				if ( weapons.Count == 0 ) return "No weapons in this game.";
+				_query = weapons[0].Substring( 0, Math.Min( 12, weapons[0].Length ) );
+			}
+			source += "ui.collection(\"items\",\"Item\",\"Details\",spatial:true,scope:\"map\",templates:true,perm:\"pickerprobe.manage\");\n";
+			source += "ui.variant(\"weight\",\"Weight\",\"Physics\",\"Active\",\"box\",\"Mass\",quick:true);\n";
+			source += "ui.attribute(\"weight\",\"scale\",\"Scale\",\"number\",\"1\",min:-2,max:5); ui.end();\n";
+			source += "on(\"contact.player\")(who,phase,kind){\n contact." + (_index == 2 ? "disarm" : "sound") + "(\"|\"); }";
+		}
+		if ( _index == 3 )
+		{
+			_query = "panel:";
+			source += "gui.surface(\"myhud\",layer:\"hud\")\ngui.replaces(\"|\")\non(\"gui.render\")(s){ gui.text(\"Ready\") }";
+		}
+		if ( _index == 4 )
+		{
+			_query = "coins";
+			source += "data player { coins:int = 0 }\non(\"join\")(p){ print(data.get(p,\"|\")); }";
+		}
+		if ( _index == 6 )
+		{
+			_query = "safe@1.2.0";
+			source += "on(\"join\")(p){ print(hooks.read(\"|\")); }";
+		}
+		_caret = source.IndexOf( '|' );
+		_draft = source.Replace( "|", "" );
+		_entry.LoadText( _draft );
+		_entry.SelectRange( _caret + 1, _caret - 1 );
+		if ( _entry.SelectionFrom != _caret - 1 || _entry.SelectionTo != _caret + 1 || _entry.GetClipboardValue( false ) != "\"\"" )
+			return "Unicode selection " + _entry.SelectionFrom + ".." + _entry.SelectionTo + ", expected " + (_caret - 1) + ".." + (_caret + 1)
+				+ "; native caret " + _entry.CaretPosition + " / " + _entry.TextLength + ", source length " + _entry.Source.Length;
+		_entry.PutCaret( _caret );
+		_entry.FocusEditor();
+		if ( _entry.CaretAt != _caret || _entry.CaretPosition != _caret - 2 ) return "Wrong text-element caret.";
+		if ( _index == 4 )
+		{
+			_entry.Keys.Invoke( "ctrl+space" );
+			if ( _entry.Keys.Invoke( "enter" ) ) return "Enter accepted an unchosen item without a prefix.";
+			_entry.Keys.Invoke( "ctrl+space" );
+			_entry.Keys.Invoke( "tab" );
+			if ( _entry.Source != _draft.Insert( _caret, "coins" ) || _entry.CaretAt != _caret + 6 )
+				return "Unicode shifted ordinary completion: " + _entry.Source;
+			_entry.UndoStep();
+			if ( _entry.Source != _draft || _entry.CaretAt != _caret ) return "Undo lost the Unicode caret.";
+		}
+		_stage = 1;
+		return "pending";
+	}
+
+	string Open()
+	{
+		if ( !_entry.HasFocus || SBClient.Busy() ) return "pending";
+		if ( _stage == 1 )
+		{
+			SuperuserIconButton trigger = null;
+			foreach ( var item in _root.Descendants )
+				if ( item is SuperuserIconButton button && button.HasClass( "studio-picker-anchor" ) && !button.HasClass( "hidden" ) ) trigger = button;
+			if ( trigger is null ) return "pending";
+			if ( _index == 0 && _entry.Keys.Invoke( "enter" ) || _index == 4 && _entry.Keys.Invoke( "tab" ) )
+				return "Automatic completion consumed a newline or indent without a prefix.";
+			trigger.Press();
+		}
+		else if ( !_entry.Keys.Invoke( "ctrl+shift+space" ) ) return "Studio shortcut declined the argument.";
+		_picker = null;
+		_search = null;
+		_table = null;
+		foreach ( var item in _root.Descendants ) if ( item is SBStudioPicker picker && picker.Showing ) _picker = picker;
+		if ( _picker is null ) return "Missing picker.";
+		foreach ( var item in _picker.Descendants )
+		{
+			if ( item is SuperuserUserPickerField field ) _search = field;
+			if ( item is SuperuserTable table ) _table = table;
+		}
+		if ( _search is null || _table is null ) return "Missing search or table.";
+		_stage++;
+		return "pending";
+	}
+
+	string Accept()
+	{
+		_search.Keys.Invoke( "down" );
+		_search.Keys.Invoke( "up" );
+		_accepted = _table.Selected;
+		if ( _index == 6 && !_accepted.Contains( "safe@1.2.0+/value" ) ) return "Compatible export was not preferred: " + _accepted;
+		if ( _index == 0 && !_accepted.StartsWith( "on(\"join\")" ) ) return "Missing event handler.";
+		if ( _index % 3 == 0 ) _table.RowClicked( _accepted );
+		else _search.Keys.Invoke( _index % 3 == 1 ? "tab" : "enter" );
+		if ( _picker.Showing || _entry.Source == _draft || !_entry.Source.Contains( _accepted ) ) return "No replacement for " + _accepted;
+		if ( _entry.CaretAt != _entry.Source.LastIndexOf( _accepted ) + _accepted.Length ) return "Caret did not follow replacement.";
+		var files = new Dictionary<string, string>();
+		files[SBStudioProject.Main] = _entry.Source;
+		var result = SBCompiler.Project( files );
+		if ( result.Program is null ) return "Compile: " + result.Diagnostics[0].Message + "\n" + _entry.Source;
+		_entry.UndoStep();
+		if ( _entry.Source != _draft ) return "Undo did not restore the argument in one step.";
+		_entry.PutCaret( _caret );
+		_entry.FocusEditor();
+		_stage = 4;
+		return "pending";
+	}
+}

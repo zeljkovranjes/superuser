@@ -4,7 +4,7 @@ public sealed class SBArchive
 	SBInstance _script;
 	SuperuserHostState _state;
 	SBArchiveBook _book;
-	SBArchiveBook Book => _book ??= new SBArchiveBook( _state.Store, _script.Program.Id, _script.Registry, SuperuserHostState.Now() );
+	SBArchiveBook Book => _book ??= new SBArchiveBook( _script.ArchiveStore(), _script.Program.Id, _script.Registry, SuperuserHostState.Now() );
 	SuperuserRateLimiter _writes = new SuperuserRateLimiter( 12, 2 );
 	SuperuserRateLimiter _views = new SuperuserRateLimiter( 3, 0.5 );
 	SuperuserRateLimiter _details = new SuperuserRateLimiter( 6, 2 );

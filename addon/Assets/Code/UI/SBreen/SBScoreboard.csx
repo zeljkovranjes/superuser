@@ -35,6 +35,7 @@ public sealed class SBScoreboard : Sandbox.UI.Panel
 		state.BoardField = null;
 		state.PublicBoard = null;
 		state.LabelsChanged = true;
+		if ( !SBOverrides.Allowed( state, "scoreboard" ) || !SBOverrides.Allowed( state, "hud" ) ) return "";
 		foreach ( var instance in state.Modules.Scripts.Active )
 		{
 			if ( instance.Failed ) continue;

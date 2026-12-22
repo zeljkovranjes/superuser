@@ -19,7 +19,7 @@ public sealed class SBPicassoScenario : SBHost
     bool _writable = true;
     SBAppearanceRule _decision;
 
-    public override SBValue Call( string name, List<SBValue> args, Dictionary<string,SBValue> named )
+    public override SBValue Call( string name, List<SBValue> args, Dictionary<string, SBValue> named )
     {
         if ( name.StartsWith( "text." ) ) return SBDataText.Call( name, args );
         if ( name.StartsWith( "math." ) ) return SBMath.Call( name, args );

@@ -56,14 +56,14 @@ public static class SuperuserDatabase
 		if ( at[0] != text.Length ) throw new Exception( "The record table is damaged." );
 	}
 
-	static int Number( string line )
+	public static int Number( string line )
 	{
 		if ( string.IsNullOrEmpty( line ) ) throw new Exception( "The record table is damaged." );
 		var value = 0;
 		for ( var i = 0; i < line.Length; i++ )
 		{
 			var digit = line[i] - '0';
-			if ( digit < 0 || digit > 9 ) throw new Exception( "The record table is damaged." );
+			if ( digit < 0 || digit > 9 || value > (2147483647 - digit) / 10 ) throw new Exception( "The record table is damaged." );
 			value = value * 10 + digit;
 		}
 		return value;
@@ -82,7 +82,7 @@ public static class SuperuserDatabase
 	static string Take( string text, int[] at )
 	{
 		var length = Number( Line( text, at ) );
-		if ( at[0] + length > text.Length ) throw new Exception( "The record table is damaged." );
+		if ( length > text.Length - at[0] ) throw new Exception( "The record table is damaged." );
 		var slice = text.Substring( at[0], length );
 		at[0] += length;
 		if ( at[0] >= text.Length || text[at[0]] != '\n' ) throw new Exception( "The record table is damaged." );

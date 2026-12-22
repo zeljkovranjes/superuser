@@ -234,7 +234,7 @@ public sealed class SBRegistryHost
 	static SuperuserRemoteRequest Next( SBRegistryWire wire )
 	{
 		var request = wire.Next();
-		if ( wire.Operation == "get" || wire.Operation == "publish" ) request.Query += "&su=" + SuperuserMenuParts.SuperuserVersion.Replace( '.', '_' );
+		if ( wire.Operation == "get" || wire.Operation == "publish" || wire.Operation == "list" ) request.Query += "&su=" + SuperuserMenuParts.SuperuserVersion.Replace( '.', '_' );
 		return request;
 	}
 
@@ -293,7 +293,7 @@ public sealed class SBRegistryHost
 			if ( result["banned"] is not null && result["banned"].GetValue<bool>() ) _verified.Clear();
 			return _active.Refusal( result ).ToJsonString();
 		}
-		if ( _active.Operation == "mod" ) return answer;
+		if ( _active.Operation == "mod" ) { _active.CheckModeration( result ); return answer; }
 		if ( _active.Operation == "publish" )
 		{
 			if ( !_active.Published( result ) )
@@ -303,7 +303,8 @@ public sealed class SBRegistryHost
 			}
 			_verified.Clear();
 			var published = SBCompiler.Compile( _active.Source );
-			if ( published.Id != _active.Id ) return Error( "Publisher receipt does not match this project." );
+			if ( published.Id != _active.Id || result["version"] is not null && result["version"].ToString() != published.Version
+				&& !(result["legacy"] is not null && result["legacy"].GetValue<bool>()) ) return Error( "Publisher receipt does not match this project." );
 			return answer;
 		}
  		var op = _active.Operation;
@@ -316,6 +317,7 @@ public sealed class SBRegistryHost
  			if ( op == "stats" ) new SBRegistrySeries( result );
 			return answer;
 		}
+		if ( _active.Resolving ) return answer;
 		if ( _active.Operation == "list" )
 		{
 			var count = result["count"].GetValue<int>();
@@ -341,8 +343,9 @@ public sealed class SBRegistryHost
 			// Never run registry code. Replace remote claims with the compiler's own inferred capability set.
 			SBRegistryWire.Unpack( result, source );
 			var program = SBCompiler.Compile( source );
-			if ( program.Id != item.Id ) return Error( "Source does not match the requested release." );
-			if ( SBRegistryWire.Newer( item.MinSuperuser, SuperuserMenuParts.SuperuserVersion ) ) return Error( "Update Superuser to " + item.MinSuperuser + " or choose an older release." );
+			if ( item.Security ) return Error( "This release was removed for security reasons." );
+			try { SBUpdates.Pin( program, item.Id, item.Version, item.Hash, _active.Pin, item.MinSuperuser, SuperuserMenuParts.SuperuserVersion, item.Legacy ); }
+			catch ( Exception error ) { return Error( error.Message ); }
 			if ( _deviceViewer is null )
 			{
 				if ( _verified.Count >= 128 ) _verified.Clear();

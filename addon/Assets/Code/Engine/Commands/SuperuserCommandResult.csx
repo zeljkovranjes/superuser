@@ -18,6 +18,9 @@ public sealed class SuperuserCommandResult
 	public static SuperuserCommandResult Success( string message ) => new SuperuserCommandResult( "success", message );
 	public static SuperuserCommandResult Refused( string outcome, string message ) => new SuperuserCommandResult( outcome, message );
 
+	/// <summary>The disk refuses writes: the change is in force and queued, and the reply says so.</summary>
+	public void MarkUnsaved() => Message = (Message + " In force, but not saved yet.").Trim();
+
 	/// <summary>A success that the given command lines undo.</summary>
 	public static SuperuserCommandResult Undoable( string message, string undo )
 	{

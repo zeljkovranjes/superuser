@@ -31,4 +31,15 @@ if ! diff -u --label 'project assets' --label 'publish preview' <(printf '%s\n' 
 	echo 'Do not publish. Check the resource rules and refresh the editor asset list, then run this check again.' >&2
 	exit 1
 fi
+# A script moved to another folder exists twice wherever an older Workshop version is still installed, and s&box refuses
+# a class it finds at two paths.
+released="$engine/../../workshop/content/590830/$(jq -r '.Metadata.WorkshopId' superuser.sbproj)"
+if [[ -d $released/code ]]; then
+	moved=$(join -t $'\t' <(cd "$released" && find code -name '*.csx' -printf '%f\t%p\n' | sort) \
+		<(cd Assets && find Code -name '*.csx' -printf '%f\t%p\n' | tr '[:upper:]' '[:lower:]' | sort) | awk -F '\t' '$2 != $3 {print $2 " -> " $3}')
+	if [[ -n $moved ]]; then
+		printf 'Do not publish. These scripts moved since the installed Workshop version:\n%s\n' "$moved" >&2
+		exit 1
+	fi
+fi
 echo "Publish preview matches all $(wc -l <<<"$expected") files ($(jq -r '.IncludedBytes' "$report") bytes)."

@@ -17,6 +17,8 @@ public sealed class SBChecker
 	bool _otherAction;
 	bool _inLoop;
 	int _folded;
+	SBNode _function;
+	Dictionary<string, SBNode> _functions;
 
 	public SBChecker( SBProgram program, SBResult result )
 	{
@@ -40,13 +42,14 @@ public sealed class SBChecker
 
 	public string Setting( SBToken site, string name )
 	{
-		if ( !_settings.ContainsKey( name ) ) throw new Exception( site.At + "Unknown setting: " + name );
+		if ( !_settings.ContainsKey( name ) ) throw new Exception( site.At + "Unknown setting: " + name + SBCompiler.Similar( name, _settings.Keys ) );
 		Capability( "settings.read" );
 		return _settings[name].Type;
 	}
 
 	public void Validate( List<SBNode> views )
 	{
+		foreach ( var key in Program.Permissions ) _permissions.Add( key );
 		if ( Program.Settings.Count > 0 ) Capability( "settings.register" );
 		foreach ( var setting in Program.Settings ) _settings.Add( "settings." + setting.Name, setting );
 		if ( Program.Commands.Count > 0 ) Capability( "commands.register" );
@@ -57,12 +60,30 @@ public sealed class SBChecker
 		foreach ( var handler in Program.Pickers.Values ) Handler( handler, false );
 		_picker = null;
 		var ui = new SBViewChecker( this );
+		List<SBNode> menus = null;
 		foreach ( var node in views )
 		{
-			try { ui.Add( node ); }
+			try
+			{
+				if ( node.Name.StartsWith( "gui." ) )
+				{
+					if ( ui.InContainer ) throw new Exception( node.Site.At + "Close the admin view with ui.end() before declaring GUI surfaces." );
+					Program.Gui.Add( this, node );
+				}
+				else if ( node.Name.StartsWith( "menu." ) || node.Name == "bind.key" )
+				{
+					menus ??= new List<SBNode>();
+					menus.Add( node );
+				}
+				else ui.Add( node );
+			}
 			catch ( Exception error ) { SBCompiler.Report( _result, "error", error.Message ); }
 		}
 		ui.Finish();
+		Program.Gui.Validate( Program );
+		if ( menus is not null ) foreach ( var node in menus ) SBMenuCatalog.Check( this, node );
+		foreach ( var pin in Program.Imports.Values ) if ( pin.EndsWith( "+" ) ) Program.MinSuperuser = SBProgram.Platform;
+		Promises();
 		// List bindings are declarations and can follow their consumers, even in a different file.
 		if ( _matches is null ) return;
 		foreach ( var key in _matches )
@@ -73,16 +94,46 @@ public sealed class SBChecker
 		}
 	}
 
+	void Promise( string key ) => SBProgram.Include( Program.Promises, key );
+
+	void Promises()
+	{
+		foreach ( var id in Program.Imports.Keys ) if ( !Program.Needs.ContainsKey( id ) ) Program.Needs[id] = new List<string>();
+		if ( Program.Requires != "" ) foreach ( var id in Program.Requires.Split( ',' ) )
+			if ( !Program.Needs.ContainsKey( id ) ) Program.Needs[id] = new List<string>();
+		foreach ( var reference in Program.SlotImports ) Program.Need( reference, "slot" );
+		foreach ( var reference in Program.LabelImports ) Program.Need( reference, "label" );
+		foreach ( var handler in Program.Events )
+			if ( handler.Name.StartsWith( "hook:" ) ) Program.Need( handler.Name.Substring( 5 ), "emit" );
+		foreach ( var key in Program.Exports ) Promise( "exports:" + key );
+		foreach ( var key in Program.Labels ) Promise( "label:" + key );
+		foreach ( var key in Program.Slots ) Promise( "slot:" + key );
+		var collection = Program.Collection;
+		if ( collection is null ) return;
+		var prefix = "records:" + collection.Id + ":";
+		Promise( prefix + collection.Scope + ":" + (collection.Spatial ? "true" : "false") );
+		foreach ( var variant in collection.Variants )
+			foreach ( var field in variant.Fields ) Promise( prefix + variant.Id + ":" + field.Id + ":" + field.Kind );
+	}
+
+	// Studio uses the same authorization predicate on an unfinished handler.
+	public void Context( string eventName, bool command, string picker )
+	{
+		_event = eventName;
+		_picker = picker;
+		_command = command ? new SBHandler() : null;
+		_policy = eventName.StartsWith( "props." ) || eventName.StartsWith( "wire." ) || eventName.StartsWith( "world." ) || eventName == "permissions";
+	}
+
 	void Handler( SBHandler handler, bool command )
 	{
 		_types.Clear();
 		_constants.Clear();
 		_variables.Clear();
-		_picker = handler.Picker;
-		_event = command || _picker is not null ? "" : handler.Name;
-		_command = command ? handler : null;
+		_functions = null;
+		Context( command || handler.Picker is not null ? "" : handler.Name, false, handler.Picker );
+		if ( command ) _command = handler;
 		_candidate = _event == "appearance.applying" && handler.Args.Count > 0 ? handler.Args[0].Name : "";
-		_policy = _event.StartsWith( "props." ) || _event.StartsWith( "wire." ) || _event.StartsWith( "world." ) || _event == "permissions";
 		_otherAction = false;
 		_inLoop = false;
 		try
@@ -92,7 +143,7 @@ public sealed class SBChecker
 			if ( handler.Gate != "" )
 			{
 				foreach ( var key in handler.Gate.Split( '&' ) )
-					if ( _policy || _event.StartsWith( "editor." ) || _event.StartsWith( "preview." ) || _event.StartsWith( "contact." ) || Setting( handler.Site, "settings." + key ) != "bool" )
+					if ( _policy || SBGuiCatalog.ClientEvent( _event ) || _event.StartsWith( "editor." ) || _event.StartsWith( "preview." ) || _event.StartsWith( "contact." ) || Setting( handler.Site, "settings." + key ) != "bool" )
 						throw new Exception( handler.Site.At + "Use when with a boolean setting and ordinary server handlers." );
 			}
 			if ( command )
@@ -126,16 +177,86 @@ public sealed class SBChecker
 		_types.Add( name, type );
 	}
 
+	void Function( SBNode node )
+	{
+		_functions ??= new Dictionary<string, SBNode>();
+		if ( _functions.Count >= 8 || _functions.ContainsKey( node.Name ) || SBCatalog.Find( node.Name ) is not null )
+			throw new Exception( node.Site.At + "Use up to eight unique local function names, not builtins." );
+		Define( node.Site, node.Name, node.Type );
+		_types.Remove( node.Name );
+		// Separate lexical scope, shared compilation budget. Publish only after checking
+		// the body: every call edge points strictly backwards and recursion is impossible.
+		var scope = new SBChecker( Program, _result );
+		scope._event = _event;
+		scope._functions = _functions;
+		scope._function = node;
+		scope._folded = _folded;
+		foreach ( var arg in node.Function.Args ) scope.Define( node.Site, arg.Name, arg.Type );
+		scope.Block( node.Function.Body );
+		_folded = scope._folded;
+		_functions.Add( node.Name, node );
+	}
+
+	string LocalCall( SBNode node, SBNode declaration )
+	{
+		var args = declaration.Function.Args;
+		if ( args.Count != node.Children.Count ) throw new Exception( node.Site.At + node.Name + " expects " + args.Count + " arguments." );
+		for ( int i = 0; i < args.Count; i++ )
+		{
+			SBNode value = node.Children[i];
+			if ( value.Key != "" || !Matches( args[i].Type, Infer( value ) ) )
+				throw new Exception( value.Site.At + node.Name + " expects positional " + args[i].Name + ":" + args[i].Type + "." );
+		}
+		node.Op = "local";
+		node.Function = declaration.Function;
+		return declaration.Type;
+	}
+
+	void Branch( SBNode node, string type )
+	{
+		var outerLoop = _inLoop;
+		if ( node.Op == "for" )
+		{
+			if ( type != "int" || Infer( node.Children[1] ) != "int" ) throw new Exception( node.Site.At + "A for range needs two integer bounds. Division returns a number; use an integer counter or text.integer(text.string(math.floor(n/2)))." );
+			Define( node.Site, node.Name, "int" );
+			_inLoop = true;
+		}
+		else
+		{
+			if ( type != "bool" ) throw new Exception( node.Site.At + "Conditions must be boolean." );
+			if ( node.Op == "while" ) _inLoop = true;
+		}
+		Block( node.Body );
+		if ( node.Otherwise is not null ) Block( node.Otherwise );
+		if ( node.Op == "for" ) _types.Remove( node.Name );
+		_inLoop = outerLoop;
+	}
+
 	void Block( List<SBNode> body )
 	{
 		var start = _variables.Count;
 		var returned = false;
-		foreach ( var node in body )
+		var live = 0;
+		for ( int i = 0; i < body.Count; i++ )
 		{
+			SBNode node = body[i];
+			if ( node.Op == "fn" ) { Function( node ); continue; }
+			if ( live != i ) body[live] = node;
+			live++;
+			if ( node.Op == "break" || node.Op == "continue" )
+			{
+				if ( !_inLoop ) throw new Exception( node.Site.At + node.Op + " requires an enclosing for or while loop." );
+				continue;
+			}
 			if ( returned && _result is not null ) SBCompiler.Report( _result, "warning", node.Site.At + "This statement is unreachable after return." );
 			if ( node.Op == "return" )
 			{
-				if ( _picker is not null )
+				if ( _function is not null )
+				{
+					if ( !Matches( _function.Type, Infer( node.Children[0] ) ) )
+						throw new Exception( node.Site.At + _function.Name + " must return " + _function.Type + "." );
+				}
+				else if ( _picker is not null )
 				{
 					var expected = _picker == "getItems" ? "items" : _picker == "filterItem" ? "bool" : _picker == "validateManualId" ? "validation" : "item";
 					if ( Infer( node.Children[0] ) != expected ) throw new Exception( node.Site.At + _picker + " must return " + expected + "." );
@@ -146,6 +267,7 @@ public sealed class SBChecker
 			if ( node.Op == "call" )
 			{
 				Infer( node );
+				if ( node.Op == "local" ) throw new Exception( node.Site.At + "The result of " + node.Name + " is not used. Store it with let or use it in an expression." );
 				continue;
 			}
 			var type = Infer( node.Children[0] );
@@ -163,16 +285,9 @@ public sealed class SBChecker
 				if ( !Matches( _types[node.Name], type ) ) throw new Exception( node.Site.At + "Assignment changes the type of " + node.Name + "." );
 				_constants.Remove( node.Name );
 			}
-			else
-			{
-				if ( type != "bool" ) throw new Exception( node.Site.At + "Conditions must be boolean." );
-				var outerLoop = _inLoop;
-				if ( node.Op == "while" ) _inLoop = true;
-				Block( node.Body );
-				if ( node.Otherwise is not null ) Block( node.Otherwise );
-				_inLoop = outerLoop;
-			}
+			else Branch( node, type );
 		}
+		if ( live < body.Count ) body.RemoveRange( live, body.Count - live );
 		while ( _variables.Count > start )
 		{
 			_constants.Remove( _variables[_variables.Count - 1] );
@@ -292,6 +407,7 @@ public sealed class SBChecker
 	{
 		if ( node.Name.StartsWith( "settings." ) )
 		{
+			if ( _function is not null || SBGuiCatalog.ClientEvent( _event ) ) throw new Exception( node.Site.At + "GUI and local functions cannot read server settings." );
 			if ( _event.StartsWith( "editor." ) ) throw new Exception( node.Site.At + "Editor callbacks cannot read server settings." );
 			if ( _event.StartsWith( "preview." ) ) throw new Exception( node.Site.At + "Preview callbacks cannot read server settings." );
 			if ( _picker is not null ) throw new Exception( node.Site.At + "Picker callbacks cannot read other settings." );
@@ -300,9 +416,10 @@ public sealed class SBChecker
 		}
 		var parts = node.Name.Split( '.' );
 		var root = parts[0];
-		if ( !_types.ContainsKey( root ) ) throw new Exception( node.Site.At + "Undeclared variable: " + root );
+		if ( !_types.ContainsKey( root ) ) throw new Exception( node.Site.At + "Undeclared variable: " + root + SBCompiler.Similar( root, _types.Keys ) );
 		var type = _types[root];
 		if ( parts.Length == 1 ) return type;
+		if ( SBGuiCatalog.ClientEvent( _event ) ) throw new Exception( node.Site.At + "Use local.name, local.rank or local.id in GUI handlers." );
 		var field = parts[parts.Length - 1];
 		if ( type == "appearance" || type == "source" )
 		{
@@ -399,10 +516,16 @@ public sealed class SBChecker
 		throw new Exception( node.Site.At + "Invalid operands for " + op + ": " + a + " and " + b );
 	}
 
-	bool Allowed( SBSpec spec )
+	public static bool Functional( SBSpec spec ) => spec.Context == "pure" || spec.Name.StartsWith( "math." ) || spec.Name.StartsWith( "text." );
+
+	public bool Allowed( SBSpec spec )
 	{
 		var context = spec.Context;
+		if ( _function is not null && !Functional( spec ) ) return false;
 		if ( _event == "permissions" ) return spec.Name == "permission.declare";
+		if ( SBGuiCatalog.ClientEvent( _event ) ) return SBGuiCatalog.Allows( spec.Name, _event );
+		if ( context == "exports" ) return _event == "exports.request" || _event == "exports.requestFor";
+		if ( context == "gui.both" ) context = "any";
 		if ( context == "pure" ) return true;
 		if ( context == "page" ) return _event == "join" || _command is not null;
 		if ( context == "http" ) return _event == "start" || _command is not null;
@@ -506,6 +629,8 @@ public sealed class SBChecker
 	{
 		var name = spec.Name;
 		if ( name == "command.reject" || name == "people.mayAct" || name == "session.includes" || name == "styles.mayAssign" ) return;
+		if ( name == "evidence.count" || name == "evidence.find" || name == "evidence.field" || name == "presets.current" || name == "combat.catalog" ) return;
+		SBProgram.Include( _command.ReviewOperations, name );
 		if ( name == "chat.private" )
 		{
 			var target = node.Children[0];
@@ -515,7 +640,6 @@ public sealed class SBChecker
 			if ( !direct || _inLoop || _command.SendsPrivate ) throw new Exception( node.Site.At + "Send one private message to a required player argument outside loops." );
 			_command.SendsPrivate = true;
 		}
-		if ( name == "evidence.count" || name == "evidence.find" || name == "evidence.field" || name == "presets.current" || name == "combat.catalog" ) return;
 		if ( _command.ObservationAction != "" ) throw new Exception( node.Site.At + "Do not combine journaled actions with other command effects." );
 		if ( SBCatalog.JournalOperation( name ) || name == "archive.open" )
 		{
@@ -598,6 +722,60 @@ public sealed class SBChecker
 		_command.PropAction = name;
 	}
 
+	string Storage( SBNode node, SBSpec spec )
+	{
+		var name = spec.Name;
+		var args = node.Children;
+		var schema = Program.Data;
+		if ( name == "sync.set" || name == "sync.setFor" )
+		{
+			var key = args[args.Count - 2];
+			var literal = Constant( key );
+			if ( literal is not null && (schema.Player.ContainsKey( literal ) || schema.Server.ContainsKey( literal )) )
+				throw new Exception( key.Site.At + "Transient keys must not shadow declared data fields." );
+			return spec.Result;
+		}
+		string scope;
+		int index;
+		if ( name.StartsWith( "db." ) )
+		{
+			scope = Literal( args[0], "table name" );
+			if ( !schema.Tables.ContainsKey( scope ) ) throw new Exception( args[0].Site.At + "Unknown table: " + scope + SBCompiler.Similar( scope, schema.Tables.Keys ) );
+			index = spec.Keys.IndexOf( "column" );
+			if ( index < 0 ) return spec.Result;
+		}
+		else
+		{
+			scope = name.EndsWith( ".server" ) || name.EndsWith( "Server" ) ? "server" : "player";
+			index = spec.Keys.IndexOf( "field" );
+		}
+		var keyNode = args[index];
+		var keyName = Literal( keyNode, spec.Keys[index] + " name" );
+		var field = schema.Field( scope, keyName );
+		if ( field is null )
+		{
+			var fields = scope == "player" ? schema.Player : scope == "server" ? schema.Server : schema.Tables[scope];
+			throw new Exception( keyNode.Site.At + "Unknown " + scope + " field: " + keyName + SBCompiler.Similar( keyName, fields.Keys ) );
+		}
+		if ( name.StartsWith( "sync." ) && !schema.Visible( scope, keyName ) )
+			throw new Exception( keyNode.Site.At + "Only @sync fields can be read by the client." );
+		if ( name.StartsWith( "data.add" ) && !Number( field.Kind ) )
+			throw new Exception( keyNode.Site.At + "Addition requires a numeric field." );
+		if ( args.Count > index + 1 && spec.Types[index + 1] == "any" )
+		{
+			var value = args[index + 1];
+			if ( !Matches( field.Kind, value.Type ) ) throw new Exception( value.Site.At + keyName + " expects " + field.Kind + "." );
+			if ( value.Op == "literal" && value.Name.Length > SBDataField.MaximumText ) throw new Exception( value.Site.At + "Data values hold at most 512 characters." );
+		}
+		return spec.Result == "any" ? field.Kind : spec.Result;
+	}
+
+	public static SBSpec Overload( SBSpec spec, string eventName )
+	{
+		if ( spec.Context != "gui.both" || !SBGuiCatalog.ClientEvent( eventName ) ) return spec;
+		return new SBSpec( spec.Name, "surface:string", "void", "gui", "Show or hide this module's surface locally." ) { Since = spec.Since };
+	}
+
 	string Call( SBNode node )
 	{
 		var name = node.Name;
@@ -608,8 +786,13 @@ public sealed class SBChecker
 			if ( _types.ContainsKey( receiver ) && _types[receiver] == "msg" ) name = "msg" + name.Substring( dot );
 			else if ( receiver == "msg" ) throw new Exception( node.Site.At + "Use the chat message argument as receiver." );
 		}
+		if ( _functions is not null && _functions.ContainsKey( name ) ) return LocalCall( node, _functions[name] );
+		if ( _function is not null && name == _function.Name ) throw new Exception( node.Site.At + "Local functions cannot recurse." );
 		var spec = SBCatalog.Find( name );
-		if ( spec is null || !Allowed( spec ) ) throw new Exception( node.Site.At + "Call not available in this context: " + name );
+		if ( spec is null ) throw new Exception( node.Site.At + "Call not available in this context: " + name + SBCompiler.Suggest( name, "call" ) );
+		if ( !Allowed( spec ) ) throw new Exception( node.Site.At + "Call not available in this context: " + name + (_function is null ? "" : ". Local functions must be pure; pass in host values as arguments.") );
+		if ( spec.Since == SBProgram.Platform ) Program.MinSuperuser = SBProgram.Platform;
+		spec = Overload( spec, _event );
 		var position = 0;
 		var supplied = 0;
 		foreach ( var child in node.Children )
@@ -620,12 +803,16 @@ public sealed class SBChecker
 			supplied |= 1 << index;
 			var type = Infer( child );
 			var expected = spec.Types[index];
+			if ( expected == "any" ) expected = "scalar";
 			if ( expected == "duration" && type == "string" && child.Op == "literal" && SuperuserDuration.Parse( child.Name ) is not null ) continue;
 			if ( !Matches( expected, type ) ) throw new Exception( child.Site.At + name + " requires " + expected + " for " + spec.Keys[index] + "." );
 		}
 		for ( var i = 0; i < spec.Keys.Count; i++ )
 			if ( spec.Required[i] && (supplied & (1 << i)) == 0 ) throw new Exception( node.Site.At + "Missing " + spec.Keys[i] + " for " + name + "." );
 		node.Library = spec.Library;
+		if ( name == "gui.image" ) Capability( "domain:" + Program.Gui.Image( node.Children[0] ) );
+		if ( name == "gui.push" || name == "gui.pushAll" ) Program.Gui.TrackPush( node );
+		if ( name == "game.property" ) SBMenuCatalog.Property( this, node );
 		if ( _command is not null && _command.Bulk ) SBBulkPolicy.Check( _command, spec, node.Site );
 		if ( spec.Context == "http" || name == "ui.web_view" )
 		{
@@ -694,12 +881,18 @@ public sealed class SBChecker
 				Capability( (Program.Addons[pin] ? "requires:" : "optional:") + pin );
 			}
 		}
-		if ( name == "hooks.emit" || name == "hooks.read" || name == "hooks.send" || name == "hooks.player" || name == "label.show" )
+		var import = name == "hooks.read" || name == "hooks.send" || name == "exports.call" || name == "exports.callFor" || name == "exports.has";
+		if ( import || name == "hooks.emit" || name == "hooks.player" || name == "label.show" || name == "exports.answer" )
 		{
 			var key = node.Children[0];
 			if ( key.Op != "literal" || key.Site.Kind != "string" ) throw new Exception( key.Site.At + "Use a literal hook name." );
 			if ( name == "hooks.player" ) SBHooks.ImportLabel( Program, key.Name, key.Site.At );
-			else if ( name == "hooks.read" || name == "hooks.send" ) SBHooks.Import( Program, key.Name, true, key.Site.At );
+			else if ( import )
+			{
+				SBHooks.Import( Program, key.Name, true, key.Site.At );
+				var kind = name == "hooks.read" ? "emit" : name == "exports.call" ? "answer" : name == "exports.callFor" ? "answerFor" : "exports";
+				Program.Need( key.Name, kind );
+			}
 			else if ( !Program.Exports.Contains( key.Name ) )
 			{
 				if ( key.Name.Length > 48 || !SuperuserKey.IsValid( key.Name ) || Program.Exports.Count >= 16 ) throw new Exception( key.Site.At + "Use up to 16 named hooks, 48 characters each." );
@@ -707,6 +900,8 @@ public sealed class SBChecker
 				Capability( "exports:" + key.Name );
 			}
 			if ( name == "label.show" && !Program.Labels.Contains( key.Name ) ) Program.Labels.Add( key.Name );
+			if ( name == "hooks.emit" ) Promise( "emit:" + key.Name );
+			if ( name == "exports.answer" ) Promise( (_event == "exports.requestFor" ? "answerFor:" : "answer:") + key.Name );
 		}
 		if ( name == "logs.open" )
 		{
@@ -726,9 +921,11 @@ public sealed class SBChecker
 		else if ( name == "hasPerm" ) Capability( "permissions.read" );
 		else if ( name.StartsWith( "kv." ) ) Capability( "storage.kv" );
 		else if ( name == "bans.ban" ) Capability( "bans.create" );
+		else if ( name.StartsWith( "tag." ) ) Capability( "tag:" + name.Substring( 4 ) );
 		else if ( spec.Context != "pure" ) Capability( name );
 		node.Op = "host";
 		node.Name = name;
+		if ( name.StartsWith( "data." ) || name.StartsWith( "db." ) || name.StartsWith( "sync." ) ) return Storage( node, spec );
 		return spec.Result;
 	}
 }

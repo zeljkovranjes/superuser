@@ -101,6 +101,7 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 		if ( SuperuserLocale.IsEnabled() ) AddLanguage();
 		AddToggle( "Command bar shortcut", SuperuserCommandBarKey.EnabledKey, true,
 			"Open the command bar with / or your custom key when the server allows it. Chat commands still work when off." );
+		AddToggle( "Hide module panels", SBGuiPreferences.Key, false, "Hide custom panels, HUDs and nametags and restore game chat and scores. Type /panels to toggle." );
 		AddToggle( "Hold key to peek", PeekKey, true, "Hold the menu key to keep the menu open until released." );
 		AddToggle( "Freeze movement while open", FreezeKey, false, "Lock player movement while the menu is open." );
 		AddToggle( "Reduce motion", ReduceMotionKey, false, "Use simple fades instead of slide animations." );
@@ -162,7 +163,8 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 		toggle.Set( SuperuserUiMemory.GetFlag( memoryKey, fallback ), false );
 		System.Action<bool> changed = on =>
 		{
-			if ( memoryKey != ReduceMotionKey ) SuperuserUiMemory.SetFlag( memoryKey, on );
+			if ( memoryKey == SBGuiPreferences.Key ) SBGuiPreferences.Set( on, true );
+			else if ( memoryKey != ReduceMotionKey ) SuperuserUiMemory.SetFlag( memoryKey, on );
 			else
 			{
 				var root = SuperuserMenuSections.Root( _body );
@@ -509,6 +511,8 @@ public sealed class SuperuserSettingsGroup
 		return item;
 	}
 
+	public void BindRow( SuperuserSettingsItem item ) => item.Bind( SuperuserMenuSettingRow.Make( item.Setting, Panel ), _crumb );
+
 	// A rule_list opts in explicitly. Naming an ordinary setting group Lists must not change its controls.
 	bool ShowLists( string[] terms, bool modified )
 	{
@@ -549,8 +553,7 @@ public sealed class SuperuserSettingsGroup
 				if ( Items[i].Matches( terms, _words ) ) { needed = true; break; }
 			}
 			if ( !needed ) return false;
-			for ( int i = 0; i < Items.Count; i++ )
-				Items[i].Bind( SuperuserMenuSettingRow.Make( Items[i].Setting, Panel ), _crumb );
+			foreach ( var item in Items ) BindRow( item );
 		}
 		Panel.SetClass( "searching", terms is not null || modified );
 		var any = false;
@@ -618,11 +621,15 @@ public sealed class SuperuserSettingsItem
 	public void Bind( SuperuserPropertyRow row, string crumb )
 	{
 		Row = row;
-		var label = row.GetChild( 0, false );
-		label.Tooltip = "";
-		var path = label.AddChild( new Sandbox.UI.Label( crumb, "settings-crumb" ) );
-		label.SetChildIndex( path, 0 );
-		if ( _description != "" ) label.AddChild( new Sandbox.UI.Label( _description, "settings-description" ) );
+		// Compact asset rows keep the native description tooltip instead of adding a second line.
+		if ( crumb != "" )
+		{
+			var label = row.GetChild( 0, false );
+			label.Tooltip = "";
+			var path = label.AddChild( new Sandbox.UI.Label( crumb, "settings-crumb" ) );
+			label.SetChildIndex( path, 0 );
+			if ( _description != "" ) label.AddChild( new Sandbox.UI.Label( _description, "settings-description" ) );
+		}
 		if ( Setting is null ) return;
 		if ( !Setting.HasDefault )
 		{
@@ -650,8 +657,27 @@ public sealed class SuperuserSettingsItem
 		return true;
 	}
 
+	public bool PendingEdit => _keeper is not null && _keeper.PendingEdit;
+
+	public bool Editing
+	{
+		get
+		{
+			if ( PendingEdit ) return true;
+			if ( Row is not null )
+			{
+				if ( Row.Slider is not null && Row.Slider.IsDragging || Row.Dropdown is not null && Row.Dropdown.IsOpen ) return true;
+				foreach ( var child in Row.Descendants ) if ( child.HasFocus ) return true;
+			}
+			if ( _editor is not null )
+				foreach ( var child in _editor.Descendants )
+					if ( child.HasFocus || child is SuperuserSuggestField input && input.Text != "" ) return true;
+			return false;
+		}
+	}
+
 	// Snapshots replace setting records. Only a change to the schema, not a new value, invalidates a control.
-	public bool Refresh( SuperuserMenuSetting next )
+	public bool SameDefinition( SuperuserMenuSetting next )
 	{
 		var old = Setting;
 		if ( Key != next.Key || old.Section != next.Section || old.Group != next.Group || old.Kind != next.Kind ||
@@ -661,6 +687,12 @@ public sealed class SuperuserSettingsItem
 			old.Step != next.Step || old.HasDefault != next.HasDefault || old.Default != next.Default || old.Catalog != next.Catalog || old.Choices.Count != next.Choices.Count ) return false;
 		for ( int i = 0; i < old.Choices.Count; i++ )
 			if ( old.Choices[i] != next.Choices[i] ) return false;
+		return true;
+	}
+
+	public bool Refresh( SuperuserMenuSetting next )
+	{
+		if ( !SameDefinition( next ) ) return false;
 		Setting = next;
 		if ( _keeper is not null ) _keeper.Show( next.Value );
 		if ( _tab is not null )

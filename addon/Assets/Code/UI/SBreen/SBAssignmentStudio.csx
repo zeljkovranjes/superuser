@@ -80,6 +80,8 @@ public sealed class SBAssignmentStudio : Sandbox.UI.Panel
 		var editor = _workspace.AddChild<Sandbox.UI.Panel>( "assignment-editor" );
 		var caption = SectionHeader.Add( editor, SuperuserLocale.Text( "Styled text" ) );
 		_count = SBAssignmentItem.Caption( caption, "", "assignment-count" );
+		System.Action search = SearchEffects;
+		caption.AddChild( new SuperuserIconButton( "search", SuperuserLocale.Text( "Search effects" ), "", search ) ).AddClass( "assignment-search" );
 		_input = editor.AddChild( new SBStyleInput() );
 		System.Action<string> changed = value =>
 		{
@@ -241,6 +243,34 @@ public sealed class SBAssignmentStudio : Sandbox.UI.Panel
 		}
 		foreach ( var preset in _items.Values ) if ( preset.Preset ) preset.Mini.Show( preset.Source, item.Color );
 		Preview();
+	}
+
+	void SearchEffects()
+	{
+		if ( !Current() || _current is null || _loading ) return;
+		_input.HideHints();
+		var id = _current.Id;
+		System.Func<bool> valid = () => Current() && _current is not null && _current.Id == id;
+		System.Action<string> apply = value => _input.Insert( value );
+		System.Func<string, List<SBStudioChoice>> choices = Effects;
+		SBStudioPicker.Open( this, "effects", valid, choices, apply, null, null );
+	}
+
+	List<SBStudioChoice> Effects( string query )
+	{
+		var rows = new List<SBStudioChoice>();
+		foreach ( var name in SBTextEffects.Names() )
+		{
+			var effect = SBTextEffects.Find( name );
+			var text = name + " " + effect.Category + " " + effect.Description;
+			if ( query != "" && text.IndexOf( query, System.StringComparison.OrdinalIgnoreCase ) < 0 ) continue;
+			var args = effect.Parameters;
+			var space = args == "" || args.StartsWith( ":" ) || args.StartsWith( "=" ) ? "" : " ";
+			var tag = "[" + name + space + args + "]";
+			if ( effect.Name != "reset" && effect.Name != "hr" && effect.Name != "divider" && effect.Name != "line" && effect.Name != "dots" && effect.Name != "stars" ) tag += "[/]";
+			rows.Add( new SBStudioChoice { Name = name, Kind = effect.Category, Key = tag, Sub = effect.Description } );
+		}
+		return rows;
 	}
 
 	void SelectScope( string mode )

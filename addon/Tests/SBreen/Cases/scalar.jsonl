@@ -1,0 +1,105 @@
+{"fn":"rng.unit","ctx":"pure","src":"rng.unit(19,1) >= 0 && rng.unit(19,1) < 1","expect":"true"}
+{"fn":"rng.integer","ctx":"pure","src":"rng.integer(8,7,-3,-3)","expect":"-3"}
+{"fn":"rng.normal","ctx":"pure","src":"rng.normal(5,0,17,0)","expect":"17"}
+{"fn":"noise.perlin","ctx":"pure","src":"noise.perlin(8,2,3,4)","expect":"0"}
+{"fn":"noise.simplex","ctx":"pure","src":"noise.simplex(15,0,0)","expect":"0"}
+{"fn":"noise.fbm","ctx":"pure","src":"noise.fbm(6,5,0)","expect":"0"}
+{"fn":"math.pi","ctx":"any","src":"math.pi() > 3.14159 && math.pi() < 3.14160","expect":"true"}
+{"fn":"math.tau","ctx":"any","src":"math.tau() > 6.28318 && math.tau() < 6.28319","expect":"true"}
+{"fn":"math.e","ctx":"any","src":"math.e() > 2.71828 && math.e() < 2.71829","expect":"true"}
+{"fn":"math.abs","ctx":"any","src":"math.abs(-3)","expect":"3"}
+{"fn":"math.sign","ctx":"any","src":"math.sign(-3.5)","expect":"-1"}
+{"fn":"math.sqrt","ctx":"any","src":"math.sqrt(81)","expect":"9"}
+{"fn":"math.cbrt","ctx":"any","src":"math.cbrt(-27)","expect":"-3"}
+{"fn":"math.floor","ctx":"any","src":"math.floor(-2.2)","expect":"-3"}
+{"fn":"math.ceiling","ctx":"any","src":"math.ceiling(-2.2)","expect":"-2"}
+{"fn":"math.truncate","ctx":"any","src":"math.truncate(-3.9)","expect":"-3"}
+{"fn":"math.round","ctx":"any","src":"math.round(2.5)","expect":"2"}
+{"fn":"math.round","ctx":"any","src":"math.round(3.5)","expect":"4"}
+{"fn":"math.exp","ctx":"any","src":"math.exp(0)","expect":"1"}
+{"fn":"math.log","ctx":"any","src":"math.log(1)","expect":"0"}
+{"fn":"math.log2","ctx":"any","src":"math.log2(32)","expect":"5"}
+{"fn":"math.log10","ctx":"any","src":"math.log10(1000)","expect":"3"}
+{"fn":"math.sin","ctx":"any","src":"math.sin(0)","expect":"0"}
+{"fn":"math.cos","ctx":"any","src":"math.cos(0)","expect":"1"}
+{"fn":"math.tan","ctx":"any","src":"math.tan(0)","expect":"0"}
+{"fn":"math.asin","ctx":"any","src":"math.asin(0)","expect":"0"}
+{"fn":"math.acos","ctx":"any","src":"math.acos(1)","expect":"0"}
+{"fn":"math.atan","ctx":"any","src":"math.atan(0)","expect":"0"}
+{"fn":"math.sinh","ctx":"any","src":"math.sinh(0)","expect":"0"}
+{"fn":"math.cosh","ctx":"any","src":"math.cosh(0)","expect":"1"}
+{"fn":"math.tanh","ctx":"any","src":"math.tanh(0)","expect":"0"}
+{"fn":"math.asinh","ctx":"any","src":"math.asinh(0)","expect":"0"}
+{"fn":"math.acosh","ctx":"any","src":"math.acosh(1)","expect":"0"}
+{"fn":"math.atanh","ctx":"any","src":"math.atanh(0)","expect":"0"}
+{"fn":"math.min","ctx":"any","src":"math.min(-3,6)","expect":"-3"}
+{"fn":"math.max","ctx":"any","src":"math.max(-3,6)","expect":"6"}
+{"fn":"math.pow","ctx":"any","src":"math.pow(3,4)","expect":"81"}
+{"fn":"math.atan2","ctx":"any","src":"math.atan2(0,5)","expect":"0"}
+{"fn":"math.logBase","ctx":"any","src":"math.logBase(81,3)","expect":"4"}
+{"fn":"math.rad","ctx":"any","src":"math.rad(180) == math.pi()","expect":"true"}
+{"fn":"math.deg","ctx":"any","src":"math.deg(0)","expect":"0"}
+{"fn":"math.hypot","ctx":"any","src":"math.hypot(3,4)","expect":"5"}
+{"fn":"math.length","ctx":"any","src":"math.length(2,3,6)","expect":"7"}
+{"fn":"math.clamp","ctx":"any","src":"math.clamp(-1,0,8)","expect":"0"}
+{"fn":"math.lerp","ctx":"any","src":"math.lerp(2,6,1.5)","expect":"8"}
+{"fn":"math.inverseLerp","ctx":"any","src":"math.inverseLerp(4,8,5)","expect":"0.25"}
+{"fn":"math.smoothstep","ctx":"any","src":"math.smoothstep(0,4,2)","expect":"0.5"}
+{"fn":"math.mod","ctx":"any","src":"math.mod(-7,4)","expect":"-3"}
+{"fn":"math.fraction","ctx":"any","src":"math.fraction(-2.25)","expect":"0.75"}
+{"fn":"math.saturate","ctx":"any","src":"math.saturate(2)","expect":"1"}
+{"fn":"math.distance","ctx":"any","src":"math.distance(8,-2)","expect":"10"}
+{"fn":"math.copySign","ctx":"any","src":"math.copySign(-5,2)","expect":"5"}
+{"fn":"math.remainder","ctx":"any","src":"math.remainder(7,4)","expect":"-1"}
+{"fn":"math.fma","ctx":"any","src":"math.fma(3,-4,10)","expect":"-2"}
+{"fn":"text.lower","ctx":"any","src":"text.lower(\"Hello\")","expect":"hello"}
+{"fn":"text.upper","ctx":"any","src":"text.upper(\"Hello\")","expect":"HELLO"}
+{"fn":"text.trim","ctx":"any","src":"text.trim(\"  a b  \")","expect":"a b"}
+{"fn":"text.length","ctx":"any","src":"text.length(\"ABC\")","expect":"3"}
+{"fn":"text.code","ctx":"any","src":"text.code(\"AΩ\",1)","expect":"937"}
+{"fn":"text.code","ctx":"any","src":"text.code(\"A\",-1)","expect":"-1"}
+{"fn":"text.is","ctx":"any","src":"text.is(\"A\",0,\"upper\")","expect":"true"}
+{"fn":"text.compare","ctx":"any","src":"text.compare(\"AB\",\"AC\")","expect":"-1"}
+{"fn":"text.lastIndex","ctx":"any","src":"text.lastIndex(\"aba\",\"a\")","expect":"2"}
+{"fn":"text.parts","ctx":"any","src":"text.parts(text.pack(\"\",\"A:B\"))","expect":"1"}
+{"fn":"text.parts","ctx":"any","src":"text.parts(\"999:x\")","expect":"-1"}
+{"fn":"text.part","ctx":"any","src":"text.part(text.pack(\"\",-12),0)","expect":"-12"}
+{"fn":"text.slice","ctx":"any","src":"text.slice(\"01234\",1,2)","expect":"12"}
+{"fn":"text.contains","ctx":"any","src":"text.contains(\"aBc\",\"b\")","expect":"false"}
+{"fn":"text.index","ctx":"any","src":"text.index(\"abc\",\"z\")","expect":"-1"}
+{"fn":"text.replace","ctx":"any","src":"text.replace(\"aaa\",\"a\",\"zz\")","expect":"zzzzzz"}
+{"fn":"text.duration","ctx":"any","src":"text.duration(3900)","expect":"1h 5m"}
+{"fn":"text.seconds","ctx":"any","src":"text.seconds(\"2h\")","expect":"7200"}
+{"fn":"text.number","ctx":"any","src":"text.number(\"abc\",-1)","expect":"-1"}
+{"fn":"text.integer","ctx":"any","src":"text.integer(\"+13\")","expect":"13"}
+{"fn":"text.string","ctx":"any","src":"text.string(true)","expect":"true"}
+{"fn":"text.locale","ctx":"any","src":"text.locale(\" PT_BR \")","expect":"pt-br"}
+{"fn":"text.languageName","ctx":"any","src":"text.languageName(\"xx\")","expect":""}
+{"fn":"text.validKey","ctx":"any","src":"text.validKey(\"bad key\")","expect":"false"}
+{"fn":"text.hash","ctx":"any","src":"text.hash(\"abc\")","expect":"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"}
+{"fn":"space.point","ctx":"any","src":"space.point(1,2,-3)","expect":"1,2,-3"}
+{"fn":"space.isPoint","ctx":"any","src":"space.isPoint(\"5,2\")","expect":"false"}
+{"fn":"space.x","ctx":"any","src":"space.x(\"1,2,3\")","expect":"1"}
+{"fn":"space.y","ctx":"any","src":"space.y(\"1,2,3\")","expect":"2"}
+{"fn":"space.z","ctx":"any","src":"space.z(\"1,2,3\")","expect":"3"}
+{"fn":"space.distance","ctx":"any","src":"space.distance(\"0,0,0\",\"3,4,0\")","expect":"5"}
+{"fn":"space.append","ctx":"any","src":"space.append(\"0,0,0\",\"1,2,3\")","expect":"0,0,0;1,2,3"}
+{"fn":"space.remove","ctx":"any","src":"space.remove(\"0,0,0;1,2,3\",0)","expect":"1,2,3"}
+{"fn":"space.at","ctx":"any","src":"space.at(\"0,0,0;1,2,3\",1)","expect":"1,2,3"}
+{"fn":"space.count","ctx":"any","src":"space.count(\"0,0,0;1,2,3\")","expect":"2"}
+{"fn":"space.kind","ctx":"any","src":"space.kind(\"box:0,0,0;2,3,4\")","expect":"box"}
+{"fn":"space.points","ctx":"any","src":"space.points(\"box:0,0,0;2,3,4\")","expect":"0,0,0;2,3,4"}
+{"fn":"space.floor","ctx":"any","src":"space.floor(\"box:0,0,1;2,3,4\")","expect":"1"}
+{"fn":"space.ceiling","ctx":"any","src":"space.ceiling(\"box:0,0,0;2,3,4\")","expect":"4"}
+{"fn":"space.radius","ctx":"any","src":"space.radius(\"sphere:5:1,2,3\")","expect":"5"}
+{"fn":"space.box","ctx":"any","src":"space.box(\"2,3,4\",\"0,0,0\")","expect":"box:0,0,0;2,3,4"}
+{"fn":"space.sphere","ctx":"any","src":"space.sphere(\"1,2,3\",5)","expect":"sphere:5:1,2,3"}
+{"fn":"space.prism","ctx":"any","src":"space.prism(\"0,0,0;1,0,0;0,1,0\",0,1)","expect":"prism:0:1:0,0,0;1,0,0;0,1,0"}
+{"fn":"space.valid","ctx":"any","src":"space.valid(\"box:1,1,1;1,1,1\")","expect":"false"}
+{"fn":"space.contains","ctx":"any","src":"space.contains(\"box:0,0,0;2,3,4\",\"2,3,4\")","expect":"true"}
+{"fn":"text.pack","ctx":"any","src":"text.part(text.pack(\"\",\"x:y\"),0)","expect":"x:y"}
+{"fn":"math.sqrt","ctx":"any","src":"math.sqrt(-1)","error":"invalid argument","deny":true}
+{"fn":"math.log","ctx":"any","src":"math.log(0)","error":"invalid argument","deny":true}
+{"fn":"math.mod","ctx":"any","src":"math.mod(8,0)","error":"invalid argument","deny":true}
+{"fn":"math.clamp","ctx":"any","src":"math.clamp(1,2,0)","error":"invalid bounds","deny":true}
+{"fn":"math.atanh","ctx":"any","src":"math.atanh(1)","error":"invalid argument","deny":true}

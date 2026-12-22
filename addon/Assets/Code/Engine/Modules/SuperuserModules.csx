@@ -9,7 +9,6 @@ public sealed class SuperuserModules
 	SBRuntime _scripts;
 	public SBRuntime Scripts => _scripts ??= new SBRuntime();
 	bool _initialized;
-	List<string> _pending;
 	HashSet<string> _waitingAddons;
 	float _nextAddons;
 
@@ -29,7 +28,9 @@ public sealed class SuperuserModules
 		_entries.Clear();
 		_instances.Clear();
 		_faultedAt.Clear();
-		foreach ( var id in Scripts.Projects.Keys ) Create( state, id );
+		var ids = Scripts.Projects.Keys.ToList();
+		ids.Sort( ( a, b ) => string.CompareOrdinal( a, b ) );
+		foreach ( var id in ids ) Create( state, id );
 		Introduce( state, host );
 		// Startup handlers can submit a bounded document request before the first publish.
 		SBHub.Ensure( host );
@@ -61,12 +62,6 @@ public sealed class SuperuserModules
 		if ( _initialized && (_scripts is null || _entries.Count != _scripts.Projects.Count) ) _initialized = false;
 		if ( !_initialized ) { Initialize( state, host ); return; }
 		if ( _timings is not null && RealTime.NowDouble >= _timings.Until ) _timings = null;
-		if ( _pending is not null && _pending.Count > 0 )
-		{
-			var id = _pending[0];
-			_pending.RemoveAt( 0 );
-			Reload( state, host, id );
-		}
 		if ( _waitingAddons is not null && _waitingAddons.Count > 0 && RealTime.Now >= _nextAddons ) ResumeAddons( state, host );
 		_scripts.Tick( state, host );
 		if ( !_scripts.Changed ) return;
@@ -75,9 +70,10 @@ public sealed class SuperuserModules
 		{
 			var script = _instances[i] as SBModule;
 			if ( script is null || script.Instance is null || !script.Instance.Failed ) continue;
-			var problem = script.Instance.Problem;
+			var fault = script.Instance;
 			Stop( state, i );
-			_entries[i].Mark( "failed", problem );
+			if ( fault.MissingAddon ) WaitForAddon( _entries[i], fault.Problem );
+			else _entries[i].Mark( "failed", fault.Problem );
 		}
 		// Quarantine dependent scripts, too. Do not reactivate a faulted program on an unrelated edit.
 		for ( int pass = 0; pass < _entries.Count; pass++ )
@@ -85,9 +81,14 @@ public sealed class SuperuserModules
 			var stopped = false;
 			for ( int i = 0; i < _entries.Count; i++ )
 			{
-				if ( !_entries[i].IsRunning || NotRunning( _entries[i].Requires ) is null ) continue;
+				var entry = _entries[i];
+				if ( !entry.IsRunning ) continue;
+				var missing = NotRunning( entry.Requires );
+				if ( missing is null ) continue;
 				Stop( state, i );
-				_entries[i].Mark( "skipped", "A required module stopped." );
+				var reason = "Waiting for " + missing + ".";
+				if ( _waitingAddons is not null && _waitingAddons.Contains( missing ) ) WaitForAddon( entry, reason );
+				else entry.Mark( "skipped", reason );
 				stopped = true;
 			}
 			if ( !stopped ) break;
@@ -95,8 +96,17 @@ public sealed class SuperuserModules
 		Refresh( state, host );
 	}
 
-	// Some providers register after host initialization. Retry only entries that have never reached
-	// module.Start, not failed programs or entries quarantined after losing a running dependency.
+	// A missing addon pauses a module just like an absent dependency at boot. A VM
+	// fault or failed start is deliberately not on this retry path.
+	void WaitForAddon( SuperuserModuleEntry entry, string reason )
+	{
+		entry.Mark( "skipped", reason );
+		_waitingAddons ??= new HashSet<string>();
+		_waitingAddons.Add( entry.Id );
+	}
+
+	// Some providers register after host initialization. Retry skipped consumers only when
+	// their providers are running again. A failed start is never automatically retried.
 	void ResumeAddons( SuperuserHostState state, SuperuserHost host )
 	{
 		_nextAddons = RealTime.Now + 1f;
@@ -104,6 +114,7 @@ public sealed class SuperuserModules
 		foreach ( var entry in _entries )
 		{
 			if ( !_waitingAddons.Contains( entry.Id ) || !state.Data.Modules.IsEnabled( entry.Id ) ) continue;
+			if ( NotRunning( entry.Requires ) is not null ) continue;
 			Start( state, entry );
 			if ( _waitingAddons.Contains( entry.Id ) ) continue;
 			changed ??= new List<string>();
@@ -114,31 +125,149 @@ public sealed class SuperuserModules
 		Refresh( state, host );
 	}
 
-	// Stop only the affected dependency closure. Unrelated hooks, timers and engine state remain intact.
-	public void Reload( SuperuserHostState state, SuperuserHost host, string id )
+	// Suspend only replaced programs. Keep the old VMs (including timers, buffers and client leases)
+	// until the manifest is durable. Nothing can tick or join during this synchronous switch.
+	public void Switch( SuperuserHostState state, SuperuserHost host, List<string> changed, System.Action commit, SuperuserModuleSwitches switches = null )
+	{
+		if ( !_initialized || Registering != "" ) throw new Exception( "Module startup is in progress." );
+		switches ??= SuperuserModulesFormat.Read( SuperuserModulesFormat.Write( state.Data.Modules ) );
+		foreach ( var key in changed )
+			if ( !switches.IsKnown( key ) && Scripts.Projects.ContainsKey( key ) )
+				switches.Set( key, switches.EnableNewModules && Scripts.Projects[key].Program.Enabled );
+		var saved = new List<SuperuserModuleEntry>( _entries );
+		var modules = new List<SuperuserModule>( _instances );
+		var faults = new List<float>( _faultedAt );
+		var waiting = _waitingAddons is null ? null : new HashSet<string>( _waitingAddons );
+		var active = new List<SBInstance>( Scripts.Active );
+		var started = new List<SBModule>();
+		var problems = state.Menu.ModuleProblems();
+		var completed = false;
+		Scripts.Begin( state, changed );
+		try
+		{
+			Suspend( state, changed );
+			Stage( state, changed, switches, started );
+			Scripts.Prepared();
+			commit();
+			completed = true;
+		}
+		finally
+		{
+			try
+			{
+				if ( !completed )
+				{
+					for ( int i = started.Count - 1; i >= 0; i-- )
+					{
+						Undo( state, started[i].Id() );
+						started[i].Stop();
+					}
+					_entries = saved;
+					_instances = modules;
+					_faultedAt = faults;
+					_waitingAddons = waiting;
+					Resume( state, changed );
+					foreach ( var problem in problems ) if ( changed.Contains( problem.Owner ) ) state.Menu.Problem( problem );
+				}
+			}
+			finally
+			{
+				if ( !completed ) { Scripts.Active = active; Scripts.Startup = null; }
+				Registering = "";
+			}
+		}
+		Finish( state, host, changed, modules, started );
+	}
+
+	void Suspend( SuperuserHostState state, List<string> changed )
 	{
 		_timings = null;
-		var changed = new List<string> { id };
-		for ( int n = 0; n < changed.Count; n++ )
-			foreach ( var existing in _entries )
-				if ( existing.Requires.Contains( changed[n] ) && !changed.Contains( existing.Id ) ) changed.Add( existing.Id );
-		for ( int n = changed.Count - 1; n >= 0; n-- )
+		for ( int i = _entries.Count - 1; i >= 0; i-- )
 		{
-			_waitingAddons?.Remove( changed[n] );
-			var index = Index( changed[n] );
-			if ( index < 0 ) continue;
-			Stop( state, index );
-			_entries.RemoveAt( index );
-			_instances.RemoveAt( index );
-			_faultedAt.RemoveAt( index );
+			var entry = _entries[i];
+			if ( !changed.Contains( entry.Id ) ) continue;
+			_waitingAddons?.Remove( entry.Id );
+			if ( entry.IsRunning )
+			{
+				Scripts.Active.Remove( ((SBModule)_instances[i]).Instance );
+				Undo( state, entry.Id );
+			}
+			_entries.RemoveAt( i );
+			_instances.RemoveAt( i );
+			_faultedAt.RemoveAt( i );
 		}
-		foreach ( var key in changed )
-			if ( Scripts.Projects.ContainsKey( key ) ) Create( state, key );
-		Introduce( state, host );
-		foreach ( var entry in SuperuserModulePlan.Order( _entries, state.Data.Modules ) )
-			if ( changed.Contains( entry.Id ) ) Start( state, entry );
-		state.RejoinChanged( changed );
-		Refresh( state, host );
+	}
+
+	void Stage( SuperuserHostState state, List<string> changed, SuperuserModuleSwitches switches, List<SBModule> started )
+	{
+		foreach ( var key in changed ) if ( Scripts.Projects.ContainsKey( key ) ) Create( state, key );
+		foreach ( var entry in SuperuserModulePlan.Order( _entries, switches ) )
+		{
+			if ( !changed.Contains( entry.Id ) ) continue;
+			var script = _instances[Index( entry.Id )] as SBModule;
+			if ( script is null ) throw new Exception( entry.Id + ": could not create the module." );
+			started.Add( script );
+			Start( state, entry );
+			if ( !entry.IsRunning ) throw new Exception( entry.Id + ": " + entry.Reason );
+		}
+		foreach ( var entry in _entries )
+			if ( changed.Contains( entry.Id ) && switches.IsEnabled( entry.Id ) && !entry.IsRunning ) throw new Exception( entry.Id + ": " + entry.Reason );
+	}
+
+	void Resume( SuperuserHostState state, List<string> changed )
+	{
+		try
+		{
+			for ( int i = 0; i < _entries.Count; i++ )
+			{
+				var entry = _entries[i];
+				if ( !entry.IsRunning || !changed.Contains( entry.Id ) ) continue;
+				Registering = entry.Id;
+				((SBModule)_instances[i]).Resume();
+			}
+		}
+		finally { Scripts.Startup = null; }
+	}
+
+	void Finish( SuperuserHostState state, SuperuserHost host, List<string> changed, List<SuperuserModule> previous, List<SBModule> started )
+	{
+		// Beyond this point the new catalog is durable. Never roll back just the in-memory half.
+		Scripts.Accept( state );
+		// A quarantined consumer is not part of the candidate set. Retry it independently
+		// after its provider recovers, so a missing game addon cannot veto that repair.
+		Reconnect( changed );
+		foreach ( var old in previous )
+		{
+			if ( old is not SBModule module || module.Instance is null || !changed.Contains( module.Id() ) ) continue;
+			try { host.Adapter?.ScriptStop( module.Id() ); module.Stop(); }
+			catch ( Exception e ) { Log.Warning( "sBreen cleanup: " + e.Message ); }
+		}
+		foreach ( var script in started )
+		{
+			try { script.Connect(); }
+			catch ( Exception e ) { Log.Warning( "sBreen connection: " + e.Message ); }
+			script.Instance.Activated();
+		}
+		try
+		{
+			Introduce( state, host );
+			state.RejoinChanged( changed );
+			Refresh( state, host );
+		}
+		catch ( Exception e ) { Log.Warning( "sBreen catalog delivery: " + e.Message ); }
+	}
+
+	void Reconnect( List<string> changed )
+	{
+		var recovered = new List<string>( changed );
+		for ( int i = 0; i < recovered.Count; i++ )
+			foreach ( var entry in _entries )
+			{
+				if ( entry.State != "skipped" || !entry.Requires.Contains( recovered[i] ) || recovered.Contains( entry.Id ) ) continue;
+				_waitingAddons ??= new HashSet<string>();
+				_waitingAddons.Add( entry.Id );
+				recovered.Add( entry.Id );
+			}
 	}
 
 	void Create( SuperuserHostState state, string name )
@@ -206,9 +335,7 @@ public sealed class SuperuserModules
 				var problem = script.ActivationProblem();
 				if ( problem != "" )
 				{
-					entry.Mark( "skipped", problem );
-					_waitingAddons ??= new HashSet<string>();
-					_waitingAddons.Add( entry.Id );
+					WaitForAddon( entry, problem );
 					return;
 				}
 			}
@@ -271,7 +398,7 @@ public sealed class SuperuserModules
 		state.StaffKeysChanged();
 	}
 
-	/// <summary>Commit first. Rebind this module and its dependents outside the command invocation.</summary>
+	/// <summary>Stage first; the journal is the commit point for a switch-only change.</summary>
 	public SuperuserCommandResult Toggle( SuperuserHostState state, SuperuserHost host, string id, bool enabled )
 	{
 		var index = Index( id );
@@ -282,11 +409,25 @@ public sealed class SuperuserModules
 			var problem = script.ActivationProblem();
 			if ( problem != "" ) return SuperuserCommandResult.Refused( "unsupported", problem );
 		}
-		var refused = state.Commit( SuperuserJournalChange.Module( id, enabled ) );
-		if ( refused is not null ) return refused;
-		_pending ??= new List<string>();
-		if ( !_pending.Contains( id ) ) _pending.Add( id );
-		return SuperuserCommandResult.Success( $"Turned {Label( _entries[index] )} {(enabled ? "on" : "off")}." );
+		if ( !enabled )
+		{
+			var plan = Scripts.Plan( state );
+			var reason = SBReleasePlan.Needs( plan.Installed, id, plan.Disabled );
+			if ( reason != "" ) return SuperuserCommandResult.Refused( "unsupported", reason );
+		}
+		try
+		{
+			var switches = SuperuserModulesFormat.Read( SuperuserModulesFormat.Write( state.Data.Modules ) );
+			switches.Set( id, enabled );
+			System.Action commit = () =>
+			{
+				var refused = state.Commit( SuperuserJournalChange.Module( id, enabled ) );
+				if ( refused is not null ) throw new Exception( refused.Message );
+			};
+			Switch( state, host, new List<string> { id }, commit, switches );
+		}
+		catch ( Exception e ) { return SuperuserCommandResult.Refused( "unsupported", e.Message ); }
+		return SuperuserCommandResult.Success( $"Turned {Label( _entries[Index( id )] )} {(enabled ? "on" : "off")}." );
 	}
 
 	public SuperuserCommandResult List()

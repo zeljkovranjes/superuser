@@ -1,0 +1,62 @@
+@import "/Code/UI/Controls/_tokens.scss";
+
+.superuser-modal.studio-picker-modal
+{
+	height: 438px;
+	.hidden { display: none; }
+	.modal-body { padding: $s-3; overflow: hidden; }
+	.studio-picker
+	{
+		flex-direction: column;
+		flex-grow: 1;
+		min-width: 0;
+		min-height: 0;
+		gap: $s-2;
+	}
+	.picker-search
+	{
+		align-items: center;
+		flex-shrink: 0;
+		gap: $s-2;
+		.superuser-search-field { flex-grow: 1; flex-shrink: 1; min-width: 0; }
+		.superuser-dropdown { width: 158px; flex-shrink: 1; min-width: 104px; }
+	}
+	.superuser-table
+	{
+		.table-header { display: none; }
+		.table-row { height: 48px; }
+		.table-body { overflow-x: hidden; }
+	}
+	.picker-option
+	{
+		align-items: center;
+		gap: $s-2;
+		min-width: 0;
+		height: 100%;
+		.picker-sample
+		{
+			width: $row;
+			height: $row;
+			flex-shrink: 0;
+			border-radius: $radius-sm;
+			background-size: contain;
+			background-position: center;
+			background-repeat: no-repeat;
+		}
+		.picker-copy
+		{
+			flex-direction: column;
+			justify-content: center;
+			flex-grow: 1;
+			flex-shrink: 1;
+			flex-basis: 0;
+			min-width: 0;
+			gap: 2px;
+		}
+		.picker-name { font-family: $font-ui; font-size: $fs-kbd; color: $text; }
+		.picker-description { font-family: $font-body; font-size: $fs-label; color: $text-2; }
+		.picker-name, .picker-description { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+		.superuser-button { align-items: center; justify-content: center; height: $row; padding: 0 $s-2; color: $accent; }
+	}
+	.superuser-pager { flex-shrink: 0; align-self: center; }
+}

@@ -1,0 +1,15 @@
+{"fn":"sight.angle","ctx":"any","src":"sight.angle(0,0,0,90)","script":"expr","expect":"90"}
+{"fn":"sight.sweep","ctx":"any","src":"sight.sweep(0,0,0,-10,0,10)","script":"expr","expect":"0"}
+{"fn":"sight.cylinder","ctx":"any","src":"sight.cylinder(\"0,0,0\",0,0,\"-10,0,0\",1,2)","script":"expr","expect":"180"}
+{"fn":"sight.hit","ctx":"any","src":"sight.hit()","script":"expr","expect":"false"}
+{"fn":"sight.solid","ctx":"any","src":"sight.solid()","script":"expr","expect":"false"}
+{"fn":"sight.dynamic","ctx":"any","src":"sight.dynamic()","script":"expr","expect":"false"}
+{"fn":"sight.end","ctx":"any","src":"sight.end()","script":"expr","expect":""}
+{"fn":"sight.normal","ctx":"any","src":"sight.normal()","script":"expr","expect":""}
+{"fn":"sight.fraction","ctx":"any","src":"sight.fraction()","script":"expr","expect":"-1"}
+{"fn":"sight.player","ctx":"any","src":"sight.player(people.at(0))","script":"expr","expect":"false"}
+{"fn":"sight.subject","ctx":"any","src":"sight.subject()","script":"expr","expect":"false"}
+{"fn":"sight.name","ctx":"any","src":"sight.name()","script":"expr","expect":""}
+{"fn":"sight.ray","ctx":"any","src":"sight.ray(\"0,0,100\",\"0,0,200\",people.at(0),\"world\")","script":"expr","expect":"true"}
+{"fn":"sight.box","ctx":"any","src":"sight.box(\"0,0,100\",\"0,0,200\",\"-1,-1,-1\",\"1,1,1\",people.at(0),\"world\")","script":"expr","expect":"true"}
+{"fn":"sight.sphere","ctx":"any","src":"sight.sphere(\"0,0,100\",\"0,0,200\",4,people.at(0),\"world\")","script":"expr","expect":"true"}
