@@ -1067,7 +1067,8 @@ public static class SuperuserLocaleKo
 		d["External"] = "외부";
 		d["Turn on {0}?"] = "{0}을(를) 켤까요?";
 		d["This is full code, not a sandboxed module. It can do anything on this server, and it already runs while the addon is mounted. Turn it on only if you trust its author."] = "샌드박스 모듈이 아니라 전체 코드입니다. 이 서버에서 무엇이든 할 수 있으며, 애드온이 마운트되어 있는 동안 이미 실행 중입니다. 제작자를 신뢰할 때만 켜세요.";
-		d["Through Superuser, on its own"] = "Superuser를 통해 스스로 할 수 있는 일";
+		d["Through Superuser"] = "Superuser를 통해 할 수 있는 일";
+		d["This addon doesn't name the permissions it adds, so an update can add more without asking you again."] = "이 애드온은 추가하는 권한을 밝히지 않으므로, 업데이트가 다시 묻지 않고 권한을 더 추가할 수 있습니다.";
 		d["Permissions it adds"] = "추가하는 권한";
 		d["Permissions it asks for"] = "요청하는 권한";
 		d["Turn on"] = "켜기";
@@ -1076,13 +1077,22 @@ public static class SuperuserLocaleKo
 		d["Too many requests. Wait a moment."] = "요청이 너무 많습니다. 잠시 기다리세요.";
 		d["The server didn't answer."] = "서버가 응답하지 않았습니다.";
 		d["Can kick players without a staff member asking."] = "운영진의 요청 없이 플레이어를 추방할 수 있습니다.";
+		d["Can kick players when a staff member uses it."] = "운영진이 사용할 때 플레이어를 추방할 수 있습니다.";
 		d["Can ban players without a staff member asking."] = "운영진의 요청 없이 플레이어를 차단할 수 있습니다.";
+		d["Can ban players when a staff member uses it."] = "운영진이 사용할 때 플레이어를 차단할 수 있습니다.";
 		d["Can lift bans without a staff member asking."] = "운영진의 요청 없이 차단을 해제할 수 있습니다.";
+		d["Can lift bans when a staff member uses it."] = "운영진이 사용할 때 차단을 해제할 수 있습니다.";
 		d["Can change players' ranks without a staff member asking."] = "운영진의 요청 없이 플레이어의 등급을 바꿀 수 있습니다.";
+		d["Can change players' ranks when a staff member uses it."] = "운영진이 사용할 때 플레이어의 등급을 바꿀 수 있습니다.";
 		d["Can mute players without a staff member asking."] = "운영진의 요청 없이 플레이어를 음소거할 수 있습니다.";
+		d["Can mute players when a staff member uses it."] = "운영진이 사용할 때 플레이어를 음소거할 수 있습니다.";
 		d["Can unmute players without a staff member asking."] = "운영진의 요청 없이 음소거를 해제할 수 있습니다.";
+		d["Can unmute players when a staff member uses it."] = "운영진이 사용할 때 음소거를 해제할 수 있습니다.";
 		d["Can warn players without a staff member asking."] = "운영진의 요청 없이 플레이어에게 경고할 수 있습니다.";
+		d["Can warn players when a staff member uses it."] = "운영진이 사용할 때 플레이어에게 경고할 수 있습니다.";
 		d["Can remove warnings without a staff member asking."] = "운영진의 요청 없이 경고를 삭제할 수 있습니다.";
+		d["Can remove warnings when a staff member uses it."] = "운영진이 사용할 때 경고를 삭제할 수 있습니다.";
 		d["Can add staff notes without a staff member asking."] = "운영진의 요청 없이 운영진 메모를 추가할 수 있습니다.";
+		d["Can add staff notes when a staff member uses it."] = "운영진이 사용할 때 운영진 메모를 추가할 수 있습니다.";
 	}
 }

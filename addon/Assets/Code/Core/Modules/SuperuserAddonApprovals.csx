@@ -29,7 +29,7 @@ public sealed class SuperuserAddonApprovals
 		if ( saved.Declared == permissions ) return "";
 		var before = SuperuserAddonRules.List( saved.Declared );
 		var added = new List<string>();
-		foreach ( var key in SuperuserAddonRules.List( permissions ) ) if ( !before.Contains( key ) ) added.Add( key );
+		foreach ( var key in SuperuserAddonRules.List( permissions ) ) if ( !before.Contains( key ) ) added.Add( SuperuserAddonRules.Words( key ) );
 		return (added.Count == 0 ? "It asks for fewer permissions than before." : "It now also asks for " + string.Join( ", ", added ) + ".") + " An owner must turn it on again.";
 	}
 

@@ -24,7 +24,7 @@ public sealed class SuperuserAddonHud : PanelComponent
 			if ( parts.Length != 3 ) continue;
 			var slot = Panel.AddChild<Sandbox.UI.Panel>();
 			Cover( slot );
-			var panel = SuperuserAddonMount.Add( slot, parts[0], parts[2], "" );
+			var panel = SuperuserAddonMount.Add( slot, parts[0], parts[2], "", true );
 			if ( panel is null ) slot.Delete( true );
 			else Cover( panel );
 		}

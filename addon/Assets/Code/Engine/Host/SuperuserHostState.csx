@@ -488,7 +488,6 @@ public sealed class SuperuserHostState
 		Activity.Combat.Forget( steamId );
 		if ( _joined.Contains( key ) ) Activity.ConnectionChanged( this, steamId, connection.DisplayName, "left" );
 		var leftVanished = Vanish.IsVanished( steamId );
-		Vanish.Left( this, host, connection );
 		_catalogsDirty = true;
 		Menu.Left( connection, steamId, leftVanished );
 		Settings.Left( connection );
@@ -499,6 +498,8 @@ public sealed class SuperuserHostState
 		Departures.Left( key, Now(), leftVanished );
 		// Only players the modules were told joined, once: a departure found by polling has lost its Steam ID
 		if ( _joined.Remove( key ) ) Modules.Leave( this, connection );
+		// After the modules heard of it: until then they can still tell that this player was hidden
+		Vanish.Left( this, host, connection );
 		if ( steamId is not null && EndTest( steamId ) ) Rebuild( host );
 	}
 
@@ -1192,12 +1193,30 @@ public sealed class SuperuserHostState
 	/// <summary>The module command being run now; null for none.</summary>
 	public void BeginInvocation( SuperuserInvocation invocation ) => _invocation = invocation;
 
-	public void BeginEvent() => _cancelled = false;
+	public void BeginEvent()
+	{
+		_cancelled = false;
+		CancelReason = "";
+	}
 
 	/// <summary>Whether a module cancelled the event since <see cref="BeginEvent"/>.</summary>
 	public bool Cancelled => _cancelled;
 
-	public void Cancel() => _cancelled = true;
+	/// <summary>What the player is told about it; "" for nothing.</summary>
+	public string CancelReason { get; private set; } = "";
+
+	public void Cancel( string reason = "" )
+	{
+		_cancelled = true;
+		CancelReason = reason;
+	}
+
+	/// <summary>An event inside another one ended: the outer one's answer is as it was.</summary>
+	public void ResumeEvent( bool cancelled, string reason )
+	{
+		_cancelled = cancelled;
+		CancelReason = reason;
+	}
 
 	// ---- Audit, notices, saving
 

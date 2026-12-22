@@ -2,8 +2,8 @@
 /// Addon API. What an addon asks Superuser for. On the server: register commands, permissions, settings, UI and routes
 /// (in Start), read a command's arguments and reply (in OnCommand), read settings, ranks and punishments, cancel the
 /// event being handled, and message players. On a player's machine only <see cref="Ask"/> works:
-/// it asks the server, which checks everything again. The public members are the contract and change only with
-/// <see cref="ApiVersion"/>; internal ones belong to Superuser and can change with any version.
+/// it asks the server, which checks everything again. The contract is what docs/addon-api.md lists; anything else can
+/// change with any version, also when a script can reach it.
 /// </summary>
 public static class Superuser
 {
@@ -242,8 +242,9 @@ public static class Superuser
 	/// at most 64 items). <c>min</c>/<c>max</c> bound numbers and integers. <c>group</c> heads it on the settings page;
 	/// <c>section</c> "" shows it in the module's own section, "settings" on the shared page. Advanced ones are folded.
 	/// Staff may change it with admin.settings.edit or admin.settings.&lt;key&gt;; saved values outlive restarts.
+	/// Kept for modules and addons written before <see cref="SuperuserSettingDescriptor"/>.
 	/// </summary>
-	public static void Setting( string key, string kind, string defaultValue, double min, double max, string choices, string group, string section,
+	internal static void Setting( string key, string kind, string defaultValue, double min, double max, string choices, string group, string section,
 		string title, string description, bool advanced )
 	{
 		var state = State();
@@ -251,6 +252,17 @@ public static class Superuser
 		if ( owner == "" ) throw new Exception( "Declare settings in your module's Start()." );
 		state.Settings.Registry.Declare( new SuperuserSettingDefinition( owner, key, kind, defaultValue, min, max, choices, group, section, title, description, advanced ),
 			state.Data.Settings );
+	}
+
+	/// <summary>
+	/// Adds a setting of the addon being started to the Settings page. Its key starts with your ID and a dot. Owners can
+	/// give a rank its own value. Saved values stay when your addon is updated.
+	/// </summary>
+	public static void Setting( SuperuserSettingDescriptor setting )
+	{
+		if ( setting is null ) throw new Exception( "The setting is missing." );
+		Setting( setting.Key, setting.Kind, setting.DefaultValue, setting.Minimum, setting.Maximum, setting.Choices, setting.Heading,
+			setting.IsShared ? SuperuserSettingDefinition.SharedSection : "", setting.Title, setting.Description, setting.IsAdvanced );
 	}
 
 	/// <summary>
@@ -579,42 +591,6 @@ public static class Superuser
 	/// <summary>A module's player badge or profile controls changed. Refresh open profiles, not the roster.</summary>
 	internal static void PlayerProfileChanged() => State().Menu.Bump( "profile" );
 
-	/// <summary>
-	/// Puts a problem on Home for staff holding <paramref name="permission"/> ("" any staff member), until cleared or the
-	/// module stops (host only, any time): an id starting with the module's id and a dot (the same id replaces), "red"
-	/// or "amber", one line of title and one of detail, and where Home's click goes (a section id and a key). At most 16 a module.
-	/// </summary>
-	public static void MenuProblem( string id, string permission, string severity, string title, string detail, string section, string key )
-	{
-		var state = State();
-		var owner = (id ?? "").Contains( '.' ) ? id.Substring( 0, id.IndexOf( '.' ) ) : "";
-		if ( state.Modules.Entries().All( entry => entry.Id != owner ) ) throw new Exception( $"Problem id '{id}' must start with your module's id and a dot." );
-		var problem = new SuperuserMenuModuleProblem();
-		problem.Id = id;
-		problem.Owner = owner;
-		problem.Permission = permission ?? "";
-		problem.Severity = severity ?? "";
-		problem.Title = Clip( title );
-		problem.Detail = Clip( detail );
-		problem.Section = section ?? "";
-		problem.Key = key ?? "";
-		var refused = state.Menu.Problem( problem );
-		if ( refused is not null ) throw new Exception( refused );
-	}
-
-	/// <summary>Takes a problem off Home. Superuser's own can't be cleared.</summary>
-	public static void MenuProblemClear( string id )
-	{
-		if ( (id ?? "").StartsWith( "superuser." ) ) return;
-		State().Menu.ClearProblem( id ?? "" );
-	}
-
-	static string Clip( string text )
-	{
-		var value = text ?? "";
-		return value.Length > 256 ? value.Substring( 0, 256 ) : value;
-	}
-
 	/// <summary>Adds a line to the answer of the command being run.</summary>
 	public static void Reply( string text ) => Invocation().Reply( text );
 
@@ -628,8 +604,8 @@ public static class Superuser
 		Invocation().Refuse( outcome, text );
 	}
 
-	/// <summary>A command line (no / prefix) that undoes what the command being run did; the admin's Undo runs it. Several may be given.</summary>
-	public static void Undo( string line )
+	/// <summary>A command line (no / prefix) that undoes what the command being run did. Several may be given. An external addon's are dropped.</summary>
+	internal static void Undo( string line )
 	{
 		Invocation().Undo( line );
 	}
@@ -662,18 +638,22 @@ public static class Superuser
 	/// <summary>
 	/// Whether the player with this Steam ID is hidden from <c>viewer</c> (host only): vanished, and the viewer doesn't
 	/// hold admin.vanish. The console (null) sees everyone. Treat a hidden player as offline in anything the viewer
-	/// reads: never resolve them to a live connection or name for such a viewer.
+	/// reads: never resolve them to a live connection or name for such a viewer. A player whose Steam ID is lost (null) is
+	/// hidden from every player.
 	/// </summary>
 	public static bool IsHidden( string steamId, Connection viewer )
 	{
 		var state = State();
-		if ( viewer is null || !state.Vanish.IsVanished( steamId ) ) return false;
+		if ( viewer is null || steamId is not null && !state.Vanish.IsVanished( steamId ) ) return false;
 		var id = SuperuserHostState.PlayerId( viewer );
 		return id is null || !state.Vanish.MayFind( state, id );
 	}
 
-	/// <summary>Cancels the event being handled (damage, spawn, tool, physgun, carry).</summary>
-	public static void Cancel() => State().Cancel();
+	/// <summary>
+	/// Stops what the event being handled is about. For a command and a chat message, the player reads
+	/// <paramref name="reason"/> with your addon's name in front.
+	/// </summary>
+	public static void Cancel( string reason = "" ) => State().Cancel( SBChatText.Clean( reason ?? "", 256 ) );
 
 	/// <summary>Host-side admin gate for cooperating addons. Never substitutes for a network host check.</summary>
 	public static bool IsAdmin( Connection player ) => HasGamePermission( player, "admin" );
@@ -744,22 +724,25 @@ public static class Superuser
 	/// <summary>
 	/// The ranks whose per-rank values apply to the player, the one that wins first: "owner" for owners, then the groups
 	/// they are in at their highest level, then their parents, "player" for
-	/// those in none. The same ranks <see cref="SettingFor"/> reads. Null when they aren't a player. The list is shared:
-	/// don't change it, and read it again after ranks change (a rank edit gives a new list) instead of keeping it.
+	/// those in none. The same ranks <see cref="SettingFor"/> reads. Null when they aren't a player. A copy: read it again
+	/// after ranks change.
 	/// </summary>
-	public static List<string> RanksOf( Connection player )
+	public static List<string> RanksOf( Connection player ) => SharedRanksOf( player )?.ToList();
+
+	/// <summary>As <see cref="RanksOf"/> without a copy: never change it. A rank edit gives a new list, so comparing lists finds changes.</summary>
+	internal static List<string> SharedRanksOf( Connection player )
 	{
 		var state = State();
 		return state.Settings.Ranks( state, player );
 	}
 
 	/// <summary>Highest direct ranks only, without parent groups. Owners return only owner; unranked players only player.
-	/// Host only. Null for non-players; don't modify or retain the shared list.</summary>
+	/// Host only. Null for non-players. A copy.</summary>
 	public static List<string> DirectRanksOf( Connection player )
 	{
 		var state = State();
 		var id = state.Settings.PlayerId( player );
-		return id is null || state.Resolver is null ? null : state.Resolver.DirectRanks( id );
+		return id is null || state.Resolver is null ? null : state.Resolver.DirectRanks( id )?.ToList();
 	}
 
 	/// <summary>Whether a rank exists on this server: one of its groups (player included), or "owner".</summary>
@@ -808,7 +791,7 @@ public static class Superuser
 		return record is null ? null : new SuperuserPunishment( record, now );
 	}
 
-	/// <summary>A player's punishments and notes, newest first, at most 100. Notes are for staff only.</summary>
+	/// <summary>A player's punishments and staff notes, newest first, at most 100. Notes (Kind "note") are for staff only.</summary>
 	public static List<SuperuserPunishment> Punishments( string steamId )
 	{
 		var now = SuperuserHostState.Now();
@@ -830,38 +813,11 @@ public static class Superuser
 		return record is null ? null : new SuperuserPunishment( record, SuperuserHostState.Now() );
 	}
 
-	/// <summary>
-	/// A line in the chat of every online staff member who reads the audit log, also kept for those who join later. All
-	/// addons together may send 10 at once and then one a second; more are dropped.
-	/// </summary>
-	public static void NotifyStaff( string text )
-	{
-		var state = State();
-		if ( !state.Modules.Addons.MayNotify() ) return;
-		state.InformStaff( SuperuserHost.Find( Game.ActiveScene ), SBChatText.Clean( text ?? "", 256 ) );
-	}
-
 	/// <summary>A line in the player's chat box.</summary>
 	public static void Notify( Connection player, string text )
 	{
 		var host = SuperuserHost.Find( Game.ActiveScene );
 		if ( host is not null && host.State is not null ) host.State.Notify( host, player, text );
-	}
-
-	/// <summary>
-	/// Adds a line about a player online now to their join alert ("CAnticheat: 3 flags in the last 24 h."), e.g. from
-	/// OnJoin, seen by staff holding <c>permission</c> (the module's own review key, e.g. CAnticheat's; or
-	/// admin.players.history): they hear it, and it shows in /alerts with what Superuser found (an ended ban, warning
-	/// points, a ban-evasion score) while the player is online. Lines of one frame go out as one notice. Null when kept
-	/// (or join alerts are off), else why not.
-	/// </summary>
-	public static string JoinAlert( Connection player, string text, string permission )
-	{
-		var state = State();
-		var id = SuperuserHostState.PlayerId( player );
-		if ( id is null ) return "That connection isn't a player.";
-		if ( !SuperuserKey.IsValid( permission ) ) return $"'{permission}' isn't a permission key.";
-		return state.JoinWatch.Flag( state, id, text, permission, true );
 	}
 
 	/// <summary>Physgun grabs and hand pickups of this object reach the modules, where the game has them (players are always watched).</summary>
@@ -929,6 +885,7 @@ public static class Superuser
 
 	internal static SuperuserHostState State()
 	{
+		if ( SuperuserModules.Stopping() is SuperuserHostState stopping ) return stopping;
 		var host = SuperuserHost.Find( Game.ActiveScene );
 		if ( host is null || host.State is null ) throw new Exception( "This part of Superuser runs on the host only." );
 		return host.State;

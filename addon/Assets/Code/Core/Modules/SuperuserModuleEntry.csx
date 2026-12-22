@@ -44,9 +44,12 @@ public sealed class SuperuserModuleEntry
 		Description = Clip( description );
 		Package = package ?? "";
 		Declared = declared ?? "";
-		Health = new SuperuserAddonHealth();
+		Renew();
 		return this;
 	}
+
+	/// <summary>An owner turned the external addon on again: what it did before no longer counts.</summary>
+	public void Renew() => Health = new SuperuserAddonHealth();
 
 	/// <summary>An addon refused before it could have an ID of its own: it is listed under its class name.</summary>
 	public SuperuserModuleEntry Refuse( string reason )

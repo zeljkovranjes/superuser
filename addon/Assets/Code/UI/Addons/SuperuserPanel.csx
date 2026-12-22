@@ -14,6 +14,7 @@ public class SuperuserPanel : Sandbox.UI.Panel
 
 	bool _built;
 	bool _failed;
+	bool _hud;
 
 	/// <summary>Add your controls. Called once, when the panel is in place.</summary>
 	public virtual void Build()
@@ -25,9 +26,10 @@ public class SuperuserPanel : Sandbox.UI.Panel
 	{
 	}
 
-	internal void Mount( string addon, string steamId )
+	internal void Mount( string addon, string steamId, bool hud )
 	{
 		Addon = addon;
+		_hud = hud;
 		SteamId = steamId ?? "";
 		_built = true;
 		try { Build(); }
@@ -47,6 +49,11 @@ public class SuperuserPanel : Sandbox.UI.Panel
 		if ( _failed ) return;
 		_failed = true;
 		Log.Warning( $"Superuser: a panel of the addon {Addon} failed: {why}" );
+		if ( _hud )
+		{
+			Delete( true );
+			return;
+		}
 		DeleteChildren( true );
 		EmptyState.Add( this, SuperuserLocale.Text( "This part of the addon failed. The console says why." ) );
 	}
@@ -75,11 +82,33 @@ public class SuperuserPanel : Sandbox.UI.Panel
 		return data is not null && data.Has( permission );
 	}
 
-	/// <summary>A short notice in the menu. <paramref name="tone"/>: ok, info, warn or error.</summary>
-	public void Toast( string text, string tone ) => SuperuserToasts.Show( this, text, tone, "", null );
+	/// <summary>A short notice in the menu, with your addon's name in front. <paramref name="tone"/>: ok, info, warn or error. Not on a HUD.</summary>
+	public void Toast( string text, string tone )
+	{
+		var module = SuperuserModulesRules.Find( SuperuserMenuSections.Data( this ), Addon );
+		if ( module is not null ) SuperuserToasts.Show( this, SuperuserAddonMark.Named( module, module.Title ) + " · " + (text ?? ""), tone, "", null );
+	}
 
-	/// <summary>Asks before something that can't be undone.</summary>
-	public void Confirm( string title, string text, string button, System.Action confirmed ) => SuperuserModal.Confirm( this, title, text, button, confirmed );
+	/// <summary>Asks before something that can't be undone, marked as your addon's question.</summary>
+	public void Confirm( string title, string text, string button, System.Action confirmed )
+	{
+		var modal = SuperuserModal.Confirm( this, title ?? "", text ?? "", button ?? "", SuperuserAddonMount.Guard( this, confirmed ) );
+		modal.Body.SetChildIndex( SuperuserAddonMark.Badge( modal.Body ), 0 );
+	}
+
+	/// <summary>
+	/// Opens Superuser's form for one of your addon's commands, with <paramref name="values"/> filled in, in the order of
+	/// its arguments. Staff read it and run it themselves, so your OnCommand may use AsCaller(). False when this staff
+	/// member may not run it. Only in the menu.
+	/// </summary>
+	public bool OpenCommand( string command, List<string> values )
+	{
+		var data = SuperuserMenuSections.Data( this );
+		if ( data is null || _failed || data.CommandInfo( command ).Module != Addon ) return false;
+		foreach ( var known in data.Commands() )
+			if ( known.Name == command ) return SuperuserCommandForm.Open( this, known, values ?? new List<string>(), null, false ) is not null;
+		return false;
+	}
 
 	// ---- Superuser's controls, in its theme. Each is added to `parent` (use `this` for the panel itself)
 

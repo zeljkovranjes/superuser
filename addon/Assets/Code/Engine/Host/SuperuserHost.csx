@@ -231,6 +231,8 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 	public void OnBecameHost( Connection previousHost )
 	{
 		_tookOver = true;
+		// The engine doesn't call OnHostChanged on the new host itself
+		Addons.Clear();
 		var started = _state;
 		_state = null;
 		if ( started is not null ) started.Retire();
@@ -564,7 +566,12 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 			return;
 		}
 
-		if ( _state.Modules.AddonMayCancel( _state, "OnChat", module => module.OnChat( sender, text ) ) ) { e.Suppress = true; return; }
+		if ( _state.Modules.AddonMayCancel( _state, "OnChat", module => module.OnChat( sender, text ) ) )
+		{
+			e.Suppress = true;
+			if ( _state.Modules.CancelledWhy != "" ) _state.Notify( this, sender, _state.Modules.CancelledBy + ": " + _state.Modules.CancelledWhy );
+			return;
+		}
 
 		// The next frame sees any recipient filters installed by later game listeners. Never pass commands to scripts.
 		var pending = Chatbox.Capture( e, text );

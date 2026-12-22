@@ -8,6 +8,12 @@
 public sealed class SuperuserModules
 {
 	const float FaultLogSeconds = 10f;
+
+	// Breen forbids mutable static fields: a static readonly holder
+	static readonly SuperuserHostState[] Ending = new SuperuserHostState[1];
+
+	/// <summary>The host's state while one of its modules stops; else null. On a map change the scene no longer finds Superuser then, and a module must still be able to save.</summary>
+	public static SuperuserHostState Stopping() => Ending[0];
 	SBRuntime _scripts;
 	public SBRuntime Scripts => _scripts ??= new SBRuntime();
 	bool _initialized;
@@ -25,7 +31,7 @@ public sealed class SuperuserModules
 	/// <summary>The external addons: found, approved, and what they registered beyond commands, permissions and settings.</summary>
 	public SuperuserAddons Addons { get; private set; } = new SuperuserAddons();
 
-	/// <summary>The external addon whose command or request is being handled, and who sent it (null: the console).</summary>
+	/// <summary>The external addon whose command is being handled, and who ran it (null: the console).</summary>
 	public string Acting { get; private set; } = "";
 	public Connection ActingCaller { get; private set; }
 
@@ -334,7 +340,7 @@ public sealed class SuperuserModules
 			if ( entry.External || entry.State == "skipped" || !SuperuserKey.IsValid( entry.Id ) || switches.IsKnown( entry.Id ) ) continue;
 			try
 			{
-				switches.Set( entry.Id, switches.EnableNewModules && _instances[i].EnabledByDefault() );
+				switches.Set( entry.Id, switches.EnableNewModules && ((SuperuserHostModule)_instances[i]).EnabledByDefault() );
 			}
 			catch ( Exception e )
 			{
@@ -410,6 +416,8 @@ public sealed class SuperuserModules
 	{
 		var entry = _entries[index];
 		if ( !entry.IsRunning ) return;
+		var outer = Ending[0];
+		Ending[0] = state;
 		try
 		{
 			var host = SuperuserHost.Find( Game.ActiveScene );
@@ -417,6 +425,7 @@ public sealed class SuperuserModules
 			_instances[index].Stop();
 		}
 		catch ( Exception e ) { Log.Warning( $"Superuser: the module {entry.Id} threw while stopping: {e.Message}" ); }
+		finally { Ending[0] = outer; }
 		Undo( state, entry.Id );
 		entry.Mark( "stopped", "" );
 	}
@@ -502,7 +511,8 @@ public sealed class SuperuserModules
 
 		var replies = invocation.Replies();
 		if ( invocation.Refusal != "" ) return SuperuserCommandResult.Refused( invocation.Refusal, replies );
-		var answer = SuperuserCommandResult.Undoable( replies == "" ? "Done." : replies, invocation.UndoLines() );
+		// An addon's undo line could be any command: staff would run it with their own rights
+		var answer = SuperuserCommandResult.Undoable( replies == "" ? "Done." : replies, _entries[index].External ? "" : invocation.UndoLines() );
 		answer.Listing = invocation.Listing;
 		return answer;
 	}
@@ -511,6 +521,10 @@ public sealed class SuperuserModules
 
 	public void Damaging( SuperuserHostState state, Component.IDamageable.DamageEvent e )
 	{
+		// One event can start another (damage that hurts the attacker back): the outer one keeps its own answer
+		var outer = state.Cancelled;
+		var why = state.CancelReason;
+		SuperuserDamageEvent damage = null;
 		for ( var i = 0; i < _entries.Count && !e.Cancelled; i++ )
 		{
 			if ( !_entries[i].IsRunning ) continue;
@@ -519,6 +533,11 @@ public sealed class SuperuserModules
 			try
 			{
 				_instances[i].OnDamage( e.Victim, e.Instigator );
+				if ( _entries[i].External && !state.Cancelled )
+				{
+					damage ??= new SuperuserDamageEvent( e );
+					_instances[i].OnDamageEvent( damage );
+				}
 				End( i, started, "OnDamage" );
 			}
 			catch ( Exception ex )
@@ -528,18 +547,30 @@ public sealed class SuperuserModules
 
 			if ( state.Cancelled ) e.Cancelled = true;
 		}
+		state.ResumeEvent( outer, why );
 	}
 
 	public bool SandboxEvent( SuperuserHostState state, string name, Connection player, GameObject subject, string tool, string asset, string point )
 	{
-		for ( var i = 0; i < _entries.Count; i++ )
+		var outer = state.Cancelled;
+		var why = state.CancelReason;
+		var cancelled = false;
+		SuperuserPlayerEvent action = null;
+		for ( var i = 0; i < _entries.Count && !cancelled; i++ )
 		{
 			if ( !_entries[i].IsRunning ) continue;
 			state.BeginEvent();
 			var started = Begin( i );
 			try
 			{
-				_instances[i].PlayerEvent( name, player, subject, tool, asset, point );
+				if ( _instances[i] is SuperuserHostModule own ) own.PlayerEvent( name, player, subject, tool, asset, point );
+				else
+				{
+					action ??= new SuperuserPlayerEvent( name, player, subject, tool, asset );
+					_instances[i].OnPlayerEvent( action );
+					if ( !state.Cancelled && name == "prop_spawn" ) _instances[i].OnSpawn( player );
+					else if ( !state.Cancelled && name == "tool" ) _instances[i].OnTool( player, subject );
+				}
 				End( i, started, name );
 			}
 			catch ( Exception ex )
@@ -547,10 +578,11 @@ public sealed class SuperuserModules
 				Fault( i, name, ex, started );
 			}
 
-			if ( state.Cancelled ) return true;
+			cancelled = state.Cancelled;
 		}
 
-		return false;
+		state.ResumeEvent( outer, why );
+		return cancelled;
 	}
 
 	/// <summary>
@@ -560,7 +592,10 @@ public sealed class SuperuserModules
 	public bool Grabbing( SuperuserHostState state, SuperuserGameAdapter adapter, Connection player, GameObject target, bool carry )
 	{
 		if ( state.Vanish.RefusesGrab( adapter, player, target ) ) return true;
-		for ( var i = 0; i < _entries.Count; i++ )
+		var outer = state.Cancelled;
+		var why = state.CancelReason;
+		var cancelled = false;
+		for ( var i = 0; i < _entries.Count && !cancelled; i++ )
 		{
 			if ( !_entries[i].IsRunning ) continue;
 			state.BeginEvent();
@@ -576,10 +611,11 @@ public sealed class SuperuserModules
 				Fault( i, carry ? "OnCarry" : "OnPhysgunGrab", ex, started );
 			}
 
-			if ( state.Cancelled ) return true;
+			cancelled = state.Cancelled;
 		}
 
-		return false;
+		state.ResumeEvent( outer, why );
+		return cancelled;
 	}
 
 	/// <summary>A player's request arrived (before the rate limit): every running module hears it; one that throws is logged and changes nothing.</summary>
@@ -692,6 +728,13 @@ public sealed class SuperuserModules
 		if ( instance is not null ) instance.Attach( entry.Id );
 	}
 
+	/// <summary>Whether an external addon's class is in the list already, running or not.</summary>
+	public bool IsListed( string type )
+	{
+		foreach ( var entry in _entries ) if ( entry.External && entry.TypeName == type ) return true;
+		return false;
+	}
+
 	/// <summary>Starts the approved addons that aren't running, dependencies first, and wakes the sBreen modules waiting for them.</summary>
 	public void StartAddons( SuperuserHostState state, SuperuserHost host )
 	{
@@ -778,8 +821,11 @@ public sealed class SuperuserModules
 			return SuperuserCommandResult.Success( $"Turned {Label( entry )} off. Superuser no longer works with it; its own code can still run while the Workshop addon is mounted." );
 		}
 		entry.Mark( "stopped", "" );
+		entry.Renew();
 		StartAddons( state, host );
-		return entry.IsRunning ? SuperuserCommandResult.Success( $"Turned {Label( entry )} on." )
+		// The menu showed them before; whoever typed the command reads them now
+		var powers = SuperuserAddonRules.Powers( entry.Id, entry.Declared );
+		return entry.IsRunning ? SuperuserCommandResult.Success( $"Turned {Label( entry )} on." + (powers.Count == 0 ? "" : "\n" + string.Join( "\n", powers )) )
 			: SuperuserCommandResult.Refused( "failed", $"{Label( entry )} is on, but didn't start: {entry.Reason}" );
 	}
 
@@ -796,12 +842,12 @@ public sealed class SuperuserModules
 		return index < 0 ? null : _entries[index];
 	}
 
-	/// <summary>Runs <paramref name="call"/> on every running external addon, each guarded and timed like any module event.</summary>
-	public void Addon( string where, System.Action<SuperuserModule> call )
+	/// <summary>Runs <paramref name="call"/> on every running external addon but <paramref name="except"/>, each guarded and timed like any module event.</summary>
+	public void Addon( string where, System.Action<SuperuserModule> call, string except = "" )
 	{
 		for ( int i = 0; i < _entries.Count; i++ )
 		{
-			if ( !_entries[i].External || !_entries[i].IsRunning ) continue;
+			if ( !_entries[i].External || !_entries[i].IsRunning || _entries[i].Id == except ) continue;
 			var started = Begin( i );
 			try
 			{
@@ -815,11 +861,15 @@ public sealed class SuperuserModules
 	/// <summary>The addon that cancelled the last event, as the audit log names it.</summary>
 	public string CancelledBy { get; private set; } = "";
 
+	/// <summary>What that addon tells the player; "" when it gave no reason.</summary>
+	public string CancelledWhy { get; private set; } = "";
+
 	/// <summary>As <see cref="Addon"/> for an event an addon may cancel: the first one that does ends it. True when one did.</summary>
 	public bool AddonMayCancel( SuperuserHostState state, string where, System.Action<SuperuserModule> call )
 	{
 		// One event can start another (a chat rule that gags): the outer one keeps its own answer
 		var outer = state.Cancelled;
+		var why = state.CancelReason;
 		var cancelled = false;
 		for ( int i = 0; i < _entries.Count; i++ )
 		{
@@ -834,11 +884,11 @@ public sealed class SuperuserModules
 			catch ( Exception e ) { Fault( i, where, e, started ); }
 			if ( !state.Cancelled ) continue;
 			CancelledBy = SuperuserAddonRules.Label( _entries[i].Title, _entries[i].Id );
+			CancelledWhy = state.CancelReason;
 			cancelled = true;
 			break;
 		}
-		state.BeginEvent();
-		if ( outer ) state.Cancel();
+		state.ResumeEvent( outer, why );
 		return cancelled;
 	}
 
@@ -863,8 +913,6 @@ public sealed class SuperuserModules
 	{
 		var index = Index( id );
 		if ( index < 0 || !_entries[index].IsRunning ) return null;
-		Acting = id;
-		ActingCaller = caller;
 		var started = Begin( index );
 		try
 		{
@@ -876,11 +924,6 @@ public sealed class SuperuserModules
 		{
 			Fault( index, "OnAsk", e, started );
 			return null;
-		}
-		finally
-		{
-			Acting = "";
-			ActingCaller = null;
 		}
 	}
 
@@ -938,10 +981,10 @@ public sealed class SuperuserModules
 	{
 		var index = Index( id );
 		if ( index >= 0 && _entries[index].External ) return _entries[index].Package;
-		if ( index < 0 || _instances[index] is null ) return "";
+		if ( index < 0 || _instances[index] is not SuperuserHostModule module ) return "";
 		try
 		{
-			var ident = (_instances[index].PackageIdent() ?? "").Trim();
+			var ident = (module.PackageIdent() ?? "").Trim();
 			return ident.Length <= SuperuserModuleEntry.MaximumTextLength ? ident : "";
 		}
 		catch ( Exception )
@@ -963,12 +1006,12 @@ public sealed class SuperuserModules
 	public string MenuPage( string id, Connection caller, string list, string key, string search, int page )
 	{
 		var index = Index( id );
-		if ( index < 0 || !_entries[index].IsRunning ) return null;
+		if ( index < 0 || !_entries[index].IsRunning || _instances[index] is not SuperuserHostModule module ) return null;
 		// Don't charge the profiler's own snapshot to the module serving it.
 		var started = list == SuperuserModuleTimings.ListName ? -1.0 : Begin( index );
 		try
 		{
-			var answer = _instances[index].MenuPage( caller, list, key, search, page );
+			var answer = module.MenuPage( caller, list, key, search, page );
 			End( index, started, "MenuPage" );
 			return answer;
 		}
@@ -986,12 +1029,12 @@ public sealed class SuperuserModules
 		if ( caller is null ) return badges;
 		for ( var i = 0; i < _entries.Count; i++ )
 		{
-			if ( !_entries[i].IsRunning ) continue;
+			if ( !_entries[i].IsRunning || _instances[i] is not SuperuserHostModule module ) continue;
 			var badge = new SuperuserProfileBadge( ranks );
 			var started = Begin( i );
 			try
 			{
-				var text = _instances[i].PlayerProfile( caller, steamId, online, badge );
+				var text = module.PlayerProfile( caller, steamId, online, badge );
 				End( i, started, "PlayerProfile" );
 				started = -1.0;
 				if ( text is null ) continue;
@@ -1010,11 +1053,11 @@ public sealed class SuperuserModules
 	public void InvestigationLogs( List<SuperuserMenuLogEntry> rows )
 	{
 		var index = Index( "canticheat" );
-		if ( index < 0 || !_entries[index].IsRunning ) return;
+		if ( index < 0 || !_entries[index].IsRunning || _instances[index] is not SuperuserHostModule module ) return;
 		var started = Begin( index );
 		try
 		{
-			_instances[index].InvestigationLogs( rows );
+			module.InvestigationLogs( rows );
 			End( index, started, "InvestigationLogs" );
 		}
 		catch ( Exception e )
@@ -1032,7 +1075,7 @@ public sealed class SuperuserModules
 		return _timings.Read( _entries, now );
 	}
 
-	// External addons are always timed: the time decides whether one is stopped
+	// External addons are always timed: Performance lists them, and OnTick decides whether one is stopped
 	double Begin( int index ) => _timings is null && !_entries[index].External ? -1.0 : RealTime.NowDouble;
 
 	void End( int index, double started, string hook, string error = null )
@@ -1044,6 +1087,7 @@ public sealed class SuperuserModules
 		if ( !entry.External || !entry.IsRunning ) return;
 		var host = SuperuserHost.Find( Game.ActiveScene );
 		if ( host is not null && host.State is not null ) Addons.Spent( entry.Id, hook, (now - started) * 1000.0, host.State.Performance.Frame );
+		if ( hook != SuperuserAddonHealth.Judged ) return;
 		var verdict = entry.Health.Record( (now - started) * 1000.0, error is not null, error, now );
 		// Never here: the caller may be walking the list this would change
 		if ( verdict is not null ) Addons.Condemn( entry.Id, verdict );

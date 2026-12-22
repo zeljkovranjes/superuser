@@ -1067,7 +1067,8 @@ public static class SuperuserLocaleRu
 		d["External"] = "Внешние";
 		d["Turn on {0}?"] = "Включить {0}?";
 		d["This is full code, not a sandboxed module. It can do anything on this server, and it already runs while the addon is mounted. Turn it on only if you trust its author."] = "Это полноценный код, а не изолированный модуль. Он может делать на этом сервере что угодно и уже работает, пока аддон подключён. Включайте его, только если доверяете автору.";
-		d["Through Superuser, on its own"] = "Через Superuser, самостоятельно";
+		d["Through Superuser"] = "Через Superuser";
+		d["This addon doesn't name the permissions it adds, so an update can add more without asking you again."] = "Этот аддон не называет права, которые он добавляет, поэтому обновление может добавить новые, не спрашивая вас снова.";
 		d["Permissions it adds"] = "Права, которые он добавляет";
 		d["Permissions it asks for"] = "Права, которые он запрашивает";
 		d["Turn on"] = "Включить";
@@ -1076,13 +1077,22 @@ public static class SuperuserLocaleRu
 		d["Too many requests. Wait a moment."] = "Слишком много запросов. Подождите немного.";
 		d["The server didn't answer."] = "Сервер не ответил.";
 		d["Can kick players without a staff member asking."] = "Может кикать игроков без запроса персонала.";
+		d["Can kick players when a staff member uses it."] = "Может кикать игроков, когда его использует персонал.";
 		d["Can ban players without a staff member asking."] = "Может банить игроков без запроса персонала.";
+		d["Can ban players when a staff member uses it."] = "Может банить игроков, когда его использует персонал.";
 		d["Can lift bans without a staff member asking."] = "Может снимать баны без запроса персонала.";
+		d["Can lift bans when a staff member uses it."] = "Может снимать баны, когда его использует персонал.";
 		d["Can change players' ranks without a staff member asking."] = "Может менять ранги игроков без запроса персонала.";
+		d["Can change players' ranks when a staff member uses it."] = "Может менять ранги игроков, когда его использует персонал.";
 		d["Can mute players without a staff member asking."] = "Может заглушать игроков без запроса персонала.";
+		d["Can mute players when a staff member uses it."] = "Может заглушать игроков, когда его использует персонал.";
 		d["Can unmute players without a staff member asking."] = "Может снимать заглушение без запроса персонала.";
+		d["Can unmute players when a staff member uses it."] = "Может снимать заглушение, когда его использует персонал.";
 		d["Can warn players without a staff member asking."] = "Может предупреждать игроков без запроса персонала.";
+		d["Can warn players when a staff member uses it."] = "Может предупреждать игроков, когда его использует персонал.";
 		d["Can remove warnings without a staff member asking."] = "Может снимать предупреждения без запроса персонала.";
+		d["Can remove warnings when a staff member uses it."] = "Может снимать предупреждения, когда его использует персонал.";
 		d["Can add staff notes without a staff member asking."] = "Может добавлять заметки персонала без запроса персонала.";
+		d["Can add staff notes when a staff member uses it."] = "Может добавлять заметки персонала, когда его использует персонал.";
 	}
 }

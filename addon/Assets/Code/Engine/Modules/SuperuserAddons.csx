@@ -34,7 +34,15 @@ public sealed class SuperuserAddons
 	/// <summary>Whether staff may be told something more now: one addon in a loop must not fill their chat.</summary>
 	public bool MayNotify() => _notices.Allow( "staff", RealTime.NowDouble, 1 );
 
-	/// <summary>How many actions of addons are running inside one another: one that answers its own ban with another ban must end.</summary>
+	// What one addon may do to players: enough for a command on a full server at once, and for the server a third of a
+	// record a second in the long run
+	SuperuserRateLimiter _staffActions = new SuperuserRateLimiter( 64, 1 );
+	SuperuserRateLimiter _serverActions = new SuperuserRateLimiter( 20, 1.0 / 3.0 );
+
+	/// <summary>Spends one action of the addon's budget, for a staff member or on its own.</summary>
+	public bool MayAct( string id, bool server ) => (server ? _serverActions : _staffActions).Allow( id, RealTime.NowDouble, 1 );
+
+	/// <summary>How many actions of addons are running inside one another. What an addon does later about news of another's is held by its budget (<see cref="MayAct"/>).</summary>
 	public int Depth { get; set; }
 	public bool TooDeep => Depth >= MaximumDepth;
 
@@ -55,11 +63,7 @@ public sealed class SuperuserAddons
 		if ( _canary is null || !SuperuserUiSystem.CurrentCallback( _canary ) )
 		{
 			// Instances of the old code can't be called safely after a reload: all of them start again on the new one
-			if ( _canary is not null )
-			{
-				modules.DropAddons( state, "The scripts were reloaded." );
-				_hud.Clear();
-			}
+			if ( _canary is not null ) modules.DropAddons( state, "The scripts were reloaded." );
 			_canary = () => { };
 			Again();
 		}
@@ -107,9 +111,9 @@ public sealed class SuperuserAddons
 		var entries = new List<SuperuserModuleEntry>();
 		var instances = new List<SuperuserModule>();
 		foreach ( var type in loaded )
-			if ( type != "" && type != SuperuserAddonScan.Base && type != "SBModule" ) Add( state, type, entries, instances );
+			if ( type != "" && type != SuperuserAddonScan.Base && type != "SBModule" && type != "SuperuserHostModule" && !modules.IsListed( type ) ) Add( state, type, entries, instances );
 		foreach ( var type in _scan.Types )
-			if ( !loaded.Contains( type ) )
+			if ( !loaded.Contains( type ) && !modules.IsListed( type ) )
 			{
 				entries.Add( new SuperuserModuleEntry( type, "", type, "", "", Math.Max( 1, _scan.Api( type ) ), "" ).FromAddon( _scan.Package( type ), "", "" ).Refuse( _scan.Why( type ) ) );
 				instances.Add( null );
@@ -137,9 +141,10 @@ public sealed class SuperuserAddons
 			var declared = "";
 			if ( problem is null )
 			{
-				try { declared = SuperuserAddonRules.Declared( id, module.Permissions() ); }
+				try { declared = SuperuserAddonRules.Declared( id, module.Permissions(), module.CallerPermissions() ); }
 				catch ( Exception e ) { problem = e.Message; }
 			}
+			if ( module is SuperuserHostModule ) problem = "Its class must derive from SuperuserModule.";
 			entry.FromAddon( _scan.Package( type ), declared, SBChatText.Clean( module.Description() ?? "", 256 ) );
 			if ( problem is not null ) entry.Refuse( problem );
 		}
@@ -296,17 +301,19 @@ public sealed class SuperuserAddons
 	{
 		var kinds = News.Kinds;
 		var items = News.Items;
+		var origins = News.Origins;
 		if ( kinds.Count == 0 ) return;
 		News = new SuperuserAddonNews();
 		for ( int i = 0; i < kinds.Count; i++ )
 		{
 			var item = items[i];
+			var origin = origins[i];
 			switch ( kinds[i] )
 			{
-				case "punishment": modules.Addon( "OnPunished", module => module.OnPunished( (SuperuserPunishment)item ) ); break;
-				case "lifted": modules.Addon( "OnPunishmentLifted", module => module.OnPunishmentLifted( (SuperuserPunishment)item ) ); break;
-				case "report": modules.Addon( "OnReport", module => module.OnReport( (SuperuserReportInfo)item ) ); break;
-				case "rank": modules.Addon( "OnRankChanged", module => module.OnRankChanged( (string)item ) ); break;
+				case "punishment": modules.Addon( "OnPunished", module => module.OnPunished( (SuperuserPunishment)item ), origin ); break;
+				case "lifted": modules.Addon( "OnPunishmentLifted", module => module.OnPunishmentLifted( (SuperuserPunishment)item ), origin ); break;
+				case "report": modules.Addon( "OnReport", module => module.OnReport( (SuperuserReportInfo)item ), origin ); break;
+				case "rank": modules.Addon( "OnRankChanged", module => module.OnRankChanged( (string)item ), origin ); break;
 				case "setting": modules.Addon( "OnAnySettingChanged", module => module.OnAnySettingChanged( (string)item ) ); break;
 				case "vanished": modules.Addon( "OnVanish", module => module.OnVanish( (string)item, true ) ); break;
 				case "visible": modules.Addon( "OnVanish", module => module.OnVanish( (string)item, false ) ); break;

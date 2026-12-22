@@ -1067,7 +1067,8 @@ public static class SuperuserLocalePtBr
 		d["External"] = "Externos";
 		d["Turn on {0}?"] = "Ativar {0}?";
 		d["This is full code, not a sandboxed module. It can do anything on this server, and it already runs while the addon is mounted. Turn it on only if you trust its author."] = "Isto é código completo, não um módulo isolado. Ele pode fazer qualquer coisa neste servidor e já roda enquanto o addon estiver montado. Ative-o somente se confiar no autor.";
-		d["Through Superuser, on its own"] = "Pelo Superuser, por conta própria";
+		d["Through Superuser"] = "Pelo Superuser";
+		d["This addon doesn't name the permissions it adds, so an update can add more without asking you again."] = "Este addon não informa as permissões que adiciona, então uma atualização pode adicionar mais sem perguntar de novo.";
 		d["Permissions it adds"] = "Permissões que ele adiciona";
 		d["Permissions it asks for"] = "Permissões que ele pede";
 		d["Turn on"] = "Ativar";
@@ -1076,13 +1077,22 @@ public static class SuperuserLocalePtBr
 		d["Too many requests. Wait a moment."] = "Pedidos demais. Aguarde um momento.";
 		d["The server didn't answer."] = "O servidor não respondeu.";
 		d["Can kick players without a staff member asking."] = "Pode expulsar jogadores sem um membro da equipe pedir.";
+		d["Can kick players when a staff member uses it."] = "Pode expulsar jogadores quando um membro da equipe o usa.";
 		d["Can ban players without a staff member asking."] = "Pode banir jogadores sem um membro da equipe pedir.";
+		d["Can ban players when a staff member uses it."] = "Pode banir jogadores quando um membro da equipe o usa.";
 		d["Can lift bans without a staff member asking."] = "Pode remover banimentos sem um membro da equipe pedir.";
+		d["Can lift bans when a staff member uses it."] = "Pode remover banimentos quando um membro da equipe o usa.";
 		d["Can change players' ranks without a staff member asking."] = "Pode mudar o rank dos jogadores sem um membro da equipe pedir.";
+		d["Can change players' ranks when a staff member uses it."] = "Pode mudar o rank dos jogadores quando um membro da equipe o usa.";
 		d["Can mute players without a staff member asking."] = "Pode silenciar jogadores sem um membro da equipe pedir.";
+		d["Can mute players when a staff member uses it."] = "Pode silenciar jogadores quando um membro da equipe o usa.";
 		d["Can unmute players without a staff member asking."] = "Pode remover silenciamentos sem um membro da equipe pedir.";
+		d["Can unmute players when a staff member uses it."] = "Pode remover silenciamentos quando um membro da equipe o usa.";
 		d["Can warn players without a staff member asking."] = "Pode advertir jogadores sem um membro da equipe pedir.";
+		d["Can warn players when a staff member uses it."] = "Pode advertir jogadores quando um membro da equipe o usa.";
 		d["Can remove warnings without a staff member asking."] = "Pode remover advertências sem um membro da equipe pedir.";
+		d["Can remove warnings when a staff member uses it."] = "Pode remover advertências quando um membro da equipe o usa.";
 		d["Can add staff notes without a staff member asking."] = "Pode adicionar notas da equipe sem um membro da equipe pedir.";
+		d["Can add staff notes when a staff member uses it."] = "Pode adicionar notas da equipe quando um membro da equipe o usa.";
 	}
 }

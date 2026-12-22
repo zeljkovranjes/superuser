@@ -501,6 +501,7 @@ core/screenshots/superuserscreenshotrecord
 core/screenshots/superuserscreenshotrequest
 core/screenshots/superuserscreenshotshelf
 core/settings/superusersettingdefinition
+core/settings/superusersettingdescriptor
 core/settings/superusersettinglistedit
 core/settings/superusersettingregistry
 core/settings/superusersettingvalues
@@ -632,8 +633,11 @@ engine/moderation/superuserwarningdelivery
 engine/modules/superuseractor
 engine/modules/superuseraddons
 engine/modules/superuseraddonscan
+engine/modules/superuserdamageevent
+engine/modules/superuserhostmodule
 engine/modules/superusermodule
 engine/modules/superusermodules
+engine/modules/superuserplayerevent
 engine/performance/superfactions
 engine/performance/superfclient
 engine/performance/superfdelivery

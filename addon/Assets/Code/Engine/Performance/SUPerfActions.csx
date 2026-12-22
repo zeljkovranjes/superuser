@@ -82,7 +82,13 @@ public static class SUPerfActions
 			return;
 		}
 		state.Journal.Begin( state.Audit( id, SuperuserAuditStage.Intent, actor, caller.DisplayName, "performance", label, targets, "", "" ) );
-		var result = Execute( host, lease, verb, target, action );
+		SuperuserCommandResult result;
+		try { result = Execute( host, lease, verb, target, action ); }
+		catch ( Exception e )
+		{
+			Log.Warning( "Superuser: performance " + verb + " failed: " + e.Message );
+			result = SuperuserCommandResult.Refused( "failed", "It failed. The server console says why." );
+		}
 		state.Journal.End( state.Store, state.Audit( id, SuperuserAuditStage.Outcome, actor, caller.DisplayName, "performance", label, targets, result.Outcome, result.Message ) );
 		state.Activity.Write( state, "performance", caller, label + " · " + result.Message, target.Player, "" );
 		state.Notify( host, caller, "Performance: " + result.Message );

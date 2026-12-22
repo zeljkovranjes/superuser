@@ -494,6 +494,7 @@ path code/core/screenshots/superuserscreenshotrecord.csx
 path code/core/screenshots/superuserscreenshotrequest.csx
 path code/core/screenshots/superuserscreenshotshelf.csx
 path code/core/settings/superusersettingdefinition.csx
+path code/core/settings/superusersettingdescriptor.csx
 path code/core/settings/superusersettinglistedit.csx
 path code/core/settings/superusersettingregistry.csx
 path code/core/settings/superusersettingvalues.csx
@@ -625,8 +626,11 @@ path code/engine/moderation/superuserwarningdelivery.csx
 path code/engine/modules/superuseractor.csx
 path code/engine/modules/superuseraddons.csx
 path code/engine/modules/superuseraddonscan.csx
+path code/engine/modules/superuserdamageevent.csx
+path code/engine/modules/superuserhostmodule.csx
 path code/engine/modules/superusermodule.csx
 path code/engine/modules/superusermodules.csx
+path code/engine/modules/superuserplayerevent.csx
 path code/engine/performance/superfactions.csx
 path code/engine/performance/superfclient.csx
 path code/engine/performance/superfdelivery.csx
@@ -2047,6 +2051,7 @@ class SuperuserCopyField
 class SuperuserCoreSettings
 class SuperuserCountTween
 class SuperuserDailyLog
+class SuperuserDamageEvent
 class SuperuserData
 class SuperuserDataStore
 class SuperuserDatabase
@@ -2111,6 +2116,7 @@ class SuperuserHomeReports
 class SuperuserHomeSection
 class SuperuserHomeUtilities
 class SuperuserHost
+class SuperuserHostModule
 class SuperuserHostState
 class SuperuserIconButton
 class SuperuserIconGlyphs
@@ -2276,6 +2282,7 @@ class SuperuserPlayerActivity
 class SuperuserPlayerAssignment
 class SuperuserPlayerCandidate
 class SuperuserPlayerDetections
+class SuperuserPlayerEvent
 class SuperuserPlayerFiles
 class SuperuserPlayerGraphs
 class SuperuserPlayerList
@@ -2489,6 +2496,7 @@ class SuperuserSegmented
 class SuperuserSessionStore
 class SuperuserSettingActions
 class SuperuserSettingDefinition
+class SuperuserSettingDescriptor
 class SuperuserSettingListEdit
 class SuperuserSettingRegistry
 class SuperuserSettingValues

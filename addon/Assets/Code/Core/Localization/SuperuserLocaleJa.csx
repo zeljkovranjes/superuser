@@ -1067,7 +1067,8 @@ public static class SuperuserLocaleJa
 		d["External"] = "外部";
 		d["Turn on {0}?"] = "{0} をオンにしますか？";
 		d["This is full code, not a sandboxed module. It can do anything on this server, and it already runs while the addon is mounted. Turn it on only if you trust its author."] = "これはサンドボックス化されたモジュールではなく、完全なコードです。このサーバーで何でもでき、アドオンがマウントされている間はすでに動作しています。作者を信頼できる場合だけオンにしてください。";
-		d["Through Superuser, on its own"] = "Superuserを通じて単独で行えること";
+		d["Through Superuser"] = "Superuserを通じて行えること";
+		d["This addon doesn't name the permissions it adds, so an update can add more without asking you again."] = "このアドオンは追加する権限を示していないため、更新時に確認なしで権限が増えることがあります。";
 		d["Permissions it adds"] = "追加する権限";
 		d["Permissions it asks for"] = "要求する権限";
 		d["Turn on"] = "オンにする";
@@ -1076,13 +1077,22 @@ public static class SuperuserLocaleJa
 		d["Too many requests. Wait a moment."] = "リクエストが多すぎます。少しお待ちください。";
 		d["The server didn't answer."] = "サーバーが応答しませんでした。";
 		d["Can kick players without a staff member asking."] = "スタッフの依頼なしでプレイヤーをキックできます。";
+		d["Can kick players when a staff member uses it."] = "スタッフが使うとプレイヤーをキックできます。";
 		d["Can ban players without a staff member asking."] = "スタッフの依頼なしでプレイヤーをBANできます。";
+		d["Can ban players when a staff member uses it."] = "スタッフが使うとプレイヤーをBANできます。";
 		d["Can lift bans without a staff member asking."] = "スタッフの依頼なしでBANを解除できます。";
+		d["Can lift bans when a staff member uses it."] = "スタッフが使うとBANを解除できます。";
 		d["Can change players' ranks without a staff member asking."] = "スタッフの依頼なしでプレイヤーのランクを変更できます。";
+		d["Can change players' ranks when a staff member uses it."] = "スタッフが使うとプレイヤーのランクを変更できます。";
 		d["Can mute players without a staff member asking."] = "スタッフの依頼なしでプレイヤーをミュートできます。";
+		d["Can mute players when a staff member uses it."] = "スタッフが使うとプレイヤーをミュートできます。";
 		d["Can unmute players without a staff member asking."] = "スタッフの依頼なしでミュートを解除できます。";
+		d["Can unmute players when a staff member uses it."] = "スタッフが使うとミュートを解除できます。";
 		d["Can warn players without a staff member asking."] = "スタッフの依頼なしでプレイヤーに警告できます。";
+		d["Can warn players when a staff member uses it."] = "スタッフが使うとプレイヤーに警告できます。";
 		d["Can remove warnings without a staff member asking."] = "スタッフの依頼なしで警告を削除できます。";
+		d["Can remove warnings when a staff member uses it."] = "スタッフが使うと警告を削除できます。";
 		d["Can add staff notes without a staff member asking."] = "スタッフの依頼なしでスタッフメモを追加できます。";
+		d["Can add staff notes when a staff member uses it."] = "スタッフが使うとスタッフメモを追加できます。";
 	}
 }

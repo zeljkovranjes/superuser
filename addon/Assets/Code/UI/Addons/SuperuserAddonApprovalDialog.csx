@@ -19,7 +19,7 @@ public static class SuperuserAddonApprovalDialog
 		var powers = SuperuserAddonRules.Powers( module.Id, module.Declared );
 		if ( powers.Count > 0 )
 		{
-			SectionHeader.Add( modal.Body, SuperuserLocale.Text( "Through Superuser, on its own" ) );
+			SectionHeader.Add( modal.Body, SuperuserLocale.Text( "Through Superuser" ) );
 			foreach ( var power in powers ) Text( modal, "• " + SuperuserLocale.Text( power ) );
 		}
 		var own = new List<string>();
@@ -29,6 +29,7 @@ public static class SuperuserAddonApprovalDialog
 			SectionHeader.Add( modal.Body, SuperuserLocale.Text( "Permissions it adds" ) );
 			Text( modal, string.Join( ", ", own ) );
 		}
+		if ( module.Declared == "" ) Text( modal, SuperuserLocale.Text( SuperuserAddonMark.Undeclared ) );
 		System.Action cancel = modal.Close;
 		modal.AddAction( SuperuserLocale.Text( "Cancel" ), "secondary", cancel );
 		System.Action yes = () =>

@@ -1,7 +1,8 @@
 /// <summary>
-/// Addon API. Does things on behalf of someone: the player whose command or request you are handling
+/// Addon API. Does things on behalf of someone: the player whose command you are handling
 /// (<see cref="SuperuserModule.AsCaller"/>) or the server (<see cref="SuperuserModule.AsServer"/>). Every action runs
-/// Superuser's own command: the same rank checks, audit entry, history and undo, with your addon named as the source.
+/// Superuser's own command: the same rank checks, audit entry and history, with your addon named as the source. Each
+/// needs a permission the addon declared and an owner approved, and none works on an owner or makes one.
 /// Each returns how it ended: <c>IsOk</c>, <c>Outcome</c> and <c>Message</c> in plain words.
 /// </summary>
 public sealed class SuperuserActor
@@ -20,27 +21,27 @@ public sealed class SuperuserActor
 		_caller = caller;
 	}
 
-	/// <summary>Whether it holds a permission. The server holds only what your addon declared in <c>Permissions()</c>.</summary>
+	/// <summary>Whether it can use one of Superuser's permissions here: your addon declared it, and the player holds it.</summary>
 	public bool Has( string permission )
 	{
 		var state = SuperuserHost.Find( Game.ActiveScene )?.State;
 		if ( state is null ) return false;
-		if ( _caller is not null ) return state.Has( SuperuserHostState.PlayerId( _caller ), permission );
 		var entry = state.Modules.Entry( _addon );
-		return entry is not null && entry.IsRunning && SuperuserAddonRules.List( entry.Declared ).Contains( permission );
+		if ( entry is null || !entry.IsRunning || !SuperuserAddonRules.Grants( entry.Declared, permission, _caller is not null ) ) return false;
+		return _caller is null || state.Has( SuperuserHostState.PlayerId( _caller ), permission );
 	}
 
 	/// <summary>Kicks an online player.</summary>
 	public SuperuserCommandResult Kick( string steamId, string reason ) => Run( SuperuserPermissions.Kick, steamId, With( new List<string> { "kick", steamId }, reason ) );
 
-	/// <summary>Bans a player, online or not. <paramref name="minutes"/> 0 is permanent.</summary>
-	public SuperuserCommandResult Ban( string steamId, long minutes, string reason ) => Run( SuperuserPermissions.Ban, steamId, With( new List<string> { "ban", steamId, Length( minutes ) }, reason ) );
+	/// <summary>Bans a player, online or not. <paramref name="seconds"/> 0 is permanent.</summary>
+	public SuperuserCommandResult Ban( string steamId, long seconds, string reason ) => Run( SuperuserPermissions.Ban, steamId, With( new List<string> { "ban", steamId, Length( seconds ) }, reason ) );
 
 	/// <summary>Lifts a player's ban.</summary>
 	public SuperuserCommandResult Unban( string steamId, string reason ) => Run( SuperuserPermissions.Unban, steamId, With( new List<string> { "unban", steamId }, reason ) );
 
-	/// <summary>Mutes a player's chat and, where the game supports it, their voice. <paramref name="minutes"/> 0 is permanent.</summary>
-	public SuperuserCommandResult Gag( string steamId, long minutes, string reason ) => Run( SuperuserPermissions.Gag, steamId, With( new List<string> { "gag", steamId, Length( minutes ) }, reason ) );
+	/// <summary>Mutes a player's chat and, where the game supports it, their voice. <paramref name="seconds"/> 0 is permanent.</summary>
+	public SuperuserCommandResult Gag( string steamId, long seconds, string reason ) => Run( SuperuserPermissions.Gag, steamId, With( new List<string> { "gag", steamId, Length( seconds ) }, reason ) );
 
 	/// <summary>Lifts a player's gag.</summary>
 	public SuperuserCommandResult Ungag( string steamId, string reason ) => Run( SuperuserPermissions.Ungag, steamId, With( new List<string> { "ungag", steamId }, reason ) );
@@ -55,19 +56,21 @@ public sealed class SuperuserActor
 	public SuperuserCommandResult Note( string steamId, string text ) => Run( SuperuserPermissions.Note, steamId, With( new List<string> { "note", steamId }, text ) );
 
 	/// <summary>
-	/// Sets a player's rank by its ID ("player" for none). <paramref name="minutes"/> 0 is for good; otherwise they go
-	/// back to their old rank after it. No addon can make or change an owner as the server.
+	/// Sets a player's rank by its ID ("player" for none). <paramref name="seconds"/> 0 is for good; otherwise they go
+	/// back to their old rank after it. No addon can make, change or remove an owner, whoever asks.
 	/// </summary>
-	public SuperuserCommandResult SetRank( string steamId, string rank, long minutes )
+	public SuperuserCommandResult SetRank( string steamId, string rank, long seconds )
 	{
 		// As /rank reads it: "Owner" is the same rank
-		if ( IsServer && (rank ?? "").Trim().ToLowerInvariant() == SuperuserGroup.OwnerId ) return SuperuserCommandResult.Refused( "denied", "An addon can't make someone an owner." );
+		if ( (rank ?? "").Trim().ToLowerInvariant() == SuperuserGroup.OwnerId ) return SuperuserCommandResult.Refused( "denied", "An addon can't make someone an owner." );
 		var tokens = new List<string> { "rank", steamId, rank ?? "" };
-		if ( minutes > 0 ) tokens.Add( Length( minutes ) );
+		if ( seconds > 0 ) tokens.Add( Length( seconds ) );
 		return Run( SuperuserPermissions.RanksManage, steamId, tokens );
 	}
 
-	static string Length( long minutes ) => minutes <= 0 ? SuperuserDuration.Permanent().Text() : SuperuserDuration.OfSeconds( Math.Min( minutes, 52560000 ) * 60 ).Text();
+	const long MostSeconds = 100L * 365 * 86400;
+
+	static string Length( long seconds ) => seconds <= 0 ? SuperuserDuration.Permanent().Text() : SuperuserDuration.OfSeconds( Math.Min( seconds, MostSeconds ) ).Text();
 
 	static List<string> With( List<string> tokens, string text )
 	{
@@ -84,26 +87,29 @@ public sealed class SuperuserActor
 		var entry = state.Modules.Entry( _addon );
 		if ( entry is null || !entry.IsRunning && state.Modules.Registering != _addon ) return SuperuserCommandResult.Refused( "denied", "The addon isn't running." );
 		if ( !SuperuserSteamId.IsValid( target ) ) return SuperuserCommandResult.Refused( "invalid", $"'{target}' isn't a Steam ID." );
-		if ( _caller is null )
-		{
-			if ( !SuperuserAddonRules.List( entry.Declared ).Contains( permission ) )
-				return SuperuserCommandResult.Refused( "denied", $"Declare {permission} in Permissions() first: an owner approves what an addon may do on its own." );
-			// Also an owner who is testing a lower rank
-			if ( state.Resolver.TargetImmunity( target ) >= SuperuserOwners.OwnerImmunity ) return SuperuserCommandResult.Refused( "denied", "An addon can't act against an owner." );
-		}
-		// Kept past the command or request it was made for: the player isn't asking for anything any more
-		else if ( state.Modules.Acting != _addon || state.Modules.ActingCaller != _caller )
-			return SuperuserCommandResult.Refused( "denied", "AsCaller() works only while you handle that player's command or request." );
+		if ( !SuperuserAddonRules.Grants( entry.Declared, permission, _caller is not null ) )
+			return SuperuserCommandResult.Refused( "denied", $"Declare {permission} in {(IsServer ? "Permissions()" : "CallerPermissions()")} first: an owner approves what an addon may do." );
+		// Kept past the command it was made for: the player isn't asking for anything any more
+		if ( _caller is not null && (state.Modules.Acting != _addon || state.Modules.ActingCaller != _caller) )
+			return SuperuserCommandResult.Refused( "denied", "AsCaller() works only while you handle that player's command." );
+		// Also an owner who is testing a lower rank
+		if ( state.Resolver.TargetImmunity( target ) >= SuperuserOwners.OwnerImmunity ) return SuperuserCommandResult.Refused( "denied", "An addon can't act on an owner." );
 		var addons = state.Modules.Addons;
 		if ( addons.TooDeep ) return SuperuserCommandResult.Refused( "conflict", "Too many actions started one another." );
+		if ( !addons.MayAct( _addon, IsServer ) ) return SuperuserCommandResult.Refused( "cancelled", "The addon does too much at once. Try again in a moment." );
+		var news = addons.News;
+		var ledger = state.Data.Ledger;
+		var origin = news.Origin;
+		var marked = ledger.Addon;
 		addons.Depth++;
-		try
+		news.Origin = _addon;
+		ledger.Addon = IsServer ? _addon : "";
+		try { return SuperuserCommandRunner.RunAddon( state, host, _caller, _label, tokens ); }
+		finally
 		{
-			var result = SuperuserCommandRunner.RunAddon( state, host, _caller, _label, tokens );
-			if ( state.Invocation is not null && state.Modules.Acting == _addon && result.IsOk )
-				foreach ( var line in result.Undo.Split( '\n' ) ) if ( line != "" ) state.Invocation.Undo( line );
-			return result;
+			addons.Depth--;
+			news.Origin = origin;
+			ledger.Addon = marked;
 		}
-		finally { addons.Depth--; }
 	}
 }

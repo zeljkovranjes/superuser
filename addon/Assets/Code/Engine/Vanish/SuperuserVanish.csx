@@ -81,6 +81,7 @@ public sealed class SuperuserVanish
 	{
 		_vanished.Remove( id );
 		Ended( state, id, connection.DisplayName, why );
+		state.Modules.Addons.News.Add( "visible", id );
 		state.Notify( host, connection, $"Your vanish ended: {yourWhy}. Everyone can see you again." );
 	}
 
@@ -89,7 +90,6 @@ public sealed class SuperuserVanish
 	{
 		state.Audit( Guid.NewGuid().ToString(), SuperuserAuditStage.Outcome, SuperuserRankResolver.Console, "Console", "unvanish", "", new List<string> { id },
 			"success", $"{name}'s vanish ended: {why}." );
-		state.Modules.Addons.News.Add( "visible", id );
 	}
 
 	// Who is vanished, and the online players who may see them (only worked out while someone is vanished)

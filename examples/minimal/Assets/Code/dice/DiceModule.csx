@@ -16,7 +16,7 @@ public sealed class DiceModule : SuperuserModule
 	{
 		// Every player may roll until an owner says otherwise in Ranks
 		Superuser.Permission( "dice.roll", "Roll dice", "Run /dice.", "player" );
-		Superuser.Setting( "dice.sides", "integer", "6", 2, 100, "", "Dice", "", "Sides", "How many sides the dice have.", false );
+		Superuser.Setting( SuperuserSettingDescriptor.Integer( "dice.sides", "Sides", 6, 2, 100 ).Describe( "How many sides the dice have." ).Group( "Dice" ) );
 		Superuser.Command( new SuperuserCommandDescriptor( "dice", "dice.roll", "Roll the dice.", SuperuserExecutionPolicy.ReadOnly ) );
 	}
 

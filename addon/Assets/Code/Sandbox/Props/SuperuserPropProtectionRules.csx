@@ -34,7 +34,7 @@ public sealed class SuperuserPropProtectionRules
 
 	void TrackRank( Connection actor, string id )
 	{
-		var ranks = Superuser.RanksOf( actor );
+		var ranks = Superuser.SharedRanksOf( actor );
 		if ( _ranks.ContainsKey( id ) && _ranks[id] == ranks ) return;
 		if ( _ranks.Count >= MaximumOwners )
 		{
@@ -170,7 +170,7 @@ public sealed class SuperuserPropProtectionRules
 		{
 			if ( _players.Count >= MaximumPlayers ) break;
 			var id = connection.SteamId.ToString();
-			if ( _ranks.ContainsKey( id ) && _ranks[id] != Superuser.RanksOf( connection ) ) _accessChanged = true;
+			if ( _ranks.ContainsKey( id ) && _ranks[id] != Superuser.SharedRanksOf( connection ) ) _accessChanged = true;
 			_players.Add( connection );
 			_ids.Add( id );
 			_owners.Add( id );

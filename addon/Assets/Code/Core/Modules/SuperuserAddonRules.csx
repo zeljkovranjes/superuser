@@ -3,12 +3,15 @@ public static class SuperuserAddonRules
 {
 	public const int MaximumIdLength = 48;
 	public const int MaximumPermissions = 64;
-	public const int MaximumPermissionsLength = MaximumPermissions * (SuperuserKey.MaximumLength + 1);
+
+	/// <summary>In front of a Superuser permission the addon uses only for a staff member who runs one of its commands.</summary>
+	public const string ForCaller = "caller:";
+	public const int MaximumPermissionsLength = MaximumPermissions * (SuperuserKey.MaximumLength + 8);
 
 	// Menu sections, key prefixes and folders Superuser itself uses, besides the IDs no sBreen module may take either
 	const string Reserved = ",superuser,admin,audit,evasion,moderation,alerts,home,players,reports,bans,commands,settings,ranks,logs,storage,modules,docs,sandbox,core,sbreen,console,server,owner,player,external,";
 
-	// The only things an addon can do as the server, and so the only Superuser permissions it can ask for
+	// The only things an addon can do through Superuser, and so the only Superuser permissions it can ask for
 	static readonly List<string> Actions = new List<string>
 	{
 		SuperuserPermissions.Kick, SuperuserPermissions.Ban, SuperuserPermissions.Unban, SuperuserPermissions.RanksManage, SuperuserPermissions.Gag,
@@ -52,10 +55,11 @@ public static class SuperuserAddonRules
 	}
 
 	/// <summary>
-	/// The permissions an addon declares, sorted, without repeats: its own (&lt;id&gt;.…) and the Superuser ones it uses
-	/// when it acts as the server. Throws on one that is neither.
+	/// The permissions an addon declares, sorted, without repeats: its own (&lt;id&gt;.…), the Superuser ones it uses
+	/// when it acts as the server, and with <see cref="ForCaller"/> in front those it uses only as the caller. Throws on
+	/// one that is neither.
 	/// </summary>
-	public static string Declared( string id, string permissions )
+	public static string Declared( string id, string permissions, string callerPermissions )
 	{
 		var keys = new List<string>();
 		foreach ( var part in (permissions ?? "").Split( ',' ) )
@@ -64,9 +68,17 @@ public static class SuperuserAddonRules
 			if ( key == "" || keys.Contains( key ) ) continue;
 			if ( !SuperuserKey.IsValid( key ) || !key.StartsWith( id + "." ) && !Actions.Contains( key ) )
 				throw new Exception( $"It declares '{Brief( key )}'. An addon can declare its own permissions ({id}.<name>) and " + string.Join( ", ", Actions ) + "." );
-			if ( keys.Count >= MaximumPermissions ) throw new Exception( $"It declares more than {MaximumPermissions} permissions." );
 			keys.Add( key );
 		}
+		foreach ( var part in (callerPermissions ?? "").Split( ',' ) )
+		{
+			var key = part.Trim();
+			// What it may do on its own, it may do for staff
+			if ( key == "" || keys.Contains( key ) || keys.Contains( ForCaller + key ) ) continue;
+			if ( !Actions.Contains( key ) ) throw new Exception( $"CallerPermissions() names '{Brief( key )}'. It can hold " + string.Join( ", ", Actions ) + "." );
+			keys.Add( ForCaller + key );
+		}
+		if ( keys.Count > MaximumPermissions ) throw new Exception( $"It declares more than {MaximumPermissions} permissions." );
 		keys.Sort( ( a, b ) => string.CompareOrdinal( a, b ) );
 		return string.Join( ",", keys );
 	}
@@ -78,13 +90,42 @@ public static class SuperuserAddonRules
 		return keys;
 	}
 
-	/// <summary>What it could do on its own, one plain line for each Superuser permission it declares.</summary>
+	/// <summary>Whether an addon that declared <paramref name="declared"/> may use a Superuser permission: on its own, or for the player who runs its command.</summary>
+	public static bool Grants( string declared, string permission, bool forCaller )
+	{
+		var keys = List( declared );
+		return keys.Contains( permission ) || forCaller && keys.Contains( ForCaller + permission );
+	}
+
+	/// <summary>A declared permission as people read it.</summary>
+	public static string Words( string key ) => key.StartsWith( ForCaller ) ? key.Substring( ForCaller.Length ) + " (when staff use it)" : key;
+
+	/// <summary>What it can do through Superuser, one plain line for each Superuser permission it declares.</summary>
 	public static List<string> Powers( string id, string permissions )
 	{
 		var lines = new List<string>();
 		foreach ( var key in List( permissions ) )
-			if ( !key.StartsWith( id + "." ) ) lines.Add( Power( key ) );
+			if ( key.StartsWith( ForCaller ) ) lines.Add( StaffPower( key.Substring( ForCaller.Length ) ) );
+			else if ( !key.StartsWith( id + "." ) ) lines.Add( Power( key ) );
 		return lines;
+	}
+
+	// Whole sentences: each is translated as one
+	static string StaffPower( string key )
+	{
+		switch ( key )
+		{
+			case "admin.players.kick": return "Can kick players when a staff member uses it.";
+			case "admin.players.ban": return "Can ban players when a staff member uses it.";
+			case "admin.players.unban": return "Can lift bans when a staff member uses it.";
+			case "admin.ranks.manage": return "Can change players' ranks when a staff member uses it.";
+			case "admin.players.gag": return "Can mute players when a staff member uses it.";
+			case "admin.players.ungag": return "Can unmute players when a staff member uses it.";
+			case "admin.players.warn": return "Can warn players when a staff member uses it.";
+			case "admin.players.unwarn": return "Can remove warnings when a staff member uses it.";
+			case "admin.players.note": return "Can add staff notes when a staff member uses it.";
+		}
+		return key;
 	}
 
 	// Switch labels can't name another class's constants in Breen: these are SuperuserPermissions' keys

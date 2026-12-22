@@ -134,8 +134,10 @@ public static class SuperuserMenuParts
 		{
 			if ( problems.Count >= MostProblems ) break;
 			if ( problem.Owner == "canticheat" && (!state.Has( id, SuperuserPermissions.AuditRead ) || !state.Has( id, "canticheat.view" )) ) continue;
+			var owner = state.Modules.Entry( problem.Owner );
+			var title = owner is not null && owner.External ? SuperuserAddonRules.Label( owner.Title, owner.Id ) + ": " + problem.Title : problem.Title;
 			if ( problem.Permission == "" ? state.SeesPlayers( id ) : state.Has( id, problem.Permission ) )
-				problems.Add( Problem( problem.Id, problem.Severity, problem.Title, problem.Detail, problem.Section, problem.Key ) );
+				problems.Add( Problem( problem.Id, problem.Severity, title, problem.Detail, problem.Section, problem.Key ) );
 		}
 
 		foreach ( var alert in state.JoinWatch.Visible( state, id ) )

@@ -70,8 +70,8 @@ public sealed class SuperuserExampleModule : SuperuserModule
 		Log.Info( $"Example: {key} is now {Superuser.SettingValue( key )}" );
 	}
 
-	public override void PlayerEvent( string name, Connection player, GameObject subject, string tool, string asset, string point )
+	public override void OnSpawn( Connection player )
 	{
-		if ( name == "prop_spawn" && _blockSpawns ) Superuser.Cancel();
+		if ( _blockSpawns ) Superuser.Cancel();
 	}
 }

@@ -1,7 +1,8 @@
 /// <summary>
 /// A complete Superuser addon. Players thank each other with /commend. Staff get a page with the most thanked players,
 /// a tab on every profile, a card on Home and an action on players. It keeps its own file, answers requests from
-/// players' machines, leaves a staff note by itself, and offers a function and an event to sBreen modules.
+/// players' machines, warns for a staff member, leaves a staff note by itself, and offers a function and an event to
+/// sBreen modules.
 /// </summary>
 public sealed class CommendModule : SuperuserModule
 {
@@ -11,9 +12,12 @@ public sealed class CommendModule : SuperuserModule
 	const string Goal = "commend.goal";
 	const string Wait = "commend.wait";
 	const string File = "counts";
+	const float SaveSeconds = 10f;
 
 	Dictionary<string, int> _counts = new Dictionary<string, int>();
 	Dictionary<string, float> _gaveAt = new Dictionary<string, float>();
+	bool _unsaved;
+	float _savedAt;
 
 	public override string Id() => "commend";
 	public override string Title() => "Commendations";
@@ -25,6 +29,9 @@ public sealed class CommendModule : SuperuserModule
 	// The last one is Superuser's own: AsServer() below needs it, and the owner reads what that means before turning this on
 	public override string Permissions() => "commend.give,commend.view,commend.clear,admin.players.note";
 
+	// What AsCaller() below needs. The owner reads that it can only happen when a staff member uses this addon
+	public override string CallerPermissions() => "admin.players.warn";
+
 	public override void Start()
 	{
 		Load();
@@ -32,8 +39,10 @@ public sealed class CommendModule : SuperuserModule
 		Superuser.Permission( View, "See commendations", "Open the Commendations page and profile tab.", "moderator" );
 		Superuser.Permission( Clear, "Clear commendations", "Remove a player's commendations and warn them.", "admin" );
 
-		Superuser.Setting( Goal, "integer", "10", 0, 1000, "", "Rewards", "", "Note at", "Leave a staff note when a player reaches this many; 0 turns it off.", false );
-		Superuser.Setting( Wait, "integer", "60", 0, 3600, "", "Limits", "", "Wait", "Seconds a player waits before commending again.", false );
+		Superuser.Setting( SuperuserSettingDescriptor.Integer( Goal, "Note at", 10, 0, 1000 )
+			.Describe( "Leave a staff note when a player reaches this many; 0 turns it off." ).Group( "Rewards" ) );
+		Superuser.Setting( SuperuserSettingDescriptor.Integer( Wait, "Wait", 60, 0, 3600 )
+			.Describe( "Seconds a player waits before commending again." ).Group( "Limits" ) );
 
 		Superuser.Command( new SuperuserCommandDescriptor( "commend", Give, "Thank a player.", SuperuserExecutionPolicy.ChangesState )
 			.Argument( SuperuserArgumentDescriptor.Player( "player", "Who helped you.", SuperuserTargetPolicy.OnlinePlayer ) ) );
@@ -57,6 +66,18 @@ public sealed class CommendModule : SuperuserModule
 		Superuser.Event( "given" );
 	}
 
+	// Many commendations at once are one save
+	public override void OnTick()
+	{
+		if ( _unsaved && RealTime.Now - _savedAt >= SaveSeconds ) Save();
+	}
+
+	// Turned off, reloaded, or the map changes: the last commendations aren't in the file yet
+	public override void Stop()
+	{
+		if ( _unsaved ) Save();
+	}
+
 	public override void OnCommand( string command, Connection caller )
 	{
 		var steamId = Superuser.ArgPlayer( "player" );
@@ -68,7 +89,7 @@ public sealed class CommendModule : SuperuserModule
 				return;
 			}
 			_counts.Remove( steamId );
-			if ( !Save() ) return;
+			_unsaved = true;
 			Superuser.Reply( "Removed their commendations." );
 			// As the staff member who ran this: it fails when they may not warn, and the audit log names them
 			if ( caller is null ) return;
@@ -90,7 +111,7 @@ public sealed class CommendModule : SuperuserModule
 			return;
 		}
 		_counts[steamId] = Count( steamId ) + 1;
-		if ( !Save() ) return;
+		_unsaved = true;
 		if ( giver is not null ) _gaveAt[giver] = RealTime.Now;
 		Superuser.Reply( $"Commended {Name( steamId )}." );
 		Superuser.Notify( Superuser.FindPlayer( steamId ), "Someone commended you. Thank you for helping!" );
@@ -121,7 +142,7 @@ public sealed class CommendModule : SuperuserModule
 	// A banned player loses what others gave them
 	public override void OnPunished( SuperuserPunishment punishment )
 	{
-		if ( punishment.Kind == "ban" && _counts.Remove( punishment.SteamId ) ) Save();
+		if ( punishment.Kind == "ban" && _counts.Remove( punishment.SteamId ) ) _unsaved = true;
 	}
 
 	public override void OnLeave( Connection player )
@@ -146,8 +167,9 @@ public sealed class CommendModule : SuperuserModule
 		foreach ( var row in players ) _counts[row["id"].GetValue<string>()] = row["count"].GetValue<int>();
 	}
 
-	bool Save()
+	void Save()
 	{
+		_savedAt = RealTime.Now;
 		var players = new JsonArray();
 		foreach ( var steamId in _counts.Keys )
 		{
@@ -159,8 +181,7 @@ public sealed class CommendModule : SuperuserModule
 		var root = new JsonObject();
 		root["players"] = players;
 		var problem = WriteFile( File, root.ToJsonString() );
-		if ( problem is null ) return true;
-		Log.Warning( "Commendations weren't saved: " + problem );
-		return false;
+		_unsaved = problem is not null;
+		if ( _unsaved ) Log.Warning( "Commendations weren't saved: " + problem );
 	}
 }

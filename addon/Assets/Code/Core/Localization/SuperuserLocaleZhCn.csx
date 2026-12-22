@@ -1067,7 +1067,8 @@ public static class SuperuserLocaleZhCn
 		d["External"] = "外部";
 		d["Turn on {0}?"] = "启用 {0}？";
 		d["This is full code, not a sandboxed module. It can do anything on this server, and it already runs while the addon is mounted. Turn it on only if you trust its author."] = "这是完整代码，不是沙盒模块。它可以在此服务器上做任何事，而且只要插件已挂载就已经在运行。仅在信任作者时启用。";
-		d["Through Superuser, on its own"] = "通过 Superuser 自行执行";
+		d["Through Superuser"] = "通过 Superuser 执行";
+		d["This addon doesn't name the permissions it adds, so an update can add more without asking you again."] = "此插件没有说明它添加的权限，因此更新可能会添加更多权限而不再次询问你。";
 		d["Permissions it adds"] = "它添加的权限";
 		d["Permissions it asks for"] = "它请求的权限";
 		d["Turn on"] = "启用";
@@ -1076,13 +1077,22 @@ public static class SuperuserLocaleZhCn
 		d["Too many requests. Wait a moment."] = "请求过多，请稍候。";
 		d["The server didn't answer."] = "服务器没有响应。";
 		d["Can kick players without a staff member asking."] = "无需管理人员要求即可踢出玩家。";
+		d["Can kick players when a staff member uses it."] = "管理人员使用它时可以踢出玩家。";
 		d["Can ban players without a staff member asking."] = "无需管理人员要求即可封禁玩家。";
+		d["Can ban players when a staff member uses it."] = "管理人员使用它时可以封禁玩家。";
 		d["Can lift bans without a staff member asking."] = "无需管理人员要求即可解除封禁。";
+		d["Can lift bans when a staff member uses it."] = "管理人员使用它时可以解除封禁。";
 		d["Can change players' ranks without a staff member asking."] = "无需管理人员要求即可更改玩家等级。";
+		d["Can change players' ranks when a staff member uses it."] = "管理人员使用它时可以更改玩家等级。";
 		d["Can mute players without a staff member asking."] = "无需管理人员要求即可禁言玩家。";
+		d["Can mute players when a staff member uses it."] = "管理人员使用它时可以禁言玩家。";
 		d["Can unmute players without a staff member asking."] = "无需管理人员要求即可解除禁言。";
+		d["Can unmute players when a staff member uses it."] = "管理人员使用它时可以解除禁言。";
 		d["Can warn players without a staff member asking."] = "无需管理人员要求即可警告玩家。";
+		d["Can warn players when a staff member uses it."] = "管理人员使用它时可以警告玩家。";
 		d["Can remove warnings without a staff member asking."] = "无需管理人员要求即可移除警告。";
+		d["Can remove warnings when a staff member uses it."] = "管理人员使用它时可以移除警告。";
 		d["Can add staff notes without a staff member asking."] = "无需管理人员要求即可添加管理备注。";
+		d["Can add staff notes when a staff member uses it."] = "管理人员使用它时可以添加管理备注。";
 	}
 }

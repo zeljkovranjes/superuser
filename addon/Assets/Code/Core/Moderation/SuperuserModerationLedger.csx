@@ -25,6 +25,17 @@ public sealed class SuperuserModerationLedger
 	/// <summary>Tallies of pruned records kept; past this, the oldest that no longer counts goes first, else the oldest.</summary>
 	public const int MaximumTallies = 5000;
 
+	/// <summary>
+	/// What external addons record as the server has this and the addon's ID as its template. Such records only ever make
+	/// room for one another, so no addon can push a staff member's out of the history.
+	/// </summary>
+	public const string AddonTemplate = "addon.";
+	public const int MaximumAddonRecords = 1000;
+
+	/// <summary>The external addon acting as the server right now: what is drafted meanwhile is its record. "" otherwise.</summary>
+	public string Addon = "";
+
+	int _addonRecords;
 	List<SuperuserModerationRecord> _records = new List<SuperuserModerationRecord>();
 	Dictionary<string, SuperuserModerationRecord> _byId = new Dictionary<string, SuperuserModerationRecord>();
 
@@ -159,9 +170,10 @@ public sealed class SuperuserModerationLedger
 	/// </summary>
 	public string Admit( SuperuserModerationRecord record, long now )
 	{
-		var problem = record.Problem() ?? Admissible( record.Id, now );
+		var problem = record.Problem() ?? Admissible( record, now );
 		if ( problem is not null ) return problem;
-		if ( _records.Count >= MaximumRecords && !DropOldestInactive( now ) )
+		// Checked just now: there is one to drop
+		if ( Full( record ) && !DropOldestAddon( now ) && !DropOldestInactive( now ) )
 			return $"The moderation history is full: {MaximumRecords} active restrictions.";
 		Add( record );
 		return null;
@@ -499,21 +511,39 @@ public sealed class SuperuserModerationLedger
 	// A new record classified and checked against the ledger as it is; throws with the reason it would be refused
 	SuperuserModerationRecord Draft( SuperuserModerationRecord record, string template, int points, long now )
 	{
-		record.Classify( template, points );
-		var problem = record.Problem() ?? Admissible( record.Id, now );
+		record.Classify( Addon == "" ? template : AddonTemplate + Addon, points );
+		var problem = record.Problem() ?? Admissible( record, now );
 		if ( problem is not null ) throw new Exception( problem );
 		return record;
 	}
 
 	// Why a record with this id can't be added now, or null (when full, the oldest inactive record makes room)
-	string Admissible( string id, long now )
+	string Admissible( SuperuserModerationRecord added, long now )
 	{
-		if ( _byId.ContainsKey( id ) ) return $"Record {id} already exists.";
-		if ( _records.Count < MaximumRecords ) return null;
+		if ( _byId.ContainsKey( added.Id ) ) return $"Record {added.Id} already exists.";
+		if ( !Full( added ) ) return null;
 		if ( _pruned.Count >= MaximumPruned ) return "The moderation history is full and its pruned records haven't been archived yet.";
+		var addon = FromAddon( added );
 		foreach ( var record in _records )
-			if ( !record.IsActive( now ) ) return null;
-		return $"The moderation history is full: {MaximumRecords} active restrictions.";
+			if ( !record.IsActive( now ) && (!addon || FromAddon( record )) ) return null;
+		return addon ? "The moderation history has no room for more records of external addons." : $"The moderation history is full: {MaximumRecords} active restrictions.";
+	}
+
+	static bool FromAddon( SuperuserModerationRecord record ) => record.Template.StartsWith( AddonTemplate );
+
+	bool Full( SuperuserModerationRecord added ) => _records.Count >= MaximumRecords || _addonRecords >= MaximumAddonRecords && FromAddon( added );
+
+	// An addon's record goes before anyone else's. It leaves no tally: those are kept for what staff did
+	bool DropOldestAddon( long now )
+	{
+		if ( _addonRecords == 0 ) return false;
+		for ( var i = 0; i < _records.Count; i++ )
+		{
+			if ( !FromAddon( _records[i] ) || _records[i].IsActive( now ) ) continue;
+			Prune( i );
+			return true;
+		}
+		return false;
 	}
 
 	// Records arrive in the order they were made (appends, and Restore in file order), so the newest is the latest
@@ -521,6 +551,7 @@ public sealed class SuperuserModerationLedger
 	void Add( SuperuserModerationRecord record )
 	{
 		_records.Add( record );
+		if ( FromAddon( record ) ) _addonRecords++;
 		_byId[record.Id] = record;
 		_points = null;
 		if ( record.IsRestriction ) _latest[(int)record.Kind][record.Target] = record;
@@ -555,6 +586,7 @@ public sealed class SuperuserModerationLedger
 	{
 		var record = _records[index];
 		_records.RemoveAt( index );
+		if ( FromAddon( record ) ) _addonRecords--;
 		_byId.Remove( record.Id );
 		_points = null;
 		if ( record.IsRestriction && _latest[(int)record.Kind].ContainsKey( record.Target ) && _latest[(int)record.Kind][record.Target].Id == record.Id )

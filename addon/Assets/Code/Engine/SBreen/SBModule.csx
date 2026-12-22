@@ -1,5 +1,5 @@
 /// <summary>Bridge between an untrusted program and the regular Superuser registries. No type lookup by name.</summary>
-public sealed class SBModule : SuperuserModule
+public sealed class SBModule : SuperuserHostModule
 {
 	SuperuserHostState _state;
 	SBProject _project;

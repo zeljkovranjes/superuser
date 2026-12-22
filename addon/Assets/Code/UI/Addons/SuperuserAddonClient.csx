@@ -80,8 +80,8 @@ public sealed class SuperuserAddonClient
 	{
 		_views = "";
 		_shown = "";
-		_waiting.Clear();
-		_askedAt.Clear();
 		Remove();
+		// Every question gets an answer
+		foreach ( var id in _waiting.Keys.ToList() ) Answered( id, false, SuperuserLocale.Text( "The server didn't answer." ) );
 	}
 }
