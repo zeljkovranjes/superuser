@@ -14,6 +14,7 @@ public static class SBRequirements
 		if ( capability == "events.prop_spawn" ) return "spawn";
 		if ( capability == "events.tool" ) return "tools";
 		if ( capability == "events.physgun" || capability == "events.carry" || capability == "space.owner" ) return "ownership";
+		if ( capability == "stats.publish" || capability == "stats.expose" ) return "";
 		if ( capability.StartsWith( "events.weapon." ) || capability.StartsWith( "stats." ) || capability == "ui.statEditor" ) return "weapons";
 		if ( capability.StartsWith( "events.props." ) || capability.StartsWith( "events.wire." ) || capability.StartsWith( "events.world." )
 			|| capability.StartsWith( "rule." ) || capability.StartsWith( "ownership." ) || capability.StartsWith( "physics." )

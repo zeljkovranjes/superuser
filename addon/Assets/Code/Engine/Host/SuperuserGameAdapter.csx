@@ -100,6 +100,9 @@ public class SuperuserGameAdapter : Component
 	/// this object.
 	/// </summary>
 	public virtual GameObject Body( Connection player ) => null;
+
+	/// <summary>Optional client-side life check cached for this pawn. Inactive and destroyed bodies are always excluded.</summary>
+	public virtual Func<bool> ScriptAlive( GameObject body ) => null;
 	public virtual bool LocalNoclip() => false;
 
 	/// <summary>

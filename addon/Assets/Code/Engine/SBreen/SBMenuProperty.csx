@@ -59,7 +59,7 @@ public sealed class SBMenuProperty
 		}
 	}
 
-	static HashSet<string> Public( Component component, string name )
+	public static HashSet<string> Public( Component component, string name )
 	{
 		var result = new HashSet<string>();
 		var data = component.Serialize() as JsonObject;
@@ -71,6 +71,19 @@ public sealed class SBMenuProperty
 			if ( pair.Key != "Flags" && SBMenuField.Allowed( pair.Key ) && SBMenuField.Scalar( pair.Value ) is not null ) result.Add( pair.Key );
 		}
 		return result;
+	}
+
+	public static string Scalar( object current )
+	{
+		if ( current is bool flag ) return flag ? "true" : "false";
+		if ( current is string text ) return SBMenuField.Scalar( JsonValue.Create( text ) );
+		if ( current is int || current is long || current is float || current is double || current is short || current is byte || current is uint )
+		{
+			var raw = current.ToString();
+			if ( SuperuserArgumentParser.IsNumber( raw ) && Math.Abs( SuperuserArgumentParser.ReadNumber( raw ) ) <= 1000000000.0 ) return raw;
+		}
+		else if ( current is Enum ) return SBMenuField.Scalar( JsonValue.Create( current.ToString() ) );
+		return null;
 	}
 
 	void Sample( SuperuserHostState state, string name )
@@ -94,17 +107,7 @@ public sealed class SBMenuProperty
 				var key = name + "." + field;
 				_fields.Remove( key );
 				if ( source is null || !_public[name].Contains( field ) || _fields.Count >= 256 ) continue;
-				var current = TypeLibrary.GetPropertyValue( source, field );
-				if ( current is null ) continue;
-				string value = null;
-				if ( current is bool flag ) value = flag ? "true" : "false";
-				else if ( current is string text ) value = SBMenuField.Scalar( JsonValue.Create( text ) );
-				else if ( current is int || current is long || current is float || current is double || current is short || current is byte || current is uint )
-				{
-					var raw = current.ToString();
-					if ( SuperuserArgumentParser.IsNumber( raw ) && Math.Abs( SuperuserArgumentParser.ReadNumber( raw ) ) <= 1000000000.0 ) value = raw;
-				}
-				else if ( current is Enum ) value = SBMenuField.Scalar( JsonValue.Create( current.ToString() ) );
+				var value = Scalar( TypeLibrary.GetPropertyValue( source, field ) );
 				if ( value is not null ) _fields[key] = value;
 			}
 		}
