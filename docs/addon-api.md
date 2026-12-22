@@ -73,6 +73,10 @@ Scripts are `.csx` files in s&box's script language. It is C# with some parts le
 
 Server owners add your Workshop item to their server next to Superuser. Updates also come from the Workshop. If an update declares another permission, the addon stays off until an owner turns it on again.
 
+### In a game instead of an addon
+
+A script (`.csx`) inside a game's own project can use this API in the same way. It has no Workshop ID of its own, so the Modules page shows **Package unknown**, and an owner has to turn it on like any addon. This works for scripts only: a game's compiled C# code can't use Superuser's classes.
+
 ### Without Superuser
 
 If Superuser isn't on the server, s&box doesn't load the files that use its classes, and loads the rest of your addon. Keep the class derived from `SuperuserModule`, your panels and everything else that names a Superuser class in files of their own. Code elsewhere that calls `Superuser` fails only when that line runs, so check first:
