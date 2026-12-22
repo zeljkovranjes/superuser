@@ -4,6 +4,7 @@ public sealed class SUPerfTarget
 	public string Kind;
 	public string Key;
 	public string Stable;
+	public string Ticket;
 	public List<Vector3> Locations;
 	public string Name;
 	public Vector3 Position;
@@ -128,7 +129,7 @@ public sealed class SUPerfSurvey
 		{
 			var id = SuperuserHostState.PlayerId( person );
 			if ( id is null || host.State.Vanish.IsVanished( id ) ) continue;
-			var target = new SUPerfTarget { Player = person, Kind = "player", Name = SBChatText.Clean( person.DisplayName, 48 ), Key = id };
+			var target = new SUPerfTarget { Player = person, Kind = "player", Stable = person.Id.ToString(), Name = SBChatText.Clean( person.DisplayName, 48 ), Key = id };
 			target.Subject( id );
 			_players[person.Id] = target;
 			Players.Add( target );
@@ -342,7 +343,7 @@ public sealed class SUPerfSurvey
 				array.Add( row );
 				continue;
 			}
-			if ( entry.Hidden( _state ) ) continue;
+			if ( entry.Hidden( _state ) || entry.Kind == "player" && !entry.Player.IsActive ) continue;
 			var item = entry.Row( Ownership, Awake, lease?.Offer( entry ) );
 			if ( lease is null && entry.Subjects is not null )
 			{

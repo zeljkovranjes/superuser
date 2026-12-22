@@ -39,7 +39,7 @@ public sealed class SUPerfClient
 		var now = RealTime.NowDouble;
 		if ( !was ) { _started = now; _frames = 0; }
 		_renew = now + 3;
-		host.ProfileRequest( "view", Panel ? Tab : "hud", Panel ? Seconds : 60, Hud ? "hud" : "" );
+		host.ProfileRequest( "view", Panel ? Tab : "hud", Panel ? Seconds : 60, !was || Snapshot is null ? (Hud ? "freshHud" : "fresh") : Hud ? "hud" : "" );
 	}
 
 	public void Update( SuperuserHost host )
@@ -89,7 +89,19 @@ public sealed class SUPerfClient
 		}
 		if ( packet.ContainsKey( "confirm" ) ) { Prompt = packet; return; }
 		if ( packet.Count == 0 ) { Reset(); return; }
-		if ( packet["tab"].ToString() != (Panel ? Tab : "hud") ) return;
+		if ( packet["tab"].ToString() != (Panel ? Tab : "hud") ) { Snapshot = null; return; }
+		if ( packet.ContainsKey( "delta" ) )
+		{
+			if ( Snapshot is null || Snapshot["tab"].ToString() != packet["tab"].ToString() ) { Snapshot = null; _renew = 0; return; }
+			// Keep a paused page immutable even while new snapshots are received.
+			foreach ( var key in SUPerfDelivery.Fields )
+				if ( packet[key] is null && Snapshot[key] is not null ) packet[key] = Snapshot[key].DeepClone();
+		}
+		var access = packet["access"];
+		packet["actions"] = access["actions"].DeepClone();
+		if ( access["travel"] is not null ) packet["travel"] = access["travel"].DeepClone();
+		if ( access["offersLimited"] is not null ) packet["offersLimited"] = JsonValue.Create( true );
+		packet.Remove( "access" );
 		Snapshot = packet;
 		Revision++;
 	}

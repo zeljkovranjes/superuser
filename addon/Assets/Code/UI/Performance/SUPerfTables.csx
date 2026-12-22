@@ -19,9 +19,10 @@ public sealed class SUPerfTables
 		_page = page;
 		_tab = tab;
 		var column = canvas.AddChild<Sandbox.UI.Panel>( "perf-main-column" );
+		var hint = tab == "modules" ? "Search modules and components" : tab == "entities" ? "Search players and models" : tab == "physics" ? "Search clusters and owners" : "Search connections and requests";
+		_search = SearchInput.Plain( column, SuperuserLocale.Text( hint ), "", 64 );
 		if ( tab == "modules" )
 		{
-			_search = SearchInput.Plain( column, SuperuserLocale.Text( "Search modules and components" ), "", 64 );
 			_first = Table( column, "sBreen module,Calls/s,ms/tick,Peak ms,Budget %", new float[] { 0, 84, 92, 92, 98 } );
 			_first.Empty = SuperuserLocale.Text( "No installed modules" );
 			_second = Table( column, "C# component,Instances", new float[] { 0, 100 } );
@@ -81,17 +82,18 @@ public sealed class SUPerfTables
 	{
 		Fit( _first );
 		Fit( _second );
-		if ( _search is null || _query == (_search.Text ?? "") ) return;
+		if ( _query == (_search.Text ?? "") ) return;
 		_query = _search.Text ?? "";
 		_first.Search( _query );
-		_second.Search( _query );
+		if ( _second is not null ) _second.Search( _query );
 	}
+	static string RowKey( string source, JsonNode item ) => source + ":" + (item["stable"] ?? item["id"] ?? item["name"]).ToString();
 	void Append( List<SuperuserTableRow> rows, string source, string fields )
 	{
 		var columns = fields.Split( ',' );
 		foreach ( var item in _page.Snapshot[source] as JsonArray )
 		{
-			var key = source + ":" + (item["stable"] ?? item["id"] ?? item["name"]).ToString();
+			var key = RowKey( source, item );
 			if ( _rows.ContainsKey( key ) ) key += ":" + rows.Count;
 			_rows[key] = item;
 			var row = new SuperuserTableRow { Key = key };
@@ -222,7 +224,17 @@ public sealed class SUPerfTables
 	{
 		if ( !_page.Data.Has( SUPerfPolicy.Permission( verb ) ) ) return;
 		var key = _selected;
-		System.Action run = () => { if ( _rows.ContainsKey( key ) ) _page.Send( verb, _rows[key]["token"].ToString(), command ); };
+		System.Action run = () =>
+		{
+			// While paused the visible ordering is frozen, not the server's authority or the row's lifetime.
+			var current = _page.Host.PerfClient.Snapshot;
+			var source = key.Substring( 0, key.IndexOf( ':' ) );
+			if ( current is not null && current[source] is JsonArray items )
+				foreach ( var item in items )
+					if ( item["token"] is not null && RowKey( source, item ) == key ) { _page.Send( verb, item["token"].ToString(), command ); return; }
+			_rows.Remove( key );
+			Details( key );
+		};
 		_side.AddChild( new SuperuserButton( SuperuserLocale.Text( label ), "secondary", run ) );
 	}
 }

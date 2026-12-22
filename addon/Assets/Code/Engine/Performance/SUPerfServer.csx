@@ -4,31 +4,6 @@ public sealed class SUPerfServer
 	public SUPerfSurvey Survey;
 	public SUPerfStages Stages = new SUPerfStages();
 	public SUPerfNetwork Network = new SUPerfNetwork();
-	JsonArray[] _timelines = new JsonArray[6];
-
-	// Reuse the same downsampling result across viewers. Never cache viewer grants or scene rows here.
-	public JsonArray Timeline( int seconds, bool compact )
-	{
-		var slot = (seconds == 60 ? 0 : seconds == 300 ? 1 : 2) + (compact ? 3 : 0);
-		if ( _timelines[slot] is not null ) return _timelines[slot].DeepClone() as JsonArray;
-		var history = History;
-		var count = history.Length( seconds );
-		var timeline = new JsonArray();
-		var step = Math.Max( 1, (int)Math.Ceiling( count / (compact ? 32.0 : 100.0) ) );
-		for ( int i = (count - 1) / step * step; i >= 0 && count > 0; i -= step )
-		{
-			var point = new JsonArray();
-			point.Add( JsonValue.Create( Math.Round( history.At( i, 0 ), 3 ) ) );
-			var n = Math.Min( step, count - i );
-			point.Add( JsonValue.Create( Math.Round( history.Bucket( i, n, 3, false ), 3 ) ) );
-			point.Add( JsonValue.Create( Math.Round( history.Bucket( i, n, 6, false ), 3 ) ) );
-			point.Add( JsonValue.Create( Math.Round( history.Bucket( i, n, 21, false ), 3 ) ) );
-			point.Add( JsonValue.Create( Math.Round( Math.Max( history.Bucket( i, n, 4, true ), history.Bucket( i, n, 14, true ) ), 3 ) ) );
-			timeline.Add( point );
-		}
-		_timelines[slot] = timeline.DeepClone() as JsonArray;
-		return timeline;
-	}
 	public List<JsonObject> Spikes = new List<JsonObject>();
 	public string Health = "Healthy";
 	public SUPerfDistribution Distribution = new SUPerfDistribution();
@@ -117,8 +92,9 @@ public sealed class SUPerfServer
 				_viewers[caller.Id] = lease;
 				host.State.Audit( Guid.NewGuid().ToString(), SuperuserAuditStage.Outcome, id, caller.DisplayName, "performance", "view", null, "success", "Opened Performance." );
 			}
+			if ( lease.Tab != token || lease.Hud != (action == "hud" || action == "freshHud") || lease.Seconds != seconds || action == "fresh" || action == "freshHud" ) lease.Last = null;
 			lease.Tab = token;
-			lease.Hud = action == "hud";
+			lease.Hud = action == "hud" || action == "freshHud";
 			lease.Seconds = seconds;
 			lease.Until = RealTime.NowDouble + 7;
 			return;
@@ -155,7 +131,7 @@ public sealed class SUPerfServer
 			_scanning = null;
 			if ( _capture is not null ) Capture( host );
 		}
-		if ( _publish.Count > 0 && Survey is not null ) Stream( host, now );
+		if ( (_publishing is not null || _publish.Count > 0) && Survey is not null ) Stream( host, now );
 	}
 
 	// The time between frames includes the server's sleep. Only charge the active scene stage.
@@ -227,7 +203,7 @@ public sealed class SUPerfServer
 			_capture = MeasuredSpike();
 			_lastReason = _capture["cause"].ToString();
 		}
-		for ( int i = 0; i < _timelines.Length; i++ ) _timelines[i] = null;
+		_pages.Clear();
 		History.Begin( now );
 		History.Set( 1, Ticks / elapsed );
 		History.Set( 2, target );
@@ -279,7 +255,7 @@ public sealed class SUPerfServer
 		Ticks = 0;
 		_frames.Clear();
 		_captured = 0;
-		if ( _publish.Count == 0 )
+		if ( _publishing is null && _publish.Count == 0 )
 			foreach ( var lease in _viewers.Values ) _publish.Enqueue( lease );
 	}
 
@@ -390,9 +366,13 @@ public sealed class SUPerfServer
 		return costs;
 	}
 
+	readonly List<SUPerfDelivery> _pages = new List<SUPerfDelivery>();
+	SUPerfLease _publishing;
+
 	void Stream( SuperuserHost host, double now )
 	{
-		var lease = _publish.Dequeue();
+		var lease = _publishing ?? _publish.Dequeue();
+		_publishing = null;
 		var id = lease.Viewer.Id;
 		if ( !_viewers.ContainsKey( id ) || _viewers[id] != lease ) return;
 		if ( !lease.Viewer.IsActive || host.State.FindPlayer( lease.Actor ) != lease.Viewer || lease.Until <= now || !host.State.Has( lease.Actor, SuperuserPermissions.PerformanceView ) )
@@ -401,7 +381,28 @@ public sealed class SUPerfServer
 			if ( lease.Viewer.IsActive ) host.SendProfile( lease.Viewer, "{}" );
 			return;
 		}
-		var data = SUPerfSnapshot.Build( host, lease, lease.Seconds );
-		host.SendProfile( lease.Viewer, data.ToJsonString() );
+		var details = host.State.Has( lease.Actor, SuperuserPermissions.ModulesView ) || host.State.Has( lease.Actor, SuperuserPermissions.ModulesManage );
+		SUPerfDelivery page = null;
+		for ( int i = _pages.Count - 1; i >= 0; i-- )
+		{
+			var candidate = _pages[i];
+			if ( !candidate.Current( host ) ) { _pages.RemoveAt( i ); continue; }
+			if ( candidate.Matches( lease, details ) ) { page = candidate; break; }
+		}
+		if ( page is null )
+		{
+			page = new SUPerfDelivery( host, lease, details );
+			_pages.Add( page );
+		}
+		if ( !page.Done )
+		{
+			page.Advance( host );
+			_publishing = lease;
+			return;
+		}
+		var access = SUPerfSnapshot.Access( host, lease );
+		var packet = page.Encode( lease.Last, access );
+		lease.Accept( page );
+		host.SendProfile( lease.Viewer, packet );
 	}
 }

@@ -203,7 +203,8 @@ public sealed class SUPerfSection : SuperuserMenuSection
 		var client = Host.PerfClient;
 		if ( client.Prompt is not null ) { Confirm( client.Prompt ); client.Prompt = null; }
 		if ( _tables is not null ) _tables.Filter();
-		if ( _paused ) return;
+		if ( _paused && client.Snapshot is not null && client.Snapshot["reset"] is null ) return;
+		if ( _paused ) { _paused = false; _pause.Text = L( "Pause" ); _pinned = false; }
 		if ( _revision == client.Revision || client.Snapshot is null || client.Snapshot["tab"].ToString() != _tab ) return;
 		_revision = client.Revision;
 		Snapshot = client.Snapshot;
@@ -236,6 +237,7 @@ public sealed class SUPerfSection : SuperuserMenuSection
 		_values[4].Text = client.Local is null ? "— FPS" : Math.Round( client.Local.At( 0, 1 ) ) + " FPS";
 		_details[4].Text = client.Local is null ? "—" : Math.Round( client.Local.At( 0, 2 ) ) + " ms " + L( "ping" );
 		var note = summary["limited"].GetValue<bool>() ? L( "Partial count: too many objects to scan at once." ) + " " : "";
+		if ( summary["rowsLimited"].GetValue<bool>() || Snapshot["offersLimited"] is not null ) note += L( "Top results only." ) + " ";
 		if ( summary["stale"].GetValue<bool>() ) note += L( "Counts are out of date." ) + " ";
 		_notice.Text = note + (_tab == "network" ? L( "Shows Superuser traffic only. s&box doesn't share memory data with addons." ) :
 			_tab == "modules" ? L( "s&box doesn't let addons time C# components, so only their counts are shown." ) :
@@ -383,13 +385,18 @@ public sealed class SUPerfSection : SuperuserMenuSection
 /// <summary>Wait for the new inspector's first layout before jumping, including in a paused or popped-out page.</summary>
 public sealed class SUPerfContextPanel : Sandbox.UI.Panel
 {
-	bool _placed;
+	float _lastHeight = -1;
+	int _settled;
 	public SUPerfContextPanel() { AddClass( "perf-detail superuser-scroll" ); }
 	public override void Tick()
 	{
 		base.Tick();
-		if ( _placed || Box.Rect.Height <= 0 ) return;
+		if ( _settled >= 3 || Box.Rect.Height <= 0 ) return;
+		// The first layout can still have zero overflow. The engine anchors additions at the end.
+		var height = ScrollSize.y;
+		if ( height <= 0 ) return;
+		_settled = height == _lastHeight ? _settled + 1 : 0;
+		_lastHeight = height;
 		ScrollTo( Vector2.Zero );
-		_placed = true;
 	}
 }

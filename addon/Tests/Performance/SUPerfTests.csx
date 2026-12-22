@@ -88,6 +88,31 @@ public static class SUPerfTests
 		if ( resolver.Explain( guest, SUPerfPolicy.Permission( "view" ) ).IsAllowed || !resolver.MayAct( admin, SUPerfPolicy.Permission( "freeze" ), guest ).IsAllowed || resolver.Explain( admin, SUPerfPolicy.Permission( "freezeAll" ) ).IsAllowed || resolver.Explain( admin, SUPerfPolicy.Permission( "pause" ) ).IsAllowed || SUPerfPolicy.Permission( "unknown" ) != "" ) failures.Add( "Profiler gates do not separate view, moderation, module and emergency access." );
 		var program = SBCompiler.Compile( "module \"lowcost\" {} on(\"profiler.spike\")(ms, awake){ profiler.metric(\"cost\", ms); } on(\"start\")(){profiler.threshold(\"alerts\",0);let value=profiler.read(\"frameMs\",0);}" );
 		if ( program.MinSuperuser != "0.1.19" || SBCatalog.Find( "metrics.fps" ).Since != SBProgram.Baseline || SBCatalog.Find( "metrics.frameMs" ).Since != SBProgram.Baseline || SUPerfPolicy.Threshold( "alerts", 2 ) || SUPerfPolicy.Threshold( "bad", 0 ) ) failures.Add( "Profiler minimum build or extension policy failed." );
+		foreach ( var size in new int[] { 64, 128 } )
+		{
+			var rows = new List<SuperuserTableRow>();
+			for ( int i = 0; i < size; i++ )
+			{
+				var ranked = new SuperuserTableRow { Key = "players:" + i };
+				ranked.Cells.Add( "Staff " + i.ToString( "D3" ) );
+				ranked.SortKeys.Add( ranked.Cells[0] );
+				for ( int n = 1; n < 7; n++ )
+				{
+					var value = ((i * (n * 2 + 1) + n) % size).ToString();
+					ranked.Cells.Add( value );
+					ranked.SortKeys.Add( value );
+				}
+				rows.Add( ranked );
+			}
+			for ( int field = 0; field < 7; field++ )
+			foreach ( var descending in new bool[] { true, false } )
+			{
+				var order = SuperuserTableView.Arrange( rows, "", field, descending );
+				var last = rows[order[order.Count - 1]];
+				var matches = SuperuserTableView.Arrange( rows, last.Cells[0].ToLowerInvariant(), field, descending );
+				if ( order.Count != size || matches.Count != 1 || rows[matches[0]].Key != last.Key ) failures.Add( "A player on the last page was lost during sorting or filtering." );
+			}
+		}
 		return failures;
 	}
 }
