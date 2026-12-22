@@ -976,12 +976,9 @@ public sealed class SuperuserHostState
 					if ( BoardField is not null ) json["custom"] = JsonValue.Create( SBChatText.Clean( BoardField.Resolve( id ), 48 ) );
 				}
 			}
-			if ( tag is not null || board is not null || PublicBoard is not null )
-			{
-				json["ink"] = JsonValue.Create( SBStyles.Color( this, rank ) );
-				if ( tag is not null ) json["tag"] = JsonValue.Create( tag.Resolve( id ) );
-				if ( board is not null ) json["board"] = JsonValue.Create( board.Resolve( id ) );
-			}
+			json["ink"] = JsonValue.Create( SBStyles.Color( this, rank ) );
+			if ( tag is not null ) json["tag"] = JsonValue.Create( tag.Resolve( id ) );
+			if ( board is not null ) json["board"] = JsonValue.Create( board.Resolve( id ) );
 			json["immunity"] = JsonValue.Create( _resolver.Immunity( id ) );
 			var user = _data.Owners.Contains( id ) ? null : _data.Ranks.User( id );
 			if ( user is not null && user.IsTemporary ) json["until"] = JsonValue.Create( user.Until );
