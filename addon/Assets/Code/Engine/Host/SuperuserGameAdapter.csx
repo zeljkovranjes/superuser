@@ -28,6 +28,12 @@ public class SuperuserGameAdapter : Component
 	public virtual SBRosterGame ScriptRoster() => null;
 
 	public virtual Connection ScriptOwner( GameObject target ) => null;
+	public virtual bool ProfileSpawnRecords() => false;
+	public virtual bool ProfileNpc( GameObject root ) => false;
+	public virtual bool ProfileProp( GameObject root ) => root.Components.Get<Prop>() is not null;
+	public virtual Connection ProfileOwner( GameObject root ) => ScriptOwner( root );
+	public virtual SuperuserCommandResult ProfileChange( SuperuserHostState state, string actor, string verb, SUPerfTarget target ) =>
+		SuperuserCommandResult.Refused( "unsupported", "The game does not track safe player spawns." );
 	public virtual SBHudReadout ScriptHud() => null;
 	/// <summary>Client-side game UI bridge. Attach only host-offered actions, and dispose them on reset.</summary>
 	public virtual void ScriptMenus( SBMenuService menus ) { }

@@ -199,6 +199,7 @@ public static class SuperuserCommandRunner
 		}
 
 		var command = dispatch.Command;
+		state.Performance.Traffic( command.Name );
 		if ( dispatch.Owner == SuperuserClaim.Owner ) arguments = "";
 		if ( state.Modules.Scripts.Projects.ContainsKey( dispatch.Owner ) ) arguments = "[sBreen: " + dispatch.Owner + "] " + arguments;
 		var gated = SuperuserSettingActions.Gate( state, actor, dispatch );

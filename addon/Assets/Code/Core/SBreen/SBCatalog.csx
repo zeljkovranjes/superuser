@@ -617,6 +617,15 @@ public static class SBCatalog
 		var index = 0;
 		foreach ( var spec in Builtins.Values )
 			if ( index++ >= known && spec.Name != "ui.table" ) spec.Since = SBProgram.Platform;
+		known = Builtins.Count;
+		Add( "profiler.read", "field:string back:int", "number", "any", "Server sample, 0 for latest or 1–899 samples ago. -1 if absent. Fields: " + string.Join( ", ", SUPerfWindow.Fields ) + "." );
+		Add( "profiler.metric", "key:string value:number", "bool", "any", "Publish a nonnegative gauge. Two keys per module. The latest value is sampled once a second." );
+		Add( "profiler.threshold", "key:string value:number", "bool", "any", "Set spikeMs, warningPct or alerts (1 on). Zero disables. On stop, restore the next active rule." );
+		Add( "profiler.action", "row:string label:string command:string", "bool", "any", "Offer one local command per player, cluster or module row. Requires one player argument with immunity, or one string for the cluster centre or module ID." );
+		Event( "profiler.spike", "ms:number awake:int", "After a spike is captured. Never runs in the sampler." );
+		Event( "profiler.health", "previous:string current:string", "The host changed health: Healthy, Degraded or Critical." );
+		index = 0;
+		foreach ( var spec in Builtins.Values ) if ( index++ >= known ) spec.Since = SBProgram.Profiler;
 	}
 
 	public static SBSpec Find( string name )

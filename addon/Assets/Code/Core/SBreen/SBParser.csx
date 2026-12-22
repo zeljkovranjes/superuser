@@ -77,7 +77,7 @@ public sealed class SBParser : SBReader
 			}
 		}
 		new SBChecker( _program, _result ).Validate( _views );
-		if ( Extended ) _program.MinSuperuser = SBProgram.Platform;
+		if ( Extended ) _program.RequireBuild( SBProgram.Platform );
 		if ( _gui is not null ) ProjectGui();
 		if ( _program.Capabilities.Count > 256 ) throw new Exception( Tokens[1].At + "At most 256 capabilities fit a registry listing." );
 		foreach ( var capability in _program.Capabilities )
@@ -511,7 +511,7 @@ public sealed class SBParser : SBReader
 			spec = new SBSpec( name, "value:string", "void", "event", "Versioned module hook." );
 		}
 		if ( spec is null || spec.Context != "event" ) throw new Exception( site.At + "Unknown event." + SBCompiler.Suggest( name, "event" ) );
-		if ( spec.Since == SBProgram.Platform ) Extended = true;
+		_program.RequireBuild( spec.Since );
 		if ( _program.Events.Count >= 64 ) throw new Exception( site.At + "At most 64 event handlers are allowed." );
 		var handler = new SBHandler { Site = site, Name = name };
 		if ( Take( "," ) )

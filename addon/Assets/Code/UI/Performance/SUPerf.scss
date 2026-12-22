@@ -1,0 +1,66 @@
+@import "/Code/UI/Controls/_tokens.scss";
+
+.perf-page, .perf-hud
+{
+	font-family: $font-ui;
+	font-size: $fs-label;
+	color: $text;
+	.perf-hidden { display: none; }
+	.perf-chart { flex-grow: 1; min-height: 64px; background-size: 100% 100%; }
+}
+.perf-page
+{
+	gap: $s-2;
+	padding: $s-3 $s-4;
+	min-width: 0;
+	min-height: 0;
+	.perf-head { flex-shrink: 0; align-items: center; gap: $s-2; flex-wrap: wrap; }
+	.perf-map { flex-grow: 1; flex-basis: 60px; min-width: 0; color: $text-2; font-size: $fs-kbd; }
+	.perf-head .superuser-segmented { width: 137px; }
+	.perf-head .superuser-button { padding: 0 $s-2; font-size: $fs-label; }
+	.metric-strip .metric-cell { padding: $s-2 $s-3; }
+	.metric-strip .metric-value { font-size: 18px; font-family: $font-ui; }
+	.perf-sub, .perf-notice { color: $text-2; font-size: $fs-badge; flex-shrink: 0; }
+	.perf-meter { position: absolute; bottom: 0; left: 0; height: 2px; background-color: $accent; }
+	.ui-nav { flex-shrink: 0; }
+	.ui-tabs { flex-grow: 1; min-width: 0; }
+	.ui-tabs .tabs { min-width: 0; flex-grow: 1; }
+	.ui-tabs .tabs .cell { padding: 0 $s-2; font-size: $fs-kbd; }
+	.perf-canvas { flex-grow: 1; min-height: 0; min-width: 0; gap: $s-3; }
+	.perf-main-column { flex-direction: column; flex-grow: 1; flex-basis: 0; min-width: 0; gap: $s-2; }
+	.perf-table { flex-basis: 0; flex-grow: 1; min-height: 0; }
+	.perf-legend, .perf-budget, .perf-custom { color: $text-2; font-size: $fs-kbd; padding: $s-1 0; flex-shrink: 0; }
+	.perf-legend { color: $accent; }
+	.perf-chart { background-color: $bg-recessed; border: 1px solid $hairline; border-radius: $radius; overflow: hidden; }
+	.superuser-button.perf-pin, .perf-pin { position: absolute; top: 3px; width: 14px; min-width: 14px; height: 14px; min-height: 14px; padding: 0; margin-left: -7px; border-radius: 7px; background-color: $red; cursor: pointer; &:hover { background-color: $amber; } }
+	.perf-track, .perf-used, .perf-script { height: 10px; border-radius: $radius-sm; flex-shrink: 0; }
+	.perf-track { background-color: $bg-well; }
+	.perf-used { background-color: $accent; }
+	.perf-script { background-color: $status-info; }
+	.perf-physics { height: 10px; background-color: $amber; }
+	.perf-inspector { width: 23%; min-width: 168px; max-width: 254px; flex-direction: column; background-color: $bg-raised; border: 1px solid $hairline; border-radius: $radius; padding: $s-3; gap: $s-2; overflow-y: scroll; overflow-x: hidden; flex-shrink: 0; }
+	.perf-inspector > * { flex-shrink: 0; }
+	.perf-hitch { font-size: 22px; color: $red-text; }
+	.perf-copy { color: $text-2; font-size: $fs-kbd; white-space: normal; }
+}
+.perf-hud
+{
+	position: absolute;
+	left: 28px;
+	top: 88px;
+	width: 340px;
+	flex-direction: column;
+	padding: $s-3;
+	gap: $s-1;
+	border: 1px solid $control-edge;
+	border-radius: $radius;
+	background-color: rgba(14, 16, 22, 0.82);
+	backdrop-filter: blur(12px);
+	cursor: move;
+	z-index: 100;
+	color: $text-2;
+	font-size: $fs-kbd;
+	> * { pointer-events: none; }
+	.perf-main { color: $text; }
+	.perf-chart { height: 40px; min-height: 40px; flex-grow: 0; }
+}

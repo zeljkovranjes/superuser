@@ -1,0 +1,18 @@
+module "perfwatch" { title: "Frame watch" }
+settings { limit: number = 35 }
+on("start")() {
+	profiler.threshold("spikeMs", settings.limit);
+	profiler.action("module", "Check frame", "frame");
+}
+on("profiler.spike")(ms, awake) {
+	profiler.metric("hitch", ms);
+}
+on("profiler.health")(previous, current) {
+	print("Health: {previous} to {current}");
+}
+command "frame"(id:string) {
+	perm: "perfwatch.inspect";
+	let before = profiler.read("frameMs", 1);
+	let now = profiler.read("frameMs", 0);
+	hud.notify(caller, "{id} · Host frame: {before} to {now} ms", 5);
+}

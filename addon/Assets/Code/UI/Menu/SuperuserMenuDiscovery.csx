@@ -10,7 +10,7 @@ public static class SuperuserMenuDiscovery
 			new SuperuserHomeSection(), new SuperuserPlayersSection(), new SuperuserReportsSection(),
 			new SuperuserBansSection(), new SuperuserCommandsSection(), new SuperuserSettingsSection(),
 			new SuperuserRanksSection(), new SuperuserLogsSection(), new SuperuserStorageSection(),
-			new SuperuserModulesSection()
+			new SUPerfSection(), new SuperuserModulesSection()
 		};
 		var slots = new List<SuperuserMenuSlot>();
 		foreach ( var section in sections )

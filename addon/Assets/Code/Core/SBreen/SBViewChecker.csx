@@ -214,7 +214,7 @@ public sealed class SBViewChecker
 		}
 		if ( SBPanelRules.Extended( view ) )
 		{
-			_checker.Program.MinSuperuser = SBProgram.Platform;
+			_checker.Program.RequireBuild( SBProgram.Platform );
 			if ( kind == "ui.table" )
 				foreach ( var item in view.Args.Values )
 					if ( item.StartsWith( "settings." ) ) throw new Exception( node.Site.At + "Use literal rows and options for interactive tables." );

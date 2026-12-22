@@ -144,6 +144,9 @@ public static class SBStudioChoices
 
 	public static string Options( string name, string key )
 	{
+		if ( name == "profiler.read" && key == "field" ) return string.Join( " ", SUPerfWindow.Fields );
+		if ( name == "profiler.threshold" && key == "key" ) return "spikeMs warningPct alerts";
+		if ( name == "profiler.action" && key == "row" ) return "player cluster module";
 		if ( name == "ui.scoreboard" || name == "ui.layoutPreset" ) return Board( key );
 		if ( key == "field" ) return Fields( name );
 		if ( name.StartsWith( "units." ) ) return Units( name );
