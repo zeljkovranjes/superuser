@@ -110,8 +110,13 @@ public sealed class SBExtensionTabs : Sandbox.UI.Panel
 		{
 			var view = _views[i];
 			var title = labels.Take( view.Title );
-			if ( i < _inlineTabs ) _tabs.Add( view.Id, title, "", "" );
-			else _more.AddWithHint( view.Id, title, view.Module );
+			var addon = SuperuserAddonMark.Of( _data, view.Module );
+			if ( i >= _inlineTabs ) _more.AddWithHint( view.Id, title, addon is not null ? SuperuserAddonMark.Package( addon.Workshop ) : view.Module );
+			else
+			{
+				var tab = _tabs.Add( view.Id, title, "", "" );
+				if ( addon is not null ) SuperuserAddonMark.Icon( tab, addon.Workshop );
+			}
 		}
 		System.Action close = Close;
 		_close = _nav.AddChild( new SuperuserButton( SuperuserLocale.Text( "Close" ), "ghost", close ) );
@@ -198,6 +203,8 @@ public sealed class SBExtensionCard : Sandbox.UI.Panel
 	Sandbox.UI.Label _title;
 	SBPage _page;
 	string _snapshot;
+	Sandbox.UI.Panel _heading;
+	bool _external;
 
 	public SBExtensionCard( SBViewWire view )
 	{
@@ -207,6 +214,7 @@ public sealed class SBExtensionCard : Sandbox.UI.Panel
 		heading.AddClass( "home-heading" );
 		_title = SuperuserText.Clip( heading.AddChild( new Sandbox.UI.Label( "", "home-heading-text" ) ) );
 		heading.SetChildIndex( _title, 0 );
+		_heading = heading;
 		_page = AddChild( new SBPage( false ) );
 		_page.Target = "";
 	}
@@ -214,6 +222,12 @@ public sealed class SBExtensionCard : Sandbox.UI.Panel
 	public void Show( SBViewWire view, string title )
 	{
 		_title.Text = title;
+		var addon = _external ? null : SuperuserAddonMark.Of( SuperuserMenuSections.Data( this ), view.Module );
+		if ( addon is not null )
+		{
+			_external = true;
+			SuperuserAddonMark.Icon( _heading, addon.Workshop );
+		}
 		if ( _snapshot == view.Snapshot ) return;
 		_snapshot = view.Snapshot;
 		_page.Show( view, "" );

@@ -1,5 +1,5 @@
 /// <summary>Bridge between an untrusted program and the regular Superuser registries. No type lookup by name.</summary>
-public sealed class SBModule : SuperuserModule
+public sealed class SBModule : SuperuserHostModule
 {
 	SuperuserHostState _state;
 	SBProject _project;
@@ -20,12 +20,18 @@ public sealed class SBModule : SuperuserModule
 	public override string PackageIdent() => _project.Registry ? Id() + "@" + Version() : Id();
 	public string ActivationProblem() => _project.Program is null ? _project.Error : SBAddons.LiveProblem( _project.Program );
 
-	public static void Validate( SuperuserHostState state, SBProgram program )
+	/// <summary>What a module can import under this ID: an installed module, or a running external addon; null for neither.</summary>
+	public static SBProgram Provider( SuperuserHostState state, string id )
 	{
 		var projects = state.Modules.Scripts.Projects;
+		return projects.ContainsKey( id ) ? projects[id].Program : state.Modules.Addons.Program( id );
+	}
+
+	public static void Validate( SuperuserHostState state, SBProgram program )
+	{
 		foreach ( var id in program.Imports.Keys )
 		{
-			var missing = SBHooks.Problem( program, id, projects.ContainsKey( id ) ? projects[id].Program : null );
+			var missing = SBHooks.Problem( program, id, Provider( state, id ) );
 			if ( missing != "" ) throw new Exception( missing );
 		}
 		var problem = SBAddons.Problem( program, false );

@@ -212,7 +212,11 @@ public sealed class SuperuserMenuRail : Sandbox.UI.Panel
 					if ( _extras[i].Module == problem.Key ) { id = _extras[i].Id; break; }
 			_notices[id] = _notices.ContainsKey( id ) ? _notices[id] + 1 : 1;
 		}
-		for ( int i = 0; i < _sections.Count; i++ ) _sections[i].ShowAlerts( _notices );
+		for ( int i = 0; i < _sections.Count; i++ )
+		{
+			_sections[i].ShowAlerts( _notices );
+			_sections[i].ShowSource( _root.Data );
+		}
 		for ( int i = 0; i < _extras.Count; i++ ) _extras[i].ShowAlerts( _notices );
 		return changed;
 	}
@@ -280,6 +284,7 @@ public sealed class SuperuserMenuRail : Sandbox.UI.Panel
 		{
 			tool.Entry = AddEntry( items, tool );
 			tool.ShowAlerts( _notices );
+			if ( _root is not null ) tool.ShowSource( _root.Data );
 		}
 		var entry = tool.Entry;
 		var moved = entry.Parent != items;

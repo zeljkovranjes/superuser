@@ -117,7 +117,7 @@ public sealed class SuperuserRanksGameplay : Sandbox.UI.Panel
 			{
 				title = setting.Module;
 				foreach ( var module in _context.Data.Modules() )
-					if ( module.Id == setting.Module ) { title = module.Title; break; }
+					if ( module.Id == setting.Module ) { title = SuperuserAddonMark.Named( module, module.Title ); break; }
 			}
 			if ( title == "" ) title = "Gameplay";
 			if ( !_groups.ContainsKey( title ) )

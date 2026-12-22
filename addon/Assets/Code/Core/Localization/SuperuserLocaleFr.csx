@@ -15,6 +15,7 @@ public static class SuperuserLocaleFr
 		Ranks( d );
 		Logs( d );
 		Modules( d );
+		ExternalAddons( d );
 		CAnticheat( d );
 		CAnticheatChecks( d );
 		PrefixesAndMaps( d );
@@ -87,7 +88,7 @@ public static class SuperuserLocaleFr
 		d["Mostly game code: {0} of {1} ms. s&box doesn't let addons see which component."] = "Surtout le code du jeu : {0} sur {1} ms. s&box ne précise pas le composant.";
 		d["Mostly module {0}: {1} of {2} ms"] = "Surtout le module {0} : {1} sur {2} ms";
 		d["Mostly physics: {0} of {1} ms"] = "Surtout la physique : {0} sur {1} ms";
-		d["Mostly sBreen: {0} of {1} ms"] = "Surtout sBreen : {0} sur {1} ms";
+		d["Mostly modules: {0} of {1} ms"] = "Surtout les modules : {0} sur {1} ms";
 		d["Network & Memory"] = "Réseau et mémoire";
 		d["Network owners (estimate)"] = "Propriétaires réseau (est.)";
 		d["No clear cause"] = "Cause incertaine";
@@ -175,8 +176,7 @@ public static class SuperuserLocaleFr
 		d["Selection expired. Choose a current row."] = "Sélection expirée. Choisissez une ligne.";
 		d["at {0}"] = "à {0}";
 		d["s&box doesn't let addons time C# components, so only their counts are shown."] = "s&box ne permet pas de chronométrer les composants C# ; seuls les nombres sont affichés.";
-		d["sBreen · ms"] = "sBreen · ms";
-		d["sBreen module"] = "Module sBreen";
+		d["Modules · ms"] = "Modules · ms";
 		d["ms/tick"] = "ms/tick";
 	}
 
@@ -1053,5 +1053,47 @@ public static class SuperuserLocaleFr
 		d["Slay, freeze, jail, teleport, spectate, god, health, cleanup, map change, server lock, announcements and scheduled actions."] = "Tuer, geler, emprisonner, téléporter, observer, invincibilité, santé, nettoyage, changement de carte, verrouillage du serveur, annonces et actions planifiées.";
 		d["Staff-set prefixes before names on the scoreboard, nameplates and a body tag, with animated effects."] = "Préfixes définis par le staff devant les noms sur le tableau des scores, les plaques de nom et l'étiquette corporelle, avec effets animés.";
 		d["Only owners, their buddies and higher ranks may move, tool, damage or remove a prop."] = "Seuls les propriétaires, leurs amis et les rangs supérieurs peuvent déplacer, modifier, endommager ou supprimer un objet.";
+	}
+
+	static void ExternalAddons( Dictionary<string, string> d )
+	{
+		d["Steam Workshop"] = "Steam Workshop";
+		d["From the Steam Workshop: full code. It isn't sandboxed, and the Superuser registry didn't review it."] = "Du Steam Workshop : du code complet. Il n'est pas isolé et le registre Superuser ne l'a pas vérifié.";
+		d["Full code from an unknown source. It isn't sandboxed, and the Superuser registry didn't review it."] = "Code complet d'une source inconnue. Il n'est pas isolé et le registre Superuser ne l'a pas vérifié.";
+		d["Unknown source: {0}"] = "Source inconnue : {0}";
+		d["Workshop: {0}"] = "Workshop : {0}";
+		d["Package unknown"] = "Paquet inconnu";
+		d["Workshop ID {0}"] = "ID Workshop {0}";
+		d["Workshop ID"] = "ID Workshop";
+		d["Workshop page"] = "Page Workshop";
+		d["Turn on {0}?"] = "Activer {0} ?";
+		d["This is full code, not a sandboxed module. It can do anything on this server, and it already runs while the addon is mounted. Turn it on only if you trust its author."] = "C'est du code complet, pas un module isolé. Il peut tout faire sur ce serveur et s'exécute déjà tant que l'addon est monté. Activez-le seulement si vous faites confiance à son auteur.";
+		d["Through Superuser"] = "Via Superuser";
+		d["This addon doesn't name the permissions it adds, so an update can add more without asking you again."] = "Cet addon n'indique pas les permissions qu'il ajoute : une mise à jour peut en ajouter d'autres sans vous redemander.";
+		d["Permissions it adds"] = "Permissions qu'il ajoute";
+		d["Permissions it asks for"] = "Permissions qu'il demande";
+		d["Turn on"] = "Activer";
+		d["Only an owner can turn on a Steam Workshop addon."] = "Seul un propriétaire peut activer un addon du Steam Workshop.";
+		d["This part of the addon failed. The console says why."] = "Cette partie de l'addon a échoué. La console indique pourquoi.";
+		d["Too many requests. Wait a moment."] = "Trop de requêtes. Patientez un instant.";
+		d["The server didn't answer."] = "Le serveur n'a pas répondu.";
+		d["Can kick players without a staff member asking."] = "Peut expulser des joueurs sans qu'un membre du staff le demande.";
+		d["Can kick players when a staff member uses it."] = "Peut expulser des joueurs quand un membre du staff l'utilise.";
+		d["Can ban players without a staff member asking."] = "Peut bannir des joueurs sans qu'un membre du staff le demande.";
+		d["Can ban players when a staff member uses it."] = "Peut bannir des joueurs quand un membre du staff l'utilise.";
+		d["Can lift bans without a staff member asking."] = "Peut lever des bannissements sans qu'un membre du staff le demande.";
+		d["Can lift bans when a staff member uses it."] = "Peut lever des bannissements quand un membre du staff l'utilise.";
+		d["Can change players' ranks without a staff member asking."] = "Peut changer le rang des joueurs sans qu'un membre du staff le demande.";
+		d["Can change players' ranks when a staff member uses it."] = "Peut changer le rang des joueurs quand un membre du staff l'utilise.";
+		d["Can mute players without a staff member asking."] = "Peut rendre des joueurs muets sans qu'un membre du staff le demande.";
+		d["Can mute players when a staff member uses it."] = "Peut rendre des joueurs muets quand un membre du staff l'utilise.";
+		d["Can unmute players without a staff member asking."] = "Peut rendre la parole aux joueurs sans qu'un membre du staff le demande.";
+		d["Can unmute players when a staff member uses it."] = "Peut rendre la parole aux joueurs quand un membre du staff l'utilise.";
+		d["Can warn players without a staff member asking."] = "Peut avertir des joueurs sans qu'un membre du staff le demande.";
+		d["Can warn players when a staff member uses it."] = "Peut avertir des joueurs quand un membre du staff l'utilise.";
+		d["Can remove warnings without a staff member asking."] = "Peut retirer des avertissements sans qu'un membre du staff le demande.";
+		d["Can remove warnings when a staff member uses it."] = "Peut retirer des avertissements quand un membre du staff l'utilise.";
+		d["Can add staff notes without a staff member asking."] = "Peut ajouter des notes du staff sans qu'un membre du staff le demande.";
+		d["Can add staff notes when a staff member uses it."] = "Peut ajouter des notes du staff quand un membre du staff l'utilise.";
 	}
 }

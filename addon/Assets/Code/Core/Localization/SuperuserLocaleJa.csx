@@ -15,6 +15,7 @@ public static class SuperuserLocaleJa
 		Ranks( d );
 		Logs( d );
 		Modules( d );
+		ExternalAddons( d );
 		CAnticheat( d );
 		CAnticheatChecks( d );
 		PrefixesAndMaps( d );
@@ -87,7 +88,7 @@ public static class SuperuserLocaleJa
 		d["Mostly game code: {0} of {1} ms. s&box doesn't let addons see which component."] = "主にゲーム処理：{1} ms中{0} ms。s&boxは構成要素を公開していません。";
 		d["Mostly module {0}: {1} of {2} ms"] = "主にモジュール{0}：{2} ms中{1} ms";
 		d["Mostly physics: {0} of {1} ms"] = "主に物理：{1} ms中{0} ms";
-		d["Mostly sBreen: {0} of {1} ms"] = "主にsBreen：{1} ms中{0} ms";
+		d["Mostly modules: {0} of {1} ms"] = "主にモジュール：{1} ms中{0} ms";
 		d["Network & Memory"] = "ネットワークとメモリ";
 		d["Network owners (estimate)"] = "ネット所有者（推定）";
 		d["No clear cause"] = "原因不明";
@@ -175,8 +176,7 @@ public static class SuperuserLocaleJa
 		d["Selection expired. Choose a current row."] = "選択期限切れ。行を選び直してください。";
 		d["at {0}"] = "位置 {0}";
 		d["s&box doesn't let addons time C# components, so only their counts are shown."] = "s&boxはC#要素の時間計測を許可しないため、個数のみを表示します。";
-		d["sBreen · ms"] = "sBreen · ミリ秒";
-		d["sBreen module"] = "sBreen モジュール";
+		d["Modules · ms"] = "モジュール · ミリ秒";
 		d["ms/tick"] = "ms/ティック";
 	}
 
@@ -1053,5 +1053,47 @@ public static class SuperuserLocaleJa
 		d["Slay, freeze, jail, teleport, spectate, god, health, cleanup, map change, server lock, announcements and scheduled actions."] = "処刑、凍結、収監、テレポート、観戦、無敵、体力変更、クリーンアップ、マップ変更、サーバーロック、告知、予約実行を行います。";
 		d["Staff-set prefixes before names on the scoreboard, nameplates and a body tag, with animated effects."] = "スコアボード、ネームプレート、ボディタグの名前の前にスタッフ設定のプレフィックスとアニメーション効果を表示します。";
 		d["Only owners, their buddies and higher ranks may move, tool, damage or remove a prop."] = "所有者、フレンド、上位ランクのみがプロップの移動、ツール使用、破壊、削除を行えます。";
+	}
+
+	static void ExternalAddons( Dictionary<string, string> d )
+	{
+		d["Steam Workshop"] = "Steamワークショップ";
+		d["From the Steam Workshop: full code. It isn't sandboxed, and the Superuser registry didn't review it."] = "Steamワークショップの完全なコードです。サンドボックス化されておらず、Superuserレジストリの審査も受けていません。";
+		d["Full code from an unknown source. It isn't sandboxed, and the Superuser registry didn't review it."] = "提供元不明の完全なコードです。サンドボックス化されておらず、Superuserレジストリの審査も受けていません。";
+		d["Unknown source: {0}"] = "提供元不明：{0}";
+		d["Workshop: {0}"] = "ワークショップ：{0}";
+		d["Package unknown"] = "パッケージ不明";
+		d["Workshop ID {0}"] = "ワークショップID {0}";
+		d["Workshop ID"] = "ワークショップID";
+		d["Workshop page"] = "ワークショップのページ";
+		d["Turn on {0}?"] = "{0} をオンにしますか？";
+		d["This is full code, not a sandboxed module. It can do anything on this server, and it already runs while the addon is mounted. Turn it on only if you trust its author."] = "これはサンドボックス化されたモジュールではなく、完全なコードです。このサーバーで何でもでき、アドオンがマウントされている間はすでに動作しています。作者を信頼できる場合だけオンにしてください。";
+		d["Through Superuser"] = "Superuserを通じて行えること";
+		d["This addon doesn't name the permissions it adds, so an update can add more without asking you again."] = "このアドオンは追加する権限を示していないため、更新時に確認なしで権限が増えることがあります。";
+		d["Permissions it adds"] = "追加する権限";
+		d["Permissions it asks for"] = "要求する権限";
+		d["Turn on"] = "オンにする";
+		d["Only an owner can turn on a Steam Workshop addon."] = "Steamワークショップのアドオンをオンにできるのはオーナーだけです。";
+		d["This part of the addon failed. The console says why."] = "アドオンのこの部分でエラーが発生しました。理由はコンソールに表示されます。";
+		d["Too many requests. Wait a moment."] = "リクエストが多すぎます。少しお待ちください。";
+		d["The server didn't answer."] = "サーバーが応答しませんでした。";
+		d["Can kick players without a staff member asking."] = "スタッフの依頼なしでプレイヤーをキックできます。";
+		d["Can kick players when a staff member uses it."] = "スタッフが使うとプレイヤーをキックできます。";
+		d["Can ban players without a staff member asking."] = "スタッフの依頼なしでプレイヤーをBANできます。";
+		d["Can ban players when a staff member uses it."] = "スタッフが使うとプレイヤーをBANできます。";
+		d["Can lift bans without a staff member asking."] = "スタッフの依頼なしでBANを解除できます。";
+		d["Can lift bans when a staff member uses it."] = "スタッフが使うとBANを解除できます。";
+		d["Can change players' ranks without a staff member asking."] = "スタッフの依頼なしでプレイヤーのランクを変更できます。";
+		d["Can change players' ranks when a staff member uses it."] = "スタッフが使うとプレイヤーのランクを変更できます。";
+		d["Can mute players without a staff member asking."] = "スタッフの依頼なしでプレイヤーをミュートできます。";
+		d["Can mute players when a staff member uses it."] = "スタッフが使うとプレイヤーをミュートできます。";
+		d["Can unmute players without a staff member asking."] = "スタッフの依頼なしでミュートを解除できます。";
+		d["Can unmute players when a staff member uses it."] = "スタッフが使うとミュートを解除できます。";
+		d["Can warn players without a staff member asking."] = "スタッフの依頼なしでプレイヤーに警告できます。";
+		d["Can warn players when a staff member uses it."] = "スタッフが使うとプレイヤーに警告できます。";
+		d["Can remove warnings without a staff member asking."] = "スタッフの依頼なしで警告を削除できます。";
+		d["Can remove warnings when a staff member uses it."] = "スタッフが使うと警告を削除できます。";
+		d["Can add staff notes without a staff member asking."] = "スタッフの依頼なしでスタッフメモを追加できます。";
+		d["Can add staff notes when a staff member uses it."] = "スタッフが使うとスタッフメモを追加できます。";
 	}
 }

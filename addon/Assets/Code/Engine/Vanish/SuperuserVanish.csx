@@ -36,6 +36,7 @@ public sealed class SuperuserVanish
 		if ( unsaved is not null ) return SuperuserCommandResult.Refused( "failed", "Not saved: " + unsaved );
 		if ( on ) _vanished.Add( actor );
 		else _vanished.Remove( actor );
+		state.Modules.Addons.News.Add( on ? "vanished" : "visible", actor );
 		Publish( state, host );
 		return on
 			? SuperuserCommandResult.Undoable( VanishedText, "unvanish" )
@@ -80,6 +81,7 @@ public sealed class SuperuserVanish
 	{
 		_vanished.Remove( id );
 		Ended( state, id, connection.DisplayName, why );
+		state.Modules.Addons.News.Add( "visible", id );
 		state.Notify( host, connection, $"Your vanish ended: {yourWhy}. Everyone can see you again." );
 	}
 

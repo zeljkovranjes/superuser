@@ -11,7 +11,7 @@ public sealed class SBGuiBindingTests : SBHost
 			+ "on(\"gui.render\")(s){ gui.use(\"Sun\") gui.portrait(\"\",\"image\") gui.styled(gui.value(\"name\"),\"\",\"title\") "
 			+ "gui.text(gui.format(\"{name}: {value} {unknown}\",\"race:laps\",\"—\",maximum:4,format:\"percent\"),\"\",\"result\") "
 			+ "gui.segments(1.1,90,\"\",\"bar\") gui.css(\"color:{swatch}\") gui.line(0,0,3,4,2,\"#ffffff\",\"path\") }" );
-		if ( program.MinSuperuser != "0.1.19" || program.Gui.Gates["racer"] != "show" ) failures.Add( "A guarded surface lost its gate or install floor." );
+		if ( program.MinSuperuser != "0.1.20" || program.Gui.Gates["racer"] != "show" ) failures.Add( "A guarded surface lost its gate or install floor." );
 		var client = SBCompiler.Compile( program.GuiSource );
 		var run = new SBGuiRun( client, client.Gui.Surfaces["racer"], new SBGuiState(), new SBGuiBindingTests() );
 		run.Designs = new SBDesignSession( client.Gui.Designs );

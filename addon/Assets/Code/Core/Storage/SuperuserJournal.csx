@@ -57,6 +57,19 @@ public sealed class SuperuserJournal
 	SuperuserAuditEntry _intent;
 	bool _intentWritten;
 	int _writes;
+	// Commands whose handler runs another command: each keeps its own intent and outcome
+	List<SuperuserAuditEntry> _outer = new List<SuperuserAuditEntry>();
+	List<bool> _outerWritten = new List<bool>();
+	List<int> _outerWrites = new List<int>();
+	const int MaximumNested = 8;
+
+	void DropOuter()
+	{
+		_outer.Clear();
+		_outerWritten.Clear();
+		_outerWrites.Clear();
+	}
+
 	bool _full;
 	bool _writeProblem;
 
@@ -130,6 +143,11 @@ public sealed class SuperuserJournal
 	/// <summary>A command that may change something starts: its intent goes into its first journal file.</summary>
 	public void Begin( SuperuserAuditEntry intent )
 	{
+		// One that never ended (its handler threw past it) must not pile up
+		if ( _outer.Count >= MaximumNested ) DropOuter();
+		_outer.Add( _intent );
+		_outerWritten.Add( _intentWritten );
+		_outerWrites.Add( _writes );
 		_intent = intent;
 		_intentWritten = false;
 		_writes = 0;
@@ -152,9 +170,20 @@ public sealed class SuperuserJournal
 		var wrote = _writes > 0;
 		_intent = null;
 		_writes = 0;
-		if ( !wrote || outcome is null ) return;
-		var failed = Write( store, null, outcome );
-		if ( failed is not null ) _warnings.Add( "A command's outcome wasn't journaled (its audit entry still is, once saved): " + failed );
+		if ( wrote && outcome is not null )
+		{
+			var failed = Write( store, null, outcome );
+			if ( failed is not null ) _warnings.Add( "A command's outcome wasn't journaled (its audit entry still is, once saved): " + failed );
+			_writes = 0;
+		}
+		var last = _outer.Count - 1;
+		if ( last < 0 ) return;
+		_intent = _outer[last];
+		_intentWritten = _outerWritten[last];
+		_writes = _outerWrites[last];
+		_outer.RemoveAt( last );
+		_outerWritten.RemoveAt( last );
+		_outerWrites.RemoveAt( last );
 	}
 
 	/// <summary>

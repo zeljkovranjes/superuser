@@ -1,6 +1,8 @@
 # Install a Superuser module
 
-Install modules in game, not by copying folders. The [modules directory](../modules) contains sBreen source code. Superuser doesn't scan the server or the Workshop addon for loose `.sbreen` files or `.csx` modules.
+Install modules in game, not by copying folders. The [modules directory](../modules) contains sBreen source code. Superuser doesn't scan the server or the Workshop addon for loose `.sbreen` files.
+
+Other Workshop addons can also extend Superuser with C# code. Those aren't installed here: mount the addon on the server, then an owner turns it on in **Modules > Installed**, where it has the Steam logo. It is full code that isn't sandboxed and wasn't reviewed by the Registry, so only use authors you trust. To write one, read [Extend Superuser with your own Workshop addon](addon-api.md).
 
 **Asked for a private Registry key?** Update the host. Browsing and installing public releases don't need a key. On a server without a publisher key, choose **Sign in with Steam** in Registry or Studio to publish. Check that the six-digit code matches the one in game and sign in only on `steamcommunity.com`. Superuser remembers that Steam account on this device for up to 30 days. Never share a key or sign in from a link someone sends you.
 

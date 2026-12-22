@@ -29,7 +29,7 @@ public static class SuperuserModulesRules
 		return state == "running" ? "ok" : state == "failed" ? "error" : "muted";
 	}
 
-	public static string SourceWords( SuperuserMenuModule module ) => SuperuserLocale.Text( module.Source == "registry" ? "Registry" : "Local" );
+	public static string SourceWords( SuperuserMenuModule module ) => SuperuserLocale.Text( module.External ? "Workshop" : module.Source == "registry" ? "Registry" : "Local" );
 
 	public static string VersionWords( SuperuserMenuModule module )
 	{
@@ -70,6 +70,17 @@ public static class SuperuserModulesRules
 	{
 		if ( !data.Has( SuperuserPermissions.ModulesManage ) || !SuperuserKey.IsValid( module.Id ) || on == module.Enabled ) return;
 		var title = module.Title != "" ? module.Title : module.Id;
+		if ( on && module.External )
+		{
+			if ( !data.IsOwner() )
+			{
+				SuperuserToasts.Show( anyPanel, SuperuserLocale.Text( "Only an owner can turn on a Steam Workshop addon." ), "warn", "", null );
+				return;
+			}
+			System.Action approved = () => { SuperuserMenuSections.Change( anyPanel, "module " + module.Id + " on", title + " is on", "module " + module.Id + " off" ); };
+			SuperuserAddonApprovalDialog.Open( anyPanel, module, approved );
+			return;
+		}
 		if ( on )
 		{
 			SuperuserMenuSections.Change( anyPanel, "module " + module.Id + " on", title + " is on", "module " + module.Id + " off" );

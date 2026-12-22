@@ -15,6 +15,7 @@ public static class SuperuserLocaleRu
 		Ranks( d );
 		Logs( d );
 		Modules( d );
+		ExternalAddons( d );
 		CAnticheat( d );
 		CAnticheatChecks( d );
 		PrefixesAndMaps( d );
@@ -87,7 +88,7 @@ public static class SuperuserLocaleRu
 		d["Mostly game code: {0} of {1} ms. s&box doesn't let addons see which component."] = "В основном код игры: {0} из {1} мс. s&box не показывает компонент.";
 		d["Mostly module {0}: {1} of {2} ms"] = "В основном модуль {0}: {1} из {2} мс";
 		d["Mostly physics: {0} of {1} ms"] = "В основном физика: {0} из {1} мс";
-		d["Mostly sBreen: {0} of {1} ms"] = "В основном sBreen: {0} из {1} мс";
+		d["Mostly modules: {0} of {1} ms"] = "В основном модули: {0} из {1} мс";
 		d["Network & Memory"] = "Сеть и память";
 		d["Network owners (estimate)"] = "Сетевые владельцы (оценка)";
 		d["No clear cause"] = "Причина неясна";
@@ -175,8 +176,7 @@ public static class SuperuserLocaleRu
 		d["Selection expired. Choose a current row."] = "Срок выбора истёк. Выберите строку заново.";
 		d["at {0}"] = "в {0}";
 		d["s&box doesn't let addons time C# components, so only their counts are shown."] = "s&box не даёт измерять время компонентов C#, показано лишь их число.";
-		d["sBreen · ms"] = "sBreen · мс";
-		d["sBreen module"] = "Модуль sBreen";
+		d["Modules · ms"] = "Модули · мс";
 		d["ms/tick"] = "мс/тик";
 	}
 
@@ -1053,5 +1053,47 @@ public static class SuperuserLocaleRu
 		d["Slay, freeze, jail, teleport, spectate, god, health, cleanup, map change, server lock, announcements and scheduled actions."] = "Убийство, заморозка, тюрьма, телепорт, наблюдение, бессмертие, здоровье, очистка, смена карты, блокировка сервера, объявления и отложенные действия.";
 		d["Staff-set prefixes before names on the scoreboard, nameplates and a body tag, with animated effects."] = "Префиксы перед именами в таблице счёта, над головой и на теле, с анимированными эффектами.";
 		d["Only owners, their buddies and higher ranks may move, tool, damage or remove a prop."] = "Только владельцы, их друзья и старшие ранги могут перемещать, изменять, повреждать или удалять пропы.";
+	}
+
+	static void ExternalAddons( Dictionary<string, string> d )
+	{
+		d["Steam Workshop"] = "Мастерская Steam";
+		d["From the Steam Workshop: full code. It isn't sandboxed, and the Superuser registry didn't review it."] = "Из Мастерской Steam: полноценный код. Он не изолирован, и реестр Superuser его не проверял.";
+		d["Full code from an unknown source. It isn't sandboxed, and the Superuser registry didn't review it."] = "Полноценный код из неизвестного источника. Он не изолирован, и реестр Superuser его не проверял.";
+		d["Unknown source: {0}"] = "Неизвестный источник: {0}";
+		d["Workshop: {0}"] = "Мастерская: {0}";
+		d["Package unknown"] = "Пакет неизвестен";
+		d["Workshop ID {0}"] = "ID Мастерской {0}";
+		d["Workshop ID"] = "ID Мастерской";
+		d["Workshop page"] = "Страница Мастерской";
+		d["Turn on {0}?"] = "Включить {0}?";
+		d["This is full code, not a sandboxed module. It can do anything on this server, and it already runs while the addon is mounted. Turn it on only if you trust its author."] = "Это полноценный код, а не изолированный модуль. Он может делать на этом сервере что угодно и уже работает, пока аддон подключён. Включайте его, только если доверяете автору.";
+		d["Through Superuser"] = "Через Superuser";
+		d["This addon doesn't name the permissions it adds, so an update can add more without asking you again."] = "Этот аддон не называет права, которые он добавляет, поэтому обновление может добавить новые, не спрашивая вас снова.";
+		d["Permissions it adds"] = "Права, которые он добавляет";
+		d["Permissions it asks for"] = "Права, которые он запрашивает";
+		d["Turn on"] = "Включить";
+		d["Only an owner can turn on a Steam Workshop addon."] = "Включить аддон из Мастерской Steam может только владелец.";
+		d["This part of the addon failed. The console says why."] = "Эта часть аддона дала сбой. Причина указана в консоли.";
+		d["Too many requests. Wait a moment."] = "Слишком много запросов. Подождите немного.";
+		d["The server didn't answer."] = "Сервер не ответил.";
+		d["Can kick players without a staff member asking."] = "Может кикать игроков без запроса персонала.";
+		d["Can kick players when a staff member uses it."] = "Может кикать игроков, когда его использует персонал.";
+		d["Can ban players without a staff member asking."] = "Может банить игроков без запроса персонала.";
+		d["Can ban players when a staff member uses it."] = "Может банить игроков, когда его использует персонал.";
+		d["Can lift bans without a staff member asking."] = "Может снимать баны без запроса персонала.";
+		d["Can lift bans when a staff member uses it."] = "Может снимать баны, когда его использует персонал.";
+		d["Can change players' ranks without a staff member asking."] = "Может менять ранги игроков без запроса персонала.";
+		d["Can change players' ranks when a staff member uses it."] = "Может менять ранги игроков, когда его использует персонал.";
+		d["Can mute players without a staff member asking."] = "Может заглушать игроков без запроса персонала.";
+		d["Can mute players when a staff member uses it."] = "Может заглушать игроков, когда его использует персонал.";
+		d["Can unmute players without a staff member asking."] = "Может снимать заглушение без запроса персонала.";
+		d["Can unmute players when a staff member uses it."] = "Может снимать заглушение, когда его использует персонал.";
+		d["Can warn players without a staff member asking."] = "Может предупреждать игроков без запроса персонала.";
+		d["Can warn players when a staff member uses it."] = "Может предупреждать игроков, когда его использует персонал.";
+		d["Can remove warnings without a staff member asking."] = "Может снимать предупреждения без запроса персонала.";
+		d["Can remove warnings when a staff member uses it."] = "Может снимать предупреждения, когда его использует персонал.";
+		d["Can add staff notes without a staff member asking."] = "Может добавлять заметки персонала без запроса персонала.";
+		d["Can add staff notes when a staff member uses it."] = "Может добавлять заметки персонала, когда его использует персонал.";
 	}
 }

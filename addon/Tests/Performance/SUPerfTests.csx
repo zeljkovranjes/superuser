@@ -75,7 +75,7 @@ public static class SUPerfTests
 		var resolver = new SuperuserRankResolver( ranks, new SuperuserOwners(), SuperuserPermissions.All(), false );
 		if ( resolver.Explain( guest, SUPerfPolicy.Permission( "view" ) ).IsAllowed || !resolver.MayAct( admin, SUPerfPolicy.Permission( "freeze" ), guest ).IsAllowed || resolver.Explain( admin, SUPerfPolicy.Permission( "freezeAll" ) ).IsAllowed || resolver.Explain( admin, SUPerfPolicy.Permission( "pause" ) ).IsAllowed || SUPerfPolicy.Permission( "unknown" ) != "" ) failures.Add( "Profiler gates do not separate view, moderation, module and emergency access." );
 		var program = SBCompiler.Compile( "module \"lowcost\" {} on(\"profiler.spike\")(ms, awake){ profiler.metric(\"cost\", ms); } on(\"start\")(){profiler.threshold(\"alerts\",0);let value=profiler.read(\"frameMs\",0);}" );
-		if ( program.MinSuperuser != "0.1.19" || SBCatalog.Find( "metrics.fps" ).Since != SBProgram.Baseline || SBCatalog.Find( "metrics.frameMs" ).Since != SBProgram.Baseline || SUPerfPolicy.Threshold( "alerts", 2 ) || SUPerfPolicy.Threshold( "bad", 0 ) ) failures.Add( "Profiler minimum build or extension policy failed." );
+		if ( program.MinSuperuser != "0.1.20" || SBCatalog.Find( "metrics.fps" ).Since != SBProgram.Baseline || SBCatalog.Find( "metrics.frameMs" ).Since != SBProgram.Baseline || SUPerfPolicy.Threshold( "alerts", 2 ) || SUPerfPolicy.Threshold( "bad", 0 ) ) failures.Add( "Profiler minimum build or extension policy failed." );
 		foreach ( var size in new int[] { 64, 128 } )
 		{
 			var rows = new List<SuperuserTableRow>();

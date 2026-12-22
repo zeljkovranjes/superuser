@@ -315,7 +315,7 @@ public sealed class SUPerfSection : SuperuserMenuSection
 		InspectRows( spike, "players", "Owners · entities", "total" );
 		InspectRows( spike, "clusters", "Clusters", "awake" );
 		InspectRows( spike, "models", "Top models", "total" );
-		InspectRows( spike, "modules", "sBreen · ms", "ms" );
+		InspectRows( spike, "modules", "Modules · ms", "ms" );
 		InspectRows( spike, "components", "C# · instances", "instances" );
 	}
 	void InspectRows( JsonObject spike, string key, string title, string field )

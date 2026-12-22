@@ -31,7 +31,7 @@ public static class SUPerfReason
 			var ms = spike["scriptMs"].GetValue<double>();
 			if ( scripts.Count > 0 && scripts[0]["ms"].GetValue<double>() > ms * 0.6 )
 				return SuperuserLocale.Format( "Mostly module {0}: {1} of {2} ms", scripts[0]["name"].ToString(), Math.Round( scripts[0]["ms"].GetValue<double>() ).ToString(), total );
-			return SuperuserLocale.Format( "Mostly sBreen: {0} of {1} ms", Math.Round( ms ).ToString(), total, null );
+			return SuperuserLocale.Format( "Mostly modules: {0} of {1} ms", Math.Round( ms ).ToString(), total, null );
 		}
 		return SuperuserLocale.Text( "No clear cause" );
 	}

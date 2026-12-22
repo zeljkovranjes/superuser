@@ -15,6 +15,7 @@ public static class SuperuserLocaleKo
 		Ranks( d );
 		Logs( d );
 		Modules( d );
+		ExternalAddons( d );
 		CAnticheat( d );
 		CAnticheatChecks( d );
 		PrefixesAndMaps( d );
@@ -87,7 +88,7 @@ public static class SuperuserLocaleKo
 		d["Mostly game code: {0} of {1} ms. s&box doesn't let addons see which component."] = "주로 게임 코드: {1} ms 중 {0} ms. s&box에서 구성 요소를 공개하지 않습니다.";
 		d["Mostly module {0}: {1} of {2} ms"] = "주로 모듈 {0}: {2} ms 중 {1} ms";
 		d["Mostly physics: {0} of {1} ms"] = "주로 물리: {1} ms 중 {0} ms";
-		d["Mostly sBreen: {0} of {1} ms"] = "주로 sBreen: {1} ms 중 {0} ms";
+		d["Mostly modules: {0} of {1} ms"] = "주로 모듈: {1} ms 중 {0} ms";
 		d["Network & Memory"] = "네트워크 및 메모리";
 		d["Network owners (estimate)"] = "네트워크 소유자(추정)";
 		d["No clear cause"] = "원인 불분명";
@@ -175,8 +176,7 @@ public static class SuperuserLocaleKo
 		d["Selection expired. Choose a current row."] = "선택이 만료되었습니다. 다시 선택하세요.";
 		d["at {0}"] = "위치 {0}";
 		d["s&box doesn't let addons time C# components, so only their counts are shown."] = "s&box에서 C# 구성 요소 시간 측정을 허용하지 않아 개수만 표시됩니다.";
-		d["sBreen · ms"] = "sBreen · ms";
-		d["sBreen module"] = "sBreen 모듈";
+		d["Modules · ms"] = "모듈 · ms";
 		d["ms/tick"] = "ms/틱";
 	}
 
@@ -1053,5 +1053,47 @@ public static class SuperuserLocaleKo
 		d["Slay, freeze, jail, teleport, spectate, god, health, cleanup, map change, server lock, announcements and scheduled actions."] = "처치, 동결, 수감, 텔레포트, 관전, 무적, 체력 설정, 정리, 맵 변경, 서버 잠금, 공지 및 예약 작업을 제공합니다.";
 		d["Staff-set prefixes before names on the scoreboard, nameplates and a body tag, with animated effects."] = "점수판, 이름표 및 캐릭터 태그의 이름 앞에 애니메이션 효과가 적용된 관리자 지정 접두사를 표시합니다.";
 		d["Only owners, their buddies and higher ranks may move, tool, damage or remove a prop."] = "소유자, 허용된 친구 및 상위 등급만 프롭을 이동, 도구 사용, 손상 또는 제거할 수 있습니다.";
+	}
+
+	static void ExternalAddons( Dictionary<string, string> d )
+	{
+		d["Steam Workshop"] = "Steam 창작마당";
+		d["From the Steam Workshop: full code. It isn't sandboxed, and the Superuser registry didn't review it."] = "Steam 창작마당의 전체 코드입니다. 샌드박스에서 실행되지 않으며 Superuser 레지스트리가 검토하지 않았습니다.";
+		d["Full code from an unknown source. It isn't sandboxed, and the Superuser registry didn't review it."] = "출처를 알 수 없는 전체 코드입니다. 샌드박스에서 실행되지 않으며 Superuser 레지스트리가 검토하지 않았습니다.";
+		d["Unknown source: {0}"] = "알 수 없는 출처: {0}";
+		d["Workshop: {0}"] = "창작마당: {0}";
+		d["Package unknown"] = "패키지 알 수 없음";
+		d["Workshop ID {0}"] = "창작마당 ID {0}";
+		d["Workshop ID"] = "창작마당 ID";
+		d["Workshop page"] = "창작마당 페이지";
+		d["Turn on {0}?"] = "{0}을(를) 켤까요?";
+		d["This is full code, not a sandboxed module. It can do anything on this server, and it already runs while the addon is mounted. Turn it on only if you trust its author."] = "샌드박스 모듈이 아니라 전체 코드입니다. 이 서버에서 무엇이든 할 수 있으며, 애드온이 마운트되어 있는 동안 이미 실행 중입니다. 제작자를 신뢰할 때만 켜세요.";
+		d["Through Superuser"] = "Superuser를 통해 할 수 있는 일";
+		d["This addon doesn't name the permissions it adds, so an update can add more without asking you again."] = "이 애드온은 추가하는 권한을 밝히지 않으므로, 업데이트가 다시 묻지 않고 권한을 더 추가할 수 있습니다.";
+		d["Permissions it adds"] = "추가하는 권한";
+		d["Permissions it asks for"] = "요청하는 권한";
+		d["Turn on"] = "켜기";
+		d["Only an owner can turn on a Steam Workshop addon."] = "Steam 창작마당 애드온은 소유자만 켤 수 있습니다.";
+		d["This part of the addon failed. The console says why."] = "애드온의 이 부분에서 오류가 발생했습니다. 이유는 콘솔에 있습니다.";
+		d["Too many requests. Wait a moment."] = "요청이 너무 많습니다. 잠시 기다리세요.";
+		d["The server didn't answer."] = "서버가 응답하지 않았습니다.";
+		d["Can kick players without a staff member asking."] = "운영진의 요청 없이 플레이어를 추방할 수 있습니다.";
+		d["Can kick players when a staff member uses it."] = "운영진이 사용할 때 플레이어를 추방할 수 있습니다.";
+		d["Can ban players without a staff member asking."] = "운영진의 요청 없이 플레이어를 차단할 수 있습니다.";
+		d["Can ban players when a staff member uses it."] = "운영진이 사용할 때 플레이어를 차단할 수 있습니다.";
+		d["Can lift bans without a staff member asking."] = "운영진의 요청 없이 차단을 해제할 수 있습니다.";
+		d["Can lift bans when a staff member uses it."] = "운영진이 사용할 때 차단을 해제할 수 있습니다.";
+		d["Can change players' ranks without a staff member asking."] = "운영진의 요청 없이 플레이어의 등급을 바꿀 수 있습니다.";
+		d["Can change players' ranks when a staff member uses it."] = "운영진이 사용할 때 플레이어의 등급을 바꿀 수 있습니다.";
+		d["Can mute players without a staff member asking."] = "운영진의 요청 없이 플레이어를 음소거할 수 있습니다.";
+		d["Can mute players when a staff member uses it."] = "운영진이 사용할 때 플레이어를 음소거할 수 있습니다.";
+		d["Can unmute players without a staff member asking."] = "운영진의 요청 없이 음소거를 해제할 수 있습니다.";
+		d["Can unmute players when a staff member uses it."] = "운영진이 사용할 때 음소거를 해제할 수 있습니다.";
+		d["Can warn players without a staff member asking."] = "운영진의 요청 없이 플레이어에게 경고할 수 있습니다.";
+		d["Can warn players when a staff member uses it."] = "운영진이 사용할 때 플레이어에게 경고할 수 있습니다.";
+		d["Can remove warnings without a staff member asking."] = "운영진의 요청 없이 경고를 삭제할 수 있습니다.";
+		d["Can remove warnings when a staff member uses it."] = "운영진이 사용할 때 경고를 삭제할 수 있습니다.";
+		d["Can add staff notes without a staff member asking."] = "운영진의 요청 없이 운영진 메모를 추가할 수 있습니다.";
+		d["Can add staff notes when a staff member uses it."] = "운영진이 사용할 때 운영진 메모를 추가할 수 있습니다.";
 	}
 }

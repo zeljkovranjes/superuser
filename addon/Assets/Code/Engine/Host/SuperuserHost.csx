@@ -46,6 +46,42 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 	/// <summary>The host's state; null on other machines.</summary>
 	public SuperuserHostState State => _state;
 
+	/// <summary>External addons on this machine: their HUD and the answers they wait for.</summary>
+	public SuperuserAddonClient Addons { get; private set; } = new SuperuserAddonClient();
+
+	/// <summary>A request from this player's machine to an external addon; <see cref="SuperuserAddons.Ask"/> checks it.</summary>
+	[Rpc.Host]
+	public void AddonAsk( string id, string route, string body )
+	{
+		if ( _state is null || !_state.IsReady || Rpc.Caller is null ) return;
+		_state.Performance.Traffic( "RPC · AddonAsk" );
+		_state.Modules.Addons.Ask( _state, this, Rpc.Caller, id, route, body );
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void AddonAnswer( string id, bool ok, string text )
+	{
+		if ( FromHost() ) Addons.Answered( id, ok, text );
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void AddonHud( string views )
+	{
+		if ( FromHost() ) Addons.Show( views );
+	}
+
+	public void SendAddonAnswer( Connection to, string id, bool ok, string text )
+	{
+		if ( to == Connection.Local ) Addons.Answered( id, ok, text );
+		else using ( Rpc.FilterInclude( to ) ) AddonAnswer( id, ok, text );
+	}
+
+	public void SendAddonHud( Connection to, string views )
+	{
+		if ( to == Connection.Local ) Addons.Show( views );
+		else using ( Rpc.FilterInclude( to ) ) AddonHud( views );
+	}
+
 	/// <summary>What this machine heard from the host (every machine).</summary>
 	public SuperuserClientState Client => _client;
 	public SUPerfClient PerfClient { get; private set; } = new SUPerfClient();
@@ -121,9 +157,12 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 
 		_chatClient.Update( this );
 		_client.Update( this );
+		Addons.Update( this );
 		if ( PerfClient.Active ) PerfClient.Update( this );
 		Shots.Update( this );
 		Vanish.Update( this );
+		// Last: an addon that s&box cuts off takes the rest of the frame with it
+		if ( _state is not null ) _state.Modules.RunAddons( _state, this );
 	}
 
 	// The host's state: from this machine's disk, or, on a host that took over, from what the previous host handed over
@@ -194,6 +233,8 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 	public void OnBecameHost( Connection previousHost )
 	{
 		_tookOver = true;
+		// The engine doesn't call OnHostChanged on the new host itself
+		Addons.Clear();
 		var started = _state;
 		_state = null;
 		if ( started is not null ) started.Retire();
@@ -204,6 +245,7 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 	public void OnHostChanged( Connection previousHost, Connection newHost )
 	{
 		_client.HostChanged();
+		Addons.Clear();
 		PerfClient.Reset();
 		_versions?.Stop();
 		Chatbox.Stop();
@@ -221,12 +263,18 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 			SBTrainingHost.Shutdown();
 			SUPerfActions.Cancel( _state );
 			_state.Performance.Stages.Release();
-			_state.Flush();
+			if ( _state.Modules.AnyAddon() ) _state.Flush();
 		}
 		Chatbox.Stop();
 		_chatClient.Stop();
 		if ( _shots is not null ) _shots.Stop();
 		if ( _vanish is not null ) _vanish.Clear( this );
+		Addons.Clear();
+		if ( _state is null ) return;
+		// Addons keep objects and game hooks of their own: they hear of the map change while the scene still stands. Last,
+		// and with everything saved already: when s&box cuts one's Stop off, nothing after it runs
+		_state.Modules.DropAddons( _state, "The map changed or the server is stopping." );
+		_state.Flush();
 	}
 
 	/// <summary>A player's command request (see <see cref="SuperuserRequest"/>); validated, rate limited and answered privately.</summary>
@@ -462,6 +510,11 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 	public void OnChatMessage( ChatMessageEvent e )
 	{
 		if ( e is null || e.Suppress ) return;
+		if ( e.Sender is null && Vanish.HidesDeparture( e.Message ) )
+		{
+			e.Suppress = true;
+			return;
+		}
 		if ( e.Sender is null || !IsHostMachine() )
 		{
 			if ( e.RecipientFilter is null ) _chatClient.Native( this, e );
@@ -523,6 +576,15 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 			return;
 		}
 
+		// Dropped until every addon answered: one that s&box cuts off can't let a line through
+		e.Suppress = true;
+		if ( _state.Modules.AddonMayCancel( _state, "OnChat", module => module.OnChat( sender, text ) ) )
+		{
+			if ( _state.Modules.CancelledWhy != "" ) _state.Notify( this, sender, _state.Modules.CancelledBy + ": " + _state.Modules.CancelledWhy );
+			return;
+		}
+
+		e.Suppress = false;
 		// The next frame sees any recipient filters installed by later game listeners. Never pass commands to scripts.
 		var pending = Chatbox.Capture( e, text );
 		if ( pending is null ) return;

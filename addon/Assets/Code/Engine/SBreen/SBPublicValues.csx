@@ -6,6 +6,7 @@ public sealed class SBPublicValues
 	public readonly List<SBPublicChannel> Groups = new List<SBPublicChannel>();
 	public SBInstance Script;
 	public SBPublicDemand Demand;
+	SBPublicDemand _next;
 	Guid _hub;
 	int _stamp;
 
@@ -84,17 +85,27 @@ public sealed class SBPublicValues
 	public bool Prepare( SBHub hub, long deadline )
 	{
 		var generation = Script.Designs?.Generation ?? 0;
-		if ( _hub != hub.GameObject.Id || Demand is null || Demand.Generation != generation )
+		if ( _hub != hub.GameObject.Id )
 		{
 			hub.PublicSamples.Dirty = true;
-			foreach ( var view in _views.Values ) view.Recipient.Leave( _hub == hub.GameObject.Id );
+			foreach ( var view in _views.Values ) view.Recipient.Leave( false );
 			_views.Clear();
 			Groups.Clear();
 			_hub = hub.GameObject.Id;
-			Demand = new SBPublicDemand( Script.Program, generation, Script.Designs?.Active, Script.Designs?.Links );
+			Demand = _next = null;
 		}
-		return !Demand.Ready && DateTime.UtcNow.Ticks < deadline && Demand.Build( deadline );
+		if ( Demand is null ) Demand = Read( generation );
+		else if ( (_next ?? Demand).Generation != generation ) _next = Read( generation );
+		if ( _next is null ) return !Demand.Ready && DateTime.UtcNow.Ticks < deadline && Demand.Build( deadline );
+		// Viewers keep the values of the last design until this one is ready. Then they change groups like after a
+		// change of permissions: what they may not see any more goes first.
+		if ( !_next.Ready && (DateTime.UtcNow.Ticks >= deadline || !_next.Build( deadline )) ) return false;
+		Demand = _next;
+		_next = null;
+		return true;
 	}
+
+	SBPublicDemand Read( int generation ) => new SBPublicDemand( Script.Program, generation, Script.Designs?.Active, Script.Designs?.Links );
 
 	public void Withdraw( string ticket, int slot, string key )
 	{

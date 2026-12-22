@@ -43,6 +43,15 @@ public sealed class SuperuserVanishView
 	/// <summary>Whether this online player is vanished (no allocation: for per-frame checks).</summary>
 	public bool IsOnlineVanished( Connection connection ) => connection is not null && _connections.Contains( connection.Id );
 
+	/// <summary>Whether this is the engine's line that a vanished player left, on a machine that may not see them.</summary>
+	public bool HidesDeparture( string text )
+	{
+		if ( CanSee || _connections.Count == 0 || string.IsNullOrEmpty( text ) ) return false;
+		foreach ( var connection in Connection.All )
+			if ( IsOnlineVanished( connection ) && text == "👋 " + connection.Name + " left the game" ) return true;
+		return false;
+	}
+
 	public void Update( SuperuserHost host )
 	{
 		var local = Connection.Local is null ? Guid.Empty : Connection.Local.Id;

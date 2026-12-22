@@ -122,6 +122,7 @@ public sealed class SUPerfServer
 	public void BeginFrame()
 	{
 		Frame++;
+		Stages.Refresh();
 		_physicsAt = Stages.PhysicsTotal;
 		_scriptAt = ScriptMs;
 		_frameAt = RealTime.NowDouble;
@@ -158,6 +159,7 @@ public sealed class SUPerfServer
 	// The time between frames includes the server's sleep. Only charge the active scene stage.
 	public void EndFrame( SuperuserHost host )
 	{
+		if ( host.State is not null ) host.State.Modules.Settle();
 		if ( _frameAt == 0 || _start == 0 ) return;
 		var now = RealTime.NowDouble;
 		var gap = _lastEnd > 0 ? (_frameAt - _lastEnd) * 1000 : 0;
@@ -217,6 +219,7 @@ public sealed class SUPerfServer
 			if ( hooks.Rules.ContainsKey( "cooldownSec" ) ) Cooldown = hooks.Rules["cooldownSec"];
 			if ( hooks.Alert != "" ) AlertText = hooks.Alert;
 		}
+		host.State.Modules.Addons.Roll( now, elapsed, Ticks );
 		_limit = SpikeLimit < 0 ? SUPerfFrames.DefaultLimit( Budget ) : SpikeLimit;
 		var avg = _frames.Total / _frames.Count;
 		var load = SUPerfFrames.Load( _frames.Total, elapsed );
@@ -363,6 +366,7 @@ public sealed class SUPerfServer
 		if ( Spikes.Count == 48 ) { Spikes.RemoveAt( 0 ); FirstSpike++; }
 		Spikes.Add( spike );
 		_signal = spike["ms"].GetValue<double>();
+		host.State.Modules.Addons.News.Add( "spike", _signal );
 		_signalAwake = awake;
 		_pending = true;
 		var limited = spike["limited"].GetValue<bool>() ? " · partial survey" : "";
@@ -374,16 +378,19 @@ public sealed class SUPerfServer
 
 	JsonArray Costs( SuperuserHost host )
 	{
-		var scripts = new List<SBInstance>();
-		foreach ( var script in host.State.Modules.Scripts.Active )
-			if ( script.Profiler is not null && script.Profiler.Frame == Frame && script.Profiler.LastFrame > 0 ) scripts.Add( script );
-		scripts.Sort( ( a, b ) => b.Profiler.LastFrame.CompareTo( a.Profiler.LastFrame ) );
+		var modules = host.State.Modules;
+		var profilers = new Dictionary<string, SBPerfHooks>();
+		foreach ( var script in modules.Scripts.Active ) if ( script.Profiler is not null ) profilers[script.Program.Id] = script.Profiler;
+		foreach ( var entry in modules.Entries() )
+			if ( entry.External && entry.IsRunning && modules.Addons.Profiler( entry.Id ) is SBPerfHooks profiler ) profilers[entry.Id] = profiler;
+		var names = profilers.Keys.Where( id => profilers[id].Frame == Frame && profilers[id].LastFrame > 0 ).ToList();
+		names.Sort( ( a, b ) => profilers[b].LastFrame.CompareTo( profilers[a].LastFrame ) );
 		var costs = new JsonArray();
-		for ( int i = 0; i < Math.Min( scripts.Count, 5 ); i++ )
+		for ( int i = 0; i < Math.Min( names.Count, 5 ); i++ )
 		{
 			var cost = new JsonObject();
-			cost["name"] = JsonValue.Create( scripts[i].Program.Id );
-			cost["ms"] = JsonValue.Create( Math.Round( scripts[i].Profiler.LastFrame, 4 ) );
+			cost["name"] = JsonValue.Create( names[i] );
+			cost["ms"] = JsonValue.Create( Math.Round( profilers[names[i]].LastFrame, 4 ) );
 			costs.Add( cost );
 		}
 		return costs;

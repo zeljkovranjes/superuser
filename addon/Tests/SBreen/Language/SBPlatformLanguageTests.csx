@@ -169,8 +169,8 @@ public static class SBPlatformLanguageTests
 		var original = view.Since;
 		try
 		{
-			view.Since = "0.1.19";
-			if ( SBCompiler.Compile( page + " " + binding ).MinSuperuser != "0.1.19" ) failures.Add( "A later view was downgraded by an older declaration." );
+			view.Since = "0.1.20";
+			if ( SBCompiler.Compile( page + " " + binding ).MinSuperuser != "0.1.20" ) failures.Add( "A later view was downgraded by an older declaration." );
 		}
 		finally { view.Since = original; }
 

@@ -130,6 +130,7 @@
 		gap: $s-1;
 	}
 
+	.settings-external { flex-grow: 0; flex-shrink: 0; flex-basis: auto; }
 	.settings-module-title { font-size: $fs-title; font-weight: 600; color: $text-strong; white-space: normal; }
 	.settings-module-description, .settings-description
 	{

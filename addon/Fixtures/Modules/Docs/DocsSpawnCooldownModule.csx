@@ -36,9 +36,8 @@ public sealed class DocsSpawnCooldownModule : SuperuserModule
 	}
 
 	// Runs on the host before the spawn happens; Superuser.Cancel() stops it
-	public override void PlayerEvent( string name, Connection player, GameObject subject, string tool, string asset, string point )
+	public override void OnSpawn( Connection player )
 	{
-		if ( name != "prop_spawn" ) return;
 		if ( player is null || Superuser.Has( player, "spawncooldown.bypass" ) ) return;
 
 		// The player's own rank decides: a value set with --rank wins over the server's

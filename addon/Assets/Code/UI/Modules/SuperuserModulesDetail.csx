@@ -11,6 +11,7 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 	Sandbox.UI.Label _title;
 	Sandbox.UI.Label _version;
 	SuperuserButton _source;
+	Sandbox.UI.Label _external;
 	SuperuserIconButton _configure;
 	SuperuserToggle _toggle;
 	Sandbox.UI.Panel _overview;
@@ -33,6 +34,7 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 		var identity = head.AddChild<Sandbox.UI.Panel>( "module-identity" );
 		var name = identity.AddChild<Sandbox.UI.Panel>( "player-line module-name" );
 		_title = SuperuserText.Clip( name.AddChild( new Sandbox.UI.Label( "", "profile-name no-clip-tip" ) ) );
+		_external = SuperuserAddonMark.Icon( name, "" );
 		_version = SuperuserText.Clip( name.AddChild( new Sandbox.UI.Label( "", "module-version no-clip-tip" ) ) );
 		_source = TagPill.Add( identity, "", "", null );
 		_source.AcceptsFocus = false;
@@ -71,7 +73,9 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 		_title.Text = _section.DisplayTitle( module.Id );
 		_version.Text = SuperuserModulesRules.VersionWords( module );
 		_version.SetClass( "hidden", _version.Text == "" );
-		TagPill.Set( _source, SuperuserModulesRules.SourceWords( module ), module.Source == "registry" ? "moderation" : "config" );
+		SuperuserAddonMark.Show( _external, module );
+		TagPill.Set( _source, module.External ? SuperuserAddonMark.Package( module.Workshop ) : SuperuserModulesRules.SourceWords( module ),
+			module.External ? "" : module.Source == "registry" ? "moderation" : "config" );
 		_enabled = module.Enabled;
 		_toggle.Set( _enabled, false );
 	}
@@ -92,7 +96,7 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 		var accessChanged = _access != data.LogAccessVersion;
 		if ( accessChanged || _summary is not null && (_summary.Source != summary.Source || _summary.Version != summary.Version) ) Suspend();
 		_edit.SetClass( "hidden", !data.IsOwner() || summary.Source != "local" );
-		_inspect.SetClass( "hidden", !data.IsOwner() && summary.Source != "registry" );
+		_inspect.SetClass( "hidden", summary.External || !data.IsOwner() && summary.Source != "registry" );
 		var canSwitch = _section.CanSwitch( _query.Key );
 		_toggle.AcceptsFocus = canSwitch;
 		_toggle.SetClass( "hidden", !canSwitch );

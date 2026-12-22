@@ -661,7 +661,7 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 		var state = State();
 		if ( state is null || e.Cancelled || e.Player is null ) return;
 		if ( state.Vanish.Quiets( e.Player ) || Interactions is not null && Interactions.Busy( e.Player ) ) { e.Cancelled = true; return; }
-		if ( state.Modules.Scripts.Active.Count == 0 ) return;
+		if ( !state.Modules.AnyRunning() ) return;
 		var at = e.Transform.Position;
 		var point = SBGeometry.Point( at.x, at.y, at.z );
 		if ( _contacts is not null )
@@ -685,6 +685,8 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 		else if ( e.Spawner is EntitySpawner || e.Spawner is MountPrefabSpawner ) kind = "entity.spawn";
 		var prior = SpawnContext;
 		SpawnContext = e;
+		// Refused until every module answered: s&box can cut an addon off, and this with it
+		e.Cancelled = true;
 		try { e.Cancelled = state.Modules.SandboxEvent( state, "prop_spawn", e.Player, null, kind, asset, point ); }
 		finally { SpawnContext = prior; }
 	}
@@ -706,7 +708,7 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 		if ( state is null || e.Cancelled || e.Player is null ) return;
 		if ( state.Vanish.Quiets( e.Player ) || Interactions is not null && Interactions.Busy( e.Player ) ) { e.Cancelled = true; return; }
 		if ( e.Tool is null ) return;
-		if ( state.Modules.Scripts.Active.Count > 0 )
+		if ( state.Modules.AnyRunning() )
 		{
 			var tool = e.Tool.TypeDescription.ToString().ToLowerInvariant();
 			var hit = SBGameExports.Aim( this, e.Player );
@@ -714,6 +716,7 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 			// A map surface can be thousands of units away from its object's origin.
 			var at = hit.EndPosition;
 			var point = aimed && _contacts is not null ? SBGeometry.Point( at.x, at.y, at.z ) : "";
+			e.Cancelled = true;
 			e.Cancelled = state.Modules.SandboxEvent( state, "tool", e.Player, aimed ? hit.GameObject : null, tool, "", point );
 		}
 		if ( !e.Cancelled && e.Tool is WeldTool && e.Input == ToolInput.Primary )
@@ -764,10 +767,11 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 		if ( e.Cancelled || e.Player is null || e.Weapon is null ) return;
 		if ( Weapons is not null ) Weapons.Pickup( e.Weapon );
 		var state = State();
-		if ( state is null || state.Modules.Scripts.Active.Count == 0 ) return;
+		if ( state is null || !state.Modules.AnyRunning() ) return;
 		if ( Interactions is not null && Interactions.Disarmed( e.Player.Network.Owner ) ) { e.Cancelled = true; return; }
 		var weapon = e.Weapon.GameObject;
 		var path = SBGameExports.Path( weapon );
+		e.Cancelled = true;
 		e.Cancelled = BlockedWeapon( e.Player.Network.Owner, path ) || state.Modules.SandboxEvent( state, "weapon.pickup", e.Player.Network.Owner, weapon, "", path, "" );
 		if ( e.Cancelled || !SBActivity.Watching( state, true ) ) return;
 		_activity ??= new SBActivity();
@@ -779,19 +783,23 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 		if ( e.Cancelled || e.Player is null || e.To is null ) return;
 		if ( Weapons is not null ) Weapons.Switching( e.To );
 		var state = State();
-		if ( state is null || state.Modules.Scripts.Active.Count == 0 ) return;
+		if ( state is null || !state.Modules.AnyRunning() ) return;
 		if ( Interactions is not null && Interactions.Disarmed( e.Player.Network.Owner ) ) { e.Cancelled = true; return; }
 		var weapon = e.To.GameObject;
 		var path = SBGameExports.Path( weapon );
 		if ( e.To is ScreenWeapon )
 		{
-			if ( _contacts is null ) return;
+			// The physgun, the tool gun and the camera. sBreen modules hear of these through their contact hooks
 			var owner = e.Player.Network.Owner;
+			e.Cancelled = true;
+			e.Cancelled = state.Modules.SandboxEvent( state, "weapon.equip", owner, weapon, "", path, "", true );
+			if ( _contacts is null ) return;
 			if ( _contacts.Disarmed( owner, path ) ) e.Cancelled = true;
 			foreach ( var script in state.Modules.Scripts.Active )
 				if ( script.Contacts is not null && script.Contacts.Attempt( owner, "weapon.equip", path, "", null ) ) e.Cancelled = true;
 			return;
 		}
+		e.Cancelled = true;
 		e.Cancelled = BlockedWeapon( e.Player.Network.Owner, path ) || state.Modules.SandboxEvent( state, "weapon.equip", e.Player.Network.Owner, weapon, "", path, "" )
 			|| _contacts is not null && _contacts.Disarmed( e.Player.Network.Owner, path );
 	}

@@ -53,6 +53,8 @@ public sealed class SBPage : Sandbox.UI.Panel
 			var heading = SectionHeader.Add( content, module == source.Title ? "" : module );
 			SuperuserText.Clip( heading.AddChild( new Sandbox.UI.Label( source.Title, "sb-title" ) ) );
 			heading.SetChildIndex( heading.GetChild( 1, false ), 0 );
+			var addon = _preview ? null : SuperuserAddonMark.Of( SuperuserMenuSections.Data( this ), source.Module );
+			if ( addon is not null ) SuperuserAddonMark.Icon( heading, addon.Workshop );
 			Fill( content, source );
 			if ( source.Children.Count == 0 ) EmptyState.Add( content, SuperuserLocale.Text( "Nothing here yet" ) );
 		}
@@ -106,7 +108,11 @@ public sealed class SBPage : Sandbox.UI.Panel
 			return;
 		}
 		var kind = node.Kind;
-		if ( SBPanelRules.Known( kind ) && kind != "ui.confirm" ) PanelControl( parent, node );
+		if ( kind == SBViewWire.External )
+		{
+			if ( !_preview ) SuperuserAddonMount.Add( parent, node.Module, node.Arg( "panel", -1, "" ), Target );
+		}
+		else if ( SBPanelRules.Known( kind ) && kind != "ui.confirm" ) PanelControl( parent, node );
 		else if ( kind == "ui.richText" || kind == "ui.richTextEditor" || kind == "ui.html" || kind == "ui.webView" ) SBContent.Add( parent, node, _values, _preview );
 		else if ( kind == "ui.domainStatus" ) DomainStatus( parent, node );
 		else if ( kind == "ui.tabs" || kind == "ui.pillNav" ) parent.AddChild( new SBPageTabs( this, node, _preview ) );

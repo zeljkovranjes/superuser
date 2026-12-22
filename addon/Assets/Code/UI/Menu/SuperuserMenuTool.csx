@@ -17,6 +17,7 @@ public sealed class SuperuserMenuTool
 	string _alias;
 	int _alerts;
 	Sandbox.UI.Label _counter;
+	bool _external;
 
 	public SuperuserMenuTool( SuperuserMenuSlot slot, SuperuserMenuModule package )
 	{
@@ -44,6 +45,17 @@ public sealed class SuperuserMenuTool
 		if ( _counter is null ) _counter = Entry.AddChild( new Sandbox.UI.Label( "", "rail-count" ) );
 		_counter.SetClass( "hidden", count == 0 );
 		_counter.Text = count > 0 ? count.ToString() : "";
+	}
+
+	/// <summary>Marks a page of an external addon. The page can be listed before the menu has heard which modules are external.</summary>
+	public void ShowSource( SuperuserMenuData data )
+	{
+		if ( Entry is null || _external ) return;
+		var module = SuperuserAddonMark.Of( data, Module );
+		if ( module is null ) return;
+		_external = true;
+		foreach ( var child in Entry.Children.ToList() ) if ( child.HasClass( "rail-ext" ) ) child.Delete( true );
+		SuperuserAddonMark.Icon( Entry, module.Workshop );
 	}
 
 	public void ToggleFavorite()

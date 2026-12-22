@@ -76,6 +76,7 @@ public static class SuperuserIconGlyphs
 			case "heart-filled": return "\uE03F";
 			case "height": return "\uE040";
 			case "map": return "\uE041";
+			case "steam": return "\uE042";
 			default: return "";
 		}
 	}
