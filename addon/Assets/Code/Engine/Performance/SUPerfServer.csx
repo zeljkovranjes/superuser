@@ -30,7 +30,7 @@ public sealed class SUPerfServer
 	public string AlertText = "Performance";
 	// Seconds of this work in one frame. Twice as long when frames are few, so pages stay current on a slow server.
 	double _slice = 0.00025;
-	int _turn;
+	SUPerfTurns _turns = new SUPerfTurns();
 	// Refreshed once a second. Nearly every frame ends at this comparison.
 	double _limit = SUPerfFrames.DefaultLimit( -1 );
 	double _frameAt;
@@ -144,21 +144,15 @@ public sealed class SUPerfServer
 			_scanning = new SUPerfSurvey( host, now );
 		// One spike a frame, so a module that reads spike 0 in its event gets the spike it was told about.
 		if ( _captures.Count > 0 && Survey is not null && _captures[0]["at"].GetValue<double>() <= Survey.Started ) Capture( host );
-		// One kind of work a frame, taking turns: at ten frames a second, none of them may keep another waiting for good.
 		var stop = now + _slice;
-		for ( int i = 0; i < 4; i++ )
-		{
-			_turn = (_turn + 1) % 4;
-			if ( _turn == 0 && Network.Busy ) { Network.Advance( host.State, now, stop ); return; }
-			if ( _turn == 1 && Report is not null ) { SUPerfActions.AdvanceReport( host, stop ); return; }
-			if ( _turn == 2 && Survey is not null && (_publishing is not null || _publish.Count > 0) ) { Stream( host, now, stop ); return; }
-			if ( _turn != 3 || _scanning is null ) continue;
-			if ( !_scanning.Advance( host, stop ) ) return;
-			_previousScan = Survey;
-			Survey = _scanning;
-			_scanning = null;
-			return;
-		}
+		var turn = _turns.Next( Network.Busy, Report is not null, Survey is not null && (_publishing is not null || _publish.Count > 0), _scanning is not null );
+		if ( turn == SUPerfTurns.Connections ) Network.Advance( host.State, now, stop );
+		if ( turn == SUPerfTurns.Report ) SUPerfActions.AdvanceReport( host, stop );
+		if ( turn == SUPerfTurns.Pages ) Stream( host, now, stop );
+		if ( turn != SUPerfTurns.Scan || !_scanning.Advance( host, stop ) ) return;
+		_previousScan = Survey;
+		Survey = _scanning;
+		_scanning = null;
 	}
 
 	// The time between frames includes the server's sleep. Only charge the active scene stage.

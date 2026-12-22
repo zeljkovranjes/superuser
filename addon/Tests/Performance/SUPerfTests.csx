@@ -65,6 +65,7 @@ public static class SUPerfTests
 		var injected = "=sum(1,2)\"\nnext";
 		row["name"] = JsonValue.Create( injected );
 		if ( !Report( row, true, 512 ).Contains( "\"'=sum(1,2)\"\"\nnext\"" ) || JsonNode.Parse( Report( row, false, 512 ) )["players"][1]["name"].ToString() != injected || Report( row, true, 90 ) is not null || Report( row, false, 10 ) is not null ) failures.Add( "Unsafe, unbounded or corrupt export." );
+		Turns( failures );
 		Totals( failures );
 		Delivery( failures );
 		var ranks = SuperuserDefaultRanks.Create();
@@ -101,6 +102,33 @@ public static class SUPerfTests
 			}
 		}
 		return failures;
+	}
+
+	// The worst case: one connection fills its frame, a new pass starts as soon as it may, and every other kind of work always waits.
+	static void Turns( List<string> failures )
+	{
+		foreach ( var frames in new int[] { 20, 30, 50 } )
+		foreach ( var connections in new int[] { 20, 32, 50, 64, 128 } )
+		{
+			var turns = new SUPerfTurns();
+			var served = new int[5];
+			var waited = 0;
+			var left = 0;
+			var began = 0;
+			var longest = 0;
+			for ( int frame = 1; frame <= frames * 30; frame++ )
+			{
+				if ( left == 0 && (frame - 1) % frames == 0 ) { left = connections; began = frame; }
+				var turn = turns.Next( left > 0, true, true, true );
+				if ( turn == SUPerfTurns.Connections && --left == 0 ) longest = Math.Max( longest, frame - began + 1 );
+				served[turn] = frame;
+				for ( int kind = SUPerfTurns.Report; kind <= SUPerfTurns.Scan; kind++ ) waited = Math.Max( waited, frame - served[kind] );
+			}
+			if ( served[SUPerfTurns.None] != 0 || waited > 6 || longest == 0 || longest > connections * 2 + 1 ) failures.Add( $"{connections} connections at {frames} FPS: other work waited {waited} frames, one pass took {longest}." );
+		}
+		var idle = new SUPerfTurns();
+		for ( int i = 0; i < 4; i++ ) if ( idle.Next( true, false, false, false ) != SUPerfTurns.Connections || idle.Next( false, false, false, false ) != SUPerfTurns.None ) failures.Add( "A free frame was not used, or work was invented." );
+		if ( idle.Next( false, false, false, true ) != SUPerfTurns.Scan || idle.Next( false, false, true, false ) != SUPerfTurns.Pages ) failures.Add( "Waiting work lost its turn to work that does not exist." );
 	}
 
 	static List<SUPerfCell> Piles( int stage )

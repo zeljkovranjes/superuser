@@ -47,6 +47,10 @@ public sealed class SUPerfNetwork
 		_peers.Clear();
 		_traffic.Clear();
 		_waiting = null;
+		// A page can be built before the first pass after a pause ends. It must not list players who have left.
+		Connections = new List<SUPerfConnection>();
+		Commands = new List<JsonObject>();
+		Limited = false;
 		_since = now;
 		Ping = -1;
 		In = -1;
