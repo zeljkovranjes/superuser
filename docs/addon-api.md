@@ -353,7 +353,7 @@ Every action runs Superuser's own command, with its checks, audit entry and hist
 - **No action works on an owner, makes one or removes one**, whoever asks.
 - **An addon can act 64 times at once, and then once a second.** Bans, kicks and gags count apart from everything else, and each staff member you act for counts apart from the others and from the server. The same player can be noted 5 times at once and then every 10 seconds, and the same for warnings. An action that keeps failing on a player is also limited like that. More are refused with the outcome `cancelled`.
 - A refused action costs nothing of the 64.
-- The moderation history keeps at most 1,000 notes, warnings and kicks an addon made as the server. Past that, and when the whole history is full, the addon's own oldest one makes room first. Nothing is lost: old records are archived, and warning points still count.
+- The moderation history keeps at most 1,000 notes, warnings and kicks an addon made as the server. When the whole history is full, up to 250 of them age like everyone else's. Past either limit, the addon's own oldest one makes room. Nothing is lost: old records are archived, and warning points still count.
 
 ### Acting as the player who ran your command
 

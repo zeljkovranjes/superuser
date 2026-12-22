@@ -26,11 +26,13 @@ public sealed class SuperuserModerationLedger
 	public const int MaximumTallies = 5000;
 
 	/// <summary>
-	/// What an external addon records as the server has this and the addon's ID as its template. Past so many notes,
-	/// warnings and kicks, and in a full history, its own oldest one makes room before anyone else's.
+	/// What an external addon records as the server has this and the addon's ID as its template. It has at most so many
+	/// notes, warnings and kicks. In a full history they age like everyone else's up to <see cref="AddonRecordsWhenFull"/>;
+	/// past that, its own oldest one makes room.
 	/// </summary>
 	public const string AddonTemplate = "addon.";
 	public const int MaximumAddonRecords = 1000;
+	public const int AddonRecordsWhenFull = 250;
 
 	/// <summary>The external addon acting as the server right now: what is drafted meanwhile is its record. "" otherwise.</summary>
 	public string Addon = "";
@@ -173,7 +175,7 @@ public sealed class SuperuserModerationLedger
 	{
 		var problem = record.Problem() ?? Admissible( record, now );
 		if ( problem is not null ) return problem;
-		if ( Full( record ) && !(FromAddon( record ) && DropOldestInactive( now, record.Template )) && !DropOldestInactive( now, "" ) )
+		if ( Full( record ) && !(AddonRecords( record.Template ) >= AddonRecordsWhenFull && DropOldestInactive( now, record.Template )) && !DropOldestInactive( now, "" ) )
 			return $"The moderation history is full: {MaximumRecords} active restrictions.";
 		Add( record );
 		return null;
@@ -531,12 +533,14 @@ public sealed class SuperuserModerationLedger
 	static bool FromAddon( SuperuserModerationRecord record ) => record.Template.StartsWith( AddonTemplate );
 
 	bool Full( SuperuserModerationRecord added ) => _records.Count >= MaximumRecords
-		|| FromAddon( added ) && !added.IsRestriction && _addonRecords.ContainsKey( added.Template ) && _addonRecords[added.Template] >= MaximumAddonRecords;
+		|| !added.IsRestriction && AddonRecords( added.Template ) >= MaximumAddonRecords;
+
+	int AddonRecords( string template ) => _addonRecords.ContainsKey( template ) ? _addonRecords[template] : 0;
 
 	void CountAddon( SuperuserModerationRecord record, int change )
 	{
 		if ( !FromAddon( record ) || record.IsRestriction ) return;
-		_addonRecords[record.Template] = (_addonRecords.ContainsKey( record.Template ) ? _addonRecords[record.Template] : 0) + change;
+		_addonRecords[record.Template] = AddonRecords( record.Template ) + change;
 	}
 
 	// Records arrive in the order they were made (appends, and Restore in file order), so the newest is the latest
