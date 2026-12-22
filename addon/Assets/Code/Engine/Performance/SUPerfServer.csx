@@ -122,7 +122,7 @@ public sealed class SUPerfServer
 		}
 		var now = RealTime.NowDouble;
 		if ( _start == 0 ) { Stages.Attach( host.Scene, this ); _start = now; return; }
-		if ( _scanning is null && (_capture is not null || _captured > 0 || _viewers.Count > 0 && (Survey is null || now - Survey.Time >= ScanSeconds)) )
+		if ( _scanning is null && (_capture is not null || _captured > 0 && (Survey is null || Survey.Time < _spikeTime) || _viewers.Count > 0 && (Survey is null || now - Survey.Time >= ScanSeconds)) )
 			_scanning = new SUPerfSurvey( host, now );
 		if ( _scanning is not null && _scanning.Advance( host ) )
 		{
@@ -204,6 +204,7 @@ public sealed class SUPerfServer
 			_lastReason = _capture["cause"].ToString();
 		}
 		_pages.Clear();
+		_building = null;
 		History.Begin( now );
 		History.Set( 1, Ticks / elapsed );
 		History.Set( 2, target );
@@ -368,9 +369,17 @@ public sealed class SUPerfServer
 
 	readonly List<SUPerfDelivery> _pages = new List<SUPerfDelivery>();
 	SUPerfLease _publishing;
+	SUPerfDelivery _building;
 
 	void Stream( SuperuserHost host, double now )
 	{
+		// Do no per-viewer work while a shared section is being prepared. Recheck access at send time.
+		if ( _building is not null && !_building.Done && _building.Current( host ) )
+		{
+			_building.Advance( host );
+			return;
+		}
+		_building = null;
 		var lease = _publishing ?? _publish.Dequeue();
 		_publishing = null;
 		var id = lease.Viewer.Id;
@@ -397,6 +406,7 @@ public sealed class SUPerfServer
 		if ( !page.Done )
 		{
 			page.Advance( host );
+			_building = page;
 			_publishing = lease;
 			return;
 		}

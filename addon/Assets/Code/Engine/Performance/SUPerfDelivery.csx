@@ -3,7 +3,6 @@ public sealed class SUPerfDelivery
 {
 	public SUPerfLease Content;
 	public string Hidden;
-	public SUPerfSurvey Survey;
 	public bool Done;
 	public Dictionary<string, string> Parts = new Dictionary<string, string>();
 	public static readonly string[] Fields = new string[] { "timeline", "spikes", "global", "owned", "uptime", "now", "limit", "players", "models", "clusters", "network", "commands", "components", "modules", "custom", "summary" };
@@ -13,6 +12,7 @@ public sealed class SUPerfDelivery
 	int _step;
 	int _next;
 	int _spike;
+	List<JsonObject> _recent;
 	double _at;
 	StringBuilder _points;
 	StringBuilder _spikes;
@@ -23,10 +23,18 @@ public sealed class SUPerfDelivery
 	{
 		var perf = host.State.Performance;
 		Hidden = host.Vanished;
-		Survey = perf.Survey;
 		Content = new SUPerfLease { Tab = viewer.Tab, Seconds = viewer.Seconds, Hud = viewer.Hud, Details = details };
 		_at = perf.History.At( 0, 0 );
-		if ( Content.Tab == "overview" ) _spikes = new StringBuilder( "[" );
+		if ( Content.Tab == "overview" )
+		{
+			_spikes = new StringBuilder( "[" );
+			_recent = new List<JsonObject>();
+			for ( int i = perf.Spikes.Count - 1; i >= 0 && _recent.Count < 8; i-- )
+			{
+				if ( perf.Spikes[i]["at"].GetValue<double>() <= _at - Content.Seconds ) break;
+				_recent.Add( perf.Spikes[i] );
+			}
+		}
 		if ( Content.Tab != "overview" && Content.Tab != "hud" && !Content.Hud ) return;
 		_count = perf.History.Length( Content.Seconds );
 		_step = Math.Max( 1, (int)Math.Ceiling( _count / (Content.Tab == "overview" ? 100.0 : 32.0) ) );
@@ -35,7 +43,7 @@ public sealed class SUPerfDelivery
 	}
 
 	// A history roll or a new vanish list invalidates unfinished work before it can be released.
-	public bool Current( SuperuserHost host ) => host.Vanished == Hidden && host.State.Performance.History.At( 0, 0 ) == _at && host.State.Performance.Survey == Survey;
+	public bool Current( SuperuserHost host ) => host.Vanished == Hidden;
 
 	public void Advance( SuperuserHost host )
 	{
@@ -63,17 +71,17 @@ public sealed class SUPerfDelivery
 		}
 		if ( _spikes is not null )
 		{
-			var index = server.Spikes.Count - 1 - _spike;
-			if ( _spike < 8 && index >= 0 && server.Spikes[index]["at"].GetValue<double>() > _at - Content.Seconds )
+			if ( _spike < _recent.Count )
 			{
 				if ( _spike > 0 ) _spikes.Append( "," );
-				var spike = SUPerfSnapshot.SpikeRow( state, server.Spikes[index], Content.Details, Content );
+				var spike = SUPerfSnapshot.SpikeRow( state, _recent[_spike], Content.Details, Content );
 				_spikes.Append( spike.ToJsonString() );
 				_spike++;
 				return;
 			}
 			Parts["spikes"] = _spikes.Append( "]" ).ToString();
 			_spikes = null;
+			_recent = null;
 		}
 		if ( _data is null )
 		{
