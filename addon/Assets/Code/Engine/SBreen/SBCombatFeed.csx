@@ -28,14 +28,20 @@ public sealed class SBCombatFeed
 	List<SBCombatPull> _visible = new List<SBCombatPull>( MaxChunk );
 	List<SBCombatSummary> _summaryChunk = new List<SBCombatSummary>( MaxSummaryChunk );
 	List<SBCombatSummary> _visibleSummary = new List<SBCombatSummary>( MaxSummaryChunk );
-	List<string> _tagScratch = new List<string>( 8 );
+	List<string> _hitboxTagScratch = new List<string>( 8 );
+	List<string> _damageTagScratch = new List<string>( 8 );
 	double _nextFlush;
 	double _nextSummaryFlush;
 	double _nextCleanup;
 	bool _draining;
 	bool _drainingSummary;
 
-	public SBCombatFeed( SuperuserHost host ) { _host = host; }
+	public SBCombatFeed( SuperuserHost host )
+	{
+		_host = host;
+	}
+
+	bool Hidden( string id ) => _host?.State is not null && !string.IsNullOrEmpty( id ) && _host.State.Vanish.IsVanished( id );
 
 	public void SamplePlayers( double now )
 	{
@@ -48,6 +54,11 @@ public sealed class SBCombatFeed
 			if ( ++seen > SuperuserArgumentParser.MaximumOnlinePlayers ) break;
 			var id = SuperuserHostState.PlayerId( peer );
 			if ( id is null ) continue;
+			if ( Hidden( id ) )
+			{
+				if ( _eyes.Remove( id ) ) _pulls.ForgetPlayer( id );
+				continue;
+			}
 			if ( cleanup ) _seenOnline.Add( id );
 			var body = SBMotionFeed.Body( _host, peer );
 			if ( body is null || !body.IsValid() || body.IsDestroyed ) continue;
@@ -163,26 +174,18 @@ public sealed class SBCombatFeed
 		return !res.StartedSolid && res.Hit && res.Component is not Rigidbody && res.Fraction < 0.92f;
 	}
 
-	void CollectTags( DamageInfo info )
+	static void FillTags( IEnumerable<string> tags, List<string> dest )
 	{
-		_tagScratch.Clear();
-		if ( info is null ) return;
-		if ( info.Tags is not null ) foreach ( var t in info.Tags ) if ( !string.IsNullOrEmpty( t ) ) _tagScratch.Add( t );
-		if ( info.Hitbox?.Tags is TagSet htags ) foreach ( var t in htags ) if ( !string.IsNullOrEmpty( t ) ) _tagScratch.Add( t );
-	}
-
-	void CollectTagSet( TagSet tags )
-	{
-		_tagScratch.Clear();
+		dest.Clear();
 		if ( tags is null ) return;
-		foreach ( var t in tags ) if ( !string.IsNullOrEmpty( t ) ) _tagScratch.Add( t );
+		foreach ( var t in tags ) if ( !string.IsNullOrEmpty( t ) ) dest.Add( t );
 	}
 
 	public void OnShot( Connection shooter, string weaponId, string weaponName, bool explosive )
 	{
 		if ( shooter is null || !SuperuserHost.IsHostMachine() ) return;
 		var id = SuperuserHostState.PlayerId( shooter );
-		if ( id is null ) return;
+		if ( id is null || Hidden( id ) ) return;
 		var now = RealTime.NowDouble;
 		ReadMotion( shooter, id, now, out var moving, out var airborne, out var turn, out _, out _ );
 		_pulls.RecordShot( now, id, weaponId, weaponName, explosive, moving, airborne, turn );
@@ -192,27 +195,35 @@ public sealed class SBCombatFeed
 	{
 		if ( shooter is null || info is null || !SuperuserHost.IsHostMachine() ) return;
 		var sid = SuperuserHostState.PlayerId( shooter );
-		if ( sid is null ) return;
+		if ( sid is null || Hidden( sid ) ) return;
 		var vid = victim is null ? "" : SuperuserHostState.PlayerId( victim ) ?? "";
+		if ( vid != "" && Hidden( vid ) ) return;
 		var now = RealTime.NowDouble;
 		ReadMotion( shooter, sid, now, out var moving, out var airborne, out var turn, out var eyePos, out var shooterBody );
 		var hitPos = info.Position.IsFinite ? info.Position : (victimBody is not null && victimBody.IsValid() ? victimBody.WorldPosition : eyePos);
 		var dist = eyePos.IsFinite && hitPos.IsFinite ? (double)eyePos.Distance( hitPos ) : 0.0;
 		var wall = vid != "" && vid != sid && ThroughSolidWorld( shooterBody, victimBody, eyePos, hitPos );
-		CollectTags( info );
+		FillTags( info.Hitbox?.Tags, _hitboxTagScratch );
+		FillTags( info.Tags, _damageTagScratch );
 		var bone = info.Hitbox?.Bone?.Name ?? "";
 		var amount = acceptedAmount > 0.0 ? acceptedAmount : (double)info.Damage;
-		_pulls.RecordDamage( now, sid, weaponId, weaponName, vid, amount, bone, _tagScratch, dist, false, moving, airborne, turn, wall );
+		_pulls.RecordDamageTagged( now, sid, weaponId, weaponName, vid, amount, bone, _hitboxTagScratch, _damageTagScratch, dist, false, moving, airborne, turn, wall );
 	}
 
-	public void OnDeath( Connection victim, Connection killer, string weaponId, string weaponName, string bone, TagSet tags )
+	public void OnDeath( Connection victim, Connection killer, string weaponId, string weaponName, string bone, IEnumerable<string> hitboxTags, IEnumerable<string> damageTags )
 	{
 		if ( victim is null || !SuperuserHost.IsHostMachine() ) return;
 		var vid = SuperuserHostState.PlayerId( victim );
 		if ( vid is null ) return;
 		var kid = killer is null ? "" : SuperuserHostState.PlayerId( killer ) ?? "";
-		CollectTagSet( tags );
-		_pulls.RecordDeath( RealTime.NowDouble, vid, kid, weaponId, weaponName, bone ?? "", _tagScratch, false );
+		if ( Hidden( vid ) || Hidden( kid ) )
+		{
+			_pulls.ForgetPlayer( vid );
+			return;
+		}
+		FillTags( hitboxTags, _hitboxTagScratch );
+		FillTags( damageTags, _damageTagScratch );
+		_pulls.RecordDeathTagged( RealTime.NowDouble, vid, kid, weaponId, weaponName, bone ?? "", _hitboxTagScratch, _damageTagScratch, false );
 	}
 
 	void ListenerModes( List<SBInstance> listeners, out bool wantBatch, out bool wantSummary )
@@ -268,19 +279,19 @@ public sealed class SBCombatFeed
 			if ( !_drainingSummary && now >= _nextSummaryFlush )
 			{
 				_nextSummaryFlush = now + SummaryFlushInterval;
-				if ( _pulls.SummaryCount > 0 ) _drainingSummary = true;
+				if ( _pulls.BeginSummaryRound() > 0 ) _drainingSummary = true;
 			}
 			if ( _drainingSummary )
 			{
 				var chunks = 0;
-				while ( _pulls.SummaryCount > 0 && chunks < MaxSummaryChunksPerTick )
+				while ( _pulls.InSummaryRound && chunks < MaxSummaryChunksPerTick )
 				{
-					var count = _pulls.TakeSummaries( _summaryChunk, MaxSummaryChunk );
+					var count = _pulls.TakeSummaryRound( _summaryChunk, MaxSummaryChunk );
 					if ( count == 0 ) break;
 					DeliverSummaries( listeners, _summaryChunk );
 					chunks++;
 				}
-				if ( _pulls.SummaryCount == 0 ) _drainingSummary = false;
+				if ( !_pulls.InSummaryRound ) _drainingSummary = false;
 			}
 		}
 	}
@@ -365,6 +376,9 @@ public sealed class SBCombatFeed
 					var hiddenVictim = false;
 					for ( int v = 0; v < group.Victims.Count; v++ )
 						if ( script.State.Vanish.IsVanished( group.Victims[v] ) ) { hiddenVictim = true; break; }
+					if ( !hiddenVictim )
+						for ( int v = 0; v < group.KillVictims.Count; v++ )
+							if ( script.State.Vanish.IsVanished( group.KillVictims[v] ) ) { hiddenVictim = true; break; }
 					if ( hiddenVictim ) continue;
 					_visibleSummary.Add( group );
 				}

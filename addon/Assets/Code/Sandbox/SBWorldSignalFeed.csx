@@ -410,7 +410,7 @@ public sealed class SBWorldSignalFeed
 		if ( _batch && _combat is not null )
 		{
 			WeaponIdentity( death.Weapon, out var wid, out var wname );
-			_combat.OnDeath( victim.Network.Owner, SBGameContacts.PlayerOwner( death.Instigator ), wid, wname, "", death.Tags );
+			_combat.OnDeath( victim.Network.Owner, SBGameContacts.PlayerOwner( death.Instigator ), wid, wname, "", null, death.Tags );
 		}
 		var previous = _death;
 		_death = death;

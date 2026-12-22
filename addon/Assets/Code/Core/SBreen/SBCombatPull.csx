@@ -177,42 +177,60 @@ public sealed class SBCombatSummary
 		}
 	}
 
+	static void AppendField( StringBuilder sb, string val )
+	{
+		sb.Append( val.Length ).Append( ':' ).Append( val ).Append( ';' );
+	}
+
+	static void AppendInt( StringBuilder sb, int n )
+	{
+		var s = SuperuserArgumentParser.Whole( n );
+		sb.Append( s.Length ).Append( ':' ).Append( s ).Append( ';' );
+	}
+
 	static string PackInts( int[] arr )
 	{
 		var any = false;
 		for ( int i = 0; i < arr.Length; i++ ) if ( arr[i] != 0 ) { any = true; break; }
 		if ( !any ) return "";
-		var list = new List<string>( arr.Length );
-		for ( int i = 0; i < arr.Length; i++ ) list.Add( SuperuserArgumentParser.Whole( arr[i] ) );
-		return SBDatasets.Pack( list );
+		var sb = new StringBuilder( arr.Length * 4 );
+		for ( int i = 0; i < arr.Length; i++ ) AppendInt( sb, arr[i] );
+		return sb.ToString();
+	}
+
+	static string PackIntList( List<int> list )
+	{
+		if ( list.Count == 0 ) return "";
+		var sb = new StringBuilder( list.Count * 4 );
+		for ( int i = 0; i < list.Count; i++ ) AppendInt( sb, list[i] );
+		return sb.ToString();
 	}
 
 	static string PackZones27( int[] total, int[] open, int[] follow )
 	{
-		var list = new List<string>( 27 );
-		for ( int i = 0; i < 9; i++ ) list.Add( SuperuserArgumentParser.Whole( total[i] ) );
-		for ( int i = 0; i < 9; i++ ) list.Add( SuperuserArgumentParser.Whole( open[i] ) );
-		for ( int i = 0; i < 9; i++ ) list.Add( SuperuserArgumentParser.Whole( follow[i] ) );
-		return SBDatasets.Pack( list );
+		var sb = new StringBuilder( 108 );
+		for ( int i = 0; i < 9; i++ ) AppendInt( sb, total[i] );
+		for ( int i = 0; i < 9; i++ ) AppendInt( sb, open[i] );
+		for ( int i = 0; i < 9; i++ ) AppendInt( sb, follow[i] );
+		return sb.ToString();
 	}
 
 	string PackTotals( bool contactOnly )
 	{
-		return SBDatasets.Pack( new List<string>
-		{
-			SuperuserArgumentParser.Whole( contactOnly ? ContactShots : Shots ),
-			SuperuserArgumentParser.Whole( contactOnly ? ContactOpeningShots : OpeningShots ),
-			SuperuserArgumentParser.Whole( Hits ),
-			SuperuserArgumentParser.Format( Math.Round( Damage, 1 ) ),
-			SuperuserArgumentParser.Format( Math.Round( DistanceSum, 1 ) ),
-			SuperuserArgumentParser.Whole( OpeningHits ),
-			SuperuserArgumentParser.Whole( MovingHits ),
-			SuperuserArgumentParser.Whole( MovingHeadHits ),
-			SuperuserArgumentParser.Whole( ThroughWorldHits ),
-			SuperuserArgumentParser.Whole( Kills ),
-			SuperuserArgumentParser.Format( Math.Round( TtkSum, 2 ) ),
-			SuperuserArgumentParser.Whole( TtkCount )
-		} );
+		var sb = new StringBuilder( 80 );
+		AppendInt( sb, contactOnly ? ContactShots : Shots );
+		AppendInt( sb, contactOnly ? ContactOpeningShots : OpeningShots );
+		AppendInt( sb, Hits );
+		AppendField( sb, SuperuserArgumentParser.Format( Math.Round( Damage, 1 ) ) );
+		AppendField( sb, SuperuserArgumentParser.Format( Math.Round( DistanceSum, 1 ) ) );
+		AppendInt( sb, OpeningHits );
+		AppendInt( sb, MovingHits );
+		AppendInt( sb, MovingHeadHits );
+		AppendInt( sb, ThroughWorldHits );
+		AppendInt( sb, Kills );
+		AppendField( sb, SuperuserArgumentParser.Format( Math.Round( TtkSum, 2 ) ) );
+		AppendInt( sb, TtkCount );
+		return sb.ToString();
 	}
 
 	public string Field( string name )
@@ -231,23 +249,17 @@ public sealed class SBCombatSummary
 			case "followZones": return Hits > 0 ? PackInts( FollowZones ) : "";
 			case "killTurns":
 				if ( KillTurns.Count == 0 ) return "";
-				var kt = new List<string>( KillTurns.Count );
-				for ( int i = 0; i < KillTurns.Count; i++ ) kt.Add( SuperuserArgumentParser.Format( KillTurns[i] ) );
-				return SBDatasets.Pack( kt );
+				var ktsb = new StringBuilder( KillTurns.Count * 8 );
+				for ( int i = 0; i < KillTurns.Count; i++ ) AppendField( ktsb, SuperuserArgumentParser.Format( KillTurns[i] ) );
+				return ktsb.ToString();
 			case "killVictims":
 				return KillVictims.Count == 0 ? "" : SBDatasets.Pack( KillVictims );
 			case "victims":
 				return Victims.Count == 0 ? "" : SBDatasets.Pack( Victims );
 			case "victimHits":
-				if ( VictimHits.Count == 0 ) return "";
-				var vh = new List<string>( VictimHits.Count );
-				for ( int i = 0; i < VictimHits.Count; i++ ) vh.Add( SuperuserArgumentParser.Whole( VictimHits[i] ) );
-				return SBDatasets.Pack( vh );
+				return PackIntList( VictimHits );
 			case "victimHeads":
-				if ( VictimHeads.Count == 0 ) return "";
-				var vhd = new List<string>( VictimHeads.Count );
-				for ( int i = 0; i < VictimHeads.Count; i++ ) vhd.Add( SuperuserArgumentParser.Whole( VictimHeads[i] ) );
-				return SBDatasets.Pack( vhd );
+				return PackIntList( VictimHeads );
 			default: return "";
 		}
 	}
@@ -317,6 +329,32 @@ public sealed class SBCombatPulls
 		public double Ttk = -1.0;
 		public double[] ZoneDamage = new double[9];
 		public int FirstZone = -1;
+
+		public void Reset()
+		{
+			OpenedAt = 0.0;
+			HitTime = 0.0;
+			Shooter = "";
+			WeaponId = "";
+			WeaponName = "";
+			Target = "";
+			Shot = false;
+			HasHit = false;
+			InContact = false;
+			Moving = false;
+			Airborne = false;
+			Turn = 0.0;
+			ThroughWorld = false;
+			Kill = false;
+			Opening = false;
+			Explosive = false;
+			Damage = 0.0;
+			Distance = 0.0;
+			DistanceWeight = 0.0;
+			Ttk = -1.0;
+			for ( var i = 0; i < 9; i++ ) ZoneDamage[i] = 0.0;
+			FirstZone = -1;
+		}
 	}
 
 	sealed class ShooterState
@@ -335,6 +373,7 @@ public sealed class SBCombatPulls
 	}
 
 	List<PendingPull> _pending = new List<PendingPull>();
+	List<PendingPull> _pendingPool = new List<PendingPull>( 64 );
 	Dictionary<string, List<PendingPull>> _byShooter = new Dictionary<string, List<PendingPull>>();
 	List<SBCombatPull> _ready = new List<SBCombatPull>();
 	int _readyHead;
@@ -344,12 +383,33 @@ public sealed class SBCombatPulls
 	Dictionary<string, SBCombatSummary> _summaryMap = new Dictionary<string, SBCombatSummary>();
 	List<string> _summaryOrder = new List<string>();
 	int _summaryHead;
+	int _summaryRoundRemaining;
 	double _lastPrune;
 
+	public HashSet<string> HiddenIds = new HashSet<string>();
 	public int ReadyCount => _ready.Count - _readyHead;
 	public int PendingCount => _pending.Count;
 	public int SummaryCount => _summaryOrder.Count - _summaryHead;
+	public int SummaryRoundRemaining => _summaryRoundRemaining;
+	public bool InSummaryRound => _summaryRoundRemaining > 0 && SummaryCount > 0;
 	public int Dropped { get; private set; }
+
+	bool Hidden( string id ) => !string.IsNullOrEmpty( id ) && HiddenIds.Count > 0 && HiddenIds.Contains( id );
+
+	PendingPull RentPending()
+	{
+		var last = _pendingPool.Count - 1;
+		if ( last < 0 ) return new PendingPull();
+		var p = _pendingPool[last];
+		_pendingPool.RemoveAt( last );
+		p.Reset();
+		return p;
+	}
+
+	void ReturnPending( PendingPull p )
+	{
+		if ( _pendingPool.Count < 256 ) _pendingPool.Add( p );
+	}
 
 	static readonly string[] ZoneNames = new[] { "head", "neck", "chest", "stomach", "left_arm", "right_arm", "left_leg", "right_leg", "other" };
 
@@ -416,20 +476,19 @@ public sealed class SBCombatPulls
 			while ( end < len && !IsSep( lower[end] ) ) end++;
 			var tok = lower.Substring( start, end - start );
 			start = end;
+			if ( tok == "spine0" ) { stomach = true; continue; }
+			if ( tok == "spine1" || tok == "spine2" ) { chest = true; continue; }
+			var trim = tok.Length;
+			while ( trim > 1 && tok[trim - 1] >= '0' && tok[trim - 1] <= '9' ) trim--;
+			if ( trim < tok.Length ) tok = tok.Substring( 0, trim );
 			if ( tok == "left" || tok == "l" ) { left = true; continue; }
 			if ( tok == "right" || tok == "r" ) { right = true; continue; }
-			if ( tok == "head" || tok == "headshot" || tok == "skull" || tok == "face" || tok == "jaw" ) { head = true; continue; }
+			if ( tok == "head" || tok == "headshot" || tok == "skull" || tok == "face" || tok == "jaw" || tok == "cranium" ) { head = true; continue; }
 			if ( tok == "neck" ) { neck = true; continue; }
-			if ( tok == "arm" || tok == "hand" || tok == "shoulder" || tok == "elbow" || tok == "forearm" || tok == "wrist" || tok == "clavicle" || tok == "upperarm" || tok == "lowerarm" || tok == "finger" ) { arm = true; continue; }
-			if ( tok == "leg" || tok == "foot" || tok == "thigh" || tok == "calf" || tok == "knee" || tok == "ankle" || tok == "shin" || tok == "toe" ) { leg = true; continue; }
-			if ( tok == "stomach" || tok == "abdomen" || tok == "belly" || tok == "pelvis" || tok == "hip" || tok == "waist" || tok == "groin" || tok == "spine0" ) { stomach = true; continue; }
-			if ( tok == "chest" || tok == "torso" || tok == "thorax" || tok == "ribs" || tok == "back" || tok == "upperbody" || tok == "spine" || tok == "spine1" || tok == "spine2" ) { chest = true; continue; }
-			if ( tok.Contains( "head" ) ) head = true;
-			else if ( tok.Contains( "neck" ) ) neck = true;
-			else if ( tok.Contains( "arm" ) || tok.Contains( "hand" ) || tok.Contains( "clavicle" ) || tok.Contains( "shoulder" ) ) arm = true;
-			else if ( tok.Contains( "leg" ) || tok.Contains( "foot" ) || tok.Contains( "thigh" ) || tok.Contains( "calf" ) || tok.Contains( "shin" ) ) leg = true;
-			else if ( tok.Contains( "pelvis" ) || tok.Contains( "stomach" ) || tok.Contains( "abdomen" ) ) stomach = true;
-			else if ( tok.Contains( "chest" ) || tok.Contains( "torso" ) || tok.Contains( "spine" ) ) chest = true;
+			if ( tok == "arm" || tok == "hand" || tok == "shoulder" || tok == "elbow" || tok == "forearm" || tok == "wrist" || tok == "clavicle" || tok == "upperarm" || tok == "lowerarm" || tok == "finger" || tok == "thumb" || tok == "bicep" || tok == "tricep" || tok == "palm" ) { arm = true; continue; }
+			if ( tok == "leg" || tok == "foot" || tok == "thigh" || tok == "calf" || tok == "knee" || tok == "ankle" || tok == "shin" || tok == "toe" || tok == "heel" ) { leg = true; continue; }
+			if ( tok == "stomach" || tok == "abdomen" || tok == "belly" || tok == "pelvis" || tok == "hip" || tok == "waist" || tok == "groin" || tok == "gut" ) { stomach = true; continue; }
+			if ( tok == "chest" || tok == "torso" || tok == "thorax" || tok == "ribs" || tok == "back" || tok == "upperbody" || tok == "spine" || tok == "sternum" || tok == "breast" ) { chest = true; continue; }
 		}
 	}
 
@@ -442,8 +501,8 @@ public sealed class SBCombatPulls
 			foreach ( var raw in tags )
 			{
 				if ( string.IsNullOrEmpty( raw ) ) continue;
-				var t = raw.ToLowerInvariant();
-				if ( t == "blast" || t == "explosion" || t == "explosive" || t == "burn" || t == "fire" || t == "grenade" || t == "rocket" || t.Contains( "explos" ) || t.Contains( "blast" ) ) return true;
+				var t = raw.Trim().ToLowerInvariant();
+				if ( t == "blast" || t == "explosion" || t == "explosive" || t == "grenade" || t == "rocket" || t == "splash" || t == "shrapnel" ) return true;
 			}
 		}
 		if ( MatchesExplosiveName( weaponId ) || MatchesExplosiveName( weaponName ) ) return true;
@@ -453,9 +512,33 @@ public sealed class SBCombatPulls
 	static bool MatchesExplosiveName( string text )
 	{
 		if ( string.IsNullOrEmpty( text ) ) return false;
-		var s = text.ToLowerInvariant();
-		return s.Contains( "rpg" ) || s.Contains( "rocket" ) || s.Contains( "grenade" ) || s.Contains( "explos" )
-			|| s.Contains( "launcher" ) || s.Contains( "mortar" ) || s.Contains( "c4" ) || s.Contains( "slam" ) || s.Contains( "frag" );
+		var start = 0;
+		var len = text.Length;
+		while ( start < len )
+		{
+			while ( start < len && IsSep( text[start] ) ) start++;
+			if ( start >= len ) break;
+			var end = start + 1;
+			while ( end < len && !IsSep( text[end] ) )
+			{
+				if ( char.IsUpper( text[end] ) && char.IsLower( text[end - 1] ) ) break;
+				end++;
+			}
+			var tok = text.Substring( start, end - start ).ToLowerInvariant();
+			start = end;
+			if ( IsExplosiveWord( tok ) ) return true;
+		}
+		return false;
+	}
+
+	static bool IsExplosiveWord( string tok )
+	{
+		return tok == "rpg" || tok == "rocket" || tok == "rockets" || tok == "rocketlauncher"
+			|| tok == "grenade" || tok == "grenades" || tok == "grenadelauncher"
+			|| tok == "explosive" || tok == "explosives" || tok == "explosion"
+			|| tok == "mortar" || tok == "c4" || tok == "bazooka" || tok == "frag"
+			|| tok == "hegrenade" || tok == "satchel" || tok == "pipebomb" || tok == "stickybomb"
+			|| tok == "mine" || tok == "claymore" || tok == "slam";
 	}
 
 	ShooterState Shooter( string id )
@@ -527,7 +610,7 @@ public sealed class SBCombatPulls
 
 	public void RecordShot( double now, string shooter, string weaponId, string weaponName, bool explosive, bool moving, bool airborne, double turnDeg )
 	{
-		if ( string.IsNullOrEmpty( shooter ) ) return;
+		if ( string.IsNullOrEmpty( shooter ) || Hidden( shooter ) ) return;
 		var exp = explosive || IsExplosive( weaponId, weaponName, null );
 		var wid = CleanWeaponId( weaponId, weaponName, exp );
 		var wname = CleanWeaponName( weaponId, weaponName, exp );
@@ -554,31 +637,36 @@ public sealed class SBCombatPulls
 
 		var state = Shooter( shooter );
 		var opening = ComputeOpening( state, wid, now );
-		AddPending( new PendingPull
-		{
-			OpenedAt = now,
-			HitTime = now,
-			Shooter = shooter,
-			WeaponId = wid,
-			WeaponName = wname,
-			Shot = true,
-			InContact = InPvpContact( shooter, now ),
-			Moving = moving,
-			Airborne = airborne,
-			Turn = turn,
-			Opening = opening,
-			Explosive = exp
-		} );
+		var np = RentPending();
+		np.OpenedAt = now;
+		np.HitTime = now;
+		np.Shooter = shooter;
+		np.WeaponId = wid;
+		np.WeaponName = wname;
+		np.Shot = true;
+		np.InContact = InPvpContact( shooter, now );
+		np.Moving = moving;
+		np.Airborne = airborne;
+		np.Turn = turn;
+		np.Opening = opening;
+		np.Explosive = exp;
+		AddPending( np );
 	}
 
 	public void RecordDamage( double now, string shooter, string weaponId, string weaponName, string victim, double amount, string bone, IEnumerable<string> tags, double distance, bool explosive, bool moving, bool airborne, double turnDeg, bool throughWorld )
 	{
-		if ( string.IsNullOrEmpty( shooter ) || !double.IsFinite( amount ) || amount <= 0.0 ) return;
-		var exp = explosive || IsExplosive( weaponId, weaponName, tags );
+		RecordDamageTagged( now, shooter, weaponId, weaponName, victim, amount, bone, tags, tags, distance, explosive, moving, airborne, turnDeg, throughWorld );
+	}
+
+	public void RecordDamageTagged( double now, string shooter, string weaponId, string weaponName, string victim, double amount, string bone, IEnumerable<string> hitboxTags, IEnumerable<string> damageTags, double distance, bool explosive, bool moving, bool airborne, double turnDeg, bool throughWorld )
+	{
+		if ( string.IsNullOrEmpty( shooter ) || Hidden( shooter ) || !double.IsFinite( amount ) || amount <= 0.0 ) return;
+		if ( !string.IsNullOrEmpty( victim ) && Hidden( victim ) ) return;
+		var exp = explosive || IsExplosive( weaponId, weaponName, damageTags ) || IsExplosive( null, null, hitboxTags );
 		var wid = CleanWeaponId( weaponId, weaponName, exp );
 		var wname = CleanWeaponName( weaponId, weaponName, exp );
 		var isPlayer = !string.IsNullOrEmpty( victim ) && victim != shooter;
-		var zone = isPlayer ? ResolveZone( bone, tags ) : -1;
+		var zone = isPlayer ? ResolveZone( bone, hitboxTags ) : -1;
 		var dist = double.IsFinite( distance ) && distance >= 0.0 ? distance : 0.0;
 		var turn = double.IsFinite( turnDeg ) && turnDeg >= 0.0 ? turnDeg : 0.0;
 
@@ -624,21 +712,19 @@ public sealed class SBCombatPulls
 		{
 			var state = Shooter( shooter );
 			var opening = ComputeOpening( state, wid, now );
-			target = new PendingPull
-			{
-				OpenedAt = now,
-				HitTime = now,
-				Shooter = shooter,
-				WeaponId = wid,
-				WeaponName = wname,
-				Shot = false,
-				InContact = isPlayer,
-				Moving = moving,
-				Airborne = airborne,
-				Turn = turn,
-				Opening = opening,
-				Explosive = exp
-			};
+			target = RentPending();
+			target.OpenedAt = now;
+			target.HitTime = now;
+			target.Shooter = shooter;
+			target.WeaponId = wid;
+			target.WeaponName = wname;
+			target.Shot = false;
+			target.InContact = isPlayer;
+			target.Moving = moving;
+			target.Airborne = airborne;
+			target.Turn = turn;
+			target.Opening = opening;
+			target.Explosive = exp;
 			AddPending( target );
 		}
 
@@ -669,8 +755,18 @@ public sealed class SBCombatPulls
 
 	public void RecordDeath( double now, string victim, string killer, string weaponId, string weaponName, string bone, IEnumerable<string> tags, bool explosive )
 	{
+		RecordDeathTagged( now, victim, killer, weaponId, weaponName, bone, tags, tags, explosive );
+	}
+
+	public void RecordDeathTagged( double now, string victim, string killer, string weaponId, string weaponName, string bone, IEnumerable<string> hitboxTags, IEnumerable<string> damageTags, bool explosive )
+	{
 		if ( string.IsNullOrEmpty( victim ) ) return;
-		var exp = explosive || IsExplosive( weaponId, weaponName, tags );
+		if ( Hidden( victim ) || Hidden( killer ) )
+		{
+			ClearVictimEngagements( victim );
+			return;
+		}
+		var exp = explosive || IsExplosive( weaponId, weaponName, damageTags ) || IsExplosive( null, null, hitboxTags );
 		var wid = string.IsNullOrEmpty( weaponId ) ? "" : CleanWeaponId( weaponId, weaponName, exp );
 		var ttk = ConsumeEngagement( killer, victim, now );
 
@@ -721,24 +817,22 @@ public sealed class SBCombatPulls
 			var state = Shooter( killer );
 			var opening = ComputeOpening( state, finalWid, now );
 			state.LastWasKill = true;
-			var zone = ResolveZone( bone, tags );
-			var pNew = new PendingPull
-			{
-				OpenedAt = now,
-				HitTime = now,
-				Shooter = killer,
-				WeaponId = finalWid,
-				WeaponName = finalName,
-				Target = victim,
-				Shot = false,
-				HasHit = true,
-				InContact = true,
-				Kill = true,
-				Opening = opening,
-				Explosive = exp,
-				Ttk = ttk >= 0.0 ? ttk : 0.0,
-				FirstZone = zone
-			};
+			var zone = ResolveZone( bone, hitboxTags );
+			var pNew = RentPending();
+			pNew.OpenedAt = now;
+			pNew.HitTime = now;
+			pNew.Shooter = killer;
+			pNew.WeaponId = finalWid;
+			pNew.WeaponName = finalName;
+			pNew.Target = victim;
+			pNew.Shot = false;
+			pNew.HasHit = true;
+			pNew.InContact = true;
+			pNew.Kill = true;
+			pNew.Opening = opening;
+			pNew.Explosive = exp;
+			pNew.Ttk = ttk >= 0.0 ? ttk : 0.0;
+			pNew.FirstZone = zone;
 			pNew.ZoneDamage[zone] = 1.0;
 			AddPending( pNew );
 		}
@@ -829,7 +923,7 @@ public sealed class SBCombatPulls
 			list.Remove( p );
 			if ( list.Count == 0 ) _byShooter.Remove( p.Shooter );
 		}
-		if ( !p.Shot && p.Target == "" ) return;
+		if ( !p.Shot && p.Target == "" ) { ReturnPending( p ); return; }
 		var zone = -1;
 		if ( p.Target != "" )
 		{
@@ -874,6 +968,7 @@ public sealed class SBCombatPulls
 			CompactReady();
 		}
 		_ready.Add( record );
+		ReturnPending( p );
 	}
 
 	void CompactReady()
@@ -941,6 +1036,43 @@ public sealed class SBCombatPulls
 		_ready.Clear();
 		_readyHead = 0;
 		return avail;
+	}
+
+	public int BeginSummaryRound()
+	{
+		DrainToSummaries();
+		_summaryRoundRemaining = SummaryCount;
+		return _summaryRoundRemaining;
+	}
+
+	public int TakeSummaryRound( List<SBCombatSummary> dest, int maxGroups )
+	{
+		dest.Clear();
+		if ( _summaryRoundRemaining <= 0 || maxGroups <= 0 )
+		{
+			_summaryRoundRemaining = 0;
+			return 0;
+		}
+		var avail = SummaryCount;
+		if ( avail == 0 )
+		{
+			_summaryRoundRemaining = 0;
+			return 0;
+		}
+		var take = Math.Min( Math.Min( avail, maxGroups ), _summaryRoundRemaining );
+		for ( int i = 0; i < take; i++ )
+		{
+			var key = _summaryOrder[_summaryHead++];
+			if ( _summaryMap.ContainsKey( key ) )
+			{
+				dest.Add( _summaryMap[key] );
+				_summaryMap.Remove( key );
+			}
+		}
+		_summaryRoundRemaining -= take;
+		if ( _summaryRoundRemaining < 0 || SummaryCount == 0 ) _summaryRoundRemaining = 0;
+		CompactSummaries();
+		return dest.Count;
 	}
 
 	public int TakeSummaries( List<SBCombatSummary> dest, int maxGroups )
@@ -1018,5 +1150,6 @@ public sealed class SBCombatPulls
 		_summaryMap.Clear();
 		_summaryOrder.Clear();
 		_summaryHead = 0;
+		_summaryRoundRemaining = 0;
 	}
 }

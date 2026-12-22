@@ -389,7 +389,7 @@ public sealed class SBWorldSignalEngineHub : Component, Component.IDamageable.IE
 		{
 			GameObject wgo = e.DamageInfo is null ? null : e.DamageInfo.Weapon;
 			WeaponIdentity( wgo, out var wid, out var wname );
-			_combat.OnDeath( victim, source, wid, wname, e.DamageInfo?.Hitbox?.Bone?.Name ?? "", e.DamageInfo?.Tags );
+			_combat.OnDeath( victim, source, wid, wname, e.DamageInfo?.Hitbox?.Bone?.Name ?? "", e.DamageInfo?.Hitbox?.Tags, e.DamageInfo?.Tags );
 		}
 		var previous = _death;
 		_death = e;
