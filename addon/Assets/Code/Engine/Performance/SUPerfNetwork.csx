@@ -65,10 +65,10 @@ public sealed class SUPerfNetwork
 		_known = true;
 	}
 
-	public void Advance( SuperuserHostState state, double now )
+	public bool Busy => _waiting is not null;
+	public void Advance( SuperuserHostState state, double now, double stop )
 	{
-		if ( _waiting is null ) return;
-		for ( int i = 0; i < 3 && _next < _waiting.Count; i++ ) Read( state, _waiting[_next++], now );
+		while ( _next < _waiting.Count && RealTime.NowDouble < stop ) Read( state, _waiting[_next++], now );
 		if ( _next < _waiting.Count ) return;
 		_waiting = null;
 		Connections = _rows;

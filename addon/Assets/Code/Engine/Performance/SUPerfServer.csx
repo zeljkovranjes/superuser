@@ -30,6 +30,8 @@ public sealed class SUPerfServer
 	public string AlertText = "Performance";
 	// Seconds of scanning, and of preparing pages, in one frame.
 	const double Slice = 0.00025;
+	// Refreshed once a second. Nearly every frame ends at this comparison.
+	double _limit = SUPerfFrames.DefaultLimit( -1 );
 	double _frameAt;
 	double _scriptAt;
 	double _physicsAt;
@@ -43,7 +45,8 @@ public sealed class SUPerfServer
 	SUPerfSurvey _scanning;
 	SUPerfSurvey _previousScan;
 	JsonArray _costs;
-	JsonObject _capture;
+	// Spikes still waiting for a scan that began after them.
+	readonly List<JsonObject> _captures = new List<JsonObject>();
 	double _lastEnd;
 	double _longest;
 	bool _outside;
@@ -123,7 +126,6 @@ public sealed class SUPerfServer
 	{
 		if ( _pending ) Dispatch( host.State );
 		if ( Job is not null ) SUPerfActions.Advance( host );
-		if ( Report is not null ) SUPerfActions.AdvanceReport( host );
 		if ( Transfer is not null )
 		{
 			if ( _viewers.ContainsKey( Transfer.Viewer.Id ) && _viewers[Transfer.Viewer.Id] == Transfer ) SUPerfActions.Transfer( host, Transfer );
@@ -132,18 +134,23 @@ public sealed class SUPerfServer
 		}
 		var now = RealTime.NowDouble;
 		if ( _start == 0 ) { Stages.Attach( host.Scene, this ); _start = now; return; }
-		if ( _scanning is null && (_capture is not null || _captured > 0 && (Survey is null || Survey.Time < _spikeTime) || _viewers.Count > 0 && (Survey is null || now - Survey.Time >= ScanSeconds)) )
+		// A struggling server spikes every second. Its spikes share a scan instead of keeping one running all the time.
+		if ( _scanning is null && (Survey is null || now - Survey.Time >= Math.Min( 2, ScanSeconds )) && (_captures.Count > 0 || _viewers.Count > 0 && (Survey is null || now - Survey.Time >= ScanSeconds)) )
 			_scanning = new SUPerfSurvey( host, now );
-		if ( _viewers.Count > 0 ) Network.Advance( host.State, now );
-		// Two slices share a frame, whatever the size of the map and however many are watching.
-		if ( _scanning is not null && _scanning.Advance( host, now + Slice ) )
+		// One spike a frame, so a module that reads spike 0 in its event gets the spike it was told about.
+		if ( _captures.Count > 0 && Survey is not null && _captures[0]["at"].GetValue<double>() <= Survey.Started ) Capture( host );
+		// One kind of work a frame, whatever the size of the map and however many are watching.
+		var stop = now + Slice;
+		var streaming = (_publishing is not null || _publish.Count > 0) && Survey is not null;
+		if ( Network.Busy ) Network.Advance( host.State, now, stop );
+		else if ( Report is not null && Frame % 3 == 0 ) SUPerfActions.AdvanceReport( host, stop );
+		else if ( streaming && (_scanning is null || Frame % 2 == 0) ) Stream( host, now, stop );
+		else if ( _scanning is not null && _scanning.Advance( host, stop ) )
 		{
 			_previousScan = Survey;
 			Survey = _scanning;
 			_scanning = null;
-			if ( _capture is not null ) Capture( host );
 		}
-		if ( (_publishing is not null || _publish.Count > 0) && Survey is not null ) Stream( host, now, RealTime.NowDouble + Slice );
 	}
 
 	// The time between frames includes the server's sleep. Only charge the active scene stage.
@@ -159,17 +166,15 @@ public sealed class SUPerfServer
 		var script = ScriptMs - _scriptAt;
 		_measuredScript += script;
 		_frames.Add( ms );
-		Distribution.Add( ms );
-		var target = host.Scene.FixedUpdateFrequency;
-		Budget = target > 0 ? 1000.0 / target : -1;
+		if ( _frames.Waiting >= 64 ) _frames.Flush( Distribution, now );
 		// Include sleep in the outside gap; it cannot be attributed to any particular RPC.
-		if ( gap > _captured && SUPerfFrames.Outside( gap, Budget, SpikeLimit ) )
+		if ( gap > _limit && gap > _captured && SUPerfFrames.Outside( gap, Budget, SpikeLimit ) )
 		{
 			_outside = true;
 			_captured = gap;
 			_spikeTime = now;
 		}
-		if ( ms > _captured && SUPerfFrames.Spike( ms, Budget, SpikeLimit ) )
+		if ( ms > _limit && ms > _captured && SUPerfFrames.Spike( ms, Budget, SpikeLimit ) )
 		{
 			_outside = false;
 			_captured = ms;
@@ -180,6 +185,9 @@ public sealed class SUPerfServer
 		}
 		var elapsed = now - _start;
 		if ( elapsed < 1 ) return;
+		var target = host.Scene.FixedUpdateFrequency;
+		Budget = target > 0 ? 1000.0 / target : -1;
+		_frames.Flush( Distribution, now );
 		Distribution.Roll( now, _frames );
 		if ( _viewers.Count > 0 ) Network.Begin();
 		else Network.Idle( now );
@@ -207,20 +215,22 @@ public sealed class SUPerfServer
 			if ( hooks.Rules.ContainsKey( "cooldownSec" ) ) Cooldown = hooks.Rules["cooldownSec"];
 			if ( hooks.Alert != "" ) AlertText = hooks.Alert;
 		}
+		_limit = SpikeLimit < 0 ? SUPerfFrames.DefaultLimit( Budget ) : SpikeLimit;
 		var avg = _frames.Total / _frames.Count;
 		var load = SUPerfFrames.Load( _frames.Total, elapsed );
 		if ( _captured > 0 )
 		{
-			if ( _capture is not null ) Capture( host );
-			_capture = MeasuredSpike();
-			_lastReason = _capture["cause"].ToString();
+			if ( _captures.Count == 8 ) Capture( host );
+			var spike = MeasuredSpike();
+			_lastReason = spike["cause"].ToString();
+			_captures.Add( spike );
 		}
 		History.Begin( now );
 		History.Set( 1, Ticks / elapsed );
 		History.Set( 2, target );
 		History.Set( 3, avg );
 		History.Set( 4, _frames.Peak );
-		History.Set( 5, _frames.P99 );
+		History.Set( 5, _frames.P99() );
 		History.Set( 6, _measuredScript / _frames.Count );
 		_measuredScript = 0;
 		var scanned = Survey is not null && !Stale( Survey, now );
@@ -249,11 +259,7 @@ public sealed class SUPerfServer
 		_longest = 0;
 		Stages.Clear();
 		_previous = Health;
-		if ( _captured > 0 )
-		{
-			_criticalUntil = now + 10;
-			if ( Survey is not null && Survey.Time >= _spikeTime ) Capture( host );
-		}
+		if ( _captured > 0 ) _criticalUntil = now + 10;
 		Health = SUPerfFrames.Health( load, 100, now < _criticalUntil, Warning );
 		if ( _previous != Health ) _pending = true;
 		_badSeconds = Warning > 0 && load > Warning ? _badSeconds + 1 : 0;
@@ -298,7 +304,7 @@ public sealed class SUPerfServer
 		}
 		spike["modules"] = _costs;
 		var game = Math.Max( 0, _captured - _spikeScript - _spikePhysics );
-		var window = History.Length( 60 );
+		var window = History.Length( 20 );
 		var normalPhysics = Math.Max( 0, History.Bucket( 0, window, 21, false ) );
 		var normalScript = Math.Max( 0, History.Bucket( 0, window, 6, false ) );
 		var normalGame = Math.Max( 0, History.Bucket( 0, window, 3, false ) - normalPhysics - normalScript );
@@ -315,9 +321,9 @@ public sealed class SUPerfServer
 
 	void Capture( SuperuserHost host )
 	{
-		var spike = _capture;
-		_capture = null;
-		if ( Survey is null || Survey.Time < spike["at"].GetValue<double>() )
+		var spike = _captures[0];
+		_captures.RemoveAt( 0 );
+		if ( Survey is null || Survey.Started < spike["at"].GetValue<double>() )
 		{
 			spike["limited"] = JsonValue.Create( true );
 			spike["clusters"] = new JsonArray();

@@ -323,13 +323,12 @@ public static class SUPerfActions
 	static bool MayExport( SuperuserHostState state, SUPerfLease lease ) => lease.Viewer.IsActive && state.FindPlayer( lease.Actor ) == lease.Viewer &&
 		state.Has( lease.Actor, SuperuserPermissions.PerformanceExport ) && state.Has( lease.Actor, SuperuserPermissions.PerformanceView );
 
-	public static void AdvanceReport( SuperuserHost host )
+	public static void AdvanceReport( SuperuserHost host, double stop )
 	{
 		var server = host.State.Performance;
 		var report = server.Report;
 		if ( !MayExport( host.State, report.Lease ) ) { Close( host, report, SuperuserCommandResult.Refused( "cancelled", "Access changed." ) ); return; }
 		if ( host.Vanished != report.Hidden ) { Close( host, report, SuperuserCommandResult.Refused( "cancelled", "The player list changed. Export again." ) ); return; }
-		var stop = RealTime.NowDouble + 0.0004;
 		while ( RealTime.NowDouble < stop )
 		{
 			if ( report.Open )

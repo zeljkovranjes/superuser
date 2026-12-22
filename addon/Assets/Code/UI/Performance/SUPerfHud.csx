@@ -60,7 +60,8 @@ public sealed class SUPerfHud : Sandbox.UI.Panel
 		}
 		var client = Host.PerfClient;
 		var snapshot = client.Snapshot;
-		if ( snapshot is null || _revision == client.Revision ) return;
+		// Another tab's page has no chart or gauges until the host learns that the HUD is open.
+		if ( snapshot is null || snapshot["custom"] is null || _revision == client.Revision ) return;
 		_revision = client.Revision;
 		var latest = snapshot["now"];
 		var fps = client.Local is null ? "—" : Math.Round( client.Local.At( 0, 1 ) ).ToString();

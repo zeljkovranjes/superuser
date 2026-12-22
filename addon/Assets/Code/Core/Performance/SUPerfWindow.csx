@@ -82,31 +82,40 @@ public sealed class SUPerfWindow
 
 public sealed class SUPerfFrames
 {
-	// Keep the highest 1% plus one, in descending order, instead of sorting a frame array on each roll.
-	double[] _high = new double[41];
+	List<double> _samples = new List<double>();
+	int _flushed;
 	public double Total;
+	public double Peak;
 	public int Count;
-	public double Peak => _high[0];
-	public double P99 => Count == 0 || Count >= 4100 ? -1 : _high[Count / 100];
 	public void Add( double ms )
 	{
 		Total += ms;
-		var index = Math.Min( Count++, _high.Length - 1 );
-		if ( index == _high.Length - 1 && ms <= _high[index] ) return;
-		while ( index > 0 && ms > _high[index - 1] )
-		{
-			_high[index] = _high[index - 1];
-			index--;
-		}
-		_high[index] = ms;
+		Count++;
+		if ( ms > Peak ) Peak = ms;
+		if ( Count <= 4000 ) _samples.Add( ms );
+	}
+
+	public int Waiting => _samples.Count - _flushed;
+	// Frames reach the histograms in batches: one hot loop costs far less than a visit every frame.
+	public void Flush( SUPerfDistribution distribution, double now )
+	{
+		while ( _flushed < _samples.Count ) distribution.Add( now, _samples[_flushed++] );
+	}
+
+	public double P99()
+	{
+		if ( Count == 0 || Count > 4000 ) return -1;
+		_samples.Sort();
+		return _samples[Count - 1 - Count / 100];
 	}
 
 	public void Clear()
 	{
+		_samples.Clear();
+		_flushed = 0;
 		Count = 0;
 		Total = 0;
-		_high[0] = 0;
-		_high[_high.Length - 1] = 0;
+		Peak = 0;
 	}
 
 	public static double DefaultLimit( double budget ) => Math.Max( budget, 1000.0 / 60 ) * 1.5;

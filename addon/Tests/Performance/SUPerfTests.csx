@@ -13,10 +13,10 @@ public static class SUPerfTests
 		if ( history.Length( 60 ) != 45 ) failures.Add( "Gaps counted as live samples." );
 		var frames = new SUPerfFrames();
 		for ( int i = 1; i <= 100; i++ ) frames.Add( i );
-		if ( frames.Peak != 100 || frames.P99 != 99 ) failures.Add( "P99 included the 1% outlier." );
+		if ( frames.Peak != 100 || frames.P99() != 99 ) failures.Add( "P99 included the 1% outlier." );
 		frames.Clear();
 		frames.Add( 2 );
-		if ( frames.P99 != 2 || SUPerfFrames.Spike( 30, 20, -1 ) || !SUPerfFrames.Spike( 31, 20, -1 ) || SUPerfFrames.Spike( 100, 20, 0 ) || !SUPerfFrames.Spike( 10, 20, 9 ) ) failures.Add( "Spike threshold, equality or reset is incorrect." );
+		if ( frames.P99() != 2 || SUPerfFrames.Spike( 30, 20, -1 ) || !SUPerfFrames.Spike( 31, 20, -1 ) || SUPerfFrames.Spike( 100, 20, 0 ) || !SUPerfFrames.Spike( 10, 20, 9 ) ) failures.Add( "Spike threshold, equality or reset is incorrect." );
 		if ( SUPerfPolicy.Permission( "highlight" ) != SuperuserPermissions.PerformanceAct ) failures.Add( "Viewers may not mark locations." );
 		if ( !SUPerfFrames.Outside( 52, 10, -1 ) || SUPerfFrames.Outside( 20, 10, 1 ) || SUPerfFrames.Spike( 22, 10, -1 ) || SUPerfFrames.Load( 125, 1.25 ) != 10 ) failures.Add( "Load or idle time was confused with tick duration." );
 		var hitch = new JsonObject();
@@ -51,7 +51,7 @@ public static class SUPerfTests
 			{
 				var duration = j == 1 && i < 2 ? 70 : j;
 				frames.Add( duration );
-				distribution.Add( duration );
+				distribution.Add( j * 100, duration );
 			}
 			distribution.Roll( j * 100, frames );
 		}
