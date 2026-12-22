@@ -3,6 +3,28 @@ public sealed class SBChatLayout
 {
 	public const string Keys = "anchor,margin,width,maxHeight,background,opacity,border,radius,font,fontSize,lineSpacing,fade,avatar,compact,accents,tabs,placeholder,counter,switcher,visibleRows,fadeTime,groupSeconds,movable,rich,completion,media,mediaHosts,mediaMB,mediaCooldown,wheelKey,rankColor";
 	const int Positional = 19;
+	static readonly string[] Fields = Keys.Split( ',' );
+
+	static string Argument( SBView spec, int index ) => index >= Positional || spec.Args.ContainsKey( Fields[index] ) ? Fields[index] : index.ToString();
+
+	// Only settings actually read by the initial layout and carried by the typed document
+	// transfer ownership to the studio. Other settings on the same module remain live.
+	public static bool Covers( SBProgram program, string setting )
+	{
+		if ( program.Gui?.Designs is null || !program.Capabilities.Contains( "gui.chatPreview" ) ) return false;
+		foreach ( var spec in program.Ui )
+		{
+			if ( spec.Kind != "ui.chatbox" ) continue;
+			var value = "settings." + setting;
+			for ( int i = 0; i < Fields.Length; i++ )
+			{
+				var arg = Argument( spec, i );
+				if ( spec.Args.ContainsKey( arg ) && spec.Args[arg] == value && program.Gui.Designs.Fields.ContainsKey( Fields[i] ) ) return true;
+			}
+			return false;
+		}
+		return false;
+	}
 	public const string DefaultMediaHosts = "giphy.com,media.giphy.com,imgur.com,i.imgur.com,cdn.discordapp.com,media.discordapp.net,steamuserimages-a.akamaihd.net";
 	public const int MaxChannels = 16;
 	public const int MaxPanelWidth = 880;
@@ -41,6 +63,31 @@ public sealed class SBChatLayout
 	public float MediaCooldown;
 	public string WheelKey;
 	public bool RankColor;
+	public SBChatSurface Surface;
+	public bool Picker => Media && Surface.Gifs && Surface.Get( "picker" ) != "false";
+
+	// A personal fallback changes presentation only. Retain all server controls on links,
+	// delivery and input even when a player switches off a custom theme.
+	public static SBView DefaultLook( SBView spec )
+	{
+		var result = new SBView { Kind = spec.Kind };
+		result.Args["surface"] = "true";
+		result.Args["anchor"] = "platform";
+		result.Args["background"] = "glass";
+		result.Args["compact"] = "true";
+		result.Args["fontSize"] = "13";
+		result.Args["radius"] = "10";
+		result.Args["lineSpacing"] = "2";
+		result.Args["tabs"] = "false";
+		result.Args["counter"] = "false";
+		result.Args["visibleRows"] = "16";
+		result.Args["fadeTime"] = "0.3";
+		result.Args["rankColor"] = "true";
+		result.Args["placeholder"] = "Type a message...";
+		foreach ( var key in "rich,completion,media,mediaHosts,mediaMB,mediaCooldown,gifs,images,picker,reactions,playback,still,enlarge,collapse,imageCount,wheelKey,movable,part.17.when".Split( ',' ) )
+			if ( spec.Args.ContainsKey( key ) ) result.Args[key] = spec.Args[key];
+		return result;
+	}
 
 	public SBChatLayout( SBView spec )
 	{
@@ -82,6 +129,8 @@ public sealed class SBChatLayout
 		MediaCooldown = view.Number( "mediaCooldown", -1, 6f, 0f, 120f );
 		WheelKey = QuickKey( view.Arg( "wheelKey", -1, "" ) );
 		RankColor = view.Arg( "rankColor", -1, "" ) == "true";
+		Surface = new SBChatSurface( spec );
+		Media = Media && (Surface.Gifs || Surface.Images);
 	}
 
 	// Do not accept a script-supplied action, modifier, text key chord or the chat and cancel shortcuts.
@@ -125,11 +174,10 @@ public sealed class SBChatLayout
 	public static JsonObject Project( SBView spec, Dictionary<string, string> values )
 	{
 		var result = new JsonObject();
-		var keys = Keys.Split( ',' );
-		for ( int i = 0; i < keys.Length; i++ )
+		for ( int i = 0; i < Fields.Length; i++ )
 		{
-			var name = keys[i];
-			var key = i >= Positional || spec.Args.ContainsKey( name ) ? name : i.ToString();
+			var name = Fields[i];
+			var key = Argument( spec, i );
 			if ( !spec.Args.ContainsKey( key ) ) continue;
 			var value = spec.Args[key];
 			if ( value.StartsWith( "settings." ) )
@@ -149,8 +197,9 @@ public sealed class SBChatLayout
 	{
 		var spec = new SBView();
 		spec.Kind = "ui.chatbox";
-		foreach ( var key in Keys.Split( ',' ) )
+		foreach ( var key in Fields )
 			if ( root.ContainsKey( key ) ) spec.Args[key] = SuperuserJson.Text( root, key, Limit( key ), "chatbox" );
+		SBChatSurface.Read( root, spec );
 		return spec;
 	}
 }

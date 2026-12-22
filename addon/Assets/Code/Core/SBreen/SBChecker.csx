@@ -83,6 +83,13 @@ public sealed class SBChecker
 		Program.Gui.Validate( Program );
 		if ( menus is not null ) foreach ( var node in menus ) SBMenuCatalog.Check( this, node );
 		foreach ( var pin in Program.Imports.Values ) if ( pin.EndsWith( "+" ) ) Program.MinSuperuser = SBProgram.Platform;
+		foreach ( var style in Program.Gui.Styles.Values )
+			if ( style.ContainsKey( "line-height" ) || style.ContainsKey( "text-stroke" ) ) Program.MinSuperuser = SBSurfaceCatalog.Build;
+		foreach ( var capability in Program.Capabilities )
+		{
+			var key = capability.StartsWith( "events." ) ? capability.Substring( 7 ) : capability;
+			if ( SBCatalog.Find( key )?.Since == SBSurfaceCatalog.Build ) { Program.MinSuperuser = SBSurfaceCatalog.Build; break; }
+		}
 		Promises();
 		// List bindings are declarations and can follow their consumers, even in a different file.
 		if ( _matches is null ) return;
@@ -656,7 +663,7 @@ public sealed class SBChecker
 			_command.ObservationAction = name;
 			return;
 		}
-		if ( name.StartsWith( "stats." ) )
+		if ( name.StartsWith( "stats." ) && name != "stats.expose" && name != "stats.publish" )
 		{
 			if ( spec.Result != "void" )
 			{
@@ -813,6 +820,16 @@ public sealed class SBChecker
 		if ( name == "gui.image" ) Capability( "domain:" + Program.Gui.Image( node.Children[0] ) );
 		if ( name == "gui.push" || name == "gui.pushAll" ) Program.Gui.TrackPush( node );
 		if ( name == "game.property" ) SBMenuCatalog.Property( this, node );
+		if ( name == "stats.expose" ) SBPublicStore.Check( this, node );
+		if ( name == "gui.schema" || name == "gui.preset" || name == "gui.gate" || name == "gui.template" )
+		{
+			if ( _event != "gui.open" ) throw new Exception( node.Site.At + "Declare " + name + " in gui.open." );
+			if ( name == "gui.gate" ) Program.Gui.Gate( node );
+			else if ( name == "gui.template" ) Program.Gui.Template( node );
+			else (Program.Gui.Designs ??= new SBDesignSchema { Module = Program.Id, Version = Program.Version }).Declare( node );
+		}
+		if ( name == "gui.edit" && _event != "gui.click" && _event != "gui.change" && _event != "gui.drag" && _event != "gui.submit" )
+			throw new Exception( node.Site.At + "Only edit a document in response to a workbench gesture." );
 		if ( _command is not null && _command.Bulk ) SBBulkPolicy.Check( _command, spec, node.Site );
 		if ( spec.Context == "http" || name == "ui.web_view" )
 		{

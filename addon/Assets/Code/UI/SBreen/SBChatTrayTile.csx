@@ -18,6 +18,11 @@ public sealed class SBChatTrayTile : Sandbox.UI.Panel
 	string _guardedUrl = "";
 	System.Action<Texture, bool> _receive;
 	Sandbox.UI.Panel _picture;
+	Sandbox.UI.Panel _zoom;
+	Texture _loaded;
+	bool _concealed;
+	bool _fixed;
+	float _cropWidth;
 	Sandbox.UI.Label _notice;
 	SuperuserIconButton _star;
 	public string Caption = "";
@@ -41,6 +46,20 @@ public sealed class SBChatTrayTile : Sandbox.UI.Panel
 			_notice = AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( _gif ? "Loading GIF..." : "Loading image..." ), "sb-media-notice" ) );
 			_notice.IsRich = false;
 			if ( picker is null ) AddChild( new Sandbox.UI.Label( "[GIF]", "sb-media-badge" ) );
+			var design = view.Layout.Surface;
+			_fixed = design.CustomPicture && picker is null;
+			if ( design.Enabled && picker is null && !_fixed ) AddClass( "natural-size" );
+			if ( _fixed )
+			{
+				_concealed = design.Get( "collapse" ) == "true";
+				AddClass( "reserved" );
+				SetClass( "concealed", _concealed );
+				if ( _concealed ) _notice.Text = SuperuserLocale.Text( _gif ? "Show GIF" : "Show image" );
+				Style.Width = Sandbox.UI.Length.Pixels( design.ImageWidth );
+				Style.MaxHeight = Sandbox.UI.Length.Pixels( design.ImageHeight );
+				Style.Height = Sandbox.UI.Length.Pixels( _concealed ? 28 : design.ImageHeight );
+				SBChatPaint.Apply( this, design, SBChatSurface.Picture );
+			}
 		}
 		else
 		{
@@ -79,7 +98,42 @@ public sealed class SBChatTrayTile : Sandbox.UI.Panel
 	public void Pick()
 	{
 		if ( !_view.Typing ) return;
-		if ( _picker is null && _image ) _view.LinkMenu( _id );
+		if ( _concealed )
+		{
+			_concealed = false;
+			RemoveClass( "concealed" );
+			Style.Height = Sandbox.UI.Length.Pixels( _view.Layout.Surface.ImageHeight );
+			_notice.Text = SuperuserLocale.Text( _gif ? "Loading GIF..." : "Loading image..." );
+			_view.MediaResized();
+			Request();
+		}
+		else if ( _picker is null && _ready && _image && _view.Layout.Surface.Get( "enlarge" ) == "true" )
+		{
+			var layer = SuperuserLayer.Open( _view, true );
+			layer.RememberFocus();
+			var frame = layer.AddChild<Sandbox.UI.Panel>();
+			frame.Style.Width = Sandbox.UI.Length.Percent( 80 );
+			frame.Style.Height = Sandbox.UI.Length.Percent( 80 );
+			frame.Style.Set( "align-items", "center" );
+			frame.Style.Set( "justify-content", "center" );
+			_zoom = frame.AddChild<Sandbox.UI.Panel>();
+			_zoom.Style.Width = Sandbox.UI.Length.Percent( 100 );
+			_zoom.Style.Height = Sandbox.UI.Length.Percent( 100 );
+			_zoom.Style.SetBackgroundImage( _loaded );
+			_zoom.Style.Set( "background-repeat", "no-repeat" );
+			_zoom.Style.Set( "background-size", _atlas ? "400% 400%" : "contain" );
+			_zoom.Style.Set( "background-position", _atlas ? "left top" : "center" );
+			if ( _atlas )
+			{
+				var width = MathF.Min( Screen.Width * 0.75f, Screen.Height );
+				_zoom.Style.Width = Sandbox.UI.Length.Pixels( width * ScaleFromScreen );
+				_zoom.Style.Height = Sandbox.UI.Length.Pixels( width * 0.75f * ScaleFromScreen );
+			}
+			System.Action close = () => { SuperuserLayer.CloseTop( _view.Parent ); _view.FocusInput(); };
+			frame.AddEventListener( "onclick", close );
+			_frame = -1;
+		}
+		else if ( _picker is null && _image ) _view.LinkMenu( _id );
 		else if ( _picker is not null && _ready ) _picker.Pick( _id, _image );
 	}
 
@@ -90,23 +144,43 @@ public sealed class SBChatTrayTile : Sandbox.UI.Panel
 		Pick();
 	}
 
+	protected override void OnRightClick( Sandbox.UI.MousePanelEvent e )
+	{
+		base.OnRightClick( e );
+		if ( !_image || _picker is not null || !_view.Typing ) return;
+		e.StopPropagation();
+		_view.LinkMenu( _id );
+	}
+
 	void Collapse()
 	{
-		var compact = _picker is null && !_view.Typing && _gif && !_failed && _prefs.Collapse;
+		var compact = _picker is null && !_view.Typing && _gif && (!_failed || _fixed) && _prefs.Collapse;
 		if ( compact == _collapsed ) return;
 		_view.MediaResized();
 		_collapsed = compact;
 		SetClass( "collapsed", compact );
+		if ( _fixed ) Style.Height = Sandbox.UI.Length.Pixels( compact || _concealed ? 28 : _view.Layout.Surface.ImageHeight );
 	}
 
 	public void Receive( Texture texture, bool oversize )
 	{
 		_timeout = 0f;
-		if ( _picker is null ) _view.MediaResized();
+		if ( _picker is null && !_fixed ) _view.MediaResized();
+		var design = _view.Layout.Surface;
+		if ( texture is not null && (texture.Width == 960 && texture.Height == 720 ? !design.Gifs : !design.Images) ) texture = null;
 		RemoveClass( "pending" );
 		if ( texture is null )
 		{
 			_failed = true;
+			if ( _fixed )
+			{
+				_view.MediaResized();
+				RemoveClass( "reserved" );
+				Style.Height = null;
+				Style.Width = null;
+				Style.MaxHeight = null;
+				_fixed = false;
+			}
 			_notice.Text = SuperuserLocale.Text( oversize ? "Image exceeds the media limits." : "Image unavailable" );
 			if ( _picker is null ) _notice.Text += " · " + SBWebPolicy.Host( _id );
 			AddClass( "failed" );
@@ -119,6 +193,8 @@ public sealed class SBChatTrayTile : Sandbox.UI.Panel
 		_atlas = texture.Width == 960 && texture.Height == 720;
 		_gif = _atlas;
 		SetClass( "atlas", _atlas );
+		_loaded = texture;
+		if ( _fixed && !_atlas && design.Get( "imageFit" ) == "Crop" ) _picture.Style.Set( "background-size", "cover" );
 		_picture.Style.SetBackgroundImage( texture );
 		if ( _atlas && _picker is not null && _prefs.Starred( _id ) ) Star();
 		Collapse();
@@ -137,7 +213,7 @@ public sealed class SBChatTrayTile : Sandbox.UI.Panel
 	// and picker cells use the same bounded loader, but only when scrolled into view.
 	public void Request()
 	{
-		if ( _collapsed || _asked || _failed || _view.Previewing ) return;
+		if ( _concealed || _collapsed || _asked || _failed || _view.Previewing ) return;
 		if ( _timeout == 0f )
 		{
 			_guardedUrl = SBMediaClient.Url( _id, _view.Layout );
@@ -152,8 +228,8 @@ public sealed class SBChatTrayTile : Sandbox.UI.Panel
 		base.Tick();
 		if ( !_image || _view.Previewing ) return;
 		if ( _view.Typing && HasHovered && (_atlas || _prefs.Starred( _id )) ) Star();
-		if ( _failed ) return;
 		if ( _gif ) Collapse();
+		if ( _failed || _concealed ) return;
 		if ( _timeout > 0f && RealTime.Now >= _timeout )
 		{
 			SBChatTrayMedia.Forget( this, _guardedUrl );
@@ -163,12 +239,32 @@ public sealed class SBChatTrayTile : Sandbox.UI.Panel
 		if ( _asked && _timeout > 0f ) { SBChatTrayMedia.Poll( _guardedUrl ); return; }
 		if ( _collapsed || _asked && !_atlas || !OnScreen() ) return;
 		if ( !_asked ) { Request(); return; }
-		var frame = (int)(RealTime.Now * 8f) % 16;
+		var design = _view.Layout.Surface;
+		if ( _fixed && Box.Rect.Width != _cropWidth )
+		{
+			_cropWidth = Box.Rect.Width;
+			var width = _cropWidth * ScaleFromScreen;
+			var height = Box.Rect.Height * ScaleFromScreen;
+			var crop = design.Get( "imageFit" ) == "Crop";
+			var w = crop ? MathF.Max( width, height * 4 / 3 ) : MathF.Min( width, height * 4 / 3 );
+			_picture.Style.Width = Sandbox.UI.Length.Pixels( w );
+			_picture.Style.Height = Sandbox.UI.Length.Pixels( w * 0.75f );
+			_picture.Style.Left = Sandbox.UI.Length.Pixels( (width - w) * 0.5f );
+			_picture.Style.Top = Sandbox.UI.Length.Pixels( (height - w * 0.75f) * 0.5f );
+		}
+		var zoom = _zoom is not null && _zoom.IsValid && !_zoom.IsDeleting;
+		var paused = _picker is null && design.Enabled && (!_view.Typing && design.Get( "still" ) == "true" || !zoom && design.Get( "playback" ) == "Hover" && !HasHovered);
+		var frame = paused ? 0 : (int)(RealTime.Now * 8f) % 16;
 		if ( _frame == frame ) return;
 		_frame = frame;
 		// Only the background moves. A four-times oversized child changes scroll bounds.
 		_picture.Style.BackgroundPositionX = Sandbox.UI.Length.Percent( -(frame % 4) * 100f );
 		_picture.Style.BackgroundPositionY = Sandbox.UI.Length.Percent( -(frame / 4) * 100f );
+		if ( zoom )
+		{
+			_zoom.Style.BackgroundPositionX = _picture.Style.BackgroundPositionX;
+			_zoom.Style.BackgroundPositionY = _picture.Style.BackgroundPositionY;
+		}
 	}
 
 	public override void OnDeleted()

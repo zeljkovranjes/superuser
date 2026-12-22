@@ -118,6 +118,61 @@ public sealed class SuperuserSandboxScoreboard : SBRosterGame
 			if ( pawn.Network.Owner is not null && !pawn.GameObject.IsDestroyed ) _pawns[pawn.Network.Owner.Id] = pawn;
 	}
 
+	SuperuserPropProtectionNet _sharing;
+
+	static readonly string[] PublicFields = new string[] { "health", "maxHealth", "armor", "ammo", "reserve", "weapon", "speed", "team", "kills", "deaths", "buddy" };
+	public override string[] PublicKeys() => PublicFields;
+
+	public override string BuddyVersion( Scene scene )
+	{
+		if ( !_sharing.IsValid() ) _sharing = SuperuserPropProtectionNet.Find( scene );
+		return !_sharing.IsValid() || !_sharing.IsRunning || _sharing.State.BuddiesProblem is not null ? null : _sharing.Buddies;
+	}
+
+	public override SuperuserPropProtectionBuddies Buddies() => _sharing.State.Buddies;
+
+	public override void PublicRead( SuperuserHost host, Connection connection, GameObject body, SBPublicRow row, SBPublicKeys keys )
+	{
+		var hot = keys.Hot;
+		if ( (hot & 192) != 0 && _data.ContainsKey( connection.Id ) )
+		{
+			var data = _data[connection.Id];
+			if ( keys.Number( SBPublicRow.Kills ) ) row.Number( SBPublicRow.Kills, data.Kills );
+			if ( keys.Number( SBPublicRow.Deaths ) ) row.Number( SBPublicRow.Deaths, data.Deaths );
+		}
+		if ( body is null ) return;
+		var player = body.GetComponent<Player>();
+		if ( !player.IsValid() || !player.Active ) return;
+		if ( keys.Team )
+		{
+			var team = SBRosterGame.PublicTeam( body );
+			if ( team != "" ) row.Set( "team", team );
+		}
+		if ( keys.MaxHealth && player.MaxHealth > 0 ) row.Set( "maxHealth", SuperuserArgumentParser.Format( Math.Round( player.MaxHealth ) ) );
+		var speed = -1f;
+		if ( (hot & 16) != 0 )
+		{
+			var physics = player.Controller?.Body;
+			if ( physics.IsValid() ) speed = physics.Velocity.Length;
+		}
+		var ammo = -1;
+		var reserve = -1;
+		if ( keys.Weapon || (hot & 12) != 0 )
+		{
+			var gun = player.GetComponent<PlayerInventory>()?.ActiveWeapon;
+			if ( gun.IsValid() )
+			{
+				if ( keys.Weapon ) row.Set( "weapon", SBWorldSignalSandbox.Label( gun.GameObject.Name ) );
+				if ( (hot & 12) != 0 && gun.UsesAmmo )
+				{
+					if ( (hot & 8) != 0 ) reserve = gun.Ammo1;
+					if ( (hot & 4) != 0 ) ammo = gun.UsesClips ? gun.Clip1 : gun.Ammo1;
+				}
+			}
+		}
+		if ( (hot & 31) != 0 ) row.Vitals( (hot & 1) != 0 ? player.Health : -1, (hot & 2) != 0 ? player.Armour : -1, ammo, reserve, speed );
+	}
+
 	public override void Read( SuperuserHost host, Connection connection )
 	{
 		var key = connection.Id;

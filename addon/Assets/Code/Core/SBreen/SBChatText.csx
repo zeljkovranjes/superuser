@@ -65,6 +65,34 @@ public static class SBChatText
 			|| command == "asay" || command == "report" || command == "reports";
 	}
 	public static bool Prefix( string prefix ) => prefix is not null && prefix.Length == 1 && "@#$%&*+-.:;=?^_|~".Contains( prefix );
+	// A space explicitly addresses a channel, even when the body is only punctuation.
+	// Without that delimiter, keep smileys such as :) as ordinary text.
+	public static bool Shortcut( string text, HashSet<string> claimed )
+	{
+		if ( text.Length < 2 || !claimed.Contains( text.Substring( 0, 1 ) ) ) return false;
+		if ( char.IsWhiteSpace( text[1] ) ) return true;
+		for ( int i = 1; i < text.Length; i++ ) if ( char.IsLetterOrDigit( text[i] ) || char.IsSurrogate( text[i] ) ) return true;
+		return false;
+	}
+
+	public static void Remember( SBDesignMetadata metadata, SBDesign before, SBDesign published )
+	{
+		if ( before is null ) return;
+		var retired = metadata.Get( "retired" );
+		for ( int i = 0; i < SBChatLayout.MaxChannels; i++ )
+		{
+			var key = "route." + i + ".";
+			var prefix = before.Get( key + "prefix" );
+			if ( Prefix( prefix ) && before.Get( key + "name" ) != "" && !retired.Contains( prefix ) ) retired.Add( prefix );
+		}
+		for ( int i = 0; i < SBChatLayout.MaxChannels; i++ )
+		{
+			var key = "route." + i + ".";
+			if ( published.Get( key + "name" ) != "" ) retired.Remove( published.Get( key + "prefix" ) );
+		}
+		while ( retired.Count > 32 ) retired.RemoveAt( 0 );
+		metadata.Set( "retired", retired );
+	}
 	public static bool Channel( string name ) => SuperuserKey.IsValid( name ) && name.Length <= 20 && !name.Contains( "." )
 		&& name != "all" && name != "system" && name != "public" && name != "private";
 

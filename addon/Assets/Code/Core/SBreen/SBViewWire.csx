@@ -69,7 +69,7 @@ public sealed class SBViewWire
 	static bool Known( string kind )
 	{
 		return Container( kind ) || SBPanelRules.Known( kind ) || kind == "ui.variant" || kind == "ui.attribute" || kind == "ui.assignments" || kind == "ui.statEditor"
-			|| kind == "ui.layoutEditor" || kind == "ui.readerEditor" || kind == "ui.markup" || kind == "ui.records" || kind == "ui.settings" || kind == "ui.settingsSave"
+			|| kind == "ui.layoutEditor" || kind == "ui.readerEditor" || kind == "ui.workbench" || kind == "ui.markup" || kind == "ui.records" || kind == "ui.settings" || kind == "ui.settingsSave"
 			|| kind == "ui.slot" || kind == "ui.contextAction" || kind == "ui.playerBadge" || kind == "ui.playerAction" || kind == "ui.stat" || kind == "ui.table"
 			|| kind == "ui.callout" || kind == "ui.divider" || kind == "ui.badge" || kind == "ui.button" || kind == "ui.input"
 			|| kind == "ui.toggle" || kind == "ui.select" || kind == "ui.colorPicker" || kind == "ui.copyChip" || kind == "ui.richText"
@@ -176,6 +176,7 @@ public sealed class SBViewWire
 		var pairs = SuperuserJson.Texts( json, "args", 50, MaxText, "view" );
 		for ( int i = 0; i < pairs.Count; i += 2 ) node.Spec.Args[pairs[i]] = pairs[i + 1];
 		if ( node.Kind == "ui.webView" && SBWebPolicy.Host( node.Arg( "url", 0, "" ) ) == "" ) return null;
+		if ( node.Kind == "ui.workbench" && (depth != 1 || !SBParser.IsId( node.Surface ) || !node.Arg( "perm", -1, "" ).StartsWith( module + "." )) ) return null;
 		if ( SBPanelRules.Extended( node.Spec ) && SBPanelRules.Error( node, null ) != "" ) return null;
 		node.BindCommand();
 		if ( node.Kind == "ui.slot" ) node.Slot = SuperuserJson.Text( json, "slot", 166, "view" );
@@ -184,10 +185,16 @@ public sealed class SBViewWire
 		{
 			var children = SuperuserJson.Array( json, "children", MaxNodes, "view" );
 			node.Children = new List<SBViewWire>();
+			var workbench = false;
 			for ( int i = 0; i < children.Count; i++ )
 			{
 				var child = Read( SuperuserJson.Item( children, i, "view" ), module, depth + 1 );
 				if ( child is null || (node.Kind == "ui.collection") != (child.Kind == "ui.variant" || child.Kind == "ui.attribute") ) return null;
+				if ( child.Kind == "ui.workbench" )
+				{
+					if ( workbench || node.Kind != "ui.page" || child.Arg( "perm", -1, "" ) != node.Arg( "perm", -1, "" ) ) return null;
+					workbench = true;
+				}
 				node.Children.Add( child );
 			}
 		}

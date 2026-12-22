@@ -54,6 +54,10 @@ public static class SBGuiCss
 			case "white-space": return SBGuiSurface.In( value, "normal nowrap pre pre-wrap" );
 			case "text-overflow": return value == "ellipsis" || value == "clip";
 			case "font-size": return Px( value, 6, 192 );
+			case "line-height": return Px( value, 6, 256 );
+			case "text-stroke":
+				var outline = value.Split( ' ' );
+				return outline.Length == 2 && Px( outline[0], 0, 8 ) && Paint( outline[1] );
 			case "letter-spacing": return Px( value, -8, 32 );
 			case "font-family": return value == "Inter" || SBMarkupCss.Problem( name, value ) == "";
 			case "flex-direction": case "flex-grow": case "flex-shrink": case "font-weight": case "text-align": case "align-items": case "justify-content":
@@ -82,7 +86,7 @@ public static class SBGuiCss
 
 	static bool Number( string value, string suffix, double low, double high )
 	{
-		if ( !value.EndsWith( suffix ) || value.Length <= suffix.Length || value.Length > 16 ) return false;
+		if ( !value.EndsWith( suffix ) || value.Length <= suffix.Length || value.Length > 24 ) return false;
 		var text = value.Substring( 0, value.Length - suffix.Length );
 		if ( !SuperuserArgumentParser.IsNumber( text ) ) return false;
 		var n = SuperuserArgumentParser.ReadNumber( text );

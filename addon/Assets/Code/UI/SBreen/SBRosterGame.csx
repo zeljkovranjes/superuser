@@ -24,13 +24,26 @@ public class SBRosterGame
 		Team = TeamName( adapter is null ? null : adapter.Body( connection ) );
 	}
 
+	// Other games may have hidden teams and confidential health. Only an actual integration can opt in.
+	static readonly string[] Empty = new string[0];
+	public virtual string[] PublicKeys() => Empty;
+	public virtual string BuddyVersion( Scene scene ) => null;
+	public virtual SuperuserPropProtectionBuddies Buddies() => null;
+	public virtual void PublicRead( SuperuserHost host, Connection connection, GameObject body, SBPublicRow row, SBPublicKeys keys ) { }
+
 	public static string TeamName( GameObject body )
+	{
+		var name = PublicTeam( body );
+		return name != "" ? name : SuperuserLocale.Text( "Players" );
+	}
+
+	public static string PublicTeam( GameObject body )
 	{
 		if ( body is not null && body.IsValid() )
 		{
 			foreach ( var tag in body.Tags.TryGetAll() )
 				if ( tag.Length > 5 && tag.StartsWith( "team_" ) ) return SBChatText.Clean( tag.Substring( 5 ), 48 );
 		}
-		return SuperuserLocale.Text( "Players" );
+		return "";
 	}
 }

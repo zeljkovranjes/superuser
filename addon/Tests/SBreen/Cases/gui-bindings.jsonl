@@ -1,0 +1,11 @@
+{"fn":"gui.gate","script":"SBGuiBindingTests.Draw","expect":"pass"}
+{"fn":"gui.use","script":"SBGuiBindingTests.Draw","expect":"pass"}
+{"fn":"gui.portrait","script":"SBGuiBindingTests.Draw","expect":"pass"}
+{"fn":"gui.styled","script":"SBGuiBindingTests.Draw","expect":"pass"}
+{"fn":"gui.value","script":"SBGuiBindingTests.Draw","expect":"pass"}
+{"fn":"gui.format","script":"SBGuiBindingTests.Draw","expect":"pass"}
+{"fn":"gui.segments","script":"SBGuiBindingTests.Draw","expect":"pass"}
+{"fn":"gui.css","script":"SBGuiBindingTests.Draw","expect":"pass"}
+{"fn":"gui.line","script":"SBGuiBindingTests.Draw","expect":"pass"}
+{"fn":"gui.grip","script":"SBGuiBindingTests.Draft","expect":"pass"}
+{"fn":"gui.drag","script":"SBGuiBindingTests.Draft","expect":"pass"}

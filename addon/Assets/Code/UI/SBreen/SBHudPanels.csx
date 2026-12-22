@@ -8,11 +8,13 @@ public sealed class SBHudPanels
 	HashSet<string> _found = new HashSet<string>();
 	HashSet<string> _warned = new HashSet<string>();
 	List<SBHudLease> _leases = new List<SBHudLease>();
+	HashSet<Sandbox.UI.Panel> _masked = new HashSet<Sandbox.UI.Panel>();
 	Sandbox.UI.Panel _outline;
 	double _until;
 	double _next;
 	double _grace;
 	int _budget;
+	int _plates;
 
 	public void Frame( SBHub hub, SuperuserGameAdapter adapter )
 	{
@@ -39,13 +41,16 @@ public sealed class SBHudPanels
 					continue;
 				}
 				lease.Release();
+				_masked.Remove( lease.Target );
+				if ( lease.Area == "nameplates" ) _plates--;
 				_leases.RemoveAt( i );
 			}
 			if ( _areas.Count == 0 ) return;
 			Inspect( hub.Scene, adapter, null, null );
 			foreach ( var area in _areas )
 			{
-				if ( _found.Contains( area ) || area == "chat" ) continue;
+				// There may be no remote players, and thus no native nameplate component to mask.
+				if ( _found.Contains( area ) || area == "chat" || area == "nameplates" ) continue;
 				if ( adapter.IsValid() && (area == "vitals" || area == "ammo" || area == "inventory" || area == "hints") ) continue;
 				Missing( area );
 			}
@@ -133,9 +138,7 @@ public sealed class SBHudPanels
 		{
 			if ( area != native && (!Match( panel, area ) || !Safe( panel )) ) continue;
 			_found.Add( area );
-			if ( _leases.Count >= 128 ) return;
-			foreach ( var lease in _leases ) if ( lease.Target == panel ) return;
-			_leases.Add( new SBHudLease { Target = panel, Area = area, Native = area == native } );
+			Lease( panel, area, area == native );
 			return;
 		}
 		foreach ( var child in panel.Children )
@@ -143,6 +146,21 @@ public sealed class SBHudPanels
 			if ( _budget <= 0 || highlight is not null && _outline is not null ) return;
 			Visit( child, adapter, inventory, highlight, depth + 1 );
 		}
+	}
+
+	void Lease( Sandbox.UI.Panel panel, string area, bool native )
+	{
+		if ( area == "nameplates" ? _plates >= SuperuserArgumentParser.MaximumOnlinePlayers : _leases.Count - _plates >= 128 ) return;
+		if ( !_masked.Add( panel ) ) return;
+		if ( area == "nameplates" ) _plates++;
+		var lease = new SBHudLease { Target = panel, Area = area, Native = native };
+		_leases.Add( lease );
+		lease.Apply();
+	}
+
+	public void LeaseNameplate( Sandbox.UI.Panel panel )
+	{
+		if ( _areas.Contains( "nameplates" ) && panel.IsValid() && !panel.IsDeleting ) Lease( panel, "nameplates", true );
 	}
 
 	void Mark( Sandbox.UI.Panel panel )
@@ -176,6 +194,8 @@ public sealed class SBHudPanels
 		ClearHighlight();
 		foreach ( var lease in _leases ) lease.Release();
 		_leases.Clear();
+		_masked.Clear();
+		_plates = 0;
 		_areas.Clear();
 		_warned.Clear();
 	}

@@ -6,6 +6,16 @@ public sealed class SBGuiReadout : SBHost
 	public double Speed, Time, Fps;
 	public List<SBGuiPlayer> Players = new List<SBGuiPlayer>();
 	public int Count;
+	public SBPublicCache Public;
+
+	public override int Withdrawal => Public is null ? 0 : Public.Withdrawal;
+	public override SBPublicCell Cell( string steamId, string key )
+	{
+		if ( Public is null ) return null;
+		for ( int i = 0; i < Count; i++ )
+			if ( Players[i].Id == steamId && Players[i].Ticket is not null ) return Public.Bind( Players[i].Ticket, key );
+		return null;
+	}
 
 	public override SBValue Call( string name, List<SBValue> args, Dictionary<string, SBValue> named )
 	{
@@ -33,6 +43,7 @@ public sealed class SBGuiReadout : SBHost
 		if ( name == "local.ping" && args.Count == 0 ) return SBDataValue.Int( Ping );
 		var id = SBDataValue.Handle( args[0] );
 		if ( name == "local.id" ) return SBDataValue.Text( id );
+		if ( name == "local.value" ) return SBDataValue.Text( Value( id, args[1].Text ) );
 		SBGuiPlayer row = null;
 		for ( int i = 0; i < Count; i++ ) if ( Players[i].Id == id ) { row = Players[i]; break; }
 		switch ( name )

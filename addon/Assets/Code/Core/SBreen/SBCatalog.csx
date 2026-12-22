@@ -617,6 +617,12 @@ public static class SBCatalog
 		var index = 0;
 		foreach ( var spec in Builtins.Values )
 			if ( index++ >= known && spec.Name != "ui.table" ) spec.Since = SBProgram.Platform;
+		known = Builtins.Count;
+		SBSurfaceCatalog.Load();
+		SBChatSurfaceCatalog.Load();
+		index = 0;
+		foreach ( var spec in Builtins.Values )
+			if ( index++ >= known ) spec.Since = SBSurfaceCatalog.Build;
 	}
 
 	public static SBSpec Find( string name )

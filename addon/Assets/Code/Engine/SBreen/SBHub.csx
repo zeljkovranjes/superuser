@@ -18,6 +18,8 @@ public sealed class SBHub : Component, Component.INetworkListener
 	public SBHud Hud { get; private set; } = new SBHud();
 	public SBSessionHud Session { get; private set; } = new SBSessionHud();
 	public SBGuiClient Gui { get; private set; } = new SBGuiClient();
+	public SBPublicSamples PublicSamples;
+	public SBDesignDelivery Documents = new SBDesignDelivery();
 	public SBSyncClient Sync { get; private set; } = new SBSyncClient();
 	public SBMenuService Menus { get; private set; } = new SBMenuService();
 	public Dictionary<Guid, SBPicker> Picks = new Dictionary<Guid, SBPicker>();
@@ -44,6 +46,8 @@ public sealed class SBHub : Component, Component.INetworkListener
 		Hud.Reset();
 		Session.Reset();
 		Gui.Stop();
+		PublicSamples = null;
+		Documents = new SBDesignDelivery();
 		Sync.Clear();
 		Menus.Reset();
 	}
@@ -55,6 +59,32 @@ public sealed class SBHub : Component, Component.INetworkListener
 	public void GuiPart( string module, Guid version, int index, int count, string data )
 	{
 		if ( FromHost() ) Gui.Part( this, module, version, index, count, data );
+	}
+
+	[Rpc.Host( NetFlags.Reliable )]
+	public void DesignInput( string module, Guid version, int index, int count, string piece ) =>
+		SBDocumentStore.Receive( this, Rpc.Caller, module, version, index, count, piece );
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void DesignPart( string module, Guid version, int index, int count, string piece )
+	{
+		if ( FromHost() ) Gui.DesignPart( module, version, index, count, piece );
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void PublicPart( string module, Guid version, string packet )
+	{
+		if ( FromHost() ) ApplyPublic( module, version, packet );
+	}
+
+	[Rpc.Host]
+	public void PublicBaseline( string module, Guid version ) => SBPublicValues.Baseline( this, Rpc.Caller, module, version );
+
+	public void ApplyPublic( string module, Guid version, string packet )
+	{
+		var app = Gui.Find( module );
+		if ( app is null || app.Version != version ) return;
+		if ( app.Reader.Receive( version, packet ) ) app.State.Revision++;
 	}
 
 	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
@@ -165,6 +195,13 @@ public sealed class SBHub : Component, Component.INetworkListener
 		Pages.Disconnect( player );
 		Menus.Disconnect( player );
 		Gui.Reviews.Remove( player.Id );
+		PublicSamples?.Disconnect( player.Id );
+		if ( SuperuserHost.IsHostMachine() )
+		{
+			var state = SuperuserHost.Find( Scene )?.State;
+			if ( state is not null && state.IsReady )
+				foreach ( var script in state.Modules.Scripts.Active ) script.Public?.Disconnect( player.Id );
+		}
 	}
 
 	[Rpc.Host( NetFlags.Reliable )]
@@ -313,6 +350,7 @@ public sealed class SBHub : Component, Component.INetworkListener
 
 	protected override void OnUpdate()
 	{
+		if ( SuperuserHost.IsHostMachine() ) Documents.Tick( RealTime.NowDouble );
 		// A solo host can open the game to other players after the service was created.
 		if ( Networking.IsActive && Networking.IsHost && !GameObject.Network.Active ) GameObject.NetworkSpawn( true, null );
 		if ( SuperuserHost.HasLocalPlayer() )
@@ -356,6 +394,7 @@ public sealed class SBHub : Component, Component.INetworkListener
 		var actor = SuperuserHostState.PlayerId( sender );
 		var state = host.State;
 		if ( !Allows( state, actor, op ) ) return;
+		if ( op == "sharing" && (count != 1 || piece.Length > 1024) ) return;
 		if ( index == 0 )
 		{
 			// Only people allowed to use Studio get here. Without an answer their client waits for a reply that never comes.
@@ -390,6 +429,13 @@ public sealed class SBHub : Component, Component.INetworkListener
 				};
 				if ( op == "registry.subscribe" || op == "registry.install" || op == "save" ) state.Modules.Scripts.Subscriptions.Change( host, actor, op, json, answer );
 				else SBRegistryHost.Request( op, json, actor, answer );
+				return;
+			}
+			if ( op == "sharing" )
+			{
+				var input = SuperuserJson.Parse( json );
+				SuperuserJson.Fields( input, "action,key", "sharing" );
+				Respond( sender, serial, SBPublicSharing.Request( host, sender, Get( input, "action", 5 ), Get( input, "key", 129 ) ).ToJsonString() );
 				return;
 			}
 			Respond( sender, serial, Handle( host, actor, op, json ) );

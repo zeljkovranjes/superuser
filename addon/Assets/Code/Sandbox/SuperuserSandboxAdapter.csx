@@ -422,6 +422,12 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 
 	public override bool CanVanish() => true;
 
+	public override Func<bool> ScriptAlive( GameObject body )
+	{
+		var player = body.Components.Get<Player>();
+		return () => player.IsValid() && player.Active && player.Health > 0f;
+	}
+
 	// The player's own object: a seated player's root is the seat or vehicle, which must never be hidden
 	public override GameObject Body( Connection player )
 	{

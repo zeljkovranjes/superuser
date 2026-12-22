@@ -21,7 +21,16 @@ public sealed class SBChatTray
 			view.AddClass( "tray-styled" );
 		}
 		view.SetClass( "compact-gifs", !view.Previewing && view.Layout.Media && SBChatTrayPrefs.Read().Collapse );
-		if ( view.Layout.Media )
+		var design = view.Layout.Surface;
+		if ( design.Enabled && (design.Get( "traySide" ) == "Left" || design.Get( "trayFlow" ) == "Column" || design.Styled( SBChatSurface.Tray )) )
+		{
+			var group = bar.AddChild<Sandbox.UI.Panel>( "sb-chat-actions" );
+			group.Style.Set( "flex-direction", design.Get( "trayFlow" ) == "Column" ? "column" : "row" );
+			if ( design.Get( "traySide" ) == "Left" ) bar.SetChildIndex( group, 0 );
+			SBChatPaint.Apply( group, design, SBChatSurface.Tray );
+			bar = group;
+		}
+		if ( view.Layout.Picker )
 		{
 			System.Action gifs = () => Toggle( true );
 			_gifs = bar.AddChild( new SuperuserButton( "GIF", "ghost sb-tray-gifs", gifs ) );
@@ -30,7 +39,7 @@ public sealed class SBChatTray
 		}
 		var handle = bar.AddChild( new SBChatTrayHandle( this ) );
 		System.Action toggle = () => Toggle( false );
-		_button = handle.AddChild( new SuperuserIconButton( "message", SuperuserLocale.Text( "Emoji. Hold for reactions." ), view.Layout.WheelKey, toggle ) );
+		_button = handle.AddChild( new SuperuserIconButton( "message", SuperuserLocale.Text( design.Reactions ? "Emoji. Hold for reactions." : "Emoji" ), design.Reactions ? view.Layout.WheelKey : "", toggle ) );
 		_button.AcceptsFocus = !view.Previewing;
 		if ( !view.Previewing )
 		{
@@ -104,7 +113,7 @@ public sealed class SBChatTray
 
 	public void Press()
 	{
-		if ( !_view.Typing || _view.Muted || _view.Previewing ) return;
+		if ( !_view.Typing || _view.Muted || _view.Previewing || !_view.Layout.Surface.Reactions ) return;
 		_ignoreClick = false;
 		_pressedAt = RealTime.Now;
 		_held = true;
@@ -172,7 +181,7 @@ public sealed class SBChatTray
 			if ( _held || _picker is not null || _wheel is not null ) Close();
 			if ( _view.Muted ) return;
 		}
-		var key = _view.Layout.WheelKey;
+		var key = _view.Layout.Surface.Reactions ? _view.Layout.WheelKey : "";
 		if ( !_view.Typing && _wheel is null )
 		{
 			if ( !string.IsNullOrEmpty( key ) && Input.Keyboard.Pressed( key ) && _view.CanOpen() ) ShowWheel( true );

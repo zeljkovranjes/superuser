@@ -7,6 +7,7 @@ public sealed class SBDataRuntime
 	SBWindowLimit _writes = new SBWindowLimit( 256, 5 );
 	SBWindowLimit _queries = new SBWindowLimit( 32, 5 );
 	SBDataQuota _quota;
+	public SBDataQuota Quota { get { Account(); return _quota; } }
 	HashSet<string> _reported = new HashSet<string>();
 	SBSyncHost _sync;
 	HashSet<string> _changes = new HashSet<string>();
@@ -67,6 +68,8 @@ public sealed class SBDataRuntime
 			var path = SuperuserModuleData.BasePath( module, name );
 			quota.Account( name.Substring( prefix.Length ), Math.Max( store.Size( path + ".a.json" ), store.Size( path + ".b.json" ) ) );
 		}
+		var documents = _script.State.ReadModuleData( module, SBDesignBook.File( _script.Registry ) );
+		if ( documents is not null ) quota.Account( SBDesignBook.Scope, documents.Length );
 		foreach ( var book in _books.Values )
 		{
 			quota.Account( book.Scope, book.Size );

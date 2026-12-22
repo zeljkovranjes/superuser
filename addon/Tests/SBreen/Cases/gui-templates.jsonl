@@ -1,0 +1,11 @@
+{"fn":"gui.template","script":"SBGuiTemplateTests.Batch","expect":"pass"}
+{"fn":"gui.route","script":"SBGuiTemplateTests.Routing","expect":"pass"}
+{"fn":"gui.bind","script":"SBGuiTemplateTests.Batch","expect":"pass"}
+{"fn":"gui.showIf","script":"SBGuiTemplateTests.Batch","expect":"pass"}
+{"fn":"gui.tint","script":"SBGuiTemplateTests.Routing","expect":"pass"}
+{"fn":"gui.flip","script":"SBGuiTemplateTests.Batch","expect":"pass"}
+{"fn":"gui.shift","script":"SBGuiTemplateTests.Conditions","expect":"pass"}
+{"fn":"gui.showIf","script":"SBGuiTemplateTests.Conditions","expect":"pass"}
+{"fn":"gui.template","script":"SBGuiTemplateTests.Failure","expect":"pass"}
+{"fn":"gui.gate","script":"SBGuiTemplateTests.Validation","expect":"pass"}
+{"fn":"gui.style","script":"SBGuiTemplateTests.Validation","expect":"pass"}

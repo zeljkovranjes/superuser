@@ -1,4 +1,4 @@
-/// <summary>Only checked literals enter the display projection. No settings or runtime CSS strings.</summary>
+/// <summary>Only checked declarations enter the display projection. No raw settings or permission lists.</summary>
 public sealed class SBGuiDefinition
 {
 	public Dictionary<string, SBGuiSurface> Surfaces = new Dictionary<string, SBGuiSurface>();
@@ -9,6 +9,27 @@ public sealed class SBGuiDefinition
 	public Dictionary<string, string> Targets = new Dictionary<string, string>();
 	public string ChatSurface => Targets.ContainsKey( "chat" ) ? Targets["chat"] : "";
 	public bool Stock;
+	public SBDesignSchema Designs;
+	public Dictionary<string, string> Gates;
+	public HashSet<string> Templates;
+
+	public void Template( SBNode node )
+	{
+		Templates ??= new HashSet<string>();
+		var surface = node.Children[0];
+		if ( surface.Op != "literal" || !SBParser.IsId( surface.Name ) || !Templates.Add( surface.Name ) )
+			throw new Exception( node.Site.At + "Declare a template once per literal display surface." );
+	}
+
+	public void Gate( SBNode node )
+	{
+		Gates ??= new Dictionary<string, string>();
+		var surface = node.Children[0];
+		var setting = node.Children[1];
+		if ( surface.Op != "literal" || setting.Op != "literal" || !SBParser.IsId( surface.Name ) || !SBParser.IsId( setting.Name ) || Gates.ContainsKey( surface.Name ) )
+			throw new Exception( node.Site.At + "Use a literal surface id and one boolean setting per gate." );
+		Gates.Add( surface.Name, setting.Name );
+	}
 
 	List<SBNode> _pushes;
 	string _audience;
@@ -33,6 +54,20 @@ public sealed class SBGuiDefinition
 
 	public void Validate( SBProgram program )
 	{
+		if ( Designs is not null && program.Capabilities.Contains( "gui.chatPreview" ) ) Designs.Validate = design => SBChatSurface.Validate( design );
+		if ( Gates is not null ) foreach ( var id in Gates.Keys )
+		{
+			if ( !Surfaces.ContainsKey( id ) ) throw new Exception( "1:1: gui.gate needs a declared surface: " + id + "." );
+			var found = false;
+			foreach ( var setting in program.Settings ) if ( setting.Name == Gates[id] && setting.Type == "bool" ) { found = true; break; }
+			if ( !found ) throw new Exception( "1:1: gui.gate needs a declared boolean setting: " + Gates[id] + "." );
+		}
+		if ( Templates is not null )
+		{
+			foreach ( var id in Templates )
+				if ( !Surfaces.ContainsKey( id ) ) throw new Exception( "1:1: gui.template needs a declared surface: " + id + "." );
+			new SBGuiTemplateCheck().Check( program );
+		}
 		foreach ( var target in Targets.Values ) if ( !Surfaces.ContainsKey( target ) ) throw new Exception( "1:1: Use a declared replacement surface." );
 		if ( Mixed ) foreach ( var area in Replaces )
 			if ( !Targets.ContainsKey( area ) ) throw new Exception( "1:1: Say which panel replaces " + area + ": gui.replaces(\"" + area + "\", surface:\"scores\")." );

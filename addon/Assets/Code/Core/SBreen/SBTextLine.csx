@@ -7,17 +7,21 @@ public sealed class SBTextLine
 	public List<SBTextGlyph> Glyphs = new List<SBTextGlyph>();
 	public bool Animated { get; private set; }
 	List<SBTextSpan> _spans = new List<SBTextSpan>();
-	double _rank;
+	double _rank, _base;
+	int _limit;
 
-	public SBTextLine( string source, string rankColor )
+	public SBTextLine( string source, string rankColor, string baseColor = null, bool combined = false )
 	{
 		_rank = SBTextEffects.ColorValue( rankColor, SuperuserPrefixColor.White );
 		if ( _rank < 0 ) _rank = SuperuserPrefixColor.White;
+		_base = string.IsNullOrEmpty( baseColor ) ? _rank : SBTextEffects.ColorValue( baseColor, _rank );
+		if ( _base < 0 ) _base = _rank;
+		_limit = combined ? 2 * SBTextEffects.MaximumGlyphs + 1 : SBTextEffects.MaximumGlyphs;
 		source ??= "";
 		if ( source.Length > SBTextEffects.MaximumSource ) source = source.Substring( 0, SBTextEffects.MaximumSource );
 		var stack = new List<SBTextSpan>();
 		int at = 0;
-		while ( at < source.Length && Glyphs.Count < SBTextEffects.MaximumGlyphs )
+		while ( at < source.Length && Glyphs.Count < _limit )
 		{
 			var c = source[at];
 			if ( (c == '[' || c == '^') && at + 1 < source.Length && c == source[at + 1] )
@@ -109,7 +113,7 @@ public sealed class SBTextLine
 		Open( stack, span );
 		if ( span.Insert )
 		{
-			for ( int i = 0; i < 4 && Glyphs.Count < SBTextEffects.MaximumGlyphs; i++ ) Letter( span.Name == "dots" ? "." : "*", 0, 0 );
+			for ( int i = 0; i < 4 && Glyphs.Count < _limit; i++ ) Letter( span.Name == "dots" ? "." : "*", 0, 0 );
 			Close( stack );
 		}
 		return true;
@@ -122,7 +126,7 @@ public sealed class SBTextLine
 		var changed = first;
 		foreach ( var span in _spans ) if ( span.Advance( elapsed ) ) changed = true;
 		if ( !changed ) return false;
-		foreach ( var glyph in Glyphs ) if ( first || glyph.Animated ) glyph.Reset( _rank );
+		foreach ( var glyph in Glyphs ) if ( first || glyph.Animated ) glyph.Reset( _base );
 		foreach ( var span in _spans )
 			if ( span.Count > 0 ) SBTextAnimation.Apply( span, Glyphs, first );
 		return true;

@@ -2,7 +2,8 @@
 public sealed class SBStyledText : Sandbox.UI.Panel
 {
 	string _source;
-	string _rankColor;
+	string _rankColor, _baseColor;
+	bool _combined;
 	SBTextLine _line;
 	List<SBStyledTextRun> _moving = new List<SBStyledTextRun>();
 	List<SBStyledTextRun> _tracks = new List<SBStyledTextRun>();
@@ -16,17 +17,19 @@ public sealed class SBStyledText : Sandbox.UI.Panel
 		AddClass( "sb-style-empty" );
 	}
 
-	public void Show( string source, string rankColor )
+	public void Show( string source, string rankColor, string baseColor = null, bool combined = false )
 	{
 		source ??= "";
-		if ( source == _source && _rankColor == rankColor ) return;
+		if ( source == _source && _rankColor == rankColor && _baseColor == baseColor && _combined == combined ) return;
 		if ( _source != source ) _start = RealTime.NowDouble;
 		_source = source;
 		_rankColor = rankColor;
+		_baseColor = baseColor;
+		_combined = combined;
 		DeleteChildren( true );
 		_moving.Clear();
 		_tracks.Clear();
-		_line = source == "" ? null : new SBTextLine( source, rankColor );
+		_line = source == "" ? null : new SBTextLine( source, rankColor, baseColor, combined );
 		var empty = _line is null || _line.Glyphs.Count == 0;
 		SetClass( "sb-style-empty", empty );
 		if ( empty ) return;

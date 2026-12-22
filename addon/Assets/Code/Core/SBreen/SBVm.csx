@@ -33,9 +33,25 @@ public sealed class SBVm
 	int _calls = MaximumHostCalls;
 
 	SBValue _result;
-	public int Used => MaximumSteps - _steps;
+	int _stepLimit = MaximumSteps, _byteLimit = MaximumMemory;
+	public int Used => _stepLimit - _steps;
+
+	// Interactive documents are client-only. All mounts still share the normal frame budget.
+	public static SBVm Display( bool workbench, bool document )
+	{
+		var vm = new SBVm();
+		if ( workbench || document )
+		{
+			vm._stepLimit = vm._steps = workbench ? 20000 : 10000;
+			vm._byteLimit = vm._memory = workbench ? 393216 : 196608;
+			vm._calls = workbench ? 1536 : 768;
+		}
+		return vm;
+	}
 	public void Limit( int steps ) { if ( steps < _steps ) _steps = steps; }
-	public int Allocated => MaximumMemory - _memory;
+	public int Allocated => _byteLimit - _memory;
+	/// <summary>Where the last statement or expression stands, ready to go in front of an error.</summary>
+	public string Where => _site is null ? "" : _site.At;
 
 	public static void Run( SBHandler handler, Dictionary<string, SBValue> locals, SBHost host )
 	{
@@ -98,7 +114,7 @@ public sealed class SBVm
 	void Work( int steps )
 	{
 		_steps -= steps;
-		if ( _steps < 0 ) throw new Exception( "Instruction budget exceeded (5000 steps)." );
+		if ( _steps < 0 ) throw new Exception( "Instruction budget exceeded (" + _stepLimit + " steps)." );
 	}
 
 	void Spend( int size )
@@ -232,6 +248,108 @@ public sealed class SBVm
 		}
 	}
 
+	List<SBVmCursor> _cursors;
+
+	void Push( List<SBNode> body, SBNode loop = null )
+	{
+		if ( _cursors.Count >= 12 ) throw new Exception( "Block depth exceeded." );
+		var cursor = new SBVmCursor { Body = body, Loop = loop, Start = _declared?.Count ?? 0 };
+		if ( loop is not null && loop.Op == "for" )
+		{
+			cursor.Next = SuperuserArgumentParser.ReadInteger( Whole( Evaluate( loop.Children[0], 1 ) ) );
+			cursor.End = SuperuserArgumentParser.ReadInteger( Whole( Evaluate( loop.Children[1], 1 ) ) );
+			cursor.Index = -1;
+		}
+		else if ( loop is not null ) cursor.Index = -1;
+		_cursors.Add( cursor );
+	}
+
+	void Pop( SBVmCursor cursor )
+	{
+		Leave( cursor.Start );
+		if ( cursor.Loop is not null && cursor.Loop.Op == "for" ) _locals.Remove( cursor.Loop.Name );
+		_cursors.RemoveAt( _cursors.Count - 1 );
+	}
+
+	// Yield only between statements. Calls, local functions and their execution charges stay atomic.
+	public bool DisplaySlice( SBHandler handler, Dictionary<string, SBValue> locals, SBHost host, long deadline )
+	{
+		if ( _cursors is null )
+		{
+			_host = host;
+			_locals = locals;
+			_site = handler.Site;
+			_cursors = new List<SBVmCursor>();
+			Bind( handler );
+			Push( handler.Body );
+		}
+		var first = true;
+		while ( _cursors.Count > 0 )
+		{
+			if ( !first && DateTime.UtcNow.Ticks >= deadline ) return false;
+			first = false;
+			_below = 3 * (_cursors.Count - 1);
+			var cursor = _cursors[_cursors.Count - 1];
+			if ( cursor.Index < 0 || cursor.Index == cursor.Body.Count )
+			{
+				Leave( cursor.Start );
+				var loop = cursor.Loop;
+				if ( loop is null ) { Pop( cursor ); continue; }
+				if ( loop.Op == "for" )
+				{
+					if ( cursor.Next >= cursor.End ) { Pop( cursor ); continue; }
+					Work( 2 );
+					var index = new SBValue( "int", SuperuserArgumentParser.Whole( cursor.Next++ ) );
+					Spend( 16 + index.Text.Length * 2 );
+					_locals[loop.Name] = index;
+				}
+				else if ( !Truth( Evaluate( loop.Children[0], 1 ) ) ) { Pop( cursor ); continue; }
+				cursor.Index = 0;
+				continue;
+			}
+			var node = cursor.Body[cursor.Index++];
+			_site = node.Site;
+			Work( 1 );
+			if ( node.Op == "return" )
+			{
+				if ( node.Children is not null ) Evaluate( node.Children[0], 1 );
+				_cursors.Clear();
+			}
+			else if ( node.Op == "break" || node.Op == "continue" )
+			{
+				while ( cursor.Loop is null ) { Pop( cursor ); cursor = _cursors[_cursors.Count - 1]; }
+				if ( node.Op == "break" ) Pop( cursor );
+				else cursor.Index = -1;
+			}
+			else if ( node.Op == "if" )
+			{
+				var branch = Truth( Evaluate( node.Children[0], 1 ) ) ? node.Body : node.Otherwise;
+				if ( branch is not null ) Push( branch );
+			}
+			else if ( node.Op == "while" || node.Op == "for" ) Push( node.Body, node );
+			else Statement( node );
+		}
+		Leave( 0 );
+		_cursors = null;
+		return true;
+	}
+
+	void Statement( SBNode node )
+	{
+		if ( node.Op == "host" ) Invoke( node, 1 );
+		else if ( node.Op == "let" || node.Op == "set" )
+		{
+			var value = Evaluate( node.Children[0], 1 );
+			if ( node.Op == "let" )
+			{
+				_declared ??= new List<string>();
+				_declared.Add( node.Name );
+			}
+			_locals[node.Name] = value;
+		}
+		else if ( node.Op != "fn" ) throw new Exception( "Invalid statement." );
+	}
+
 	bool Block( List<SBNode> body, int depth )
 	{
 		if ( depth > 12 ) throw new Exception( "Block depth exceeded." );
@@ -249,18 +367,7 @@ public sealed class SBVm
 			if ( node.Op == "fn" ) continue;
 			if ( node.Op == "break" ) return Stop( Broken, start );
 			if ( node.Op == "continue" ) return Stop( Continued, start );
-			if ( node.Op == "host" ) Invoke( node, 1 );
-			else if ( node.Op == "let" || node.Op == "set" )
-			{
-				var value = Evaluate( node.Children[0], 1 );
-				if ( node.Op == "let" )
-				{
-					_declared ??= new List<string>();
-					_declared.Add( node.Name );
-				}
-				_locals[node.Name] = value;
-			}
-			else if ( node.Op == "if" )
+			if ( node.Op == "if" )
 			{
 				var branch = Truth( Evaluate( node.Children[0], 1 ) ) ? node.Body : node.Otherwise;
 				if ( branch is null ) continue;
@@ -280,7 +387,7 @@ public sealed class SBVm
 			{
 				if ( Count( node, depth + 1 ) ) return true;
 			}
-			else throw new Exception( "Invalid statement." );
+			else Statement( node );
 		}
 		if ( _declared is not null ) Leave( start );
 		return false;
