@@ -140,8 +140,8 @@ public sealed class SBGuiTemplateTests : SBHost
 		var editor = SBCompiler.Compile( SBGuiSource.Filter( valid, 2 ) );
 		if ( editor.Gui.Surfaces.ContainsKey( "live" ) || editor.Gui.Gates is not null || editor.Gui.Templates is not null ) failures.Add( "A disabled surface leaked into the editor projection." );
 		foreach ( var css in new List<string> { "line-height:20px", "text-stroke:1px #112233" } )
-			if ( SBCompiler.Compile( "module \"ink\" {} gui.style(\"lap\",\"" + css + "\")" ).MinSuperuser != "0.1.19" ) failures.Add( "Missing install floor: " + css );
-		if ( SBCompiler.Compile( "module \"ink\" {} gui.style(\"lap\",\"font-size:16px\")" ).MinSuperuser == "0.1.19" ) failures.Add( "Older style needlessly requires the new host." );
+			if ( SBCompiler.Compile( "module \"ink\" {} gui.style(\"lap\",\"" + css + "\")" ).MinSuperuser != "0.1.20" ) failures.Add( "Missing install floor: " + css );
+		if ( SBCompiler.Compile( "module \"ink\" {} gui.style(\"lap\",\"font-size:16px\")" ).MinSuperuser == "0.1.20" ) failures.Add( "Older style needlessly requires the new host." );
 		return failures;
 	}
 

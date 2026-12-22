@@ -1,7 +1,7 @@
 /// <summary>Bounded document bindings, workbench controls and subject-aware surfaces.</summary>
 public static class SBSurfaceCatalog
 {
-	public const string Build = "0.1.19";
+	public const string Build = "0.1.20";
 
 	public static void Load()
 	{

@@ -12,7 +12,7 @@ public static class SBWorkbenchTests
 	{
 		var failures = new List<string>();
 		var viewOnly = SBCompiler.Compile( Header + Page + Bench + "ui.end() " + Panel + "on(\"gui.render\")(s){gui.text(s)}" );
-		if ( viewOnly.MinSuperuser != "0.1.19" ) failures.Add( "A workbench view alone must require a host with workbench support." );
+		if ( viewOnly.MinSuperuser != "0.1.20" ) failures.Add( "A workbench view alone must require a host with workbench support." );
 		var source = Header + Page + Bench + "ui.end() " + Panel
 			+ "on(\"gui.open\")(s){gui.set(\"mode\",\"above\")} on(\"gui.change\")(s,id,v){gui.set(id,v)} "
 			+ "on(\"gui.render\")(s){" + Frame
