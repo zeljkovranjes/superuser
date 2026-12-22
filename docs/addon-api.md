@@ -14,7 +14,7 @@ This needs Superuser 0.1.20 or newer.
 - [Reference](#reference)
 - [When something doesn't work](#when-something-doesnt-work)
 
-Two complete addons are in [`examples`](../examples): [Dice](../examples/minimal) is the smallest useful one, and [Commendations](../examples/full) uses every part of the API.
+Two complete addons are in [`examples`](../examples): [Dice](../examples/minimal) is the smallest useful one, and [Commendations](../examples/full) shows most of the API.
 
 ## How it works
 
@@ -22,7 +22,7 @@ Two complete addons are in [`examples`](../examples): [Dice](../examples/minimal
 - **Your addon starts off.** Superuser lists it in **Modules > Installed** with the mark **External addon** and its Workshop ID. An owner reads what it asks for and turns it on. Superuser remembers that, and asks again when the Workshop item or the permissions you declare change.
 - **Off means "not connected to Superuser", not "not running".** s&box runs the code of every mounted addon. Your own components and static constructors run whether or not Superuser is there or an owner turned your addon on.
 - What you register in `Start` goes away by itself when the addon stops: when an owner turns it off, when scripts reload and when the map changes.
-- An addon that fails 30 times in a minute, or uses more than 250 ms of every second for 10 seconds, is stopped. Superuser and the other addons keep running. An owner can turn it off and on to try again.
+- An addon whose `OnTick` fails 30 times in a minute, or uses more than 250 ms of every second for 10 seconds, is stopped. Superuser and the other addons keep running. An owner can turn it off and on to try again. Errors in every other event are only written to the console, because a player can cause those. **Performance** shows staff what each addon costs.
 
 ## Your first addon
 
@@ -82,7 +82,7 @@ A script (`.csx`) inside a game's own project can use this API in the same way. 
 If Superuser isn't on the server, s&box doesn't load the files that use its classes, and loads the rest of your addon. Keep the class derived from `SuperuserModule`, your panels and everything else that names a Superuser class in files of their own. Code elsewhere that calls `Superuser` fails only when that line runs, so check first:
 
 ```csharp
-if ( TypeLibrary.GetType( "Superuser" ) is not null && Superuser.IsReady() ) Superuser.NotifyStaff( "The arena opened." );
+if ( TypeLibrary.GetType( "Superuser" ) is not null && Superuser.IsReady() ) Superuser.Notify( player, "Welcome to the arena." );
 ```
 
 ### A newer or older Superuser
@@ -91,7 +91,7 @@ if ( TypeLibrary.GetType( "Superuser" ) is not null && Superuser.IsReady() ) Sup
 
 The names listed in the [reference](#reference) are the contract. They keep working for as long as the API version is supported. Anything else in Superuser's code can change with any update, also when your script can reach it.
 
-An addon written for Superuser's first C# API, before 2.0, also uses version 1. It loads again without a change when it uses only names in the reference. An owner has to turn it on.
+An addon written for Superuser's first C# API, before 2.0, also uses version 1. Most load again without a change, and an owner has to turn them on.
 
 ## Rules that keep addons apart
 
@@ -106,17 +106,20 @@ Superuser also refuses an addon, and says why in Modules, when:
 
 - its ID isn't one lowercase word of at most 48 characters, or belongs to Superuser, an installed module or another addon (one that an owner already approved keeps its ID)
 - its title or author can be mistaken for Superuser's own
-- it declares a permission that is neither its own nor in the [list for `AsServer`](#acting-as-the-server)
+- it declares a permission that is neither its own nor in the [list of actions](#acting-on-players)
 
 ## Security
 
-**For server owners.** An addon is full code, not a sandboxed module, and the Superuser Registry doesn't review it. It can read Superuser's data and reach its internal code. The approval, the marks and the audit entries tell you where something came from. They protect against mistakes, not against an author who means harm. Install addons only from people you trust.
+**For server owners.** An addon is full code, not a sandboxed module, and the Superuser Registry doesn't review it. It can read Superuser's data and reach its internal code, also on the machines of your staff. The approval, the marks and the audit entries tell you where something came from. They protect against mistakes, not against an author who means harm. Install addons only from people you trust.
 
 **For authors.**
 
 - Every player has a copy of your scripts and can change what their machine does. Only trust what the server knows. Name a file `*.server.csx` if players must not get its source.
 - Check what `OnAsk` receives. Superuser checks who sent it, their permission, the length and the rate. It can't check what the text means.
-- Hidden staff stay hidden only if you help. `Players()`, `FindPlayer`, `OnJoin`, `OnVanish` and the punishment queries answer for the server and leave nobody out. Before you show a player to someone, ask `Superuser.IsHidden( steamId, viewer )`, and treat a hidden player as offline.
+- Hidden staff stay hidden only if you help. Before you show a player to someone, ask `Superuser.IsHidden( steamId, viewer )`, and treat a hidden player as offline. A `viewer` of null is the server console, which sees everyone: for a line to all players, ask for each of them.
+  - These answer for the server and leave nobody out: `Players`, `FindPlayer`, `SessionTime` (above 0 means online), `LastSeen`, `Playtimes`, `OnJoin`, `OnLeave`, `OnChat`, `OnVanish`, `OnReport`, `OnCommandRunning` and `OnCommandRan`.
+  - In `OnLeave`, `IsHidden` still answers for someone who left while hidden, so you can keep quiet about it.
+- `Punishments`, `Punishment`, `OnPunished` and `OnPunishmentLifted` include staff notes (`Kind` is `note`). Never show those to players.
 
 ---
 
@@ -134,18 +137,19 @@ Everything here runs on the server unless it says otherwise.
 | `Title()`, `Description()`, `Author()` | What staff read. |
 | `Version()` | Your version, such as `1.2.0`. sBreen modules need three numbers. |
 | `ApiVersion()` | The API you wrote for: `1`. |
-| `Permissions()` | The permissions you use, comma separated. The owner approves this list. |
+| `Permissions()` | The permissions you use, comma separated: your own, and those of Superuser you need for [`AsServer()`](#acting-as-the-server). The owner approves this list. If you leave it empty, the owner reads that your addon doesn't name its permissions. |
+| `CallerPermissions()` | The permissions of Superuser you need only for [`AsCaller()`](#acting-as-the-player-who-ran-your-command). Also approved by the owner. |
 | `Requires()` | IDs of modules or addons that must run first, comma separated. |
-
-`PackageIdent()` and `EnabledByDefault()` are for Superuser's own modules and do nothing in an addon. `MenuPage`, `PlayerProfile` and `InvestigationLogs` are internal: don't override them.
 
 ### Lifecycle
 
 | Member | Called |
 |---|---|
 | `Start()` | When the addon starts. Register everything here. An exception stops the addon and removes what it registered. |
-| `Stop()` | When it stops. Remove only what you made yourself, such as game objects. |
+| `Stop()` | When it stops: turned off, scripts reloaded, or the map changes. Save what isn't saved yet, and remove what you made yourself, such as game objects. |
 | `OnTick()` | Every frame while it runs. |
+
+On a map change, Superuser is already going away when `Stop()` runs. You can still read settings and ranks, and read and write your files. Actions are refused and notices reach nobody.
 
 ### Events
 
@@ -154,23 +158,24 @@ Where the last column says so, call `Superuser.Cancel()` inside the event to sto
 | Event | When | Cancel |
 |---|---|---|
 | `OnCommand( command, caller )` | One of your commands ran. `caller` is null for the console. | |
-| `OnAsk( route, caller, body )` | A player's machine asked one of your [routes](#requests-from-players-machines). Return the answer. | |
+| `OnAsk( route, caller, body )` | A player's machine asked one of your [routes](#requests-from-players-machines). Return the answer at once: it can't wait for a web request. | |
 | `OnFunction( name, steamId, data )` | An sBreen module called one of your [functions](#sbreen-modules). Return the answer. | |
 | `OnCommandRunning( command, caller, targets )` | A player is about to run any command. `targets` are Steam IDs. | yes |
 | `OnCommandRan( command, caller, targets, outcome )` | That command ended: `success`, `denied`, `failed` and so on. | |
 | `OnJoin( player )`, `OnLeave( player )` | A player joined or left. | |
 | `OnChat( player, text )` | A public chat message, before anyone sees it. | yes |
-| `OnPunished( punishment )` | A ban, gag, warning, note or kick was recorded. | |
+| `OnPunished( punishment )` | A ban, gag, warning, note or kick was recorded. Not sent for what your own addon did. | |
 | `OnPunishmentLifted( punishment )` | Staff lifted or removed one. One that runs out isn't sent. | |
 | `OnReport( report )` | A player sent a report, or staff closed one. | |
-| `OnRankChanged( steamId )` | A rank changed, or a temporary one ended. | |
-| `OnVanish( steamId, hidden )` | Someone became hidden or visible. | |
+| `OnRankChanged( steamId )` | A player was given another rank, or a temporary one ended. Not sent for `/testrank`, a change to a rank itself, or an owner the game makes. | |
+| `OnVanish( steamId, hidden )` | Someone became hidden or visible. Not sent when they leave. | |
 | `OnSettingChanged( key )` | One of your settings changed. | |
 | `OnAnySettingChanged( key )` | Any setting changed. | |
 | `OnDamage( victim, attacker )` | Something is about to damage an object. `attacker` may be null. | yes |
+| `OnDamageEvent( damage )` | The same with `Victim`, `Attacker`, `Weapon`, `Amount` and `Position`. | yes |
 | `OnSpawn( player )` | A player is about to spawn something. | yes |
 | `OnTool( player, target )` | A player's tool is about to act. `target` may be null. | yes |
-| `PlayerEvent( name, player, subject, tool, asset, point )` | The same with details, and more. Sandbox: `prop_spawn`, `tool`, `weapon.pickup`, `weapon.equip`. If you override it, `OnSpawn` and `OnTool` aren't called. | yes |
+| `OnPlayerEvent( action )` | Spawns and tools with details, and weapons. `action` has `Name` (Sandbox: `prop_spawn`, `tool`, `weapon.pickup`, `weapon.equip`), `Player`, `Target`, `Tool` and `Asset`. | yes |
 | `OnPhysgunGrab( grabber, target )`, `OnCarry( player, target )` | Someone is about to grab or carry a player or an object you gave `Superuser.Watch`. | yes |
 | `OnMoved( player )` | An addon moved a player on purpose. | |
 | `OnRequest( player )` | A player's command reached the server. Only for counting. | |
@@ -181,18 +186,16 @@ The console and the commands `/claim`, `/module`, `/storage` and `/testrank` nev
 ```csharp
 public override void OnCommandRunning( string command, Connection caller, List<string> targets )
 {
-	if ( command == "ban" && targets.Contains( _protected ) ) Superuser.Cancel();
+	if ( command == "ban" && targets.Contains( _protected ) ) Superuser.Cancel( "This player can't be banned during the event." );
 }
 ```
 
-`OnChat` works the same way for public chat:
+The player reads the reason with your addon's name in front. `OnChat` works the same way for public chat:
 
 ```csharp
 public override void OnChat( Connection player, string text )
 {
-	if ( !text.Contains( "badword" ) ) return;
-	Superuser.Cancel();
-	Superuser.Notify( player, "Please keep the chat friendly." );
+	if ( text.Contains( "badword" ) ) Superuser.Cancel( "Please keep the chat friendly." );
 }
 ```
 
@@ -228,7 +231,6 @@ Inside `OnCommand`:
 | `ArgConnection( name )` | The online player, or null when offline or hidden from the caller. |
 | `Reply( text )` | Adds a line to the answer. |
 | `Refuse( outcome, text )` | It wasn't done: `invalid`, `nochange`, `notfound`, `conflict`, `cancelled`, `unsupported` or `failed`, and why. |
-| `Undo( line )` | A command line that reverses it. Staff get an Undo button. |
 | `Target( steamId )` | Names a player it was about, for the audit log. |
 
 All of these are on `Superuser`: `Superuser.Reply( "Done." )`.
@@ -236,15 +238,21 @@ All of these are on `Superuser`: `Superuser.Reply( "Done." )`.
 ## Settings
 
 ```csharp
-Superuser.Setting( "arena.size", "integer", "8", 2, 32, "", "Arena", "", "Players", "How many players fit.", false );
+Superuser.Setting( SuperuserSettingDescriptor.Integer( "arena.size", "Players", 8, 2, 32 ).Describe( "How many players fit." ).Group( "Arena" ) );
 Superuser.SettingPreset( "small", "arena.size", "4" );
 var size = (int)Superuser.SettingNumber( "arena.size" );
 ```
 
-`Superuser.Setting( key, kind, defaultValue, min, max, choices, group, section, title, description, advanced )` adds a row to the Settings page. Owners can also give a rank its own value.
+`Superuser.Setting( descriptor )` adds a row to the Settings page. The key starts with your ID and a dot. Owners can also give a rank its own value.
 
-- `kind`: `bool`, `number`, `integer`, `choice` (with `choices` comma separated), `text` or `list`
-- `group`: the heading it is under. `section`: `""` for your own section, `"settings"` for the shared page. `advanced`: folded away at first
+| `SuperuserSettingDescriptor` member | Meaning |
+|---|---|
+| `Boolean( key, title, defaultValue )` | A switch. |
+| `Integer`, `Number( key, title, defaultValue, minimum, maximum )` | A whole number, or any number. |
+| `Choice( key, title, defaultValue, choices )` | One of a list of single words. |
+| `Text`, `List( key, title, defaultValue )` | Text of at most 256 characters; at most 64 items, comma separated. |
+| `.Describe( text )`, `.Group( heading )` | The line under the title; the heading it is under. |
+| `.Advanced()`, `.OnSharedPage()` | Folded away at first; on the shared page instead of your own section. |
 
 | Call | Meaning |
 |---|---|
@@ -288,7 +296,7 @@ public sealed class ArenaPage : SuperuserPanel
 | `Hud( name, panel, permission )` | Over the game, for every player who holds the permission. It lets the mouse through. |
 | `PlayerAction( name, title, icon, command )` | A button on a player's profile and in their right-click menu. It opens the form of your command, whose first argument must be a player. |
 
-`name` is one lowercase word, unique in your addon. `permission` is `""` for any staff member, or for everyone on a HUD. An addon has at most 24 of these. The icons are the names in [`SuperuserIconGlyphs.csx`](../addon/Assets/Code/UI/Controls/SuperuserIconGlyphs.csx), such as `flag`, `heart`, `grid` or `timer`.
+`name` is one lowercase word, unique in your addon. `permission` is `""` for any staff member, or for everyone on a HUD. The menu itself opens only for staff: a rank that holds your permission and none of Superuser's staff permissions can't reach your page. An addon has at most 24 of these. The icons are the names in [`SuperuserIconGlyphs.csx`](../addon/Assets/Code/UI/Controls/SuperuserIconGlyphs.csx), such as `flag`, `heart`, `grid` or `timer`.
 
 | `SuperuserPanel` member | Meaning |
 |---|---|
@@ -297,7 +305,8 @@ public sealed class ArenaPage : SuperuserPanel
 | `Addon`, `SteamId` | Your ID, and on a profile tab the player. |
 | `Ask( route, body, answered )` | Asks your route by its short name. |
 | `Has( permission )` | Whether this staff member holds it. For hiding buttons only: the server decides. Always false on a HUD. |
-| `Toast( text, tone )`, `Confirm( title, text, button, confirmed )` | A short notice; a question before something final. |
+| `Toast( text, tone )`, `Confirm( title, text, button, confirmed )` | A short notice; a question before something final. Both name your addon. |
+| `OpenCommand( command, values )` | Opens Superuser's form for one of your commands, with the values filled in. Staff run it themselves. |
 | `Column`, `Row( parent )`, `Card( parent, title )` | Containers with the menu's spacing. |
 | `Heading`, `Text`, `Empty( parent, text )`, `Stat( parent, label, value )`, `Badge( parent, text, tone )` | Text. Tones: `ok`, `info`, `warn`, `error`, `muted`. |
 | `Button( parent, text, style, clicked )` | Styles: `primary`, `secondary`, `ghost`, `destructive`. Change its `Text`. |
@@ -305,7 +314,7 @@ public sealed class ArenaPage : SuperuserPanel
 | `Toggle( parent, label, on, changed )` | A switch. Read its `Value`, change it with `Set( on, false )`. |
 | `Choice( parent, placeholder, changed )` | A dropdown. Fill it with `Add( value, label )`, read its `Value`. |
 
-You can add any s&box panel as well. A HUD gets no Superuser styles, so style it yourself.
+You can add any s&box panel as well. A HUD gets no Superuser styles, so style it yourself. A HUD that fails disappears.
 
 A panel is made again each time staff open the page. Keep what must last on the server.
 
@@ -320,15 +329,25 @@ public override string OnAsk( string route, Connection caller, string body ) => 
 
 - `Superuser.Route( name, permission, maximumLength, perMinute )`. `permission` `""` lets every player ask. At most 16384 characters and 600 a minute. A refusal for a missing permission is in the audit log.
 - `caller` comes from the network connection, so a player can't pretend to be someone else.
+- **Nobody may have clicked.** Your panel, or a changed copy of it, can send a request at any time. So `AsCaller()` doesn't work in `OnAsk`. For something a staff member decides, make it a command and open it with `OpenCommand`.
 - In a panel, `Ask( "players", "", answered )`. In your other client code, `Superuser.Ask( "arena.players", "", answered )` with your ID in front. `answered( ok, text )` gets the answer, or `false` and why not, also when the server doesn't answer within 15 seconds.
 
 ## Acting on players
 
-Every action runs Superuser's own command, with its checks, audit entry, history and undo. It returns a result with `IsOk`, `Outcome` and `Message`.
+Every action runs Superuser's own command, with its checks, audit entry and history. It returns a result with `IsOk`, `Outcome` and `Message`.
 
-### Acting as the player who asked
+- **Declare the permission of each action you use.** The owner reads a plain line for each before turning your addon on.
+- **No action works on an owner, makes one or removes one**, whoever asks.
+- One addon can act 20 times at once and then once every 3 seconds as the server, and 64 times at once and then once a second for staff. More are refused with the outcome `cancelled`.
+- The moderation history keeps at most 1,000 records an addon made as the server. When there are more, the oldest of those make room, never a record made by staff.
 
-`AsCaller()` works inside `OnCommand` and `OnAsk`. It has that player's permissions and rank, and the audit log names them and your addon.
+### Acting as the player who ran your command
+
+`AsCaller()` works only inside `OnCommand`. It has that player's permissions and rank, and the audit log names them and your addon. Declare what you use in `CallerPermissions()`. The owner reads, for example, "Can kick players when a staff member uses it."
+
+```csharp
+public override string CallerPermissions() => "admin.players.kick";
+```
 
 ```csharp
 var result = AsCaller().Kick( steamId, "Left the arena" );
@@ -337,21 +356,23 @@ if ( !result.IsOk ) Superuser.Reply( result.Message );
 
 ### Acting as the server
 
-`AsServer()` works at any time while the addon runs. It can do only what you declared in `Permissions()` and an owner approved. The owner reads a plain line for each, such as "Can ban players without a staff member asking." It never works against an owner and can't make one. The audit log names your addon.
+`AsServer()` works at any time while the addon runs. Declare what you use in `Permissions()`. The owner reads, for example, "Can ban players without a staff member asking." The audit log names your addon.
+
+### Actions
 
 | Action | Permission to declare |
 |---|---|
 | `Kick( steamId, reason )` | `admin.players.kick` |
-| `Ban( steamId, minutes, reason )` | `admin.players.ban` |
+| `Ban( steamId, seconds, reason )` | `admin.players.ban` |
 | `Unban( steamId, reason )` | `admin.players.unban` |
-| `Gag( steamId, minutes, reason )` | `admin.players.gag` |
+| `Gag( steamId, seconds, reason )` | `admin.players.gag` |
 | `Ungag( steamId, reason )` | `admin.players.ungag` |
 | `Warn( steamId, reason )` | `admin.players.warn` |
 | `Unwarn( steamId, warningId, reason )` | `admin.players.unwarn` |
 | `Note( steamId, text )` | `admin.players.note` |
-| `SetRank( steamId, rank, minutes )` | `admin.ranks.manage` |
+| `SetRank( steamId, rank, seconds )` | `admin.ranks.manage` |
 
-`minutes` 0 is permanent. `Has( permission )` says whether the actor holds one, and `IsServer` which of the two it is.
+`seconds` 0 is permanent; `ArgSeconds` gives the same unit. `Has( permission )` says whether the actor can use one, and `IsServer` which of the two it is.
 
 ## Players, ranks and punishments
 
@@ -363,7 +384,7 @@ if ( !result.IsOk ) Superuser.Reply( result.Message );
 | `Has( player, permission )`, `HasPlayer( steamId, permission )` | Whether they hold a permission, also when offline. |
 | `MayAct( actor, permission, steamId )` | Whether the actor may use it against that player: permission, rank and immunity. |
 | `RankOf( steamId )` | Their highest rank: `owner`, a group's ID or `player`. |
-| `RanksOf( player )`, `DirectRanksOf( player )` | All ranks that count for them, with or without inherited ones. Don't change the list. |
+| `RanksOf( player )`, `DirectRanksOf( player )` | All ranks that count for them, with or without inherited ones. |
 | `Ranks()`, `IsRank( id )`, `RankBelow( actor, rank )` | The server's ranks; whether one exists; whether `actor` is above it. |
 | `HasTemporaryRank( steamId )` | Whether their rank ends on its own. |
 | `ActivePunishment( steamId, kind )` | The `ban` or `gag` in force, or null. |
@@ -376,12 +397,13 @@ if ( !result.IsOk ) Superuser.Reply( result.Message );
 
 ## Notices
 
-| Call on `Superuser` | Meaning |
+`Superuser.Notify( player, text )` writes a line in one player's chat. The rest are members of your module. They put your addon's name in front and do nothing while it is off:
+
+| Call on your module | Meaning |
 |---|---|
-| `Notify( player, text )` | A line in one player's chat. |
 | `NotifyStaff( text )` | A line for staff who read the audit log. All addons together may send 10 at once, then one a second. |
 | `JoinAlert( player, text, permission )` | Adds a line to the alert staff get about a player who joined. |
-| `MenuProblem( id, permission, severity, title, detail, section, key )`, `MenuProblemClear( id )` | A problem on Home until you clear it. The ID starts with yours and a dot; `severity` is `red` or `amber`. |
+| `ShowProblem( name, permission, urgent, title, detail )`, `ClearProblem( name )` | A problem on Home until you clear it or your addon stops. At most 16. |
 
 ## Saving data
 
@@ -391,7 +413,7 @@ if ( problem is not null ) Log.Warning( problem );
 var text = ReadFile( "scores" );
 ```
 
-`ReadFile( name )`, `WriteFile( name, json )`, `DeleteFile( name )` and `ListFiles()` are members of your module. A file is a JSON object of at most 512 KB, and an addon has at most 256. Superuser writes it safely and includes it in its backups.
+`ReadFile( name )`, `WriteFile( name, json )`, `DeleteFile( name )` and `ListFiles()` are members of your module. A file is a JSON object of at most 512 KB, and an addon has at most 256. Superuser writes it safely and includes it in its backups. You can write from `Start()` to `Stop()`, not while the addon is off.
 
 ## sBreen modules
 
@@ -415,7 +437,7 @@ on("hook:commend@1.0.0+/given")(id) { print(id) }
 
 | Call on `Superuser` | Meaning |
 |---|---|
-| `Cancel()` | Stops the event you are handling. |
+| `Cancel( reason )` | Stops the event you are handling. The player reads the reason for a command or a chat message; you can leave it out. |
 | `JoinRepeats()` | Inside `OnJoin`: true when the player was already here and your addon just started. |
 | `Own( gameObject )` | Keeps an object you made through the game's map cleanup. |
 | `Watch( gameObject )` | Sends its physgun grabs and pickups to `OnPhysgunGrab` and `OnCarry`. |
@@ -431,6 +453,8 @@ on("hook:commend@1.0.0+/given")(id) { print(id) }
 
 **"Didn't load" or nothing at all loads.** A class name is used twice. Run `check-addon.py`, and check other addons on that server.
 
-**It was on and is now off.** The reason is on its page in Modules: another Workshop item, another permission, or too many errors.
+**It was on and is now off.** The reason is on its page in Modules: another Workshop item, another permission, or an `OnTick` that was too slow or kept failing.
+
+**An action answers `denied`.** `Message` says why: a permission you didn't declare, a player who may not do it, or an owner as the target.
 
 **The page says "This part of the addon failed."** The panel threw an exception. That player's console has the message.
