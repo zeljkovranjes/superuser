@@ -72,8 +72,11 @@ case $1 in
     if [[ ${3:-} == yard ]]; then game=("$base/server/addons/testgame/testgame.sbproj"); fi
     launch server ./sbox-server -nosteam -mcp +net_allow_local 1 +net_local_port "$port" +port 27592 +net_query_port 27593 \
       +hostname 'Superuser sBreen QA' +game "${game[@]}"
-    ready=$(timeout 130 grep -iEm1 'Superuser: ready |\[Breen\].*(exception|fail)|\.csx:[0-9]+:|is declared in both|could not load game|failed to load game|Compilation failed' <(tail -n+1 -F server/logs/sbox-server.log))
-    echo "$ready" >&2; [[ $ready == *'Superuser: ready '* ]]
+    # SuperuserGameBoot in portable games intentionally waits for the first active connection.
+    signal='Superuser: ready '
+    if [[ ${3:-} == yard ]]; then signal='Server started!'; fi
+    ready=$(timeout 130 grep -iEm1 -e "$signal" -e '\[Breen\].*(exception|fail)|\.csx:[0-9]+:|is declared in both|could not load game|failed to load game|Compilation failed' <(tail -n+1 -F server/logs/sbox-server.log))
+    echo "$ready" >&2; [[ $ready == *"$signal"* ]]
     client 1
     client 2
     timeout 160 grep -m2 'is connected' <(tail -n+1 -F server/logs/sbox-server.log) >&2 ;;
