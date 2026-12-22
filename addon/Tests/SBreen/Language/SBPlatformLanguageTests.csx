@@ -159,6 +159,21 @@ public static class SBPlatformLanguageTests
 
 	static void Versions( List<string> failures )
 	{
+		var page = Header + "ui.page(\"Settings\") ui.end()";
+		var binding = "bind.key(\"radio\",\"k\",\"Show radio\")";
+		if ( SBCompiler.Compile( page ).MinSuperuser != SBProgram.Baseline ) failures.Add( "A legacy view raised the minimum build." );
+		if ( SBCompiler.Compile( Header + binding ).MinSuperuser != SBProgram.Platform ) failures.Add( "A platform view lost its minimum build." );
+
+		// Exercise a later view without registering a test declaration in the shipped catalog.
+		var view = SBCatalog.Find( "ui.page" );
+		var original = view.Since;
+		try
+		{
+			view.Since = "0.1.19";
+			if ( SBCompiler.Compile( page + " " + binding ).MinSuperuser != "0.1.19" ) failures.Add( "A later view was downgraded by an older declaration." );
+		}
+		finally { view.Since = original; }
+
 		foreach ( var clause in new List<string> { "if true {} else if false {}", "let n=0; n+=1", "while false { break }", "while false { continue }",
 			"for i in 0..1 {}", "fn f():int{return 1}", "let n=2; print($\"{n+1}\")", "exports.has(\"town@1.0.0/price\")" } )
 			if ( SBCompiler.Compile( Header + Start + clause + " }" ).MinSuperuser != SBProgram.Platform ) failures.Add( "Missing upgrade requirement: " + clause );

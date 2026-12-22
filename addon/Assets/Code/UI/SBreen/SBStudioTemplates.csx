@@ -6,6 +6,7 @@ public static class SBStudioTemplates
 		menu.Add( "", SuperuserLocale.Text( "Templates" ) );
 		menu.AddGroup( SuperuserLocale.Text( "Commands and events" ) );
 		menu.Add( "hello", SuperuserLocale.Text( "Basic Command" ) );
+		menu.Add( "perfwatch", SuperuserLocale.Text( "Frame watch" ) );
 		menu.Add( "playercare", SuperuserLocale.Text( "Player Action" ) );
 		menu.Add( "chatfilter", SuperuserLocale.Text( "Chat Filter" ) );
 		menu.Add( "banwave", SuperuserLocale.Text( "Ban Wave Queue" ) );
@@ -28,6 +29,42 @@ public static class SBStudioTemplates
 	{
 		switch ( id )
 		{
+			case "perfwatch":
+				return "module \"perfwatch\" { title: \"Frame watch\" }\n"
+					+ "settings { limit: number = 35 }\n"
+					+ "on(\"permissions\")() {\n"
+					+ "\tpermission.declare(\"perfwatch.inspect\", \"Inspect load\", \"Check player and module load\", \"admin\");\n"
+					+ "\tpermission.declare(\"perfwatch.freeze\", \"Freeze pile\", \"Freeze a selected pile with Performance access\", \"admin\");\n"
+					+ "}\n"
+					+ "on(\"start\")() {\n"
+					+ "\tprofiler.threshold(\"spikeMs\", settings.limit);\n"
+					+ "\tprofiler.action(\"player\", \"Check load\", \"load\");\n"
+					+ "\tprofiler.action(\"cluster\", \"Stop pile\", \"pile\");\n"
+					+ "\tprofiler.action(\"module\", \"Check frame\", \"frame\");\n"
+					+ "\ttimers.every(1, \"sample\");\n"
+					+ "}\n"
+					+ "on(\"timer\")(key) {\n"
+					+ "\tprofiler.metric(\"change\", profiler.read(\"frameMs\", 0) - profiler.read(\"frameMs\", 1));\n"
+					+ "}\n"
+					+ "on(\"profiler.spike\")(ms, awake) {\n"
+					+ "\tprofiler.metric(\"hitch\", ms);\n"
+					+ "\tlet cause = profiler.detail(\"cause\", 0);\n\tprint(\"Measured: {cause}\");\n"
+					+ "}\n"
+					+ "on(\"profiler.health\")(previous, current) { print(\"Health: {previous} to {current}\"); }\n"
+					+ "command \"load\"(target:player) {\n"
+					+ "\tperm:\"perfwatch.inspect\", immunity:true;\n"
+					+ "\tlet awake = profiler.read(\"awake\", 0);\n"
+					+ "\thud.notify(caller, \"{target.name} · Server awake: {awake}\", 5);\n"
+					+ "}\n"
+					+ "command \"frame\"(id:string) {\n"
+					+ "\tperm:\"perfwatch.inspect\";\n"
+					+ "\tlet now = profiler.read(\"frameMs\", 0);\n"
+					+ "\thud.notify(caller, \"{id} · Host frame: {now} ms\", 5);\n"
+					+ "}\n"
+					+ "command \"pile\"(point:string) {\n"
+					+ "\tperm:\"perfwatch.freeze\";\n"
+					+ "\tif (!profiler.freeze(point)) { print(\"Select a live pile with Performance action access.\"); }\n"
+					+ "}\n";
 			case "hello":
 				return Header( id, "Hello", "Send a personal welcome to a player." )
 					+ "settings {\n\tgreeting: string = \"Welcome,\" @label(\"Greeting\")\n}\n\n"

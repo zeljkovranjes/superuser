@@ -214,6 +214,7 @@ public static class SuperuserLogsRows
 			case "pickups": return SuperuserLocale.Text( "Pickups" );
 			case "respawns": return SuperuserLocale.Text( "Respawns" );
 			case "spawns": return SuperuserLocale.Text( "Spawns" );
+			case "performance": return SuperuserLocale.Text( "Performance" );
 			case "tools": return SuperuserLocale.Text( "Tools" );
 		}
 		return kind;

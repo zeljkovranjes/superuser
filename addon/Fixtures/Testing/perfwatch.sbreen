@@ -1,0 +1,36 @@
+module "perfwatch" { title: "Frame watch" }
+settings { limit: number = 35 }
+on("permissions")() {
+	permission.declare("perfwatch.inspect", "Inspect load", "Check player and module load", "admin");
+	permission.declare("perfwatch.freeze", "Freeze pile", "Freeze a selected pile with Performance access", "admin");
+}
+on("start")() {
+	profiler.threshold("spikeMs", settings.limit);
+	profiler.action("player", "Check load", "load");
+	profiler.action("cluster", "Stop pile", "pile");
+	profiler.action("module", "Check frame", "frame");
+	timers.every(1, "sample");
+}
+on("timer")(key) {
+	profiler.metric("change", profiler.read("frameMs", 0) - profiler.read("frameMs", 1));
+}
+on("profiler.spike")(ms, awake) {
+	profiler.metric("hitch", ms);
+	let cause = profiler.detail("cause", 0);
+	print("Measured: {cause}");
+}
+on("profiler.health")(previous, current) { print("Health: {previous} to {current}"); }
+command "load"(target:player) {
+	perm:"perfwatch.inspect", immunity:true;
+	let awake = profiler.read("awake", 0);
+	hud.notify(caller, "{target.name} · Server awake: {awake}", 5);
+}
+command "frame"(id:string) {
+	perm:"perfwatch.inspect";
+	let now = profiler.read("frameMs", 0);
+	hud.notify(caller, "{id} · Host frame: {now} ms", 5);
+}
+command "pile"(point:string) {
+	perm:"perfwatch.freeze";
+	if (!profiler.freeze(point)) { print("Select a live pile with Performance action access."); }
+}

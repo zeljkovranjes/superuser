@@ -176,12 +176,19 @@ public static class SuperuserCommandRunner
 		}
 		var previous = script.Subject;
 		script.Subject = pending.Subject;
+		var success = false;
+		if ( pending.ProfileLease is not null ) SUPerfActions.BeginReview( host, pending );
 		try
 		{
 			var result = Finish( state, host, caller, actor, caller.DisplayName, dispatch, SuperuserTokenizer.Join( pending.Tokens, 1 ) );
+			success = result.Outcome == "success";
 			if ( result.Message != "" ) state.Notify( host, caller, result.Message );
 		}
-		finally { script.Subject = previous; }
+		finally
+		{
+			script.Subject = previous;
+			if ( pending.ProfileLease is not null ) SUPerfActions.EndReview( host, pending, success );
+		}
 	}
 
 	static SuperuserCommandResult Finish( SuperuserHostState state, SuperuserHost host, Connection caller, string actor, string actorName,
@@ -199,6 +206,7 @@ public static class SuperuserCommandRunner
 		}
 
 		var command = dispatch.Command;
+		state.Performance.Traffic( command.Name );
 		if ( dispatch.Owner == SuperuserClaim.Owner ) arguments = "";
 		if ( state.Modules.Scripts.Projects.ContainsKey( dispatch.Owner ) ) arguments = "[sBreen: " + dispatch.Owner + "] " + arguments;
 		var gated = SuperuserSettingActions.Gate( state, actor, dispatch );

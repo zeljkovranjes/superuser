@@ -82,14 +82,9 @@ public sealed class SBChecker
 		ui.Finish();
 		Program.Gui.Validate( Program );
 		if ( menus is not null ) foreach ( var node in menus ) SBMenuCatalog.Check( this, node );
-		foreach ( var pin in Program.Imports.Values ) if ( pin.EndsWith( "+" ) ) Program.MinSuperuser = SBProgram.Platform;
+		foreach ( var pin in Program.Imports.Values ) if ( pin.EndsWith( "+" ) ) Program.RequireBuild( SBProgram.Platform );
 		foreach ( var style in Program.Gui.Styles.Values )
-			if ( style.ContainsKey( "line-height" ) || style.ContainsKey( "text-stroke" ) ) Program.MinSuperuser = SBSurfaceCatalog.Build;
-		foreach ( var capability in Program.Capabilities )
-		{
-			var key = capability.StartsWith( "events." ) ? capability.Substring( 7 ) : capability;
-			if ( SBCatalog.Find( key )?.Since == SBSurfaceCatalog.Build ) { Program.MinSuperuser = SBSurfaceCatalog.Build; break; }
-		}
+			if ( style.ContainsKey( "line-height" ) || style.ContainsKey( "text-stroke" ) ) Program.RequireBuild( SBSurfaceCatalog.Build );
 		Promises();
 		// List bindings are declarations and can follow their consumers, even in a different file.
 		if ( _matches is null ) return;
@@ -798,7 +793,7 @@ public sealed class SBChecker
 		var spec = SBCatalog.Find( name );
 		if ( spec is null ) throw new Exception( node.Site.At + "Call not available in this context: " + name + SBCompiler.Suggest( name, "call" ) );
 		if ( !Allowed( spec ) ) throw new Exception( node.Site.At + "Call not available in this context: " + name + (_function is null ? "" : ". Local functions must be pure; pass in host values as arguments.") );
-		if ( spec.Since == SBProgram.Platform ) Program.MinSuperuser = SBProgram.Platform;
+		Program.RequireBuild( spec.Since );
 		spec = Overload( spec, _event );
 		var position = 0;
 		var supplied = 0;

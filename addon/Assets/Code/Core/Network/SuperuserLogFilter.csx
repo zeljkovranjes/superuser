@@ -33,6 +33,7 @@ public sealed class SuperuserLogFilter
 			case "pickups":
 			case "respawns":
 			case "spawns":
+			case "performance":
 			case "tools": return audit;
 		}
 		return false;

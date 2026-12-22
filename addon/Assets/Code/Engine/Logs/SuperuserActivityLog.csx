@@ -54,6 +54,11 @@ public sealed class SuperuserActivityLog
 
 	public bool HasRows( string kind ) => _lines.ContainsKey( kind ) && _lines[kind].Count > 0;
 
+	public void Performance( SuperuserHostState state, string text )
+	{
+		Add( state, "performance", "", "Server", text, "", "" );
+	}
+
 	// The environment can injure a player without any player being responsible.
 	public void Damage( SuperuserHostState state, string actor, string name, string target, string victim, string details, int limit )
 	{

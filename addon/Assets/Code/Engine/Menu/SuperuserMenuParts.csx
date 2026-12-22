@@ -240,6 +240,7 @@ public static class SuperuserMenuParts
 		if ( all )
 		{
 			kinds.Add( JsonValue.Create( "spawns" ) );
+			kinds.Add( JsonValue.Create( "performance" ) );
 			kinds.Add( JsonValue.Create( "kills" ) );
 			if ( state.Activity.HasRows( "damage" ) ) kinds.Add( JsonValue.Create( "damage" ) );
 			kinds.Add( JsonValue.Create( "tools" ) );

@@ -172,6 +172,7 @@ public sealed class SuperuserHostState
 	public SuperuserJoinWatch JoinWatch => _joinWatch ??= new SuperuserJoinWatch();
 
 	public SuperuserMenuHost Menu { get; private set; } = new SuperuserMenuHost();
+	public SUPerfServer Performance { get; private set; } = new SUPerfServer();
 	SuperuserActivityLog _activity;
 	public SuperuserActivityLog Activity => _activity ??= new SuperuserActivityLog();
 
@@ -242,6 +243,7 @@ public sealed class SuperuserHostState
 			Sync( host );
 		}
 
+		Performance.Update( host );
 		Modules.Tick( this, host );
 		Save( host, now );
 		Activity.SaveChat( this, host, now );
@@ -439,6 +441,7 @@ public sealed class SuperuserHostState
 
 	void Left( SuperuserHost host, Connection connection )
 	{
+		Performance.Forget( connection );
 		var key = connection.Id.ToString();
 		ForgetPlayer( key );
 		_limiter.Forget( key );
@@ -800,6 +803,9 @@ public sealed class SuperuserHostState
 		if ( !_data.Ranks.IsDefaulted( SuperuserPermissions.Unwarn ) ) GrantDefault( "superuser", SuperuserPermissions.Unwarn, "moderator" );
 		if ( !_data.Ranks.IsDefaulted( SuperuserPermissions.PlayersView ) ) GrantDefault( "superuser", SuperuserPermissions.PlayersView, "moderator" );
 		if ( !_data.Ranks.IsDefaulted( SuperuserPermissions.ModulesView ) ) GrantDefault( "superuser", SuperuserPermissions.ModulesView, "admin" );
+		if ( !_data.Ranks.IsDefaulted( SuperuserPermissions.PerformanceView ) ) GrantDefault( "superuser", SuperuserPermissions.PerformanceView, "admin" );
+		if ( !_data.Ranks.IsDefaulted( SuperuserPermissions.PerformanceAct ) ) GrantDefault( "superuser", SuperuserPermissions.PerformanceAct, "admin" );
+		if ( !_data.Ranks.IsDefaulted( SuperuserPermissions.PerformanceExport ) ) GrantDefault( "superuser", SuperuserPermissions.PerformanceExport, "admin" );
 	}
 
 	// Journaled and audited as the module's default grant; a failure is retried at the module's next start
@@ -1514,6 +1520,7 @@ public sealed class SuperuserHostState
 	/// <summary>This state gives way to another (a host that took over starts over on what it was handed): its modules stop and what it changed is saved where it keeps its data.</summary>
 	public void Retire()
 	{
+		Performance.Stages.Release();
 		Modules.StopAll( this );
 		Flush();
 	}

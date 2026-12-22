@@ -2,6 +2,7 @@
 public sealed class SBInstance : SBHost
 {
 	public SBProgram Program;
+	public SBPerfHooks Profiler = new SBPerfHooks();
 	public bool Starting;
 	List<System.Action> _afterStart;
 	List<string> _legacy;
@@ -203,6 +204,7 @@ public sealed class SBInstance : SBHost
 	public void StopObservations()
 	{
 		SBPeerPulse.Forget( this );
+		Profiler = null;
 		_retired = true;
 		SBTrainingHost.Stop( this );
 		var gui = Gui;
@@ -433,6 +435,8 @@ public sealed class SBInstance : SBHost
 		if ( Open > 0 ) vm.Seed = Open;
 		var before = vm.Used;
 		var ended = false;
+		var nested = State.Performance.ScriptMs;
+		var started = RealTime.NowDouble;
 		try
 		{
 			// Run is non-reentrant. Reuse the table, never its contents or execution counters.
@@ -451,6 +455,9 @@ public sealed class SBInstance : SBHost
 		}
 		finally
 		{
+			var own = Math.Max( 0.0, (RealTime.NowDouble - started) * 1000.0 - (State.Performance.ScriptMs - nested) );
+			State.Performance.ScriptMs += own;
+			Profiler?.Record( handler.Name, own, State.Performance.Frame );
 			Steps += vm.Used - before;
 			_locals.Clear();
 			Caller = null;
@@ -616,6 +623,7 @@ public sealed class SBInstance : SBHost
 		// An unstaged provider might write or send on a synchronous request. Never give it a
 		// candidate's identity. Ordinary calls resolve the live provider afresh on every invocation.
 		if ( Starting && (name == "exports.call" || name == "exports.callFor") ) return Text( "" );
+		if ( name.StartsWith( "profiler." ) ) return Profiler.Call( this, name, args );
 		if ( name.StartsWith( "text." ) ) return SBDataText.Call( name, args );
 		if ( name.StartsWith( "math." ) ) return SBMath.Call( name, args );
 		if ( Data is not null && (name.StartsWith( "data." ) || name.StartsWith( "db." ) || name.StartsWith( "sync." )) ) return Data.Call( name, args );

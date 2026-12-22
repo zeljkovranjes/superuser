@@ -1,0 +1,94 @@
+@import "/Code/UI/Controls/_tokens.scss";
+
+.perf-page, .perf-hud
+{
+	font-family: $font-ui;
+	font-size: $fs-label;
+	color: $text;
+	.perf-hidden { display: none; }
+	.perf-chart { flex-direction: column; flex-grow: 1; min-height: 64px; }
+	.perf-plot { flex-grow: 1; min-height: 0; }
+	.perf-surface { position: relative; flex-grow: 1; min-width: 0; background-size: 100% 100%; }
+	.perf-strip { gap: 12px; flex-wrap: wrap; align-items: center; flex-shrink: 0; color: $text-2; font-size: $fs-badge; font-family: $font-ui; }
+	.perf-strip.perf-hidden { display: none; }
+	.perf-chip { gap: 4px; align-items: center; flex-shrink: 0; }
+	.perf-dot { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+	.perf-amount { color: $text-strong; font-variant-numeric: tabular-nums; }
+}
+.perf-page
+{
+	gap: $s-2;
+	padding: $s-3 $s-4;
+	min-width: 0;
+	min-height: 0;
+	.perf-head { flex-shrink: 0; align-items: center; gap: $s-2; flex-wrap: wrap; }
+	.perf-map { flex-grow: 1; flex-basis: 60px; min-width: 0; color: $text-2; font-size: $fs-kbd; }
+	.perf-head .superuser-segmented { width: 137px; }
+	.perf-head .superuser-button { padding: 0 $s-2; font-size: $fs-label; }
+	.metric-strip .metric-cell { padding: $s-2; }
+	.metric-strip .metric-cell.perf-entities { flex-grow: 1.55; }
+	.metric-strip .metric-value { font-size: 18px; font-family: $font-ui; }
+	.perf-sub, .perf-notice { font-family: $font-ui; color: $text-2; font-size: $fs-badge; flex-shrink: 0; }
+	.perf-meter { position: absolute; bottom: 0; left: 0; height: 2px; background-color: $accent; }
+	.ui-nav { flex-shrink: 0; }
+	.ui-tabs { flex-grow: 1; min-width: 0; }
+	.ui-tabs .tabs { min-width: 0; flex-grow: 1; }
+	.ui-tabs .tabs .cell { padding: 0 $s-2; font-size: $fs-kbd; }
+	.perf-canvas { flex-grow: 1; min-height: 0; min-width: 0; gap: $s-3; }
+	.perf-main-column { flex-direction: column; flex-grow: 1; flex-basis: 0; min-width: 0; gap: $s-2; }
+	.perf-table { flex-basis: 0; flex-grow: 1; min-height: 0; }
+	.perf-table.dense .table-row { height: 32px; flex-shrink: 0; }
+	.perf-table .table-body { overflow: hidden; }
+	.perf-table .table-body > .status-mark.ui-empty { padding: 0 $s-2; height: 32px; align-items: center; }
+	.perf-budget { font-size: $fs-kbd; color: $text; flex-shrink: 0; }
+	.perf-chart { background-color: $bg-recessed; border: 1px solid $hairline; border-radius: $radius; overflow: hidden; padding: $s-2; }
+	.perf-y, .perf-x { color: $text-2; font-size: $fs-badge; font-family: $font-ui; justify-content: space-between; flex-shrink: 0; }
+	.perf-y { width: 48px; flex-direction: column; align-items: flex-end; padding-right: 6px; }
+	.perf-x { padding-left: 48px; height: 16px; align-items: center; }
+	.perf-surface .superuser-button.perf-pin
+	{
+		position: absolute;
+		width: 14px;
+		min-width: 14px;
+		height: 14px;
+		min-height: 14px;
+		padding: 0;
+		margin-left: -7px;
+		margin-top: -7px;
+		border-radius: 7px;
+		background-color: $red;
+		color: white;
+		font-size: 10px;
+		cursor: pointer;
+		&:hover { background-color: $amber; }
+		&.perf-selected { border: 2px solid $text-strong; }
+	}
+	.perf-track, .perf-used, .perf-script, .perf-physics { height: 10px; border-radius: $radius-sm; flex-shrink: 0; }
+	.perf-inspector { width: 24%; min-width: 168px; max-width: 254px; flex-direction: column; background-color: $bg-raised; border: 1px solid $hairline; border-radius: $radius; padding: $s-3; gap: $s-2; overflow: hidden; flex-shrink: 0; }
+	.perf-inspector > * { flex-shrink: 0; }
+	.perf-inspector.superuser-scroll { overflow-y: scroll; }
+	.perf-inspector > .perf-detail { flex-direction: column; flex-grow: 1; flex-shrink: 1; min-height: 0; gap: $s-2; overflow-y: scroll; overflow-x: hidden; }
+	.perf-detail > * { flex-shrink: 0; }
+	.perf-hitch { font-family: $font-ui; font-size: $fs-kbd; font-weight: 600; color: $red-text; white-space: normal; }
+	.perf-copy { font-family: $font-ui; color: $text-2; font-size: $fs-kbd; white-space: normal; }
+}
+.perf-hud
+{
+	position: absolute;
+	top: 28px;
+	width: 432px;
+	flex-direction: column;
+	padding: $s-3;
+	gap: $s-1;
+	border: 1px solid $control-edge;
+	border-radius: $radius;
+	background-color: rgba(14, 16, 22, 0.82);
+	backdrop-filter: blur(12px);
+	cursor: move;
+	z-index: 100;
+	color: $text-2;
+	font-size: $fs-kbd;
+	> * { pointer-events: none; }
+	.perf-strip { gap: 9px; }
+	.perf-chart { height: 40px; min-height: 40px; flex-grow: 0; }
+}

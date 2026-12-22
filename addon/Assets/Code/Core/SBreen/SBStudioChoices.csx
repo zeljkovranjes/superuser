@@ -23,6 +23,7 @@ public static class SBStudioChoices
 		if ( type == "duration" ) return "duration";
 		if ( type != "string" ) return "";
 		if ( context == "event" ) return Free; // outputs, not input literals
+		if ( name == "profiler.freeze" || name == "profiler.alert" ) return Free;
 		if ( Options( name, key ) != "" ) return "options";
 		if ( context == "pure" ) return Pure( name, key );
 		var source = Exact( name, key );
@@ -149,6 +150,10 @@ public static class SBStudioChoices
 
 	public static string Options( string name, string key )
 	{
+		if ( name == "profiler.read" && key == "field" ) return string.Join( " ", SUPerfWindow.Fields );
+		if ( name == "profiler.threshold" && key == "key" ) return "spikeMs warningPct alerts cooldownSec scanSec clusterSize fastSpeed";
+		if ( name == "profiler.action" && key == "row" ) return "player cluster model module";
+		if ( name == "profiler.detail" && key == "field" ) return "cause owner cluster model module";
 		if ( name == "ui.scoreboard" || name == "ui.layoutPreset" ) return Board( key );
 		if ( key == "field" ) return Fields( name );
 		if ( name.StartsWith( "units." ) ) return Units( name );

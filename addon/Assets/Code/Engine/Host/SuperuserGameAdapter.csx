@@ -28,6 +28,17 @@ public class SuperuserGameAdapter : Component
 	public virtual SBRosterGame ScriptRoster() => null;
 
 	public virtual Connection ScriptOwner( GameObject target ) => null;
+	/// <summary>True only if ScriptTravel moves the caller safely. Otherwise use a root PlayerController.</summary>
+	public virtual bool ProfilePlayerObject( GameObject root ) => false;
+	public virtual bool ProfileTravel() => false;
+	/// <summary>Opt in only with authoritative spawn records, ProfileOwner and a guarded ProfileChange implementation.</summary>
+	public virtual bool ProfileSpawnRecords() => false;
+	public virtual bool ProfileNpc( GameObject root ) => false;
+	public virtual bool ProfileProp( GameObject root ) => root.Components.Get<Prop>() is not null;
+	public virtual Connection ProfileOwner( GameObject root ) => ScriptOwner( root );
+	/// <summary>Process one bounded batch. Recheck every recorded owner, immunity and holds. Return null only while more work remains.</summary>
+	public virtual SuperuserCommandResult ProfileChange( SuperuserHostState state, SUPerfJob job ) =>
+		SuperuserCommandResult.Refused( "unsupported", "The game does not track safe player spawns." );
 	public virtual SBHudReadout ScriptHud() => null;
 	/// <summary>Client-side game UI bridge. Attach only host-offered actions, and dispose them on reset.</summary>
 	public virtual void ScriptMenus( SBMenuService menus ) { }

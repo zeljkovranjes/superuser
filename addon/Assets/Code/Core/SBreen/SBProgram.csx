@@ -7,6 +7,11 @@ public sealed class SBProgram
 	public const string Baseline = "0.1.0";
 	// The runtime that introduced free-form panels, stored fields, module calls and local functions.
 	public const string Platform = "0.1.17";
+	public const string Profiler = "0.1.19";
+	public void RequireBuild( string version )
+	{
+		if ( version == Profiler || version == Platform && MinSuperuser == Baseline ) MinSuperuser = version;
+	}
 	public string MinSuperuser = Baseline;
 	public SBDataSchema Data = new SBDataSchema();
 	public SBGuiDefinition Gui = new SBGuiDefinition();
