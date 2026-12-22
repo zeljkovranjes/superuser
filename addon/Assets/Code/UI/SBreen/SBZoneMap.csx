@@ -88,7 +88,11 @@ public sealed class SBZoneMap : Sandbox.UI.Panel
 		var bar = _filterLabel?.Parent;
 		if ( bar is null ) return;
 		bar.SetClass( "hidden", _filter == "" );
-		if ( _filter != "" ) _filterLabel.Text = _filter.Contains( ':' ) || _filter.Contains( '/' ) ? "Filtered view" : "Filter: " + _filter;
+		if ( _filter != "" )
+		{
+			var friendly = _bind != "" ? _page.PanelLabel( _bind ) : "";
+			_filterLabel.Text = friendly != "" ? "Filter: " + friendly : (_filter.Contains( ':' ) || _filter.Contains( '/' ) ? "Filtered view" : "Filter: " + _filter);
+		}
 		_header.SetClass( "hidden", _node.Arg( "title", -1, "" ) == "" && _filter == "" );
 	}
 

@@ -20,6 +20,7 @@ public sealed class SBInstance : SBHost
 	public SBArchive Archive;
 	public SBDataRuntime Data;
 	public SBPublicValues Public;
+	public List<SBCombatPull> CombatBatch;
 	SBDocumentStore _designs;
 	public SBDocumentStore Designs => Program.Gui?.Designs is null ? null : (_designs ??= new SBDocumentStore( this ));
 	public SBGuiHost Gui;
@@ -72,6 +73,7 @@ public sealed class SBInstance : SBHost
 	JsonObject _previous;
 	bool _running;
 	bool _retired;
+	bool _stopRan;
 	bool _command;
 	bool _cancel;
 	string _event;
@@ -351,6 +353,14 @@ public sealed class SBInstance : SBHost
 		if ( Observer( name, args ) ) State.Cancel();
 	}
 
+	public void RunStop()
+	{
+		if ( _stopRan || Failed || Starting || _retired || !Listens( "stop" ) ) return;
+		_stopRan = true;
+		try { Observer( "stop", new List<SBValue>() ); }
+		catch { }
+	}
+
 	// Native event adapters can veto their own event without cancelling an outer dispatch.
 	public bool Observer( string name, List<SBValue> args, Connection viewer = null, SBVm budget = null )
 	{
@@ -619,6 +629,21 @@ public sealed class SBInstance : SBHost
 	public override SBValue Call( string name, List<SBValue> args, Dictionary<string, SBValue> named )
 	{
 		if ( !_running || Failed || _retired || ++_calls > SBVm.MaximumHostCalls ) throw new Exception( "Host-call limit reached." );
+		if ( !_command && _event == "stop" )
+		{
+			var allowed = name.StartsWith( "text." ) || name.StartsWith( "math." )
+				|| name.StartsWith( "data." ) || name.StartsWith( "db." ) || name.StartsWith( "kv." )
+				|| name.StartsWith( "buffer." ) || name == "server.now" || name == "server.clock";
+			if ( !allowed ) throw new Exception( "Only data operations are permitted in stop." );
+		}
+		if ( name == "combat.pull" || name == "combat.pullNum" )
+		{
+			if ( _command || _event != "combat.batch" || CombatBatch is null ) return name == "combat.pullNum" ? SBDataValue.Number( 0 ) : Text( "" );
+			var index = SuperuserArgumentParser.ReadInteger( args[0].Text );
+			if ( index < 0 || index >= CombatBatch.Count ) return name == "combat.pullNum" ? SBDataValue.Number( 0 ) : Text( "" );
+			var pull = CombatBatch[(int)index];
+			return name == "combat.pullNum" ? SBDataValue.Number( pull.NumberField( args[1].Text ) ) : Text( pull.Field( args[1].Text ) );
+		}
 		if ( Starting && Defer( name ) ) return Hold( name, args, named );
 		// An unstaged provider might write or send on a synchronous request. Never give it a
 		// candidate's identity. Ordinary calls resolve the live provider afresh on every invocation.

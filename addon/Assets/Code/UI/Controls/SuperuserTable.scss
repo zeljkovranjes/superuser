@@ -68,6 +68,13 @@ $table-grow-share: 160px;
 	.table-body { flex-direction: column; flex-grow: 1; flex-shrink: 1; min-height: 0; overflow-y: scroll; }
 	// Empty captions can have extra top padding; a spinner belongs at the exact midpoint.
 	.table-body > .status-mark.ui-empty.lattice-busy { padding: 0; }
+	.table-body > .status-mark.ui-empty
+	{
+		flex-direction: column;
+		gap: $s-2;
+		.table-empty-icon { width: $row; height: $row; font-size: $row; color: $text-quiet; }
+		.table-empty-hint { font-size: $fs-label; font-weight: 400; color: $text-2; }
+	}
 
 	.table-row
 	{

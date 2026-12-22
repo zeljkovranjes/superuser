@@ -294,6 +294,8 @@ public static class SBStudioChoices
 			case "combat.catalog": return "icon mount mountTitle";
 			case "combat.model": return "path source mins maxs position rotation scale hold fallback relative";
 			case "combat.hit": return "origin position amount impulse bone boneLocal victim attacker instigator weapon target source shooter";
+			case "combat.pull": return "shooter weapon weaponName target zone damage distance moving airborne turn throughWorld kill opening explosive shot ttk hit flags record";
+			case "combat.pullNum": return "damage distance turn ttk zone flags";
 			case "gripState.read": return "object body hover hand handBody active pulling point offset range carrying allowCarry throwSpeed";
 			case "gripState.event": return "mass maxMass body cancelled";
 			case "vehicle.read": return "drive physics center allowed speed sprint seat sitting vehicle";

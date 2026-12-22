@@ -49,7 +49,7 @@ public static class SBPanelTests
 			+ "ui.table([\"Item\",\"Score\"],[],\"Breakdown\",perm:\"livekit.view\",query:\"rows\",filter:\"picked\",bind:\"picked\",sort:1,descending:true,badge:1,inspect:\"Detail\",empty:\"None\"); "
 			+ "ui.end(); "
 			+ "on(\"ui.query\")(viewer,key,start) { let f=ui.filter(); if key==\"zones\" { ui.zone(\"head\",\"Head\",0.5,\"50%\"); } else { ui.tableRow(\"a\",text.pack(text.pack(\"\",\"One\"),\"50%\"),\"warning\",1,\"tip\"); } } "
-			+ "on(\"stop\")() { print(\"done\"); }";
+			+ "on(\"stop\")() { let x = text.length(\"done\"); }";
 		var program = SBCompiler.Compile( live );
 		if ( program.MinSuperuser != SBProgram.LiveViews ) failures.Add( "Live views did not require " + SBProgram.LiveViews + "." );
 		var snapshot = SBViewWire.Tree( program, new Dictionary<string, string>() )[0];

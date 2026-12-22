@@ -6,6 +6,7 @@ public sealed class SBWorldSignalEngine : SBWorldSignalGame
 	public SBInstance Script;
 	public SuperuserHost Host;
 	public bool WatchFire;
+	public bool WatchBatch;
 	SBWorldSignalEngineHub _hub;
 	Dictionary<GameObject, string> _keys = new Dictionary<GameObject, string>();
 	Dictionary<string, GameObject> _byKey = new Dictionary<string, GameObject>();
@@ -17,7 +18,8 @@ public sealed class SBWorldSignalEngine : SBWorldSignalGame
 	public static bool Interested( SBInstance script )
 	{
 		if ( script is null ) return false;
-		return script.ListensAfterRun( "combat.fired" ) || script.ListensAfterRun( "weapon.fired" )
+		return script.ListensAfterRun( "combat.batch" )
+			|| script.ListensAfterRun( "combat.fired" ) || script.ListensAfterRun( "weapon.fired" )
 			|| script.ListensAfterRun( "combat.damage" ) || script.ListensAfterRun( "combat.strike" )
 			|| script.ListensAfterRun( "observe.hurt" ) || script.ListensAfterRun( "combat.died" )
 			|| script.ListensAfterRun( "player.death" );
@@ -27,7 +29,8 @@ public sealed class SBWorldSignalEngine : SBWorldSignalGame
 	{
 		Script = script;
 		Host = host;
-		WatchFire = script.ListensAfterRun( "combat.fired" ) || script.ListensAfterRun( "weapon.fired" );
+		WatchBatch = script.ListensAfterRun( "combat.batch" );
+		WatchFire = WatchBatch || script.ListensAfterRun( "combat.fired" ) || script.ListensAfterRun( "weapon.fired" );
 		_hub = SBWorldSignalEngineHub.Join( this );
 	}
 
@@ -61,7 +64,7 @@ public sealed class SBWorldSignalEngine : SBWorldSignalGame
 	public string Observe( GameObject go )
 	{
 		if ( go is null || !go.IsValid() || go.IsDestroyed ) return "";
-		if ( _keys.TryGetValue( go, out var existing ) ) return existing;
+		if ( _keys.ContainsKey( go ) ) return _keys[go];
 		if ( _keys.Count >= MaxKeys ) { _keys.Clear(); _byKey.Clear(); }
 		_salt ??= SuperuserNetworkHash.NewRandom();
 		var key = SuperuserNetworkHash.Hash( _salt, go.Id.ToString( "N" ) );
@@ -72,7 +75,8 @@ public sealed class SBWorldSignalEngine : SBWorldSignalGame
 
 	public GameObject Resolve( string key )
 	{
-		if ( string.IsNullOrEmpty( key ) || !_byKey.TryGetValue( key, out var go ) ) return null;
+		if ( string.IsNullOrEmpty( key ) || !_byKey.ContainsKey( key ) ) return null;
+		var go = _byKey[key];
 		if ( go is null || !go.IsValid() || go.IsDestroyed ) { _byKey.Remove( key ); return null; }
 		return go;
 	}
@@ -107,7 +111,7 @@ public sealed class SBWorldSignalEngine : SBWorldSignalGame
 
 	string WeaponClass( BaseCombatWeapon gun )
 	{
-		if ( _weaponTypes.TryGetValue( gun, out var cached ) ) return cached;
+		if ( _weaponTypes.ContainsKey( gun ) ) return _weaponTypes[gun];
 		if ( _weaponTypes.Count >= MaxKeys ) _weaponTypes.Clear();
 		var data = gun.Serialize() as JsonObject;
 		var raw = data is null || data["__type"] is null ? "" : data["__type"].GetValue<string>();
@@ -160,6 +164,9 @@ public sealed class SBWorldSignalEngineHub : Component, Component.IDamageable.IE
 {
 	List<SBWorldSignalEngine> _readers = new List<SBWorldSignalEngine>();
 	List<SBWorldSignalEngineTap> _taps = new List<SBWorldSignalEngineTap>();
+	SBCombatFeed _combat;
+	List<SBInstance> _batchScripts = new List<SBInstance>();
+	Dictionary<BaseCombatWeapon, string> _weaponTypes = new Dictionary<BaseCombatWeapon, string>();
 	Component.IDamageable.DamageEvent _hit;
 	Component.IDamageable.DeathEvent _death;
 	float _nextScan;
@@ -174,17 +181,30 @@ public sealed class SBWorldSignalEngineHub : Component, Component.IDamageable.IE
 			hub.Flags = hub.Flags | ComponentFlags.NotNetworked | ComponentFlags.NotSaved;
 		}
 		if ( !hub._readers.Contains( reader ) ) hub._readers.Add( reader );
+		if ( reader.WatchBatch )
+		{
+			hub._combat ??= new SBCombatFeed( reader.Host );
+			if ( !hub._batchScripts.Contains( reader.Script ) ) hub._batchScripts.Add( reader.Script );
+		}
 		return hub;
 	}
 
 	public void Leave( SBWorldSignalEngine reader )
 	{
 		_readers.Remove( reader );
+		_batchScripts.Clear();
+		for ( int i = 0; i < _readers.Count; i++ )
+			if ( _readers[i].WatchBatch ) _batchScripts.Add( _readers[i].Script );
+		if ( _batchScripts.Count == 0 ) { _combat?.Clear(); _combat = null; }
 		if ( _readers.Count == 0 ) Destroy();
 	}
 
 	protected override void OnDestroy()
 	{
+		_batchScripts.Clear();
+		_combat?.Clear();
+		_combat = null;
+		_weaponTypes.Clear();
 		for ( int i = _taps.Count - 1; i >= 0; i-- )
 		{
 			var tap = _taps[i];
@@ -196,7 +216,9 @@ public sealed class SBWorldSignalEngineHub : Component, Component.IDamageable.IE
 
 	protected override void OnUpdate()
 	{
-		if ( !Networking.IsHost || RealTime.Now < _nextScan ) return;
+		if ( !Networking.IsHost ) return;
+		if ( _combat is not null && _batchScripts.Count > 0 ) _combat.Tick( _batchScripts );
+		if ( RealTime.Now < _nextScan ) return;
 		_nextScan = RealTime.Now + 0.5f;
 		var needFire = false;
 		for ( int i = 0; i < _readers.Count; i++ )
@@ -214,14 +236,45 @@ public sealed class SBWorldSignalEngineHub : Component, Component.IDamageable.IE
 			var tap = controller.GameObject.Components.Create<SBWorldSignalEngineTap>();
 			tap.Flags = tap.Flags | ComponentFlags.NotNetworked | ComponentFlags.NotSaved;
 			tap.Hub = this;
-			tap.Owner = owner;
 			_taps.Add( tap );
 		}
+	}
+
+	void WeaponIdentity( GameObject go, out string id, out string name )
+	{
+		id = "";
+		name = "";
+		if ( go is null || !go.IsValid() ) return;
+		var gun = go.GetComponent<BaseCombatWeapon>( true );
+		if ( gun is not null && gun.IsValid() )
+		{
+			string cls;
+			if ( !_weaponTypes.ContainsKey( gun ) )
+			{
+				if ( _weaponTypes.Count >= 256 ) _weaponTypes.Clear();
+				var data = gun.Serialize() as JsonObject;
+				var raw = data is null || data["__type"] is null ? "" : data["__type"].GetValue<string>();
+				var dot = raw.LastIndexOf( '.' );
+				cls = SBChatText.Clean( dot >= 0 && dot + 1 < raw.Length ? raw.Substring( dot + 1 ) : raw, 64 );
+				_weaponTypes[gun] = cls;
+			}
+			else cls = _weaponTypes[gun];
+			id = cls == "" ? "object:" + SBChatText.Clean( gun.GameObject.Name, 64 ) : "class:" + cls.ToLowerInvariant();
+			name = SBChatText.Clean( string.IsNullOrWhiteSpace( gun.GameObject.Name ) ? cls : gun.GameObject.Name, 64 );
+			return;
+		}
+		name = SBChatText.Clean( go.Name, 64 );
+		id = name == "" ? "" : "object:" + name;
 	}
 
 	public void WeaponAttack( Connection shooter, BaseCombatWeapon weapon )
 	{
 		if ( !Networking.IsHost || shooter is null || weapon is null || !weapon.IsValid() ) return;
+		if ( _combat is not null && _batchScripts.Count > 0 )
+		{
+			WeaponIdentity( weapon.GameObject, out var wid, out var wname );
+			_combat.OnShot( shooter, wid, wname, false );
+		}
 		for ( int i = _readers.Count - 1; i >= 0; i-- )
 		{
 			var view = _readers[i];
@@ -243,10 +296,23 @@ public sealed class SBWorldSignalEngineHub : Component, Component.IDamageable.IE
 
 	static Connection PlayerSource( GameObject instigator, DamageInfo info )
 	{
-		var go = instigator ?? info?.Attacker ?? info?.Weapon;
-		if ( go is null || !go.IsValid() ) return null;
-		var owner = go.Root?.Network.Owner ?? go.Network.Owner;
-		return owner;
+		var controller = ControllerOwner( instigator ) ?? ControllerOwner( info?.Attacker );
+		if ( controller is not null ) return controller;
+		var weapon = info?.Weapon;
+		if ( weapon is not null && weapon.IsValid() && !weapon.IsDestroyed )
+		{
+			var gun = weapon.GetComponent<BaseCombatWeapon>( true );
+			if ( gun is not null && gun.IsValid() && gun.Network.Owner is not null ) return gun.Network.Owner;
+			return ControllerOwner( weapon );
+		}
+		return null;
+	}
+
+	static Connection ControllerOwner( GameObject go )
+	{
+		if ( go is null || !go.IsValid() || go.IsDestroyed ) return null;
+		var controller = go.Components.GetInAncestorsOrSelf<PlayerController>() ?? go.Components.GetInDescendantsOrSelf<PlayerController>();
+		return controller is not null && controller.IsValid() && controller.Active ? controller.Network.Owner : null;
 	}
 
 	public void OnDamaging( Component.IDamageable.DamageEvent e )
@@ -284,6 +350,11 @@ public sealed class SBWorldSignalEngineHub : Component, Component.IDamageable.IE
 		var victim = PlayerVictim( e.Victim );
 		if ( victim is null ) return;
 		var source = PlayerSource( e.Instigator, e.DamageInfo );
+		if ( _combat is not null && _batchScripts.Count > 0 && source is not null )
+		{
+			WeaponIdentity( e.DamageInfo.Weapon, out var wid, out var wname );
+			_combat.OnDamage( source, victim, e.Victim, wid, wname, e.DamageInfo, e.AcceptedDamage );
+		}
 		var previous = _hit;
 		_hit = e;
 		try
@@ -307,6 +378,12 @@ public sealed class SBWorldSignalEngineHub : Component, Component.IDamageable.IE
 		var victim = PlayerVictim( e.Victim );
 		if ( victim is null ) return;
 		var source = PlayerSource( e.Instigator, e.DamageInfo );
+		if ( _combat is not null && _batchScripts.Count > 0 )
+		{
+			GameObject wgo = e.DamageInfo is null ? null : e.DamageInfo.Weapon;
+			WeaponIdentity( wgo, out var wid, out var wname );
+			_combat.OnDeath( victim, source, wid, wname, e.DamageInfo?.Hitbox?.Bone?.Name ?? "", e.DamageInfo?.Tags );
+		}
 		var previous = _death;
 		_death = e;
 		try
@@ -369,10 +446,15 @@ public sealed class SBWorldSignalEngineHub : Component, Component.IDamageable.IE
 public sealed class SBWorldSignalEngineTap : Component, BaseCombatWeapon.IEvents
 {
 	public SBWorldSignalEngineHub Hub;
-	public Connection Owner;
 	public void OnWeaponEvent( BaseCombatWeapon weapon, string name )
 	{
 		if ( Hub is null || !Networking.IsHost || name != "attack" || weapon is null || !weapon.IsValid() ) return;
-		Hub.WeaponAttack( Owner, weapon );
+		var controller = GameObject.Components.Get<PlayerController>();
+		var owner = controller is not null && controller.IsValid() && controller.Active ? controller.Network.Owner : null;
+		if ( owner is null ) return;
+		if ( weapon.Network.Owner is not null && weapon.Network.Owner != owner ) return;
+		var holder = weapon.GameObject.Components.GetInAncestorsOrSelf<PlayerController>();
+		if ( holder is not null && holder != controller ) return;
+		Hub.WeaponAttack( owner, weapon );
 	}
 }

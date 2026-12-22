@@ -29,6 +29,7 @@ public sealed class SBPanelTable : Sandbox.UI.Panel
 	float _lastRequest;
 	string _snapshot;
 	string _activeFilter = "";
+	Dictionary<string, string> _rowLabels = new Dictionary<string, string>();
 	SuperuserMenuRoot _root;
 	Sandbox.UI.Panel _pageNav;
 	SuperuserButton _prevBtn;
@@ -59,6 +60,7 @@ public sealed class SBPanelTable : Sandbox.UI.Panel
 		_table.AddClass( "dense sb-table" );
 		var empty = node.Arg( "empty", -1, "" );
 		if ( empty != "" ) _table.Empty = empty;
+		_table.SetEmptyExtra( node.Arg( "emptyIcon", -1, "" ), node.Arg( "emptyHint", -1, "" ) );
 		var labels = node.Arg( "columns", 0, "" ).Split( ',' );
 		var count = Math.Min( labels.Length, SuperuserUiLimits.MostColumns );
 		_colCount = count;
@@ -215,6 +217,7 @@ public sealed class SBPanelTable : Sandbox.UI.Panel
 		_snapshot = snapshot;
 		_hasMore = reply["hasMore"] is not null && reply["hasMore"].GetValue<bool>();
 		var list = new List<SuperuserTableRow>();
+		_rowLabels.Clear();
 		if ( reply["rows"] is JsonArray items )
 		{
 			foreach ( var entry in items )
@@ -234,6 +237,7 @@ public sealed class SBPanelTable : Sandbox.UI.Panel
 						row.Tones.Add( c == rowBadge && rowTone != "" ? rowTone : "" );
 						row.Tips.Add( tip );
 					}
+					if ( row.Key != "" && row.Cells.Count > 0 && row.Cells[0] != "" ) _rowLabels[row.Key] = row.Cells[0];
 				}
 				list.Add( row );
 			}
@@ -272,6 +276,7 @@ public sealed class SBPanelTable : Sandbox.UI.Panel
 
 	void Selected( string id )
 	{
+		_page.SetPanelLabel( _bind, id != "" && _rowLabels.ContainsKey( id ) ? _rowLabels[id] : "" );
 		_page.SetPanelValue( _bind, id );
 		if ( _rowActions is null ) return;
 		_selection.Text = id == "" ? SuperuserLocale.Text( "Select a row" ) : id;

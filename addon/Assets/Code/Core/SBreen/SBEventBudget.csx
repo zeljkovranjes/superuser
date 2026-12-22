@@ -5,7 +5,8 @@ public static class SBEventBudget
 	{
 		if ( name.StartsWith( "gui." ) || name.StartsWith( "data." ) || name.StartsWith( "exports." )
 			|| SBMenuCatalog.Combat( name ) || name == "player.use" || name == "prop.removed" || name == "vehicle.enter"
-			|| name == "vehicle.exit" || name == "chat.typing" || name == "game.state" ) return new SBVm();
+			|| name == "vehicle.exit" || name == "chat.typing" || name == "game.state"
+			|| name == "stop" || name == "combat.batch" ) return new SBVm();
 		return null;
 	}
 

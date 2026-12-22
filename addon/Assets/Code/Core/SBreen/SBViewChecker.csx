@@ -98,7 +98,7 @@ public sealed class SBViewChecker
 				throw new Exception( child.Site.At + field + " requires a literal." );
 			if ( record || panel ) key = field;
 			if ( (panel || kind == "ui.table" && slot >= 3) && child.Op == "read" ) throw new Exception( child.Site.At + "Use literal control options." );
-			var value = kind == "ui.chart" && field == "values" && child.Op == "array" ? Points( child ) : Value( child, field, spec.Types[slot] );
+			var value = kind == "ui.chart" && field == "values" && child.Op == "array" ? Points( child ) : Value( child, field, spec.Types[slot], kind );
 			if ( field == "perm" ) _checker.Permission( child.Site, value );
 			if ( kind == "ui.page" && field == "title" )
 			{
@@ -501,12 +501,13 @@ public sealed class SBViewChecker
 			throw new Exception( site.At + "Start the command with a string ID, or a player for player actions." );
 	}
 
-	string Value( SBNode node, string key, string expected )
+	string Value( SBNode node, string key, string expected, string kind = "" )
 	{
 		var literal = key == "surface" || key == "command" || key == "perm" || key == "url" || key == "prefix" || key == "id" || key == "name" || key == "bind" || key == "catalog";
 		if ( literal && (node.Op != "literal" || node.Type != "string" || node.Name.StartsWith( "settings." )) )
 			throw new Exception( node.Site.At + key + " requires a literal string." );
-		if ( node.Op == "array" && (expected == "list" || expected == "rows" || key == "tabs") ) return ListValue( node, expected == "rows" );
+		if ( node.Op == "array" && (expected == "list" || expected == "rows" || key == "tabs") )
+			return ListValue( node, expected == "rows", expected == "rows" && kind == "ui.table" );
 		var type = node.Type;
 		var text = node.Name;
 		if ( node.Op == "read" && text.StartsWith( "settings." ) ) type = _checker.Setting( node.Site, text );
@@ -534,17 +535,17 @@ public sealed class SBViewChecker
 		return string.Join( ",", points );
 	}
 
-	static string ListValue( SBNode node, bool rows )
+	static string ListValue( SBNode node, bool rows, bool allowEmpty = false )
 	{
 		if ( node.Children.Count == 0 )
 		{
-			if ( rows ) return "";
+			if ( allowEmpty ) return "";
 			throw new Exception( node.Site.At + "An empty display list is not allowed." );
 		}
 		var items = new List<string>();
 		foreach ( var child in node.Children )
 		{
-			if ( rows && child.Op == "array" ) items.Add( ListValue( child, false ) );
+			if ( rows && child.Op == "array" ) items.Add( ListValue( child, false, false ) );
 			else if ( child.Op == "literal" && child.Type == "string" && child.Name != "" && !child.Name.Contains( ";" ) && (rows || !child.Name.Contains( "," )) )
 				items.Add( child.Name );
 			else throw new Exception( child.Site.At + "Use literal text without list separators." );

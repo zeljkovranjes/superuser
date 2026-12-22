@@ -633,6 +633,9 @@ public static class SBCatalog
 		foreach ( var spec in Builtins.Values ) if ( index++ >= known ) spec.Since = SBProgram.Profiler;
 		known = Builtins.Count;
 		Event( "stop", "", "Once just before the module stops or unloads. No caller authority." );
+		Event( "combat.batch", "count:int", "Finished trigger-pull records delivered in bounded batches. Read each record with combat.pull or combat.pullNum." );
+		Add( "combat.pull", "index:int field:string", "string", "combat.batch", "Read one field of a batched trigger pull: shooter, weapon, weaponName, target, zone, damage, distance, moving, airborne, turn, throughWorld, kill, opening, explosive, shot, ttk, hit, flags or record." );
+		Add( "combat.pullNum", "index:int field:string", "number", "combat.batch", "Read one numeric field of a batched trigger pull: damage, distance, turn, ttk, zone (-1 to 8) or flags." );
 		Add( "ui.filter", "", "string", "ui.query", "Current local filter bound to this query control, or empty." );
 		Add( "ui.tableRow", "id:string cells:string tone?:string badge?:int tip?:string", "void", "ui.query", "Emit one table row with text.pack cells, optional semantic tone, zero-based badge column and hover tip." );
 		Add( "ui.zone", "id:string label:string intensity:number detail?:string", "void", "ui.query", "Emit one named zone (0 to 1 intensity) and optional detail text for a zone map." );

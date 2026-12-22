@@ -1,0 +1,273 @@
+/// <summary>Host-only combat trigger-pull collector and batched dispatcher. Zero cost when no module listens to combat.batch.</summary>
+public sealed class SBCombatFeed
+{
+	const double FlushInterval = 0.25;
+	const double TurnWindow = 0.10;
+	const int MaxChunk = 8;
+	const int MaxChunksPerTick = 4;
+	const int EyeRingSize = 16;
+
+	sealed class EyeTrack
+	{
+		public Guid BodyId;
+		public double[] Times = new double[16];
+		public Vector3[] Forwards = new Vector3[16];
+		public int Next;
+		public int Count;
+	}
+
+	SuperuserHost _host;
+	SBCombatPulls _pulls = new SBCombatPulls();
+	Dictionary<string, EyeTrack> _eyes = new Dictionary<string, EyeTrack>();
+	HashSet<string> _seenOnline = new HashSet<string>();
+	List<string> _gone = new List<string>();
+	List<SBCombatPull> _chunk = new List<SBCombatPull>( MaxChunk );
+	List<SBCombatPull> _visible = new List<SBCombatPull>( MaxChunk );
+	List<string> _tagScratch = new List<string>( 8 );
+	double _nextFlush;
+	double _nextCleanup;
+	bool _draining;
+
+	public SBCombatFeed( SuperuserHost host ) { _host = host; }
+
+	public void SamplePlayers( double now )
+	{
+		if ( _host is null || !_host.IsValid() || _host.State is null || !SuperuserHost.IsHostMachine() ) return;
+		var cleanup = now >= _nextCleanup;
+		if ( cleanup ) { _nextCleanup = now + 1.0; _seenOnline.Clear(); }
+		var seen = 0;
+		foreach ( var peer in Connection.All )
+		{
+			if ( ++seen > SuperuserArgumentParser.MaximumOnlinePlayers ) break;
+			var id = SuperuserHostState.PlayerId( peer );
+			if ( id is null ) continue;
+			if ( cleanup ) _seenOnline.Add( id );
+			var body = SBMotionFeed.Body( _host, peer );
+			if ( body is null || !body.IsValid() || body.IsDestroyed ) continue;
+			var controller = body.Components.GetInDescendantsOrSelf<PlayerController>();
+			if ( controller is null || !controller.IsValid() ) continue;
+			EyeTrack track;
+			if ( !_eyes.ContainsKey( id ) )
+			{
+				if ( _eyes.Count >= SBCombatPulls.MaxShooters ) _eyes.Clear();
+				track = new EyeTrack { BodyId = body.Id };
+				_eyes[id] = track;
+			}
+			else
+			{
+				track = _eyes[id];
+				if ( track.BodyId != body.Id )
+				{
+					track.BodyId = body.Id;
+					track.Count = 0;
+					track.Next = 0;
+					_pulls.ForgetPlayer( id );
+				}
+			}
+			var fwd = controller.EyeAngles.Forward;
+			if ( !fwd.IsFinite || fwd.LengthSquared < 0.0001f ) continue;
+			track.Times[track.Next] = now;
+			track.Forwards[track.Next] = fwd.Normal;
+			track.Next = (track.Next + 1) % EyeRingSize;
+			if ( track.Count < EyeRingSize ) track.Count++;
+		}
+		if ( cleanup && _eyes.Count > 0 )
+		{
+			_gone.Clear();
+			foreach ( var id in _eyes.Keys ) if ( !_seenOnline.Contains( id ) ) _gone.Add( id );
+			for ( int i = 0; i < _gone.Count; i++ )
+			{
+				_eyes.Remove( _gone[i] );
+				_pulls.ForgetPlayer( _gone[i] );
+			}
+		}
+	}
+
+	double TurnOver( string shooterId, Vector3 currentForward, double now )
+	{
+		if ( !_eyes.ContainsKey( shooterId ) ) return 0.0;
+		var track = _eyes[shooterId];
+		if ( track.Count == 0 ) return 0.0;
+		var cur = currentForward.IsFinite && currentForward.LengthSquared > 0.0001f
+			? currentForward.Normal
+			: track.Forwards[(track.Next + EyeRingSize - 1) % EyeRingSize];
+		var best = 0.0;
+		var cutoff = now - TurnWindow - 0.02;
+		for ( int k = 0; k < track.Count; k++ )
+		{
+			var idx = (track.Next + EyeRingSize - 1 - k) % EyeRingSize;
+			var age = now - track.Times[idx];
+			if ( age < 0.0 ) continue;
+			if ( track.Times[idx] < cutoff ) break;
+			var dot = Math.Clamp( Vector3.Dot( cur, track.Forwards[idx] ), -1.0, 1.0 );
+			var deg = Math.Acos( dot ) * 180.0 / Math.PI;
+			if ( deg > best ) best = deg;
+		}
+		return best;
+	}
+
+	void ReadMotion( Connection player, string playerId, double now, out bool moving, out bool airborne, out double turnDeg, out Vector3 eyePos, out GameObject body )
+	{
+		moving = false;
+		airborne = false;
+		turnDeg = 0.0;
+		eyePos = Vector3.Zero;
+		body = player is null ? null : SBMotionFeed.Body( _host, player );
+		if ( body is null || !body.IsValid() || body.IsDestroyed ) return;
+		var controller = body.Components.GetInDescendantsOrSelf<PlayerController>();
+		if ( controller is null || !controller.IsValid() ) return;
+		eyePos = controller.EyePosition;
+		if ( !eyePos.IsFinite ) eyePos = body.WorldPosition + Vector3.Up * 64f;
+		var vel = controller.Velocity;
+		if ( vel.IsFinite ) moving = vel.WithZ( 0f ).Length >= 30f;
+		var inVehicle = _host.Adapter?.ScriptVehicle( player ) is not null;
+		if ( !inVehicle )
+		{
+			var parent = body.Parent;
+			if ( parent is not null && parent.IsValid() && !parent.IsDestroyed ) inVehicle = true;
+		}
+		airborne = !controller.IsOnGround && !controller.IsSwimming && !inVehicle;
+		turnDeg = TurnOver( playerId, controller.EyeAngles.Forward, now );
+	}
+
+	bool ThroughSolidWorld( GameObject shooterBody, GameObject victimBody, Vector3 eyePos, Vector3 hitPos )
+	{
+		if ( shooterBody is null || !shooterBody.IsValid() || !eyePos.IsFinite || !hitPos.IsFinite ) return false;
+		var dist = eyePos.Distance( hitPos );
+		if ( dist < 8f || dist > 65536f ) return false;
+		var trace = _host.Scene.Trace.Ray( eyePos, hitPos )
+			.IgnoreGameObjectHierarchy( shooterBody.Root )
+			.WithoutTags( "player", "playercontroller", "trigger", "playerclip", "ragdoll" );
+		if ( victimBody is not null && victimBody.IsValid() ) trace = trace.IgnoreGameObjectHierarchy( victimBody.Root );
+		if ( _host.State is not null && _host.State.Vanish.Count > 0 )
+		{
+			var seen = 0;
+			foreach ( var peer in Connection.All )
+			{
+				if ( ++seen > SuperuserArgumentParser.MaximumOnlinePlayers ) break;
+				var pid = SuperuserHostState.PlayerId( peer );
+				if ( pid is null || !_host.State.Vanish.IsVanished( pid ) ) continue;
+				var hidden = SBMotionFeed.Body( _host, peer );
+				if ( hidden is not null && hidden.IsValid() ) trace = trace.IgnoreGameObjectHierarchy( hidden );
+			}
+		}
+		var res = trace.Run();
+		if ( !float.IsFinite( res.Fraction ) ) return false;
+		return !res.StartedSolid && res.Hit && res.Component is not Rigidbody && res.Fraction < 0.92f;
+	}
+
+	void CollectTags( DamageInfo info )
+	{
+		_tagScratch.Clear();
+		if ( info is null ) return;
+		if ( info.Tags is not null ) foreach ( var t in info.Tags ) if ( !string.IsNullOrEmpty( t ) ) _tagScratch.Add( t );
+		if ( info.Hitbox?.Tags is TagSet htags ) foreach ( var t in htags ) if ( !string.IsNullOrEmpty( t ) ) _tagScratch.Add( t );
+	}
+
+	void CollectTagSet( TagSet tags )
+	{
+		_tagScratch.Clear();
+		if ( tags is null ) return;
+		foreach ( var t in tags ) if ( !string.IsNullOrEmpty( t ) ) _tagScratch.Add( t );
+	}
+
+	public void OnShot( Connection shooter, string weaponId, string weaponName, bool explosive )
+	{
+		if ( shooter is null || !SuperuserHost.IsHostMachine() ) return;
+		var id = SuperuserHostState.PlayerId( shooter );
+		if ( id is null ) return;
+		var now = RealTime.NowDouble;
+		ReadMotion( shooter, id, now, out var moving, out var airborne, out var turn, out _, out _ );
+		_pulls.RecordShot( now, id, weaponId, weaponName, explosive, moving, airborne, turn );
+	}
+
+	public void OnDamage( Connection shooter, Connection victim, GameObject victimBody, string weaponId, string weaponName, DamageInfo info, double acceptedAmount )
+	{
+		if ( shooter is null || info is null || !SuperuserHost.IsHostMachine() ) return;
+		var sid = SuperuserHostState.PlayerId( shooter );
+		if ( sid is null ) return;
+		var vid = victim is null ? "" : SuperuserHostState.PlayerId( victim ) ?? "";
+		var now = RealTime.NowDouble;
+		ReadMotion( shooter, sid, now, out var moving, out var airborne, out var turn, out var eyePos, out var shooterBody );
+		var hitPos = info.Position.IsFinite ? info.Position : (victimBody is not null && victimBody.IsValid() ? victimBody.WorldPosition : eyePos);
+		var dist = eyePos.IsFinite && hitPos.IsFinite ? (double)eyePos.Distance( hitPos ) : 0.0;
+		var wall = vid != "" && vid != sid && ThroughSolidWorld( shooterBody, victimBody, eyePos, hitPos );
+		CollectTags( info );
+		var bone = info.Hitbox?.Bone?.Name ?? "";
+		var amount = acceptedAmount > 0.0 ? acceptedAmount : (double)info.Damage;
+		_pulls.RecordDamage( now, sid, weaponId, weaponName, vid, amount, bone, _tagScratch, dist, false, moving, airborne, turn, wall );
+	}
+
+	public void OnDeath( Connection victim, Connection killer, string weaponId, string weaponName, string bone, TagSet tags )
+	{
+		if ( victim is null || !SuperuserHost.IsHostMachine() ) return;
+		var vid = SuperuserHostState.PlayerId( victim );
+		if ( vid is null ) return;
+		var kid = killer is null ? "" : SuperuserHostState.PlayerId( killer ) ?? "";
+		CollectTagSet( tags );
+		_pulls.RecordDeath( RealTime.NowDouble, vid, kid, weaponId, weaponName, bone ?? "", _tagScratch, false );
+	}
+
+	public void Tick( List<SBInstance> listeners )
+	{
+		if ( listeners.Count == 0 || !SuperuserHost.IsHostMachine() ) return;
+		var now = RealTime.NowDouble;
+		SamplePlayers( now );
+		_pulls.Step( now );
+		if ( !_draining )
+		{
+			if ( now < _nextFlush ) return;
+			_nextFlush = now + FlushInterval;
+			if ( _pulls.ReadyCount == 0 ) return;
+			_draining = true;
+		}
+		var chunks = 0;
+		while ( _pulls.ReadyCount > 0 && chunks < MaxChunksPerTick )
+		{
+			var count = _pulls.TakeBatch( _chunk, MaxChunk );
+			if ( count == 0 ) break;
+			Deliver( listeners, _chunk );
+			chunks++;
+		}
+		if ( _pulls.ReadyCount == 0 ) _draining = false;
+	}
+
+	void Deliver( List<SBInstance> listeners, List<SBCombatPull> batch )
+	{
+		for ( int i = listeners.Count - 1; i >= 0; i-- )
+		{
+			var script = listeners[i];
+			if ( script is null || script.Failed || !script.Listens( "combat.batch" ) ) continue;
+			var hasVanish = script.State.Vanish.Count > 0;
+			List<SBCombatPull> send;
+			if ( !hasVanish ) send = batch;
+			else
+			{
+				_visible.Clear();
+				for ( int k = 0; k < batch.Count; k++ )
+				{
+					var pull = batch[k];
+					if ( script.State.Vanish.IsVanished( pull.Shooter ) ) continue;
+					if ( pull.Target != "" && script.State.Vanish.IsVanished( pull.Target ) ) continue;
+					_visible.Add( pull );
+				}
+				if ( _visible.Count == 0 ) continue;
+				send = _visible;
+			}
+			var previous = script.CombatBatch;
+			script.CombatBatch = send;
+			try { script.Observer( "combat.batch", new List<SBValue> { SBDataValue.Int( send.Count ) } ); }
+			finally { script.CombatBatch = previous; }
+		}
+	}
+
+	public void Clear()
+	{
+		_pulls.Clear();
+		_eyes.Clear();
+		_seenOnline.Clear();
+		_chunk.Clear();
+		_visible.Clear();
+		_draining = false;
+	}
+}

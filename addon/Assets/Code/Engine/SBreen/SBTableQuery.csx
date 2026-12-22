@@ -6,6 +6,20 @@ public sealed class SBTableQuery
 	const int MaxZones = 16;
 	const int Limit = 128;
 	const int DisplayBudget = 120000;
+	const double CacheTtl = 1.5;
+	const int CacheMax = 128;
+	sealed class CacheEntry { public double Expires; public string Json; }
+	static readonly Dictionary<string, CacheEntry> _cache = new Dictionary<string, CacheEntry>();
+
+	public static void ClearCache( string module )
+	{
+		if ( _cache.Count == 0 ) return;
+		if ( string.IsNullOrEmpty( module ) ) { _cache.Clear(); return; }
+		var prefix = module + "\u001f";
+		List<string> drop = null;
+		foreach ( var k in _cache.Keys ) if ( k.StartsWith( prefix, System.StringComparison.Ordinal ) ) (drop ??= new List<string>()).Add( k );
+		if ( drop is not null ) foreach ( var k in drop ) _cache.Remove( k );
+	}
 	JsonArray _rows = new JsonArray();
 	JsonArray _zones;
 	JsonObject _metrics = new JsonObject();
@@ -59,7 +73,7 @@ public sealed class SBTableQuery
 						var allow = spec.Kind == "ui.table" && declaration.Arg( "filter", -1, "" ) != ""
 							|| spec.Kind == "ui.zoneMap" && declaration.Arg( "bind", -1, "" ) != "";
 						if ( !allow ) break;
-						filter = SBChatText.Clean( parts[1], 64 );
+						filter = SBChatText.Clean( parts[1], 128 );
 					}
 					if ( parts.Length == 3 && parts[2] != "" )
 					{
@@ -139,7 +153,17 @@ public sealed class SBTableQuery
 				}
 				if ( !script.Listens( "ui.query" ) ) break;
 				var journal = declaration.Arg( "journal", -1, "" );
-				if ( journal == "" ) return table.Project( script, caller, actor, key );
+				if ( journal == "" )
+				{
+					var seesVanished = state.Vanish.Count == 0 || state.Vanish.MayFind( state, actor );
+					var cacheKey = module + "\u001f" + key + "\u001f" + target + "\u001f" + filter + "\u001f" + pageIndex + "\u001f" + (seesVanished ? "1" : "0");
+					var now = RealTime.NowDouble;
+					if ( _cache.ContainsKey( cacheKey ) && now < _cache[cacheKey].Expires ) return SuperuserJson.Parse( _cache[cacheKey].Json );
+					var fresh = table.Project( script, caller, actor, key );
+					if ( _cache.Count >= CacheMax ) _cache.Clear();
+					_cache[cacheKey] = new CacheEntry { Expires = now + CacheTtl, Json = fresh.ToJsonString() };
+					return fresh;
+				}
 				if ( script.Evidence is null || !state.Has( actor, SuperuserPermissions.AuditRead ) ) break;
 				if ( layout == "feed" )
 				{

@@ -427,6 +427,15 @@ public sealed class SBPage : Sandbox.UI.Panel
 
 	public string PanelValue( string key ) => _values.ContainsKey( key ) ? _values[key] : "";
 
+	Dictionary<string, string> _labels;
+	public string PanelLabel( string key ) => _labels is not null && _labels.ContainsKey( key ) ? _labels[key] : "";
+	public void SetPanelLabel( string key, string label )
+	{
+		if ( key == "" ) return;
+		_labels ??= new Dictionary<string, string>();
+		_labels[key] = label ?? "";
+	}
+
 	public void WatchPanelValue( System.Action<string, string> listener )
 	{
 		if ( listener is null ) return;
