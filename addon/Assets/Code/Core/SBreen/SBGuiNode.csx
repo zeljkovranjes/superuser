@@ -13,6 +13,55 @@ public sealed class SBGuiNode
 	public string[] Frames;
 	public double Seconds, Start;
 	public int Serial;
+	public string Field, Caption, Grip;
+	public bool Resize;
+	public bool Hidden, Missing;
+	public int DisplayIndex;
+	public double Tint = -1;
+
+	public SBGuiNode Instance( string subject ) => new SBGuiNode
+	{
+		Id = Id, Parent = Parent, Order = Order, Serial = Serial, Kind = Kind, Style = Style, Children = Children,
+		Text = Kind == "gui.portrait" ? subject : Text, Hint = Hint, Columns = Columns, Value = Value, Inline = Inline,
+		Grip = "", Drag = ""
+	};
+	public Dictionary<string, string> Inline;
+	string _template, _prefix, _options;
+	SBDesign _design;
+	int _revision;
+	Dictionary<string, string> _paint;
+
+	public void Paint( string template, string prefix, SBDesign design, int revision )
+	{
+		if ( Inline is not null ) throw new Exception( "Use one dynamic style per node." );
+		if ( template != _template || prefix != _prefix || design != _design || revision != _revision )
+		{
+			_paint = SBGuiBinding.Css( template, design, prefix );
+			_template = template;
+			_prefix = prefix;
+			_design = design;
+			_revision = revision;
+		}
+		Inline = _paint;
+	}
+
+	static double Read( SBValue value ) => SuperuserArgumentParser.ReadNumber( value.Text );
+	static string N( double value ) => SuperuserArgumentParser.Format( Math.Round( value * 1000 ) / 1000 );
+
+	void Line( List<SBValue> args )
+	{
+		var x = Math.Clamp( Read( args[0] ), -2048, 2048 );
+		var y = Math.Clamp( Read( args[1] ), -2048, 2048 );
+		var dx = Math.Clamp( Read( args[2] ), -2048, 2048 ) - x;
+		var dy = Math.Clamp( Read( args[3] ), -2048, 2048 ) - y;
+		var h = Math.Clamp( Read( args[4] ), 0, 24 );
+		var color = args[5].Text;
+		if ( !SBGuiCss.Allowed( "color", color ) ) throw new Exception( "Invalid line color." );
+		var length = Math.Min( 4096, Math.Sqrt( dx * dx + dy * dy ) );
+		Paint( "position:absolute;left:" + N( x + (dx - length) / 2 ) + "px;top:" + N( y + (dy - h) / 2 )
+			+ "px;width:" + N( length ) + "px;height:" + N( h ) + "px;background-color:" + color
+			+ ";transform:rotate(" + N( Math.Atan2( dy, dx ) * 180 / Math.PI ) + "deg)", "", null, 0 );
+	}
 
 	public string Animation( double now )
 	{
@@ -24,6 +73,11 @@ public sealed class SBGuiNode
 	public void Update( List<SBValue> args, Dictionary<string, SBValue> named )
 	{
 		Children = 0;
+		Inline = null;
+		Hidden = Missing = false;
+		Tint = -1;
+		Grip = "";
+		Resize = false;
 		Drag = named.ContainsKey( "drag" ) ? named["drag"].Text : "";
 		if ( Drag != "" && Drag != "move" && Drag != "resize" ) throw new Exception( "Unknown GUI grip." );
 		Bottom = named.ContainsKey( "bottom" ) && named["bottom"].Text == "true";
@@ -33,6 +87,37 @@ public sealed class SBGuiNode
 		Columns = (int)columns;
 		switch ( Kind )
 		{
+			case "gui.region":
+				Text = args[0].Text;
+				Hint = args.Count > 1 ? args[1].Text : "";
+				break;
+			case "gui.field":
+				Field = args[1].Text;
+				Caption = args[2].Text;
+				Text = args[3].Text;
+				Hint = named.ContainsKey( "hint" ) ? named["hint"].Text : "";
+				Low = named.ContainsKey( "min" ) ? Read( named["min"] ) : -1000000;
+				High = named.ContainsKey( "max" ) ? Read( named["max"] ) : 1000000;
+				var choices = named.ContainsKey( "options" ) ? named["options"].Text : "";
+				if ( _options != choices )
+				{
+					_options = choices;
+					Choices = choices == "" || choices.Length > 2048 ? null : choices.Split( ',' );
+				}
+				break;
+			case "gui.chatPreview":
+				Text = args[1].Text;
+				Hint = args.Count > 2 ? args[2].Text : "conversation";
+				break;
+			case "gui.styled":
+				Text = SBChatText.Clean( args[0].Text, 512 );
+				Hint = named.ContainsKey( "ink" ) ? named["ink"].Text : "";
+				break;
+			case "gui.line": Line( args ); break;
+			case "gui.segments":
+				Value = Math.Clamp( Read( args[0] ), 0, 1 );
+				Columns = (int)Math.Clamp( Read( args[1] ), 2, 24 );
+				break;
 			case "gui.entry":
 				if ( !Focused || Draft is null ) Draft = SBChatText.Clean( args[1].Text, 1024 );
 				Text = Draft;

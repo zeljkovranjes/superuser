@@ -29,14 +29,14 @@ public sealed class SBTagMarker
 	bool Locate( SuperuserHost host )
 	{
 		if ( Spec.Kind == "tag.world" ) return true;
-		if ( host is null || !host.IsValid() ) return false;
+		if ( host is null || !host.IsValid() || host.Vanish.IsVanished( Spec.Subject ) ) return false;
 		if ( _owner is null ) foreach ( var player in Connection.All )
 		{
 			if ( SuperuserHostState.PlayerId( player ) != Spec.Subject ) continue;
 			_owner = player;
 			break;
 		}
-		if ( _owner is null || !Connection.All.Contains( _owner ) ) return false;
+		if ( _owner is null || !Connection.All.Contains( _owner ) || host.Vanish.IsOnlineVanished( _owner ) ) return false;
 		if ( Spec.Kind == "tag.player" )
 		{
 			if ( host.Adapter is not null ) Target = host.Adapter.Body( _owner );
@@ -56,7 +56,7 @@ public sealed class SBTagMarker
 
 	public void Draw( SBTagScreen screen, CameraComponent camera, SuperuserHost host, double now )
 	{
-		if ( !camera.IsValid() || screen.Hub.Gui.Suspended || !Locate( host ) ) { Remove(); return; }
+		if ( !camera.IsValid() || screen.Hub.Gui.Suspended || !Locate( host ) ) { Hide(); Remove(); return; }
 		var point = _fixed + Vector3.Up * (float)Spec.Height;
 		var eye = camera.WorldPosition;
 		var distance = point.Distance( eye );

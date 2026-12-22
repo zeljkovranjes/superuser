@@ -18,6 +18,9 @@ public sealed class SBInstance : SBHost
 	public void DropSamples() => _samples = null;
 	public SBArchive Archive;
 	public SBDataRuntime Data;
+	public SBPublicValues Public;
+	SBDocumentStore _designs;
+	public SBDocumentStore Designs => Program.Gui?.Designs is null ? null : (_designs ??= new SBDocumentStore( this ));
 	public SBGuiHost Gui;
 	public string ReleaseHash = "";
 	public string ReleaseBuild = "";
@@ -107,6 +110,7 @@ public sealed class SBInstance : SBHost
 			if ( Archive is null && SBArchiveCatalog.Uses( key ) ) Archive = new SBArchive( this );
 			if ( Data is null && (key.StartsWith( "data" ) || key.StartsWith( "db." ) || key.StartsWith( "sync." ) || key.StartsWith( "table:" )) ) Data = new SBDataRuntime( this );
 		}
+		if ( program.Gui?.Designs is not null ) Data ??= new SBDataRuntime( this );
 		if ( program.Gui is not null && program.Gui.Surfaces.Count > 0 ) Gui = new SBGuiHost( this );
 	}
 
@@ -640,6 +644,7 @@ public sealed class SBInstance : SBHost
 			Declarations.Add( key );
 			return null;
 		}
+		if ( name == "stats.publish" || name == "stats.expose" ) return SBPublicValues.Call( this, name, args, named );
 		if ( name.StartsWith( "stats." ) )
 		{
 			if ( !_command || Caller is null ) throw new Exception( "Stat calls require a command." );

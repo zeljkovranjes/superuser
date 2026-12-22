@@ -26,6 +26,17 @@ public sealed class SBGuiSource
 		_areas.Add( area );
 	}
 
+	public void Template( string surface, int start, int end, int lines )
+	{
+		_spans ??= new List<int>();
+		_areas ??= new List<string>();
+		_spans.Add( start );
+		_spans.Add( end );
+		_spans.Add( -1 );
+		_spans.Add( lines );
+		_areas.Add( surface );
+	}
+
 	public static string Filter( SBProgram program, int mask )
 	{
 		var gui = program.Gui;
@@ -39,6 +50,7 @@ public sealed class SBGuiSource
 		for ( int i = 0; i < index._areas.Count; i++ )
 		{
 			var bit = index._spans[4 * i + 2];
+			if ( bit < 0 ) bit = gui.Surfaces[index._areas[i]].Bit;
 			if ( bit == 0 )
 			{
 				var area = index._areas[i];

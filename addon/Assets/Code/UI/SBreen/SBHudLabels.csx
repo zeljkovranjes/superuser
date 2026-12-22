@@ -9,6 +9,7 @@ public sealed class SBHudLabels
 	SceneTrace _trace;
 	double _refresh;
 	Connection[] _players = new Connection[Slots];
+	string[] _subjects = new string[Slots];
 	PlayerController[] _bodies = new PlayerController[Slots];
 	float[] _scores = new float[Slots];
 	Sandbox.UI.Panel[] _tags = new Sandbox.UI.Panel[Slots];
@@ -48,6 +49,7 @@ public sealed class SBHudLabels
 		{
 			if ( ++checkedPlayers > SuperuserArgumentParser.MaximumOnlinePlayers ) break;
 			if ( player == Connection.Local || player.IsDedicatedServer || _host.Vanish.IsOnlineVanished( player ) ) continue;
+			if ( _host.Vanish.Count > 0 && _host.Vanish.IsVanished( SuperuserHostState.PlayerId( player ) ) ) continue;
 			var badge = Badge( state, player.Id );
 			if ( badge == "" && !state.Names ) continue;
 			var body = adapter.Body( player );
@@ -78,6 +80,7 @@ public sealed class SBHudLabels
 			var name = SBChatText.Clean( _players[i].DisplayName, 48 );
 			if ( _names[i].Text != name ) _names[i].Text = name;
 			var id = SuperuserHostState.PlayerId( _players[i] );
+			_subjects[i] = id;
 			var labels = _host.PlayerTags;
 			labels.Read( _host.Ranks );
 			var source = labels.Source( id, false );
@@ -128,7 +131,7 @@ public sealed class SBHudLabels
 		var body = _bodies[i];
 		var player = _players[i];
 		if ( player is null || (!player.IsActive && !player.IsHost) || !body.IsValid() || !body.Active
-			|| body.Network.Owner != player || _host.Vanish.IsOnlineVanished( player ) ) return false;
+			|| body.Network.Owner != player || _host.Vanish.IsOnlineVanished( player ) || _host.Vanish.IsVanished( _subjects[i] ) ) return false;
 		var badge = Badge( state, player.Id );
 		if ( !state.Names && badge == "" ) return false;
 		var head = body.EyePosition;

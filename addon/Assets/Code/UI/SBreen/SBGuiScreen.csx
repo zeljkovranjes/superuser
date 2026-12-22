@@ -28,6 +28,11 @@ public sealed class SBGuiScreen : PanelComponent
 		Ready = true;
 	}
 
+	protected override void OnPreRender()
+	{
+		if ( Ready && Hub.IsValid() && !Hub.GameObject.IsDestroyed ) Hub.Gui.Follows.Draw( Panel );
+	}
+
 	protected override void OnUpdate()
 	{
 		if ( Hub is null || !Hub.IsValid() || Hub.GameObject.IsDestroyed ) GameObject.Destroy();

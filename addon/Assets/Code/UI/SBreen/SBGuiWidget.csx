@@ -3,6 +3,10 @@ public sealed class SBGuiWidget : Sandbox.UI.Panel
 {
 	public SBGuiNode Node;
 	public SuperuserTextField Entry;
+	public SBWorkbenchControl Studio;
+	SBStyledText _styled;
+	SBGuiGrip _grip;
+	Dictionary<string, string> _paint;
 	SBGuiView _view;
 	Sandbox.UI.Label _label;
 	Sandbox.UI.Panel _fill;
@@ -13,6 +17,9 @@ public sealed class SBGuiWidget : Sandbox.UI.Panel
 	Vector2 _origin;
 	Rect _bounds;
 	double _value = -1;
+	double _tint = -1;
+	bool _hidden, _missing;
+	Sandbox.UI.Label _fallback;
 
 	public SBGuiWidget( SBGuiView view, SBGuiNode node )
 	{
@@ -22,6 +29,14 @@ public sealed class SBGuiWidget : Sandbox.UI.Panel
 		switch ( node.Kind )
 		{
 			case "gui.entry": InputField(); break;
+			case "gui.styled":
+				_styled = AddChild( new SBStyledText() );
+				_styled.Style.Set( "padding", "0px" );
+				break;
+			case "gui.portrait":
+				Style.Set( "background-position", "center" );
+				break;
+			case "gui.segments": Style.Set( "gap", "2px" ); break;
 			case "gui.icon": case "gui.button": case "gui.toggle": case "gui.select": case "gui.text":
 				_label = AddChild( new Sandbox.UI.Label() );
 				_label.Tokenize = false;
@@ -109,6 +124,7 @@ public sealed class SBGuiWidget : Sandbox.UI.Panel
 		var kind = Node.Kind;
 		var on = _view.Interactive && (Entry is not null || Node.Drag != "" || kind == "gui.button" || kind == "gui.toggle"
 			|| kind == "gui.select" || kind == "gui.scroll" || kind == "gui.slider");
+		if ( _view.Mount.App.Workbench && (Node.Grip != "" || kind == "gui.field" || kind == "gui.region") ) on = _view.Interactive;
 		Style.PointerEvents = on ? PointerEvents.All : PointerEvents.None;
 		if ( Entry is null ) return;
 		Entry.AcceptsFocus = on;
@@ -137,9 +153,128 @@ public sealed class SBGuiWidget : Sandbox.UI.Panel
 		foreach ( var part in Children ) part.Style.Set( "background-color", color );
 	}
 
+	public void RestorePaint()
+	{
+		_paint = null;
+		Paint();
+	}
+
+	void Paint()
+	{
+		var next = Node.Inline;
+		if ( _paint == next ) return;
+		if ( _paint is not null ) foreach ( var key in _paint.Keys )
+			if ( next is null || !next.ContainsKey( key ) ) InlineStyle( key, "unset" );
+		if ( next is not null ) foreach ( var key in next.Keys )
+		{
+			if ( _paint is not null && _paint.ContainsKey( key ) && _paint[key] == next[key] ) continue;
+			InlineStyle( key, next[key] );
+		}
+		_paint = next;
+		if ( next is not null && next.ContainsKey( "color" ) && (Node.Kind == "gui.progress" || Node.Kind == "gui.ring" || Node.Kind == "gui.segments") )
+		{
+			var parts = Node.Kind == "gui.progress" ? 1 : Node.Kind == "gui.ring" ? 24 : _columns;
+			for ( int i = 0; i < parts; i++ ) GetChild( i, false ).Style.Set( "background-color", next["color"] );
+		}
+	}
+
+	void InlineStyle( string key, string value )
+	{
+		Style.Set( key, value );
+		var text = key == "text-stroke" || key == "text-shadow" || key == "line-height" || key == "letter-spacing" || key == "text-overflow" || key == "white-space" || key == "overflow";
+		if ( key == "text-overflow" && (_styled is not null || _label is not null) )
+			(_styled is not null ? (Sandbox.UI.Panel)_styled : _label).Style.Set( "max-width", value == "unset" ? "unset" : "100%" );
+		if ( _label is not null && text ) _label.Style.Set( key, value );
+		if ( _styled is not null && (text || key == "font-family" || key == "font-weight" || key == "font-size") ) _styled.Style.Set( key, value );
+	}
+
+	void Bind()
+	{
+		if ( _hidden != Node.Hidden )
+		{
+			_hidden = Node.Hidden;
+			if ( _hidden ) Style.Display = DisplayMode.None;
+			else Style.Display = null;
+		}
+		if ( _tint != Node.Tint )
+		{
+			_tint = Node.Tint;
+			if ( _tint >= 0 )
+			{
+				var color = new Color( (float)SuperuserPrefixColor.Red( _tint ), (float)SuperuserPrefixColor.Green( _tint ),
+					(float)SuperuserPrefixColor.Blue( _tint ), (float)SuperuserPrefixColor.Alpha( _tint ) );
+				if ( _fill is not null ) _fill.Style.BackgroundColor = color;
+				else if ( Node.Kind == "gui.ring" || Node.Kind == "gui.segments" )
+				{
+					var total = Node.Kind == "gui.ring" ? 24 : _columns;
+					for ( int i = 0; i < total; i++ ) GetChild( i, false ).Style.BackgroundColor = color;
+				}
+				else Style.FontColor = color;
+			}
+		}
+		if ( _missing != Node.Missing )
+		{
+			_missing = Node.Missing;
+			var count = Node.Kind == "gui.ring" ? 24 : Node.Kind == "gui.segments" ? _columns : 1;
+			for ( int i = 0; i < count; i++ ) GetChild( i, false ).Style.Display = _missing ? DisplayMode.None : DisplayMode.Flex;
+			if ( _missing && _fallback is null )
+			{
+				_fallback = AddChild<Sandbox.UI.Label>();
+				_fallback.Tokenize = _fallback.IsRich = false;
+				_fallback.Style.PointerEvents = PointerEvents.None;
+			}
+			if ( _fallback is not null ) _fallback.Style.Display = _missing ? DisplayMode.Flex : DisplayMode.None;
+		}
+		if ( _missing && _fallback.Text != Node.Text ) _fallback.Text = Node.Text;
+	}
+
 	public void Apply()
 	{
+		if ( Node.Kind == "gui.region" || Node.Kind == "gui.field" )
+		{
+			SBWorkbenchControl.Apply( this, _view );
+			return;
+		}
+		if ( Node.Kind == "gui.chatPreview" && _view.Mount.App.Workbench && _view.Mount.Run.Designs is not null )
+			SBChatPreview.Apply( this, _view, _view.Mount.Run.Designs.Draft, Node.Text == "true", Node.Hint );
+		if ( Node.Kind == "gui.segments" && _columns != Node.Columns )
+		{
+			DeleteChildren( true );
+			_fallback = null;
+			_missing = false;
+			_columns = Node.Columns;
+			_value = -1;
+			_paint = null;
+			for ( var i = 0; i < _columns; i++ )
+			{
+				var cell = AddChild<Sandbox.UI.Panel>();
+				cell.Style.FlexGrow = 1;
+				cell.Style.Height = Length.Percent( 100 );
+				cell.Style.BackgroundColor = Color.White;
+				cell.Style.PointerEvents = PointerEvents.None;
+			}
+		}
+		if ( Node.Kind == "gui.segments" && _value != Node.Value )
+		{
+			_value = Node.Value;
+			for ( int i = 0; i < _columns; i++ ) GetChild( i, false ).Style.Opacity = i < Math.Round( _value * _columns ) ? 1f : 0.16f;
+		}
+		if ( _styled is not null )
+		{
+			var ink = Node.Hint;
+			if ( string.IsNullOrEmpty( ink ) && Node.Inline is not null && Node.Inline.ContainsKey( "color" ) ) ink = Node.Inline["color"];
+			_styled.Show( Node.Text, ink );
+		}
 		ApplyStyle( Node.Animation( RealTime.NowDouble ) );
+		if ( _paint != Node.Inline ) _tint = -1;
+		Paint();
+		Bind();
+		if ( _view.Mount.App.Workbench )
+		{
+			if ( Node.Grip != "" ) _grip ??= new SBGuiGrip( this, _view );
+			_grip?.Configure();
+			Pointer();
+		}
 		if ( _label is not null )
 		{
 			var text = Node.Kind == "gui.icon" ? SuperuserIcons.Glyph( Node.Text ) : Node.Kind == "gui.select" ? Node.Choices[Node.Index]
@@ -181,6 +316,12 @@ public sealed class SBGuiWidget : Sandbox.UI.Panel
 	{
 		_text = Node.Text;
 		if ( Node.Kind == "gui.avatar" ) Style.SetBackgroundImage( "avatar:" + _text );
+		else if ( Node.Kind == "gui.portrait" )
+		{
+			var id = _view.Mount.App.Workbench ? SuperuserHostState.PlayerId( Connection.Local ) : _text;
+			if ( SuperuserSteamId.IsValid( id ) ) Style.SetBackgroundImage( "avatar:" + id );
+			else Style.Set( "background-image", "none" );
+		}
 		else if ( Node.Kind == "gui.image" && (_view.Mount.App.Mask & SBGuiGrant.Images) != 0 )
 		{
 			if ( _picture is not null ) _picture.Delete( true );
@@ -219,10 +360,11 @@ public sealed class SBGuiWidget : Sandbox.UI.Panel
 	protected override void OnMouseDown( Sandbox.UI.MousePanelEvent e )
 	{
 		base.OnMouseDown( e );
-		if ( !_view.Interactive || e.MouseButton != MouseButtons.Left || Node.Drag == "" && Node.Kind != "gui.slider" ) return;
+		if ( !_view.Interactive || e.MouseButton != MouseButtons.Left || Node.Drag == "" && Node.Grip == "" && Node.Kind != "gui.slider" ) return;
 		e.StopPropagation();
 		_pressed = true;
 		SetMouseCapture( true );
+		if ( Node.Grip != "" ) { _grip.Start(); return; }
 		_origin = FindRootPanel().MousePosition;
 		_bounds = _view.Box.Rect;
 		MoveGrip();
@@ -231,6 +373,7 @@ public sealed class SBGuiWidget : Sandbox.UI.Panel
 	void MoveGrip()
 	{
 		if ( !_pressed || !_view.Interactive ) return;
+		if ( _grip is not null && _grip.Moving ) { _grip.Move(); return; }
 		if ( Node.Kind != "gui.slider" ) _view.Drag( _bounds, FindRootPanel().MousePosition - _origin, Node.Drag == "resize" );
 		else
 		{
@@ -240,9 +383,10 @@ public sealed class SBGuiWidget : Sandbox.UI.Panel
 	}
 
 	protected override void OnMouseMove( Sandbox.UI.MousePanelEvent e ) { base.OnMouseMove( e ); MoveGrip(); }
-	protected override void OnMouseUp( Sandbox.UI.MousePanelEvent e ) { base.OnMouseUp( e ); Release(); }
+	protected override void OnMouseUp( Sandbox.UI.MousePanelEvent e ) { base.OnMouseUp( e ); _grip?.Finish( true ); Release(); }
 	public void Release()
 	{
+		_grip?.Finish( false );
 		if ( _pressed ) SetMouseCapture( false );
 		_pressed = false;
 	}

@@ -1,0 +1,2 @@
+{"fn":"gui.follow","script":"SBFollowTests.Script","expect":"pass"}
+{"fn":"gui.project","script":"SBFollowTests.Script","expect":"pass"}

@@ -6,6 +6,23 @@ public sealed class SBGuiRun : SBHost
 	public SBGuiSurface Surface;
 	public SBProgram Program;
 	public string Subject = "";
+	public bool Workbench;
+	public SBDesignSession Designs;
+	public SBFollowOptions Follow;
+	public SBFollowProjection Projected;
+	public SBGuiTemplates Templates;
+	public SBGuiPlan Building;
+	public bool Revoked;
+	SBGuiBound _bound;
+	SBGuiPlan _immediate;
+	int _handler;
+	bool _resuming;
+	public SBPublicCell Input( string key ) => _reader?.Cell( Subject, key );
+	public void Revoke() { Revoked = Dirty = true; _bound = null; }
+	public Func<string, string> Projection;
+	public string ReadValue( string key ) => _reader?.Value( Subject, key ) ?? "";
+	SBDesign _design;
+	int _documentRevision;
 	public bool Dirty = true;
 	public bool Closed;
 	public int Renders, Steps, Allocated;
@@ -23,8 +40,11 @@ public sealed class SBGuiRun : SBHost
 	public bool GestureOpen;
 	public bool Gesture;
 	public int TotalSteps;
-	public bool Pending => Dirty || State.Revision != _revision;
-	public bool Due( double now ) => !Closed && now >= _soonest && (Pending || Surface.Fps > 0 && now >= _next);
+	public bool Pending => Templates is not null ? !Templates.Waiting && (Dirty || _bound is null || _bound.Pending( this ))
+		: Dirty || State.Revision != _revision || Designs is not null && Designs.Revision != _documentRevision;
+	public bool Due( double now ) => !Closed && (Templates is not null ? Pending : now >= _soonest && (Pending || Surface.Fps > 0 && now >= _next));
+	public bool TracksProjection => _bound is null || _bound.TracksProjection;
+	public bool ProjectionChanged => _bound is not null && _bound.Moved( Projected );
 
 	public SBGuiRun( SBProgram program, SBGuiSurface surface, SBGuiState state, SBHost reader )
 	{
@@ -36,12 +56,49 @@ public sealed class SBGuiRun : SBHost
 
 	public void Now( double now ) => _now = now;
 
+	public bool Slice( long deadline )
+	{
+		if ( _render is null )
+		{
+			_render = SBVm.Display( false, true );
+			_design = Building.Design;
+			_event = "gui.render";
+			Tree.Begin();
+		}
+		while ( _handler < Program.Events.Count )
+		{
+			var handler = Program.Events[_handler];
+			if ( handler.Name != "gui.render" ) { _handler++; continue; }
+			if ( !_resuming )
+			{
+				_locals.Clear();
+				if ( handler.Args.Count > 0 ) _locals[handler.Args[0].Name] = SBDataValue.Text( Surface.Id );
+			}
+			_resuming = !_render.DisplaySlice( handler, _locals, this, deadline );
+			TotalSteps = _render.Used;
+			if ( _resuming ) return false;
+			_handler++;
+			if ( _handler < Program.Events.Count && DateTime.UtcNow.Ticks >= deadline ) return false;
+		}
+		Tree.Finish();
+		_event = null;
+		return true;
+	}
+
 	public bool Render( double now )
 	{
 		if ( !Due( now ) ) return false;
+		if ( Templates is not null )
+		{
+			Steps = Allocated = 0;
+			_bound ??= new SBGuiBound();
+			if ( !_bound.Draw( this, now ) ) return false;
+			Renders++;
+			return true;
+		}
 		var tick = Surface.Fps > 0 && now >= _next;
 		_soonest = now + 1.0 / 30.0;
-		_render = new SBVm();
+		_render = SBVm.Display( Workbench, Designs is not null );
 		_now = now;
 		Steps = 0;
 		Allocated = 0;
@@ -53,12 +110,32 @@ public sealed class SBGuiRun : SBHost
 			_next = now + 1.0 / Surface.Fps;
 		}
 		if ( Subject != "" ) Fire( "gui.subject", id, new SBValue( "player", Subject ) );
+		_design = Designs?.Find( "", Workbench );
+		Tree.Workbench = Workbench;
 		Tree.Begin();
-		Fire( "gui.render", id );
-		try { Tree.Finish(); }
-		catch ( Exception ) { Closed = true; Effects.Clear(); throw; }
+		_immediate = null;
+		try
+		{
+			Fire( "gui.render", id );
+			if ( _immediate is not null )
+			{
+				var slots = new SBGuiSlots( this, _immediate );
+				slots.Refresh( this );
+				SBGuiBound.Apply( Tree, slots );
+			}
+			Tree.Finish();
+		}
+		catch ( Exception error )
+		{
+			Effects.Clear();
+			Closed = true;
+			if ( !Tree.PreviewError( error.Message ) ) throw;
+			Closed = false;
+		}
 		_render = null;
+		Revoked = false;
 		_revision = State.Revision;
+		_documentRevision = Designs?.Revision ?? 0;
 		Dirty = false;
 		Renders++;
 		return true;
@@ -66,11 +143,12 @@ public sealed class SBGuiRun : SBHost
 
 	public void Fire( string name, SBValue a, SBValue b = null, SBValue c = null, SBValue d = null )
 	{
-		if ( Closed || !SBGuiCatalog.ClientEvent( name ) || _event is not null ) return;
+		if ( Closed || Templates is not null || !SBGuiCatalog.ClientEvent( name ) || _event is not null ) return;
 		_event = name;
 		_acted = false;
 		Gesture = SBGuiInteraction.Direct( name, b?.Text ?? "" ) || name == "gui.open" && GestureOpen;
 		if ( name == "gui.open" ) GestureOpen = false;
+		if ( Workbench && (Gesture || name == "gui.drag") ) Designs?.Begin();
 		SBVm vm = _render;
 		var before = vm is null ? 0 : vm.Used;
 		var ok = false;
@@ -79,7 +157,7 @@ public sealed class SBGuiRun : SBHost
 			foreach ( var handler in Program.Events )
 			{
 				if ( handler.Name != name ) continue;
-				vm ??= new SBVm();
+				vm ??= SBVm.Display( Workbench, false );
 				_locals.Clear();
 				if ( handler.Args.Count > 0 ) _locals[handler.Args[0].Name] = a;
 				if ( handler.Args.Count > 1 ) _locals[handler.Args[1].Name] = b;
@@ -124,10 +202,49 @@ public sealed class SBGuiRun : SBHost
 		if ( name.StartsWith( "text." ) ) return SBDataText.Call( name, args );
 		if ( name.StartsWith( "math." ) ) return SBMath.Call( name, args );
 		if ( name.StartsWith( "space." ) ) return SBSpaceValues.Call( name, args );
+		if ( Building is not null && SBGuiTemplateCheck.Unsafe( name ) )
+			throw new Exception( "Use bindings, not live reads, controls or effects, in a display template." );
 		if ( name.StartsWith( "sync." ) || name.StartsWith( "local." ) ) return _reader.Call( name, args, named );
 		var first = args.Count > 0 ? args[0].Text : "";
 		switch ( name )
 		{
+			case "gui.schema": case "gui.preset": case "gui.gate": case "gui.template": break; // Collected by the compiler.
+			case "gui.bind": case "gui.showIf": case "gui.tint": case "gui.flip": case "gui.shift":
+				if ( Building is null ) _immediate ??= new SBGuiPlan();
+				(Building ?? _immediate).Link( Tree, name, args, named );
+				break;
+			case "gui.route":
+				if ( Building is null || Designs is null ) throw new Exception( "Use routes in a document template." );
+				Building.Route( args );
+				break;
+			case "gui.project": return SBDataValue.Text( Projection?.Invoke( first ) ?? "" );
+			case "gui.follow": Follow = SBFollowOptions.Read( args, named ); break;
+			case "gui.value": return SBDataValue.Text( SBGuiBinding.Value( this, first ) );
+			case "gui.format": return SBDataValue.Text( SBGuiBinding.Format( this, args, named ) );
+			case "gui.use": _design = Designs?.Find( first, Workbench ); break;
+			case "gui.read": case "gui.flag": case "gui.number":
+				var doc = args.Count == 1 && _event == "gui.render" ? _design : Designs?.Find( args.Count > 1 ? args[1].Text : "", Workbench );
+				var field = doc?.Get( first ) ?? "";
+				if ( name == "gui.flag" ) return SBDataValue.Bool( field == "true" );
+				if ( name == "gui.number" ) return SBDataValue.Number( SuperuserArgumentParser.IsNumber( field ) ? SuperuserArgumentParser.ReadNumber( field ) : 0 );
+				return SBDataValue.Text( field );
+			case "gui.info": return SBDataValue.Text( Workbench ? Designs?.Info( first ) ?? "" : "" );
+			case "gui.edit":
+				if ( Workbench && (Gesture || _event == "gui.drag") ) Designs?.Edit( first, args.Count > 1 ? args[1].Text : "", args.Count > 2 ? args[2].Text : "" );
+				break;
+			case "gui.css":
+				Tree.Last().Paint( first, args.Count > 1 ? args[1].Text : "", _design, Designs?.Revision ?? 0 );
+				break;
+			case "gui.grip":
+				if ( !Workbench ) break;
+				if ( first.Length == 0 || first.Length > 58 ) throw new Exception( "Invalid grip id." );
+				Tree.Last().Grip = first;
+				Tree.Last().Resize = args.Count > 1 && args[1].Text == "true";
+				break;
+			case "gui.portrait":
+				Tree.Add( Program.Gui, name, args, named );
+				Tree.Last().Text = Subject;
+				break;
 			case "gui.get": return SBDataValue.Text( _subject is not null && _subject.Contains( first ) ? _subject.Get( first ) : State.Get( first ) );
 			case "gui.set":
 				if ( _event == "gui.subject" )
@@ -137,7 +254,7 @@ public sealed class SBGuiRun : SBHost
 				}
 				else State.Set( first, args[1].Text );
 				break;
-			case "gui.focus": if ( Gesture ) Focus = first; break;
+			case "gui.focus": if ( Gesture && !Workbench ) Focus = first; break;
 			case "gui.blur": Focus = ""; break;
 			case "gui.animate": Animate( first, args[1].Text, SuperuserArgumentParser.ReadNumber( args[2].Text ) ); break;
 			case "gui.refresh": case "gui.show": case "gui.hide":
@@ -181,6 +298,7 @@ public sealed class SBGuiRun : SBHost
 		if ( names.Length < 2 || names.Length > 8 ) throw new Exception( "Use 2–8 GUI keyframes." );
 		foreach ( var key in names ) if ( !Program.Gui.Styles.ContainsKey( key ) ) throw new Exception( "Unknown GUI keyframe style." );
 		var node = Tree.Nodes[id];
+		if ( node.Kind == "gui.region" || node.Kind == "gui.field" ) throw new Exception( "Only preview items can be animated." );
 		node.Frames = names;
 		node.Seconds = seconds;
 		node.Start = _now;

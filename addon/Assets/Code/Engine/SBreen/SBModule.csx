@@ -84,6 +84,7 @@ public sealed class SBModule : SuperuserModule
 		Instance.Registry = _project.Registry;
 		Instance.Starting = _state.Modules.Scripts.Startup is not null;
 		Instance.Data?.Validate();
+		Instance.Designs?.Validate();
 		if ( Instance.Registry )
 		{
 			Instance.ReleaseHash = _project.Hash;
