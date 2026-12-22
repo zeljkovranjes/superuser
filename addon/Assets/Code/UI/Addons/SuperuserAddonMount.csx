@@ -31,7 +31,7 @@ public static class SuperuserAddonMount
 			panel.Clicking( true );
 			try { clicked(); }
 			catch ( Exception e ) { panel.Fail( e.Message ); }
-			panel.Clicking( false );
+			finally { panel.Clicking( false ); }
 		};
 		return guarded;
 	}

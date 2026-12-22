@@ -17,6 +17,9 @@ public class SuperuserPanel : Sandbox.UI.Panel
 	bool _hud;
 	bool _clicking;
 
+	// Its Build or OnTick runs. Still set with the next frame, s&box cut it off
+	bool _calling;
+
 	/// <summary>One of this panel's buttons is being clicked, or a question it asked is being answered.</summary>
 	internal void Clicking( bool now ) => _clicking = now;
 
@@ -36,16 +39,25 @@ public class SuperuserPanel : Sandbox.UI.Panel
 		_hud = hud;
 		SteamId = steamId ?? "";
 		_built = true;
+		_calling = true;
 		try { Build(); }
 		catch ( Exception e ) { Fail( e.Message ); }
+		_calling = false;
 	}
 
 	public override void Tick()
 	{
 		base.Tick();
 		if ( !_built || _failed ) return;
+		if ( _calling )
+		{
+			Fail( "it never ended, so s&box cut it off." );
+			return;
+		}
+		_calling = true;
 		try { OnTick(); }
 		catch ( Exception e ) { Fail( e.Message ); }
+		_calling = false;
 	}
 
 	internal void Fail( string why )

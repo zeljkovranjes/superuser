@@ -241,24 +241,62 @@ public static class SuperuserCommandRunner
 		// An addon may kick or demote the caller now. Compared, because open commands decide for themselves who may run them
 		var addons = hooks && state.Modules.AnyAddon();
 		var stood = addons && Stands( state, caller, actor, command );
-		if ( addons && state.Modules.AddonMayCancel( state, "OnCommandRunning", module => module.OnCommandRunning( command.Name, caller, dispatch.Targets.ToList() ) ) )
+		var cancelled = false;
+		var asked = false;
+		System.Func<SuperuserCommandResult> rest = null;
+		if ( addons ) rest = () => Lost( state, caller, actor, command, stood ) ?? Complete( state, host, caller, actor, actorName, dispatch, arguments, hooks );
+		try
+		{
+			cancelled = addons && state.Modules.AddonMayCancel( state, "OnCommandRunning", module => module.OnCommandRunning( command.Name, caller, dispatch.Targets.ToList() ) );
+			asked = true;
+		}
+		finally
+		{
+			// s&box cut an addon off, and everything that waits for it: a ban must still happen
+			if ( !asked ) state.Modules.FinishLater( rest );
+		}
+		if ( cancelled )
 		{
 			state.AuditRefusal( actor + "|" + command.Name, actor, actorName, command.Name, "", dispatch.Targets, "Cancelled by " + state.Modules.CancelledBy + "." );
 			return SuperuserCommandResult.Refused( "denied", state.Modules.CancelledWhy == "" ? "Cancelled by a server addon." : state.Modules.CancelledBy + ": " + state.Modules.CancelledWhy );
 		}
-		if ( stood && !Stands( state, caller, actor, command ) && (state.FindPlayer( actor ) != caller || !state.Dispatcher.IsOpen( command.Name )) )
-			return SuperuserCommandResult.Refused( "denied", "You can't run this any more." );
+		return Lost( state, caller, actor, command, stood ) ?? Complete( state, host, caller, actor, actorName, dispatch, arguments, hooks );
+	}
+
+	// The refusal for a caller an addon demoted or kicked in OnCommandRunning; null when they may still run it
+	static SuperuserCommandResult Lost( SuperuserHostState state, Connection caller, string actor, SuperuserCommandDescriptor command, bool stood )
+	{
+		if ( !stood || Stands( state, caller, actor, command ) || state.FindPlayer( actor ) == caller && state.Dispatcher.IsOpen( command.Name ) ) return null;
+		return SuperuserCommandResult.Refused( "denied", "You can't run this any more." );
+	}
+
+	// Allowed and heard: the audit intent, the command and its outcome
+	static SuperuserCommandResult Complete( SuperuserHostState state, SuperuserHost host, Connection caller, string actor, string actorName,
+		SuperuserDispatch dispatch, string arguments, bool hooks )
+	{
+		var command = dispatch.Command;
 		var audited = command.ExecutionPolicy == SuperuserExecutionPolicy.ChangesState;
 		if ( command.Name == "storage" && (dispatch.Arguments.Text( "action" ) == "status" || dispatch.Arguments.Text( "action" ) == "remote") ) audited = false;
 		if ( dispatch.Owner == SuperuserDispatcher.SuperuserOwner ) SuperuserCommands.NameTargets( state, actor, dispatch );
 		var id = Guid.NewGuid().ToString();
 		if ( audited ) state.Journal.Begin( state.Audit( id, SuperuserAuditStage.Intent, actor, actorName, command.Name, arguments, dispatch.Targets, "", "" ) );
-		var result = Execute( state, host, caller, actor, actorName, dispatch, audited );
-		if ( audited )
+		System.Action<SuperuserCommandResult> ended = outcome => state.Journal.End( state.Store,
+			state.Audit( id, SuperuserAuditStage.Outcome, actor, actorName, command.Name, arguments, dispatch.Targets, outcome.Outcome, outcome.Message ) );
+		System.Func<SuperuserCommandResult> cutOff = () =>
 		{
-			var outcome = state.Audit( id, SuperuserAuditStage.Outcome, actor, actorName, command.Name, arguments, dispatch.Targets, result.Outcome, result.Message );
-			state.Journal.End( state.Store, outcome );
+			var own = state.Modules.Entry( dispatch.Owner ) is not null;
+			var failed = SuperuserCommandResult.Refused( "failed", own ? $"/{command.Name} never ended, so s&box cut it off." : $"An addon never ended, so s&box cut /{command.Name} off." );
+			if ( audited ) ended( failed );
+			return failed;
+		};
+		SuperuserCommandResult result = null;
+		try { result = Execute( state, host, caller, actor, actorName, dispatch, audited ); }
+		finally
+		{
+			// It still gets its outcome and its answer
+			if ( result is null ) state.Modules.FinishLater( cutOff );
 		}
+		if ( audited ) ended( result );
 		else if ( result.Outcome == "denied" )
 		{
 			// A read-only command refused for rank: recorded like the dispatcher's own refusals, throttled per actor and command
@@ -276,7 +314,9 @@ public static class SuperuserCommandRunner
 		if ( hooks )
 		{
 			state.Modules.Scripts.Intercept( caller, command.Name, result.Outcome );
-			state.Modules.Addon( "OnCommandRan", module => module.OnCommandRan( command.Name, caller, dispatch.Targets.ToList(), result.Outcome ), "", false );
+			if ( !state.Modules.AnyAddon() ) return result;
+			System.Action<SuperuserModule> ran = module => module.OnCommandRan( command.Name, caller, dispatch.Targets.ToList(), result.Outcome );
+			state.Modules.Addons.News.Add( "ran", ran );
 		}
 		return result;
 	}

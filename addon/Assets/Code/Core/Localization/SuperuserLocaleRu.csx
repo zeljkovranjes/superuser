@@ -88,7 +88,7 @@ public static class SuperuserLocaleRu
 		d["Mostly game code: {0} of {1} ms. s&box doesn't let addons see which component."] = "В основном код игры: {0} из {1} мс. s&box не показывает компонент.";
 		d["Mostly module {0}: {1} of {2} ms"] = "В основном модуль {0}: {1} из {2} мс";
 		d["Mostly physics: {0} of {1} ms"] = "В основном физика: {0} из {1} мс";
-		d["Mostly sBreen: {0} of {1} ms"] = "В основном sBreen: {0} из {1} мс";
+		d["Mostly modules: {0} of {1} ms"] = "В основном модули: {0} из {1} мс";
 		d["Network & Memory"] = "Сеть и память";
 		d["Network owners (estimate)"] = "Сетевые владельцы (оценка)";
 		d["No clear cause"] = "Причина неясна";
@@ -176,7 +176,7 @@ public static class SuperuserLocaleRu
 		d["Selection expired. Choose a current row."] = "Срок выбора истёк. Выберите строку заново.";
 		d["at {0}"] = "в {0}";
 		d["s&box doesn't let addons time C# components, so only their counts are shown."] = "s&box не даёт измерять время компонентов C#, показано лишь их число.";
-		d["sBreen · ms"] = "sBreen · мс";
+		d["Modules · ms"] = "Модули · мс";
 		d["ms/tick"] = "мс/тик";
 	}
 

@@ -161,6 +161,8 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 		if ( PerfClient.Active ) PerfClient.Update( this );
 		Shots.Update( this );
 		Vanish.Update( this );
+		// Last: an addon that s&box cuts off takes the rest of the frame with it
+		if ( _state is not null ) _state.Modules.RunAddons( _state, this );
 	}
 
 	// The host's state: from this machine's disk, or, on a host that took over, from what the previous host handed over
@@ -260,9 +262,11 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 			if ( _pendingChat.Count > 0 ) RecordPublicChat();
 			SBTrainingHost.Shutdown();
 			SUPerfActions.Cancel( _state );
+			_state.Performance.Stages.Release();
+			// Saved before the addons stop as well: when s&box cuts one's Stop off, nothing after it runs
+			if ( _state.Modules.AnyAddon() ) _state.Flush();
 			// Addons keep objects and game hooks of their own: they hear of the map change while the scene still stands
 			_state.Modules.DropAddons( _state, "The map changed or the server is stopping." );
-			_state.Performance.Stages.Release();
 			_state.Flush();
 		}
 		Chatbox.Stop();
@@ -571,13 +575,15 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 			return;
 		}
 
+		// Dropped until every addon answered: one that s&box cuts off can't let a line through
+		e.Suppress = true;
 		if ( _state.Modules.AddonMayCancel( _state, "OnChat", module => module.OnChat( sender, text ) ) )
 		{
-			e.Suppress = true;
 			if ( _state.Modules.CancelledWhy != "" ) _state.Notify( this, sender, _state.Modules.CancelledBy + ": " + _state.Modules.CancelledWhy );
 			return;
 		}
 
+		e.Suppress = false;
 		// The next frame sees any recipient filters installed by later game listeners. Never pass commands to scripts.
 		var pending = Chatbox.Capture( e, text );
 		if ( pending is null ) return;

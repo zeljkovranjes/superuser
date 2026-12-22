@@ -1,4 +1,4 @@
-/// <summary>What an addon still has to hear, because its events paused when it happened. In order, and bounded.</summary>
+/// <summary>What an addon still has to hear: at the end of the frame, or once its events go on. In order, and bounded.</summary>
 public sealed class SuperuserAddonQueue
 {
 	public const int Maximum = 512;
@@ -27,15 +27,15 @@ public sealed class SuperuserAddonQueue
 		return call;
 	}
 
-	/// <summary>A player left before the addon heard that they joined: it hears neither. True when that was so.</summary>
+	/// <summary>A player left: nothing more is said about them. True when the addon hadn't heard that they joined, so it hears neither.</summary>
 	public bool Forget( Connection player )
 	{
 		var found = false;
 		for ( int i = _calls.Count - 1; i >= 0; i-- )
 		{
 			if ( _about[i] != player ) continue;
+			if ( _hooks[i] == "OnJoin" ) found = true;
 			Remove( i );
-			found = true;
 		}
 		return found;
 	}

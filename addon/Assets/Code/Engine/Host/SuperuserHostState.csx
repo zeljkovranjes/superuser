@@ -505,11 +505,12 @@ public sealed class SuperuserHostState
 		if ( steamId is not null ) JoinWatch.Left( steamId );
 		if ( steamId is not null ) Modules.Addons.Routes.Forget( steamId );
 		Departures.Left( key, Now(), leftVanished );
+		if ( steamId is not null && EndTest( steamId ) ) Rebuild( host );
 		// Only players the modules were told joined, once: a departure found by polling has lost its Steam ID
 		if ( _joined.Remove( key ) ) Modules.Leave( this, connection );
-		// After the modules heard of it: until then they can still tell that this player was hidden
+		// After the modules heard of it: until then they can still tell that this player was hidden. When s&box cuts an
+		// addon off there, the next Vanish.Sync does this
 		Vanish.Left( this, host, connection );
-		if ( steamId is not null && EndTest( steamId ) ) Rebuild( host );
 	}
 
 	// The host of a listen server and everyone the game counts as an admin are owners while online. A host that took over
@@ -1109,8 +1110,18 @@ public sealed class SuperuserHostState
 	public void ChatCommand( SuperuserHost host, Connection caller, string line )
 	{
 		if ( caller is null || !AcceptCommand( host, caller, caller.Id.ToString() ) ) return;
-		var result = SuperuserCommandRunner.Run( this, host, caller, line );
-		host.SendAnswer( caller, SuperuserCommandRunner.AnswerJson( "", result.Outcome, result.Message ) );
+		System.Action<SuperuserCommandResult> answer = result => host.SendAnswer( caller, SuperuserCommandRunner.AnswerJson( "", result.Outcome, result.Message ) );
+		RunAndAnswer( host, caller, line, answer );
+	}
+
+	// When s&box cuts an addon off inside the command, no result comes back here: the answer follows with the next frame
+	void RunAndAnswer( SuperuserHost host, Connection caller, string line, System.Action<SuperuserCommandResult> answer )
+	{
+		var before = Modules.Unfinished;
+		SuperuserCommandResult result = null;
+		try { result = SuperuserCommandRunner.Run( this, host, caller, line ); }
+		finally { if ( result is null ) Modules.AnswerLater( before, answer ); }
+		answer( result );
 	}
 
 	/// <summary>A player's request from the network: rate limited, validated, run, answered privately.</summary>
@@ -1137,10 +1148,13 @@ public sealed class SuperuserHostState
 			return;
 		}
 
-		var result = SuperuserCommandRunner.Run( this, host, caller, request.Line );
-		var answer = SuperuserCommandRunner.ResultJson( request.Id, result );
-		_answered.Remember( key, request.Id, request.Line, answer );
-		host.SendAnswer( caller, answer );
+		System.Action<SuperuserCommandResult> answer = result =>
+		{
+			var text = SuperuserCommandRunner.ResultJson( request.Id, result );
+			_answered.Remember( key, request.Id, request.Line, text );
+			host.SendAnswer( caller, text );
+		};
+		RunAndAnswer( host, caller, request.Line, answer );
 	}
 
 	// A request that isn't one: audited like a refusal (once a minute per player, never in the day's last parts), with

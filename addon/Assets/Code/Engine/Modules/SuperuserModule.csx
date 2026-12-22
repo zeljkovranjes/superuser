@@ -132,8 +132,8 @@ public class SuperuserModule
 	}
 
 	/// <summary>
-	/// A command from this player's chat or menu reached the server, before it is limited or read. Only for watching how
-	/// often: nothing here can stop it. Keep it cheap.
+	/// A command from this player's chat or menu reached the server, also one that comes too fast to be run. Only for
+	/// watching how often: nothing here can stop it. Keep it cheap.
 	/// </summary>
 	public virtual void OnRequest( Connection player )
 	{

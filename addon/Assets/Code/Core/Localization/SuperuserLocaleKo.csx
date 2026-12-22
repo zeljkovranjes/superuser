@@ -88,7 +88,7 @@ public static class SuperuserLocaleKo
 		d["Mostly game code: {0} of {1} ms. s&box doesn't let addons see which component."] = "주로 게임 코드: {1} ms 중 {0} ms. s&box에서 구성 요소를 공개하지 않습니다.";
 		d["Mostly module {0}: {1} of {2} ms"] = "주로 모듈 {0}: {2} ms 중 {1} ms";
 		d["Mostly physics: {0} of {1} ms"] = "주로 물리: {1} ms 중 {0} ms";
-		d["Mostly sBreen: {0} of {1} ms"] = "주로 sBreen: {1} ms 중 {0} ms";
+		d["Mostly modules: {0} of {1} ms"] = "주로 모듈: {1} ms 중 {0} ms";
 		d["Network & Memory"] = "네트워크 및 메모리";
 		d["Network owners (estimate)"] = "네트워크 소유자(추정)";
 		d["No clear cause"] = "원인 불분명";
@@ -176,7 +176,7 @@ public static class SuperuserLocaleKo
 		d["Selection expired. Choose a current row."] = "선택이 만료되었습니다. 다시 선택하세요.";
 		d["at {0}"] = "위치 {0}";
 		d["s&box doesn't let addons time C# components, so only their counts are shown."] = "s&box에서 C# 구성 요소 시간 측정을 허용하지 않아 개수만 표시됩니다.";
-		d["sBreen · ms"] = "sBreen · ms";
+		d["Modules · ms"] = "모듈 · ms";
 		d["ms/tick"] = "ms/틱";
 	}
 

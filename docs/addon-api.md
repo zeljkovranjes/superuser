@@ -24,6 +24,7 @@ Two complete addons are in [`examples`](../examples): [Dice](../examples/minimal
 - What you register in `Start` goes away by itself when the addon stops: when an owner turns it off, when scripts reload and when the map changes.
 - An addon whose `OnTick` fails 30 times in a minute, or uses more than 2.5 seconds within 10 seconds, is stopped. Superuser and the other addons keep running. An owner can turn it off and on to try again.
 - Nothing else can stop your addon, because a player can cause it. Errors in other events are written to the console, and [slow events pause](#slow-events). **Performance** shows staff what each addon costs.
+- s&box cuts off [a loop that never ends](#endless-loops). Your `catch` doesn't see that.
 
 ## Your first addon
 
@@ -182,6 +183,10 @@ Where the last column says so, call `Superuser.Cancel()` inside the event to sto
 | `OnRequest( player )` | A player's command reached the server. Only for counting. | |
 | `OnSpike( milliseconds )` | A slow server frame, while Performance is recording. | |
 
+Events you can stop, `OnCommand`, `OnAsk`, `OnFunction` and `OnLeave` come while the thing happens. All others come at the end of the same frame, in order.
+
+On a dedicated server, `weapon.equip` is only sent when the server switches the weapon, such as for a tool picked in the menu or after a pickup. s&box doesn't tell it that a player used a number key or the mouse wheel.
+
 The console and the commands `/claim`, `/module`, `/storage` and `/testrank` never reach `OnCommandRunning`, so an addon can't lock an owner out. To stop a punishment before it happens, cancel its command:
 
 ```csharp
@@ -212,6 +217,27 @@ While everything else pauses:
 - Your own commands and requests answer "The addon is busy. Try again in a moment.", and sBreen modules get an empty answer from your functions.
 - You hear `OnJoin`, your settings and what happened to punishments, reports, ranks and hidden players afterwards, in order, at most 512 of them. `OnLeave` always comes at once. For a player who left before you heard of them, you get neither.
 - `OnCommandRan`, `OnMoved`, `OnRequest` and `OnSpike` are left out.
+
+### Endless loops
+
+s&box ends a call when a loop in one method runs more than 1,000,000 rounds, or when methods call each other more than 128 deep. An empty loop holds the server for about 25 ms until then. A loop inside a loop can hold it for much longer, because each call of a method counts on its own.
+
+No `catch` sees this error, and nothing after it in your code runs except `finally`. Lambdas fail there as well. Superuser goes on, and its console names the event:
+
+| Where | What happens |
+|---|---|
+| `OnTick` | The third time stops the addon. |
+| `Start` | The addon fails to start, with the reason in Modules. |
+| `Id`, `Title` and the others Superuser asks first | The addon is listed as failed. Other addons are found as usual. |
+| `Stop` | The addon stops anyway. What it hasn't saved is lost. On a map change and a shutdown, addons after it can't save in their `Stop` either. |
+| `OnLeave` | Addons after yours don't hear that the player left. |
+| An event you can stop | What the player did is refused, and such events pause for 10 seconds. |
+| `OnCommandRunning` | The command runs, as if you hadn't been asked. |
+| `OnCommand`, `OnAsk` | The player reads that it failed. |
+| `OnFunction` | The sBreen module that called it is switched off too. |
+| A panel | Only that panel closes. |
+
+After any other event than `OnTick`, your events pause as described above.
 
 Staff see a red problem on Home that names your addon and the slow event.
 
@@ -470,7 +496,7 @@ on("hook:commend@1.0.0+/given")(id) { print(id) }
 
 **"Didn't load" or nothing at all loads.** A class name is used twice. Run `check-addon.py`, and check other addons on that server.
 
-**It was on and is now off.** The reason is on its page in Modules: another Workshop item, another permission, or an `OnTick` that was too slow or kept failing.
+**It was on and is now off.** The reason is on its page in Modules: another Workshop item, another permission, or an `OnTick` that was too slow, never ended or kept failing.
 
 **"Its events are too slow" on Home.** See [slow events](#slow-events). Do heavy work in steps in `OnTick`, or once in `Start`.
 

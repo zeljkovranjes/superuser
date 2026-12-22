@@ -88,7 +88,7 @@ public static class SuperuserLocaleZhCn
 		d["Mostly game code: {0} of {1} ms. s&box doesn't let addons see which component."] = "主要是游戏代码：{1} ms 中占 {0} ms。s&box 不提供具体组件。";
 		d["Mostly module {0}: {1} of {2} ms"] = "主要是模块 {0}：{2} ms 中占 {1} ms";
 		d["Mostly physics: {0} of {1} ms"] = "主要是物理：{1} ms 中占 {0} ms";
-		d["Mostly sBreen: {0} of {1} ms"] = "主要是 sBreen：{1} ms 中占 {0} ms";
+		d["Mostly modules: {0} of {1} ms"] = "主要是模块：{1} ms 中占 {0} ms";
 		d["Network & Memory"] = "网络和内存";
 		d["Network owners (estimate)"] = "网络所有者（估算）";
 		d["No clear cause"] = "原因不明";
@@ -176,7 +176,7 @@ public static class SuperuserLocaleZhCn
 		d["Selection expired. Choose a current row."] = "选择已过期。请重新选择。";
 		d["at {0}"] = "位于 {0}";
 		d["s&box doesn't let addons time C# components, so only their counts are shown."] = "s&box 不允许插件测量 C# 组件耗时，因此仅显示数量。";
-		d["sBreen · ms"] = "sBreen · 毫秒";
+		d["Modules · ms"] = "模块 · 毫秒";
 		d["ms/tick"] = "毫秒/刻";
 	}
 

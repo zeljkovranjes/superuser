@@ -18,6 +18,12 @@ public sealed class SuperuserAddons
 	float _lookedAt = -100f;
 	float _hudAt = -100f;
 	const float SlowSeconds = 60f;
+	const int MaximumRequests = 256;
+
+	// The class being asked who it is, and those that never answered: s&box cut them off
+	string _asked = "";
+	List<string> _silent = new List<string>();
+	List<Connection> _requests = new List<Connection>();
 	Dictionary<string, SuperuserAddonQueue> _waiting = new Dictionary<string, SuperuserAddonQueue>();
 	Dictionary<string, float> _slowAt = new Dictionary<string, float>();
 	List<string> _condemned = new List<string>();
@@ -51,6 +57,8 @@ public sealed class SuperuserAddons
 		_found = false;
 		_types = "";
 		_lookedAt = -100f;
+		_asked = "";
+		_silent.Clear();
 		_condemned.Clear();
 		_verdicts.Clear();
 		News.Clear();
@@ -81,14 +89,27 @@ public sealed class SuperuserAddons
 		if ( !modules.AnyAddon() )
 		{
 			News.Clear();
+			_requests.Clear();
 			if ( _hud.Count > 0 ) SendHud( state, host );
 			return;
 		}
+		Recovered( state );
+		if ( RealTime.Now - _hudAt >= HudSeconds ) SendHud( state, host );
+	}
+
+	/// <summary>The addons' own turn, the last thing in the frame (<see cref="SuperuserModules.RunAddons"/>).</summary>
+	public void Run( SuperuserHostState state, SuperuserHost host, SuperuserModules modules )
+	{
+		if ( !modules.AnyAddon() ) return;
 		Deliver( modules );
 		modules.CatchUp();
 		modules.TickAddons();
-		Recovered( state );
-		if ( RealTime.Now - _hudAt >= HudSeconds ) SendHud( state, host );
+	}
+
+	/// <summary>A player's request reached the server: addons hear of it at the end of the frame, so none can lose it.</summary>
+	public void Requested( Connection player )
+	{
+		if ( _requests.Count < MaximumRequests ) _requests.Add( player );
 	}
 
 	static string Names()
@@ -103,7 +124,7 @@ public sealed class SuperuserAddons
 	{
 		_scan ??= new SuperuserAddonScan();
 		if ( !_scan.Step() ) return;
-		_found = true;
+		if ( _asked != "" ) _silent.Add( _asked );
 		_lookedAt = RealTime.Now;
 		_types = Names();
 		Report( state );
@@ -118,6 +139,7 @@ public sealed class SuperuserAddons
 				entries.Add( new SuperuserModuleEntry( type, "", type, "", "", Math.Max( 1, _scan.Api( type ) ), "" ).FromAddon( _scan.Package( type ), "", "" ).Refuse( _scan.Why( type ) ) );
 				instances.Add( null );
 			}
+		_found = true;
 		Settle( state, modules, entries );
 		for ( int i = 0; i < entries.Count; i++ ) modules.AddAddon( entries[i], instances[i] );
 		_scan = null;
@@ -133,6 +155,8 @@ public sealed class SuperuserAddons
 		SuperuserModuleEntry entry;
 		try
 		{
+			if ( _silent.Contains( type ) ) throw new Exception( "It never ended, so s&box cut it off." );
+			_asked = type;
 			module = TypeLibrary.Create<SuperuserModule>( type );
 			if ( module is null ) throw new Exception( "It has no constructor without parameters." );
 			var id = module.Id() ?? "";
@@ -148,9 +172,11 @@ public sealed class SuperuserAddons
 			entry.FromAddon( _scan.Package( type ), declared, SBChatText.Clean( module.Description() ?? "", 256 ) );
 			entry.Protects = _scan.Protects( type ) ?? entry.Protects;
 			if ( problem is not null ) entry.Refuse( problem );
+			_asked = "";
 		}
 		catch ( Exception e )
 		{
+			_asked = "";
 			entry = new SuperuserModuleEntry( type, "", type, "", "", 1, "" ).FromAddon( _scan.Package( type ), "", "" ).Refuse( "It failed while Superuser read what it is: " + e.Message );
 		}
 		entries.Add( entry );
@@ -276,9 +302,9 @@ public sealed class SuperuserAddons
 		_verdicts.Add( verdict );
 	}
 
-	// ---- Events that pause because the addon is slow
+	// ---- What an addon hears at the end of the frame, or once its events go on
 
-	/// <summary>What an addon hears once its events go on; null for nothing.</summary>
+	/// <summary>What waits for an addon; null for nothing.</summary>
 	public SuperuserAddonQueue Waiting( string id ) => _waiting.ContainsKey( id ) && _waiting[id].Count > 0 ? _waiting[id] : null;
 
 	public void Later( string id, string hook, Connection about, System.Action<SuperuserModule> call )
@@ -290,8 +316,8 @@ public sealed class SuperuserAddons
 	// With a space: no addon can name, and so clear, this one
 	public static string SlowProblem( string id ) => id + ".slow events";
 
-	/// <summary>The addon's events pause: staff read which one is slow, and an owner decides.</summary>
-	public void Slow( SuperuserHostState state, SuperuserModuleEntry entry, string hook, double milliseconds )
+	/// <summary>The addon's events pause: staff read which one did <paramref name="what"/> ("took 300 ms"), and an owner decides.</summary>
+	public void Slow( SuperuserHostState state, SuperuserModuleEntry entry, string hook, string what )
 	{
 		_slowAt[entry.Id] = RealTime.Now;
 		var problem = new SuperuserMenuModuleProblem();
@@ -299,7 +325,7 @@ public sealed class SuperuserAddons
 		problem.Owner = entry.Id;
 		problem.Severity = "red";
 		problem.Title = "Its events are too slow";
-		problem.Detail = $"{hook} took {(int)milliseconds} ms. {(SuperuserAddonSource.IsProtection( hook ) ? "While such events pause, what it decides about is refused." : "While they pause, its commands don't answer and it hears of other things later.")} Turn it off, or tell its author.";
+		problem.Detail = $"{hook} {what}. {(SuperuserAddonSource.IsProtection( hook ) ? "While such events pause, what it decides about is refused." : "While they pause, its commands don't answer and it hears of other things later.")} Turn it off, or tell its author.";
 		problem.Section = "modules";
 		problem.Key = entry.Id;
 		state.Menu.Problem( problem );
@@ -342,6 +368,12 @@ public sealed class SuperuserAddons
 
 	void Deliver( SuperuserModules modules )
 	{
+		if ( _requests.Count > 0 )
+		{
+			var requests = _requests;
+			_requests = new List<Connection>();
+			foreach ( var player in requests ) modules.Addon( "OnRequest", module => module.OnRequest( player ), "", false );
+		}
 		var kinds = News.Kinds;
 		var items = News.Items;
 		var origins = News.Origins;
@@ -361,6 +393,7 @@ public sealed class SuperuserAddons
 				case "vanished": modules.Addon( "OnVanish", module => module.OnVanish( (string)item, true ) ); break;
 				case "visible": modules.Addon( "OnVanish", module => module.OnVanish( (string)item, false ) ); break;
 				case "spike": modules.Addon( "OnSpike", module => module.OnSpike( (double)item ), "", false ); break;
+				case "ran": modules.Addon( "OnCommandRan", (System.Action<SuperuserModule>)item, "", false ); break;
 			}
 		}
 	}
@@ -427,13 +460,17 @@ public sealed class SuperuserAddons
 			host.SendAddonAnswer( caller, id, false, SuperuserModules.Busy );
 			return;
 		}
-		var answer = state.Modules.Ask( owner, route.Substring( owner.Length + 1 ), caller, body );
-		if ( answer is not null && answer.Length > SuperuserAddonRoutes.MaximumAnswer )
+		string answer = null;
+		try { answer = state.Modules.Ask( owner, route.Substring( owner.Length + 1 ), caller, body ); }
+		finally
 		{
-			Log.Warning( $"Superuser: the addon {owner} answered {route} with {answer.Length} characters; at most {SuperuserAddonRoutes.MaximumAnswer} are sent." );
-			answer = null;
+			if ( answer is not null && answer.Length > SuperuserAddonRoutes.MaximumAnswer )
+			{
+				Log.Warning( $"Superuser: the addon {owner} answered {route} with {answer.Length} characters; at most {SuperuserAddonRoutes.MaximumAnswer} are sent." );
+				answer = null;
+			}
+			host.SendAddonAnswer( caller, id, answer is not null, answer ?? "The addon couldn't answer this. The server console says why." );
 		}
-		host.SendAddonAnswer( caller, id, answer is not null, answer ?? "The addon couldn't answer this. The server console says why." );
 	}
 
 	static string Label( SuperuserHostState state, string id )

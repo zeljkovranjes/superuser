@@ -377,16 +377,19 @@ public sealed class SUPerfServer
 
 	JsonArray Costs( SuperuserHost host )
 	{
-		var scripts = new List<SBInstance>();
-		foreach ( var script in host.State.Modules.Scripts.Active )
-			if ( script.Profiler is not null && script.Profiler.Frame == Frame && script.Profiler.LastFrame > 0 ) scripts.Add( script );
-		scripts.Sort( ( a, b ) => b.Profiler.LastFrame.CompareTo( a.Profiler.LastFrame ) );
+		var modules = host.State.Modules;
+		var profilers = new Dictionary<string, SBPerfHooks>();
+		foreach ( var script in modules.Scripts.Active ) if ( script.Profiler is not null ) profilers[script.Program.Id] = script.Profiler;
+		foreach ( var entry in modules.Entries() )
+			if ( entry.External && entry.IsRunning && modules.Addons.Profiler( entry.Id ) is SBPerfHooks profiler ) profilers[entry.Id] = profiler;
+		var names = profilers.Keys.Where( id => profilers[id].Frame == Frame && profilers[id].LastFrame > 0 ).ToList();
+		names.Sort( ( a, b ) => profilers[b].LastFrame.CompareTo( profilers[a].LastFrame ) );
 		var costs = new JsonArray();
-		for ( int i = 0; i < Math.Min( scripts.Count, 5 ); i++ )
+		for ( int i = 0; i < Math.Min( names.Count, 5 ); i++ )
 		{
 			var cost = new JsonObject();
-			cost["name"] = JsonValue.Create( scripts[i].Program.Id );
-			cost["ms"] = JsonValue.Create( Math.Round( scripts[i].Profiler.LastFrame, 4 ) );
+			cost["name"] = JsonValue.Create( names[i] );
+			cost["ms"] = JsonValue.Create( Math.Round( profilers[names[i]].LastFrame, 4 ) );
 			costs.Add( cost );
 		}
 		return costs;

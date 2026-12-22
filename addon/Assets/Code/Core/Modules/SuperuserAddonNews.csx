@@ -16,7 +16,7 @@ public sealed class SuperuserAddonNews
 	/// <summary>The addon whose action is running.</summary>
 	public string Origin = "";
 
-	/// <summary>Kinds: punishment, lifted, report (their own objects), rank, setting, vanished, visible (a key or Steam ID) and spike.</summary>
+	/// <summary>Kinds: punishment, lifted, report (their own objects), rank, setting, vanished, visible (a key or Steam ID), spike, and ran (the call itself).</summary>
 	public void Add( string kind, object item )
 	{
 		if ( item is null || Kinds.Count >= Maximum ) return;

@@ -31,6 +31,25 @@ public sealed class SuperuserModules
 	/// <summary>The external addons: found, approved, and what they registered beyond commands, permissions and settings.</summary>
 	public SuperuserAddons Addons { get; private set; } = new SuperuserAddons();
 
+	// Calls of external addons that haven't returned. s&box ends a call whose loop or recursion never ends with an error
+	// no catch sees: what is still here when the next frame starts was cut off. A finally still runs then, but no lambda
+	// inside it or anything it calls does: it may only write down what the next frame has to finish
+	List<SuperuserModuleEntry> _open = new List<SuperuserModuleEntry>();
+	List<string> _openHooks = new List<string>();
+
+	// What all modules together had cost when each of these calls began
+	List<double> _openCosts = new List<double>();
+
+	// Addons whose Stop was cut off, and commands an addon cut short: what is left of each, and who waits for the answer
+	List<SuperuserModuleEntry> _halted = new List<SuperuserModuleEntry>();
+	List<System.Func<SuperuserCommandResult>> _rests = new List<System.Func<SuperuserCommandResult>>();
+	List<System.Action<SuperuserCommandResult>> _answers = new List<System.Action<SuperuserCommandResult>>();
+
+	// The addons started since the last time everyone heard of it: a start that is cut off doesn't lose the others
+	List<string> _started = new List<string>();
+	int _nextTick;
+	SuperuserHostState _state;
+
 	/// <summary>The external addon whose command is being handled, and who ran it (null: the console).</summary>
 	public string Acting { get; private set; } = "";
 	public Connection ActingCaller { get; private set; }
@@ -76,6 +95,8 @@ public sealed class SuperuserModules
 
 	public void Tick( SuperuserHostState state, SuperuserHost host )
 	{
+		_state = state;
+		CutOff( state, host );
 		// Breen preserves existing instances on a live code update. Never continue dispatching
 		// the old catalog if the host has switched to a different installation manifest.
 		if ( _initialized && (_scripts is null || Installed() != _scripts.Projects.Count) ) _initialized = false;
@@ -97,6 +118,87 @@ public sealed class SuperuserModules
 		}
 		StopDependents( state );
 		Refresh( state, host );
+	}
+
+	/// <summary>
+	/// What addons hear and do on their own, after everything of Superuser's in this frame: an addon that s&amp;box cuts
+	/// off takes the rest of the frame with it.
+	/// </summary>
+	public void RunAddons( SuperuserHostState state, SuperuserHost host )
+	{
+		if ( _initialized ) Addons.Run( state, host, this );
+	}
+
+	// Settles what s&box cut off since the last frame
+	void CutOff( SuperuserHostState state, SuperuserHost host )
+	{
+		if ( _open.Count > 0 )
+		{
+			// One call can start another: the innermost never ended
+			var entry = _open[_open.Count - 1];
+			var hook = _openHooks[_openHooks.Count - 1];
+			_open.Clear();
+			_openHooks.Clear();
+			_openCosts.Clear();
+			Log.Warning( $"Superuser: {hook} of the addon {entry.Id} never ended, so s&box cut it off." );
+			if ( entry.IsRunning && _entries.Contains( entry ) )
+			{
+				var verdict = entry.Health.Endless( hook, RealTime.NowDouble );
+				if ( verdict is not null ) Addons.Condemn( entry.Id, verdict );
+				if ( hook != SuperuserAddonHealth.Judged ) Addons.Slow( state, entry, hook, "never ended, so s&box cut it off" );
+			}
+		}
+		while ( _halted.Count > 0 )
+		{
+			var entry = _halted[0];
+			_halted.RemoveAt( 0 );
+			Undo( state, entry.Id );
+			if ( entry.External ) Addons.Say( state, entry, "stop", "Its Stop never ended, so s&box cut it off." );
+			StopDependents( state );
+			SBWiring.Refresh( state );
+			Refresh( state, host );
+		}
+		if ( Registering != "" )
+		{
+			var starting = Entry( Registering );
+			Registering = "";
+			if ( starting is not null )
+			{
+				Undo( state, starting.Id );
+				starting.Mark( "failed", "Its start never ended, so s&box cut it off." );
+				if ( starting.External )
+				{
+					Addons.Say( state, starting, "fail", starting.Reason );
+					StartAddons( state, host );
+				}
+			}
+		}
+		while ( _rests.Count > 0 )
+		{
+			var rest = _rests[0];
+			var answer = _answers[0];
+			_rests.RemoveAt( 0 );
+			_answers.RemoveAt( 0 );
+			var result = rest is null ? SuperuserCommandResult.Refused( "failed", "An addon never ended, so s&box cut this off." ) : rest();
+			if ( answer is not null ) answer( result );
+		}
+	}
+
+	/// <summary>How many commands wait to be finished with the next frame.</summary>
+	public int Unfinished => _rests.Count;
+
+	/// <summary>From a finally: s&amp;box cut an addon off inside a command. <paramref name="rest"/> finishes it with the next frame.</summary>
+	public void FinishLater( System.Func<SuperuserCommandResult> rest )
+	{
+		_rests.Add( rest );
+		_answers.Add( null );
+	}
+
+	/// <summary>From a finally: who gets the answer of the command that began when <paramref name="before"/> of them were waiting.</summary>
+	public void AnswerLater( int before, System.Action<SuperuserCommandResult> answer )
+	{
+		if ( _rests.Count <= before ) FinishLater( null );
+		_answers[_answers.Count - 1] = answer;
 	}
 
 	int Installed()
@@ -417,17 +519,31 @@ public sealed class SuperuserModules
 		var entry = _entries[index];
 		if ( !entry.IsRunning ) return;
 		var outer = Ending[0];
+		var ended = false;
 		Ending[0] = state;
 		try
 		{
 			var host = SuperuserHost.Find( Game.ActiveScene );
 			if ( host is not null && host.Adapter is not null ) host.Adapter.ScriptStop( entry.Id );
 			_instances[index].Stop();
+			ended = true;
 		}
-		catch ( Exception e ) { Log.Warning( $"Superuser: the module {entry.Id} threw while stopping: {e.Message}" ); }
-		finally { Ending[0] = outer; }
+		catch ( Exception e )
+		{
+			ended = true;
+			Log.Warning( $"Superuser: the module {entry.Id} threw while stopping: {e.Message}" );
+		}
+		finally
+		{
+			Ending[0] = outer;
+			entry.Mark( "stopped", "" );
+			if ( !ended )
+			{
+				Log.Warning( $"Superuser: Stop of the module {entry.Id} never ended, so s&box cut it off." );
+				_halted.Add( entry );
+			}
+		}
 		Undo( state, entry.Id );
-		entry.Mark( "stopped", "" );
 	}
 
 	void Undo( SuperuserHostState state, string id )
@@ -497,14 +613,19 @@ public sealed class SuperuserModules
 		state.BeginInvocation( invocation );
 		Acting = _entries[index].External ? dispatch.Owner : "";
 		ActingCaller = caller;
-		var started = Begin( index );
+		var started = Begin( index, "OnCommand" );
 		try
 		{
 			_instances[index].OnCommand( dispatch.Command.Name, caller );
+			End( index, started, "OnCommand" );
+		}
+		catch ( Exception )
+		{
+			End( index, started, "OnCommand" );
+			throw;
 		}
 		finally
 		{
-			End( index, started, "OnCommand" );
 			Acting = acting;
 			ActingCaller = actingCaller;
 			state.BeginInvocation( outer );
@@ -535,7 +656,8 @@ public sealed class SuperuserModules
 				continue;
 			}
 			state.BeginEvent();
-			var started = Begin( i );
+			var started = Begin( i, "OnDamage" );
+			var ended = false;
 			try
 			{
 				_instances[i].OnDamage( e.Victim, e.Instigator );
@@ -544,19 +666,28 @@ public sealed class SuperuserModules
 					damage ??= new SuperuserDamageEvent( e );
 					_instances[i].OnDamageEvent( damage );
 				}
+				ended = true;
 				End( i, started, "OnDamage" );
 			}
 			catch ( Exception ex )
 			{
+				ended = true;
 				Fault( i, "OnDamage", ex, started );
 			}
-
-			if ( state.Cancelled ) e.Cancelled = true;
+			finally
+			{
+				// Cut off, nobody after it is asked: refused, like while its events pause
+				if ( !ended || state.Cancelled ) e.Cancelled = true;
+			}
 		}
 		state.ResumeEvent( outer, why );
 	}
 
-	public bool SandboxEvent( SuperuserHostState state, string name, Connection player, GameObject subject, string tool, string asset, string point )
+	/// <summary>
+	/// An event of the game that a module may cancel; true when one did. An addon that s&amp;box cuts off here ends the
+	/// caller too: refuse first, then ask. <paramref name="addons"/>: only external addons are asked.
+	/// </summary>
+	public bool SandboxEvent( SuperuserHostState state, string name, Connection player, GameObject subject, string tool, string asset, string point, bool addons = false )
 	{
 		var outer = state.Cancelled;
 		var why = state.CancelReason;
@@ -564,14 +695,14 @@ public sealed class SuperuserModules
 		SuperuserPlayerEvent action = null;
 		for ( var i = 0; i < _entries.Count && !cancelled; i++ )
 		{
-			if ( !_entries[i].IsRunning ) continue;
+			if ( !_entries[i].IsRunning || addons && !_entries[i].External ) continue;
 			if ( IsPaused( i, true ) )
 			{
 				cancelled = _entries[i].Protecting( name );
 				continue;
 			}
 			state.BeginEvent();
-			var started = Begin( i );
+			var started = Begin( i, name );
 			try
 			{
 				if ( _instances[i] is SuperuserHostModule own ) own.PlayerEvent( name, player, subject, tool, asset, point );
@@ -598,7 +729,8 @@ public sealed class SuperuserModules
 
 	/// <summary>
 	/// A physgun grab (<c>carry</c> false) or a hand pickup; true when vanish refuses it (a vanished grabber, or a
-	/// vanished player grabbed by someone who can't see them) or a module cancelled it.
+	/// vanished player grabbed by someone who can't see them) or a module cancelled it. Refuse first, then ask, as for
+	/// <see cref="SandboxEvent"/>.
 	/// </summary>
 	public bool Grabbing( SuperuserHostState state, SuperuserGameAdapter adapter, Connection player, GameObject target, bool carry )
 	{
@@ -615,7 +747,7 @@ public sealed class SuperuserModules
 				continue;
 			}
 			state.BeginEvent();
-			var started = Begin( i );
+			var started = Begin( i, carry ? "OnCarry" : "OnPhysgunGrab" );
 			try
 			{
 				if ( carry ) _instances[i].OnCarry( player, target );
@@ -637,9 +769,10 @@ public sealed class SuperuserModules
 	/// <summary>A player's request arrived (before the rate limit): every running module hears it; one that throws is logged and changes nothing.</summary>
 	public void Requested( Connection player )
 	{
+		if ( AnyAddon() ) Addons.Requested( player );
 		for ( var i = 0; i < _entries.Count; i++ )
 		{
-			if ( !_entries[i].IsRunning || IsPaused( i ) ) continue;
+			if ( !_entries[i].IsRunning || _entries[i].External ) continue;
 			var started = Begin( i );
 			try
 			{
@@ -657,7 +790,12 @@ public sealed class SuperuserModules
 	{
 		for ( var i = 0; i < _entries.Count; i++ )
 		{
-			if ( !_entries[i].IsRunning || IsPaused( i ) ) continue;
+			if ( !_entries[i].IsRunning ) continue;
+			if ( _entries[i].External )
+			{
+				if ( !IsPaused( i ) ) Addons.Later( _entries[i].Id, "OnMoved", player, module => module.OnMoved( player ) );
+				continue;
+			}
 			var started = Begin( i );
 			try
 			{
@@ -678,7 +816,7 @@ public sealed class SuperuserModules
 		for ( var i = 0; i < _entries.Count; i++ )
 		{
 			if ( !_entries[i].IsRunning || selected is not null && !selected.Contains( _entries[i].Id ) ) continue;
-			if ( IsBehind( i ) )
+			if ( _entries[i].External )
 			{
 				var again = state.Rejoining;
 				Addons.Later( _entries[i].Id, "OnJoin", player, module => state.DuringRejoin( again, () => module.OnJoin( player ) ) );
@@ -704,7 +842,7 @@ public sealed class SuperuserModules
 			if ( !_entries[i].IsRunning ) continue;
 			// Never later: s&box forgets their Steam ID right after this, and the addon needs it to clean up
 			if ( _entries[i].External && Addons.Waiting( _entries[i].Id ) is SuperuserAddonQueue waiting && waiting.Forget( player ) ) continue;
-			var started = Begin( i );
+			var started = Begin( i, "OnLeave" );
 			try
 			{
 				_instances[i].OnLeave( player );
@@ -722,7 +860,7 @@ public sealed class SuperuserModules
 	{
 		var index = Index( id );
 		if ( index < 0 || !_entries[index].IsRunning ) return;
-		if ( IsBehind( index ) )
+		if ( _entries[index].External )
 		{
 			Addons.Later( id, "OnSettingChanged", null, module => module.OnSettingChanged( key ) );
 			return;
@@ -767,7 +905,6 @@ public sealed class SuperuserModules
 	/// <summary>Starts the approved addons that aren't running, dependencies first, and wakes the sBreen modules waiting for them.</summary>
 	public void StartAddons( SuperuserHostState state, SuperuserHost host )
 	{
-		var started = new List<string>();
 		for ( int round = 0; round < _entries.Count; round++ )
 		{
 			var progress = false;
@@ -783,13 +920,15 @@ public sealed class SuperuserModules
 				Start( state, entry );
 				Addons.Say( state, entry, entry.IsRunning ? "start" : "fail", entry.Reason );
 				if ( !entry.IsRunning ) continue;
-				started.Add( entry.Id );
+				_started.Add( entry.Id );
 				progress = true;
 			}
 			if ( !progress ) break;
 		}
-		if ( started.Count > 0 )
+		if ( _started.Count > 0 )
 		{
+			var started = _started;
+			_started = new List<string>();
 			Reconnect( started );
 			state.RejoinChanged( started );
 		}
@@ -803,24 +942,25 @@ public sealed class SuperuserModules
 		var index = Index( id );
 		if ( index < 0 || !_entries[index].External ) return;
 		var ran = _entries[index].IsRunning;
-		Stop( state, index );
-		_entries[index].Mark( mark, reason );
+		try { Stop( state, index ); }
+		finally { _entries[index].Mark( mark, reason ); }
 		if ( ran ) Addons.Say( state, _entries[index], mark == "failed" ? "fail" : "stop", reason );
 		StopDependents( state );
 		SBWiring.Refresh( state );
 		if ( host is not null ) Refresh( state, host );
 	}
 
-	/// <summary>Stops and drops every external addon (a script reload, a map change, another host's data).</summary>
+	/// <summary>Stops and drops every external addon (a script reload, a map change, another host's data). When s&amp;box cuts one's Stop off, the next frame goes on with the others.</summary>
 	public void DropAddons( SuperuserHostState state, string reason )
 	{
 		for ( int i = _entries.Count - 1; i >= 0; i-- )
 		{
 			if ( !_entries[i].External ) continue;
-			var ran = _entries[i].IsRunning;
-			Stop( state, i );
-			if ( ran ) Addons.Say( state, _entries[i], "stop", reason );
-			Remove( state, i );
+			var entry = _entries[i];
+			var ran = entry.IsRunning;
+			try { Stop( state, i ); }
+			finally { Remove( state, i ); }
+			if ( ran ) Addons.Say( state, entry, "stop", reason );
 		}
 		SBWiring.Refresh( state );
 		Addons.Again();
@@ -886,7 +1026,7 @@ public sealed class SuperuserModules
 	// Also while it still has something to hear: what comes later must not overtake that
 	bool IsBehind( int index ) => IsPaused( index ) || _entries[index].External && Addons.Waiting( _entries[index].Id ) is not null;
 
-	/// <summary>Tells the addons what they missed while their events paused.</summary>
+	/// <summary>Tells the addons what waits for them, unless their events pause.</summary>
 	public void CatchUp()
 	{
 		for ( int i = 0; i < _entries.Count; i++ )
@@ -903,7 +1043,7 @@ public sealed class SuperuserModules
 
 	void Guarded( int index, string where, System.Action<SuperuserModule> call )
 	{
-		var started = Begin( index );
+		var started = Begin( index, where );
 		try
 		{
 			call( _instances[index] );
@@ -932,7 +1072,10 @@ public sealed class SuperuserModules
 	/// <summary>What that addon tells the player; "" when it gave no reason.</summary>
 	public string CancelledWhy { get; private set; } = "";
 
-	/// <summary>As <see cref="Addon"/> for an event an addon may cancel: the first one that does ends it. True when one did.</summary>
+	/// <summary>
+	/// As <see cref="Addon"/> for an event an addon may cancel: the first one that does ends it. True when one did. An
+	/// addon that s&amp;box cuts off here ends the caller too.
+	/// </summary>
 	public bool AddonMayCancel( SuperuserHostState state, string where, System.Action<SuperuserModule> call )
 	{
 		// One event can start another (a chat rule that gags): the outer one keeps its own answer
@@ -959,10 +1102,12 @@ public sealed class SuperuserModules
 	/// <summary>Every frame. No closure: this is the one call that happens whether or not anything did.</summary>
 	public void TickAddons()
 	{
-		for ( int i = 0; i < _entries.Count; i++ )
+		// After one that was cut off, the next frame goes on with the others
+		for ( int i = _nextTick; i < _entries.Count; i++ )
 		{
+			_nextTick = i + 1;
 			if ( !_entries[i].External || !_entries[i].IsRunning ) continue;
-			var started = Begin( i );
+			var started = Begin( i, "OnTick" );
 			try
 			{
 				_instances[i].OnTick();
@@ -970,6 +1115,7 @@ public sealed class SuperuserModules
 			}
 			catch ( Exception e ) { Fault( i, "OnTick", e, started ); }
 		}
+		_nextTick = 0;
 	}
 
 	/// <summary>A player's request for one addon, already checked. Null when the addon failed.</summary>
@@ -977,7 +1123,7 @@ public sealed class SuperuserModules
 	{
 		var index = Index( id );
 		if ( index < 0 || !_entries[index].IsRunning ) return null;
-		var started = Begin( index );
+		var started = Begin( index, "OnAsk" );
 		try
 		{
 			var answer = _instances[index].OnAsk( route, caller, body );
@@ -996,7 +1142,7 @@ public sealed class SuperuserModules
 	{
 		var index = Index( id );
 		if ( index < 0 || !_entries[index].External || !_entries[index].IsRunning || IsPaused( index ) ) return null;
-		var started = Begin( index );
+		var started = Begin( index, "OnFunction" );
 		try
 		{
 			var answer = _instances[index].OnFunction( name, steamId, data );
@@ -1140,21 +1286,39 @@ public sealed class SuperuserModules
 	}
 
 	// External addons are always timed: Performance lists them, and OnTick decides whether one is stopped
-	double Begin( int index ) => _timings is null && !_entries[index].External ? -1.0 : RealTime.NowDouble;
+	double Begin( int index, string hook = "" )
+	{
+		if ( _entries[index].External )
+		{
+			_open.Add( _entries[index] );
+			_openHooks.Add( hook );
+			_openCosts.Add( _state is null ? 0.0 : _state.Performance.ScriptMs );
+		}
+		else if ( _timings is null ) return -1.0;
+		return RealTime.NowDouble;
+	}
 
 	void End( int index, double started, string hook, string error = null )
 	{
 		if ( started < 0.0 ) return;
 		var now = RealTime.NowDouble;
+		var last = _open.Count - 1;
+		if ( last >= 0 && _open[last] == _entries[index] && _openHooks[last] == hook )
+		{
+			// A slow frame is then blamed on the addon and not on the game. What other modules did inside this call is theirs
+			if ( _state is not null ) _state.Performance.ScriptMs += Math.Max( 0.0, (now - started) * 1000.0 - (_state.Performance.ScriptMs - _openCosts[last]) );
+			_open.RemoveAt( last );
+			_openHooks.RemoveAt( last );
+			_openCosts.RemoveAt( last );
+		}
 		if ( _timings is not null ) _timings.Record( index, started, now );
 		var entry = _entries[index];
 		if ( !entry.External || !entry.IsRunning ) return;
 		var spent = (now - started) * 1000.0;
-		var state = SuperuserHost.Find( Game.ActiveScene )?.State;
-		if ( state is not null ) Addons.Spent( entry.Id, hook, spent, state.Performance.Frame );
+		if ( _state is not null ) Addons.Spent( entry.Id, hook, spent, _state.Performance.Frame );
 		if ( hook != SuperuserAddonHealth.Judged )
 		{
-			if ( entry.Health.Event( hook, spent, now ) && state is not null ) Addons.Slow( state, entry, hook, spent );
+			if ( entry.Health.Event( hook, spent, now ) && _state is not null ) Addons.Slow( _state, entry, hook, $"took {(int)spent} ms" );
 			return;
 		}
 		var verdict = entry.Health.Tick( spent, error is not null, error, now );

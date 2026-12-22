@@ -64,6 +64,19 @@ public sealed class SuperuserAddonHealth
 		return _errors >= MaximumErrors ? $"Its OnTick failed {_errors} times in a minute. Last error: {error}" : null;
 	}
 
+	/// <summary>
+	/// s&amp;box cut a call off because a loop or calls inside calls never ended. It counts as the slowest one there is:
+	/// the third stops an addon whose OnTick does it, any other pauses such calls for the longest time. Why the addon must
+	/// stop, or null.
+	/// </summary>
+	public string Endless( string hook, double now )
+	{
+		if ( hook == Judged ) return Tick( MostOfOneCall, false, null, now ) is null ? null : "Its OnTick never ended: s&box cut it off three times.";
+		_heard.Add( hook );
+		Event( hook, EventMilliseconds * MaximumPause, now );
+		return null;
+	}
+
 	/// <summary>Whether its events pause now: those it can stop something in, or all others.</summary>
 	public bool Paused( bool protections, double now ) => now < _pausedUntil[protections ? 1 : 0];
 

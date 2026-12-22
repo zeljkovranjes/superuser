@@ -88,7 +88,7 @@ public static class SuperuserLocaleFr
 		d["Mostly game code: {0} of {1} ms. s&box doesn't let addons see which component."] = "Surtout le code du jeu : {0} sur {1} ms. s&box ne précise pas le composant.";
 		d["Mostly module {0}: {1} of {2} ms"] = "Surtout le module {0} : {1} sur {2} ms";
 		d["Mostly physics: {0} of {1} ms"] = "Surtout la physique : {0} sur {1} ms";
-		d["Mostly sBreen: {0} of {1} ms"] = "Surtout sBreen : {0} sur {1} ms";
+		d["Mostly modules: {0} of {1} ms"] = "Surtout les modules : {0} sur {1} ms";
 		d["Network & Memory"] = "Réseau et mémoire";
 		d["Network owners (estimate)"] = "Propriétaires réseau (est.)";
 		d["No clear cause"] = "Cause incertaine";
@@ -176,7 +176,7 @@ public static class SuperuserLocaleFr
 		d["Selection expired. Choose a current row."] = "Sélection expirée. Choisissez une ligne.";
 		d["at {0}"] = "à {0}";
 		d["s&box doesn't let addons time C# components, so only their counts are shown."] = "s&box ne permet pas de chronométrer les composants C# ; seuls les nombres sont affichés.";
-		d["sBreen · ms"] = "sBreen · ms";
+		d["Modules · ms"] = "Modules · ms";
 		d["ms/tick"] = "ms/tick";
 	}
 

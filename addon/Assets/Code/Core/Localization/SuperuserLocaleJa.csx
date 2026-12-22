@@ -88,7 +88,7 @@ public static class SuperuserLocaleJa
 		d["Mostly game code: {0} of {1} ms. s&box doesn't let addons see which component."] = "主にゲーム処理：{1} ms中{0} ms。s&boxは構成要素を公開していません。";
 		d["Mostly module {0}: {1} of {2} ms"] = "主にモジュール{0}：{2} ms中{1} ms";
 		d["Mostly physics: {0} of {1} ms"] = "主に物理：{1} ms中{0} ms";
-		d["Mostly sBreen: {0} of {1} ms"] = "主にsBreen：{1} ms中{0} ms";
+		d["Mostly modules: {0} of {1} ms"] = "主にモジュール：{1} ms中{0} ms";
 		d["Network & Memory"] = "ネットワークとメモリ";
 		d["Network owners (estimate)"] = "ネット所有者（推定）";
 		d["No clear cause"] = "原因不明";
@@ -176,7 +176,7 @@ public static class SuperuserLocaleJa
 		d["Selection expired. Choose a current row."] = "選択期限切れ。行を選び直してください。";
 		d["at {0}"] = "位置 {0}";
 		d["s&box doesn't let addons time C# components, so only their counts are shown."] = "s&boxはC#要素の時間計測を許可しないため、個数のみを表示します。";
-		d["sBreen · ms"] = "sBreen · ミリ秒";
+		d["Modules · ms"] = "モジュール · ミリ秒";
 		d["ms/tick"] = "ms/ティック";
 	}
 
