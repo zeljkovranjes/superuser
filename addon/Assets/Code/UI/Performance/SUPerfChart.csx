@@ -115,7 +115,7 @@ public sealed class SUPerfChart : Sandbox.UI.Panel
 			Trace( points, 2 );
 			Trace( points, 3 );
 			Trace( points, 5 );
-			Gauges( snapshot["custom"] as JsonArray );
+			Gauges( snapshot );
 			Pins( points, snapshot["spikes"] as JsonArray );
 		}
 		Trace( points, 1 );
@@ -137,21 +137,21 @@ public sealed class SUPerfChart : Sandbox.UI.Panel
 		}
 	}
 
-	void Gauges( JsonArray gauges )
+	void Gauges( JsonObject snapshot )
 	{
 		var index = 8;
-		foreach ( var item in gauges )
+		foreach ( var item in snapshot["custom"] as JsonArray )
 		{
-			var values = item["values"] as JsonArray;
-			if ( values.Count == 0 ) continue;
+			var values = snapshot["gauge:" + item["name"]] as JsonArray;
+			if ( item["value"] is null || values is null ) continue;
 			var high = 0.001f;
-			foreach ( var value in values ) high = MathF.Max( high, MathF.Abs( value.GetValue<float>() ) );
+			foreach ( var value in values ) high = MathF.Max( high, MathF.Abs( value[1].GetValue<float>() ) );
 			_ink.SetPen( Ink( index++ ), 2f );
 			var last = Vector2.Zero;
 			for ( int i = 0; i < values.Count; i++ )
 			{
-				var x = _ink.Width * X( item["times"][i].GetValue<double>() );
-				var point = new Vector2( x, _ink.Height * (0.75f - values[i].GetValue<float>() / high * 0.15f) );
+				var x = _ink.Width * X( values[i][0].GetValue<double>() );
+				var point = new Vector2( x, _ink.Height * (0.75f - values[i][1].GetValue<float>() / high * 0.15f) );
 				if ( i > 0 ) _ink.DrawLine( last, point );
 				last = point;
 			}
@@ -166,8 +166,9 @@ public sealed class SUPerfChart : Sandbox.UI.Panel
 		var previous = 2f;
 		var peak = -1f;
 		var x = 0f;
-		foreach ( var spike in spikes )
+		for ( int i = spikes.Count - 1; i >= 0; i-- )
 		{
+			var spike = spikes[i];
 			// Timeline points are bucket ends. Both marker coordinates use the actual plotted peak.
 			var at = SUPerfSection.Number( spike, "at" );
 			while ( column > 0 && points[column - 1][0].GetValue<double>() >= at - 0.0005 ) column--;

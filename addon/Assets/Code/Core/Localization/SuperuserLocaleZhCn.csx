@@ -99,7 +99,10 @@ public static class SuperuserLocaleZhCn
 		d["On target"] = "达标";
 		d["Only the top rows are shown."] = "仅显示排名靠前的行。";
 		d["Out KB/s"] = "出 KB/s";
-		d["Outside scene: {0} ms between frames, including sleep."] = "场景外：帧间隔 {0} ms，含休眠。";
+		d["{0} ms passed between two frames: network messages, engine work or waiting, not your game code."] = "两帧之间相隔 {0} ms：网络消息、引擎工作或等待，而非游戏代码。";
+		d["Showing the {0} newest of {1} spikes."] = "显示 {1} 个峰值中最新的 {0} 个。";
+		d["Showing the {0} largest of {1} clusters."] = "显示 {1} 个群组中最大的 {0} 个。";
+		d["Showing the {0} busiest of {1} hooks."] = "显示 {1} 个钩子中最繁忙的 {0} 个。";
 		d["Overlapping"] = "重叠";
 		d["Overview & Timeline"] = "概览和时间线";
 		d["Owned"] = "拥有";
@@ -134,6 +137,9 @@ public static class SuperuserLocaleZhCn
 		d["Save on server and here · latest live window"] = "保存到本地和服务器 · 最新窗口";
 		d["Scan unavailable"] = "无扫描数据";
 		d["Scanned {0} s after the spike"] = "峰值后 {0} 秒扫描";
+		d["Search clusters and owners"] = "搜索群组和所有者";
+		d["Search connections and requests"] = "搜索连接和请求";
+		d["Search players and models"] = "搜索玩家和模型";
 		d["Search modules and components"] = "搜索模块和组件";
 		d["Select a red marker to inspect a frame."] = "选择红色标记查看帧。";
 		d["Sent"] = "发送";

@@ -99,7 +99,10 @@ public static class SuperuserLocaleRu
 		d["On target"] = "В пределах нормы";
 		d["Only the top rows are shown."] = "Показаны только первые строки.";
 		d["Out KB/s"] = "Исх. КБ/с";
-		d["Outside scene: {0} ms between frames, including sleep."] = "Вне сцены: {0} мс между кадрами, включая ожидание.";
+		d["{0} ms passed between two frames: network messages, engine work or waiting, not your game code."] = "{0} мс между двумя кадрами: сеть, движок или ожидание, а не код игры.";
+		d["Showing the {0} newest of {1} spikes."] = "Последние {0} из {1} скачков.";
+		d["Showing the {0} largest of {1} clusters."] = "Крупнейшие {0} из {1} групп.";
+		d["Showing the {0} busiest of {1} hooks."] = "Самые нагруженные {0} из {1} хуков.";
 		d["Overlapping"] = "Пересечения";
 		d["Overview & Timeline"] = "Обзор и график";
 		d["Owned"] = "Свои";
@@ -134,6 +137,9 @@ public static class SuperuserLocaleRu
 		d["Save on server and here · latest live window"] = "Сохранить здесь и на сервере · текущее окно";
 		d["Scan unavailable"] = "Нет данных сканирования";
 		d["Scanned {0} s after the spike"] = "Скан через {0} с после скачка";
+		d["Search clusters and owners"] = "Поиск групп и владельцев";
+		d["Search connections and requests"] = "Поиск соединений и запросов";
+		d["Search players and models"] = "Поиск игроков и моделей";
 		d["Search modules and components"] = "Поиск модулей и компонентов";
 		d["Select a red marker to inspect a frame."] = "Нажмите красную метку для изучения кадра.";
 		d["Sent"] = "Отправлено";

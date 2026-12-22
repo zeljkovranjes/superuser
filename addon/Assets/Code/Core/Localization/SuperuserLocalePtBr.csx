@@ -99,7 +99,10 @@ public static class SuperuserLocalePtBr
 		d["On target"] = "Na meta";
 		d["Only the top rows are shown."] = "Somente as primeiras linhas.";
 		d["Out KB/s"] = "Saída KB/s";
-		d["Outside scene: {0} ms between frames, including sleep."] = "Fora da cena: {0} ms entre quadros, incluindo espera.";
+		d["{0} ms passed between two frames: network messages, engine work or waiting, not your game code."] = "{0} ms entre dois quadros: rede, motor ou espera, não o código do seu jogo.";
+		d["Showing the {0} newest of {1} spikes."] = "Os {0} picos mais recentes de {1}.";
+		d["Showing the {0} largest of {1} clusters."] = "Os {0} maiores grupos de {1}.";
+		d["Showing the {0} busiest of {1} hooks."] = "Os {0} hooks mais ativos de {1}.";
 		d["Overlapping"] = "Sobrepostos";
 		d["Overview & Timeline"] = "Visão e histórico";
 		d["Owned"] = "Possui";
@@ -134,6 +137,9 @@ public static class SuperuserLocalePtBr
 		d["Save on server and here · latest live window"] = "Salvar aqui e no servidor · janela atual";
 		d["Scan unavailable"] = "Varredura indisponível";
 		d["Scanned {0} s after the spike"] = "Verificado {0} s após o pico";
+		d["Search clusters and owners"] = "Buscar grupos e donos";
+		d["Search connections and requests"] = "Buscar conexões e solicitações";
+		d["Search players and models"] = "Buscar jogadores e modelos";
 		d["Search modules and components"] = "Buscar módulos e componentes";
 		d["Select a red marker to inspect a frame."] = "Selecione uma marca vermelha para inspecionar.";
 		d["Sent"] = "Enviados";

@@ -5,6 +5,11 @@ public sealed class SUPerfServer
 	public SUPerfStages Stages = new SUPerfStages();
 	public SUPerfNetwork Network = new SUPerfNetwork();
 	public List<JsonObject> Spikes = new List<JsonObject>();
+	/// <summary>The lasting number of the oldest spike kept.</summary>
+	public int FirstSpike;
+	public SUPerfShared Shared = new SUPerfShared();
+	public int PileNumber;
+	public Dictionary<string, SUPerfTarget> ModuleTickets = new Dictionary<string, SUPerfTarget>();
 	public string Health = "Healthy";
 	public SUPerfDistribution Distribution = new SUPerfDistribution();
 	public double ScriptMs;
@@ -14,7 +19,7 @@ public sealed class SUPerfServer
 	public double Cooldown = 60;
 	public SUPerfJob Job;
 	public SUPerfLease Transfer;
-	public bool ReportDetails;
+	public SUPerfExport Report;
 	public bool FreezeRequested;
 	public SUPerfLease CommandLease;
 	public SUPerfTarget CommandTarget;
@@ -23,6 +28,8 @@ public sealed class SUPerfServer
 
 	public bool Watching( SUPerfLease lease ) => lease.Until > RealTime.NowDouble && _viewers.ContainsKey( lease.Viewer.Id ) && _viewers[lease.Viewer.Id] == lease;
 	public string AlertText = "Performance";
+	// Seconds of scanning, and of preparing pages, in one frame.
+	const double Slice = 0.00025;
 	double _frameAt;
 	double _scriptAt;
 	double _physicsAt;
@@ -60,6 +67,8 @@ public sealed class SUPerfServer
 	double _signal;
 	int _signalAwake;
 
+	/// <summary>Whether a scan is older than the next one should ever take. A large map needs several seconds for one.</summary>
+	public bool Stale( SUPerfSurvey survey, double now ) => now - survey.Time > ScanSeconds + 3 + survey.Time - survey.Started;
 	public void Traffic( string name ) => Network.Traffic( name );
 	public void Forget( Connection connection )
 	{
@@ -114,6 +123,7 @@ public sealed class SUPerfServer
 	{
 		if ( _pending ) Dispatch( host.State );
 		if ( Job is not null ) SUPerfActions.Advance( host );
+		if ( Report is not null ) SUPerfActions.AdvanceReport( host );
 		if ( Transfer is not null )
 		{
 			if ( _viewers.ContainsKey( Transfer.Viewer.Id ) && _viewers[Transfer.Viewer.Id] == Transfer ) SUPerfActions.Transfer( host, Transfer );
@@ -124,14 +134,16 @@ public sealed class SUPerfServer
 		if ( _start == 0 ) { Stages.Attach( host.Scene, this ); _start = now; return; }
 		if ( _scanning is null && (_capture is not null || _captured > 0 && (Survey is null || Survey.Time < _spikeTime) || _viewers.Count > 0 && (Survey is null || now - Survey.Time >= ScanSeconds)) )
 			_scanning = new SUPerfSurvey( host, now );
-		if ( _scanning is not null && _scanning.Advance( host ) )
+		if ( _viewers.Count > 0 ) Network.Advance( host.State, now );
+		// Two slices share a frame, whatever the size of the map and however many are watching.
+		if ( _scanning is not null && _scanning.Advance( host, now + Slice ) )
 		{
 			_previousScan = Survey;
 			Survey = _scanning;
 			_scanning = null;
 			if ( _capture is not null ) Capture( host );
 		}
-		if ( (_publishing is not null || _publish.Count > 0) && Survey is not null ) Stream( host, now );
+		if ( (_publishing is not null || _publish.Count > 0) && Survey is not null ) Stream( host, now, RealTime.NowDouble + Slice );
 	}
 
 	// The time between frames includes the server's sleep. Only charge the active scene stage.
@@ -169,8 +181,8 @@ public sealed class SUPerfServer
 		var elapsed = now - _start;
 		if ( elapsed < 1 ) return;
 		Distribution.Roll( now, _frames );
-		if ( _viewers.Count > 0 ) Network.Sample( host.State, elapsed );
-		else Network.Idle();
+		if ( _viewers.Count > 0 ) Network.Begin();
+		else Network.Idle( now );
 		var settings = host.State.Settings.Registry;
 		SpikeLimit = settings.Number( SuperuserCoreSettings.Spike );
 		Warning = settings.Number( SuperuserCoreSettings.Load );
@@ -203,8 +215,6 @@ public sealed class SUPerfServer
 			_capture = MeasuredSpike();
 			_lastReason = _capture["cause"].ToString();
 		}
-		_pages.Clear();
-		_building = null;
 		History.Begin( now );
 		History.Set( 1, Ticks / elapsed );
 		History.Set( 2, target );
@@ -213,7 +223,7 @@ public sealed class SUPerfServer
 		History.Set( 5, _frames.P99 );
 		History.Set( 6, _measuredScript / _frames.Count );
 		_measuredScript = 0;
-		var scanned = Survey is not null && now - Survey.Time < ScanSeconds + 3;
+		var scanned = Survey is not null && !Stale( Survey, now );
 		History.Set( 7, scanned ? Survey.Awake : -1 );
 		History.Set( 8, scanned ? Survey.Bodies : -1 );
 		History.Set( 9, scanned ? Survey.Entities : -1 );
@@ -256,8 +266,10 @@ public sealed class SUPerfServer
 		Ticks = 0;
 		_frames.Clear();
 		_captured = 0;
-		if ( _publishing is null && _publish.Count == 0 )
-			foreach ( var lease in _viewers.Values ) _publish.Enqueue( lease );
+		// A round that takes longer than a second is finished, not started over.
+		if ( _publishing is not null || _publish.Count > 0 ) return;
+		_pages.Clear();
+		foreach ( var lease in _viewers.Values ) _publish.Enqueue( lease );
 	}
 
 	void Dispatch( SuperuserHostState state )
@@ -332,13 +344,15 @@ public sealed class SUPerfServer
 		spike["limited"] = JsonValue.Create( Survey.Limited );
 		spike["clusters"] = Survey.Rows( Survey.Clusters, 3, null );
 		spike["players"] = Survey.Rows( Survey.Players, 3, null );
+		var owners = spike["players"] as JsonArray;
+		while ( owners.Count > 0 && owners[owners.Count - 1]["total"].GetValue<int>() == 0 ) owners.RemoveAt( owners.Count - 1 );
 		spike["components"] = Survey.Rows( Survey.Components, 5, null );
 		Store( host, spike, Survey.Awake );
 	}
 
 	void Store( SuperuserHost host, JsonObject spike, int awake )
 	{
-		if ( Spikes.Count == 48 ) Spikes.RemoveAt( 0 );
+		if ( Spikes.Count == 48 ) { Spikes.RemoveAt( 0 ); FirstSpike++; }
 		Spikes.Add( spike );
 		_signal = spike["ms"].GetValue<double>();
 		_signalAwake = awake;
@@ -371,12 +385,13 @@ public sealed class SUPerfServer
 	SUPerfLease _publishing;
 	SUPerfDelivery _building;
 
-	void Stream( SuperuserHost host, double now )
+	void Stream( SuperuserHost host, double now, double stop )
 	{
-		// Do no per-viewer work while a shared section is being prepared. Recheck access at send time.
-		if ( _building is not null && !_building.Done && _building.Current( host ) )
+		// No viewer is looked at while a shared page is being prepared. Access is checked again for every message.
+		if ( _building is not null && _building.Current( host ) )
 		{
-			_building.Advance( host );
+			while ( !_building.Done && RealTime.NowDouble < stop ) _building.Advance( host );
+			if ( _building.Done ) _building = null;
 			return;
 		}
 		_building = null;
@@ -391,28 +406,35 @@ public sealed class SUPerfServer
 			return;
 		}
 		var details = host.State.Has( lease.Actor, SuperuserPermissions.ModulesView ) || host.State.Has( lease.Actor, SuperuserPermissions.ModulesManage );
-		SUPerfDelivery page = null;
-		for ( int i = _pages.Count - 1; i >= 0; i-- )
+		if ( lease.Packet is not null && !(lease.Sending.Current( host ) && lease.Sending.Matches( lease, details )) ) lease.Packet = null;
+		if ( lease.Packet is null )
 		{
-			var candidate = _pages[i];
-			if ( !candidate.Current( host ) ) { _pages.RemoveAt( i ); continue; }
-			if ( candidate.Matches( lease, details ) ) { page = candidate; break; }
+			SUPerfDelivery page = null;
+			for ( int i = _pages.Count - 1; i >= 0; i-- )
+			{
+				var candidate = _pages[i];
+				if ( !candidate.Current( host ) ) { _pages.RemoveAt( i ); continue; }
+				if ( candidate.Matches( lease, details ) ) { page = candidate; break; }
+			}
+			if ( page is null )
+			{
+				_building = new SUPerfDelivery( host, lease, details );
+				_pages.Add( _building );
+				_publishing = lease;
+				return;
+			}
+			var last = lease.Last;
+			var same = last is not null && last.Matches( lease, details ) && last.Hidden == page.Hidden;
+			lease.Sending = page;
+			lease.Packet = new SUPerfPacket( page.Page, same ? last.Page : null, last is not null && !same, SUPerfSnapshot.Access( host, lease ).ToJsonString() );
 		}
-		if ( page is null )
+		var text = lease.Packet.Next();
+		if ( lease.Packet.Done )
 		{
-			page = new SUPerfDelivery( host, lease, details );
-			_pages.Add( page );
+			lease.Packet = null;
+			lease.Accept( lease.Sending );
 		}
-		if ( !page.Done )
-		{
-			page.Advance( host );
-			_building = page;
-			_publishing = lease;
-			return;
-		}
-		var access = SUPerfSnapshot.Access( host, lease );
-		var packet = page.Encode( lease.Last, access );
-		lease.Accept( page );
-		host.SendProfile( lease.Viewer, packet );
+		else _publishing = lease;
+		host.SendProfile( lease.Viewer, text );
 	}
 }

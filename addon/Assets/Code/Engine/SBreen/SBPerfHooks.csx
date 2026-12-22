@@ -8,6 +8,8 @@ public sealed class SBPerfHooks
 	public Dictionary<string, double> Rules = new Dictionary<string, double>();
 	public Dictionary<string, SBPerfCost> Hooks = new Dictionary<string, SBPerfCost>();
 	public SBPerfCost Total = new SBPerfCost();
+	/// <summary>Seconds and ticks of every sample, the common denominator of this module's handlers.</summary>
+	public SUPerfTotals Clock = new SUPerfTotals();
 	public string Alert = "";
 	public double LastFrame;
 	public int Frame;
@@ -27,8 +29,9 @@ public sealed class SBPerfHooks
 
 	public void Roll( double now, double elapsed, int ticks )
 	{
-		Total.Roll( now, elapsed, ticks );
-		foreach ( var cost in Hooks.Values ) cost.Roll( now, elapsed, ticks );
+		Clock.Add( now, elapsed, ticks, 0 );
+		Total.Roll( now );
+		foreach ( var cost in Hooks.Values ) cost.Roll( now );
 		foreach ( var gauge in Gauges.Values )
 		{
 			gauge.History.Begin( now );
@@ -119,7 +122,7 @@ public sealed class SBPerfAction
 
 public sealed class SBPerfCost
 {
-	SUPerfWindow _costs = new SUPerfWindow( 6 );
+	SUPerfTotals _costs;
 	double _total;
 	double _peak;
 	int _calls;
@@ -129,32 +132,29 @@ public sealed class SBPerfCost
 		_calls++;
 		if ( ms > _peak ) _peak = ms;
 	}
-	public void Roll( double now, double elapsed, int ticks )
+	// A handler that did not run this second leaves no record.
+	public void Roll( double now )
 	{
-		_costs.Begin( now );
-		_costs.Set( 1, _total );
-		_costs.Set( 2, _peak );
-		_costs.Set( 3, _calls );
-		_costs.Set( 4, elapsed );
-		_costs.Set( 5, ticks );
+		if ( _calls == 0 ) return;
+		_costs ??= new SUPerfTotals();
+		_costs.Add( now, _total, _calls, _peak );
 		_total = 0;
 		_peak = 0;
 		_calls = 0;
 	}
-	public JsonObject Row( string name, double budget, int seconds )
+	public JsonObject Row( string name, double budget, SUPerfTotals clock, int seconds, double now )
 	{
 		var row = new JsonObject();
-		var count = _costs.Length( seconds );
-		var elapsed = _costs.Bucket( 0, count, 4, false );
-		var ticks = _costs.Bucket( 0, count, 5, false );
-		var calls = _costs.Bucket( 0, count, 3, false );
-		var avg = ticks > 0 ? _costs.Bucket( 0, count, 1, false ) / ticks : -1;
+		var time = clock.Over( seconds, now );
+		var cost = _costs?.Over( seconds, now );
+		var calls = cost?.Count ?? 0;
+		var avg = time.Count > 0 ? (cost?.Total ?? 0) / time.Count : -1;
 		row["name"] = JsonValue.Create( name );
 		row["instances"] = JsonValue.Create( 1 );
-		row["calls"] = count == 0 ? null : JsonValue.Create( Math.Round( calls * count ) );
-		row["perSec"] = elapsed <= 0 ? null : JsonValue.Create( Math.Round( calls / elapsed, 3 ) );
+		row["calls"] = JsonValue.Create( calls );
+		row["perSec"] = time.Total > 0 ? JsonValue.Create( Math.Round( calls / time.Total, 3 ) ) : null;
 		row["avgMs"] = avg < 0 ? null : JsonValue.Create( Math.Round( avg, 5 ) );
-		row["peakMs"] = calls <= 0 ? null : JsonValue.Create( Math.Round( _costs.Bucket( 0, count, 2, true ), 4 ) );
+		row["peakMs"] = calls > 0 ? JsonValue.Create( Math.Round( cost.Peak, 4 ) ) : null;
 		row["budgetPct"] = avg < 0 || budget <= 0 ? null : JsonValue.Create( Math.Round( avg * 100 / budget, 3 ) );
 		return row;
 	}

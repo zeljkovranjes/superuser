@@ -54,9 +54,8 @@ public sealed class SUPerfSection : SuperuserMenuSection
 		var index = 8;
 		foreach ( var item in snapshot["custom"] as JsonArray )
 		{
-			var values = item["values"] as JsonArray;
-			if ( values.Count == 0 ) continue;
-			var value = values[values.Count - 1].GetValue<double>().ToString( "F2" );
+			if ( item["value"] is null ) continue;
+			var value = item["value"].GetValue<double>().ToString( "F2" );
 			SUPerfChart.Chip( strip, index++, item["name"].ToString(), chart ? value + " · " + L( "own scale" ) : value );
 		}
 		strip.SetClass( "perf-hidden", index == 8 );
@@ -237,13 +236,16 @@ public sealed class SUPerfSection : SuperuserMenuSection
 		_values[4].Text = client.Local is null ? "— FPS" : Math.Round( client.Local.At( 0, 1 ) ) + " FPS";
 		_details[4].Text = client.Local is null ? "—" : Math.Round( client.Local.At( 0, 2 ) ) + " ms " + L( "ping" );
 		var note = summary["limited"].GetValue<bool>() ? L( "Partial count: too many objects to scan at once." ) + " " : "";
-		if ( summary["rowsLimited"].GetValue<bool>() || Snapshot["offersLimited"] is not null ) note += L( "Top results only." ) + " ";
+		if ( summary["rowsLimited"].GetValue<bool>() || Snapshot["offersLimited"] is not null ) note += L( "Only the top rows are shown." ) + " ";
+		var shown = Snapshot[_tab == "overview" ? "spikes" : "clusters"] as JsonArray;
+		var found = _tab == "overview" ? Number( Snapshot, "spikesTotal" ) : Number( Snapshot, "clustersTotal" );
+		if ( shown is not null && found > shown.Count ) note += Format( _tab == "overview" ? "Showing the {0} newest of {1} spikes." : "Showing the {0} largest of {1} clusters.", shown.Count.ToString(), found.ToString() ) + " ";
 		if ( summary["stale"].GetValue<bool>() ) note += L( "Counts are out of date." ) + " ";
 		_notice.Text = note + (_tab == "network" ? L( "Shows Superuser traffic only. s&box doesn't share memory data with addons." ) :
 			_tab == "modules" ? L( "s&box doesn't let addons time C# components, so only their counts are shown." ) :
 			_tab == "physics" ? Format( "A cluster is {0} or more moving objects close together, or objects that are very fast or overlapping.", Value( summary, "clusterSize" ) ) :
 			_tab == "entities" ? L( "Physics share is each player's part of all moving objects." ) : L( "Click a red marker to see what was happening during that spike." ));
-		_notice.Tooltip = _notice.Text + (summary["rowsLimited"].GetValue<bool>() ? "\n" + L( "Only the top rows are shown." ) : "") + "\n" + L( "Frame interval" ) + " " + Value( row, "intervalMs" ) + " ms";
+		_notice.Tooltip = _notice.Text + "\n" + L( "Frame interval" ) + " " + Value( row, "intervalMs" ) + " ms";
 		if ( _tables is not null ) { _tables.Refresh(); return; }
 		var physics = Math.Max( 0, Number( row, "physicsMs" ) );
 		var game = Math.Max( 0, avg - script - physics );
@@ -273,7 +275,7 @@ public sealed class SUPerfSection : SuperuserMenuSection
 		_stack.Style.Width = Sandbox.UI.Length.Percent( avg > 0 ? (float)Math.Min( 100, script * 100 / avg ) : 0f );
 		_physics.Style.Width = Sandbox.UI.Length.Percent( avg > 0 ? (float)Math.Min( 100, physics * 100 / avg ) : 0f );
 		var spikes = Snapshot["spikes"] as JsonArray;
-		JsonObject selected = spikes.Count > 0 ? spikes[0] as JsonObject : null;
+		JsonObject selected = spikes.Count > 0 ? spikes[spikes.Count - 1] as JsonObject : null;
 		if ( _pinned )
 		{
 			selected = null;
@@ -329,7 +331,7 @@ public sealed class SUPerfSection : SuperuserMenuSection
 			if ( key == "clusters" ) line = Value( item, "awake" ) + " " + L( "awake" ) + (item["primary"] is null ? "" : " · " + item["primary"]) + " · " + Format( "at {0}", name );
 			var label = _inspector.AddChild( new Sandbox.UI.Label( line, "perf-copy" ) );
 			label.Tooltip = name;
-			if ( key == "clusters" && item["token"] is not null && Snapshot is not null && Snapshot["travel"]?.GetValue<bool>() == true && Data.Has( SuperuserPermissions.PerformanceAct ) )
+			if ( key == "clusters" && Snapshot is not null && Snapshot["cells"]?[item["cell"].ToString()] is not null && Snapshot["travel"]?.GetValue<bool>() == true && Data.Has( SuperuserPermissions.PerformanceAct ) )
 			{
 				var cell = item["cell"].ToString();
 				System.Action travel = () => Travel( cell );
@@ -340,9 +342,8 @@ public sealed class SUPerfSection : SuperuserMenuSection
 
 	void Travel( string cell )
 	{
-		foreach ( var spike in Snapshot["spikes"] as JsonArray )
-			foreach ( var item in spike["clusters"] as JsonArray )
-				if ( item["cell"]?.ToString() == cell && item["token"] is not null ) { Send( "travel", item["token"].ToString(), "" ); return; }
+		var token = Snapshot["cells"]?[cell];
+		if ( token is not null ) Send( "travel", token.ToString(), "" );
 	}
 	public void Send( string verb, string token, string action )
 	{

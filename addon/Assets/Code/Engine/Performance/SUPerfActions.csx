@@ -9,6 +9,18 @@ public sealed class SUPerfJob
 	public int Cursor;
 	public int Changed;
 }
+/// <summary>A report being written. Its rows follow the vanish list it started with.</summary>
+public sealed class SUPerfExport
+{
+	public string Id;
+	public SUPerfLease Lease;
+	public string Format;
+	public string Hidden;
+	public SUPerfSource Source;
+	public SUPerfReportWriter Writer;
+	public int Section;
+	public bool Open;
+}
 public static class SUPerfActions
 {
 	public static void Run( SuperuserHost host, Connection caller, string actor, SUPerfLease lease, string verb, string token, string action )
@@ -59,6 +71,15 @@ public static class SUPerfActions
 		if ( target.Kind == "player" ) targets.Add( target.Key );
 		var id = Guid.NewGuid().ToString();
 		var label = verb + " " + target.Key;
+		if ( target.Kind == "global" && (verb == "json" || verb == "csv") )
+		{
+			state.Audit( id, SuperuserAuditStage.Intent, actor, caller.DisplayName, "performance", label, targets, "", "" );
+			var refused = Export( host, lease, id, verb );
+			if ( refused is null ) return;
+			state.Audit( id, SuperuserAuditStage.Outcome, actor, caller.DisplayName, "performance", label, targets, refused.Outcome, refused.Message );
+			state.Notify( host, caller, "Performance: " + refused.Message );
+			return;
+		}
 		state.Journal.Begin( state.Audit( id, SuperuserAuditStage.Intent, actor, caller.DisplayName, "performance", label, targets, "", "" ) );
 		var result = Execute( host, lease, verb, target, action );
 		state.Journal.End( state.Store, state.Audit( id, SuperuserAuditStage.Outcome, actor, caller.DisplayName, "performance", label, targets, result.Outcome, result.Message ) );
@@ -106,6 +127,12 @@ public static class SUPerfActions
 
 	public static void Cancel( SuperuserHostState state )
 	{
+		var report = state.Performance.Report;
+		if ( report is not null )
+		{
+			state.Performance.Report = null;
+			state.Audit( report.Id, SuperuserAuditStage.Outcome, report.Lease.Actor, report.Lease.Viewer.DisplayName, "performance", report.Format + " all", new List<string>(), "cancelled", "Scene changed." );
+		}
 		var job = state.Performance.Job;
 		if ( job is null ) return;
 		state.Performance.Job = null;
@@ -208,7 +235,6 @@ public static class SUPerfActions
 				}
 			}
 		}
-		if ( target.Kind == "global" && (verb == "json" || verb == "csv") ) return Export( host, lease, verb );
 		if ( target.Kind == "module" && (verb == "pause" || verb == "resume" || verb == "reload") )
 		{
 			if ( verb != "reload" ) return state.Modules.Toggle( state, host, target.Key, verb == "resume" );
@@ -268,7 +294,7 @@ public static class SUPerfActions
 	{
 		var now = RealTime.NowDouble;
 		if ( now < lease.SendAt ) return;
-		if ( !lease.Viewer.IsActive || lease.Until <= now || host.State.FindPlayer( lease.Actor ) != lease.Viewer || !host.State.Has( lease.Actor, SuperuserPermissions.PerformanceExport ) || !host.State.Has( lease.Actor, SuperuserPermissions.PerformanceView ) ) { lease.Report = null; return; }
+		if ( lease.Until <= now || !MayExport( host.State, lease ) ) { lease.Report = null; return; }
 		var size = Math.Min( 8192, lease.Report.Length - lease.Cursor );
 		if ( char.IsHighSurrogate( lease.Report[lease.Cursor + size - 1] ) ) size--;
 		var message = new JsonObject();
@@ -282,33 +308,77 @@ public static class SUPerfActions
 		host.SendProfile( lease.Viewer, message.ToJsonString() );
 	}
 
-	static SuperuserCommandResult Export( SuperuserHost host, SUPerfLease lease, string format )
+	// A quarter of an hour of samples is half a megabyte: read a slice a frame, not the whole window at once.
+	static SuperuserCommandResult Export( SuperuserHost host, SUPerfLease lease, string id, string format )
 	{
 		var server = host.State.Performance;
-		if ( server.Transfer is not null ) return SuperuserCommandResult.Refused( "conflict", "A report is still downloading." );
+		if ( server.Report is not null || server.Transfer is not null ) return SuperuserCommandResult.Refused( "conflict", "A report is still downloading." );
 		if ( RealTime.NowDouble - server.LastExport < 2 ) return SuperuserCommandResult.Refused( "conflict", "Wait two seconds between exports." );
 		server.LastExport = RealTime.NowDouble;
-		server.ReportDetails = host.State.Has( lease.Actor, SuperuserPermissions.ModulesView ) || host.State.Has( lease.Actor, SuperuserPermissions.ModulesManage );
-		var report = SUPerfSnapshot.Build( host, null, lease.Seconds );
-		var text = SUPerfReport.Encode( report, format == "csv", SUPerfReport.MaximumBytes );
-		if ( text is null ) return SuperuserCommandResult.Refused( "invalid", "Report exceeds 2 MiB. Choose a shorter window." );
+		var details = host.State.Has( lease.Actor, SuperuserPermissions.ModulesView ) || host.State.Has( lease.Actor, SuperuserPermissions.ModulesManage );
+		server.Report = new SUPerfExport { Id = id, Lease = lease, Format = format, Hidden = host.Vanished, Source = new SUPerfSource( host.State, null, lease.Seconds, details ), Writer = new SUPerfReportWriter( format == "csv", SUPerfReport.Maximum ) };
+		return null;
+	}
+
+	static bool MayExport( SuperuserHostState state, SUPerfLease lease ) => lease.Viewer.IsActive && state.FindPlayer( lease.Actor ) == lease.Viewer &&
+		state.Has( lease.Actor, SuperuserPermissions.PerformanceExport ) && state.Has( lease.Actor, SuperuserPermissions.PerformanceView );
+
+	public static void AdvanceReport( SuperuserHost host )
+	{
+		var server = host.State.Performance;
+		var report = server.Report;
+		if ( !MayExport( host.State, report.Lease ) ) { Close( host, report, SuperuserCommandResult.Refused( "cancelled", "Access changed." ) ); return; }
+		if ( host.Vanished != report.Hidden ) { Close( host, report, SuperuserCommandResult.Refused( "cancelled", "The player list changed. Export again." ) ); return; }
+		var stop = RealTime.NowDouble + 0.0004;
+		while ( RealTime.NowDouble < stop )
+		{
+			if ( report.Open )
+			{
+				report.Open = report.Source.Next();
+				if ( report.Source.Row is not null ) report.Writer.Row( report.Source.Row );
+				if ( report.Writer.Full ) { Close( host, report, SuperuserCommandResult.Refused( "invalid", "This report is too large. Choose a shorter window." ) ); return; }
+				continue;
+			}
+			if ( report.Section == SUPerfReportWriter.Sections.Length ) { Close( host, report, Save( host, report ) ); return; }
+			var section = SUPerfReportWriter.Sections[report.Section++];
+			report.Writer.Begin( section );
+			report.Source.Begin( section.Substring( 0, section.IndexOf( ',' ) ) );
+			report.Open = true;
+		}
+	}
+
+	static SuperuserCommandResult Save( SuperuserHost host, SUPerfExport report )
+	{
+		var text = report.Writer.Finish();
+		if ( text is null ) return SuperuserCommandResult.Refused( "invalid", "This report is too large. Choose a shorter window." );
 		// Reports belong on the original host, never in store.db, cloud mirroring or a migration handoff.
-		var path = "superuser/exports/performance-" + SuperuserHostState.Now() + "." + format;
+		var path = "superuser/exports/performance-" + SuperuserHostState.Now() + "." + report.Format;
 		try
 		{
 			FileSystem.Data.CreateDirectory( "superuser/exports" );
 			FileSystem.Data.WriteAllText( path, text );
 			var files = FileSystem.Data.FindFile( "superuser/exports", "performance-*", false ).OrderByDescending( x => x ).ToList();
 			for ( int i = 20; i < files.Count; i++ ) FileSystem.Data.DeleteFile( "superuser/exports/" + files[i] );
-			if ( lease.Viewer != Connection.Local )
-			{
-				server.Transfer = lease;
-				lease.Report = text;
-				lease.Format = format;
-				lease.Cursor = 0;
-			}
-			return SuperuserCommandResult.Success( "Saved on server: " + path );
 		}
 		catch ( Exception error ) { return SuperuserCommandResult.Refused( "storage", error.Message ); }
+		var lease = report.Lease;
+		if ( lease.Viewer != Connection.Local )
+		{
+			host.State.Performance.Transfer = lease;
+			lease.Report = text;
+			lease.Format = report.Format;
+			lease.Cursor = 0;
+		}
+		return SuperuserCommandResult.Success( "Saved on server: " + path );
+	}
+
+	static void Close( SuperuserHost host, SUPerfExport report, SuperuserCommandResult result )
+	{
+		var state = host.State;
+		var viewer = report.Lease.Viewer;
+		state.Performance.Report = null;
+		state.Audit( report.Id, SuperuserAuditStage.Outcome, report.Lease.Actor, viewer.DisplayName, "performance", report.Format + " all", new List<string>(), result.Outcome, result.Message );
+		state.Activity.Write( state, "performance", viewer, report.Format + " all · " + result.Message, null, "" );
+		if ( viewer.IsActive ) state.Notify( host, viewer, "Performance: " + result.Message );
 	}
 }

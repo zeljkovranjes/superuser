@@ -72,7 +72,7 @@ public static class SuperuserCoreSettings
 		var scope = SuperuserSettingDefinition.SharedSection;
 		var registry = state.Settings.Registry;
 		registry.Declare( new SuperuserSettingDefinition( AlertsModule, Spike, "integer", "-1", -1, 60000, "", "Performance", scope,
-			"Spike threshold (ms)", "Capture the busiest frame each second above this value. -1 uses 150% of the tick budget. Zero disables captures.", false ).ForOwners(), state.Data.Settings );
+			"Spike threshold (ms)", "Capture the busiest frame each second above this value. -1 uses 150% of the tick budget, at least 25 ms. Zero disables captures.", false ).ForOwners(), state.Data.Settings );
 		registry.Declare( new SuperuserSettingDefinition( AlertsModule, Load, "integer", "100", 0, 1000, "", "Performance", scope,
 			"Load warning (%)", "Show Degraded above this share of the tick budget. Zero disables warnings.", false ).ForOwners(), state.Data.Settings );
 		registry.Declare( new SuperuserSettingDefinition( AlertsModule, Performance, "bool", "true", 0, 0, "", "Performance", scope,

@@ -22,7 +22,7 @@ public static class SUPerfReason
 	{
 		var total = Math.Round( spike["ms"].GetValue<double>() ).ToString();
 		var part = spike["part"].ToString();
-		if ( part == "outside" ) return SuperuserLocale.Format( "Outside scene: {0} ms between frames, including sleep.", total, null, null );
+		if ( part == "outside" ) return SuperuserLocale.Format( "{0} ms passed between two frames: network messages, engine work or waiting, not your game code.", total, null, null );
 		if ( part == "physics" ) return SuperuserLocale.Format( "Mostly physics: {0} of {1} ms", Math.Round( spike["physicsMs"].GetValue<double>() ).ToString(), total, null );
 		if ( part == "game" ) return SuperuserLocale.Format( "Mostly game code: {0} of {1} ms. s&box doesn't let addons see which component.", Math.Round( spike["gameMs"].GetValue<double>() ).ToString(), total, null );
 		if ( part == "script" )

@@ -72,34 +72,50 @@ public sealed class SUPerfGrid
 		if ( deep ) cell.Deep++;
 	}
 
-	public List<SUPerfCell> Hot()
+	public List<SUPerfCell> Groups;
+	HashSet<Vector3> _seen;
+	List<Vector3> _keys;
+	SUPerfCell _group;
+	int _next;
+	int _from;
+
+	// Merges neighbours whose centres are actually close, not every occupied adjacent cell. One occupied cell a call:
+	// a map full of awake props has a thousand of them. True once Groups is complete.
+	public bool Merge()
 	{
-		var result = new List<SUPerfCell>();
-		// Merge neighbours whose centres are actually close, not every occupied adjacent cell.
-		var seen = new HashSet<Vector3>();
-		foreach ( var key in _cells.Keys )
+		if ( _keys is null )
 		{
-			if ( seen.Contains( key ) ) continue;
-			var group = new SUPerfCell { Minimum = Minimum };
-			group.Merge( key, _cells[key] );
-			seen.Add( key );
-			for ( int i = 0; i < group.Keys.Count; i++ )
-			{
-				var from = group.Keys[i];
-				var center = _cells[from].Center;
-				for ( int x = -1; x <= 1; x++ )
-				for ( int y = -1; y <= 1; y++ )
-				for ( int z = -1; z <= 1; z++ )
-				{
-					var next = from + new Vector3( x, y, z );
-					if ( !_cells.ContainsKey( next ) || seen.Contains( next ) || (_cells[next].Center - center).Length > 128 ) continue;
-					seen.Add( next );
-					group.Merge( next, _cells[next] );
-				}
-			}
-			if ( group.Hot ) result.Add( group );
+			_keys = _cells.Keys.ToList();
+			_seen = new HashSet<Vector3>();
+			Groups = new List<SUPerfCell>();
 		}
-		result.Sort( ( a, b ) => b.Count - a.Count );
-		return result;
+		if ( _group is null )
+		{
+			while ( _next < _keys.Count && _seen.Contains( _keys[_next] ) ) _next++;
+			if ( _next == _keys.Count )
+			{
+				Groups = Groups.OrderByDescending( x => x.Count ).ToList();
+				return true;
+			}
+			_group = new SUPerfCell { Minimum = Minimum };
+			_group.Merge( _keys[_next], _cells[_keys[_next]] );
+			_seen.Add( _keys[_next] );
+			_from = 0;
+		}
+		var from = _group.Keys[_from++];
+		var center = _cells[from].Center;
+		for ( int x = -1; x <= 1; x++ )
+		for ( int y = -1; y <= 1; y++ )
+		for ( int z = -1; z <= 1; z++ )
+		{
+			var next = from + new Vector3( x, y, z );
+			if ( !_cells.ContainsKey( next ) || _seen.Contains( next ) || (_cells[next].Center - center).Length > 128 ) continue;
+			_seen.Add( next );
+			_group.Merge( next, _cells[next] );
+		}
+		if ( _from < _group.Keys.Count ) return false;
+		if ( _group.Hot ) Groups.Add( _group );
+		_group = null;
+		return false;
 	}
 }

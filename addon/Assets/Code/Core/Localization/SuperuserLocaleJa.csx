@@ -99,7 +99,10 @@ public static class SuperuserLocaleJa
 		d["On target"] = "目標通り";
 		d["Only the top rows are shown."] = "上位の行のみ表示。";
 		d["Out KB/s"] = "送 KB/s";
-		d["Outside scene: {0} ms between frames, including sleep."] = "シーン外：待機含めフレーム間{0} ms。";
+		d["{0} ms passed between two frames: network messages, engine work or waiting, not your game code."] = "フレーム間に{0} ms：ネットワーク、エンジン処理、待機で、ゲームコードではありません。";
+		d["Showing the {0} newest of {1} spikes."] = "スパイク{1}件中、最新の{0}件を表示。";
+		d["Showing the {0} largest of {1} clusters."] = "グループ{1}件中、大きい順に{0}件を表示。";
+		d["Showing the {0} busiest of {1} hooks."] = "フック{1}件中、負荷の高い{0}件を表示。";
 		d["Overlapping"] = "重なり";
 		d["Overview & Timeline"] = "概要と履歴";
 		d["Owned"] = "所有";
@@ -134,6 +137,9 @@ public static class SuperuserLocaleJa
 		d["Save on server and here · latest live window"] = "ここおよびサーバーに保存 · 最新範囲";
 		d["Scan unavailable"] = "スキャンなし";
 		d["Scanned {0} s after the spike"] = "スパイクの{0}秒後に計測";
+		d["Search clusters and owners"] = "グループと所有者を検索";
+		d["Search connections and requests"] = "接続とリクエストを検索";
+		d["Search players and models"] = "プレイヤーとモデルを検索";
 		d["Search modules and components"] = "モジュール・構成要素検索";
 		d["Select a red marker to inspect a frame."] = "赤い印でフレームを確認できます。";
 		d["Sent"] = "送信";

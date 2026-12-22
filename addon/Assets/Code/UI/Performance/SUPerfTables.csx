@@ -189,6 +189,7 @@ public sealed class SUPerfTables
 			if ( enabled ) ActionButton( "Reload module", "reload", "" );
 			SectionHeader.Add( _side, SuperuserLocale.Text( "Hooks · calls / peak ms" ) );
 			foreach ( var hook in item["hooks"] as JsonArray ) _hookRows.Add( _side.AddChild( new Sandbox.UI.Label( Hook( hook ), "perf-copy" ) ) );
+			if ( item["hooksTotal"] is not null ) _side.AddChild( new Sandbox.UI.Label( SuperuserLocale.Format( "Showing the {0} busiest of {1} hooks.", _hookRows.Count.ToString(), item["hooksTotal"].ToString(), null ), "perf-copy" ) );
 		}
 		var safe = item["safe"] is not null && item["safe"].GetValue<bool>();
 		if ( kind == "player" )

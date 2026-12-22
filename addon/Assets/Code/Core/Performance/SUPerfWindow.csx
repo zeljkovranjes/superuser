@@ -7,6 +7,8 @@ public sealed class SUPerfWindow
 	int _width;
 	int _head = -1;
 	public int Count;
+	/// <summary>Samples ever taken: the newest has the number Rolls - 1, whatever the ring has dropped.</summary>
+	public int Rolls;
 
 	public SUPerfWindow( int width )
 	{
@@ -18,6 +20,7 @@ public sealed class SUPerfWindow
 	{
 		_head = (_head + 1) % Capacity;
 		if ( Count < Capacity ) Count++;
+		Rolls++;
 		Set( 0, time );
 	}
 
@@ -29,9 +32,11 @@ public sealed class SUPerfWindow
 		return _data[((_head + Capacity - back) % Capacity) * _width + column];
 	}
 
-	public int Length( int seconds )
+	public int Length( int seconds ) => Since( At( 0, 0 ) - seconds );
+
+	/// <summary>How many samples are newer than a time.</summary>
+	public int Since( double cutoff )
 	{
-		var cutoff = At( 0, 0 ) - seconds;
 		var low = 0;
 		var high = Count;
 		while ( low < high )

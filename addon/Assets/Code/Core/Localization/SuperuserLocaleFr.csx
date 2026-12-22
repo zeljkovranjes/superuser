@@ -99,7 +99,10 @@ public static class SuperuserLocaleFr
 		d["On target"] = "Conforme";
 		d["Only the top rows are shown."] = "Seules les premières lignes sont affichées.";
 		d["Out KB/s"] = "Sort. Ko/s";
-		d["Outside scene: {0} ms between frames, including sleep."] = "Hors scène : {0} ms entre images, attente comprise.";
+		d["{0} ms passed between two frames: network messages, engine work or waiting, not your game code."] = "{0} ms entre deux images : réseau, moteur ou attente, pas le code de votre jeu.";
+		d["Showing the {0} newest of {1} spikes."] = "Les {0} pics les plus récents sur {1}.";
+		d["Showing the {0} largest of {1} clusters."] = "Les {0} plus grands groupes sur {1}.";
+		d["Showing the {0} busiest of {1} hooks."] = "Les {0} hooks les plus actifs sur {1}.";
 		d["Overlapping"] = "Superposés";
 		d["Overview & Timeline"] = "Aperçu et courbe";
 		d["Owned"] = "Possédés";
@@ -134,6 +137,9 @@ public static class SuperuserLocaleFr
 		d["Save on server and here · latest live window"] = "Enregistrer ici et sur le serveur · période actuelle";
 		d["Scan unavailable"] = "Analyse indisponible";
 		d["Scanned {0} s after the spike"] = "Analyse {0} s après le pic";
+		d["Search clusters and owners"] = "Rechercher groupes et propriétaires";
+		d["Search connections and requests"] = "Rechercher connexions et requêtes";
+		d["Search players and models"] = "Rechercher joueurs et modèles";
 		d["Search modules and components"] = "Chercher modules et composants";
 		d["Select a red marker to inspect a frame."] = "Sélectionnez un repère rouge pour examiner l’image.";
 		d["Sent"] = "Envoyés";

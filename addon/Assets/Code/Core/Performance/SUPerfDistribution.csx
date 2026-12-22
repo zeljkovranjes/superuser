@@ -9,8 +9,8 @@ public sealed class SUPerfDistribution
 	SUPerfHistogram _minute = new SUPerfHistogram();
 	SUPerfHistogram _five = new SUPerfHistogram();
 	SUPerfHistogram _fifteen = new SUPerfHistogram();
-	SUPerfWindow _rolls = new SUPerfWindow( 4 );
-	JsonObject[] _stats = new JsonObject[3];
+	SUPerfTotals _rolls = new SUPerfTotals();
+	double _now;
 
 	public void Add( double ms )
 	{
@@ -27,13 +27,8 @@ public sealed class SUPerfDistribution
 
 	public void Roll( double now, SUPerfFrames sample )
 	{
-		_stats[0] = null;
-		_stats[1] = null;
-		_stats[2] = null;
-		_rolls.Begin( now );
-		_rolls.Set( 1, sample.Count );
-		_rolls.Set( 2, sample.Total );
-		_rolls.Set( 3, sample.Peak );
+		_now = now;
+		_rolls.Add( now, sample.Total, sample.Count, sample.Peak );
 		while ( _rolled < _head )
 		{
 			var slot = _rolled++ % Capacity;
@@ -50,25 +45,13 @@ public sealed class SUPerfDistribution
 
 	public JsonObject Stats( int seconds )
 	{
-		var slot = seconds == 60 ? 0 : seconds == 300 ? 1 : 2;
-		if ( _stats[slot] is not null ) return _stats[slot].DeepClone() as JsonObject;
-		var length = _rolls.Length( seconds );
-		var count = 0;
-		var peak = 0.0;
-		var total = 0.0;
-		for ( int i = 0; i < length; i++ )
-		{
-			count += (int)_rolls.At( i, 1 );
-			total += _rolls.At( i, 2 );
-			peak = Math.Max( peak, _rolls.At( i, 3 ) );
-		}
+		var span = _rolls.Over( seconds, _now );
 		var histogram = seconds == 60 ? _minute : seconds == 300 ? _five : _fifteen;
-		var p99 = histogram.P99( count );
+		var p99 = histogram.P99( (int)span.Count, span.Peak );
 		var row = new JsonObject();
-		row["avgMs"] = count > 0 ? JsonValue.Create( Math.Round( total / count, 3 ) ) : null;
-		row["peakMs"] = count > 0 ? JsonValue.Create( Math.Round( peak, 3 ) ) : null;
+		row["avgMs"] = span.Count > 0 ? JsonValue.Create( Math.Round( span.Total / span.Count, 3 ) ) : null;
+		row["peakMs"] = span.Count > 0 ? JsonValue.Create( Math.Round( span.Peak, 3 ) ) : null;
 		row["p99Ms"] = p99 >= 0 ? JsonValue.Create( p99 ) : null;
-		_stats[slot] = row.DeepClone() as JsonObject;
 		return row;
 	}
 }
@@ -77,12 +60,14 @@ public sealed class SUPerfHistogram
 {
 	int[] _bins = new int[65536];
 	int[] _pages = new int[256];
+	int[] _lines = new int[4096];
 	int _first;
 	int _count;
 	public void Add( int bin )
 	{
 		_bins[bin]++;
 		_pages[bin / 256]++;
+		_lines[bin / 16]++;
 		_count++;
 	}
 	public void Evict( int index, int bin )
@@ -90,6 +75,7 @@ public sealed class SUPerfHistogram
 		if ( index != _first ) return;
 		_bins[bin]--;
 		_pages[bin / 256]--;
+		_lines[bin / 16]--;
 		_first++;
 		_count--;
 	}
@@ -97,14 +83,17 @@ public sealed class SUPerfHistogram
 	{
 		while ( _first < head && times[_first % times.Length] <= cutoff ) Evict( _first, bins[_first % bins.Length] );
 	}
-	public double P99( int count )
+	// Walks down from the peak: 256 bins, then 16, then one at a time.
+	public double P99( int count, double peak )
 	{
 		if ( count == 0 || count != _count ) return -1;
 		var rank = count / 100;
-		var page = 255;
-		while ( rank >= _pages[page] ) rank -= _pages[page--];
-		var bin = page * 256 + 255;
-		while ( rank >= _bins[bin] ) rank -= _bins[bin--];
+		var page = (int)Math.Min( 65535, Math.Round( peak * 100 ) ) / 256;
+		while ( rank >= _pages[page] ) { rank -= _pages[page]; page--; }
+		var line = page * 16 + 15;
+		while ( rank >= _lines[line] ) { rank -= _lines[line]; line--; }
+		var bin = line * 16 + 15;
+		while ( rank >= _bins[bin] ) { rank -= _bins[bin]; bin--; }
 		return bin == 65535 ? -1 : bin / 100.0;
 	}
 }

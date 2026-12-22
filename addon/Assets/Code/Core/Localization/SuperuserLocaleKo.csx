@@ -99,7 +99,10 @@ public static class SuperuserLocaleKo
 		d["On target"] = "목표 달성";
 		d["Only the top rows are shown."] = "상위 행만 표시됩니다.";
 		d["Out KB/s"] = "송신 KB/s";
-		d["Outside scene: {0} ms between frames, including sleep."] = "장면 외부: 대기 포함 프레임 간 {0} ms.";
+		d["{0} ms passed between two frames: network messages, engine work or waiting, not your game code."] = "프레임 사이 {0} ms: 네트워크, 엔진 작업 또는 대기이며 게임 코드가 아닙니다.";
+		d["Showing the {0} newest of {1} spikes."] = "스파이크 {1}개 중 최신 {0}개 표시.";
+		d["Showing the {0} largest of {1} clusters."] = "그룹 {1}개 중 가장 큰 {0}개 표시.";
+		d["Showing the {0} busiest of {1} hooks."] = "훅 {1}개 중 가장 바쁜 {0}개 표시.";
 		d["Overlapping"] = "겹침";
 		d["Overview & Timeline"] = "개요 및 기록";
 		d["Owned"] = "소유";
@@ -134,6 +137,9 @@ public static class SuperuserLocaleKo
 		d["Save on server and here · latest live window"] = "여기와 서버에 저장 · 최신 구간";
 		d["Scan unavailable"] = "스캔 불가";
 		d["Scanned {0} s after the spike"] = "급증 {0}초 후 스캔";
+		d["Search clusters and owners"] = "그룹과 소유자 검색";
+		d["Search connections and requests"] = "연결과 요청 검색";
+		d["Search players and models"] = "플레이어와 모델 검색";
 		d["Search modules and components"] = "모듈 및 구성 요소 검색";
 		d["Select a red marker to inspect a frame."] = "빨간 표시를 선택해 프레임을 검사하세요.";
 		d["Sent"] = "송신";

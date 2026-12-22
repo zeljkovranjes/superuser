@@ -14,6 +14,7 @@ public sealed class SUPerfClient
 	double _started;
 	int _frames;
 	StringBuilder _report;
+	SUPerfInbox _inbox = new SUPerfInbox();
 
 	public void Reset()
 	{
@@ -72,7 +73,7 @@ public sealed class SUPerfClient
 			if ( offset == 0 ) _report = new StringBuilder();
 			if ( _report is null || _report.Length != offset ) return;
 			var part = packet["part"].ToString();
-			if ( part.Length > 8192 || offset + part.Length > SUPerfReport.MaximumBytes ) { _report = null; return; }
+			if ( part.Length > 8192 || offset + part.Length > SUPerfReport.Maximum ) { _report = null; return; }
 			_report.Append( part );
 			if ( packet["end"].GetValue<bool>() )
 			{
@@ -90,19 +91,10 @@ public sealed class SUPerfClient
 		if ( packet.ContainsKey( "confirm" ) ) { Prompt = packet; return; }
 		if ( packet.Count == 0 ) { Reset(); return; }
 		if ( packet["tab"].ToString() != (Panel ? Tab : "hud") ) { Snapshot = null; return; }
-		if ( packet.ContainsKey( "delta" ) )
-		{
-			if ( Snapshot is null || Snapshot["tab"].ToString() != packet["tab"].ToString() ) { Snapshot = null; _renew = 0; return; }
-			// Keep a paused page immutable even while new snapshots are received.
-			foreach ( var key in SUPerfDelivery.Fields )
-				if ( packet[key] is null && Snapshot[key] is not null ) packet[key] = Snapshot[key].DeepClone();
-		}
-		var access = packet["access"];
-		packet["actions"] = access["actions"].DeepClone();
-		if ( access["travel"] is not null ) packet["travel"] = access["travel"].DeepClone();
-		if ( access["offersLimited"] is not null ) packet["offersLimited"] = JsonValue.Create( true );
-		packet.Remove( "access" );
-		Snapshot = packet;
+		var page = _inbox.Accept( packet, Snapshot );
+		if ( _inbox.Lost ) { Snapshot = null; _renew = 0; }
+		if ( page is null ) return;
+		Snapshot = page;
 		Revision++;
 	}
 }
