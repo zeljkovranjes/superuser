@@ -119,7 +119,7 @@ Superuser also refuses an addon, and says why in Modules, when:
 - Every player has a copy of your scripts and can change what their machine does. Only trust what the server knows. Name a file `*.server.csx` if players must not get its source.
 - Check what `OnAsk` receives. Superuser checks who sent it, their permission, the length and the rate. It can't check what the text means.
 - Hidden staff stay hidden only if you help. Before you show a player to someone, ask `Superuser.IsHidden( steamId, viewer )`, and treat a hidden player as offline. A `viewer` of null is the server console, which sees everyone: for a line to all players, ask for each of them.
-  - These answer for the server and leave nobody out: `Players`, `FindPlayer`, `SessionTime` (above 0 means online), `LastSeen`, `Playtimes`, `OnJoin`, `OnLeave`, `OnChat`, `OnVanish`, `OnReport`, `OnCommandRunning` and `OnCommandRan`.
+  - These answer for the server and leave nobody out: `Players`, `FindPlayer`, `SessionTime` (above 0 means online), `LastSeen`, `Playtimes`, `OnJoin`, `OnLeave`, `OnChat`, `OnVanish`, `OnReport`, `OnPlayerEvent`, `OnCommandRunning` and `OnCommandRan`.
   - In `OnLeave`, `IsHidden` still answers for someone who left while hidden, so you can keep quiet about it.
 - `Punishments`, `Punishment`, `OnPunished` and `OnPunishmentLifted` include staff notes (`Kind` is `note`). Never show those to players.
 
@@ -183,7 +183,7 @@ Where the last column says so, call `Superuser.Cancel()` inside the event to sto
 | `OnRequest( player )` | A player's command reached the server. Only for counting. | |
 | `OnSpike( milliseconds )` | A slow server frame, while Performance is recording. | |
 
-Events you can stop, `OnCommand`, `OnAsk`, `OnFunction` and `OnLeave` come while the thing happens. All others come at the end of the same frame, in order.
+Events you can stop, `OnCommand`, `OnAsk`, `OnFunction` and `OnLeave` come while the thing happens. All others come at the end of the same frame.
 
 On a dedicated server, `weapon.equip` is only sent when the server switches the weapon, such as for a tool picked in the menu or after a pickup. s&box doesn't tell it that a player used a number key or the mouse wheel.
 
@@ -222,7 +222,7 @@ While everything else pauses:
 
 s&box ends a call when a loop in one method runs more than 1,000,000 rounds, or when methods call each other more than 128 deep. An empty loop holds the server for about 25 ms until then. A loop inside a loop can hold it for much longer, because each call of a method counts on its own.
 
-No `catch` sees this error, and nothing after it in your code runs except `finally`. Lambdas fail there as well. Superuser goes on, and its console names the event:
+No `catch` sees this error, and nothing after it in your code runs except `finally`. Only set fields and change lists in there: the first method or lambda it calls can fail as well. Superuser goes on, and its console names the event:
 
 | Where | What happens |
 |---|---|
@@ -232,7 +232,7 @@ No `catch` sees this error, and nothing after it in your code runs except `final
 | `Stop` | The addon stops anyway. What it hasn't saved is lost. On a map change and a shutdown, addons after it can't save in their `Stop` either. |
 | `OnLeave` | Addons after yours don't hear that the player left. |
 | An event you can stop | What the player did is refused, and such events pause for 10 seconds. |
-| `OnCommandRunning` | The command runs, as if you hadn't been asked. |
+| `OnCommandRunning` | Every other addon is asked again and may still cancel the command. Yours isn't. So you can hear of one command twice. |
 | `OnCommand`, `OnAsk` | The player reads that it failed. |
 | `OnFunction` | The sBreen module that called it is switched off too. |
 | A panel | Only that panel closes. |

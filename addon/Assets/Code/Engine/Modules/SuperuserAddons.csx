@@ -460,17 +460,27 @@ public sealed class SuperuserAddons
 			host.SendAddonAnswer( caller, id, false, SuperuserModules.Busy );
 			return;
 		}
-		string answer = null;
-		try { answer = state.Modules.Ask( owner, route.Substring( owner.Length + 1 ), caller, body ); }
-		finally
+		const string Failed = "The addon couldn't answer this. The server console says why.";
+		var unfinished = state.Modules.Unfinished;
+		System.Func<SuperuserCommandResult> late = () =>
 		{
-			if ( answer is not null && answer.Length > SuperuserAddonRoutes.MaximumAnswer )
-			{
-				Log.Warning( $"Superuser: the addon {owner} answered {route} with {answer.Length} characters; at most {SuperuserAddonRoutes.MaximumAnswer} are sent." );
-				answer = null;
-			}
-			host.SendAddonAnswer( caller, id, answer is not null, answer ?? "The addon couldn't answer this. The server console says why." );
+			host.SendAddonAnswer( caller, id, false, Failed );
+			return null;
+		};
+		string answer = null;
+		var ended = false;
+		try
+		{
+			answer = state.Modules.Ask( owner, route.Substring( owner.Length + 1 ), caller, body );
+			ended = true;
 		}
+		finally { if ( !ended ) unfinished.Add( late ); }
+		if ( answer is not null && answer.Length > SuperuserAddonRoutes.MaximumAnswer )
+		{
+			Log.Warning( $"Superuser: the addon {owner} answered {route} with {answer.Length} characters; at most {SuperuserAddonRoutes.MaximumAnswer} are sent." );
+			answer = null;
+		}
+		host.SendAddonAnswer( caller, id, answer is not null, answer ?? Failed );
 	}
 
 	static string Label( SuperuserHostState state, string id )

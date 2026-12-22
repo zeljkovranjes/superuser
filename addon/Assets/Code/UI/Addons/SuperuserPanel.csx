@@ -17,11 +17,12 @@ public class SuperuserPanel : Sandbox.UI.Panel
 	bool _hud;
 	bool _clicking;
 
-	// Its Build or OnTick runs. Still set with the next frame, s&box cut it off
+	// Something of the addon runs. Still set with the next frame, s&box cut it off
 	bool _calling;
 
 	/// <summary>One of this panel's buttons is being clicked, or a question it asked is being answered.</summary>
 	internal void Clicking( bool now ) => _clicking = now;
+	internal void Calling( bool now ) => _calling = now;
 
 	/// <summary>Add your controls. Called once, when the panel is in place.</summary>
 	public virtual void Build()
@@ -39,10 +40,7 @@ public class SuperuserPanel : Sandbox.UI.Panel
 		_hud = hud;
 		SteamId = steamId ?? "";
 		_built = true;
-		_calling = true;
-		try { Build(); }
-		catch ( Exception e ) { Fail( e.Message ); }
-		_calling = false;
+		SuperuserAddonMount.Run( this, () => Build() );
 	}
 
 	public override void Tick()
@@ -84,9 +82,7 @@ public class SuperuserPanel : Sandbox.UI.Panel
 	{
 		System.Action<bool, string> receive = ( ok, text ) =>
 		{
-			if ( !IsValid || _failed || answered is null ) return;
-			try { answered( ok, text ); }
-			catch ( Exception e ) { Fail( e.Message ); }
+			if ( IsValid && !_failed && answered is not null ) SuperuserAddonMount.Run( this, () => answered( ok, text ) );
 		};
 		Superuser.Ask( Addon + "." + route, body, receive );
 	}
@@ -190,11 +186,7 @@ public class SuperuserPanel : Sandbox.UI.Panel
 		var toggle = row.AddChild( new SuperuserToggle() );
 		Text( row, label );
 		toggle.Set( on, false );
-		if ( changed is not null ) toggle.Changed = value =>
-		{
-			try { changed( value ); }
-			catch ( Exception e ) { Fail( e.Message ); }
-		};
+		if ( changed is not null ) toggle.Changed = value => SuperuserAddonMount.Run( this, () => changed( value ) );
 		return toggle;
 	}
 
@@ -203,11 +195,7 @@ public class SuperuserPanel : Sandbox.UI.Panel
 	{
 		var choice = parent.AddChild( new SuperuserDropdown() );
 		choice.Placeholder = placeholder ?? "";
-		if ( changed is not null ) choice.Changed = value =>
-		{
-			try { changed( value ); }
-			catch ( Exception e ) { Fail( e.Message ); }
-		};
+		if ( changed is not null ) choice.Changed = value => SuperuserAddonMount.Run( this, () => changed( value ) );
 		return choice;
 	}
 }

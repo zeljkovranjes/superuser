@@ -159,6 +159,7 @@ public sealed class SUPerfServer
 	// The time between frames includes the server's sleep. Only charge the active scene stage.
 	public void EndFrame( SuperuserHost host )
 	{
+		if ( host.State is not null ) host.State.Modules.Settle();
 		if ( _frameAt == 0 || _start == 0 ) return;
 		var now = RealTime.NowDouble;
 		var gap = _lastEnd > 0 ? (_frameAt - _lastEnd) * 1000 : 0;

@@ -1117,10 +1117,19 @@ public sealed class SuperuserHostState
 	// When s&box cuts an addon off inside the command, no result comes back here: the answer follows with the next frame
 	void RunAndAnswer( SuperuserHost host, Connection caller, string line, System.Action<SuperuserCommandResult> answer )
 	{
-		var before = Modules.Unfinished;
+		var unfinished = Modules.Unfinished;
+		var before = unfinished.Count;
+		System.Func<SuperuserCommandResult> nothing = () => null;
 		SuperuserCommandResult result = null;
 		try { result = SuperuserCommandRunner.Run( this, host, caller, line ); }
-		finally { if ( result is null ) Modules.AnswerLater( before, answer ); }
+		finally
+		{
+			if ( result is null )
+			{
+				if ( unfinished.Count <= before ) unfinished.Add( nothing );
+				unfinished.Add( answer );
+			}
+		}
 		answer( result );
 	}
 
@@ -1215,6 +1224,15 @@ public sealed class SuperuserHostState
 
 	/// <summary>The module command being run now; null for none.</summary>
 	public void BeginInvocation( SuperuserInvocation invocation ) => _invocation = invocation;
+
+	/// <summary>s&amp;box ended everything up to the engine: nothing is being handled any more (<see cref="SuperuserModules.Settle"/>).</summary>
+	public void Unwound()
+	{
+		_invocation = null;
+		Rejoining = false;
+		ResumeEvent( false, "" );
+		_data.Ledger.Addon = "";
+	}
 
 	public void BeginEvent()
 	{

@@ -99,6 +99,7 @@ public sealed class SuperuserActor
 		// Also an owner who is testing a lower rank
 		if ( state.Resolver.TargetImmunity( target ) >= SuperuserOwners.OwnerImmunity ) return SuperuserCommandResult.Refused( "denied", "An addon can't act on an owner." );
 		var addons = state.Modules.Addons;
+		state.Modules.Settle();
 		if ( addons.TooDeep ) return SuperuserCommandResult.Refused( "conflict", "Too many actions started one another." );
 		var who = _addon + "|" + (IsServer ? "" : SuperuserHostState.PlayerId( _caller ));
 		var action = tokens[0];

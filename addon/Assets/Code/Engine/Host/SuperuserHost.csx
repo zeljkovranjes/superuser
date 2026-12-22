@@ -263,17 +263,18 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 			SBTrainingHost.Shutdown();
 			SUPerfActions.Cancel( _state );
 			_state.Performance.Stages.Release();
-			// Saved before the addons stop as well: when s&box cuts one's Stop off, nothing after it runs
 			if ( _state.Modules.AnyAddon() ) _state.Flush();
-			// Addons keep objects and game hooks of their own: they hear of the map change while the scene still stands
-			_state.Modules.DropAddons( _state, "The map changed or the server is stopping." );
-			_state.Flush();
 		}
 		Chatbox.Stop();
 		_chatClient.Stop();
 		if ( _shots is not null ) _shots.Stop();
 		if ( _vanish is not null ) _vanish.Clear( this );
 		Addons.Clear();
+		if ( _state is null ) return;
+		// Addons keep objects and game hooks of their own: they hear of the map change while the scene still stands. Last,
+		// and with everything saved already: when s&box cuts one's Stop off, nothing after it runs
+		_state.Modules.DropAddons( _state, "The map changed or the server is stopping." );
+		_state.Flush();
 	}
 
 	/// <summary>A player's command request (see <see cref="SuperuserRequest"/>); validated, rate limited and answered privately.</summary>

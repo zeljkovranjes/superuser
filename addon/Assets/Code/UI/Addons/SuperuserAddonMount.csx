@@ -22,6 +22,15 @@ public static class SuperuserAddonMount
 		return panel.IsDeleting ? null : panel;
 	}
 
+	/// <summary>Runs something of the addon. An error in it closes only its panel; so does a loop that never ends, with the next frame.</summary>
+	public static void Run( SuperuserPanel panel, System.Action call )
+	{
+		panel.Calling( true );
+		try { call(); }
+		catch ( Exception e ) { panel.Fail( e.Message ); }
+		panel.Calling( false );
+	}
+
 	/// <summary>A click handler of the addon whose error closes its panel, not the menu.</summary>
 	public static System.Action Guard( SuperuserPanel panel, System.Action clicked )
 	{
@@ -29,9 +38,8 @@ public static class SuperuserAddonMount
 		System.Action guarded = () =>
 		{
 			panel.Clicking( true );
-			try { clicked(); }
-			catch ( Exception e ) { panel.Fail( e.Message ); }
-			finally { panel.Clicking( false ); }
+			Run( panel, clicked );
+			panel.Clicking( false );
 		};
 		return guarded;
 	}
