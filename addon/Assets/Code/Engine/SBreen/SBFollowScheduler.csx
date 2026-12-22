@@ -11,7 +11,7 @@ public sealed class SBFollowScheduler
 	public int FarAgeMs => (int)Math.Round( (Now - _far) * 1000 );
 	public long MoveTicks, SightTicks, WorkTicks;
 	public int Builds => _budget.Builds;
-	public int LongestWait => _budget.LongestWait;
+	public int UncheckedHides => _sight.UncheckedHides;
 	public bool Ordered
 	{
 		get
@@ -21,6 +21,7 @@ public sealed class SBFollowScheduler
 		}
 	}
 	public double Now;
+	double _due;
 	SBFollowBudget _budget = new SBFollowBudget();
 	SBFollowAnchor[] _jobs = new SBFollowAnchor[SBFollowBudget.Capacity];
 	SBFollowSight _sight = new SBFollowSight();
@@ -28,6 +29,7 @@ public sealed class SBFollowScheduler
 	List<SBFollowAnchor> _expiring = new List<SBFollowAnchor>();
 	List<SBFollowSet> _sets = new List<SBFollowSet>();
 	Sandbox.UI.Panel _root;
+	SBFollowScreen _screen;
 	SBGuiFrame _frame;
 
 	public void Clear()
@@ -35,6 +37,8 @@ public sealed class SBFollowScheduler
 		_sets.Clear();
 		_root = null;
 		Roster.Clear();
+		if ( _screen.IsValid() ) _screen.GameObject.Destroy();
+		_screen = null;
 	}
 
 	public void Begin()
@@ -42,8 +46,9 @@ public sealed class SBFollowScheduler
 		_sets.Clear();
 		_root = null;
 		Frame++;
-		_budget.Begin( Frame );
+		_budget.Begin();
 		Placed = Updates = Traces = 0;
+		_sight.UncheckedHides = 0;
 		_near = _aim = _far = Now;
 		MoveTicks = SightTicks = WorkTicks = 0;
 	}
@@ -54,9 +59,10 @@ public sealed class SBFollowScheduler
 	{
 		if ( _sets.Count == 0 )
 		{
-			if ( Roster.Host is not null ) Clear();
+			if ( Roster.Host is not null || _screen is not null ) Clear();
 			return;
 		}
+		if ( !_screen.IsValid() ) _screen = SBFollowScreen.Create( _sets[0].App.Hub );
 		_root = root;
 		_frame = frame;
 	}
@@ -65,11 +71,14 @@ public sealed class SBFollowScheduler
 	{
 		if ( _root is null || _root != root ) return;
 		_root = null;
+		if ( !_screen.IsValid() || !_screen.Ready ) return;
+		root = _screen.Panel;
 		var now = RealTime.NowDouble;
 		var elapsed = Now == 0 ? 1.0 / 60 : now - Now;
 		Cadence = SBFollowBudget.Cadence( elapsed );
 		_sight.Begin( elapsed );
 		Now = now;
+		_due = now + SBFollowSight.Tolerance;
 		_near = _aim = _far = now;
 		for ( int i = 0; i < _sets.Count; i++ )
 		{
@@ -107,9 +116,15 @@ public sealed class SBFollowScheduler
 
 	public void Sight( SBFollowAnchor item )
 	{
-		_sight.Offer( item.Shown, item.Projection.CheckedFrame );
+		var point = item.Projection;
 		_checks.Add( item );
-		if ( item.Projection.Traced && Now >= item.Projection.Expires ) _expiring.Add( item );
+		var shown = item.Shown;
+		if ( _due >= point.RefreshBy && point.Traced )
+		{
+			if ( Now > point.Expires ) _expiring.Add( item );
+			if ( shown && point.Clear ) { _sight.Reserve( point.CheckedFrame ); return; }
+		}
+		_sight.Offer( shown, point.CheckedFrame );
 	}
 
 	void CheckSight()
@@ -128,7 +143,7 @@ public sealed class SBFollowScheduler
 			}
 			slot = _sight.Take( DateTime.UtcNow.Ticks - start );
 		}
-		foreach ( var item in _expiring ) item.Expire();
+		foreach ( var item in _expiring ) item.Expire( _sight );
 		_expiring.Clear();
 		_checks.Clear();
 		SightTicks += DateTime.UtcNow.Ticks - start;

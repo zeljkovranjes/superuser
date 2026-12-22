@@ -4,27 +4,38 @@ public sealed class SBGuiScreen : PanelComponent
 	public SBHub Hub;
 	public bool Ready;
 
-	public static SBGuiScreen Create( SBHub hub )
+	public static GameObject Holder( SBHub hub, bool followed )
 	{
 		var holder = hub.Scene.CreateObject( false );
 		holder.Flags = holder.Flags | GameObjectFlags.NotSaved | GameObjectFlags.NotNetworked | GameObjectFlags.Hidden;
-		holder.Name = "Superuser module surfaces";
+		holder.Name = followed ? "Superuser followed surfaces" : "Superuser module surfaces";
 		holder.NetworkMode = NetworkMode.Never;
-		holder.Components.Create<ScreenPanel>().ZIndex = SBChatLayout.Layer - 2;
+		holder.Components.Create<ScreenPanel>().ZIndex = SBFollowSelection.ScreenLayer( followed );
+		return holder;
+	}
+
+	public static SBGuiScreen Create( SBHub hub )
+	{
+		var holder = Holder( hub, false );
 		var screen = holder.Components.Create<SBGuiScreen>();
 		screen.Hub = hub;
 		holder.Enabled = true;
 		return screen;
 	}
 
+	public static void Configure( Sandbox.UI.Panel root )
+	{
+		SuperuserTooltip.Suppress( root );
+		root.Style.Position = PositionMode.Absolute;
+		root.Style.Width = Length.Percent( 100 );
+		root.Style.Height = Length.Percent( 100 );
+		root.Style.PointerEvents = PointerEvents.None;
+	}
+
 	protected override void OnTreeFirstBuilt()
 	{
 		base.OnTreeFirstBuilt();
-		SuperuserTooltip.Suppress( Panel );
-		Panel.Style.Position = PositionMode.Absolute;
-		Panel.Style.Width = Length.Percent( 100 );
-		Panel.Style.Height = Length.Percent( 100 );
-		Panel.Style.PointerEvents = PointerEvents.None;
+		Configure( Panel );
 		Ready = true;
 	}
 

@@ -7,7 +7,7 @@ public sealed class SBFollowBudget
 	public const int CloseCount = 8;
 	public const long NormalTicks = 12000;
 	public const long BuildTicks = 24000;
-	public int Count, Builds, Served, LongestWait;
+	public int Count, Builds, Served;
 	List<int> _required = new List<int>();
 	int _refresh;
 	List<long> _near = new List<long>();
@@ -18,7 +18,7 @@ public sealed class SBFollowBudget
 	bool[] _done = new bool[Capacity];
 	bool[] _build = new bool[Capacity];
 	bool[] _script = new bool[Capacity];
-	int _frame, _lane, _nextNear, _nextOld, _nextAim;
+	int _lane, _nextNear, _nextOld, _nextAim;
 
 	// Distribute nearby updates over at most 100 ms. Frame time, not a fixed work count,
 	// limits the actual grants. Leave some service for the far field even at low frame rates.
@@ -26,11 +26,10 @@ public sealed class SBFollowBudget
 	public static int Period( int count, int cadence ) =>
 		Math.Max( 1, (int)Math.Ceiling( (count - CloseCount) / Math.Max( 2.0, 4.0 - (double)CloseCount / cadence ) ) );
 
-	public void Begin( int frame )
+	public void Begin()
 	{
 		if ( Count == Served + _refresh || Served >= 3 ) _lane = 0;
-		_frame = frame;
-		Count = Builds = Served = LongestWait = 0;
+		Count = Builds = Served = 0;
 		_nextNear = _nextOld = _nextAim = _nextCombat = 0;
 		_combat.Clear();
 		_refresh = 0;
@@ -60,7 +59,6 @@ public sealed class SBFollowBudget
 		_build[Count] = build;
 		_script[Count] = script;
 		Count++;
-		if ( _frame - since > LongestWait ) LongestWait = _frame - since;
 	}
 
 	int Pick( List<long> order, ref int cursor, bool full )

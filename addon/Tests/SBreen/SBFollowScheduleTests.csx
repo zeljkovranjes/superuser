@@ -19,7 +19,7 @@ public sealed class SBFollowBench : SBHost
 	string[] _values = new string[512];
 	string[] _ids;
 	int _limit, _frame;
-	public int Placed, Updates, Oldest, Wait, Created, Traces, NearAgeMs, AimAgeMs, FarAgeMs;
+	public int Placed, Updates, Oldest, Created, Traces, NearAgeMs, AimAgeMs, FarAgeMs;
 	public long Movement, Jobs, Peak, Selection, Sight, Dispatch;
 	public bool Wrong;
 
@@ -40,7 +40,7 @@ public sealed class SBFollowBench : SBHost
 		_updated = new int[_field];
 		_tickets = new int[_field];
 		var program = SBCompiler.Compile( "module \"followbench\" {} gui.surface(\"plate\",layer:\"nameplate\",width:1,height:1) "
-			+ "on(\"gui.open\")(s){gui.template(\"plate\")} on(\"gui.render\")(s){gui.follow(\"head\",limit:" + limit + ") "
+			+ "on(\"gui.open\")(s){gui.template(\"plate\")} on(\"gui.render\")(s){gui.follow(\"head\",offscreen:true,limit:" + limit + ") "
 			+ "gui.line(5,-5,29,-30,1,\"#ffffff\",\"leg\") gui.text(\"{value}\",\"\",\"value\") gui.bind(\"followbench:frame\")}" );
 		var surface = program.Gui.Surfaces["plate"];
 		_templates = new SBGuiTemplates( program, null );
@@ -79,7 +79,7 @@ public sealed class SBFollowBench : SBHost
 			for ( int i = 0; i < _field; i++ ) _cells[_ids[i]].Set( _values[_frame] );
 		}
 		var started = DateTime.UtcNow.Ticks;
-		_budget.Begin( _frame );
+		_budget.Begin();
 		var now = (double)_frame / _fps;
 		var delta = 1f / _fps;
 		var cadence = SBFollowBudget.Cadence( 1.0 / _fps );
@@ -100,18 +100,24 @@ public sealed class SBFollowBench : SBHost
 				var show = p.Step( _options, true, delta );
 				if ( show != _visible[i] ) { _visible[i] = show; changed = true; }
 			}
-			if ( changing && (_frame >= p.NextValue || now >= p.ValueBy && p.Combat) && _rank[i] != 0 ) _offers[offers++] = i;
+			if ( changing && (_frame >= p.NextValue || now >= p.ValueBy) && _rank[i] != 0 ) _offers[offers++] = i;
 		}
 		var sightStart = DateTime.UtcNow.Ticks;
 		var traces = 0;
 		var expiring = 0;
+		var cutoff = now + SBFollowSight.Tolerance;
 		_sight.Begin( 1.0 / _fps );
 		for ( int j = 0; j < due; j++ )
 		{
 			var i = _checks[j];
 			var p = _points[i];
-			_sight.Offer( _rank[i] != 0 && _updated[i] != 0, p.CheckedFrame );
-			if ( p.Traced && now >= p.Expires ) _tickets[expiring++] = i;
+			var shown = _rank[i] != 0 && _updated[i] != 0;
+			if ( cutoff >= p.RefreshBy && p.Traced )
+			{
+				if ( now > p.Expires ) _tickets[expiring++] = i;
+				if ( shown && p.Clear ) { _sight.Reserve( p.CheckedFrame ); continue; }
+			}
+			_sight.Offer( shown, p.CheckedFrame );
 		}
 		while ( true )
 		{
@@ -124,7 +130,7 @@ public sealed class SBFollowBench : SBHost
 		for ( int i = 0; i < expiring; i++ )
 		{
 			var id = _tickets[i];
-			if ( !_points[id].Expire( now, false ) ) continue;
+			if ( !_sight.Expire( _points[id], now, false, _rank[id] != 0 && _updated[id] != 0 ) ) continue;
 			_visible[id] = false;
 			changed = true;
 		}
@@ -166,7 +172,7 @@ public sealed class SBFollowBench : SBHost
 			var id = scan ? _selection.Index[i] : _offers[i];
 			var build = _updated[id] == 0;
 			var point = _points[id];
-			if ( scan && !build && (!changing || _frame < point.NextValue && (now < point.ValueBy || !point.Combat)) ) continue;
+			if ( scan && !build && (!changing || _frame < point.NextValue && now < point.ValueBy) ) continue;
 			if ( !build && point.Combat && now >= point.ValueBy ) _budget.Require();
 			else _budget.Offer( _since[id], point.Distance, point.Aimed, build, false, !build && point.Combat );
 			_tickets[_budget.Count - 1] = id;
@@ -206,9 +212,8 @@ public sealed class SBFollowBench : SBHost
 			if ( i < 8 ) NearAgeMs = Math.Max( NearAgeMs, ms );
 			else FarAgeMs = Math.Max( FarAgeMs, ms );
 		}
-		if ( (traces - 1) * 50L >= _sight.Ticks || _budget.Builds > 2 || _frame > 40 && Placed != _limit || NearAgeMs > 100 || AimAgeMs > 100 ) Wrong = true;
+		if ( (traces - 1) * 50L >= _sight.Ticks || _sight.UncheckedHides != 0 || _budget.Builds > 2 || _frame > 40 && Placed != _limit || NearAgeMs > 100 || AimAgeMs > 100 ) Wrong = true;
 		if ( _frame <= 40 ) return;
-		Wait = Math.Max( Wait, _budget.LongestWait );
 		Movement += sightStart - started;
 		Sight += sorted - sightStart;
 		Selection += placed - sorted;
@@ -242,7 +247,8 @@ public sealed class SBFollowBench : SBHost
 		var neighborText = neighbor.Tree.Nodes["value"].Text;
 		_cells[_ids[1]].Clear();
 		run.Dirty = true;
-		_budget.Begin( ++_frame );
+		_frame++;
+		_budget.Begin();
 		_budget.Offer( 1, 50f, false, true, false );
 		_budget.Require();
 		_budget.Offer( 2, 100f, false, true, false );
@@ -289,21 +295,21 @@ public static class SBFollowScheduleTests
 	{
 		var failures = new List<string>();
 		var q = new SBFollowBudget();
-		q.Begin( 20 );
+		q.Begin();
 		q.Offer( 1, 200f, false, false, false );
 		q.Offer( 19, 90f, false, false, false );
 		q.Offer( 20, 80f, false, false, false );
 		q.Offer( 20, 190f, true, false, false );
 		if ( q.Take( 0, false ) != 3 || q.Take( 100, false ) != 2 || q.Take( 200, false ) != 0 || q.Take( 12000, false ) != -1 )
 			failures.Add( "Lost aimed, nearest, longest-waiting priority or elapsed-time cutoff." );
-		q.Begin( 21 );
+		q.Begin();
 		q.Offer( 1, 10f, true, true, true );
 		q.Offer( 2, 15f, false, true, false );
 		q.Offer( 2, 20f, false, true, false );
 		q.Offer( 2, 25f, false, true, false );
 		if ( q.Take( 0, true ) != 1 || q.Take( 12001, true ) != 2 || q.Take( 12002, false ) != -1 ) failures.Add( "Full frame executed a script or built too many trees." );
 		q = new SBFollowBudget();
-		q.Begin( 22 );
+		q.Begin();
 		q.Offer( 1, 400f, false, false, false );
 		for ( int i = 0; i < 8; i++ ) q.Offer( 20, i + 30f, false, false, false, true );
 		q.Offer( 20, 500f, true, false, false, true );
@@ -315,7 +321,7 @@ public static class SBFollowScheduleTests
 		var far = new SBFollowProjection { Rank = 8 };
 		close.Applied( 20, 24, 6, 1 );
 		far.Applied( 20, 24, 6, 1 );
-		q.Begin( 23 );
+		q.Begin();
 		q.Offer( 1, 110f, false, false, false );
 		if ( close.Combat && 1.1 >= close.ValueBy ) q.Require();
 		if ( far.Combat || q.Take( SBFollowBudget.NormalTicks, true ) != 1 || q.Take( SBFollowBudget.NormalTicks, true ) != -1 )
@@ -328,7 +334,7 @@ public static class SBFollowScheduleTests
 		var ages = new int[SBFollowOptions.Maximum];
 		for ( int i = 1; i <= 3 * ages.Length; i++ )
 		{
-			q.Begin( i );
+			q.Begin();
 			for ( int j = 0; j < ages.Length; j++ ) q.Offer( ages[j], 10f + j, j == 0, false, false, j < 8 );
 			ages[q.Take( 0, false )] = i;
 		}

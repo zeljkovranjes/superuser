@@ -5,7 +5,7 @@ public sealed class SBFollowOptions
 	public float X, Y, Z, Near, FadeIn, Scale, Margin;
 	public float Far = 300f, FadeOut = 75f, Seconds = 1f / 6f;
 	public float Minimum = 0.1f, MaximumScale = 4f;
-	public bool Walls, Aim, Self, First, Spectating, Fixed;
+	public bool Walls, Aim, Self, First, Spectating, Fixed, Offscreen;
 	public int Limit = Maximum;
 
 	static float Number( Dictionary<string, SBValue> named, string key, float low, float high, float fallback )
@@ -40,6 +40,7 @@ public sealed class SBFollowOptions
 		result.First = Flag( named, "first" );
 		result.Spectating = Flag( named, "spectating" );
 		result.Fixed = Flag( named, "fixed" );
+		result.Offscreen = Flag( named, "offscreen" );
 		return result;
 	}
 

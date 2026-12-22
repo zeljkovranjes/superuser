@@ -1,9 +1,10 @@
-/// <summary>The projection and wall result belong to one body. Neither survives a lost subject or a missed visibility check.</summary>
+/// <summary>The projection and wall result belong to one body. Neither survives a lost subject.</summary>
 public sealed class SBFollowProjection
 {
 	public int CheckedFrame, NextValue, Rank;
 	public double PendingAt = -1;
-	public double NextCheck, MustCheck, Expires;
+	public double NextCheck, MustCheck, RefreshBy;
+	public double Expires => RefreshBy + (SBFollowSight.Lifetime - SBFollowSight.Interval);
 	public float X, Y, Width, Height, Distance, Scale, Alpha;
 	public bool Available, Aimed, Clear, Traced, Fading;
 	int _reuses;
@@ -14,14 +15,14 @@ public sealed class SBFollowProjection
 
 	public void Select( int rank )
 	{
-		if ( rank < SBFollowBudget.CloseCount && Rank >= SBFollowBudget.CloseCount ) NextValue = 0;
+		if ( rank < SBFollowBudget.CloseCount && Rank >= SBFollowBudget.CloseCount ) { NextValue = 0; ValueBy = 0; }
 		Rank = rank;
 	}
 
 	public void Applied( int frame, int period, int cadence, double now )
 	{
 		PendingAt = -1;
-		ValueBy = now + 0.1;
+		ValueBy = Combat ? now + 0.1 : double.MaxValue;
 		if ( Aimed ) NextValue = 0;
 		else if ( Rank < SBFollowBudget.CloseCount )
 		{
@@ -45,7 +46,7 @@ public sealed class SBFollowProjection
 		Clear = false;
 		CheckedFrame = 0;
 		PendingAt = -1;
-		NextCheck = MustCheck = Expires = 0;
+		NextCheck = MustCheck = RefreshBy = 0;
 		Alpha = 0f;
 		Fading = false;
 	}
@@ -53,7 +54,9 @@ public sealed class SBFollowProjection
 	public bool Locate( float x, float y, float width, float height, float distance, bool ahead, bool aimed, SBFollowOptions options )
 	{
 		var margin = options.Margin == 0f ? 0f : options.Margin * options.Scaling( distance );
-		if ( !ahead || !(x >= -margin && x < width + margin && y >= -margin && y < height + margin && distance >= options.Near && distance <= options.Far) )
+		if ( !ahead || !(distance >= options.Near && distance <= options.Far)
+			|| !(x >= -margin && x < width + margin && y >= -margin && y < height + margin)
+				&& (!options.Offscreen || !float.IsFinite( x ) || !float.IsFinite( y )) )
 		{
 			Forget();
 			return false;
@@ -65,7 +68,7 @@ public sealed class SBFollowProjection
 		Distance = distance;
 		Scale = options.Scale <= 0f ? 1f : options.Scaling( distance );
 		Fading = Alpha != 1f || distance < options.Near + options.FadeIn || distance > options.Far - options.FadeOut;
-		if ( aimed && !Aimed ) NextValue = 0;
+		if ( aimed && !Aimed ) { NextValue = 0; ValueBy = 0; }
 		Aimed = aimed;
 		Available = true;
 		return true;
@@ -86,7 +89,7 @@ public sealed class SBFollowProjection
 		// the early staggered turn for movement, but promote every result before expiry.
 		NextCheck = now + 0.075;
 		MustCheck = now + 0.125;
-		Expires = now + SBFollowSight.Lifetime;
+		RefreshBy = now + SBFollowSight.Interval;
 		CheckedFrame = frame;
 		Traced = true;
 		Clear = clear;
@@ -95,7 +98,7 @@ public sealed class SBFollowProjection
 
 	public bool Expire( double now, bool walls )
 	{
-		if ( !Traced || now < Expires ) return false;
+		if ( !Traced || now <= Expires ) return false;
 		Traced = Clear = false;
 		if ( !walls ) Alpha = 0f;
 		return true;

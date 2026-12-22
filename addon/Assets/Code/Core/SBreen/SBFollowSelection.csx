@@ -21,6 +21,7 @@ public sealed class SBFollowSelection
 
 	public bool Crowded => _tickets.Count > Count;
 
+	public static int ScreenLayer( bool followed ) => followed ? 50 : SBChatLayout.Layer - 2;
 	public static int Depth( int rank ) => SBFollowOptions.Maximum - rank;
 
 	public void Begin()

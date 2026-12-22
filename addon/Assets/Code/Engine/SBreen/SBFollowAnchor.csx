@@ -28,21 +28,19 @@ public sealed class SBFollowAnchor
 		Distance = to.Length;
 		var ahead = Vector3.Dot( roster.Forward, to ) > 0f;
 		var pixel = ahead ? roster.ScreenPoint( _point ) : Vector2.Zero;
-		// Bootstrap only when the body is onscreen. A new design can change the point, self policy or range.
+		// The layout can opt into offscreen attachments; probe before culling the point.
 		if ( _pending && Distance <= 8192f + 900f )
 		{
-			_probe = Actor.Self || ahead && OnScreen( pixel );
+			_probe = Actor.Self || ahead;
 			if ( !_probe )
 			{
 				var chest = Actor.Feet + (Actor.Head - Actor.Feet) * 0.72f;
-				_probe = Vector3.Dot( roster.Forward, chest - roster.From ) > 0f && OnScreen( roster.ScreenPoint( chest ) );
+				_probe = Vector3.Dot( roster.Forward, chest - roster.From ) > 0f;
 			}
 		}
 		if ( !_options.Allows( Actor.Self, Actor.First, roster.Spectating, Actor.Aimed ) ) { Projection.Forget(); return; }
 		Projection.Locate( pixel.x, pixel.y, roster.Width, roster.Height, Distance, ahead, Actor.Aimed, _options );
 	}
-
-	bool OnScreen( Vector2 pixel ) => pixel.x >= 0f && pixel.x < Set.Roster.Width && pixel.y >= 0f && pixel.y < Set.Roster.Height;
 
 	public bool Measure( bool turn, float delta, int revision, int design )
 	{
@@ -100,9 +98,9 @@ public sealed class SBFollowAnchor
 		Drawing = _probe;
 	}
 
-	public void Expire()
+	public void Expire( SBFollowSight sight )
 	{
-		if ( !Projection.Expire( Set.Scheduler.Now, _options.Walls ) ) return;
+		if ( !sight.Expire( Projection, Set.Scheduler.Now, _options.Walls, Shown ) ) return;
 		_refresh = true;
 		if ( _options.Walls ) return;
 		_visible = false;
@@ -229,7 +227,7 @@ public sealed class SBFollowAnchor
 				if ( Projection.PendingAt < 0 ) Projection.PendingAt = now;
 				if ( !_retry && _design == design && !Mount.Run.Dirty && Waiting == 0 && !(_tracks && _move && Mount.Run.ProjectionChanged) )
 				{
-					if ( Set.Frame < Projection.NextValue && (now < Projection.ValueBy || !Projection.Combat) )
+					if ( Set.Frame < Projection.NextValue && now < Projection.ValueBy )
 					{
 						Set.Scheduler.Age( Projection );
 						return;

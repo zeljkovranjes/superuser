@@ -5,7 +5,7 @@ public static class SBFollowTests
 		var failures = new List<string>();
 		var source = "module \"followprobe\" {} gui.surface(\"plate\",layer:\"nameplate\",width:1,height:1) gui.replaces(\"nameplates\",surface:\"plate\") "
 			+ "on(\"gui.render\")(s){gui.follow(\"CheSt\",x:-600,y:700,z:12,near:-1,far:9000,fadeIn:9999,fadeOut:-3,seconds:6,"
-			+ "walls:true,aim:true,self:true,first:true,spectating:true,limit:80,scale:10000,minimum:0,maximum:10,fixed:true,margin:4000) "
+			+ "walls:true,aim:true,self:true,first:true,spectating:true,limit:80,scale:10000,minimum:0,maximum:10,fixed:true,margin:4000,offscreen:true) "
 			+ "gui.text(gui.project(\"distance\")+\":\"+gui.project(\"aimed\")+\":\"+gui.project(\"clear\"),\"\",\"info\")}";
 		var program = SBCompiler.Compile( SBCompiler.Compile( source ).GuiSource );
 		var run = new SBGuiRun( program, program.Gui.Surfaces["plate"], new SBGuiState(), new SBGuiReadout() );
@@ -13,7 +13,7 @@ public static class SBFollowTests
 		var o = run.Follow;
 		if ( o.Point != "chest" || o.X != -512f || o.Y != 512f || o.Z != 12f || o.Near != 0f || o.Far != 8192f || o.FadeIn != 8192f || o.FadeOut != 0f
 			|| o.Seconds != 5f || o.Limit != 64 || o.Margin != 2048f || o.Scale != 8192f || o.Minimum != 0.1f || o.MaximumScale != 4f
-			|| !o.Walls || !o.Self || !o.First || !o.Spectating || !o.Aim || !o.Fixed ) failures.Add( "Follow options were lost or not clamped by the display VM." );
+			|| !o.Walls || !o.Self || !o.First || !o.Spectating || !o.Aim || !o.Fixed || !o.Offscreen ) failures.Add( "Follow options were lost or not clamped by the display VM." );
 		if ( run.Tree.Nodes["info"].Text != "::" ) failures.Add( "A detached surface received a projection." );
 		var p = new SBFollowProjection();
 		p.Locate( 290f, 30f, 800f, 600f, 240f, true, false, o );
@@ -52,6 +52,8 @@ public static class SBFollowTests
 
 	static void Selection( List<string> failures )
 	{
+		if ( SBFollowSelection.ScreenLayer( true ) != 50 || SBFollowSelection.ScreenLayer( false ) != 118 )
+			failures.Add( "Followed surfaces crossed the game HUD, or the ordinary module layer moved with them." );
 		var list = new SBFollowSelection();
 		for ( int i = 255; i >= 0; i-- ) list.Offer( i, i, 1, 32 );
 		list.Finish();
@@ -140,6 +142,15 @@ public static class SBFollowTests
 		if ( !p.Locate( -130f, 60f, 800f, 600f, 100f, true, false, o ) || p.X != -130f
 			|| p.Locate( -390f, 60f, 800f, 600f, 100f, true, false, o ) || p.Locate( -90f, 60f, 800f, 600f, 100f, false, false, o ) )
 			failures.Add( "A partially visible callout was clipped at the attachment point or drawn behind the camera." );
+		o.Offscreen = true;
+		p.Locate( 50f, 60f, 800f, 600f, 100f, true, false, o );
+		p.Sight( true, 0, 1 );
+		p.Step( o, true, 1f );
+		if ( !p.Locate( -3200f, 60f, 800f, 600f, 100f, true, false, o ) || !p.Step( o, true, 0f ) || p.Read( "x" ) != "-3200"
+			|| !p.Locate( 7500f, -4000f, 800f, 600f, 100f, true, false, o ) || !p.Clear || p.Alpha != 1f
+			|| p.Locate( 7500f, 60f, 800f, 600f, 301f, true, false, o ) || p.Locate( 7500f, 60f, 800f, 600f, 100f, false, false, o )
+			|| p.Locate( float.NaN, 60f, 800f, 600f, 100f, true, false, o ) || p.Read( "x" ) != "" )
+			failures.Add( "An in-front attachment blinked at the edge, or bypassed distance/camera guards." );
 	}
 
 	public static List<string> Run()
