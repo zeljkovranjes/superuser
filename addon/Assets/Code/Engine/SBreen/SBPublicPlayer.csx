@@ -9,14 +9,16 @@ public sealed class SBPublicPlayer
 	SuperuserRankResolver _resolver;
 	string _membership, _rank, _role;
 	string _source, _title, _display, _nameStyle, _labelStyle;
-	int _labels = -1;
+	int _labels = -1, _titles = -1;
 	long _nextMinute;
 	string _played;
 
-	public bool Ranks( SuperuserHostState state )
+	// A rank can be renamed without anyone's rank changing.
+	public bool Ranks( SuperuserHostState state, int labels )
 	{
-		if ( _resolver == state.Resolver ) return false;
+		if ( _resolver == state.Resolver && _titles == labels ) return false;
 		_resolver = state.Resolver;
+		_titles = labels;
 		var membership = SBPublicRow.Roles( _resolver, state.Data.Ranks, Id );
 		var role = _resolver.RankGroup( Id );
 		var rank = SuperuserMenuJson.Title( state, role );
@@ -57,7 +59,7 @@ public sealed class SBPublicPlayer
 		Row.Begin();
 		if ( keys.Ranks )
 		{
-			Ranks( state );
+			Ranks( state, host.LabelVersion );
 			if ( keys.Role ) Row.Values["role"] = _role;
 			if ( keys.Roles ) Row.Values["roles"] = _membership;
 			if ( keys.Rank ) Row.Values["rank"] = _rank;

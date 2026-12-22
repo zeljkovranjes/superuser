@@ -11,6 +11,7 @@ public sealed class SBDocumentStore
 	Dictionary<Guid, int> _editors = new Dictionary<Guid, int>();
 	Dictionary<Guid, int> _choiceRevisions = new Dictionary<Guid, int>();
 	SuperuserRankResolver _authority;
+	int _titles = -1;
 	string _choiceText;
 	List<string> _choices;
 	int _choiceRevision;
@@ -162,9 +163,12 @@ public sealed class SBDocumentStore
 	void Choices( SBHub hub, SBDesignLane lane )
 	{
 		var state = _script.State;
-		if ( _authority != state.Resolver )
+		// A rank can be renamed without a new resolver.
+		var titles = SuperuserHost.Find( hub.Scene )?.LabelVersion ?? 0;
+		if ( _authority != state.Resolver || _titles != titles )
 		{
 			_authority = state.Resolver;
+			_titles = titles;
 			var names = new Dictionary<string, string>();
 			foreach ( var id in SuperuserMenuRankLists.Ids( state ) ) names[id] = SuperuserMenuJson.Title( state, id );
 			var text = SBWorkbenchChoices.Encode( names, state.KnownPermissions() );

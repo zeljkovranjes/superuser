@@ -124,7 +124,7 @@ public sealed class SBPublicSamples
 			if ( !_previous.Contains( subject.Ticket ) ) subject.Row.SentRevision = -1;
 			Visible.Add( subject );
 			VisibleRows[subject.Id] = subject.Row;
-			if ( Keys.Ranks && subject.Ranks( state ) )
+			if ( Keys.Ranks && subject.Ranks( state, host.LabelVersion ) )
 			{
 				Withhold( connection.Id, "role" );
 				Withhold( connection.Id, "roles" );
