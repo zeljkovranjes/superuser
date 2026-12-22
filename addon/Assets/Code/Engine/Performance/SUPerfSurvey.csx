@@ -397,7 +397,8 @@ public sealed class SUPerfSurvey
 
 	}
 
-	public JsonArray Rows( List<SUPerfTarget> entries, int limit, SUPerfLease lease )
+	/// <summary>The top rows for a spike, with the private keys that later decide who may see them.</summary>
+	public JsonArray Rows( List<SUPerfTarget> entries, int limit )
 	{
 		var array = new JsonArray();
 		foreach ( var entry in entries )
@@ -408,15 +409,12 @@ public sealed class SUPerfSurvey
 				var row = new JsonObject();
 				row["name"] = JsonValue.Create( entry.Name );
 				row["instances"] = JsonValue.Create( entry.Total );
-				row["avgMs"] = null;
-				row["peakMs"] = null;
-				row["budgetPct"] = null;
 				array.Add( row );
 				continue;
 			}
-			if ( entry.Hidden( _state ) || entry.Kind == "player" && !entry.Player.IsActive ) continue;
-			var item = entry.Row( Ownership, Awake, lease?.Offer( entry ) );
-			if ( lease is null && entry.Subjects is not null )
+			if ( entry.Hidden( _state ) || entry.Kind == "player" && (!entry.Player.IsActive || entry.Total == 0) ) continue;
+			var item = entry.Row( Ownership, Awake, null );
+			if ( entry.Subjects is not null )
 			{
 				var subjects = new JsonArray();
 				foreach ( var id in entry.Subjects ) subjects.Add( JsonValue.Create( id ) );

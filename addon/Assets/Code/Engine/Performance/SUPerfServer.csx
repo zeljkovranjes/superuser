@@ -338,8 +338,9 @@ public sealed class SUPerfServer
 		var offset = Survey.Time - spike["at"].GetValue<double>();
 		spike["scanOffsetSec"] = JsonValue.Create( Math.Round( offset, 3 ) );
 		spike["change"] = _previousScan is null || Survey.Time - _previousScan.Time > 10 || Survey.Limited || _previousScan.Limited ? null : JsonValue.Create( Survey.Entities - _previousScan.Entities );
-		spike["models"] = Survey.Rows( Survey.Models, 3, null );
-		if ( Survey.Clusters.Count > 0 && SUPerfReason.LikelyPile( spike["part"].ToString(), Survey.Clusters[0].Awake, Survey.Awake, Survey.Limited, offset ) )
+		spike["models"] = Survey.Rows( Survey.Models, 3 );
+		// Its owner may have vanished since the scan began.
+		if ( Survey.Clusters.Count > 0 && !Survey.Clusters[0].Hidden( host.State ) && SUPerfReason.LikelyPile( spike["part"].ToString(), Survey.Clusters[0].Awake, Survey.Awake, Survey.Limited, offset ) )
 		{
 			var pile = Survey.Clusters[0];
 			spike["likelyPile"] = JsonValue.Create( pile.Name );
@@ -348,11 +349,9 @@ public sealed class SUPerfServer
 		spike["awake"] = JsonValue.Create( Survey.Awake );
 		spike["total"] = JsonValue.Create( Survey.Entities );
 		spike["limited"] = JsonValue.Create( Survey.Limited );
-		spike["clusters"] = Survey.Rows( Survey.Clusters, 3, null );
-		spike["players"] = Survey.Rows( Survey.Players, 3, null );
-		var owners = spike["players"] as JsonArray;
-		while ( owners.Count > 0 && owners[owners.Count - 1]["total"].GetValue<int>() == 0 ) owners.RemoveAt( owners.Count - 1 );
-		spike["components"] = Survey.Rows( Survey.Components, 5, null );
+		spike["clusters"] = Survey.Rows( Survey.Clusters, 3 );
+		spike["players"] = Survey.Rows( Survey.Players, 3 );
+		spike["components"] = Survey.Rows( Survey.Components, 5 );
 		Store( host, spike, Survey.Awake );
 	}
 

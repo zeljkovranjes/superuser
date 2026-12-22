@@ -39,9 +39,10 @@ public static class SUPerfActions
 		}
 		if ( target is null || target.Hidden( state ) || state.IsMigrated || host.Scene.IsLoading || !Current( host, actor, target, permission ) )
 		{
+			// A vanished player has to read like one who left.
 			var reason = permission == "" || !state.Has( actor, permission ) ? "Permission denied." :
 				lease is not null && now - lease.LastAction < 0.25 ? "Please wait before trying again." :
-				target is not null && target.Kind == "player" && state.FindPlayer( target.Key ) == target.Player ? "Protected by rank immunity." : "Selection expired. Select a current row.";
+				target is not null && target.Kind == "player" && !target.Hidden( state ) && state.FindPlayer( target.Key ) == target.Player ? "Protected by rank immunity." : "Selection expired. Select a current row.";
 			state.AuditRefusal( SUPerfPolicy.Refusal( actor, verb ), actor, caller.DisplayName, "performance", SBChatText.Clean( verb, 24 ), null, reason );
 			state.Notify( host, caller, "Performance: " + reason );
 			return;
