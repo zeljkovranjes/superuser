@@ -1,4 +1,4 @@
-/// <summary>Engine-free trigger-pull resolver. Joins fired, damage and death in any order, merges pellets and resolves body zones.</summary>
+/// <summary>Engine-free trigger-pull resolver and batch summarizer. Joins fired, damage and death in any order, merges pellets and resolves body zones.</summary>
 public sealed class SBCombatPull
 {
 	public const int FlagShot = 1;
@@ -9,6 +9,7 @@ public sealed class SBCombatPull
 	public const int FlagAirborne = 32;
 	public const int FlagThroughWorld = 64;
 	public const int FlagExplosive = 128;
+	public const int FlagContact = 256;
 
 	public double Time;
 	public string Shooter = "";
@@ -26,11 +27,13 @@ public sealed class SBCombatPull
 	public bool Opening;
 	public bool Explosive;
 	public bool Shot;
+	public bool InContact;
 	public double Ttk = -1.0;
 
 	public int Flags => (Shot ? FlagShot : 0) | (Target != "" ? FlagHit : 0) | (Kill ? FlagKill : 0)
 		| (Opening ? FlagOpening : 0) | (Moving ? FlagMoving : 0) | (Airborne ? FlagAirborne : 0)
-		| (ThroughWorld ? FlagThroughWorld : 0) | (Explosive ? FlagExplosive : 0);
+		| (ThroughWorld ? FlagThroughWorld : 0) | (Explosive ? FlagExplosive : 0)
+		| (InContact ? FlagContact : 0);
 
 	public string Field( string name )
 	{
@@ -53,6 +56,7 @@ public sealed class SBCombatPull
 			case "explosive": return Explosive ? "true" : "false";
 			case "shot": return Shot ? "true" : "false";
 			case "hit": return Target != "" ? "true" : "false";
+			case "inContact": return InContact ? "true" : "false";
 			case "flags": return SuperuserArgumentParser.Whole( Flags );
 			case "record":
 				return SBDatasets.Pack( new List<string>
@@ -81,6 +85,197 @@ public sealed class SBCombatPull
 	}
 }
 
+/// <summary>Generic per-(shooter, weapon) batch rollup of resolved trigger pulls, preserving exact zone, kill-turn and victim details.</summary>
+public sealed class SBCombatSummary
+{
+	public string Shooter = "";
+	public string WeaponId = "";
+	public string WeaponName = "";
+	public bool Explosive;
+	public int Shots;
+	public int OpeningShots;
+	public int ContactShots;
+	public int ContactOpeningShots;
+	public int Hits;
+	public int OpeningHits;
+	public double Damage;
+	public double DistanceSum;
+	public int MovingHits;
+	public int MovingHeadHits;
+	public int ThroughWorldHits;
+	public int Kills;
+	public double TtkSum;
+	public int TtkCount;
+	public int[] Zones = new int[9];
+	public int[] OpenZones = new int[9];
+	public int[] FollowZones = new int[9];
+	public List<double> KillTurns = new List<double>();
+	public List<string> KillVictims = new List<string>();
+	public List<string> Victims = new List<string>();
+	public List<int> VictimHits = new List<int>();
+	public List<int> VictimHeads = new List<int>();
+
+	public void Add( SBCombatPull pull )
+	{
+		if ( pull is null ) return;
+		if ( Shooter == "" ) Shooter = pull.Shooter;
+		if ( WeaponId == "" ) WeaponId = pull.WeaponId;
+		if ( (WeaponName == "" || WeaponName == "Unknown") && pull.WeaponName != "" ) WeaponName = pull.WeaponName;
+		Explosive |= pull.Explosive;
+
+		var isHit = pull.Target != "";
+		if ( pull.Shot && !pull.Explosive )
+		{
+			Shots++;
+			if ( pull.Opening ) OpeningShots++;
+			if ( pull.InContact || isHit )
+			{
+				ContactShots++;
+				if ( pull.Opening ) ContactOpeningShots++;
+			}
+		}
+		if ( !isHit ) return;
+
+		Hits++;
+		Damage += pull.Damage;
+		DistanceSum += pull.Distance;
+		if ( pull.Opening && !pull.Explosive ) OpeningHits++;
+		if ( pull.Moving || pull.Airborne )
+		{
+			MovingHits++;
+			if ( pull.Zone == 0 ) MovingHeadHits++;
+		}
+		if ( pull.ThroughWorld ) ThroughWorldHits++;
+
+		var z = pull.Zone >= 0 && pull.Zone < 9 ? pull.Zone : 8;
+		Zones[z]++;
+		if ( pull.Opening ) OpenZones[z]++;
+		else FollowZones[z]++;
+
+		if ( !pull.Explosive )
+		{
+			var vidx = Victims.IndexOf( pull.Target );
+			if ( vidx >= 0 )
+			{
+				VictimHits[vidx]++;
+				if ( z == 0 ) VictimHeads[vidx]++;
+			}
+			else if ( Victims.Count < SBVm.MaximumItems )
+			{
+				Victims.Add( pull.Target );
+				VictimHits.Add( 1 );
+				VictimHeads.Add( z == 0 ? 1 : 0 );
+			}
+		}
+
+		if ( pull.Kill )
+		{
+			Kills++;
+			if ( pull.Ttk >= 0.0 ) { TtkSum += pull.Ttk; TtkCount++; }
+			if ( KillTurns.Count < SBVm.MaximumItems ) KillTurns.Add( Math.Round( pull.Turn, 1 ) );
+			if ( KillVictims.Count < SBVm.MaximumItems ) KillVictims.Add( pull.Target );
+		}
+	}
+
+	static string PackInts( int[] arr )
+	{
+		var any = false;
+		for ( int i = 0; i < arr.Length; i++ ) if ( arr[i] != 0 ) { any = true; break; }
+		if ( !any ) return "";
+		var list = new List<string>( arr.Length );
+		for ( int i = 0; i < arr.Length; i++ ) list.Add( SuperuserArgumentParser.Whole( arr[i] ) );
+		return SBDatasets.Pack( list );
+	}
+
+	static string PackZones27( int[] total, int[] open, int[] follow )
+	{
+		var list = new List<string>( 27 );
+		for ( int i = 0; i < 9; i++ ) list.Add( SuperuserArgumentParser.Whole( total[i] ) );
+		for ( int i = 0; i < 9; i++ ) list.Add( SuperuserArgumentParser.Whole( open[i] ) );
+		for ( int i = 0; i < 9; i++ ) list.Add( SuperuserArgumentParser.Whole( follow[i] ) );
+		return SBDatasets.Pack( list );
+	}
+
+	string PackTotals( bool contactOnly )
+	{
+		return SBDatasets.Pack( new List<string>
+		{
+			SuperuserArgumentParser.Whole( contactOnly ? ContactShots : Shots ),
+			SuperuserArgumentParser.Whole( contactOnly ? ContactOpeningShots : OpeningShots ),
+			SuperuserArgumentParser.Whole( Hits ),
+			SuperuserArgumentParser.Format( Math.Round( Damage, 1 ) ),
+			SuperuserArgumentParser.Format( Math.Round( DistanceSum, 1 ) ),
+			SuperuserArgumentParser.Whole( OpeningHits ),
+			SuperuserArgumentParser.Whole( MovingHits ),
+			SuperuserArgumentParser.Whole( MovingHeadHits ),
+			SuperuserArgumentParser.Whole( ThroughWorldHits ),
+			SuperuserArgumentParser.Whole( Kills ),
+			SuperuserArgumentParser.Format( Math.Round( TtkSum, 2 ) ),
+			SuperuserArgumentParser.Whole( TtkCount )
+		} );
+	}
+
+	public string Field( string name )
+	{
+		switch ( name )
+		{
+			case "shooter": return Shooter;
+			case "weapon": return WeaponId;
+			case "weaponName": return WeaponName;
+			case "explosive": return Explosive ? "true" : "false";
+			case "totals": return PackTotals( true );
+			case "allTotals": return PackTotals( false );
+			case "zones": return Hits > 0 ? PackZones27( Zones, OpenZones, FollowZones ) : "";
+			case "zoneTotals": return Hits > 0 ? PackInts( Zones ) : "";
+			case "openZones": return Hits > 0 ? PackInts( OpenZones ) : "";
+			case "followZones": return Hits > 0 ? PackInts( FollowZones ) : "";
+			case "killTurns":
+				if ( KillTurns.Count == 0 ) return "";
+				var kt = new List<string>( KillTurns.Count );
+				for ( int i = 0; i < KillTurns.Count; i++ ) kt.Add( SuperuserArgumentParser.Format( KillTurns[i] ) );
+				return SBDatasets.Pack( kt );
+			case "killVictims":
+				return KillVictims.Count == 0 ? "" : SBDatasets.Pack( KillVictims );
+			case "victims":
+				return Victims.Count == 0 ? "" : SBDatasets.Pack( Victims );
+			case "victimHits":
+				if ( VictimHits.Count == 0 ) return "";
+				var vh = new List<string>( VictimHits.Count );
+				for ( int i = 0; i < VictimHits.Count; i++ ) vh.Add( SuperuserArgumentParser.Whole( VictimHits[i] ) );
+				return SBDatasets.Pack( vh );
+			case "victimHeads":
+				if ( VictimHeads.Count == 0 ) return "";
+				var vhd = new List<string>( VictimHeads.Count );
+				for ( int i = 0; i < VictimHeads.Count; i++ ) vhd.Add( SuperuserArgumentParser.Whole( VictimHeads[i] ) );
+				return SBDatasets.Pack( vhd );
+			default: return "";
+		}
+	}
+
+	public double NumberField( string name )
+	{
+		switch ( name )
+		{
+			case "shots": return Shots;
+			case "openingShots": return OpeningShots;
+			case "contactShots": return ContactShots;
+			case "contactOpeningShots": return ContactOpeningShots;
+			case "hits": return Hits;
+			case "openingHits": return OpeningHits;
+			case "damage": return Damage;
+			case "distanceSum": return DistanceSum;
+			case "movingHits": return MovingHits;
+			case "movingHeadHits": return MovingHeadHits;
+			case "throughWorldHits": return ThroughWorldHits;
+			case "kills": return Kills;
+			case "ttkSum": return TtkSum;
+			case "ttkCount": return TtkCount;
+			case "victimCount": return Victims.Count;
+			default: return 0.0;
+		}
+	}
+}
+
 public sealed class SBCombatPulls
 {
 	public const double SettleWindow = 0.10;
@@ -91,10 +286,12 @@ public sealed class SBCombatPulls
 	public const double OpeningIdle = 2.0;
 	public const double OpeningAfterKill = 0.5;
 	public const double EngageTtl = 6.0;
-	public const int MaxPending = 512;
-	public const int MaxReady = 2048;
+	public const double ContactWindow = 4.0;
+	public const int MaxPending = 1024;
+	public const int MaxReady = 4096;
 	public const int MaxShooters = 256;
 	public const int MaxEngagements = 512;
+	public const int MaxSummaries = 1024;
 
 	sealed class PendingPull
 	{
@@ -106,6 +303,7 @@ public sealed class SBCombatPulls
 		public string Target = "";
 		public bool Shot;
 		public bool HasHit;
+		public bool InContact;
 		public double Damage;
 		public double Distance;
 		public double DistanceWeight;
@@ -137,13 +335,21 @@ public sealed class SBCombatPulls
 	}
 
 	List<PendingPull> _pending = new List<PendingPull>();
+	Dictionary<string, List<PendingPull>> _byShooter = new Dictionary<string, List<PendingPull>>();
 	List<SBCombatPull> _ready = new List<SBCombatPull>();
+	int _readyHead;
 	Dictionary<string, ShooterState> _shooters = new Dictionary<string, ShooterState>();
 	Dictionary<string, EngageState> _engagements = new Dictionary<string, EngageState>();
+	Dictionary<string, double> _contact = new Dictionary<string, double>();
+	Dictionary<string, SBCombatSummary> _summaryMap = new Dictionary<string, SBCombatSummary>();
+	List<string> _summaryOrder = new List<string>();
+	int _summaryHead;
 	double _lastPrune;
 
-	public int ReadyCount => _ready.Count;
+	public int ReadyCount => _ready.Count - _readyHead;
 	public int PendingCount => _pending.Count;
+	public int SummaryCount => _summaryOrder.Count - _summaryHead;
+	public int Dropped { get; private set; }
 
 	static readonly string[] ZoneNames = new[] { "head", "neck", "chest", "stomach", "left_arm", "right_arm", "left_leg", "right_leg", "other" };
 
@@ -273,6 +479,36 @@ public sealed class SBCombatPulls
 		return opening;
 	}
 
+	bool InPvpContact( string playerId, double now )
+	{
+		return _contact.ContainsKey( playerId ) && (now - _contact[playerId]) <= ContactWindow && now >= _contact[playerId];
+	}
+
+	void TouchContact( string playerId, double now )
+	{
+		if ( string.IsNullOrEmpty( playerId ) ) return;
+		if ( !_contact.ContainsKey( playerId ) && _contact.Count >= MaxShooters ) PruneContact( now );
+		if ( !_contact.ContainsKey( playerId ) && _contact.Count >= MaxShooters ) _contact.Clear();
+		_contact[playerId] = now;
+	}
+
+	void PruneContact( double now )
+	{
+		if ( _contact.Count == 0 ) return;
+		List<string> drop = null;
+		foreach ( var key in _contact.Keys )
+			if ( now - _contact[key] > ContactWindow * 2.0 ) (drop ??= new List<string>()).Add( key );
+		if ( drop is not null ) foreach ( var k in drop ) _contact.Remove( k );
+	}
+
+	void AddPending( PendingPull p )
+	{
+		if ( _pending.Count >= MaxPending ) FinalizeIndex( 0 );
+		_pending.Add( p );
+		if ( !_byShooter.ContainsKey( p.Shooter ) ) _byShooter[p.Shooter] = new List<PendingPull>( 4 );
+		_byShooter[p.Shooter].Add( p );
+	}
+
 	static string CleanWeaponId( string id, string name, bool explosive )
 	{
 		if ( !string.IsNullOrEmpty( id ) ) return SBChatText.Clean( id, 128 );
@@ -298,24 +534,27 @@ public sealed class SBCombatPulls
 		var turn = double.IsFinite( turnDeg ) && turnDeg >= 0.0 ? turnDeg : 0.0;
 
 		// Attach to an existing damage-first pull (e.g. Damage -> Death -> Fired on one-shot kill).
-		for ( int i = 0; i < _pending.Count; i++ )
+		if ( _byShooter.ContainsKey( shooter ) )
 		{
-			var p = _pending[i];
-			if ( p.Shooter != shooter || p.WeaponId != wid || p.Shot ) continue;
-			if ( now - p.OpenedAt > MatchDamageFirstWindow || p.OpenedAt - now > MatchDamageFirstWindow ) continue;
-			p.Shot = true;
-			p.Explosive |= exp;
-			if ( p.WeaponName == "" || p.WeaponName == "Unknown" ) p.WeaponName = wname;
-			if ( !p.Moving && moving ) p.Moving = true;
-			if ( !p.Airborne && airborne ) p.Airborne = true;
-			if ( turn > p.Turn ) p.Turn = turn;
-			return;
+			var list = _byShooter[shooter];
+			for ( int i = 0; i < list.Count; i++ )
+			{
+				var p = list[i];
+				if ( p.WeaponId != wid || p.Shot ) continue;
+				if ( now - p.OpenedAt > MatchDamageFirstWindow || p.OpenedAt - now > MatchDamageFirstWindow ) continue;
+				p.Shot = true;
+				p.Explosive |= exp;
+				if ( p.WeaponName == "" || p.WeaponName == "Unknown" ) p.WeaponName = wname;
+				if ( !p.Moving && moving ) p.Moving = true;
+				if ( !p.Airborne && airborne ) p.Airborne = true;
+				if ( turn > p.Turn ) p.Turn = turn;
+				return;
+			}
 		}
 
-		if ( _pending.Count >= MaxPending ) FinalizeIndex( 0 );
 		var state = Shooter( shooter );
 		var opening = ComputeOpening( state, wid, now );
-		_pending.Add( new PendingPull
+		AddPending( new PendingPull
 		{
 			OpenedAt = now,
 			HitTime = now,
@@ -323,6 +562,7 @@ public sealed class SBCombatPulls
 			WeaponId = wid,
 			WeaponName = wname,
 			Shot = true,
+			InContact = InPvpContact( shooter, now ),
 			Moving = moving,
 			Airborne = airborne,
 			Turn = turn,
@@ -342,38 +582,46 @@ public sealed class SBCombatPulls
 		var dist = double.IsFinite( distance ) && distance >= 0.0 ? distance : 0.0;
 		var turn = double.IsFinite( turnDeg ) && turnDeg >= 0.0 ? turnDeg : 0.0;
 
-		if ( isPlayer ) TouchEngagement( shooter, victim, now );
-
-		PendingPull target = null;
-
-		// 1. Prefer oldest fired-but-unhit pull for (shooter, weaponId) so two bullets in one frame match 1-to-1.
-		for ( int i = 0; i < _pending.Count; i++ )
+		if ( isPlayer )
 		{
-			var p = _pending[i];
-			if ( p.Shooter != shooter || p.WeaponId != wid || !p.Shot || p.HasHit ) continue;
-			if ( now - p.OpenedAt > MatchShotWindow || p.OpenedAt - now > MatchShotWindow ) continue;
-			target = p;
-			break;
+			TouchEngagement( shooter, victim, now );
+			TouchContact( shooter, now );
+			TouchContact( victim, now );
 		}
 
-		// 2. Otherwise merge pellets onto the most recent hit pull within the pellet window.
-		if ( target is null )
+		PendingPull target = null;
+		var list = _byShooter.ContainsKey( shooter ) ? _byShooter[shooter] : null;
+
+		if ( list is not null )
 		{
-			for ( int i = _pending.Count - 1; i >= 0; i-- )
+			// 1. Prefer oldest fired-but-unhit pull for (shooter, weaponId) so two bullets in one frame match 1-to-1.
+			for ( int i = 0; i < list.Count; i++ )
 			{
-				var p = _pending[i];
-				if ( p.Shooter != shooter || p.WeaponId != wid || !p.HasHit ) continue;
-				if ( now - p.HitTime > PelletWindow || p.HitTime - now > PelletWindow ) continue;
-				if ( isPlayer && p.Target != "" && p.Target != victim ) continue;
+				var p = list[i];
+				if ( p.WeaponId != wid || !p.Shot || p.HasHit ) continue;
+				if ( now - p.OpenedAt > MatchShotWindow || p.OpenedAt - now > MatchShotWindow ) continue;
 				target = p;
 				break;
+			}
+
+			// 2. Otherwise merge pellets onto the most recent hit pull within the pellet window.
+			if ( target is null )
+			{
+				for ( int i = list.Count - 1; i >= 0; i-- )
+				{
+					var p = list[i];
+					if ( p.WeaponId != wid || !p.HasHit ) continue;
+					if ( now - p.HitTime > PelletWindow || p.HitTime - now > PelletWindow ) continue;
+					if ( isPlayer && p.Target != "" && p.Target != victim ) continue;
+					target = p;
+					break;
+				}
 			}
 		}
 
 		// 3. Otherwise open a damage-first pull (one-shot kill before Fired, or projectile/explosive hit without Fired).
 		if ( target is null )
 		{
-			if ( _pending.Count >= MaxPending ) FinalizeIndex( 0 );
 			var state = Shooter( shooter );
 			var opening = ComputeOpening( state, wid, now );
 			target = new PendingPull
@@ -384,13 +632,14 @@ public sealed class SBCombatPulls
 				WeaponId = wid,
 				WeaponName = wname,
 				Shot = false,
+				InContact = isPlayer,
 				Moving = moving,
 				Airborne = airborne,
 				Turn = turn,
 				Opening = opening,
 				Explosive = exp
 			};
-			_pending.Add( target );
+			AddPending( target );
 		}
 
 		target.HasHit = true;
@@ -398,6 +647,7 @@ public sealed class SBCombatPulls
 		target.Explosive |= exp;
 		if ( isPlayer )
 		{
+			target.InContact = true;
 			target.Target = victim;
 			target.Damage += amount;
 			if ( dist > 0.0 )
@@ -427,27 +677,33 @@ public sealed class SBCombatPulls
 		if ( !string.IsNullOrEmpty( killer ) && killer != victim )
 		{
 			if ( _shooters.ContainsKey( killer ) ) _shooters[killer].LastWasKill = true;
+			TouchContact( killer, now );
+			TouchContact( victim, now );
 
 			// Attach kill to matching pending pull WITHOUT closing it, so a trailing Fired still joins.
 			PendingPull match = null;
-			for ( int i = _pending.Count - 1; i >= 0; i-- )
+			var list = _byShooter.ContainsKey( killer ) ? _byShooter[killer] : null;
+			if ( list is not null )
 			{
-				var p = _pending[i];
-				if ( p.Shooter != killer || p.Target != victim ) continue;
-				if ( now - p.HitTime > DeathWindow ) continue;
-				if ( wid != "" && p.WeaponId != wid ) continue;
-				match = p;
-				break;
-			}
-			if ( match is null )
-			{
-				for ( int i = _pending.Count - 1; i >= 0; i-- )
+				for ( int i = list.Count - 1; i >= 0; i-- )
 				{
-					var p = _pending[i];
-					if ( p.Shooter != killer || p.Target != victim ) continue;
+					var p = list[i];
+					if ( p.Target != victim ) continue;
 					if ( now - p.HitTime > DeathWindow ) continue;
+					if ( wid != "" && p.WeaponId != wid ) continue;
 					match = p;
 					break;
+				}
+				if ( match is null )
+				{
+					for ( int i = list.Count - 1; i >= 0; i-- )
+					{
+						var p = list[i];
+						if ( p.Target != victim ) continue;
+						if ( now - p.HitTime > DeathWindow ) continue;
+						match = p;
+						break;
+					}
 				}
 			}
 			if ( match is not null )
@@ -460,7 +716,6 @@ public sealed class SBCombatPulls
 			}
 
 			// Fallback: death with no preceding damage event (e.g. instant kill outside damage hook).
-			if ( _pending.Count >= MaxPending ) FinalizeIndex( 0 );
 			var finalWid = CleanWeaponId( weaponId, weaponName, exp );
 			var finalName = CleanWeaponName( weaponId, weaponName, exp );
 			var state = Shooter( killer );
@@ -477,6 +732,7 @@ public sealed class SBCombatPulls
 				Target = victim,
 				Shot = false,
 				HasHit = true,
+				InContact = true,
 				Kill = true,
 				Opening = opening,
 				Explosive = exp,
@@ -484,7 +740,7 @@ public sealed class SBCombatPulls
 				FirstZone = zone
 			};
 			pNew.ZoneDamage[zone] = 1.0;
-			_pending.Add( pNew );
+			AddPending( pNew );
 		}
 		ClearVictimEngagements( victim );
 	}
@@ -535,27 +791,44 @@ public sealed class SBCombatPulls
 
 	public void Step( double now )
 	{
-		for ( int i = 0; i < _pending.Count; )
+		var write = 0;
+		for ( int i = 0; i < _pending.Count; i++ )
 		{
-			if ( now - _pending[i].OpenedAt >= SettleWindow ) FinalizeIndex( i );
-			else i++;
+			var p = _pending[i];
+			if ( now - p.OpenedAt >= SettleWindow ) FinalizePull( p );
+			else _pending[write++] = p;
 		}
+		if ( write < _pending.Count ) _pending.RemoveRange( write, _pending.Count - write );
 		if ( now - _lastPrune >= 5.0 )
 		{
 			_lastPrune = now;
 			PruneEngagements( now );
+			PruneContact( now );
 		}
 	}
 
 	public void FlushAll()
 	{
-		while ( _pending.Count > 0 ) FinalizeIndex( 0 );
+		for ( int i = 0; i < _pending.Count; i++ ) FinalizePull( _pending[i] );
+		_pending.Clear();
+		_byShooter.Clear();
 	}
 
 	void FinalizeIndex( int index )
 	{
 		var p = _pending[index];
 		_pending.RemoveAt( index );
+		FinalizePull( p );
+	}
+
+	void FinalizePull( PendingPull p )
+	{
+		if ( _byShooter.ContainsKey( p.Shooter ) )
+		{
+			var list = _byShooter[p.Shooter];
+			list.Remove( p );
+			if ( list.Count == 0 ) _byShooter.Remove( p.Shooter );
+		}
 		if ( !p.Shot && p.Target == "" ) return;
 		var zone = -1;
 		if ( p.Target != "" )
@@ -591,29 +864,138 @@ public sealed class SBCombatPulls
 			Opening = p.Opening,
 			Explosive = p.Explosive,
 			Shot = p.Shot,
+			InContact = p.InContact || p.Target != "",
 			Ttk = p.Kill ? Math.Round( Math.Max( 0.0, p.Ttk ), 3 ) : -1.0
 		};
-		if ( _ready.Count >= MaxReady ) _ready.RemoveAt( 0 );
+		if ( ReadyCount >= MaxReady )
+		{
+			_readyHead++;
+			Dropped++;
+			CompactReady();
+		}
 		_ready.Add( record );
+	}
+
+	void CompactReady()
+	{
+		if ( _readyHead == 0 ) return;
+		if ( _readyHead >= _ready.Count ) { _ready.Clear(); _readyHead = 0; }
+		else if ( _readyHead >= 256 ) { _ready.RemoveRange( 0, _readyHead ); _readyHead = 0; }
 	}
 
 	public int TakeBatch( List<SBCombatPull> dest, int maxCount )
 	{
 		dest.Clear();
-		if ( _ready.Count == 0 || maxCount <= 0 ) return 0;
-		var take = Math.Min( _ready.Count, maxCount );
-		for ( int i = 0; i < take; i++ ) dest.Add( _ready[i] );
-		_ready.RemoveRange( 0, take );
+		var avail = ReadyCount;
+		if ( avail == 0 || maxCount <= 0 ) return 0;
+		var take = Math.Min( avail, maxCount );
+		for ( int i = 0; i < take; i++ ) dest.Add( _ready[_readyHead + i] );
+		_readyHead += take;
+		CompactReady();
 		return take;
+	}
+
+	void CompactSummaries()
+	{
+		if ( _summaryHead == 0 ) return;
+		if ( _summaryHead >= _summaryOrder.Count )
+		{
+			_summaryOrder.Clear();
+			_summaryHead = 0;
+			return;
+		}
+		if ( _summaryHead >= 128 && _summaryHead * 2 >= _summaryOrder.Count )
+		{
+			_summaryOrder.RemoveRange( 0, _summaryHead );
+			_summaryHead = 0;
+		}
+	}
+
+	public void SummarizePull( SBCombatPull pull )
+	{
+		if ( pull is null ) return;
+		var key = pull.Shooter + "\u001f" + pull.WeaponId;
+		if ( _summaryMap.ContainsKey( key ) )
+		{
+			_summaryMap[key].Add( pull );
+			return;
+		}
+		if ( SummaryCount >= MaxSummaries )
+		{
+			var old = _summaryOrder[_summaryHead++];
+			CompactSummaries();
+			_summaryMap.Remove( old );
+			Dropped++;
+		}
+		var group = new SBCombatSummary { Shooter = pull.Shooter, WeaponId = pull.WeaponId, WeaponName = pull.WeaponName };
+		group.Add( pull );
+		_summaryMap[key] = group;
+		_summaryOrder.Add( key );
+	}
+
+	public int DrainToSummaries()
+	{
+		var avail = ReadyCount;
+		if ( avail == 0 ) return 0;
+		for ( int i = _readyHead; i < _ready.Count; i++ ) SummarizePull( _ready[i] );
+		_ready.Clear();
+		_readyHead = 0;
+		return avail;
+	}
+
+	public int TakeSummaries( List<SBCombatSummary> dest, int maxGroups )
+	{
+		dest.Clear();
+		DrainToSummaries();
+		var avail = SummaryCount;
+		if ( avail == 0 || maxGroups <= 0 ) return 0;
+		var take = Math.Min( avail, maxGroups );
+		for ( int i = 0; i < take; i++ )
+		{
+			var key = _summaryOrder[_summaryHead++];
+			if ( _summaryMap.ContainsKey( key ) )
+			{
+				dest.Add( _summaryMap[key] );
+				_summaryMap.Remove( key );
+			}
+		}
+		CompactSummaries();
+		return dest.Count;
+	}
+
+	public static void SummarizeBatch( List<SBCombatPull> pulls, List<SBCombatSummary> dest )
+	{
+		dest.Clear();
+		if ( pulls is null || pulls.Count == 0 ) return;
+		var map = new Dictionary<string, SBCombatSummary>();
+		for ( int i = 0; i < pulls.Count; i++ )
+		{
+			var p = pulls[i];
+			var key = p.Shooter + "\u001f" + p.WeaponId;
+			if ( !map.ContainsKey( key ) )
+			{
+				var g = new SBCombatSummary { Shooter = p.Shooter, WeaponId = p.WeaponId, WeaponName = p.WeaponName };
+				map[key] = g;
+				dest.Add( g );
+			}
+			map[key].Add( p );
+		}
 	}
 
 	public void ForgetPlayer( string playerId )
 	{
 		if ( string.IsNullOrEmpty( playerId ) ) return;
 		_shooters.Remove( playerId );
-		for ( int i = _pending.Count - 1; i >= 0; i-- )
+		_contact.Remove( playerId );
+		if ( _byShooter.ContainsKey( playerId ) )
 		{
-			if ( _pending[i].Shooter == playerId ) FinalizeIndex( i );
+			var list = new List<PendingPull>( _byShooter[playerId] );
+			for ( int i = 0; i < list.Count; i++ )
+			{
+				_pending.Remove( list[i] );
+				FinalizePull( list[i] );
+			}
+			_byShooter.Remove( playerId );
 		}
 		if ( _engagements.Count > 0 )
 		{
@@ -627,8 +1009,14 @@ public sealed class SBCombatPulls
 	public void Clear()
 	{
 		_pending.Clear();
+		_byShooter.Clear();
 		_ready.Clear();
+		_readyHead = 0;
 		_shooters.Clear();
 		_engagements.Clear();
+		_contact.Clear();
+		_summaryMap.Clear();
+		_summaryOrder.Clear();
+		_summaryHead = 0;
 	}
 }

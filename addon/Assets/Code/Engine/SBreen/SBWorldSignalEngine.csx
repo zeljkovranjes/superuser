@@ -18,7 +18,7 @@ public sealed class SBWorldSignalEngine : SBWorldSignalGame
 	public static bool Interested( SBInstance script )
 	{
 		if ( script is null ) return false;
-		return script.ListensAfterRun( "combat.batch" )
+		return script.ListensAfterRun( "combat.batch" ) || script.ListensAfterRun( "combat.summary" )
 			|| script.ListensAfterRun( "combat.fired" ) || script.ListensAfterRun( "weapon.fired" )
 			|| script.ListensAfterRun( "combat.damage" ) || script.ListensAfterRun( "combat.strike" )
 			|| script.ListensAfterRun( "observe.hurt" ) || script.ListensAfterRun( "combat.died" )
@@ -29,10 +29,12 @@ public sealed class SBWorldSignalEngine : SBWorldSignalGame
 	{
 		Script = script;
 		Host = host;
-		WatchBatch = script.ListensAfterRun( "combat.batch" );
+		WatchBatch = script.ListensAfterRun( "combat.batch" ) || script.ListensAfterRun( "combat.summary" );
 		WatchFire = WatchBatch || script.ListensAfterRun( "combat.fired" ) || script.ListensAfterRun( "weapon.fired" );
 		_hub = SBWorldSignalEngineHub.Join( this );
 	}
+
+	public override void FlushCombat() => _hub?.FlushCombat();
 
 	public override void Stop()
 	{
@@ -187,6 +189,11 @@ public sealed class SBWorldSignalEngineHub : Component, Component.IDamageable.IE
 			if ( !hub._batchScripts.Contains( reader.Script ) ) hub._batchScripts.Add( reader.Script );
 		}
 		return hub;
+	}
+
+	public void FlushCombat()
+	{
+		if ( _combat is not null && _batchScripts.Count > 0 ) _combat.FlushNow( _batchScripts );
 	}
 
 	public void Leave( SBWorldSignalEngine reader )

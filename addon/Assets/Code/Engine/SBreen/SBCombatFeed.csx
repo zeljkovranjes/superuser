@@ -1,10 +1,13 @@
-/// <summary>Host-only combat trigger-pull collector and batched dispatcher. Zero cost when no module listens to combat.batch.</summary>
+/// <summary>Host-only combat trigger-pull collector and batched dispatcher. Zero cost when no module listens to combat.batch or combat.summary.</summary>
 public sealed class SBCombatFeed
 {
 	const double FlushInterval = 0.25;
+	const double SummaryFlushInterval = 1.0;
 	const double TurnWindow = 0.10;
 	const int MaxChunk = 8;
 	const int MaxChunksPerTick = 4;
+	const int MaxSummaryChunk = 2;
+	const int MaxSummaryChunksPerTick = 6;
 	const int EyeRingSize = 16;
 
 	sealed class EyeTrack
@@ -23,10 +26,14 @@ public sealed class SBCombatFeed
 	List<string> _gone = new List<string>();
 	List<SBCombatPull> _chunk = new List<SBCombatPull>( MaxChunk );
 	List<SBCombatPull> _visible = new List<SBCombatPull>( MaxChunk );
+	List<SBCombatSummary> _summaryChunk = new List<SBCombatSummary>( MaxSummaryChunk );
+	List<SBCombatSummary> _visibleSummary = new List<SBCombatSummary>( MaxSummaryChunk );
 	List<string> _tagScratch = new List<string>( 8 );
 	double _nextFlush;
+	double _nextSummaryFlush;
 	double _nextCleanup;
 	bool _draining;
+	bool _drainingSummary;
 
 	public SBCombatFeed( SuperuserHost host ) { _host = host; }
 
@@ -208,28 +215,106 @@ public sealed class SBCombatFeed
 		_pulls.RecordDeath( RealTime.NowDouble, vid, kid, weaponId, weaponName, bone ?? "", _tagScratch, false );
 	}
 
+	void ListenerModes( List<SBInstance> listeners, out bool wantBatch, out bool wantSummary )
+	{
+		wantBatch = false;
+		wantSummary = false;
+		for ( int i = 0; i < listeners.Count; i++ )
+		{
+			var script = listeners[i];
+			if ( script is null || script.Failed ) continue;
+			if ( script.Listens( "combat.batch" ) ) wantBatch = true;
+			if ( script.Listens( "combat.summary" ) ) wantSummary = true;
+		}
+	}
+
 	public void Tick( List<SBInstance> listeners )
 	{
 		if ( listeners.Count == 0 || !SuperuserHost.IsHostMachine() ) return;
 		var now = RealTime.NowDouble;
 		SamplePlayers( now );
 		_pulls.Step( now );
-		if ( !_draining )
+		ListenerModes( listeners, out var wantBatch, out var wantSummary );
+		if ( !wantBatch && !wantSummary ) return;
+
+		if ( wantBatch )
 		{
-			if ( now < _nextFlush ) return;
-			_nextFlush = now + FlushInterval;
-			if ( _pulls.ReadyCount == 0 ) return;
-			_draining = true;
+			if ( !_draining && now >= _nextFlush )
+			{
+				_nextFlush = now + FlushInterval;
+				if ( _pulls.ReadyCount > 0 ) _draining = true;
+			}
+			if ( _draining )
+			{
+				var chunks = 0;
+				while ( _pulls.ReadyCount > 0 && chunks < MaxChunksPerTick )
+				{
+					var count = _pulls.TakeBatch( _chunk, MaxChunk );
+					if ( count == 0 ) break;
+					Deliver( listeners, _chunk );
+					if ( wantSummary ) for ( int i = 0; i < _chunk.Count; i++ ) _pulls.SummarizePull( _chunk[i] );
+					chunks++;
+				}
+				if ( _pulls.ReadyCount == 0 ) _draining = false;
+			}
 		}
-		var chunks = 0;
-		while ( _pulls.ReadyCount > 0 && chunks < MaxChunksPerTick )
+		else if ( _pulls.ReadyCount > 0 )
 		{
-			var count = _pulls.TakeBatch( _chunk, MaxChunk );
-			if ( count == 0 ) break;
-			Deliver( listeners, _chunk );
-			chunks++;
+			_pulls.DrainToSummaries();
 		}
-		if ( _pulls.ReadyCount == 0 ) _draining = false;
+
+		if ( wantSummary )
+		{
+			if ( !_drainingSummary && now >= _nextSummaryFlush )
+			{
+				_nextSummaryFlush = now + SummaryFlushInterval;
+				if ( _pulls.SummaryCount > 0 ) _drainingSummary = true;
+			}
+			if ( _drainingSummary )
+			{
+				var chunks = 0;
+				while ( _pulls.SummaryCount > 0 && chunks < MaxSummaryChunksPerTick )
+				{
+					var count = _pulls.TakeSummaries( _summaryChunk, MaxSummaryChunk );
+					if ( count == 0 ) break;
+					DeliverSummaries( listeners, _summaryChunk );
+					chunks++;
+				}
+				if ( _pulls.SummaryCount == 0 ) _drainingSummary = false;
+			}
+		}
+	}
+
+	public void FlushNow( List<SBInstance> listeners )
+	{
+		if ( listeners.Count == 0 || !SuperuserHost.IsHostMachine() ) return;
+		_pulls.FlushAll();
+		ListenerModes( listeners, out var wantBatch, out var wantSummary );
+		if ( !wantBatch && !wantSummary ) return;
+		if ( wantBatch )
+		{
+			var guard = 0;
+			while ( _pulls.ReadyCount > 0 && ++guard <= 128 )
+			{
+				var count = _pulls.TakeBatch( _chunk, MaxChunk );
+				if ( count == 0 ) break;
+				Deliver( listeners, _chunk );
+				if ( wantSummary ) for ( int i = 0; i < _chunk.Count; i++ ) _pulls.SummarizePull( _chunk[i] );
+			}
+			_draining = false;
+		}
+		if ( wantSummary )
+		{
+			_pulls.DrainToSummaries();
+			var guard = 0;
+			while ( _pulls.SummaryCount > 0 && ++guard <= 128 )
+			{
+				var count = _pulls.TakeSummaries( _summaryChunk, MaxSummaryChunk );
+				if ( count == 0 ) break;
+				DeliverSummaries( listeners, _summaryChunk );
+			}
+			_drainingSummary = false;
+		}
 	}
 
 	void Deliver( List<SBInstance> listeners, List<SBCombatPull> batch )
@@ -261,6 +346,38 @@ public sealed class SBCombatFeed
 		}
 	}
 
+	void DeliverSummaries( List<SBInstance> listeners, List<SBCombatSummary> batch )
+	{
+		for ( int i = listeners.Count - 1; i >= 0; i-- )
+		{
+			var script = listeners[i];
+			if ( script is null || script.Failed || !script.Listens( "combat.summary" ) ) continue;
+			var hasVanish = script.State.Vanish.Count > 0;
+			List<SBCombatSummary> send;
+			if ( !hasVanish ) send = batch;
+			else
+			{
+				_visibleSummary.Clear();
+				for ( int k = 0; k < batch.Count; k++ )
+				{
+					var group = batch[k];
+					if ( script.State.Vanish.IsVanished( group.Shooter ) ) continue;
+					var hiddenVictim = false;
+					for ( int v = 0; v < group.Victims.Count; v++ )
+						if ( script.State.Vanish.IsVanished( group.Victims[v] ) ) { hiddenVictim = true; break; }
+					if ( hiddenVictim ) continue;
+					_visibleSummary.Add( group );
+				}
+				if ( _visibleSummary.Count == 0 ) continue;
+				send = _visibleSummary;
+			}
+			var previous = script.CombatSummary;
+			script.CombatSummary = send;
+			try { script.Observer( "combat.summary", new List<SBValue> { SBDataValue.Int( send.Count ) } ); }
+			finally { script.CombatSummary = previous; }
+		}
+	}
+
 	public void Clear()
 	{
 		_pulls.Clear();
@@ -268,6 +385,9 @@ public sealed class SBCombatFeed
 		_seenOnline.Clear();
 		_chunk.Clear();
 		_visible.Clear();
+		_summaryChunk.Clear();
+		_visibleSummary.Clear();
 		_draining = false;
+		_drainingSummary = false;
 	}
 }

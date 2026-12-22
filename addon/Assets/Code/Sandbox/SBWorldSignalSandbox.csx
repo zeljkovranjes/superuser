@@ -23,7 +23,7 @@ public sealed class SBWorldSignalSandbox : SBWorldSignalGame
 		Adapter = host.Adapter as SuperuserSandboxAdapter;
 		Objects = new SBWorldSignalScene( this );
 		if ( script.Program.Capabilities.Contains( "tag:prop" ) ) Adapter.Observations[script] = Objects;
-		WatchBatch = script.ListensAfterRun( "combat.batch" );
+		WatchBatch = script.ListensAfterRun( "combat.batch" ) || script.ListensAfterRun( "combat.summary" );
 		WatchFire = WatchBatch || script.ListensAfterRun( "combat.fired" ) || script.ListensAfterRun( "weapon.fired" ) || script.ListensAfterRun( "weapon.reload" );
 		WatchAmmo = script.ListensAfterRun( "combat.ammo" );
 		WatchGrips = script.ListensAfterRun( "gripState.request" ) || script.ListensAfterRun( "gripState.settled" ) || script.ListensAfterRun( "gripState.dropped" ) || script.ListensAfterRun( "observe.grab" );
@@ -35,6 +35,8 @@ public sealed class SBWorldSignalSandbox : SBWorldSignalGame
 			break;
 		}
 	}
+
+	public override void FlushCombat() => Hub?.FlushCombat();
 
 	public override void Stop()
 	{

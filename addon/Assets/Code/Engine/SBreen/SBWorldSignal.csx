@@ -105,6 +105,7 @@ public sealed class SBWorldSignal
 		if ( Current() is null ) Stop();
 	}
 
+	public void FlushCombat() => _game?.FlushCombat();
 	public void Refresh() => Stop();
 	public void Stop()
 	{

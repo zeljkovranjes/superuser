@@ -75,6 +75,12 @@ public static class SBAnalyticsTests
 		Expect( f, "samples.rms", N( 3.535533905933 ), Row( "3,-4" ) );
 		Expect( f, "samples.rmse", N( 5 ), Row( "3,-4" ), Row( "2,3" ) );
 		Expect( f, "samples.correlation", N( 0.5 ), Row( "-1,0,1" ), Row( "1,3,2" ) );
+		Expect( f, "samples.add", Row( "10,0,7,1" ), Row( "8,-2,4,2" ), Row( "2,2,3,-1" ) );
+		Expect( f, "samples.add", Row( "3,4" ), SBDataValue.Text( "" ), Row( "3,4" ) );
+		Expect( f, "samples.scale", Row( "4,1,2,0" ), Row( "9,3,4,1" ), N( 0.5 ), SBDataValue.Text( "floor" ) );
+		Expect( f, "samples.scale", Row( "5,2,2,1" ), Row( "9,3,4,1" ), N( 0.5 ), SBDataValue.Text( "round" ) );
+		Reject( f, "samples.add", "same length", Row( "1,2" ), Row( "1,2,3" ) );
+		Reject( f, "samples.scale", "mode", Row( "1,2" ), N( 0.5 ), SBDataValue.Text( "ceil" ) );
 		Reject( f, "samples.percentile", "Percentile", row, N( 100.01 ) );
 		Reject( f, "samples.trimmed_mean", "count", row, I( 2 ) );
 		Reject( f, "samples.weighted_mean", "negative", row, Row( "1,1,-1,1" ) );

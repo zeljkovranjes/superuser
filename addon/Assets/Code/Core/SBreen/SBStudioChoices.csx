@@ -174,6 +174,7 @@ public static class SBStudioChoices
 		switch ( name + ":" + key )
 		{
 			case "fmt.align:side": return "left center right";
+			case "samples.scale:mode": return "floor round";
 			case "math.spring:component": return "position velocity";
 			case "math.ease:curve": return "quad cubic quart quint sine circ expo back elastic bounce";
 			case "trajectory.ease_point:curve": return "linear quad cubic quart quint sine circ expo back smootherstep";
@@ -296,6 +297,8 @@ public static class SBStudioChoices
 			case "combat.hit": return "origin position amount impulse bone boneLocal victim attacker instigator weapon target source shooter";
 			case "combat.pull": return "shooter weapon weaponName target zone damage distance moving airborne turn throughWorld kill opening explosive shot ttk hit flags record";
 			case "combat.pullNum": return "damage distance turn ttk zone flags";
+			case "combat.group": return "shooter weapon weaponName explosive totals allTotals zones zoneTotals openZones followZones killTurns killVictims victims victimHits victimHeads";
+			case "combat.groupNum": return "shots openingShots contactShots contactOpeningShots hits openingHits damage distanceSum movingHits movingHeadHits throughWorldHits kills ttkSum ttkCount victimCount";
 			case "gripState.read": return "object body hover hand handBody active pulling point offset range carrying allowCarry throwSpeed";
 			case "gripState.event": return "mass maxMass body cancelled";
 			case "vehicle.read": return "drive physics center allowed speed sprint seat sitting vehicle";

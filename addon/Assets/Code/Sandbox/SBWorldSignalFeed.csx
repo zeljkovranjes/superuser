@@ -50,6 +50,11 @@ public sealed class SBWorldSignalFeed
 		_projectiles |= view.WatchProjectiles;
 	}
 
+	public void FlushCombat()
+	{
+		if ( _batch && _combat is not null && _batchScripts.Count > 0 ) _combat.FlushNow( _batchScripts );
+	}
+
 	public void Leave( SBWorldSignalSandbox view )
 	{
 		if ( !_readers.Remove( view ) ) return;

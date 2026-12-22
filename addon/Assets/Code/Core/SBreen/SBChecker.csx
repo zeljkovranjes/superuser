@@ -552,6 +552,7 @@ public sealed class SBChecker
 				|| name == "server.now" || name == "server.clock";
 		}
 		if ( context == "combat.batch" ) return _event == "combat.batch";
+		if ( context == "combat.summary" ) return _event == "combat.summary";
 		if ( _event == "label.resolve" ) return context == _event || spec.Name == "styles.get" || spec.Name == "people.sessions" || spec.Name.StartsWith( "ranks." )
 			|| spec.Name.StartsWith( "math." ) || spec.Name.StartsWith( "text." );
 		if ( _event == "appearance.applying" ) return context == _event || spec.Name == "people.hasPerm" || spec.Name == "logs.record"
