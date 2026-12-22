@@ -9,11 +9,21 @@ public sealed class SBGuiReview : PanelComponent
 	SBGuiConsent _consent = new SBGuiConsent();
 	SuperuserModal _modal;
 
-	public static void Show( SBHub hub, Guid ticket, string module, string command, string arguments )
+	public static void Show( SBHub hub, Guid ticket, string module, string command, string arguments ) =>
+		Present( hub, ticket, module, command, arguments, false );
+
+	public static void InPerformance( JsonObject prompt )
+	{
+		var hub = Game.ActiveScene.Get<SBHub>();
+		if ( !hub.IsValid() ) return;
+		Present( hub, Guid.Parse( prompt["confirm"].ToString() ), prompt["module"].ToString(), prompt["command"].ToString(), prompt["description"].ToString(), true );
+	}
+
+	static void Present( SBHub hub, Guid ticket, string module, string command, string arguments, bool inPerformance )
 	{
 		if ( !SuperuserHost.HasLocalPlayer() || ticket == Guid.Empty || !SBParser.IsId( module ) || !SuperuserKey.IsValid( command ) || arguments is null || arguments.Length > 1024 ) return;
 		var scene = hub.Scene;
-		if ( scene.Get<SBGuiReview>() is not null || scene.Get<SuperuserMenu>()?.IsOpen == true || scene.GetSystem<SBDocumentInput>()?.Reader is not null )
+		if ( scene.Get<SBGuiReview>() is not null || !inPerformance && scene.Get<SuperuserMenu>()?.IsOpen == true || scene.GetSystem<SBDocumentInput>()?.Reader is not null )
 		{
 			Answer( hub, ticket, false );
 			return;

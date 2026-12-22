@@ -4,6 +4,31 @@ public sealed class SUPerfServer
 	public SUPerfSurvey Survey;
 	public SUPerfStages Stages = new SUPerfStages();
 	public SUPerfNetwork Network = new SUPerfNetwork();
+	JsonArray[] _timelines = new JsonArray[6];
+
+	// Reuse the same downsampling result across viewers. Never cache viewer grants or scene rows here.
+	public JsonArray Timeline( int seconds, bool compact )
+	{
+		var slot = (seconds == 60 ? 0 : seconds == 300 ? 1 : 2) + (compact ? 3 : 0);
+		if ( _timelines[slot] is not null ) return _timelines[slot].DeepClone() as JsonArray;
+		var history = History;
+		var count = history.Length( seconds );
+		var timeline = new JsonArray();
+		var step = Math.Max( 1, (int)Math.Ceiling( count / (compact ? 32.0 : 100.0) ) );
+		for ( int i = (count - 1) / step * step; i >= 0 && count > 0; i -= step )
+		{
+			var point = new JsonArray();
+			point.Add( JsonValue.Create( Math.Round( history.At( i, 0 ), 3 ) ) );
+			var n = Math.Min( step, count - i );
+			point.Add( JsonValue.Create( Math.Round( history.Bucket( i, n, 3, false ), 3 ) ) );
+			point.Add( JsonValue.Create( Math.Round( history.Bucket( i, n, 6, false ), 3 ) ) );
+			point.Add( JsonValue.Create( Math.Round( history.Bucket( i, n, 21, false ), 3 ) ) );
+			point.Add( JsonValue.Create( Math.Round( Math.Max( history.Bucket( i, n, 4, true ), history.Bucket( i, n, 14, true ) ), 3 ) ) );
+			timeline.Add( point );
+		}
+		_timelines[slot] = timeline.DeepClone() as JsonArray;
+		return timeline;
+	}
 	public List<JsonObject> Spikes = new List<JsonObject>();
 	public string Health = "Healthy";
 	public SUPerfDistribution Distribution = new SUPerfDistribution();
@@ -19,6 +44,9 @@ public sealed class SUPerfServer
 	public SUPerfLease CommandLease;
 	public SUPerfTarget CommandTarget;
 	public SBInstance CommandModule;
+	public SBPerfAction CommandAction;
+
+	public bool Watching( SUPerfLease lease ) => lease.Until > RealTime.NowDouble && _viewers.ContainsKey( lease.Viewer.Id ) && _viewers[lease.Viewer.Id] == lease;
 	public string AlertText = "Performance";
 	double _frameAt;
 	double _scriptAt;
@@ -199,6 +227,7 @@ public sealed class SUPerfServer
 			_capture = MeasuredSpike();
 			_lastReason = _capture["cause"].ToString();
 		}
+		for ( int i = 0; i < _timelines.Length; i++ ) _timelines[i] = null;
 		History.Begin( now );
 		History.Set( 1, Ticks / elapsed );
 		History.Set( 2, target );

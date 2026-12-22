@@ -19,7 +19,6 @@ public sealed class SUPerfSection : SuperuserMenuSection
 	Sandbox.UI.Panel _budgetKeys;
 	Sandbox.UI.Panel _aside;
 	Sandbox.UI.Label _age;
-	int _resetScroll;
 	Sandbox.UI.Label _budget;
 	Sandbox.UI.Panel _custom;
 	Sandbox.UI.Label[] _values = new Sandbox.UI.Label[5];
@@ -204,7 +203,6 @@ public sealed class SUPerfSection : SuperuserMenuSection
 		var client = Host.PerfClient;
 		if ( client.Prompt is not null ) { Confirm( client.Prompt ); client.Prompt = null; }
 		if ( _tables is not null ) _tables.Filter();
-		else if ( _resetScroll > 0 && _inspector is not null ) { _inspector.ScrollOffset = Vector2.Zero; _resetScroll--; }
 		if ( _paused ) return;
 		if ( _revision == client.Revision || client.Snapshot is null || client.Snapshot["tab"].ToString() != _tab ) return;
 		_revision = client.Revision;
@@ -302,8 +300,7 @@ public sealed class SUPerfSection : SuperuserMenuSection
 		_age = _aside.AddChild( new Sandbox.UI.Label( "", "perf-hitch" ) );
 		UpdateAge();
 		_aside.AddChild( new Sandbox.UI.Label( SUPerfReason.Describe( spike ), "perf-copy" ) );
-		_inspector = _aside.AddChild<Sandbox.UI.Panel>( "perf-detail superuser-scroll" );
-		_resetScroll = 3;
+		_inspector = _aside.AddChild( new SUPerfContextPanel() );
 		SectionHeader.Add( _inspector, L( "Around that time" ) );
 		if ( spike["scanOffsetSec"] is null ) { _inspector.AddChild( new Sandbox.UI.Label( L( "Scan unavailable" ), "perf-copy" ) ); return; }
 		_inspector.AddChild( new Sandbox.UI.Label( Format( "Scanned {0} s after the spike", Number( spike, "scanOffsetSec" ).ToString( "F1" ) ), "perf-copy" ) );
@@ -372,6 +369,7 @@ public sealed class SUPerfSection : SuperuserMenuSection
 	void Confirm( JsonObject prompt )
 	{
 		var verb = prompt["verb"].ToString();
+		if ( verb == "custom" ) { SBGuiReview.InPerformance( prompt ); return; }
 		var title = L( verb == "freezeAll" ? "Freeze all props" : "Clear ragdolls & decals" );
 		var modal = SuperuserModal.Open( Body, "sm", title + "?", "" );
 		modal.Body.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Checks every recorded player spawn in batches. Held objects, vehicles and protected owners are skipped. This cannot be undone." ), "modal-text" ) );
@@ -379,5 +377,19 @@ public sealed class SUPerfSection : SuperuserMenuSection
 		System.Action accept = () => { modal.Close(); Send( verb, "", prompt["confirm"].ToString() ); };
 		modal.AddAction( L( "Cancel" ), "secondary", cancel );
 		modal.AddAction( title, "destructive", accept );
+	}
+}
+
+/// <summary>Wait for the new inspector's first layout before jumping, including in a paused or popped-out page.</summary>
+public sealed class SUPerfContextPanel : Sandbox.UI.Panel
+{
+	bool _placed;
+	public SUPerfContextPanel() { AddClass( "perf-detail superuser-scroll" ); }
+	public override void Tick()
+	{
+		base.Tick();
+		if ( _placed || Box.Rect.Height <= 0 ) return;
+		ScrollTo( Vector2.Zero );
+		_placed = true;
 	}
 }

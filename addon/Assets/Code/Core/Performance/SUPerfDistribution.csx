@@ -10,6 +10,7 @@ public sealed class SUPerfDistribution
 	SUPerfHistogram _five = new SUPerfHistogram();
 	SUPerfHistogram _fifteen = new SUPerfHistogram();
 	SUPerfWindow _rolls = new SUPerfWindow( 4 );
+	JsonObject[] _stats = new JsonObject[3];
 
 	public void Add( double ms )
 	{
@@ -26,6 +27,9 @@ public sealed class SUPerfDistribution
 
 	public void Roll( double now, SUPerfFrames sample )
 	{
+		_stats[0] = null;
+		_stats[1] = null;
+		_stats[2] = null;
 		_rolls.Begin( now );
 		_rolls.Set( 1, sample.Count );
 		_rolls.Set( 2, sample.Total );
@@ -46,6 +50,8 @@ public sealed class SUPerfDistribution
 
 	public JsonObject Stats( int seconds )
 	{
+		var slot = seconds == 60 ? 0 : seconds == 300 ? 1 : 2;
+		if ( _stats[slot] is not null ) return _stats[slot].DeepClone() as JsonObject;
 		var length = _rolls.Length( seconds );
 		var count = 0;
 		var peak = 0.0;
@@ -62,6 +68,7 @@ public sealed class SUPerfDistribution
 		row["avgMs"] = count > 0 ? JsonValue.Create( Math.Round( total / count, 3 ) ) : null;
 		row["peakMs"] = count > 0 ? JsonValue.Create( Math.Round( peak, 3 ) ) : null;
 		row["p99Ms"] = p99 >= 0 ? JsonValue.Create( p99 ) : null;
+		_stats[slot] = row.DeepClone() as JsonObject;
 		return row;
 	}
 }

@@ -132,6 +132,47 @@ public static class SUPerfActions
 		if ( active ) state.Notify( host, caller, "Performance: " + message );
 	}
 
+	public static bool ReviewCurrent( SuperuserHost host, SBGuiPending review )
+	{
+		var lease = review.ProfileLease;
+		var target = review.ProfileTarget;
+		var action = review.ProfileAction;
+		var state = host.State;
+		return !host.Scene.IsLoading && state.Performance.Watching( lease ) && lease.Actor == review.Actor &&
+			lease.Actions.Contains( action.Token ) && state.Has( review.Actor, SuperuserPermissions.PerformanceView ) &&
+			review.Script.Enabled( action.Gate ) && review.Script.Enabled( action.Handler.Gate ) && !target.Hidden( state ) &&
+			Current( host, review.Actor, target, SUPerfPolicy.Permission( "custom" ) );
+	}
+
+	static void BeginCommand( SUPerfServer server, SBInstance script, SBPerfAction action, SUPerfLease lease, SUPerfTarget target )
+	{
+		server.CommandModule = script;
+		server.CommandTarget = target;
+		server.CommandLease = lease;
+		server.CommandAction = action;
+	}
+
+	static void EndCommand( SUPerfServer server )
+	{
+		server.CommandModule = null;
+		server.CommandTarget = null;
+		server.CommandLease = null;
+		server.CommandAction = null;
+		server.FreezeRequested = false;
+	}
+
+	// A reviewed command resumes on a different RPC. Only the original server-owned selection may follow it.
+	public static void BeginReview( SuperuserHost host, SBGuiPending review ) =>
+		BeginCommand( host.State.Performance, review.Script, review.ProfileAction, review.ProfileLease, review.ProfileTarget );
+
+	public static void EndReview( SuperuserHost host, SBGuiPending review, bool success )
+	{
+		var server = host.State.Performance;
+		var freeze = success && server.FreezeRequested;
+		EndCommand( server );
+		if ( freeze ) Queue( host, review.ProfileLease, review.ProfileTarget, "freezeCluster" );
+	}
+
 	public static bool Freeze( SBInstance script, string key )
 	{
 		var server = script.State.Performance;
@@ -153,9 +194,7 @@ public static class SUPerfActions
 				{
 					if ( offer.Kind != target.Kind || offer.Token != action || !script.Enabled( offer.Gate ) || !script.Enabled( offer.Handler.Gate ) ) continue;
 					var server = state.Performance;
-					server.CommandModule = script;
-					server.CommandTarget = target;
-					server.CommandLease = lease;
+					BeginCommand( server, script, offer, lease, target );
 					try
 					{
 						var result = SuperuserCommandRunner.RunModule( state, lease.Viewer, script.Program.Id, offer.Command, new List<string> { target.Key } );
@@ -164,10 +203,7 @@ public static class SUPerfActions
 					}
 					finally
 					{
-						server.CommandModule = null;
-						server.CommandTarget = null;
-						server.CommandLease = null;
-						server.FreezeRequested = false;
+						EndCommand( server );
 					}
 				}
 			}

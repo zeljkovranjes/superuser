@@ -128,23 +128,8 @@ public static class SUPerfSnapshot
 		}
 		if ( report || tab == "overview" || tab == "hud" || lease.Hud )
 		{
-			var timeline = new JsonArray();
-			var step = report ? 1 : Math.Max( 1, (int)Math.Ceiling( count / (tab == "overview" ? 100.0 : 32.0) ) );
-			for ( int i = (count - 1) / step * step; i >= 0 && count > 0; i -= step )
-			{
-				if ( report ) timeline.Add( history.Row( i ) );
-				else
-				{
-					var point = new JsonArray();
-					point.Add( JsonValue.Create( Math.Round( history.At( i, 0 ), 3 ) ) );
-					var n = Math.Min( step, count - i );
-					point.Add( JsonValue.Create( Math.Round( history.Bucket( i, n, 3, false ), 3 ) ) );
-					point.Add( JsonValue.Create( Math.Round( history.Bucket( i, n, 6, false ), 3 ) ) );
-					point.Add( JsonValue.Create( Math.Round( history.Bucket( i, n, 21, false ), 3 ) ) );
-					point.Add( JsonValue.Create( Math.Round( Math.Max( history.Bucket( i, n, 4, true ), history.Bucket( i, n, 14, true ) ), 3 ) ) );
-					timeline.Add( point );
-				}
-			}
+			var timeline = report ? new JsonArray() : server.Timeline( seconds, tab != "overview" );
+			if ( report ) for ( int i = count - 1; i >= 0; i-- ) timeline.Add( history.Row( i ) );
 			data["timeline"] = timeline;
 		}
 		if ( report || tab == "overview" )
