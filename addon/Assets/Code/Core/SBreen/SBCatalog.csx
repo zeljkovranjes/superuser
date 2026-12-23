@@ -631,6 +631,8 @@ public static class SBCatalog
 		Event( "profiler.health", "previous:string current:string", "The host changed health: Healthy, Degraded or Critical." );
 		index = 0;
 		foreach ( var spec in Builtins.Values ) if ( index++ >= known ) spec.Since = SBProgram.Profiler;
+		Add( "player.hidden", "target:player", "bool", "any", "Check whether vanish hides this player, still true in leave. Announce and name nobody it is true for. In a command, a caller without admin.vanish always gets false." );
+		Builtins["player.hidden"].Since = SBProgram.HiddenStaff;
 	}
 
 	public static SBSpec Find( string name )

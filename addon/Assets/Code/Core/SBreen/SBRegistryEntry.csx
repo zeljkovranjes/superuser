@@ -182,7 +182,7 @@ public sealed class SBRegistryEntry
  		if ( capability.StartsWith( "storage." ) || capability.StartsWith( "network." ) || capability.StartsWith( "entities." )
  			|| capability.StartsWith( "kv." ) || capability.StartsWith( "hooks." ) || capability.StartsWith( "logs." ) ) return "moderation";
 		if ( capability == "players.read" || capability == "players.list" || capability == "player.read" ) return "";
-		if ( capability.StartsWith( "players." ) || capability == "ui.webview" || capability == "event.cancel" || capability == "chat.broadcast" || capability == "chat.cancel" ) return "moderation";
+		if ( capability.StartsWith( "players." ) || capability == "player.hidden" || capability == "ui.webview" || capability == "event.cancel" || capability == "chat.broadcast" || capability == "chat.cancel" ) return "moderation";
 		return "";
 	}
 }

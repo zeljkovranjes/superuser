@@ -71,7 +71,10 @@ public static class SBDataTests
 			failures.Add( "Player access must be limited to declared local permissions." );
 		program.Permissions.Add( "admin.kick" );
 		if ( SBDataValue.LocalPermission( program, "admin.kick" ) ) failures.Add( "External permission exposed to player queries." );
-		foreach ( var expression in new List<string> { "people.at(kv.get(\"id\"))", "people.sessions(p.id)", "people.hasPerm(p, kv.get(\"perm\"))", "people.mayAct(p, \"check.review\")" } )
+		var discreet = SBCompiler.Compile( "module \"check\" {} on(\"leave\")(p) { if player.hidden(p) { return; } }" );
+		if ( discreet.MinSuperuser != "0.1.21" || !discreet.Capabilities.Contains( "player.hidden" ) || !new SBRegistryAbility( "player.hidden" ).Risky )
+			failures.Add( "A module could learn of hidden staff on an older host or without telling the owner." );
+		foreach ( var expression in new List<string> { "player.hidden(p.id)", "people.at(kv.get(\"id\"))", "people.sessions(p.id)", "people.hasPerm(p, kv.get(\"perm\"))", "people.mayAct(p, \"check.review\")" } )
 		{
 			try { SBCompiler.Compile( "module \"check\" {} on(\"join\")(p) { " + expression + "; }" ); failures.Add( "Accepted unsafe query: " + expression ); }
 			catch ( Exception e ) { if ( !e.Message.StartsWith( "1:" ) ) failures.Add( e.Message ); }

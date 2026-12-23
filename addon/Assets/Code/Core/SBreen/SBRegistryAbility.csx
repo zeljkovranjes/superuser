@@ -133,6 +133,7 @@ public sealed class SBRegistryAbility
 		if ( name == "settings.register" ) return "Adds settings the server can configure.";
 		if ( name == "settings.read" ) return "Reads this module’s configured settings.";
 		if ( name == "players.read" ) return "Reads player identities and attributes.";
+		if ( name == "player.hidden" ) { Risky = true; return "Sees which staff are hidden with /vanish."; }
 		if ( name == "chat.read" ) return "Reads chat messages and their senders.";
 		if ( name == "console.print" ) return "Writes messages to the module console.";
 		if ( name == "http.read" ) { Risky = true; return "Lets the server fetch trusted HTTPS pages without asking players."; }
