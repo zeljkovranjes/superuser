@@ -265,8 +265,11 @@ public sealed class SBWorldSignalFeed
 				var raw = provider.Identity( gun );
 				id = raw.StartsWith( "class:" ) ? "class:" + SBWorldSignalSandbox.Label( raw.Substring( 6 ) ) : SBWorldSignalSandbox.Asset( raw );
 			}
-			name = SBWorldSignalSandbox.Label( gun.GameObject.Name );
-			if ( id == "" ) id = name == "" ? "" : "object:" + name;
+			// The ID keeps the object name: stored data is keyed by it. Only the shown name is the game's own.
+			var label = SBWorldSignalSandbox.Label( gun.GameObject.Name );
+			if ( id == "" ) id = label == "" ? "" : "object:" + label;
+			name = SBWorldSignalSandbox.Label( SBWorldSignalEngineHub.WeaponTitle( gun, id, label ) );
+			if ( string.IsNullOrWhiteSpace( name ) ) name = label;
 			return;
 		}
 		name = SBWorldSignalSandbox.Label( go.Name );

@@ -211,10 +211,10 @@ public static class SBPanelTests
 	{
 		var live = "module \"livekit\" {} on(\"permissions\")() { permission.declare(\"livekit.view\",\"View\",\"Read live views.\",\"admin\"); } "
 			+ "ui.profileTab(\"Detail\",perm:\"livekit.view\",order:2); "
-			+ "ui.zoneMap(\"zones\",\"figure\",perm:\"livekit.view\",title:\"Map\",bind:\"picked\",empty:\"None\",emptyIcon:\"my_location\",emptyHint:\"Waiting\"); "
+			+ "ui.zoneMap(\"zones\",\"figure\",perm:\"livekit.view\",title:\"Map\",bind:\"picked\",empty:\"None\",emptyIcon:\"my_location\",emptyHint:\"Waiting\",emptyTab:\"Open Other:Other\"); "
 			+ "ui.table([\"Item\",\"Score\"],[],\"Breakdown\",perm:\"livekit.view\",query:\"rows\",filter:\"picked\",bind:\"picked\",sort:1,descending:true,badge:1,inspect:\"Detail\",empty:\"None\"); "
 			+ "ui.end(); "
-			+ "on(\"ui.query\")(viewer,key,start) { let f=ui.filter(); if key==\"zones\" { ui.zone(\"head\",\"Head\",0.5,\"50%\"); } else { ui.tableRow(\"a\",text.pack(text.pack(\"\",\"One\"),\"50%\"),\"warning\",1,\"tip\"); } } "
+			+ "on(\"ui.query\")(viewer,key,start) { let f=ui.filter(); if key==\"zones\" { ui.zone(\"head\",\"Head\",0.5,\"9 hits\",\"Half of all hits.\"); } else { ui.tableRow(\"a\",text.pack(text.pack(\"\",\"One\"),\"50%\"),\"warning\",1,\"tip\"); } } "
 			+ "on(\"stop\")() { let x = text.length(\"done\"); }";
 		var program = SBCompiler.Compile( live );
 		if ( program.MinSuperuser != SBProgram.LiveViews ) failures.Add( "Live views did not require " + SBProgram.LiveViews + "." );
@@ -222,6 +222,18 @@ public static class SBPanelTests
 		var decoded = SBViewWire.Read( SuperuserJson.Parse( Pack( snapshot ).ToJsonString() ), program.Id, 0 );
 		if ( decoded is null || decoded.Children.Count != 2 || decoded.Children[0].Kind != "ui.zoneMap" || decoded.Children[1].Arg( "query", -1, "" ) != "rows" || decoded.Children[1].Arg( "inspect", -1, "" ) != "Detail" )
 			failures.Add( "Live zone map or queried table lost wire attributes." );
+		// Two live views share a viewer's budget of one request a second with their commands.
+		var pace = new SBQueryPace();
+		var asked = 0;
+		for ( var now = 0.0; now < 300.0; now += 0.25 )
+		{
+			if ( !pace.Due( now ) ) continue;
+			pace.Sent( now );
+			pace.Answered( asked++ == 0 );
+		}
+		if ( asked > 25 ) failures.Add( "An unchanged live view asked " + asked + " times in five minutes." );
+		pace.Hurry( 300.0 );
+		if ( !pace.Due( 300.0 ) || pace.Due( 304.0 ) ) failures.Add( "A pick must ask at once, then return to the normal pace." );
 		foreach ( var bad in new List<string> {
 			"module \"bad\" {} ui.page(\"P\"); ui.zoneMap(\"z\",\"triangle\",perm:\"bad.v\"); ui.end();",
 			"module \"bad\" {} ui.page(\"P\"); ui.table([\"A\"],[[\"1\"]],query:\"q\",perm:\"bad.v\"); ui.end();",

@@ -1,8 +1,8 @@
-/// <summary>Generic intensity-shaded zone map driven by a host ui.query. Fixed shapes only; zero raw HTML.</summary>
+/// <summary>Generic intensity-shaded zone map driven by one host ui.query, which can also fill the numbers around it. Fixed shapes only; zero raw HTML.</summary>
 public sealed class SBZoneMap : Sandbox.UI.Panel
 {
-	const float MinRefresh = 1.0f;
-	const float PollInterval = 2.0f;
+	const float DetailWidth = 328f;
+	SBQueryPace _pace = new SBQueryPace();
 	SBPage _page;
 	SBViewWire _source;
 	SBViewWire _node;
@@ -20,9 +20,13 @@ public sealed class SBZoneMap : Sandbox.UI.Panel
 	Sandbox.UI.Panel _list;
 	SuperuserStatusMark _empty;
 	Dictionary<string, Sandbox.UI.Panel> _regions = new Dictionary<string, Sandbox.UI.Panel>();
-	bool _pending;
-	float _nextRefresh;
-	float _lastRequest;
+	Sandbox.UI.Panel _filterBar;
+	Sandbox.UI.Panel _numbers;
+	Sandbox.UI.Panel _status;
+	Sandbox.UI.Panel _strip;
+	SuperuserButton _emptyAction;
+	string _emptyTab = "";
+	bool _answered;
 	string _snapshot;
 
 	public void Build( SBPage page, SBViewWire source, SBViewWire node, bool preview )
@@ -37,20 +41,21 @@ public sealed class SBZoneMap : Sandbox.UI.Panel
 		StyleSheet.Load( "/Code/UI/SBreen/SBZoneMap.scss" );
 		AddClass( "sb-zone-map sb-stack" );
 
-		var title = node.Arg( "title", -1, "" );
-		_header = AddChild<Sandbox.UI.Panel>( "zm-head" );
-		if ( title != "" ) _header.AddChild( new Sandbox.UI.Label( title, "zm-title" ) ).Tokenize = false;
-		var filterBar = _header.AddChild<Sandbox.UI.Panel>( "zm-filter hidden" );
-		_filterLabel = filterBar.AddChild( new Sandbox.UI.Label( "", "zm-filter-pill" ) );
+		_filterBar = AddChild<Sandbox.UI.Panel>( "zm-filter hidden" );
+		_filterLabel = SuperuserText.Clip( _filterBar.AddChild( new Sandbox.UI.Label( "", "zm-filter-pill" ) ) );
 		_filterLabel.Tokenize = false;
 		System.Action clear = () => { if ( _bind != "" ) _page.SetPanelValue( _bind, "" ); };
-		_clearBtn = filterBar.AddChild( new SuperuserButton( "Show All", "ghost", clear ) );
-		if ( title == "" && _bind == "" ) _header.AddClass( "hidden" );
+		_clearBtn = _filterBar.AddChild( new SuperuserButton( "Show All", "ghost", clear ) );
+		_numbers = AddChild<Sandbox.UI.Panel>( "zm-numbers hidden" );
+		_status = AddChild<Sandbox.UI.Panel>( "zm-status hidden" );
+		_header = AddChild<Sandbox.UI.Panel>( "zm-head hidden" );
+		_header.AddChild( new Sandbox.UI.Label( node.Arg( "title", -1, "" ), "zm-title" ) ).Tokenize = false;
 
 		_body = AddChild<Sandbox.UI.Panel>( "zm-body hidden" );
 		_canvas = _body.AddChild<Sandbox.UI.Panel>( "zm-canvas zm-" + _shape );
 		BuildShape();
 		_list = _body.AddChild<Sandbox.UI.Panel>( "zm-list" );
+		_strip = AddChild<Sandbox.UI.Panel>( "zm-numbers zm-strip hidden" );
 
 		_empty = EmptyState.Add( this, preview ? "Host data is available on the installed page." : node.Arg( "empty", -1, "No data available yet." ) );
 		var icon = node.Arg( "emptyIcon", -1, "" );
@@ -69,6 +74,14 @@ public sealed class SBZoneMap : Sandbox.UI.Panel
 		var hint = node.Arg( "emptyHint", -1, "" );
 		if ( hint != "" ) _empty.AddChild( new Sandbox.UI.Label( hint, "zm-empty-hint" ) ).Tokenize = false;
 		_empty.Loading( !preview );
+		var tab = node.Arg( "emptyTab", -1, "" ).Split( ':' );
+		if ( !preview && tab.Length == 2 )
+		{
+			_emptyTab = tab[1];
+			System.Action other = OpenTab;
+			_emptyAction = EmptyState.Action( this, tab[0], other );
+			_emptyAction.AddClass( "hidden" );
+		}
 
 		if ( _bind != "" )
 		{
@@ -77,7 +90,7 @@ public sealed class SBZoneMap : Sandbox.UI.Panel
 				if ( key != _bind || _filter == (value ?? "") ) return;
 				_filter = value ?? "";
 				UpdateFilterBar();
-				_nextRefresh = Math.Max( _lastRequest + MinRefresh, RealTime.Now );
+				_pace.Hurry( RealTime.Now );
 			};
 			_page.WatchPanelValue( watch );
 		}
@@ -85,15 +98,74 @@ public sealed class SBZoneMap : Sandbox.UI.Panel
 
 	void UpdateFilterBar()
 	{
-		var bar = _filterLabel?.Parent;
-		if ( bar is null ) return;
-		bar.SetClass( "hidden", _filter == "" );
-		if ( _filter != "" )
+		_filterBar.SetClass( "hidden", _filter == "" );
+		if ( _filter == "" ) return;
+		var friendly = _page.PanelLabel( _bind );
+		_filterLabel.Text = friendly != "" ? "Only " + friendly : (_filter.Contains( ':' ) || _filter.Contains( '/' ) ? "Filtered view" : "Only " + _filter);
+	}
+
+	void OpenTab()
+	{
+		for ( var panel = Parent; panel is not null; panel = panel.Parent )
+			if ( panel is SBPageTabs tabs ) { tabs.SelectTab( _emptyTab ); return; }
+	}
+
+	static string Read( JsonObject item, string key ) => item[key]?.GetValue<string>() ?? "";
+
+	static void Metric( MetricStrip strip, string title, string text, string tip )
+	{
+		var value = new Sandbox.UI.Label( text );
+		value.Tokenize = false;
+		var cell = strip.AddMetric( title, value );
+		cell.Tooltip = tip == "" ? title + ": " + text : tip;
+		cell.TooltipClass = "superuser-tooltip";
+	}
+
+	// Items with a tone are status lines, the others are numbers. Metrics follow below the map.
+	bool ShowNumbers( JsonObject reply )
+	{
+		_numbers.DeleteChildren( true );
+		_status.DeleteChildren( true );
+		_strip.DeleteChildren( true );
+		MetricStrip strip = null;
+		if ( reply["rows"] is JsonArray items )
+			foreach ( var entry in items )
+			{
+				if ( entry is not JsonObject item ) continue;
+				var tone = Read( item, "tone" );
+				if ( tone == "" )
+				{
+					strip ??= _numbers.AddChild( new MetricStrip() );
+					Metric( strip, Read( item, "label" ), Read( item, "badge" ), Read( item, "detail" ) );
+					continue;
+				}
+				var line = _status.AddChild<Sandbox.UI.Panel>( "zm-status-line" );
+				StatusBadge.Add( line, Read( item, "label" ), SBPageActions.Tone( tone ) );
+				line.AddChild( new Sandbox.UI.Label( Read( item, "detail" ), "zm-status-text" ) ).Tokenize = false;
+			}
+		MetricStrip below = null;
+		foreach ( var pair in Json.Deserialize<Dictionary<string, string>>( reply["metrics"].ToJsonString() ) )
 		{
-			var friendly = _bind != "" ? _page.PanelLabel( _bind ) : "";
-			_filterLabel.Text = friendly != "" ? "Filter: " + friendly : (_filter.Contains( ':' ) || _filter.Contains( '/' ) ? "Filtered view" : "Filter: " + _filter);
+			below ??= _strip.AddChild( new MetricStrip() );
+			Metric( below, pair.Key, pair.Value, "" );
 		}
-		_header.SetClass( "hidden", _node.Arg( "title", -1, "" ) == "" && _filter == "" );
+		_numbers.SetClass( "hidden", strip is null );
+		_status.SetClass( "hidden", _status.ChildrenCount == 0 );
+		_strip.SetClass( "hidden", below is null );
+		return strip is not null || below is not null || _status.ChildrenCount > 0;
+	}
+
+	void ShowEmpty( string text, bool settled )
+	{
+		_header.AddClass( "hidden" );
+		_body.AddClass( "hidden" );
+		_numbers.AddClass( "hidden" );
+		_status.AddClass( "hidden" );
+		_strip.AddClass( "hidden" );
+		_empty.Loading( false );
+		_empty.Text = text;
+		_empty.RemoveClass( "hidden" );
+		_emptyAction?.SetClass( "hidden", !settled || _filter != "" );
 	}
 
 	void BuildShape()
@@ -156,31 +228,38 @@ public sealed class SBZoneMap : Sandbox.UI.Panel
 
 	void Receive( JsonObject reply )
 	{
-		_pending = false;
-		if ( !Current() ) return;
 		var error = reply["error"]?.GetValue<string>() ?? "";
+		var snapshot = error == "" ? reply.ToJsonString() : null;
+		var changed = snapshot != _snapshot;
+		_pace.Answered( changed || error != "" );
+		if ( !Current() ) return;
 		if ( error != "" )
 		{
-			_body.AddClass( "hidden" );
-			_empty.Loading( false );
-			_empty.Text = error;
-			_empty.RemoveClass( "hidden" );
+			// A busy moment is no reason to take away data that is already there.
+			if ( error == SBHub.Throttled && _snapshot is not null ) return;
+			_snapshot = null;
+			ShowEmpty( error, false );
 			return;
 		}
-		var snapshot = reply.ToJsonString();
-		if ( snapshot == _snapshot ) return;
+		if ( !changed ) return;
 		_snapshot = snapshot;
 
+		var first = !_answered;
+		_answered = true;
 		var zones = reply["zones"] as JsonArray;
-		var hasData = zones is not null && zones.Count > 0;
-		_body.SetClass( "hidden", !hasData );
-		_empty.Loading( false );
-		_empty.SetClass( "hidden", hasData );
-		if ( !hasData )
+		var hasZones = zones is not null && zones.Count > 0;
+		if ( !ShowNumbers( reply ) && !hasZones )
 		{
-			_empty.Text = _node.Arg( "empty", -1, "No data available yet." );
+			ShowEmpty( _node.Arg( "empty", -1, "No data available yet." ), true );
+			if ( first && _emptyTab != "" ) OpenTab();
 			return;
 		}
+		_empty.Loading( false );
+		_empty.AddClass( "hidden" );
+		_emptyAction?.AddClass( "hidden" );
+		_body.SetClass( "hidden", !hasZones );
+		_header.SetClass( "hidden", !hasZones || _node.Arg( "title", -1, "" ) == "" );
+		if ( !hasZones ) return;
 
 		// Reset all regions to baseline cool dark before painting received zones.
 		foreach ( var pair in _regions )
@@ -197,39 +276,41 @@ public sealed class SBZoneMap : Sandbox.UI.Panel
 			var label = z["label"]?.GetValue<string>() ?? id;
 			var intensity = (float)Math.Clamp( z["intensity"]?.GetValue<double>() ?? 0.0, 0.0, 1.0 );
 			var detail = z["detail"]?.GetValue<string>() ?? "";
+			var tip = Read( z, "tip" );
 			var color = HeatColor( intensity );
 
 			if ( _regions.TryGetValue( id, out var region ) )
 			{
 				region.Style.BackgroundColor = color;
-				region.Tooltip = detail == "" ? label : label + " — " + detail;
+				region.Tooltip = (detail == "" ? label : label + " — " + detail) + (tip == "" ? "" : ". " + tip);
+				region.TooltipClass = "superuser-tooltip";
 				if ( id == "other" && intensity > 0.001f ) region.RemoveClass( "hidden" );
 			}
 
 			var row = _list.AddChild<Sandbox.UI.Panel>( "zm-row" );
-			var swatch = row.AddChild<Sandbox.UI.Panel>( "zm-swatch" );
-			swatch.Style.BackgroundColor = color;
-			var name = row.AddChild( new Sandbox.UI.Label( label, "zm-label" ) );
-			name.Tokenize = false;
+			row.Tooltip = tip;
+			row.TooltipClass = "superuser-tooltip";
+			row.SetClass( "quiet", intensity <= 0f );
+			SuperuserText.Clip( row.AddChild( new Sandbox.UI.Label( label, "zm-label" ) ) ).Tokenize = false;
 			var bar = row.AddChild<Sandbox.UI.Panel>( "zm-bar" );
 			var fill = bar.AddChild<Sandbox.UI.Panel>( "zm-bar-fill" );
 			fill.Style.Width = Sandbox.UI.Length.Percent( Math.Clamp( intensity * 100f, 0f, 100f ) );
 			fill.Style.BackgroundColor = color;
-			var value = row.AddChild( new Sandbox.UI.Label( detail, "zm-detail" ) );
-			value.Tokenize = false;
+			var share = intensity > 0f && intensity < 0.005f ? "<1%" : MathF.Round( intensity * 100f ) + "%";
+			row.AddChild( new Sandbox.UI.Label( share, "zm-share" ) ).Tokenize = false;
+			row.AddChild( new Sandbox.UI.Label( detail, "zm-detail" ) ).Tokenize = false;
 		}
 	}
 
 	public override void Tick()
 	{
 		base.Tick();
-		if ( _preview || !IsVisible || _pending || RealTime.Now < _nextRefresh ) return;
-		_nextRefresh = RealTime.Now + PollInterval;
-		if ( !Current() ) return;
+		// The lines never wrap: in a narrow window the detail column goes first, then the bar gets shorter.
+		if ( IsVisible ) _list.SetClass( "tight", _list.Box.Rect.Width * ScaleFromScreen < DetailWidth );
+		if ( _preview || !IsVisible || !_pace.Due( RealTime.Now ) || !Current() ) return;
 		var hub = SBHub.Find();
 		if ( hub is null ) return;
-		_pending = true;
-		_lastRequest = RealTime.Now;
+		_pace.Sent( RealTime.Now );
 		var subject = (_page.Target ?? "") + (_filter == "" ? "" : "\u001f" + _filter);
 		System.Action<JsonObject> done = Receive;
 		hub.Records.RequestSnapshot( hub, _node.Module, _key, done, subject );

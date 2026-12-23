@@ -247,6 +247,17 @@ public sealed class SBWorldSignalEngineHub : Component, Component.IDamageable.IE
 		}
 	}
 
+	/// <summary>
+	/// The name the game shows for a weapon, or its object name when there is none or only a translation key, which scripts
+	/// can't look up. The object name also stays when it alone tells an explosive apart, or stands in for a missing ID.
+	/// </summary>
+	public static string WeaponTitle( BaseCombatWeapon gun, string id, string label )
+	{
+		var title = gun.DisplayName;
+		if ( id == "" || string.IsNullOrWhiteSpace( title ) || title.StartsWith( "#" ) ) return label;
+		return SBCombatPulls.IsExplosive( id, title, null ) == SBCombatPulls.IsExplosive( id, label, null ) ? title : label;
+	}
+
 	void WeaponIdentity( GameObject go, out string id, out string name )
 	{
 		id = "";
@@ -267,7 +278,9 @@ public sealed class SBWorldSignalEngineHub : Component, Component.IDamageable.IE
 			}
 			else cls = _weaponTypes[gun];
 			id = cls == "" ? "object:" + SBChatText.Clean( gun.GameObject.Name, 64 ) : "class:" + cls.ToLowerInvariant();
-			name = SBChatText.Clean( string.IsNullOrWhiteSpace( gun.GameObject.Name ) ? cls : gun.GameObject.Name, 64 );
+			var label = SBChatText.Clean( string.IsNullOrWhiteSpace( gun.GameObject.Name ) ? cls : gun.GameObject.Name, 64 );
+			name = SBChatText.Clean( WeaponTitle( gun, id, label ), 64 );
+			if ( string.IsNullOrWhiteSpace( name ) ) name = label;
 			return;
 		}
 		name = SBChatText.Clean( go.Name, 64 );

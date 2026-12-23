@@ -643,8 +643,8 @@ public static class SBCatalog
 		Pure( 6, "samples.scale", "row:string factor:number mode?:string", "string", "Multiply every element of a numeric text.pack row by a finite factor. Optional mode: floor or round." );
 		Add( "ui.filter", "", "string", "ui.query", "Current local filter bound to this query control, or empty." );
 		Add( "ui.tableRow", "id:string cells:string tone?:string badge?:int tip?:string", "void", "ui.query", "Emit one table row with text.pack cells, optional semantic tone, zero-based badge column and hover tip." );
-		Add( "ui.zone", "id:string label:string intensity:number detail?:string", "void", "ui.query", "Emit one named zone (0 to 1 intensity) and optional detail text for a zone map." );
-		View( "ui.zoneMap", "key:string shape:string @title?:string @bind?:string @empty?:string @emptyIcon?:string @emptyHint?:string", "Display up to 16 named zones shaded by 0 to 1 intensity on a fixed shape (figure, radial or grid). Refresh at most once a second." );
+		Add( "ui.zone", "id:string label:string intensity:number detail?:string tip?:string", "void", "ui.query", "Emit one named zone for a zone map. Its 0 to 1 intensity shades the zone and is shown as a percentage. Optional short detail, such as a count, and a hover tip (160 characters)." );
+		View( "ui.zoneMap", "key:string shape:string @title?:string @bind?:string @empty?:string @emptyIcon?:string @emptyHint?:string @emptyTab?:string", "Display up to 16 named zones shaded by 0 to 1 intensity on a fixed shape (figure, radial or grid). The same query can fill the rest: ui.item shows its badge as a number above the map with detail as the hint, or with a tone a status line of label and detail. ui.metric adds a strip below. emptyTab: Label:Tab opens that tab when the first answer has no data. Refreshes every 5 to 15 seconds." );
 		index = 0;
 		foreach ( var spec in Builtins.Values ) if ( index++ >= known ) spec.Since = SBProgram.LiveViews;
 	}

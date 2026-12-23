@@ -13,8 +13,17 @@ public sealed class SBPanelTable : Sandbox.UI.Panel
 	Sandbox.UI.Label _selection;
 	List<SuperuserButton> _rowActions;
 	List<SuperuserButton> _bulkActions;
-	const float MinRefresh = 1.0f;
-	const float PollInterval = 2.0f;
+	// Table text is monospaced at 12px.
+	const float CharWidth = 7.4f;
+	const int LongText = 12;
+	SBQueryPace _pace = new SBQueryPace();
+	string _emptyText;
+	float _emptyHeight = 116f;
+	string[] _labels;
+	List<float> _wide;
+	List<float> _least;
+	List<bool> _wordy;
+	int _sized;
 	string _bind;
 	string _queryKey = "";
 	string _filterBind = "";
@@ -22,11 +31,8 @@ public sealed class SBPanelTable : Sandbox.UI.Panel
 	int _badgeCol = -1;
 	int _colCount;
 	bool _preview;
-	bool _pending;
 	bool _hasMore;
 	int _serverPage;
-	float _nextRefresh;
-	float _lastRequest;
 	string _snapshot;
 	string _activeFilter = "";
 	Dictionary<string, string> _rowLabels = new Dictionary<string, string>();
@@ -60,10 +66,13 @@ public sealed class SBPanelTable : Sandbox.UI.Panel
 		_table.AddClass( "dense sb-table" );
 		var empty = node.Arg( "empty", -1, "" );
 		if ( empty != "" ) _table.Empty = empty;
+		_emptyText = _table.Empty;
+		if ( node.Arg( "emptyIcon", -1, "" ) != "" || node.Arg( "emptyHint", -1, "" ) != "" ) _emptyHeight = 196f;
 		_table.SetEmptyExtra( node.Arg( "emptyIcon", -1, "" ), node.Arg( "emptyHint", -1, "" ) );
 		var labels = node.Arg( "columns", 0, "" ).Split( ',' );
 		var count = Math.Min( labels.Length, SuperuserUiLimits.MostColumns );
 		_colCount = count;
+		_labels = labels;
 		var bulk = node.Spec.Args.ContainsKey( "bulk" );
 		_table.Style.MinWidth = Sandbox.UI.Length.Pixels( 96f * count + (bulk ? 52f : 0f) + (_inspectTab != "" ? 112f : 0f) );
 		for ( int c = 0; c < count; c++ )
@@ -90,7 +99,8 @@ public sealed class SBPanelTable : Sandbox.UI.Panel
 		{
 			_table.Loading( !preview );
 			if ( preview ) _table.Empty = "Host data is available on the installed page.";
-			_table.Style.Height = Sandbox.UI.Length.Pixels( 84f + 32f * 4 );
+			_table.Style.Height = Sandbox.UI.Length.Pixels( _emptyHeight );
+			Fit( new List<SuperuserTableRow>() );
 			_pageNav = AddChild<Sandbox.UI.Panel>( "sb-row hidden" );
 			System.Action prev = () => TurnPage( -1 );
 			System.Action next = () => TurnPage( 1 );
@@ -104,7 +114,7 @@ public sealed class SBPanelTable : Sandbox.UI.Panel
 					if ( key != _filterBind || _activeFilter == value ) return;
 					_activeFilter = value ?? "";
 					_serverPage = 0;
-					_nextRefresh = Math.Max( _lastRequest + MinRefresh, RealTime.Now );
+					_pace.Hurry( RealTime.Now );
 				};
 				_page.WatchPanelValue( watch );
 			}
@@ -172,7 +182,7 @@ public sealed class SBPanelTable : Sandbox.UI.Panel
 		var next = Math.Max( 0, _serverPage + delta );
 		if ( next == _serverPage || (delta > 0 && !_hasMore) ) return;
 		_serverPage = next;
-		_nextRefresh = Math.Max( _lastRequest + MinRefresh, RealTime.Now );
+		_pace.Hurry( RealTime.Now );
 	}
 
 	void InspectCell( SuperuserTableRowView slot )
@@ -202,19 +212,24 @@ public sealed class SBPanelTable : Sandbox.UI.Panel
 
 	void Receive( JsonObject reply )
 	{
-		_pending = false;
-		if ( !Current() ) return;
 		var error = reply["error"]?.GetValue<string>() ?? "";
+		var snapshot = error == "" ? reply.ToJsonString() : null;
+		var changed = snapshot != _snapshot;
+		_pace.Answered( changed || error != "" );
+		if ( !Current() ) return;
 		if ( error != "" )
 		{
+			// A busy moment is no reason to take away rows that are already there.
+			if ( error == SBHub.Throttled && _snapshot is not null ) return;
+			_snapshot = null;
 			_table.Loading( false );
 			_table.Empty = error;
 			_table.SetRows( new List<SuperuserTableRow>() );
 			return;
 		}
-		var snapshot = reply.ToJsonString();
-		if ( snapshot == _snapshot ) return;
+		if ( !changed ) return;
 		_snapshot = snapshot;
+		_table.Empty = _emptyText;
 		_hasMore = reply["hasMore"] is not null && reply["hasMore"].GetValue<bool>();
 		var list = new List<SuperuserTableRow>();
 		_rowLabels.Clear();
@@ -235,7 +250,7 @@ public sealed class SBPanelTable : Sandbox.UI.Panel
 						row.Cells.Add( text );
 						row.SortKeys.Add( SortKey( text ) );
 						row.Tones.Add( c == rowBadge && rowTone != "" ? rowTone : "" );
-						row.Tips.Add( tip );
+						row.Tips.Add( c == rowBadge || text.Length <= LongText ? tip : tip == "" ? text : text + " — " + tip );
 					}
 					if ( row.Key != "" && row.Cells.Count > 0 && row.Cells[0] != "" ) _rowLabels[row.Key] = row.Cells[0];
 				}
@@ -244,7 +259,8 @@ public sealed class SBPanelTable : Sandbox.UI.Panel
 		}
 		_table.Loading( false );
 		_table.SetRows( list );
-		_table.Style.Height = Sandbox.UI.Length.Pixels( 84f + 32f * Math.Clamp( list.Count, 1, 10 ) );
+		Fit( list );
+		_table.Style.Height = Sandbox.UI.Length.Pixels( list.Count == 0 ? _emptyHeight : 84f + 32f * Math.Min( list.Count, 10 ) );
 		if ( _pageNav is not null )
 		{
 			var paged = _serverPage > 0 || _hasMore;
@@ -256,6 +272,69 @@ public sealed class SBPanelTable : Sandbox.UI.Panel
 				_pageLabel.Text = "Page " + (_serverPage + 1);
 			}
 		}
+	}
+
+	// Columns share the width by what they hold. Long names give way first, numbers and the badge stay readable.
+	void Fit( List<SuperuserTableRow> rows )
+	{
+		var moved = _wide is null;
+		if ( moved )
+		{
+			_wide = new List<float>();
+			_least = new List<float>();
+			_wordy = new List<bool>();
+		}
+		var total = _inspectTab != "" ? 112f : 0f;
+		if ( _checked is not null ) total += 52f;
+		for ( int c = 0; c < _colCount; c++ )
+		{
+			var longest = 1;
+			var wordy = false;
+			foreach ( var row in rows )
+			{
+				var text = row.CellAt( c );
+				longest = Math.Max( longest, Math.Min( text.Length, 48 ) );
+				if ( c != _badgeCol && (text.Length > LongText || text != "" && text != "—" && row.SortKeyAt( c ) == text && !SuperuserArgumentParser.IsNumber( text )) ) wordy = true;
+			}
+			// The badge adds its own padding, border and letter spacing. The sorted header needs room for its arrow.
+			var cell = c == _badgeCol ? longest * 8.3f + 28f : longest * CharWidth + 14f;
+			var wide = Math.Max( cell, _labels[c].Length * CharWidth + (c == _table.SortColumn ? 30f : 14f) );
+			var least = wordy ? Math.Min( cell, 84f ) : cell;
+			total += least;
+			if ( moved )
+			{
+				_wide.Add( wide );
+				_least.Add( least );
+				_wordy.Add( wordy );
+				_table.HeaderCell( c ).Tooltip = _labels[c];
+				_table.HeaderCell( c ).TooltipClass = "superuser-tooltip";
+				continue;
+			}
+			if ( _wide[c] == wide && _least[c] == least && _wordy[c] == wordy ) continue;
+			_wide[c] = wide;
+			_least[c] = least;
+			_wordy[c] = wordy;
+			_sized = 0;
+		}
+		if ( moved || _sized == 0 )
+		{
+			_table.Style.MinWidth = Sandbox.UI.Length.Pixels( total );
+			for ( int c = 0; c < _colCount; c++ ) Size( _table.HeaderCell( c ), c );
+		}
+		if ( rows.Count == 0 ) return;
+		for ( ; _sized < SuperuserTable.PageSize; _sized++ )
+		{
+			var view = _table.ViewAt( _sized );
+			for ( int c = 0; c < _colCount; c++ ) Size( view.GetChild( c, false ), c );
+		}
+	}
+
+	void Size( Sandbox.UI.Panel cell, int column )
+	{
+		cell.Style.FlexBasis = Sandbox.UI.Length.Pixels( _wide[column] );
+		cell.Style.FlexGrow = _wide[column];
+		cell.Style.FlexShrink = _wordy[column] ? 20f : 1f;
+		cell.Style.MinWidth = Sandbox.UI.Length.Pixels( _least[column] );
 	}
 
 	static List<SuperuserTableRow> Rows( string text, int count, bool keyed )
@@ -364,13 +443,10 @@ public sealed class SBPanelTable : Sandbox.UI.Panel
 			_table.Search( _query );
 			_table.Select( "" );
 		}
-		if ( _queryKey == "" || _preview || !IsVisible || _pending || RealTime.Now < _nextRefresh ) return;
-		_nextRefresh = RealTime.Now + PollInterval;
-		if ( !Current() ) return;
+		if ( _queryKey == "" || _preview || !IsVisible || !_pace.Due( RealTime.Now ) || !Current() ) return;
 		var hub = SBHub.Find();
 		if ( hub is null ) return;
-		_pending = true;
-		_lastRequest = RealTime.Now;
+		_pace.Sent( RealTime.Now );
 		var subject = (_page.Target ?? "") + "\u001f" + _activeFilter + "\u001f" + _serverPage;
 		System.Action<JsonObject> done = Receive;
 		hub.Records.RequestSnapshot( hub, _node.Module, _queryKey, done, subject );
