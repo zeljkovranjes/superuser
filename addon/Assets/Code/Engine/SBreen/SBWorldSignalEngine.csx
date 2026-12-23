@@ -426,7 +426,7 @@ public sealed class SBWorldSignalEngineHub : Component, Component.IDamageable.IE
 	{
 		if ( tag.Length == 0 || tag.Length > 64 || !SuperuserKey.IsValid( tag ) ) return false;
 		if ( view.Script.EventName == "combat.died" ) return _death?.DamageInfo?.Tags is not null && _death.DamageInfo.Tags.Has( tag );
-		return HasHit( view ) && (_hit.DamageInfo.Tags.Has( tag ) || _hit.DamageInfo.Hitbox?.Tags is TagSet htags && htags.Has( tag ));
+		return HasHit( view ) && _hit.DamageInfo.Tags.Has( tag );
 	}
 
 	bool HasHit( SBWorldSignalEngine view ) => _hit is not null && (view.Script.EventName == "combat.damage" || view.Script.EventName == "combat.strike" || view.Script.EventName == "observe.hurt");

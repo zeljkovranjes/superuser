@@ -437,7 +437,7 @@ public sealed class SBWorldSignalFeed
 	{
 		if ( tag.Length == 0 || tag.Length > 64 || !SuperuserKey.IsValid( tag ) ) return false;
 		if ( view.Script.EventName == "combat.died" ) return _death.Tags is not null && _death.Tags.Has( tag );
-		return HasHit( view ) && (_hit.DamageInfo.Tags.Has( tag ) || _hit.DamageInfo.Hitbox?.Tags is TagSet htags && htags.Has( tag ));
+		return HasHit( view ) && _hit.DamageInfo.Tags.Has( tag );
 	}
 
 	bool HasHit( SBWorldSignalSandbox view ) => _hit is not null && (view.Script.EventName == "combat.damage" || view.Script.EventName == "combat.strike" || view.Script.EventName == "observe.hurt");
