@@ -370,7 +370,7 @@ public sealed class SuperuserModules
 			}
 			finally
 			{
-				if ( !completed ) { Scripts.Active = active; Scripts.Startup = null; }
+				if ( !completed ) { Scripts.Active = active; Scripts.Revert(); }
 				Registering = "";
 			}
 		}
@@ -420,8 +420,10 @@ public sealed class SuperuserModules
 			{
 				var entry = _entries[i];
 				if ( !entry.IsRunning || !changed.Contains( entry.Id ) ) continue;
+				var script = (SBModule)_instances[i];
+				if ( script.Instance.Failed ) continue; // Its stop handler failed: it is marked like any other fault
 				Registering = entry.Id;
-				((SBModule)_instances[i]).Resume();
+				script.Resume();
 			}
 		}
 		finally { Scripts.Startup = null; }

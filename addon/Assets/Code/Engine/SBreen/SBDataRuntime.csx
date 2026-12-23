@@ -12,6 +12,7 @@ public sealed class SBDataRuntime
 	HashSet<string> _reported = new HashSet<string>();
 	SBSyncHost _sync;
 	HashSet<string> _changes = new HashSet<string>();
+	HashSet<string> _changesBefore;
 	List<string> _events = new List<string>();
 	double _due;
 	string _failure;
@@ -179,6 +180,22 @@ public sealed class SBDataRuntime
 			else problem ??= _script.Program.Id + "." + book.Scope + ": " + error;
 		}
 		return problem;
+	}
+
+	/// <summary>Remember which changes nobody was told about yet. The values themselves were just saved.</summary>
+	public void BeforeStop() => _changesBefore = new HashSet<string>( _changes );
+
+	/// <summary>Forget what a stop handler changed: its writes were staged with an update that failed, so the files still hold the values from before.</summary>
+	public void UndoStop()
+	{
+		var scopes = new List<string>( _books.Keys );
+		_books.Clear();
+		foreach ( var scope in scopes ) Book( scope );
+		var feed = _sync.Feed;
+		if ( feed.Players is not null ) feed.Players = Book( "player" );
+		if ( feed.Server is not null ) feed.Server = Book( "server" );
+		_changes = _changesBefore;
+		_changesBefore = null;
 	}
 
 	/// <summary>A rejected staged start must not write its new values when stopped.</summary>

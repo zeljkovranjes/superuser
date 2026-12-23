@@ -75,6 +75,9 @@ public sealed class SBInstance : SBHost
 	bool _running;
 	bool _retired;
 	bool _stopRan;
+	bool _undoable;
+	SBBuffers _buffersBefore;
+	SBBuffers _samplesBefore;
 	bool _command;
 	bool _cancel;
 	string _event;
@@ -233,6 +236,8 @@ public sealed class SBInstance : SBHost
 		World = null;
 		Evidence = null;
 		_buffers = null;
+		_buffersBefore = null;
+		_samplesBefore = null;
 		_ledger = null;
 		_staged = null;
 		_timers = null;
@@ -354,15 +359,46 @@ public sealed class SBInstance : SBHost
 		if ( Observer( name, args ) ) State.Cancel();
 	}
 
-	public void RunStop()
+	public void FlushCombat()
+	{
+		if ( Failed || Starting || _retired ) return;
+		try { World?.FlushCombat(); }
+		catch { }
+	}
+
+	/// <summary>Before an update, keep what the handler can change: this instance goes on when the update fails.</summary>
+	public void RunStop( bool undoable = false )
 	{
 		if ( _stopRan || Failed || Starting || _retired ) return;
 		_stopRan = true;
-		try { World?.FlushCombat(); }
-		catch { }
+		FlushCombat();
 		if ( Failed || !Listens( "stop" ) ) return;
+		if ( undoable )
+		{
+			_undoable = true;
+			_buffersBefore = _buffers?.Copy();
+			_samplesBefore = _samples?.Copy();
+			Data?.BeforeStop();
+		}
 		try { Observer( "stop", new List<SBValue>() ); }
 		catch { }
+	}
+
+	/// <summary>The update failed. A stop handler saves what it still held without clearing it, so its work has to go or the next stop would count it again.</summary>
+	public void UndoStop()
+	{
+		if ( Failed || _retired ) return;
+		_stopRan = false;
+		if ( !_undoable ) return;
+		_undoable = false;
+		_buffers = _buffersBefore;
+		_samples = _samplesBefore;
+		_buffersBefore = null;
+		_samplesBefore = null;
+		_kv = null;
+		_previous = null;
+		try { Data?.UndoStop(); }
+		catch ( Exception error ) { Fail( "Update rollback: " + error.Message ); }
 	}
 
 	// Native event adapters can veto their own event without cancelling an outer dispatch.

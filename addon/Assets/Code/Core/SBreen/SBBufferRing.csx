@@ -20,6 +20,22 @@ public sealed class SBBufferRing
 		_numeric = new bool[capacity];
 	}
 
+	public SBBufferRing Copy()
+	{
+		var copy = new SBBufferRing( Capacity ) { _next = _next, Count = Count, Characters = Characters };
+		for ( int i = 0; i < Capacity; i++ )
+		{
+			copy._text[i] = _text[i];
+			copy._times[i] = _times[i];
+			copy._numbers[i] = _numbers[i];
+			copy._numeric[i] = _numeric[i];
+		}
+		if ( _points is null ) return copy;
+		copy.Spatial( (int)SuperuserArgumentParser.ReadInteger( _part[1].Text ) );
+		for ( int i = 0; i < Capacity; i++ ) copy._points[i] = _points[i];
+		return copy;
+	}
+
 	public int Growth( string value ) => value.Length - (Count == Capacity ? _text[_next].Length : 0);
 
 	public void Spatial( int field )
