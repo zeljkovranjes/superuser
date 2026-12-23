@@ -518,6 +518,10 @@ public sealed class SBChecker
 		throw new Exception( node.Site.At + "Invalid operands for " + op + ": " + a + " and " + b );
 	}
 
+	// Stored data a live view may read. Runtimes before live views have these calls, but refuse them in ui.query.
+	static bool QueryRead( string name ) => name == "server.now" || name == "data.get" || name == "data.server"
+		|| name == "db.get" || name == "db.has" || name == "db.count" || name == "db.id" || name == "db.find" || name == "db.next" || name == "db.top";
+
 	public static bool Functional( SBSpec spec ) => spec.Context == "pure" || spec.Name.StartsWith( "math." ) || spec.Name.StartsWith( "text." );
 
 	public bool Allowed( SBSpec spec )
@@ -540,9 +544,7 @@ public sealed class SBChecker
 			return context == "ui.query" || name == "archive.id" || name == "archive.size" || SBArchiveCatalog.Metadata( name ) || name.StartsWith( "math." ) || name.StartsWith( "text." ) || name.StartsWith( "ranks." )
 				|| name.StartsWith( "people." ) || name == "ledger.get" || name == "ledger.count" || name == "ledger.key" || name == "kv.get"
 				|| name == "buffer.at" || name == "buffer.time" || name == "buffer.count" || name == "metrics.ping" || name == "metrics.packetLoss" || name == "metrics.tickRate" || name == "server.clock"
-				|| name == "server.now" || name == "data.get" || name == "data.server"
-				|| name == "db.get" || name == "db.has" || name == "db.count" || name == "db.id" || name == "db.find" || name == "db.next" || name == "db.top"
-				|| name == "peers.host" || name == "appearance.get" || name == "appearance.sources" || name == "appearance.at" || name == "appearance.count";
+				|| QueryRead( name ) || name == "peers.host" || name == "appearance.get" || name == "appearance.sources" || name == "appearance.at" || name == "appearance.count";
 		}
 		if ( _event == "stop" )
 		{
@@ -805,6 +807,7 @@ public sealed class SBChecker
 		if ( spec is null ) throw new Exception( node.Site.At + "Call not available in this context: " + name + SBCompiler.Suggest( name, "call" ) );
 		if ( !Allowed( spec ) ) throw new Exception( node.Site.At + "Call not available in this context: " + name + (_function is null ? "" : ". Local functions must be pure; pass in host values as arguments.") );
 		Program.RequireBuild( spec.Since );
+		if ( _event == "ui.query" && QueryRead( name ) ) Program.RequireBuild( SBProgram.LiveViews );
 		spec = Overload( spec, _event );
 		var position = 0;
 		var supplied = 0;

@@ -248,6 +248,16 @@ public static class SBPanelTests
 			if ( SBCompiler.Project( new Dictionary<string, string> { { "main.sbreen", bad } } ).Program is not null )
 				failures.Add( "Invalid live view compiled: " + bad );
 		}
+		var floors = new Dictionary<string, string> {
+			{ "ui.table(\"A\",\"\");", SBProgram.Baseline },
+			{ "ui.table(\"A\",\"\",search:true);", SBProgram.Platform },
+			{ "data server { saved:int = 0 } on(\"ui.query\")(viewer,key,start) { let n=data.server(\"saved\"); }", SBProgram.LiveViews },
+			{ "on(\"combat.batch\")(n) { let a=combat.pull(0,\"inContact\"); let f=\"any\"; let b=combat.pull(0,f); }", SBProgram.LiveViews } };
+		foreach ( var source in floors.Keys )
+		{
+			var minimum = SBCompiler.Compile( "module \"floors\" {} " + source ).MinSuperuser;
+			if ( minimum != floors[source] ) failures.Add( "Requires " + minimum + " instead of " + floors[source] + ": " + source );
+		}
 	}
 
 	static void Actions( List<string> failures )
