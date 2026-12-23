@@ -782,6 +782,8 @@ public static class SuperuserLocaleJa
 		d["Type to filter"] = "入力して絞り込み";
 		d["Warning"] = "警告";
 		d["VANISHED"] = "透明化中";
+		d["Spectating"] = "観戦中:";
+		d["Jump or /unspectate to stop"] = "ジャンプまたは /unspectate で終了";
 		d["Press a key"] = "キーを押してください";
 		d["Language set to {0}."] = "言語を {0} に変更しました。";
 		d["Language reset to server default ({0})."] = "言語をサーバーのデフォルト ({0}) に戻しました。";
