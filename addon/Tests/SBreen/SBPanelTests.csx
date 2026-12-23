@@ -238,6 +238,9 @@ public static class SBPanelTests
 			"module \"bad\" {} ui.page(\"P\"); ui.zoneMap(\"z\",\"triangle\",perm:\"bad.v\"); ui.end();",
 			"module \"bad\" {} ui.page(\"P\"); ui.table([\"A\"],[[\"1\"]],query:\"q\",perm:\"bad.v\"); ui.end();",
 			"module \"bad\" {} ui.page(\"P\"); ui.table([\"A\"],[],perm:\"bad.v\"); ui.end();",
+			"module \"bad\" {} on(\"ui.query\")(v,k,s) {} ui.page(\"P\",perm:\"bad.v\"); ui.zoneMap(\"z\",\"grid\",perm:\"bad.v\",emptyTab:\"Other\"); ui.end();",
+			"module \"bad\" {} on(\"ui.query\")(v,k,s) {} ui.page(\"P\",perm:\"bad.v\"); ui.zoneMap(\"z\",\"grid\",perm:\"bad.v\",emptyHint:\"" + new string( 'x', 161 ) + "\"); ui.end();",
+			"module \"bad\" {} on(\"combat.batch\")(n) { let s=combat.pull(0,\"shoter\"); }",
 			"module \"bad\" {} on(\"start\")() { ui.zone(\"head\",\"Head\",0.5); }",
 			"module \"bad\" {} on(\"start\")() { ui.tableRow(\"a\",text.pack(\"\",\"x\")); }",
 			"module \"bad\" {} on(\"start\")() { let x=ui.filter(); }" } )

@@ -636,7 +636,7 @@ public static class SBCatalog
 		known = Builtins.Count;
 		Event( "stop", "", "Once just before the module stops or unloads. No caller authority." );
 		Event( "combat.batch", "count:int", "Finished trigger-pull records delivered in bounded batches. Read each record with combat.pull or combat.pullNum." );
-		Add( "combat.pull", "index:int field:string", "string", "combat.batch", "Read one field of a batched trigger pull: shooter, weapon, weaponName, target, zone, damage, distance, moving, airborne, turn, throughWorld, kill, opening, explosive, shot, ttk, hit, flags or record." );
+		Add( "combat.pull", "index:int field:string", "string", "combat.batch", "Read one field of a batched trigger pull: shooter, weapon, weaponName, target, zone, damage, distance, moving, airborne, turn, throughWorld, kill, opening, explosive, shot, ttk, hit, inContact, flags or record." );
 		Add( "combat.pullNum", "index:int field:string", "number", "combat.batch", "Read one numeric field of a batched trigger pull: damage, distance, turn, ttk, zone (-1 to 8) or flags." );
 		Event( "combat.summary", "count:int", "Per-shooter, per-weapon combat totals rolled up over each batch. Read each group with combat.group or combat.groupNum." );
 		Add( "combat.group", "index:int field:string", "string", "combat.summary", "Read one field of a summarized combat group: shooter, weapon, weaponName, explosive, totals, allTotals, zones, zoneTotals, openZones, followZones, killTurns, killVictims, victims, victimHits or victimHeads." );

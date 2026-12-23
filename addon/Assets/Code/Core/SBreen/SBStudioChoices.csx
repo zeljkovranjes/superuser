@@ -295,7 +295,7 @@ public static class SBStudioChoices
 			case "combat.catalog": return "icon mount mountTitle";
 			case "combat.model": return "path source mins maxs position rotation scale hold fallback relative";
 			case "combat.hit": return "origin position amount impulse bone boneLocal victim attacker instigator weapon target source shooter";
-			case "combat.pull": return "shooter weapon weaponName target zone damage distance moving airborne turn throughWorld kill opening explosive shot ttk hit flags record";
+			case "combat.pull": return "shooter weapon weaponName target zone damage distance moving airborne turn throughWorld kill opening explosive shot ttk hit inContact flags record";
 			case "combat.pullNum": return "damage distance turn ttk zone flags";
 			case "combat.group": return "shooter weapon weaponName explosive totals allTotals zones zoneTotals openZones followZones killTurns killVictims victims victimHits victimHeads";
 			case "combat.groupNum": return "shots openingShots contactShots contactOpeningShots hits openingHits damage distanceSum movingHits movingHeadHits throughWorldHits kills ttkSum ttkCount victimCount";

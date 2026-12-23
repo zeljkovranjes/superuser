@@ -61,6 +61,8 @@ public sealed class SBViewChecker
 		var settingName = "";
 		var catalog = "";
 		var picker = kind == "ui.asset_picker" ? new SBPickerSpec() : null;
+		var queried = false;
+		if ( kind == "ui.table" ) foreach ( var child in node.Children ) if ( child.Key == "query" ) queried = true;
 		foreach ( var child in node.Children )
 		{
 			var key = child.Key;
@@ -98,7 +100,7 @@ public sealed class SBViewChecker
 				throw new Exception( child.Site.At + field + " requires a literal." );
 			if ( record || panel ) key = field;
 			if ( (panel || kind == "ui.table" && slot >= 3) && child.Op == "read" ) throw new Exception( child.Site.At + "Use literal control options." );
-			var value = kind == "ui.chart" && field == "values" && child.Op == "array" ? Points( child ) : Value( child, field, spec.Types[slot], kind );
+			var value = kind == "ui.chart" && field == "values" && child.Op == "array" ? Points( child ) : Value( child, field, spec.Types[slot], queried );
 			if ( field == "perm" ) _checker.Permission( child.Site, value );
 			if ( kind == "ui.page" && field == "title" )
 			{
@@ -237,15 +239,12 @@ public sealed class SBViewChecker
 		{
 			var wire = new SBViewWire { Module = _checker.Program.Id, Spec = view };
 			var key = wire.Arg( "key", 0, "" );
-			var shape = wire.Arg( "shape", 1, "" );
 			if ( !SBParser.IsId( key ) || !_queries.Add( key ) || !_checker.Program.Capabilities.Contains( "events.ui.query" )
 				|| _containers.Count == 0 || (_containers[0] != "ui.page" && _containers[0] != "ui.profileTab")
 				|| !_pagePermission.StartsWith( wire.Module + "." ) || wire.Arg( "perm", -1, "" ) != _pagePermission )
 				throw new Exception( node.Site.At + "Use a unique query key, on(\"ui.query\") and the same local perm: as the enclosing page." );
-			if ( shape != "figure" && shape != "radial" && shape != "grid" )
-				throw new Exception( node.Site.At + "Use figure, radial or grid for ui.zoneMap." );
-			if ( view.Args.ContainsKey( "bind" ) && !SBParser.IsId( view.Args["bind"] ) )
-				throw new Exception( node.Site.At + "Bind ui.zoneMap to a local name." );
+			var error = SBPanelRules.ZoneMap( wire );
+			if ( error != "" ) throw new Exception( node.Site.At + error );
 		}
 		if ( picker is not null ) picker.Bind( _checker.Program, node.Site, view.Args );
 		if ( kind == "ui.page" || kind == "ui.profileTab" ) _pagePermission = view.Args.ContainsKey( "perm" ) ? view.Args["perm"] : "";
@@ -501,13 +500,13 @@ public sealed class SBViewChecker
 			throw new Exception( site.At + "Start the command with a string ID, or a player for player actions." );
 	}
 
-	string Value( SBNode node, string key, string expected, string kind = "" )
+	string Value( SBNode node, string key, string expected, bool queried = false )
 	{
 		var literal = key == "surface" || key == "command" || key == "perm" || key == "url" || key == "prefix" || key == "id" || key == "name" || key == "bind" || key == "catalog";
 		if ( literal && (node.Op != "literal" || node.Type != "string" || node.Name.StartsWith( "settings." )) )
 			throw new Exception( node.Site.At + key + " requires a literal string." );
 		if ( node.Op == "array" && (expected == "list" || expected == "rows" || key == "tabs") )
-			return ListValue( node, expected == "rows", expected == "rows" && kind == "ui.table" );
+			return ListValue( node, expected == "rows", expected == "rows" && queried );
 		var type = node.Type;
 		var text = node.Name;
 		if ( node.Op == "read" && text.StartsWith( "settings." ) ) type = _checker.Setting( node.Site, text );

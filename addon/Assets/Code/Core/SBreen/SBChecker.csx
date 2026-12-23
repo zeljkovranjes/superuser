@@ -823,6 +823,13 @@ public sealed class SBChecker
 		for ( var i = 0; i < spec.Keys.Count; i++ )
 			if ( spec.Required[i] && (supplied & (1 << i)) == 0 ) throw new Exception( node.Site.At + "Missing " + spec.Keys[i] + " for " + name + "." );
 		node.Library = spec.Library;
+		if ( spec.Context == "combat.batch" || spec.Context == "combat.summary" )
+		{
+			var field = node.Children[1];
+			var known = field.Op != "literal";
+			if ( !known ) foreach ( var option in SBStudioChoices.Options( name, "field" ).Split( ' ' ) ) if ( option == field.Name ) known = true;
+			if ( !known ) throw new Exception( field.Site.At + name + " has no field " + field.Name + "." );
+		}
 		if ( name == "gui.image" ) Capability( "domain:" + Program.Gui.Image( node.Children[0] ) );
 		if ( name == "gui.push" || name == "gui.pushAll" ) Program.Gui.TrackPush( node );
 		if ( name == "game.property" ) SBMenuCatalog.Property( this, node );
