@@ -145,12 +145,14 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 	}
 
 	/// <summary>Build one custom cell per pooled row. The column's raw text stays available for search.</summary>
-	public void AddCustomColumn( string title, float width, System.Action<SuperuserTableRowView> build )
+	public void AddCustomColumn( string title, float width, System.Action<SuperuserTableRowView> build ) => CustomCells( AddColumn( title, width, false, false ), build );
+
+	/// <summary>Builds an added column's cells the same way (before any rows). It keeps sorting by its raw text.</summary>
+	public void CustomCells( int column, System.Action<SuperuserTableRowView> build )
 	{
-		var index = AddColumn( title, width, false, false );
-		if ( index < 0 ) return;
+		if ( column < 0 ) return;
 		if ( _custom is null ) _custom = new Dictionary<int, System.Action<SuperuserTableRowView>>();
-		_custom[index] = build;
+		_custom[column] = build;
 	}
 
 	/// <summary>Rows get an intrinsic-width status pill inside the column, not a column-wide fill.</summary>
