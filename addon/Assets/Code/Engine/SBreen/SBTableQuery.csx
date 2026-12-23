@@ -329,7 +329,7 @@ public sealed class SBTableQuery
 			if ( _kind != "ui.table" || _count >= TablePage || _size > DisplayBudget ) return null;
 			var rowId = Field( args, 0, 128 );
 			if ( rowId == "" || rowId != args[0].Text || rowId.Contains( ',' ) || !_ids.Add( rowId ) ) return null;
-			if ( SuperuserSteamId.IsValid( rowId ) && _state is not null && SuperuserMenuPlayerLists.Hidden( _state, _actor, rowId ) ) return null;
+			if ( _state.Vanish.Mentioned( rowId ) && !_state.Vanish.MayFind( _state, _actor ) ) return null;
 			var fields = SBDatasets.Unpack( args[1].Text, 128 );
 			if ( fields is null || fields.Count == 0 ) return null;
 			var cells = new JsonArray();
