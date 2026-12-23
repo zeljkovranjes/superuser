@@ -202,7 +202,7 @@ public sealed class SBRecordTable : Sandbox.UI.Panel
 		if ( reply["meter"] is JsonObject meter )
 		{
 			var tone = Read( meter, "tone" );
-			if ( tone != "success" && tone != "warning" && tone != "danger" ) tone = "info";
+			if ( tone != "success" && tone != "warning" && tone != "danger" && tone != "muted" ) tone = "info";
 			var line = _summary ? _head.AddChild<Sandbox.UI.Panel>( "live-level" ) : _head;
 			var value = Read( meter, "value" );
 			if ( _summary ) Pill( line, Read( meter, "label" ), tone );

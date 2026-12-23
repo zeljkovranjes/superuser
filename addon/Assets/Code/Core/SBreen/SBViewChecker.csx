@@ -61,6 +61,8 @@ public sealed class SBViewChecker
 		var settingName = "";
 		var catalog = "";
 		var picker = kind == "ui.asset_picker" ? new SBPickerSpec() : null;
+		var queried = false;
+		if ( kind == "ui.table" ) foreach ( var child in node.Children ) if ( child.Key == "query" ) queried = true;
 		foreach ( var child in node.Children )
 		{
 			var key = child.Key;
@@ -94,11 +96,11 @@ public sealed class SBViewChecker
 				else if ( child.Op != "literal" && !(type == "number" && child.Op == "unary" && child.Name == "-") )
 					throw new Exception( child.Site.At + "Stat editor settings must be literal." );
 			}
-			if ( (list || record || kind == "ui.records" || kind == "ui.readerEditor") && child.Op != "literal" && !(record && child.Op == "unary" && child.Name == "-") )
+			if ( (list || record || kind == "ui.records" || kind == "ui.zoneMap" || kind == "ui.readerEditor") && child.Op != "literal" && !(record && child.Op == "unary" && child.Name == "-") )
 				throw new Exception( child.Site.At + field + " requires a literal." );
 			if ( record || panel ) key = field;
 			if ( (panel || kind == "ui.table" && slot >= 3) && child.Op == "read" ) throw new Exception( child.Site.At + "Use literal control options." );
-			var value = kind == "ui.chart" && field == "values" && child.Op == "array" ? Points( child ) : Value( child, field, spec.Types[slot] );
+			var value = kind == "ui.chart" && field == "values" && child.Op == "array" ? Points( child ) : Value( child, field, spec.Types[slot], queried );
 			if ( field == "perm" ) _checker.Permission( child.Site, value );
 			if ( kind == "ui.page" && field == "title" )
 			{
@@ -222,6 +224,26 @@ public sealed class SBViewChecker
 				foreach ( var item in view.Args.Values )
 					if ( item.StartsWith( "settings." ) ) throw new Exception( node.Site.At + "Use literal rows and options for interactive tables." );
 			var error = SBPanelRules.Error( new SBViewWire { Spec = view }, _checker.Program );
+			if ( error != "" ) throw new Exception( node.Site.At + error );
+		}
+		if ( kind == "ui.table" && view.Args.ContainsKey( "query" ) )
+		{
+			var wire = new SBViewWire { Module = _checker.Program.Id, Spec = view };
+			var key = wire.Arg( "query", -1, "" );
+			if ( !SBParser.IsId( key ) || !_queries.Add( key ) || !_checker.Program.Capabilities.Contains( "events.ui.query" )
+				|| _containers.Count == 0 || (_containers[0] != "ui.page" && _containers[0] != "ui.profileTab")
+				|| !_pagePermission.StartsWith( wire.Module + "." ) || wire.Arg( "perm", -1, "" ) != _pagePermission )
+				throw new Exception( node.Site.At + "Use a unique query key, on(\"ui.query\") and the same local perm: as the enclosing page." );
+		}
+		if ( kind == "ui.zoneMap" )
+		{
+			var wire = new SBViewWire { Module = _checker.Program.Id, Spec = view };
+			var key = wire.Arg( "key", 0, "" );
+			if ( !SBParser.IsId( key ) || !_queries.Add( key ) || !_checker.Program.Capabilities.Contains( "events.ui.query" )
+				|| _containers.Count == 0 || (_containers[0] != "ui.page" && _containers[0] != "ui.profileTab")
+				|| !_pagePermission.StartsWith( wire.Module + "." ) || wire.Arg( "perm", -1, "" ) != _pagePermission )
+				throw new Exception( node.Site.At + "Use a unique query key, on(\"ui.query\") and the same local perm: as the enclosing page." );
+			var error = SBPanelRules.ZoneMap( wire );
 			if ( error != "" ) throw new Exception( node.Site.At + error );
 		}
 		if ( picker is not null ) picker.Bind( _checker.Program, node.Site, view.Args );
@@ -478,12 +500,13 @@ public sealed class SBViewChecker
 			throw new Exception( site.At + "Start the command with a string ID, or a player for player actions." );
 	}
 
-	string Value( SBNode node, string key, string expected )
+	string Value( SBNode node, string key, string expected, bool queried = false )
 	{
 		var literal = key == "surface" || key == "command" || key == "perm" || key == "url" || key == "prefix" || key == "id" || key == "name" || key == "bind" || key == "catalog";
 		if ( literal && (node.Op != "literal" || node.Type != "string" || node.Name.StartsWith( "settings." )) )
 			throw new Exception( node.Site.At + key + " requires a literal string." );
-		if ( node.Op == "array" && (expected == "list" || expected == "rows" || key == "tabs") ) return ListValue( node, expected == "rows" );
+		if ( node.Op == "array" && (expected == "list" || expected == "rows" || key == "tabs") )
+			return ListValue( node, expected == "rows", expected == "rows" && queried );
 		var type = node.Type;
 		var text = node.Name;
 		if ( node.Op == "read" && text.StartsWith( "settings." ) ) type = _checker.Setting( node.Site, text );
@@ -511,13 +534,17 @@ public sealed class SBViewChecker
 		return string.Join( ",", points );
 	}
 
-	static string ListValue( SBNode node, bool rows )
+	static string ListValue( SBNode node, bool rows, bool allowEmpty = false )
 	{
-		if ( node.Children.Count == 0 ) throw new Exception( node.Site.At + "An empty display list is not allowed." );
+		if ( node.Children.Count == 0 )
+		{
+			if ( allowEmpty ) return "";
+			throw new Exception( node.Site.At + "An empty display list is not allowed." );
+		}
 		var items = new List<string>();
 		foreach ( var child in node.Children )
 		{
-			if ( rows && child.Op == "array" ) items.Add( ListValue( child, false ) );
+			if ( rows && child.Op == "array" ) items.Add( ListValue( child, false, false ) );
 			else if ( child.Op == "literal" && child.Type == "string" && child.Name != "" && !child.Name.Contains( ";" ) && (rows || !child.Name.Contains( "," )) )
 				items.Add( child.Name );
 			else throw new Exception( child.Site.At + "Use literal text without list separators." );

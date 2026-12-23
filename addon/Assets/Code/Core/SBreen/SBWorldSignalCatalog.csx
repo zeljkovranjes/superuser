@@ -12,7 +12,10 @@ public static class SBWorldSignalCatalog
 	public static bool Optional( string name ) => name.StartsWith( "observe." ) || name.StartsWith( "events.observe." )
 		|| name == "events.combat.fired" || name == "events.combat.ammo"
 		|| name == "events.combat.damage" || name == "events.combat.strike" || name == "events.combat.died" || name == "events.combat.blast"
-		|| name == "combat.active" || name == "combat.read" || name == "combat.hit" || name == "combat.tag";
+		|| name == "events.combat.batch" || name == "events.combat.summary"
+		|| name == "combat.active" || name == "combat.read" || name == "combat.hit" || name == "combat.tag"
+		|| name == "combat.pull" || name == "combat.pullNum"
+		|| name == "combat.group" || name == "combat.groupNum";
 
 	public static void Load()
 	{

@@ -18,6 +18,13 @@ public sealed class SuperuserVanish
 
 	public bool IsVanished( string steamId ) => steamId is not null && _vanished.Contains( steamId );
 
+	/// <summary>Whether a vanished player's Steam ID is anywhere in <c>text</c>, also as part of a longer key.</summary>
+	public bool Mentioned( string text )
+	{
+		foreach ( var id in _vanished ) if ( text.Contains( id ) ) return true;
+		return false;
+	}
+
 	/// <summary>Whether <c>actor</c> may find vanished players by name: the console, and holders of admin.vanish (owners hold every key).</summary>
 	public bool MayFind( SuperuserHostState state, string actor )
 		=> actor == SuperuserRankResolver.Console || state.Has( actor, SuperuserPermissions.Vanish );

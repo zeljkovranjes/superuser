@@ -9,9 +9,12 @@ public sealed class SBWorldSignalFeed
 	float _scan;
 	float _players;
 	bool _fire;
+	bool _batch;
 	bool _ammo;
 	bool _grips;
 	bool _projectiles;
+	SBCombatFeed _combat;
+	List<SBInstance> _batchScripts = new List<SBInstance>();
 	double _nextProjectile;
 	int _frame;
 	Dictionary<Guid, SBWorldSignalAmmo> _samples = new Dictionary<Guid, SBWorldSignalAmmo>();
@@ -36,9 +39,20 @@ public sealed class SBWorldSignalFeed
 		if ( view.WatchFire && !_fire ) _players = 0f;
 		if ( view.WatchGrips && !_grips ) _scan = 0f;
 		_fire |= view.WatchFire;
+		if ( view.WatchBatch )
+		{
+			_batch = true;
+			_combat ??= new SBCombatFeed( view.Host );
+			if ( !_batchScripts.Contains( view.Script ) ) _batchScripts.Add( view.Script );
+		}
 		_ammo |= view.WatchAmmo;
 		_grips |= view.WatchGrips;
 		_projectiles |= view.WatchProjectiles;
+	}
+
+	public void FlushCombat()
+	{
+		if ( _batch && _combat is not null && _batchScripts.Count > 0 ) _combat.FlushNow( _batchScripts );
 	}
 
 	public void Leave( SBWorldSignalSandbox view )
@@ -51,16 +65,24 @@ public sealed class SBWorldSignalFeed
 			return;
 		}
 		_fire = false;
+		_batch = false;
 		_ammo = false;
 		_grips = false;
 		_projectiles = false;
+		_batchScripts.Clear();
 		foreach ( var reader in _readers )
 		{
 			_fire |= reader.WatchFire;
+			if ( reader.WatchBatch )
+			{
+				_batch = true;
+				_batchScripts.Add( reader.Script );
+			}
 			_ammo |= reader.WatchAmmo;
 			_grips |= reader.WatchGrips;
 			_projectiles |= reader.WatchProjectiles;
 		}
+		if ( !_batch ) { _combat?.Clear(); _combat = null; }
 		if ( !_ammo ) _samples.Clear();
 		if ( !_grips ) { _bodies.Clear(); _pending.Clear(); }
 		Prune();
@@ -71,8 +93,12 @@ public sealed class SBWorldSignalFeed
 		_readers.Clear();
 		_projectiles = false;
 		_fire = false;
+		_batch = false;
 		_grips = false;
 		_ammo = false;
+		_batchScripts.Clear();
+		_combat?.Clear();
+		_combat = null;
 		Prune();
 		_pending.Clear();
 		_samples.Clear();
@@ -154,6 +180,7 @@ public sealed class SBWorldSignalFeed
 			if ( body.IsValid() ) Attach( body.GameObject.Root );
 		}
 		if ( _ammo ) Poll();
+		if ( _batch && _combat is not null ) _combat.Tick( _batchScripts );
 		if ( _projectiles && RealTime.NowDouble >= _nextProjectile )
 		{
 			_nextProjectile = RealTime.NowDouble + 0.1;
@@ -216,8 +243,37 @@ public sealed class SBWorldSignalFeed
 	public void WeaponEvent( Connection owner, BaseCombatWeapon weapon, bool reload )
 	{
 		if ( !_fire ) return;
+		if ( !reload && _batch && _combat is not null && weapon is not null && weapon.IsValid() )
+		{
+			WeaponIdentity( weapon.GameObject, out var wid, out var wname );
+			_combat.OnShot( owner, wid, wname, false );
+		}
 		if ( !reload ) Weapon( "combat.fired", owner, weapon );
 		if ( weapon.IsValid() ) Weapon( reload ? "weapon.reload" : "weapon.fired", owner, weapon );
+	}
+
+	void WeaponIdentity( GameObject go, out string id, out string name )
+	{
+		id = "";
+		name = "";
+		if ( go is null || !go.IsValid() ) return;
+		var gun = go.GetComponent<BaseCombatWeapon>( true );
+		if ( gun is not null && gun.IsValid() )
+		{
+			if ( _readers.Count > 0 && _readers[0].Adapter?.ScriptWeapons() is SBGameWeapons provider )
+			{
+				var raw = provider.Identity( gun );
+				id = raw.StartsWith( "class:" ) ? "class:" + SBWorldSignalSandbox.Label( raw.Substring( 6 ) ) : SBWorldSignalSandbox.Asset( raw );
+			}
+			// The ID keeps the object name: stored data is keyed by it. Only the shown name is the game's own.
+			var label = SBWorldSignalSandbox.Label( gun.GameObject.Name );
+			if ( id == "" ) id = label == "" ? "" : "object:" + label;
+			name = SBWorldSignalSandbox.Label( SBWorldSignalEngineHub.WeaponTitle( gun, id, label ) );
+			if ( string.IsNullOrWhiteSpace( name ) ) name = label;
+			return;
+		}
+		name = SBWorldSignalSandbox.Label( go.Name );
+		id = name == "" ? "" : "object:" + name;
 	}
 
 	// A handler can fail and detach itself synchronously. Walk backwards and never reuse another VM's object key.
@@ -329,6 +385,11 @@ public sealed class SBWorldSignalFeed
 		var victim = e.Victim.Components.Get<Player>()?.Network.Owner;
 		if ( victim is null ) return;
 		var source = SBGameContacts.Source( e );
+		if ( _batch && _combat is not null && source is not null )
+		{
+			WeaponIdentity( info.Weapon, out var wid, out var wname );
+			_combat.OnDamage( source, victim, e.Victim, wid, wname, info, e.AcceptedDamage );
+		}
 		var previous = _hit;
 		_hit = e;
 		try
@@ -349,6 +410,12 @@ public sealed class SBWorldSignalFeed
 	public void Death( Player victim, PlayerDiedParams death )
 	{
 		if ( victim is null || !victim.IsValid() ) return;
+		if ( _batch && _combat is not null )
+		{
+			WeaponIdentity( death.Weapon, out var wid, out var wname );
+			_combat.OnDeath( victim.Network.Owner, SBGameContacts.PlayerOwner( death.Instigator ), wid, wname, "", null, death.Tags );
+		}
+		var previous = _death;
 		_death = death;
 		try
 		{
@@ -363,7 +430,7 @@ public sealed class SBWorldSignalFeed
 				if ( view.Listening( "player.death" ) ) view.Emit( "player.death", new List<SBValue> { new SBValue( "player", id ), SBDataValue.Text( by ), SBDataValue.Text( view.Objects.Observe( death.Weapon ) ) }, victim.GameObject );
 			}
 		}
-		finally { _death = default; }
+		finally { _death = previous; }
 	}
 
 	public bool Tag( SBWorldSignalSandbox view, string tag )

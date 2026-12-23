@@ -20,6 +20,8 @@ public sealed class SBInstance : SBHost
 	public SBArchive Archive;
 	public SBDataRuntime Data;
 	public SBPublicValues Public;
+	public List<SBCombatPull> CombatBatch;
+	public List<SBCombatSummary> CombatSummary;
 	SBDocumentStore _designs;
 	public SBDocumentStore Designs => Program.Gui?.Designs is null ? null : (_designs ??= new SBDocumentStore( this ));
 	public SBGuiHost Gui;
@@ -72,6 +74,10 @@ public sealed class SBInstance : SBHost
 	JsonObject _previous;
 	bool _running;
 	bool _retired;
+	bool _stopRan;
+	bool _undoable;
+	SBBuffers _buffersBefore;
+	SBBuffers _samplesBefore;
 	bool _command;
 	bool _cancel;
 	string _event;
@@ -230,6 +236,8 @@ public sealed class SBInstance : SBHost
 		World = null;
 		Evidence = null;
 		_buffers = null;
+		_buffersBefore = null;
+		_samplesBefore = null;
 		_ledger = null;
 		_staged = null;
 		_timers = null;
@@ -349,6 +357,48 @@ public sealed class SBInstance : SBHost
 	public void Event( string name, List<SBValue> args )
 	{
 		if ( Observer( name, args ) ) State.Cancel();
+	}
+
+	public void FlushCombat()
+	{
+		if ( Failed || Starting || _retired ) return;
+		try { World?.FlushCombat(); }
+		catch { }
+	}
+
+	/// <summary>Before an update, keep what the handler can change: this instance goes on when the update fails.</summary>
+	public void RunStop( bool undoable = false )
+	{
+		if ( _stopRan || Failed || Starting || _retired ) return;
+		_stopRan = true;
+		FlushCombat();
+		if ( Failed || !Listens( "stop" ) ) return;
+		if ( undoable )
+		{
+			_undoable = true;
+			_buffersBefore = _buffers?.Copy();
+			_samplesBefore = _samples?.Copy();
+			Data?.BeforeStop();
+		}
+		try { Observer( "stop", new List<SBValue>() ); }
+		catch { }
+	}
+
+	/// <summary>The update failed. A stop handler saves what it still held without clearing it, so its work has to go or the next stop would count it again.</summary>
+	public void UndoStop()
+	{
+		if ( Failed || _retired ) return;
+		_stopRan = false;
+		if ( !_undoable ) return;
+		_undoable = false;
+		_buffers = _buffersBefore;
+		_samples = _samplesBefore;
+		_buffersBefore = null;
+		_samplesBefore = null;
+		_kv = null;
+		_previous = null;
+		try { Data?.UndoStop(); }
+		catch ( Exception error ) { Fail( "Update rollback: " + error.Message ); }
 	}
 
 	// Native event adapters can veto their own event without cancelling an outer dispatch.
@@ -618,7 +668,31 @@ public sealed class SBInstance : SBHost
 
 	public override SBValue Call( string name, List<SBValue> args, Dictionary<string, SBValue> named )
 	{
-		if ( !_running || Failed || _retired || ++_calls > SBVm.MaximumHostCalls ) throw new Exception( "Host-call limit reached." );
+		var callLimit = !_command && _event == "stop" ? SBVm.MaximumStopCalls : SBVm.MaximumHostCalls;
+		if ( !_running || Failed || _retired || ++_calls > callLimit ) throw new Exception( "Host-call limit reached." );
+		if ( !_command && _event == "stop" )
+		{
+			var allowed = name.StartsWith( "text." ) || name.StartsWith( "math." )
+				|| name.StartsWith( "data." ) || name.StartsWith( "db." ) || name.StartsWith( "kv." )
+				|| name.StartsWith( "buffer." ) || name == "server.now" || name == "server.clock";
+			if ( !allowed ) throw new Exception( "Only data operations are permitted in stop." );
+		}
+		if ( name == "combat.pull" || name == "combat.pullNum" )
+		{
+			if ( _command || _event != "combat.batch" || CombatBatch is null ) return name == "combat.pullNum" ? SBDataValue.Number( 0 ) : Text( "" );
+			var index = SuperuserArgumentParser.ReadInteger( args[0].Text );
+			if ( index < 0 || index >= CombatBatch.Count ) return name == "combat.pullNum" ? SBDataValue.Number( 0 ) : Text( "" );
+			var pull = CombatBatch[(int)index];
+			return name == "combat.pullNum" ? SBDataValue.Number( pull.NumberField( args[1].Text ) ) : Text( pull.Field( args[1].Text ) );
+		}
+		if ( name == "combat.group" || name == "combat.groupNum" )
+		{
+			if ( _command || _event != "combat.summary" || CombatSummary is null ) return name == "combat.groupNum" ? SBDataValue.Number( 0 ) : Text( "" );
+			var index = SuperuserArgumentParser.ReadInteger( args[0].Text );
+			if ( index < 0 || index >= CombatSummary.Count ) return name == "combat.groupNum" ? SBDataValue.Number( 0 ) : Text( "" );
+			var group = CombatSummary[(int)index];
+			return name == "combat.groupNum" ? SBDataValue.Number( group.NumberField( args[1].Text ) ) : Text( group.Field( args[1].Text ) );
+		}
 		if ( Starting && Defer( name ) ) return Hold( name, args, named );
 		// An unstaged provider might write or send on a synchronous request. Never give it a
 		// candidate's identity. Ordinary calls resolve the live provider afresh on every invocation.
@@ -796,6 +870,7 @@ public sealed class SBInstance : SBHost
 		{
 			var id = SBDataValue.Handle( args[0] );
 			if ( name == "player.id" ) return Text( id );
+			if ( name == "player.hidden" ) return SBDataValue.Bool( SBDataApi.Hidden( this, id ) );
 			if ( name == "player.name" ) return Text( State.FindPlayer( id )?.DisplayName ?? id );
 			if ( name == "player.rank" ) return Text( State.Resolver.RankGroup( id ) );
 		}

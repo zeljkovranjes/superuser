@@ -241,6 +241,7 @@ core/sbreen/sbchattoolscatalog
 core/sbreen/sbchattoolscmd
 core/sbreen/sbchattoolswrap
 core/sbreen/sbchecker
+core/sbreen/sbcombatpull
 core/sbreen/sbcompiler
 core/sbreen/sbcontactpath
 core/sbreen/sbcontactrow
@@ -405,6 +406,7 @@ core/sbreen/sbpublicrow
 core/sbreen/sbpublicsent
 core/sbreen/sbpublicstore
 core/sbreen/sbpublicview
+core/sbreen/sbquerypace
 core/sbreen/sbqueuekit
 core/sbreen/sbqueuekitcatalog
 core/sbreen/sbreader
@@ -675,6 +677,7 @@ engine/sbreen/sbchatdesign
 engine/sbreen/sbchathook
 engine/sbreen/sbchatmessage
 engine/sbreen/sbchatpending
+engine/sbreen/sbcombatfeed
 engine/sbreen/sbcontactgame
 engine/sbreen/sbcontacts
 engine/sbreen/sbcontactscope
@@ -776,6 +779,7 @@ engine/sbreen/sbtrusteddomains
 engine/sbreen/sbweaponhost
 engine/sbreen/sbwiring
 engine/sbreen/sbworldsignal
+engine/sbreen/sbworldsignalengine
 engine/sbreen/sbworldsignalgame
 engine/screenshots/superuserscreenshotcapture
 engine/screenshots/superuserscreenshotclient
@@ -1266,6 +1270,7 @@ ui/sbreen/sbworkbenchfield
 ui/sbreen/sbworkbenchicon
 ui/sbreen/sbworkbenchlayer
 ui/sbreen/sbworkbenchsession
+ui/sbreen/sbzonemap
 ui/screenshots/superuserscreenshotscreen
 ui/settings/superusersettingsbar
 ui/settings/superusersettingssection

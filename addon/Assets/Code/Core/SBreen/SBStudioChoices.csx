@@ -12,7 +12,7 @@ public static class SBStudioChoices
 		+ " observed offset old_origin onLabel one opening opponents options origin other outer p0 p1 parent part parts path pattern phrase pivot placeholder played"
 		+ " point points predicted prefix prefixes profile query r rates_bps ratings ready reason recipe rects removeLabel replacement right row rows samples scale"
 		+ " scores search second secondary selectedLabel sender separator shape singular size slots source source_box source_id splitsRow start step step_x step_y"
-		+ " subtitle summary surface_normal surface_point symbol target targetSplitsRow target_box text thresholds thumbnail tiebreak times timestampsRow title to"
+		+ " subtitle summary surface_normal surface_point symbol target targetSplitsRow target_box text thresholds thumbnail tiebreak times timestampsRow tip title to"
 		+ " token totals tracks undoLabel unit up url v0 v1 value values vector velocity velocity_a velocity_b version weekdays weights widths wins wish_dir world zone zones ";
 
 	public static string Source( string name, string context, string key, string type )
@@ -103,7 +103,7 @@ public static class SBStudioChoices
 			case "ui.readerEditor:pages": case "ui.readerEditor:display": case "ui.readerEditor:behavior": return "local.settingsGroup";
 			case "ui.readerEditor:revision": case "ui.readerEditor:style": case "ui.html:bind": return "game.settings";
 			case "ui.stylePreset:title": return "local.preset";
-			case "ui.input:name": case "ui.toggle:name": case "ui.select:name": case "ui.colorPicker:name": return "local.bind";
+			case "ui.input:name": case "ui.toggle:name": case "ui.select:name": case "ui.colorPicker:name": case "ui.table:filter": return "local.bind";
 			case "ui.playerBadge:text": case "ui.badge:text": case "chat.badge:text": return "local.badge";
 			case "ui.readerEditor:notify": case "ui.callChip:argument": return Free;
 			case "archive.save:keys": case "archive.save:events": case "archive.open:cue": return "local.buffer";
@@ -174,6 +174,7 @@ public static class SBStudioChoices
 		switch ( name + ":" + key )
 		{
 			case "fmt.align:side": return "left center right";
+			case "samples.scale:mode": return "floor round";
 			case "math.spring:component": return "position velocity";
 			case "math.ease:curve": return "quad cubic quart quint sine circ expo back elastic bounce";
 			case "trajectory.ease_point:curve": return "linear quad cubic quart quint sine circ expo back smootherstep";
@@ -239,6 +240,7 @@ public static class SBStudioChoices
 			case "ui.chatbox:anchor": return "top-left bottom-left platform";
 			case "ui.callout:type": return "info warn danger rule";
 			case "ui.records:layout": return "feed summary inspector";
+			case "ui.zoneMap:shape": return "figure radial grid";
 			case "ui.button:style": case "ui.playerAction:style": return "primary ghost danger";
 			case "ui.latticeLoader:pattern": return "orbit sweep";
 			case "ui.glideSelect:placement": return "bottom top";
@@ -293,6 +295,10 @@ public static class SBStudioChoices
 			case "combat.catalog": return "icon mount mountTitle";
 			case "combat.model": return "path source mins maxs position rotation scale hold fallback relative";
 			case "combat.hit": return "origin position amount impulse bone boneLocal victim attacker instigator weapon target source shooter";
+			case "combat.pull": return "shooter weapon weaponName target zone damage distance moving airborne turn throughWorld kill opening explosive shot ttk hit inContact flags record";
+			case "combat.pullNum": return "damage distance turn ttk zone flags";
+			case "combat.group": return "shooter weapon weaponName explosive totals allTotals zones zoneTotals openZones followZones killTurns killVictims victims victimHits victimHeads";
+			case "combat.groupNum": return "shots openingShots contactShots contactOpeningShots hits openingHits damage distanceSum movingHits movingHeadHits throughWorldHits kills ttkSum ttkCount victimCount";
 			case "gripState.read": return "object body hover hand handBody active pulling point offset range carrying allowCarry throwSpeed";
 			case "gripState.event": return "mass maxMass body cancelled";
 			case "vehicle.read": return "drive physics center allowed speed sprint seat sitting vehicle";

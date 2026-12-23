@@ -102,6 +102,24 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 		_empty.Loading( pending );
 	}
 
+	public void SetEmptyExtra( string icon, string hint )
+	{
+		if ( SuperuserIcons.Glyph( icon ) != "" )
+		{
+			var glyph = SuperuserIcons.Add( _empty, icon );
+			glyph.AddClass( "table-empty-icon" );
+			_empty.SetChildIndex( glyph, 0 );
+		}
+		else if ( !string.IsNullOrEmpty( icon ) && SBParser.IsId( icon ) )
+		{
+			var glyph = _empty.AddChild( new Sandbox.UI.Label( icon, "table-empty-icon" ) );
+			glyph.Tokenize = false;
+			_empty.SetChildIndex( glyph, 0 );
+		}
+		if ( !string.IsNullOrEmpty( hint ) )
+			_empty.AddChild( new Sandbox.UI.Label( hint, "table-empty-hint" ) ).Tokenize = false;
+	}
+
 	/// <summary>
 	/// Adds a column (before any rows): its title, its width in UI pixels (0: it shares what is left), whether a click
 	/// on its header sorts by it, and whether its cells are numbers (right-aligned). Returns its index.
@@ -145,12 +163,14 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 	}
 
 	/// <summary>Build one custom cell per pooled row. The column's raw text stays available for search.</summary>
-	public void AddCustomColumn( string title, float width, System.Action<SuperuserTableRowView> build )
+	public void AddCustomColumn( string title, float width, System.Action<SuperuserTableRowView> build ) => CustomCells( AddColumn( title, width, false, false ), build );
+
+	/// <summary>Builds an added column's cells the same way (before any rows). It keeps sorting by its raw text.</summary>
+	public void CustomCells( int column, System.Action<SuperuserTableRowView> build )
 	{
-		var index = AddColumn( title, width, false, false );
-		if ( index < 0 ) return;
+		if ( column < 0 ) return;
 		if ( _custom is null ) _custom = new Dictionary<int, System.Action<SuperuserTableRowView>>();
-		_custom[index] = build;
+		_custom[column] = build;
 	}
 
 	/// <summary>Rows get an intrinsic-width status pill inside the column, not a column-wide fill.</summary>

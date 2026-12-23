@@ -8,9 +8,11 @@ public sealed class SBProgram
 	// The runtime that introduced free-form panels, stored fields, module calls and local functions.
 	public const string Platform = "0.1.17";
 	public const string Profiler = "0.1.20";
+	public const string HiddenStaff = "0.1.21";
+	public const string LiveViews = "0.1.21";
 	public void RequireBuild( string version )
 	{
-		if ( version == Profiler || version == Platform && MinSuperuser == Baseline ) MinSuperuser = version;
+		if ( SBRegistryWire.Newer( version, MinSuperuser ) ) MinSuperuser = version;
 	}
 	public string MinSuperuser = Baseline;
 	public SBDataSchema Data = new SBDataSchema();

@@ -782,6 +782,8 @@ public static class SuperuserLocaleFr
 		d["Type to filter"] = "Tapez pour filtrer";
 		d["Warning"] = "Avertissement";
 		d["VANISHED"] = "INVISIBLE";
+		d["Spectating"] = "Vous observez";
+		d["Jump or /unspectate to stop"] = "Sautez ou tapez /unspectate pour arrêter";
 		d["Press a key"] = "Appuyez sur une touche";
 		d["Language set to {0}."] = "Langue définie sur {0}.";
 		d["Language reset to server default ({0})."] = "Langue rétablie sur la valeur du serveur ({0}).";

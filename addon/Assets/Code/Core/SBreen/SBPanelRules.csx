@@ -32,7 +32,9 @@ public static class SBPanelRules
 		if ( view.Kind != "ui.table" ) return Known( view.Kind );
 		var args = view.Args;
 		return args.ContainsKey( "search" ) || args.ContainsKey( "sort" ) || args.ContainsKey( "descending" )
-			|| args.ContainsKey( "bind" ) || args.ContainsKey( "actions" ) || args.ContainsKey( "bulk" );
+			|| args.ContainsKey( "bind" ) || args.ContainsKey( "actions" ) || args.ContainsKey( "bulk" )
+			|| args.ContainsKey( "query" ) || args.ContainsKey( "inspect" ) || args.ContainsKey( "badge" )
+			|| args.ContainsKey( "empty" ) || args.ContainsKey( "emptyIcon" ) || args.ContainsKey( "emptyHint" ) || args.ContainsKey( "filter" );
 	}
 
 	public static bool Text( string text, int max ) => !string.IsNullOrWhiteSpace( text ) && text.Length <= max && SBChatText.Clean( text, max ) == text;
@@ -163,14 +165,51 @@ public static class SBPanelRules
 		return Labels( labels, points.Length, false );
 	}
 
+	static string Empty( Dictionary<string, string> args )
+	{
+		if ( args.ContainsKey( "empty" ) && !Text( args["empty"], 160 ) ) return "Use 1–160 characters for the empty message.";
+		if ( args.ContainsKey( "emptyHint" ) && !Text( args["emptyHint"], 160 ) ) return "Use 1–160 characters for the empty hint.";
+		if ( args.ContainsKey( "emptyIcon" ) && !Text( args["emptyIcon"], 32 ) ) return "Use a short icon name.";
+		return "";
+	}
+
+	public static string ZoneMap( SBViewWire node )
+	{
+		var args = node.Spec.Args;
+		var shape = node.Arg( "shape", 1, "" );
+		if ( shape != "figure" && shape != "radial" && shape != "grid" ) return "Use figure, radial or grid for ui.zoneMap.";
+		if ( args.ContainsKey( "bind" ) && !SBParser.IsId( args["bind"] ) ) return "Bind ui.zoneMap to a local name.";
+		if ( args.ContainsKey( "title" ) && !Text( args["title"], 80 ) ) return "Use 1–80 characters for the title.";
+		if ( args.ContainsKey( "emptyTab" ) )
+		{
+			var tab = args["emptyTab"].Split( ':' );
+			if ( tab.Length != 2 || !Text( tab[0], 40 ) || !Text( tab[1], 48 ) ) return "Use one Label:Tab pair for emptyTab.";
+		}
+		return Empty( args );
+	}
+
 	static string Table( SBViewWire node, SBProgram program )
 	{
 		var columns = node.Arg( "columns", 0, "" );
 		if ( node.Spec.Args.ContainsKey( "bind" ) && !SBParser.IsId( node.Spec.Args["bind"] ) ) return "Bind the selection to a local name.";
+		if ( node.Spec.Args.ContainsKey( "filter" ) && !SBParser.IsId( node.Spec.Args["filter"] ) ) return "Filter by a local bound name.";
+		var query = node.Arg( "query", -1, "" );
+		if ( node.Spec.Args.ContainsKey( "query" ) && !SBParser.IsId( query ) ) return "Use a local query key.";
 		var count = columns.Split( ',' ).Length;
 		var bulk = node.Spec.Args.ContainsKey( "bulk" );
+		var inspect = node.Arg( "inspect", -1, "" );
+		if ( inspect != "" && (!Text( inspect, 48 ) || query == "") ) return "Use a short profile tab name on a queried table.";
+		var empty = Empty( node.Spec.Args );
+		if ( empty != "" ) return empty;
+		if ( node.Spec.Args.ContainsKey( "badge" ) )
+		{
+			var badge = node.Spec.Args["badge"];
+			if ( !SuperuserArgumentParser.IsInteger( badge ) || SuperuserArgumentParser.ReadInteger( badge ) < 0 || SuperuserArgumentParser.ReadInteger( badge ) >= count )
+				return "Use a zero-based column index for badge.";
+		}
 		var keyed = bulk || node.Spec.Args.ContainsKey( "actions" ) || node.Spec.Args.ContainsKey( "bind" );
-		var error = Labels( columns, SuperuserUiLimits.MostColumns - (bulk ? 1 : 0), false );
+		var extra = (bulk ? 1 : 0) + (inspect != "" ? 1 : 0);
+		var error = Labels( columns, SuperuserUiLimits.MostColumns - extra, false );
 		if ( error != "" ) return error;
 		foreach ( var key in new[] { "search", "descending" } )
 			if ( node.Spec.Args.ContainsKey( key ) && node.Spec.Args[key] != "true" && node.Spec.Args[key] != "false" ) return "Use boolean table options.";
@@ -180,6 +219,7 @@ public static class SBPanelRules
 			if ( !SuperuserArgumentParser.IsInteger( sort ) || SuperuserArgumentParser.ReadInteger( sort ) < 0 || SuperuserArgumentParser.ReadInteger( sort ) >= count )
 				return "Sort by a zero-based column index.";
 		}
+		if ( query != "" && node.Arg( "rows", 1, "" ) != "" ) return "A queried table supplies rows from on(\"ui.query\").";
 		var rows = node.Arg( "rows", 1, "" ).Split( ';' );
 		if ( rows.Length > MaxRows ) return "Use up to 200 rows.";
 		var keys = keyed ? new HashSet<string>() : null;

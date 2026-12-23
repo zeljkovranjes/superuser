@@ -52,9 +52,17 @@ public static class SBDataApi
 	{
 		if ( connection is null || (!connection.IsActive && !connection.IsHost) ) return false;
 		if ( state.Departures.Connected( connection.Id.ToString() ) != id ) return false;
-		if ( !state.Vanish.IsVanished( id ) ) return true;
-		return actor is not null && state.Vanish.MayFind( state, actor );
+		return !state.Vanish.IsVanished( id ) || Finds( state, actor );
 	}
+
+	static bool Finds( SuperuserHostState state, string actor ) => actor is not null && state.Vanish.MayFind( state, actor );
+
+	/// <summary>
+	/// Whether vanish hides them; their vanish ends only after every module heard of their leave. A command answers its
+	/// caller: one who can't find hidden staff gets what they'd get about someone who is offline.
+	/// </summary>
+	public static bool Hidden( SBInstance instance, string id )
+		=> instance.State.Vanish.IsVanished( id ) && (!instance.IsCommand || Finds( instance.State, Actor( instance ) ));
 
 	static string Actor( SBInstance instance )
 	{

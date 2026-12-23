@@ -121,10 +121,8 @@ public sealed class SuperuserModules
 		{
 			var script = _instances[i] as SBModule;
 			if ( script is null || script.Instance is null || !script.Instance.Failed ) continue;
-			var fault = script.Instance;
 			Stop( state, i );
-			if ( fault.MissingAddon ) WaitForAddon( _entries[i], fault.Problem );
-			else _entries[i].Mark( "failed", fault.Problem );
+			MarkFault( _entries[i], script.Instance );
 		}
 		StopDependents( state );
 		Refresh( state, host );
@@ -192,7 +190,7 @@ public sealed class SuperuserModules
 			var entry = _halted[0];
 			_halted.RemoveAt( 0 );
 			Log.Warning( $"Superuser: Stop of the module {entry.Id} never ended, so s&box cut it off." );
-			entry.Mark( IsEnabled( state, entry ) ? "stopped" : "disabled", "" );
+			MarkHalted( state, entry );
 			Undo( state, entry.Id );
 			if ( entry.External ) Addons.Say( state, entry, "stop", "Its Stop never ended, so s&box cut it off." );
 			StopDependents( state );
@@ -264,13 +262,36 @@ public sealed class SuperuserModules
 				var missing = NotRunning( entry.Requires );
 				if ( missing is null ) continue;
 				Stop( state, i );
-				var reason = "Waiting for " + missing + ".";
-				if ( _waitingAddons is not null && _waitingAddons.Contains( missing ) ) WaitForAddon( entry, reason );
-				else entry.Mark( "skipped", reason );
+				MarkWaiting( entry, missing );
 				stopped = true;
 			}
 			if ( !stopped ) break;
 		}
+	}
+
+	void MarkWaiting( SuperuserModuleEntry entry, string missing )
+	{
+		var reason = "Waiting for " + missing + ".";
+		if ( _waitingAddons is not null && _waitingAddons.Contains( missing ) ) WaitForAddon( entry, reason );
+		else entry.Mark( "skipped", reason );
+	}
+
+	void MarkFault( SuperuserModuleEntry entry, SBInstance fault )
+	{
+		if ( fault.MissingAddon ) WaitForAddon( entry, fault.Problem );
+		else entry.Mark( "failed", fault.Problem );
+	}
+
+	// Whoever stopped it was cut off with it and never said why: only a skipped module starts again once what it needs is back
+	void MarkHalted( SuperuserHostState state, SuperuserModuleEntry entry )
+	{
+		var index = _entries.IndexOf( entry );
+		var fault = index >= 0 && _instances[index] is SBModule script ? script.Instance : null;
+		var missing = NotRunning( entry.Requires );
+		if ( !IsEnabled( state, entry ) ) entry.Mark( "disabled", "" );
+		else if ( fault is not null && fault.Failed ) MarkFault( entry, fault );
+		else if ( missing is not null ) MarkWaiting( entry, missing );
+		else entry.Mark( "stopped", "" );
 	}
 
 	// A missing addon pauses a module just like an absent dependency at boot. A VM
@@ -349,7 +370,7 @@ public sealed class SuperuserModules
 			}
 			finally
 			{
-				if ( !completed ) { Scripts.Active = active; Scripts.Startup = null; }
+				if ( !completed ) { Scripts.Active = active; Scripts.Revert(); }
 				Registering = "";
 			}
 		}
@@ -399,8 +420,10 @@ public sealed class SuperuserModules
 			{
 				var entry = _entries[i];
 				if ( !entry.IsRunning || !changed.Contains( entry.Id ) ) continue;
+				var script = (SBModule)_instances[i];
+				if ( script.Instance.Failed ) continue; // Its stop handler failed: it is marked like any other fault
 				Registering = entry.Id;
-				((SBModule)_instances[i]).Resume();
+				script.Resume();
 			}
 		}
 		finally { Scripts.Startup = null; }
@@ -904,6 +927,8 @@ public sealed class SuperuserModules
 
 	public void Leave( SuperuserHostState state, Connection player )
 	{
+		// Several can leave in one frame: an addon that s&box cut off a moment ago is counted before it is called again
+		Settle();
 		for ( var i = 0; i < _entries.Count; i++ )
 		{
 			if ( !_entries[i].IsRunning ) continue;
@@ -1099,9 +1124,9 @@ public sealed class SuperuserModules
 
 	bool IsPaused( int index, bool protections = false )
 	{
-		if ( !_entries[index].External ) return false;
+		// Also before an sBreen module: settled later, inside its command or event, this would end that one too
 		Settle();
-		return _entries[index].Health.Paused( protections, RealTime.NowDouble );
+		return _entries[index].External && _entries[index].Health.Paused( protections, RealTime.NowDouble );
 	}
 
 	/// <summary>Tells the addons what waits for them, unless their events pause.</summary>

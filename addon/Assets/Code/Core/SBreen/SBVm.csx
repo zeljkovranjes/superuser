@@ -6,6 +6,7 @@ public sealed class SBVm
 	public const int MaximumItems = 32;
 	public const int MaximumMemory = 65536;
 	public const int MaximumHostCalls = 128;
+	public const int MaximumStopCalls = 1536;
 	public const int MaximumFrames = 8;
 	// Breen stops at 128 open script calls with an error no catch can see. Stay well below it, host calls included.
 	public const int MaximumStack = 76;
@@ -46,6 +47,15 @@ public sealed class SBVm
 			vm._byteLimit = vm._memory = workbench ? 393216 : 196608;
 			vm._calls = workbench ? 1536 : 768;
 		}
+		return vm;
+	}
+	// Stop handlers keep the normal step and memory bounds, with enough data calls to flush all active players on shutdown.
+	public static SBVm ForStop()
+	{
+		var vm = new SBVm();
+		vm._stepLimit = vm._steps = 12000;
+		vm._byteLimit = vm._memory = 262144;
+		vm._calls = MaximumStopCalls;
 		return vm;
 	}
 	public void Limit( int steps ) { if ( steps < _steps ) _steps = steps; }

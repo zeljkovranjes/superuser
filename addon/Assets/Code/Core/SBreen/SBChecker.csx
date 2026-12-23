@@ -518,6 +518,10 @@ public sealed class SBChecker
 		throw new Exception( node.Site.At + "Invalid operands for " + op + ": " + a + " and " + b );
 	}
 
+	// Stored data a live view may read. Runtimes before live views have these calls, but refuse them in ui.query.
+	static bool QueryRead( string name ) => name == "server.now" || name == "data.get" || name == "data.server"
+		|| name == "db.get" || name == "db.has" || name == "db.count" || name == "db.id" || name == "db.find" || name == "db.next" || name == "db.top";
+
 	public static bool Functional( SBSpec spec ) => spec.Context == "pure" || spec.Name.StartsWith( "math." ) || spec.Name.StartsWith( "text." );
 
 	public bool Allowed( SBSpec spec )
@@ -540,8 +544,17 @@ public sealed class SBChecker
 			return context == "ui.query" || name == "archive.id" || name == "archive.size" || SBArchiveCatalog.Metadata( name ) || name.StartsWith( "math." ) || name.StartsWith( "text." ) || name.StartsWith( "ranks." )
 				|| name.StartsWith( "people." ) || name == "ledger.get" || name == "ledger.count" || name == "ledger.key" || name == "kv.get"
 				|| name == "buffer.at" || name == "buffer.time" || name == "buffer.count" || name == "metrics.ping" || name == "metrics.packetLoss" || name == "metrics.tickRate" || name == "server.clock"
-				|| name == "peers.host" || name == "appearance.get" || name == "appearance.sources" || name == "appearance.at" || name == "appearance.count";
+				|| QueryRead( name ) || name == "peers.host" || name == "appearance.get" || name == "appearance.sources" || name == "appearance.at" || name == "appearance.count";
 		}
+		if ( _event == "stop" )
+		{
+			var name = spec.Name;
+			return name.StartsWith( "data." ) || name.StartsWith( "db." ) || name.StartsWith( "kv." )
+				|| name.StartsWith( "buffer." ) || name.StartsWith( "math." ) || name.StartsWith( "text." )
+				|| name == "server.now" || name == "server.clock";
+		}
+		if ( context == "combat.batch" ) return _event == "combat.batch";
+		if ( context == "combat.summary" ) return _event == "combat.summary";
 		if ( _event == "label.resolve" ) return context == _event || spec.Name == "styles.get" || spec.Name == "people.sessions" || spec.Name.StartsWith( "ranks." )
 			|| spec.Name.StartsWith( "math." ) || spec.Name.StartsWith( "text." );
 		if ( _event == "appearance.applying" ) return context == _event || spec.Name == "people.hasPerm" || spec.Name == "logs.record"
@@ -794,6 +807,7 @@ public sealed class SBChecker
 		if ( spec is null ) throw new Exception( node.Site.At + "Call not available in this context: " + name + SBCompiler.Suggest( name, "call" ) );
 		if ( !Allowed( spec ) ) throw new Exception( node.Site.At + "Call not available in this context: " + name + (_function is null ? "" : ". Local functions must be pure; pass in host values as arguments.") );
 		Program.RequireBuild( spec.Since );
+		if ( _event == "ui.query" && QueryRead( name ) ) Program.RequireBuild( SBProgram.LiveViews );
 		spec = Overload( spec, _event );
 		var position = 0;
 		var supplied = 0;
@@ -812,6 +826,13 @@ public sealed class SBChecker
 		for ( var i = 0; i < spec.Keys.Count; i++ )
 			if ( spec.Required[i] && (supplied & (1 << i)) == 0 ) throw new Exception( node.Site.At + "Missing " + spec.Keys[i] + " for " + name + "." );
 		node.Library = spec.Library;
+		if ( spec.Context == "combat.batch" || spec.Context == "combat.summary" )
+		{
+			var field = node.Children[1];
+			var known = field.Op != "literal";
+			if ( !known ) foreach ( var option in SBStudioChoices.Options( name, "field" ).Split( ' ' ) ) if ( option == field.Name ) known = true;
+			if ( !known ) throw new Exception( field.Site.At + name + " has no field " + field.Name + "." );
+		}
 		if ( name == "gui.image" ) Capability( "domain:" + Program.Gui.Image( node.Children[0] ) );
 		if ( name == "gui.push" || name == "gui.pushAll" ) Program.Gui.TrackPush( node );
 		if ( name == "game.property" ) SBMenuCatalog.Property( this, node );

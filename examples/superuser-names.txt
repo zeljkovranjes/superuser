@@ -234,6 +234,7 @@ path code/core/sbreen/sbchattoolscatalog.csx
 path code/core/sbreen/sbchattoolscmd.csx
 path code/core/sbreen/sbchattoolswrap.csx
 path code/core/sbreen/sbchecker.csx
+path code/core/sbreen/sbcombatpull.csx
 path code/core/sbreen/sbcompiler.csx
 path code/core/sbreen/sbcontactpath.csx
 path code/core/sbreen/sbcontactrow.csx
@@ -398,6 +399,7 @@ path code/core/sbreen/sbpublicrow.csx
 path code/core/sbreen/sbpublicsent.csx
 path code/core/sbreen/sbpublicstore.csx
 path code/core/sbreen/sbpublicview.csx
+path code/core/sbreen/sbquerypace.csx
 path code/core/sbreen/sbqueuekit.csx
 path code/core/sbreen/sbqueuekitcatalog.csx
 path code/core/sbreen/sbreader.csx
@@ -668,6 +670,7 @@ path code/engine/sbreen/sbchatdesign.csx
 path code/engine/sbreen/sbchathook.csx
 path code/engine/sbreen/sbchatmessage.csx
 path code/engine/sbreen/sbchatpending.csx
+path code/engine/sbreen/sbcombatfeed.csx
 path code/engine/sbreen/sbcontactgame.csx
 path code/engine/sbreen/sbcontacts.csx
 path code/engine/sbreen/sbcontactscope.csx
@@ -769,6 +772,7 @@ path code/engine/sbreen/sbtrusteddomains.csx
 path code/engine/sbreen/sbweaponhost.csx
 path code/engine/sbreen/sbwiring.csx
 path code/engine/sbreen/sbworldsignal.csx
+path code/engine/sbreen/sbworldsignalengine.csx
 path code/engine/sbreen/sbworldsignalgame.csx
 path code/engine/screenshots/superuserscreenshotcapture.csx
 path code/engine/screenshots/superuserscreenshotclient.csx
@@ -1259,6 +1263,7 @@ path code/ui/sbreen/sbworkbenchfield.csx
 path code/ui/sbreen/sbworkbenchicon.csx
 path code/ui/sbreen/sbworkbenchlayer.csx
 path code/ui/sbreen/sbworkbenchsession.csx
+path code/ui/sbreen/sbzonemap.csx
 path code/ui/screenshots/superuserscreenshotscreen.csx
 path code/ui/settings/superusersettingsbar.csx
 path code/ui/settings/superusersettingssection.csx
@@ -1369,6 +1374,10 @@ class SBChatTrayWheel
 class SBChatView
 class SBChecker
 class SBClient
+class SBCombatFeed
+class SBCombatPull
+class SBCombatPulls
+class SBCombatSummary
 class SBCompiler
 class SBContactCollision
 class SBContactGame
@@ -1701,6 +1710,7 @@ class SBPublicStore
 class SBPublicValues
 class SBPublicView
 class SBPublicViewer
+class SBQueryPace
 class SBQueueKit
 class SBQueueKitCatalog
 class SBReader
@@ -1916,6 +1926,9 @@ class SBWorldSignalAmmo
 class SBWorldSignalCatalog
 class SBWorldSignalCombat
 class SBWorldSignalDrive
+class SBWorldSignalEngine
+class SBWorldSignalEngineHub
+class SBWorldSignalEngineTap
 class SBWorldSignalFeed
 class SBWorldSignalGame
 class SBWorldSignalHub
@@ -1923,6 +1936,7 @@ class SBWorldSignalRequest
 class SBWorldSignalSandbox
 class SBWorldSignalScene
 class SBWorldSignalTap
+class SBZoneMap
 class SUPerfActions
 class SUPerfCell
 class SUPerfChart

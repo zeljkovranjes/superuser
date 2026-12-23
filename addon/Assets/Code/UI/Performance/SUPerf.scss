@@ -39,6 +39,7 @@
 	.perf-table { flex-basis: 0; flex-grow: 1; min-height: 0; }
 	.perf-table.dense .table-row { height: 32px; flex-shrink: 0; }
 	.perf-table .table-body { overflow: hidden; }
+	.perf-table .perf-name { align-items: center; gap: $s-1; }
 	.perf-table .table-body > .status-mark.ui-empty { padding: 0 $s-2; height: 32px; align-items: center; }
 	.perf-budget { font-size: $fs-kbd; color: $text; flex-shrink: 0; }
 	.perf-chart { background-color: $bg-recessed; border: 1px solid $hairline; border-radius: $radius; overflow: hidden; padding: $s-2; }

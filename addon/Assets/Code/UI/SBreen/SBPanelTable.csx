@@ -13,8 +13,34 @@ public sealed class SBPanelTable : Sandbox.UI.Panel
 	Sandbox.UI.Label _selection;
 	List<SuperuserButton> _rowActions;
 	List<SuperuserButton> _bulkActions;
+	// Table text is monospaced at 12px.
+	const float CharWidth = 7.4f;
+	const int LongText = 12;
+	SBQueryPace _pace = new SBQueryPace();
+	string _emptyText;
+	float _emptyHeight = 116f;
+	string[] _labels;
+	List<float> _wide;
+	List<float> _least;
+	List<bool> _wordy;
+	int _sized;
 	string _bind;
+	string _queryKey = "";
+	string _filterBind = "";
+	string _inspectTab = "";
+	int _badgeCol = -1;
+	int _colCount;
 	bool _preview;
+	bool _hasMore;
+	int _serverPage;
+	string _snapshot;
+	string _activeFilter = "";
+	Dictionary<string, string> _rowLabels = new Dictionary<string, string>();
+	SuperuserMenuRoot _root;
+	Sandbox.UI.Panel _pageNav;
+	SuperuserButton _prevBtn;
+	SuperuserButton _nextBtn;
+	Sandbox.UI.Label _pageLabel;
 
 	public void Build( SBPage page, SBViewWire source, SBViewWire node, bool preview )
 	{
@@ -23,6 +49,10 @@ public sealed class SBPanelTable : Sandbox.UI.Panel
 		_node = node;
 		_preview = preview;
 		_bind = node.Arg( "bind", -1, "" );
+		_queryKey = node.Arg( "query", -1, "" );
+		_filterBind = node.Arg( "filter", -1, "" );
+		_inspectTab = node.Arg( "inspect", -1, "" );
+		if ( node.Spec.Args.ContainsKey( "badge" ) ) _badgeCol = (int)node.Number( "badge", -1, -1f, 0f, SuperuserUiLimits.MostColumns - 1 );
 		AddClass( "sb-panel-table" );
 		var title = node.Arg( "title", 2, "" );
 		if ( title != "" ) SectionHeader.Add( this, title );
@@ -34,11 +64,27 @@ public sealed class SBPanelTable : Sandbox.UI.Panel
 		var scroll = AddChild<Sandbox.UI.Panel>( "sb-table-scroll" );
 		_table = scroll.AddChild( new SuperuserTable() );
 		_table.AddClass( "dense sb-table" );
+		var empty = node.Arg( "empty", -1, "" );
+		if ( empty != "" ) _table.Empty = empty;
+		_emptyText = _table.Empty;
+		if ( node.Arg( "emptyIcon", -1, "" ) != "" || node.Arg( "emptyHint", -1, "" ) != "" ) _emptyHeight = 196f;
+		_table.SetEmptyExtra( node.Arg( "emptyIcon", -1, "" ), node.Arg( "emptyHint", -1, "" ) );
 		var labels = node.Arg( "columns", 0, "" ).Split( ',' );
 		var count = Math.Min( labels.Length, SuperuserUiLimits.MostColumns );
+		_colCount = count;
+		_labels = labels;
 		var bulk = node.Spec.Args.ContainsKey( "bulk" );
-		_table.Style.MinWidth = Sandbox.UI.Length.Pixels( 96f * count + (bulk ? 52f : 0f) );
-		for ( int c = 0; c < count; c++ ) _table.AddColumn( labels[c], 0f, true, false );
+		_table.Style.MinWidth = Sandbox.UI.Length.Pixels( 96f * count + (bulk ? 52f : 0f) + (_inspectTab != "" ? 112f : 0f) );
+		for ( int c = 0; c < count; c++ )
+		{
+			var col = _table.AddColumn( labels[c], 0f, true, false );
+			if ( col == _badgeCol ) _table.HeaderCell( col ).AddClass( "outcome" );
+		}
+		if ( _inspectTab != "" )
+		{
+			System.Action<SuperuserTableRowView> buildInspect = InspectCell;
+			_table.AddCustomColumn( "", 112f, buildInspect );
+		}
 		if ( node.Spec.Args.ContainsKey( "actions" ) ) _rowActions = Actions( "actions" );
 		if ( bulk )
 		{
@@ -49,9 +95,47 @@ public sealed class SBPanelTable : Sandbox.UI.Panel
 			_bulkActions = Actions( "bulk" );
 		}
 		var keyed = _bind != "" || _checked is not null || _rowActions is not null;
-		var rows = Rows( node.Arg( "rows", 1, "" ), count, keyed );
-		_table.SetRows( rows );
-		_table.Style.Height = Sandbox.UI.Length.Pixels( 84f + 32f * Math.Clamp( rows.Count, 1, 7 ) );
+		if ( _queryKey != "" )
+		{
+			_table.Loading( !preview );
+			if ( preview ) _table.Empty = "Host data is available on the installed page.";
+			_table.Style.Height = Sandbox.UI.Length.Pixels( _emptyHeight );
+			Fit( new List<SuperuserTableRow>() );
+			_pageNav = AddChild<Sandbox.UI.Panel>( "sb-row hidden" );
+			System.Action prev = () => TurnPage( -1 );
+			System.Action next = () => TurnPage( 1 );
+			_prevBtn = _pageNav.AddChild( new SuperuserButton( "Previous", "ghost", prev ) );
+			_pageLabel = _pageNav.AddChild( new Sandbox.UI.Label( "", "sb-field-label" ) );
+			_nextBtn = _pageNav.AddChild( new SuperuserButton( "Next", "ghost", next ) );
+			if ( _filterBind != "" )
+			{
+				System.Action<string, string> watch = ( key, value ) =>
+				{
+					if ( key != _filterBind || _activeFilter == value ) return;
+					_activeFilter = value ?? "";
+					_serverPage = 0;
+					_pace.Hurry( RealTime.Now );
+				};
+				_page.WatchPanelValue( watch );
+			}
+			if ( _bind != "" )
+			{
+				_table.ActivateOnClick = true;
+				System.Action<string> toggle = ToggleSelect;
+				_table.RowActivated = toggle;
+				System.Action<string, string> watchBind = ( key, value ) =>
+				{
+					if ( key == _bind && (value ?? "") != _table.Selected ) _table.Select( value ?? "" );
+				};
+				_page.WatchPanelValue( watchBind );
+			}
+		}
+		else
+		{
+			var rows = Rows( node.Arg( "rows", 1, "" ), count, keyed );
+			_table.SetRows( rows );
+			_table.Style.Height = Sandbox.UI.Length.Pixels( 84f + 32f * Math.Clamp( rows.Count, 1, 7 ) );
+		}
 		if ( node.Spec.Args.ContainsKey( "sort" ) ) _table.SortBy( (int)node.Number( "sort", -1, 0f, 0f, count - 1 ), node.Arg( "descending", -1, "" ) == "true" );
 		if ( keyed )
 		{
@@ -60,6 +144,197 @@ public sealed class SBPanelTable : Sandbox.UI.Panel
 			Selected( "" );
 		}
 		if ( _checked is not null ) RefreshChecks();
+	}
+
+	static string SortKey( string text )
+	{
+		if ( string.IsNullOrEmpty( text ) || text == "—" ) return "—";
+		var i = 0;
+		while ( i < text.Length && text[i] == ' ' ) i++;
+		if ( i >= text.Length ) return text;
+		var start = i;
+		if ( text[i] == '+' || text[i] == '-' ) i++;
+		var digits = 0;
+		var dot = false;
+		while ( i < text.Length )
+		{
+			var ch = text[i];
+			if ( ch >= '0' && ch <= '9' ) { digits++; i++; continue; }
+			if ( ch == '.' && !dot ) { dot = true; i++; continue; }
+			break;
+		}
+		if ( digits == 0 ) return text;
+		var raw = text.Substring( start, i - start );
+		if ( raw[0] == '+' ) raw = raw.Substring( 1 );
+		if ( !SuperuserArgumentParser.IsNumber( raw ) ) return text;
+		var value = SuperuserArgumentParser.ReadNumber( raw );
+		if ( !double.IsFinite( value ) || Math.Abs( value ) > 1000000000000.0 ) return text;
+		return ((long)Math.Round( value * 1000.0 )).ToString();
+	}
+
+	void ToggleSelect( string id )
+	{
+		_table.Select( _table.Selected == id ? "" : id );
+	}
+
+	void TurnPage( int delta )
+	{
+		var next = Math.Max( 0, _serverPage + delta );
+		if ( next == _serverPage || (delta > 0 && !_hasMore) ) return;
+		_serverPage = next;
+		_pace.Hurry( RealTime.Now );
+	}
+
+	void InspectCell( SuperuserTableRowView slot )
+	{
+		var cell = new Sandbox.UI.Panel();
+		cell.AddClass( "sb-check" );
+		System.Action open = () =>
+		{
+			if ( _preview || !Current() || !SuperuserSteamId.IsValid( slot.Key ) ) return;
+			if ( _root.Allowed( "players" ) ) SuperuserMenuSections.PlayerWindow( this, slot.Key, _node.Module + "/" + _inspectTab );
+		};
+		var button = cell.AddChild( new SuperuserButton( "Inspect", "ghost", open ) );
+		System.Action<SuperuserTableRow> bind = row =>
+		{
+			var ok = row is not null && SuperuserSteamId.IsValid( row.Key );
+			button.SetClass( "hidden", !ok );
+		};
+		slot.AddCustomCell( cell, bind );
+	}
+
+	bool Current()
+	{
+		if ( !IsValid || IsDeleting || Parent is null || _preview ) return false;
+		_root ??= SuperuserMenuSections.Root( this );
+		return _root is not null && _root.IsOpen && _root.Data.Has( _node.Arg( "perm", -1, "" ) ) && SBPageActions.Current( _root.Data, _source );
+	}
+
+	void Receive( JsonObject reply )
+	{
+		var error = reply["error"]?.GetValue<string>() ?? "";
+		var snapshot = error == "" ? reply.ToJsonString() : null;
+		var changed = snapshot != _snapshot;
+		_pace.Answered( changed || error != "" );
+		if ( !Current() ) return;
+		if ( error != "" )
+		{
+			// A busy moment is no reason to take away rows that are already there.
+			if ( error == SBHub.Throttled && _snapshot is not null ) return;
+			_snapshot = null;
+			_table.Loading( false );
+			_table.Empty = error;
+			_table.SetRows( new List<SuperuserTableRow>() );
+			return;
+		}
+		if ( !changed ) return;
+		_snapshot = snapshot;
+		_table.Empty = _emptyText;
+		_hasMore = reply["hasMore"] is not null && reply["hasMore"].GetValue<bool>();
+		var list = new List<SuperuserTableRow>();
+		_rowLabels.Clear();
+		if ( reply["rows"] is JsonArray items )
+		{
+			foreach ( var entry in items )
+			{
+				if ( entry is not JsonObject item ) continue;
+				var row = new SuperuserTableRow { Key = item["id"]?.GetValue<string>() ?? "" };
+				var rowTone = SBPageActions.Tone( item["tone"]?.GetValue<string>() ?? "" );
+				var rowBadge = item["badge"] is not null ? item["badge"].GetValue<int>() : _badgeCol;
+				var tip = item["tip"]?.GetValue<string>() ?? "";
+				if ( item["cells"] is JsonArray cells )
+				{
+					for ( int c = 0; c < _colCount; c++ )
+					{
+						var text = c < cells.Count ? cells[c]?.GetValue<string>() ?? "" : "";
+						row.Cells.Add( text );
+						row.SortKeys.Add( SortKey( text ) );
+						row.Tones.Add( c == rowBadge && rowTone != "" ? rowTone : "" );
+						row.Tips.Add( c == rowBadge || text.Length <= LongText ? tip : tip == "" ? text : text + " — " + tip );
+					}
+					if ( row.Key != "" && row.Cells.Count > 0 && row.Cells[0] != "" ) _rowLabels[row.Key] = row.Cells[0];
+				}
+				list.Add( row );
+			}
+		}
+		_table.Loading( false );
+		_table.SetRows( list );
+		Fit( list );
+		_table.Style.Height = Sandbox.UI.Length.Pixels( list.Count == 0 ? _emptyHeight : 84f + 32f * Math.Min( list.Count, 10 ) );
+		if ( _pageNav is not null )
+		{
+			var paged = _serverPage > 0 || _hasMore;
+			_pageNav.SetClass( "hidden", !paged );
+			if ( paged )
+			{
+				_prevBtn.SetEnabled( _serverPage > 0, "" );
+				_nextBtn.SetEnabled( _hasMore, "" );
+				_pageLabel.Text = "Page " + (_serverPage + 1);
+			}
+		}
+	}
+
+	// Columns share the width by what they hold. Long names give way first, numbers and the badge stay readable.
+	void Fit( List<SuperuserTableRow> rows )
+	{
+		var moved = _wide is null;
+		if ( moved )
+		{
+			_wide = new List<float>();
+			_least = new List<float>();
+			_wordy = new List<bool>();
+		}
+		var total = _inspectTab != "" ? 112f : 0f;
+		if ( _checked is not null ) total += 52f;
+		for ( int c = 0; c < _colCount; c++ )
+		{
+			var longest = 1;
+			var wordy = false;
+			foreach ( var row in rows )
+			{
+				var text = row.CellAt( c );
+				longest = Math.Max( longest, Math.Min( text.Length, 48 ) );
+				if ( c != _badgeCol && (text.Length > LongText || text != "" && text != "—" && row.SortKeyAt( c ) == text && !SuperuserArgumentParser.IsNumber( text )) ) wordy = true;
+			}
+			// The badge adds its own padding, border and letter spacing. The sorted header needs room for its arrow.
+			var cell = c == _badgeCol ? longest * 8.3f + 28f : longest * CharWidth + 14f;
+			var wide = Math.Max( cell, _labels[c].Length * CharWidth + (c == _table.SortColumn ? 30f : 14f) );
+			var least = wordy ? Math.Min( cell, 84f ) : cell;
+			total += least;
+			if ( moved )
+			{
+				_wide.Add( wide );
+				_least.Add( least );
+				_wordy.Add( wordy );
+				_table.HeaderCell( c ).Tooltip = _labels[c];
+				_table.HeaderCell( c ).TooltipClass = "superuser-tooltip";
+				continue;
+			}
+			if ( _wide[c] == wide && _least[c] == least && _wordy[c] == wordy ) continue;
+			_wide[c] = wide;
+			_least[c] = least;
+			_wordy[c] = wordy;
+			_sized = 0;
+		}
+		if ( moved || _sized == 0 )
+		{
+			_table.Style.MinWidth = Sandbox.UI.Length.Pixels( total );
+			for ( int c = 0; c < _colCount; c++ ) Size( _table.HeaderCell( c ), c );
+		}
+		if ( rows.Count == 0 ) return;
+		for ( ; _sized < SuperuserTable.PageSize; _sized++ )
+		{
+			var view = _table.ViewAt( _sized );
+			for ( int c = 0; c < _colCount; c++ ) Size( view.GetChild( c, false ), c );
+		}
+	}
+
+	void Size( Sandbox.UI.Panel cell, int column )
+	{
+		cell.Style.FlexBasis = Sandbox.UI.Length.Pixels( _wide[column] );
+		cell.Style.FlexGrow = _wide[column];
+		cell.Style.FlexShrink = _wordy[column] ? 20f : 1f;
+		cell.Style.MinWidth = Sandbox.UI.Length.Pixels( _least[column] );
 	}
 
 	static List<SuperuserTableRow> Rows( string text, int count, bool keyed )
@@ -80,6 +355,7 @@ public sealed class SBPanelTable : Sandbox.UI.Panel
 
 	void Selected( string id )
 	{
+		_page.SetPanelLabel( _bind, id != "" && _rowLabels.ContainsKey( id ) ? _rowLabels[id] : "" );
 		_page.SetPanelValue( _bind, id );
 		if ( _rowActions is null ) return;
 		_selection.Text = id == "" ? SuperuserLocale.Text( "Select a row" ) : id;
@@ -161,9 +437,18 @@ public sealed class SBPanelTable : Sandbox.UI.Panel
 	public override void Tick()
 	{
 		base.Tick();
-		if ( _search is null || _query == _search.Text ) return;
-		_query = _search.Text;
-		_table.Search( _query );
-		_table.Select( "" );
+		if ( _search is not null && _query != _search.Text )
+		{
+			_query = _search.Text;
+			_table.Search( _query );
+			_table.Select( "" );
+		}
+		if ( _queryKey == "" || _preview || !IsVisible || !_pace.Due( RealTime.Now ) || !Current() ) return;
+		var hub = SBHub.Find();
+		if ( hub is null ) return;
+		_pace.Sent( RealTime.Now );
+		var subject = (_page.Target ?? "") + "\u001f" + _activeFilter + "\u001f" + _serverPage;
+		System.Action<JsonObject> done = Receive;
+		hub.Records.RequestSnapshot( hub, _node.Module, _queryKey, done, subject );
 	}
 }

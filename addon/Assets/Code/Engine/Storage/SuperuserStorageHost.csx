@@ -99,11 +99,14 @@ public sealed class SuperuserStorageHost
 		// disconnect can never make the server save each frame
 		var early = _remote is not null && _remote.InUse && _budget.IsDue( now );
 		if ( Buffered is null ) return;
+		// Remote storage sends every saved record: there the small ones keep waiting for the checkpoint
+		var small = _clock.Small( now, Buffered.SmallPending && (_remote is null || !_remote.InUse) );
 		var task = _clock.Due( now, Buffered.CommandsPending, early || Buffered.DocumentsRequired );
-		if ( task == SuperuserSaveClock.None ) return;
+		if ( task == SuperuserSaveClock.None && !small ) return;
 		var documents = task == SuperuserSaveClock.Documents;
 		var started = DateTime.UtcNow.Ticks;
-		var problem = documents ? state.Checkpoint() : Buffered.FlushCommands();
+		var problem = documents ? state.Checkpoint() : Buffered.FlushCommands( small );
+		if ( small && !documents ) _clock.SmallTook( (DateTime.UtcNow.Ticks - started) / 10000000.0 );
 		if ( documents )
 		{
 			if ( problem is null && _clock.Maintenance( now, Buffered.Disk.Records.Large ) ) problem = Compact();

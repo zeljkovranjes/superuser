@@ -133,12 +133,12 @@ public static class SuperuserLocalizationTests
 		// Restore real Russian pack before verifying all 7 bundled packs
 		System.Action<Dictionary<string, string>> realRu = d => { SuperuserLocaleRu.Fill( d ); };
 		SuperuserLocale.Register( "ru", realRu );
-		SuperuserLocalizationPacks.RegisterAll();
+		SuperuserLocalizationPacks.BindLoaders();
 	}
 
 	static void CheckAllPacks( List<string> failures )
 	{
-		SuperuserLocalizationPacks.RegisterAll();
+		SuperuserLocalizationPacks.BindLoaders();
 		var baseline = SuperuserLocale.Entries( "ru" );
 		Check( failures, "Russian baseline pack has at least " + MinimumKeys + " keys", baseline.Count >= MinimumKeys );
 		Check( failures, "English Entries returns empty", SuperuserLocale.Entries( "en" ).Count == 0 );
@@ -160,7 +160,7 @@ public static class SuperuserLocalizationTests
 	static void CheckEnabledGate( List<string> failures )
 	{
 		ResetState();
-		SuperuserLocalizationPacks.RegisterAll();
+		SuperuserLocalizationPacks.BindLoaders();
 		SuperuserLocale.SetOverride( "ja" );
 		Check( failures, "enabled gate starts enabled with chosen language", SuperuserLocale.IsEnabled() && SuperuserLocale.Code() == "ja" && SuperuserLocale.Text( "Players" ) == "プレイヤー" );
 		var v0 = SuperuserLocale.Version();

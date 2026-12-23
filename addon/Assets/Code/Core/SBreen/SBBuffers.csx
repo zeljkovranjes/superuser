@@ -19,6 +19,19 @@ public sealed class SBBuffers
 		_charactersLimit = archive ? 10485760 : 1048576;
 	}
 
+	/// <summary>The same samples in a store of their own. Neither sees what is done to the other.</summary>
+	public SBBuffers Copy()
+	{
+		var copy = new SBBuffers { _slotsLimit = _slotsLimit, _charactersLimit = _charactersLimit, _slots = _slots, _characters = _characters, _scans = _scans };
+		if ( _spatial is not null ) copy._spatial = new Dictionary<string, int>( _spatial );
+		foreach ( var key in _keys )
+		{
+			copy._keys.Add( key );
+			copy._rings.Add( key, _rings[key].Copy() );
+		}
+		return copy;
+	}
+
 	public int Size => _keys.Count;
 	public string Key( int index ) => _keys[index];
 	public SBBufferRing Ring( string key ) => _rings[key];

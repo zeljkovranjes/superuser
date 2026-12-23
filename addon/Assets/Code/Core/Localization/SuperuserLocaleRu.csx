@@ -782,6 +782,8 @@ public static class SuperuserLocaleRu
 		d["Type to filter"] = "Введите для фильтрации";
 		d["Warning"] = "Предупреждение";
 		d["VANISHED"] = "НЕВИДИМ";
+		d["Spectating"] = "Наблюдение:";
+		d["Jump or /unspectate to stop"] = "Прыжок или /unspectate, чтобы закончить";
 		d["Press a key"] = "Нажмите клавишу";
 		d["Language set to {0}."] = "Язык изменён на {0}.";
 		d["Language reset to server default ({0})."] = "Язык сброшен на значение сервера ({0}).";

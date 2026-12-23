@@ -14,6 +14,8 @@ public sealed class SuperuserDailyLog
 		_disk = disk;
 	}
 
+	public bool Pending => _count > 0;
+
 	public bool CanAppend( int held ) => _count + held < MaximumPending;
 
 	public string Append( SuperuserAuditEntry entry )

@@ -311,6 +311,8 @@ public sealed class SBRuntime
 			script.DiscardStart();
 			return;
 		}
+		SBTableQuery.ClearCache( id );
+		script.RunStop();
 		SBPicker.Stop( id );
 		SBHud.Stop( id );
 		script.StopObservations();
@@ -320,18 +322,59 @@ public sealed class SBRuntime
 		if ( script.Binding is not null && Protection is not null ) Protection.Refresh( Active );
 	}
 
+	public void StopAll()
+	{
+		SBTableQuery.ClearCache( "" );
+		var list = new List<SBInstance>( Active );
+		foreach ( var script in list ) script.RunStop();
+	}
+
 	SBStartupStore _pending;
 	public SBStartupStore PendingWrites => _pending;
+	List<SBInstance> _leaving;
+
+	/// <summary>Save what happened up to now, then stage what the stop handlers save together with the new modules' start.
+	/// A failed update discards both, and the modules that go on still hold everything.</summary>
 	public void Begin( SuperuserHostState state, List<string> changed )
 	{
 		if ( Startup is not null || _pending is not null ) throw new Exception( "Wait for the last module changes to finish saving." );
-		foreach ( var script in Active )
+		var leaving = new List<SBInstance>();
+		foreach ( var script in Active ) if ( changed.Contains( script.Program.Id ) ) leaving.Add( script );
+		foreach ( var script in leaving )
 		{
-			if ( !changed.Contains( script.Program.Id ) ) continue;
-			var failed = script.Data?.Flush();
-			if ( failed is not null ) throw new Exception( failed );
+			SBTableQuery.ClearCache( script.Program.Id );
+			script.FlushCombat();
 		}
+		foreach ( var script in leaving ) Save( script );
 		Startup = new SBStartupStore( state.Store, changed );
+		_leaving = leaving;
+		var saved = false;
+		try
+		{
+			foreach ( var script in leaving )
+			{
+				script.RunStop( true );
+				Save( script );
+			}
+			saved = true;
+		}
+		finally { if ( !saved ) Revert(); }
+	}
+
+	static void Save( SBInstance script )
+	{
+		var failed = script.Data?.Flush();
+		if ( failed is not null ) throw new Exception( failed );
+	}
+
+	/// <summary>The change failed: drop everything it staged. The modules it would have replaced go on.</summary>
+	public void Revert()
+	{
+		Startup = null;
+		if ( _leaving is null ) return;
+		var leaving = _leaving;
+		_leaving = null;
+		foreach ( var script in leaving ) script.UndoStop();
 	}
 
 	public void Prepared()
@@ -350,6 +393,7 @@ public sealed class SBRuntime
 		foreach ( var id in _output.Keys.ToList() ) if ( Startup.Owns( id ) ) _output.Remove( id );
 		_pending = Startup;
 		Startup = null;
+		_leaving = null;
 		if ( _pending.Audit is not null ) foreach ( var entry in _pending.Audit ) state.AuditMade( entry, true );
 		Drain( state );
 	}

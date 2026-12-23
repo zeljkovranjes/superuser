@@ -162,6 +162,11 @@ public static class SBArchiveTests
 		Push( buffers, "a3:point", 8, Text( "1:x;5:3,4,0;" ) );
 		Push( buffers, "a2:point", 9, Text( "malformed" ), 2 );
 		if ( buffers.Call( "buffer.near", query, 9 ).Text != "" ) failed.Add( "Malformed or retired point matched the query." );
+		var before = buffers.Copy();
+		buffers.Call( "buffer.clear", new List<SBValue> { Text( "a1:point" ) }, 10 );
+		Push( buffers, "a2:point", 10, Text( "1:x;5:0,0,0;" ), 2 );
+		if ( before.Size != 3 || before.Call( "buffer.time", new List<SBValue> { Text( "a2:point" ), Int( 1 ) }, 10 ).Text != "9" ) failed.Add( "A copied store followed its original." );
+		if ( before.Call( "buffer.near", new List<SBValue> { pattern, Int( 1 ), Text( "0,0,0" ), Int( 5 ), Int( 6 ) }, 60 ).Text != "a1:point,a3:point" ) failed.Add( "A copied store lost its spatial index." );
 		var broad = new SBBuffers( true );
 		broad.Call( "buffer.spatial", new List<SBValue> { pattern, Int( 1 ) }, 7 );
 		Push( broad, "a0:point", 7, Text( "1:x;5:3,4,0;" ), 256 );

@@ -6,11 +6,13 @@ public sealed class SBDataRuntime
 	Dictionary<string, SBDataBook> _books = new Dictionary<string, SBDataBook>();
 	SBWindowLimit _writes = new SBWindowLimit( 256, 5 );
 	SBWindowLimit _queries = new SBWindowLimit( 32, 5 );
+	SBWindowLimit _uiQueries = new SBWindowLimit( 64, 5 );
 	SBDataQuota _quota;
 	public SBDataQuota Quota { get { Account(); return _quota; } }
 	HashSet<string> _reported = new HashSet<string>();
 	SBSyncHost _sync;
 	HashSet<string> _changes = new HashSet<string>();
+	HashSet<string> _changesBefore;
 	List<string> _events = new List<string>();
 	double _due;
 	string _failure;
@@ -105,7 +107,9 @@ public sealed class SBDataRuntime
 		var query = name == "db.top" || name == "db.find" || name == "db.next";
 		var write = sync || name == "db.insert" || name == "db.set" || name == "db.delete" || name == "db.clear"
 			|| name.StartsWith( "data.set" ) || name.StartsWith( "data.add" ) || name == "data.reset";
-		var limited = write && !_writes.Allow( RealTime.NowDouble ) || query && !_queries.Allow( RealTime.NowDouble );
+		var stopping = _script.EventName == "stop";
+		var ui = _script.EventName == "ui.query";
+		var limited = !stopping && (write && !_writes.Allow( RealTime.NowDouble ) || query && !(ui ? _uiQueries : _queries).Allow( RealTime.NowDouble ));
 		if ( sync ) return Transient( name, args, limited );
 		if ( db && !_script.Program.Data.Tables.ContainsKey( args[0].Text ) ) throw new Exception( "Undeclared table." );
 		var server = name == "data.server" || name == "data.setServer" || name == "data.addServer";
@@ -176,6 +180,22 @@ public sealed class SBDataRuntime
 			else problem ??= _script.Program.Id + "." + book.Scope + ": " + error;
 		}
 		return problem;
+	}
+
+	/// <summary>Remember which changes nobody was told about yet. The values themselves were just saved.</summary>
+	public void BeforeStop() => _changesBefore = new HashSet<string>( _changes );
+
+	/// <summary>Forget what a stop handler changed: its writes were staged with an update that failed, so the files still hold the values from before.</summary>
+	public void UndoStop()
+	{
+		var scopes = new List<string>( _books.Keys );
+		_books.Clear();
+		foreach ( var scope in scopes ) Book( scope );
+		var feed = _sync.Feed;
+		if ( feed.Players is not null ) feed.Players = Book( "player" );
+		if ( feed.Server is not null ) feed.Server = Book( "server" );
+		_changes = _changesBefore;
+		_changesBefore = null;
 	}
 
 	/// <summary>A rejected staged start must not write its new values when stopped.</summary>

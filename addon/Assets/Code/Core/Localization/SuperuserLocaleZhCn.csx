@@ -782,6 +782,8 @@ public static class SuperuserLocaleZhCn
 		d["Type to filter"] = "输入以筛选";
 		d["Warning"] = "警告";
 		d["VANISHED"] = "隐身中";
+		d["Spectating"] = "正在观战：";
+		d["Jump or /unspectate to stop"] = "跳跃或输入 /unspectate 停止";
 		d["Press a key"] = "请按任意键";
 		d["Language set to {0}."] = "语言已切换为 {0}。";
 		d["Language reset to server default ({0})."] = "语言已重置为服务器默认（{0}）。";

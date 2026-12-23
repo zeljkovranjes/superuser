@@ -133,6 +133,7 @@ public sealed class SBRegistryAbility
 		if ( name == "settings.register" ) return "Adds settings the server can configure.";
 		if ( name == "settings.read" ) return "Reads this module’s configured settings.";
 		if ( name == "players.read" ) return "Reads player identities and attributes.";
+		if ( name == "player.hidden" ) { Risky = true; return "Sees which staff are hidden with /vanish."; }
 		if ( name == "chat.read" ) return "Reads chat messages and their senders.";
 		if ( name == "console.print" ) return "Writes messages to the module console.";
 		if ( name == "http.read" ) { Risky = true; return "Lets the server fetch trusted HTTPS pages without asking players."; }
@@ -142,6 +143,15 @@ public sealed class SBRegistryAbility
 		if ( name == "bans.create" ) { Group = Staff; return "Can ban players from this server."; }
 		if ( name == "gui.run" ) { Group = Staff; Switch = "moderation.module_client_input"; return "Lets a button or shortcut request a command under the player’s own permissions."; }
 		if ( name == "gui.send" ) { Switch = "moderation.module_client_input"; return "Sends what a player enters in a panel to this module on the server."; }
+		if ( name == "events.stop" ) return "Can save its data once more just before it is turned off.";
+		if ( name == "events.combat.batch" ) return "Sees every shot: who fired, the weapon, the player hit and the hit zone. It isn’t told about staff hidden with /vanish.";
+		if ( name == "combat.pull" || name == "combat.pullNum" ) return "Reads one shot’s shooter, weapon, player hit, hit zone, damage and distance.";
+		if ( name == "events.combat.summary" ) return "Sees each player’s shots, hits, kills and hit zones per weapon, and which players they hit. It isn’t told about staff hidden with /vanish.";
+		if ( name == "combat.group" || name == "combat.groupNum" ) return "Reads one player’s shots, hits, kills, hit zones and victims with one weapon.";
+		if ( name == "ui.zoneMap" ) { Group = Shows; return "Shows a map with shaded zones, such as where players were hit, on its admin page."; }
+		if ( name == "ui.zone" ) { Group = Shows; return "Fills in the zones of a map on its admin page."; }
+		if ( name == "ui.tableRow" ) { Group = Shows; return "Fills in the rows of a table on its admin page. Superuser can’t tell when a cell names staff hidden with /vanish."; }
+		if ( name == "ui.filter" ) { Group = Shows; return "Reads what a staff member picked on its admin page to narrow down a table or map."; }
 		if ( name == "picker.getItems" || name == "picker.filterItem" || name == "picker.validateManualId" || name == "picker.formatManualItem" )
 		{
 			Group = Shows;
