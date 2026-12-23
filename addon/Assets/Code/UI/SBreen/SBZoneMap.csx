@@ -284,7 +284,7 @@ public sealed class SBZoneMap : Sandbox.UI.Panel
 				region.Style.BackgroundColor = color;
 				region.Tooltip = (detail == "" ? label : label + " — " + detail) + (tip == "" ? "" : ". " + tip);
 				region.TooltipClass = "superuser-tooltip";
-				if ( id == "other" && intensity > 0.001f ) region.RemoveClass( "hidden" );
+				if ( id == "other" && intensity > 0f ) region.RemoveClass( "hidden" );
 			}
 
 			var row = _list.AddChild<Sandbox.UI.Panel>( "zm-row" );

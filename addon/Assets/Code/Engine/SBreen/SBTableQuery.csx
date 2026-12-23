@@ -305,7 +305,7 @@ public sealed class SBTableQuery
 			var zone = new JsonObject();
 			zone["id"] = JsonValue.Create( zoneId );
 			zone["label"] = JsonValue.Create( label );
-			zone["intensity"] = JsonValue.Create( Math.Round( intensity, 4 ) );
+			zone["intensity"] = JsonValue.Create( Math.Round( intensity, 6 ) );
 			if ( args.Count > 3 ) zone["detail"] = JsonValue.Create( Field( args, 3, 64 ) );
 			if ( args.Count > 4 ) zone["tip"] = JsonValue.Create( Field( args, 4, 160 ) );
 			_zones.Add( zone );
