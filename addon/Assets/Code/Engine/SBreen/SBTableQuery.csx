@@ -11,6 +11,19 @@ public sealed class SBTableQuery
 	sealed class CacheEntry { public double Expires; public string Json; }
 	static readonly Dictionary<string, CacheEntry> _cache = new Dictionary<string, CacheEntry>();
 
+	// Answers live for seconds, so what expired makes room long before a full cache has to be thrown away.
+	static void Remember( string key, double now, string json )
+	{
+		if ( _cache.Count >= CacheMax )
+		{
+			var expired = new List<string>();
+			foreach ( var k in _cache.Keys ) if ( now >= _cache[k].Expires ) expired.Add( k );
+			foreach ( var k in expired ) _cache.Remove( k );
+			if ( _cache.Count >= CacheMax ) _cache.Clear();
+		}
+		_cache[key] = new CacheEntry { Expires = now + CacheTtl, Json = json };
+	}
+
 	public static void ClearCache( string module )
 	{
 		if ( _cache.Count == 0 ) return;
@@ -156,12 +169,12 @@ public sealed class SBTableQuery
 				if ( journal == "" )
 				{
 					var seesVanished = state.Vanish.Count == 0 || state.Vanish.MayFind( state, actor );
-					var cacheKey = module + "\u001f" + key + "\u001f" + target + "\u001f" + filter + "\u001f" + pageIndex + "\u001f" + (seesVanished ? "1" : "0");
+					// The handler is told who asks, so its answer belongs to that viewer alone.
+					var cacheKey = module + "\u001f" + actor + "\u001f" + key + "\u001f" + target + "\u001f" + filter + "\u001f" + pageIndex + "\u001f" + (seesVanished ? "1" : "0");
 					var now = RealTime.NowDouble;
 					if ( _cache.ContainsKey( cacheKey ) && now < _cache[cacheKey].Expires ) return SuperuserJson.Parse( _cache[cacheKey].Json );
 					var fresh = table.Project( script, caller, actor, key );
-					if ( _cache.Count >= CacheMax ) _cache.Clear();
-					_cache[cacheKey] = new CacheEntry { Expires = now + CacheTtl, Json = fresh.ToJsonString() };
+					Remember( cacheKey, now, fresh.ToJsonString() );
 					return fresh;
 				}
 				if ( script.Evidence is null || !state.Has( actor, SuperuserPermissions.AuditRead ) ) break;
