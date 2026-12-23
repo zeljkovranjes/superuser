@@ -66,8 +66,9 @@ public static class SBJournalTimingTests
 		for ( var second = 1; second <= 10; second++ )
 		{
 			var task = clock.Due( second, live.Buffer.Pending, false );
+			var small = clock.Small( second, true ) != (second == 4 || second == 8);
+			if ( small || task != (second == 10 ? SuperuserSaveClock.Documents : SuperuserSaveClock.None) ) failures.Add( "module files took the wrong slot at second " + second );
 			if ( task == SuperuserSaveClock.None ) continue;
-			if ( second != 10 || task != SuperuserSaveClock.Documents ) failures.Add( "module files forced an early command commit" );
 			if ( live.Save( true ) is not null ) failures.Add( "module document save failed" );
 		}
 		var restored = new SBJournalTimingStore( disk );
