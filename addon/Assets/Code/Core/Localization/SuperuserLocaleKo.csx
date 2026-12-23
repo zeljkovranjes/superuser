@@ -782,6 +782,8 @@ public static class SuperuserLocaleKo
 		d["Type to filter"] = "입력하여 필터링";
 		d["Warning"] = "경고";
 		d["VANISHED"] = "투명 상태";
+		d["Spectating"] = "관전 중:";
+		d["Jump or /unspectate to stop"] = "점프 또는 /unspectate로 종료";
 		d["Press a key"] = "키를 누르세요";
 		d["Language set to {0}."] = "언어가 {0}(으)로 설정되었습니다.";
 		d["Language reset to server default ({0})."] = "언어가 서버 기본값({0})으로 초기화되었습니다.";

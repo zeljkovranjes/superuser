@@ -782,6 +782,8 @@ public static class SuperuserLocalePtBr
 		d["Type to filter"] = "Digite para filtrar";
 		d["Warning"] = "Aviso";
 		d["VANISHED"] = "INVISÍVEL";
+		d["Spectating"] = "Assistindo a";
+		d["Jump or /unspectate to stop"] = "Pule ou use /unspectate para parar";
 		d["Press a key"] = "Pressione uma tecla";
 		d["Language set to {0}."] = "Idioma definido para {0}.";
 		d["Language reset to server default ({0})."] = "Idioma redefinido para o padrão do servidor ({0}).";
