@@ -75,7 +75,6 @@ public static class SuperuserLocalizationCommand
 			return true;
 		}
 
-		SuperuserLocalizationPacks.RegisterAll();
 		if ( tokens.Count == 1 )
 		{
 			var active = SuperuserLocale.Code();

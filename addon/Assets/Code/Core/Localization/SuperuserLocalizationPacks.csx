@@ -4,19 +4,12 @@
 /// </summary>
 public static class SuperuserLocalizationPacks
 {
-	// Breen forbids mutable static fields; track registration once in a static readonly slot
-	static readonly bool[] Registered = new bool[1];
-
-	/// <summary>Registers all 7 lazy language loaders if they are not already registered.</summary>
-	public static void RegisterAll()
-	{
-		if ( !Registered[0] ) BindLoaders();
-	}
-
-	// Breen retains the registry across plays, but its delegates belong to one script generation.
+	/// <summary>
+	/// Whenever the menu starts and after a script reload: Breen retains the registry across plays, but its delegates
+	/// belong to one script generation.
+	/// </summary>
 	public static void BindLoaders()
 	{
-		Registered[0] = true;
 		System.Action<Dictionary<string, string>> ru = d => { SuperuserLocaleRu.Fill( d ); };
 		System.Action<Dictionary<string, string>> ptBr = d => { SuperuserLocalePtBr.Fill( d ); };
 		System.Action<Dictionary<string, string>> zhCn = d => { SuperuserLocaleZhCn.Fill( d ); };
