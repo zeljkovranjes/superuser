@@ -9,6 +9,7 @@ public sealed class SBProgram
 	public const string Platform = "0.1.17";
 	public const string Profiler = "0.1.20";
 	public const string HiddenStaff = "0.1.21";
+	public const string LiveViews = "0.1.21";
 	public void RequireBuild( string version )
 	{
 		if ( SBRegistryWire.Newer( version, MinSuperuser ) ) MinSuperuser = version;

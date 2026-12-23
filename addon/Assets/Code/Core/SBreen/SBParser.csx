@@ -642,6 +642,8 @@ public sealed class SBParser : SBReader
 			foreach ( SBNode child in view.Children )
 			{
 				var key = child.Key == "" && index < spec.Keys.Count ? spec.Keys[index] : child.Key;
+				if ( key == "query" || key == "inspect" || key == "badge" || key == "empty" || key == "emptyIcon" || key == "emptyHint" || key == "filter" )
+					_program.RequireBuild( SBProgram.LiveViews );
 				if ( key != "columns" && key != "rows" && key != "title" && key != "perm" ) Extended = true;
 				index++;
 			}

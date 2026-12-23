@@ -311,6 +311,8 @@ public sealed class SBRuntime
 			script.DiscardStart();
 			return;
 		}
+		SBTableQuery.ClearCache( id );
+		script.RunStop();
 		SBPicker.Stop( id );
 		SBHud.Stop( id );
 		script.StopObservations();
@@ -318,6 +320,13 @@ public sealed class SBRuntime
 		script.Stats?.Stop();
 		Interactions?.Stop( script );
 		if ( script.Binding is not null && Protection is not null ) Protection.Refresh( Active );
+	}
+
+	public void StopAll()
+	{
+		SBTableQuery.ClearCache( "" );
+		var list = new List<SBInstance>( Active );
+		foreach ( var script in list ) script.RunStop();
 	}
 
 	SBStartupStore _pending;
@@ -328,6 +337,8 @@ public sealed class SBRuntime
 		foreach ( var script in Active )
 		{
 			if ( !changed.Contains( script.Program.Id ) ) continue;
+			SBTableQuery.ClearCache( script.Program.Id );
+			script.RunStop();
 			var failed = script.Data?.Flush();
 			if ( failed is not null ) throw new Exception( failed );
 		}

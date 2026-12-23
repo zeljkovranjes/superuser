@@ -4,6 +4,8 @@ public static class SBAnalytics
 	public static SBValue Call( string name, List<SBValue> args )
 	{
 		if ( name == "samples.valid" ) return SBDataValue.Bool( Parse( args[0] ) is not null );
+		if ( name == "samples.add" ) return AddRows( args[0], args[1] );
+		if ( name == "samples.scale" ) return ScaleRow( args );
 		if ( name.StartsWith( "samples." ) ) return Samples( name, args );
 		if ( name.StartsWith( "series." ) ) return Series( name, args );
 		if ( name.StartsWith( "probability." ) ) return Number( Probability( name, args ) );
@@ -90,6 +92,50 @@ public static class SBAnalytics
 		var values = Row( arg );
 		if ( values.Count != count ) throw new Exception( "Paired rows must have the same length." );
 		return values;
+	}
+
+	static string FormatScalar( double value )
+	{
+		if ( !InRange( value ) ) throw new Exception( "Analytics result out of range." );
+		var whole = Math.Round( value );
+		if ( Math.Abs( value - whole ) < 1e-9 && whole >= -900000000000000.0 && whole <= 900000000000000.0 )
+			return SuperuserArgumentParser.Whole( (long)whole );
+		return SuperuserArgumentParser.Format( Math.Round( value, 4 ) );
+	}
+
+	static SBValue AddRows( SBValue leftArg, SBValue rightArg )
+	{
+		if ( !SBChecker.Text( leftArg.Kind ) || !SBChecker.Text( rightArg.Kind ) ) throw new Exception( "Expected a numeric text.pack row." );
+		var leftEmpty = leftArg.Text.Length == 0;
+		var rightEmpty = rightArg.Text.Length == 0;
+		if ( leftEmpty && rightEmpty ) return SBDataValue.Text( "" );
+		if ( leftEmpty ) { Row( rightArg ); return rightArg; }
+		if ( rightEmpty ) { Row( leftArg ); return leftArg; }
+		var left = Row( leftArg );
+		var right = Paired( rightArg, left.Count );
+		var outFields = new List<string>( left.Count );
+		for ( int i = 0; i < left.Count; i++ ) outFields.Add( FormatScalar( left[i] + right[i] ) );
+		return SBDataValue.Text( SBDatasets.Pack( outFields ) );
+	}
+
+	static SBValue ScaleRow( List<SBValue> args )
+	{
+		if ( !SBChecker.Text( args[0].Kind ) ) throw new Exception( "Expected a numeric text.pack row." );
+		var factor = Read( args[1] );
+		var mode = args.Count > 2 ? args[2].Text : "";
+		if ( mode != "" && mode != "floor" && mode != "round" ) throw new Exception( "Scale mode must be floor or round." );
+		if ( args[0].Text.Length == 0 ) return SBDataValue.Text( "" );
+		var values = Row( args[0] );
+		var outFields = new List<string>( values.Count );
+		for ( int i = 0; i < values.Count; i++ )
+		{
+			var v = values[i] * factor;
+			if ( !InRange( v ) ) throw new Exception( "Analytics result out of range." );
+			if ( mode == "floor" ) v = Math.Floor( v );
+			else if ( mode == "round" ) v = Math.Round( v, System.MidpointRounding.AwayFromZero );
+			outFields.Add( FormatScalar( v ) );
+		}
+		return SBDataValue.Text( SBDatasets.Pack( outFields ) );
 	}
 
 	// Compensate cancellation, including a small value between two large opposing scores.

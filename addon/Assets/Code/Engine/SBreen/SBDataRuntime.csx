@@ -6,6 +6,7 @@ public sealed class SBDataRuntime
 	Dictionary<string, SBDataBook> _books = new Dictionary<string, SBDataBook>();
 	SBWindowLimit _writes = new SBWindowLimit( 256, 5 );
 	SBWindowLimit _queries = new SBWindowLimit( 32, 5 );
+	SBWindowLimit _uiQueries = new SBWindowLimit( 64, 5 );
 	SBDataQuota _quota;
 	public SBDataQuota Quota { get { Account(); return _quota; } }
 	HashSet<string> _reported = new HashSet<string>();
@@ -105,7 +106,9 @@ public sealed class SBDataRuntime
 		var query = name == "db.top" || name == "db.find" || name == "db.next";
 		var write = sync || name == "db.insert" || name == "db.set" || name == "db.delete" || name == "db.clear"
 			|| name.StartsWith( "data.set" ) || name.StartsWith( "data.add" ) || name == "data.reset";
-		var limited = write && !_writes.Allow( RealTime.NowDouble ) || query && !_queries.Allow( RealTime.NowDouble );
+		var stopping = _script.EventName == "stop";
+		var ui = _script.EventName == "ui.query";
+		var limited = !stopping && (write && !_writes.Allow( RealTime.NowDouble ) || query && !(ui ? _uiQueries : _queries).Allow( RealTime.NowDouble ));
 		if ( sync ) return Transient( name, args, limited );
 		if ( db && !_script.Program.Data.Tables.ContainsKey( args[0].Text ) ) throw new Exception( "Undeclared table." );
 		var server = name == "data.server" || name == "data.setServer" || name == "data.addServer";

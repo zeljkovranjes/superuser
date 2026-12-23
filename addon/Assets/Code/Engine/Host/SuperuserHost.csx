@@ -263,7 +263,8 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 			SBTrainingHost.Shutdown();
 			SUPerfActions.Cancel( _state );
 			_state.Performance.Stages.Release();
-			if ( _state.Modules.AnyAddon() ) _state.Flush();
+			_state.Modules.Scripts.StopAll();
+			_state.Flush();
 		}
 		Chatbox.Stop();
 		_chatClient.Stop();

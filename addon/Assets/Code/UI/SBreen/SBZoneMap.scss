@@ -1,0 +1,156 @@
+@import "/Code/UI/Controls/_tokens.scss";
+
+.sb-zone-map
+{
+	flex-direction: column;
+	flex-shrink: 0;
+	min-width: 0;
+	gap: $s-2;
+	padding: $s-3;
+	background-color: $tone-subtle;
+	border: 1px solid $hairline;
+	border-radius: $radius-popover;
+
+	.hidden { display: none; }
+
+	.zm-head
+	{
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		gap: $s-2;
+		min-width: 0;
+	}
+	.zm-title { font-family: $font-body; font-size: $fs-label; font-weight: 600; color: $text-strong; }
+	.zm-filter { flex-direction: row; align-items: center; justify-content: space-between; gap: $s-2; min-width: 0; }
+	.zm-numbers { flex-direction: column; min-width: 0; }
+	.zm-numbers .metric-strip
+	{
+		background-color: transparent;
+		.metric-cell { flex-basis: 0; padding: $s-2; }
+		.ui-caption { font-size: $fs-kbd; color: $text-2; font-weight: 500; text-transform: none; letter-spacing: 0; }
+		.metric-value { font-size: 15px; }
+	}
+	.zm-strip .metric-strip { flex-wrap: wrap; .metric-cell { flex-basis: 118px; } }
+	.zm-status { flex-direction: column; gap: $s-1; }
+	.zm-status-line { flex-direction: row; align-items: center; gap: $s-2; min-width: 0; }
+	.zm-status-text { flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-width: 0; white-space: normal; font-size: $fs-label; color: $text-soft; }
+	.zm-filter-pill
+	{
+		font-family: $font-ui;
+		font-size: $fs-kbd;
+		color: $amber;
+		background-color: rgba( $amber, 0.14 );
+		border: 1px solid rgba( $amber, 0.35 );
+		border-radius: $radius-compact;
+		padding: 2px $s-2;
+	}
+
+	.zm-body
+	{
+		flex-direction: row;
+		align-items: center;
+		gap: $s-4;
+		min-width: 0;
+	}
+
+	.zm-canvas
+	{
+		width: 156px;
+		min-height: 212px;
+		align-self: flex-start;
+		flex-shrink: 0;
+		align-items: center;
+		justify-content: center;
+		padding: $s-2;
+		background-color: $bg-recessed;
+		border: 1px solid $hairline;
+		border-radius: $radius-sm;
+	}
+
+	.zm-part
+	{
+		border: 1px solid rgba( #ffffff, 0.12 );
+		transition: background-color 140ms ease;
+	}
+
+	.zm-figure
+	{
+		flex-direction: column;
+		align-items: center;
+		gap: 3px;
+	}
+	.zm-head-part { width: 30px; height: 34px; border-radius: 15px; }
+	.zm-neck-part { width: 16px; height: 10px; border-radius: 4px; }
+	.zm-upper { flex-direction: row; align-items: flex-start; gap: 4px; }
+	.zm-arm-part { width: 17px; height: 70px; border-radius: 8px; }
+	.zm-torso { flex-direction: column; gap: 3px; }
+	.zm-chest-part { width: 48px; height: 38px; border-radius: 6px 6px 3px 3px; }
+	.zm-stomach-part { width: 46px; height: 32px; border-radius: 3px 3px 6px 6px; align-self: center; }
+	.zm-legs { flex-direction: row; gap: 6px; margin-top: 1px; }
+	.zm-leg-part { width: 20px; height: 74px; border-radius: 5px 5px 8px 8px; }
+	.zm-other-part
+	{
+		margin-top: 4px;
+		padding: 2px 8px;
+		border-radius: $radius-compact;
+		align-items: center;
+		justify-content: center;
+	}
+	.zm-other-label { font-family: $font-ui; font-size: $fs-kbd; color: $text-strong; }
+
+	.zm-ring { align-items: center; justify-content: center; border-radius: 999px; }
+	.zm-ring-outer { width: 124px; height: 124px; }
+	.zm-ring-mid { width: 82px; height: 82px; }
+	.zm-ring-center { width: 40px; height: 40px; }
+
+	.zm-grid { flex-direction: row; flex-wrap: wrap; width: 120px; gap: 4px; }
+	.zm-cell { width: 36px; height: 36px; border-radius: $radius-compact; }
+
+	.zm-list
+	{
+		flex-direction: column;
+		flex-grow: 1;
+		flex-shrink: 1;
+		flex-basis: 0;
+		min-width: 0;
+		gap: 2px;
+		&.tight .zm-detail { display: none; }
+	}
+	// Every column but the bar has a fixed width, so the lines align whatever they hold.
+	.zm-row
+	{
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 0;
+		height: 22px;
+		gap: $s-2;
+		min-width: 0;
+		&.quiet { opacity: 0.45; }
+	}
+	.zm-label { width: 112px; flex-shrink: 0; white-space: nowrap; font-family: $font-body; font-size: $fs-label; color: $text-soft; }
+	.zm-bar { flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-width: 0; height: 6px; background-color: $bg-recessed; border-radius: 3px; overflow: hidden; }
+	.zm-bar-fill { height: 100%; border-radius: 3px; }
+	.zm-share, .zm-detail
+	{
+		width: 40px;
+		flex-shrink: 0;
+		white-space: nowrap;
+		text-align: right;
+		font-family: $font-ui;
+		font-size: $fs-kbd;
+		font-variant-numeric: tabular-nums;
+		color: $text-strong;
+	}
+	.zm-detail { width: 88px; color: $text-2; }
+	.status-mark.ui-empty
+	{
+		flex-direction: column;
+		align-items: center;
+		gap: $s-2;
+		> label { white-space: normal; max-width: 100%; }
+	}
+	.zm-empty-icon { width: $row; height: $row; font-size: $row; color: $text-quiet; }
+	.zm-material-icon { font-family: "Material Icons"; font-weight: 400; text-align: center; }
+	.zm-empty-hint { font-size: $fs-label; color: $text-2; }
+}

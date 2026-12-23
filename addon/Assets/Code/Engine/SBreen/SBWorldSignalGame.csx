@@ -4,6 +4,7 @@ public class SBWorldSignalGame
 	const string Missing = "This game does not support world observations.";
 	public virtual void Start( SBInstance script, SuperuserHost host ) => throw new Exception( Missing );
 	public virtual void Stop() => throw new Exception( Missing );
+	public virtual void FlushCombat() { }
 	public virtual SBValue Call( string name, List<SBValue> args ) => throw new Exception( Missing );
 	public virtual SuperuserCommandResult Execute( string name, List<SBValue> args, Connection caller, string permission ) => throw new Exception( Missing );
 	// Detached sampler, like the replay capture helpers. No script or event context.

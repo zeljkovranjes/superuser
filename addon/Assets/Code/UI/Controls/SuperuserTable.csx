@@ -102,6 +102,24 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 		_empty.Loading( pending );
 	}
 
+	public void SetEmptyExtra( string icon, string hint )
+	{
+		if ( SuperuserIcons.Glyph( icon ) != "" )
+		{
+			var glyph = SuperuserIcons.Add( _empty, icon );
+			glyph.AddClass( "table-empty-icon" );
+			_empty.SetChildIndex( glyph, 0 );
+		}
+		else if ( !string.IsNullOrEmpty( icon ) && SBParser.IsId( icon ) )
+		{
+			var glyph = _empty.AddChild( new Sandbox.UI.Label( icon, "table-empty-icon" ) );
+			glyph.Tokenize = false;
+			_empty.SetChildIndex( glyph, 0 );
+		}
+		if ( !string.IsNullOrEmpty( hint ) )
+			_empty.AddChild( new Sandbox.UI.Label( hint, "table-empty-hint" ) ).Tokenize = false;
+	}
+
 	/// <summary>
 	/// Adds a column (before any rows): its title, its width in UI pixels (0: it shares what is left), whether a click
 	/// on its header sorts by it, and whether its cells are numbers (right-aligned). Returns its index.

@@ -633,6 +633,22 @@ public static class SBCatalog
 		foreach ( var spec in Builtins.Values ) if ( index++ >= known ) spec.Since = SBProgram.Profiler;
 		Add( "player.hidden", "target:player", "bool", "any", "Check whether vanish hides this player, still true in leave. Announce and name nobody it is true for. In a command, a caller without admin.vanish always gets false." );
 		Builtins["player.hidden"].Since = SBProgram.HiddenStaff;
+		known = Builtins.Count;
+		Event( "stop", "", "Once just before the module stops or unloads. No caller authority." );
+		Event( "combat.batch", "count:int", "Finished trigger-pull records delivered in bounded batches. Read each record with combat.pull or combat.pullNum." );
+		Add( "combat.pull", "index:int field:string", "string", "combat.batch", "Read one field of a batched trigger pull: shooter, weapon, weaponName, target, zone, damage, distance, moving, airborne, turn, throughWorld, kill, opening, explosive, shot, ttk, hit, flags or record." );
+		Add( "combat.pullNum", "index:int field:string", "number", "combat.batch", "Read one numeric field of a batched trigger pull: damage, distance, turn, ttk, zone (-1 to 8) or flags." );
+		Event( "combat.summary", "count:int", "Per-shooter, per-weapon combat totals rolled up over each batch. Read each group with combat.group or combat.groupNum." );
+		Add( "combat.group", "index:int field:string", "string", "combat.summary", "Read one field of a summarized combat group: shooter, weapon, weaponName, explosive, totals, allTotals, zones, zoneTotals, openZones, followZones, killTurns, killVictims, victims, victimHits or victimHeads." );
+		Add( "combat.groupNum", "index:int field:string", "number", "combat.summary", "Read one numeric field of a summarized combat group: shots, openingShots, contactShots, contactOpeningShots, hits, openingHits, damage, distanceSum, movingHits, movingHeadHits, throughWorldHits, kills, ttkSum, ttkCount or victimCount." );
+		Pure( 6, "samples.add", "left:string right:string", "string", "Element-wise sum of two numeric text.pack rows of the same length. An empty side acts as zeros." );
+		Pure( 6, "samples.scale", "row:string factor:number mode?:string", "string", "Multiply every element of a numeric text.pack row by a finite factor. Optional mode: floor or round." );
+		Add( "ui.filter", "", "string", "ui.query", "Current local filter bound to this query control, or empty." );
+		Add( "ui.tableRow", "id:string cells:string tone?:string badge?:int tip?:string", "void", "ui.query", "Emit one table row with text.pack cells, optional semantic tone, zero-based badge column and hover tip." );
+		Add( "ui.zone", "id:string label:string intensity:number detail?:string tip?:string", "void", "ui.query", "Emit one named zone for a zone map. Its 0 to 1 intensity shades the zone and is shown as a percentage. Optional short detail, such as a count, and a hover tip (160 characters)." );
+		View( "ui.zoneMap", "key:string shape:string @title?:string @bind?:string @empty?:string @emptyIcon?:string @emptyHint?:string @emptyTab?:string", "Display up to 16 named zones shaded by 0 to 1 intensity on a fixed shape (figure, radial or grid). The same query can fill the rest: ui.item shows its badge as a number above the map with detail as the hint, or with a tone a status line of label and detail. ui.metric adds a strip below. emptyTab: Label:Tab opens that tab when the first answer has no data. Refreshes every 5 to 15 seconds." );
+		index = 0;
+		foreach ( var spec in Builtins.Values ) if ( index++ >= known ) spec.Since = SBProgram.LiveViews;
 	}
 
 	public static SBSpec Find( string name )
