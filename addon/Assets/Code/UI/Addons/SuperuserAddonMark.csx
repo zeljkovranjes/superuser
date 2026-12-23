@@ -30,10 +30,13 @@ public static class SuperuserAddonMark
 	}
 
 	/// <summary>Marks <paramref name="module"/> on a reused icon, or hides it for a module that isn't an external addon.</summary>
-	public static void Show( Sandbox.UI.Label icon, SuperuserMenuModule module )
+	public static void Show( Sandbox.UI.Label icon, SuperuserMenuModule module ) => ShowPackage( icon, Is( module ) ? module.Workshop : null );
+
+	/// <summary>Marks a package on a reused icon ("": unknown source), or hides it for null.</summary>
+	public static void ShowPackage( Sandbox.UI.Label icon, string package )
 	{
-		icon.SetClass( "hidden", !Is( module ) );
-		if ( Is( module ) ) Set( icon, module.Workshop );
+		icon.SetClass( "hidden", package is null );
+		if ( package is not null ) Set( icon, package );
 	}
 
 	/// <summary>The mark with words next to it, on a line of its own.</summary>
@@ -55,12 +58,11 @@ public static class SuperuserAddonMark
 	const int MaximumNamed = 32;
 
 	/// <summary>A title in a list that only takes text. The mark comes first and the title is cut, so a long one can't push anything out.</summary>
-	public static string Named( SuperuserMenuModule module, string title ) => Is( module ) ? NamedFrom( module.Workshop, title ) : title;
-
-	public static string NamedFrom( string package, string title )
+	public static string Named( SuperuserMenuModule module, string title )
 	{
+		if ( !Is( module ) ) return title;
 		var name = title.Length > MaximumNamed ? title.Substring( 0, MaximumNamed ).Trim() + "…" : title;
-		return SuperuserLocale.Format( package == "" ? "Unknown source: {0}" : "Workshop: {0}", name );
+		return SuperuserLocale.Format( module.Workshop == "" ? "Unknown source: {0}" : "Workshop: {0}", name );
 	}
 
 	/// <summary>"Workshop item 123" as the engine reports it, or that it is unknown.</summary>

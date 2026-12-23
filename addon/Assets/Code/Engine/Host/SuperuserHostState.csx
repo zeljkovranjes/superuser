@@ -1609,7 +1609,7 @@ public sealed class SuperuserHostState
 		if ( blocked )
 		{
 			// Independent of a document error, protect each acknowledged command in this slot.
-			var journalError = Storage.Buffered?.FlushCommands();
+			var journalError = Storage.Buffered?.FlushCommands( false );
 			return journalError ?? error ?? "The journal or documents could not be saved.";
 		}
 		var diskError = Storage.Buffered is null ? null : Storage.Buffered.FlushDirty( now );

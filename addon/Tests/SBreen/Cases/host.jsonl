@@ -10,6 +10,7 @@
 {"fn":"server.locale","ctx":"any","src":"server.locale() != \"\"","script":"expr","expect":"true"}
 {"fn":"people.count","ctx":"any","src":"people.count()","script":"expr","expect":"2"}
 {"fn":"people.online","ctx":"any","src":"people.online(people.at(0))","script":"expr","expect":"true"}
+{"fn":"player.hidden","ctx":"any","src":"player.hidden(people.at(0))","script":"expr","expect":"false"}
 {"fn":"people.hasPerm","ctx":"any","src":"people.hasPerm(people.at(0),\"massprobe.secret\")","script":"expr","expect":"false"}
 {"fn":"people.sessionSeconds","ctx":"any","src":"people.sessionSeconds(people.at(0)) >= 0","script":"expr","expect":"true"}
 {"fn":"people.playtimeSeconds","ctx":"any","src":"people.playtimeSeconds(people.at(0)) >= 0","script":"expr","expect":"true"}

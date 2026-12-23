@@ -796,6 +796,7 @@ public sealed class SBInstance : SBHost
 		{
 			var id = SBDataValue.Handle( args[0] );
 			if ( name == "player.id" ) return Text( id );
+			if ( name == "player.hidden" ) return SBDataValue.Bool( SBDataApi.Hidden( this, id ) );
 			if ( name == "player.name" ) return Text( State.FindPlayer( id )?.DisplayName ?? id );
 			if ( name == "player.rank" ) return Text( State.Resolver.RankGroup( id ) );
 		}

@@ -13,6 +13,9 @@ public sealed class SuperuserJournalBuffer
 	public bool Pending => _pending.Count > 0 || Overflow || _discard is not null;
 	public bool Overflow { get; private set; }
 
+	/// <summary>Whether a crash now would replay any command.</summary>
+	public bool Replays => _known.Count > 0;
+
 	public static string Physical( string path ) => Folder + path.Substring( SuperuserJournal.Folder.Length ) + ".bak";
 
 	// A downgrade can keep our unknown journal rows while independently advancing the A/B mark.

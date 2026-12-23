@@ -11,9 +11,18 @@ public sealed class SuperuserBufferedStore : SuperuserStore
 	SuperuserSessionStore _memory = new SuperuserSessionStore();
 	SuperuserStorageConfig _settings = new SuperuserStorageConfig();
 	HashSet<string> _dirty = new HashSet<string>();
+	// Changed module files up to this size in all are saved before the checkpoint (about 1 ms to write)
+	const int SmallChars = 16384;
+	bool _modulesDirty;
 	bool _removeImport;
 	SuperuserJournalBuffer _commands = new SuperuserJournalBuffer();
 	public bool CommandsPending => _commands.Pending;
+
+	/// <summary>
+	/// Module files or audit lines wait for the checkpoint, and may be small enough to go sooner. An audit line saved
+	/// while its command is still in the journal would be logged a second time by a replay, so those wait.
+	/// </summary>
+	public bool SmallPending => _modulesDirty || Logs.Pending && !_commands.Replays;
 	public bool DocumentsRequired => _commands.Overflow;
 
 	public SuperuserStorageService Players { get; private set; }
@@ -145,23 +154,58 @@ public sealed class SuperuserBufferedStore : SuperuserStore
 		if ( claim )
 		{
 			if ( DocumentsRequired ) return "Save the earlier changes before claiming ownership.";
-			var failed = FlushCommands() ?? _disk.Records.Claim( SuperuserJournalBuffer.Physical( path ), text, SuperuserJournalBuffer.Stamp( _disk ) );
+			var failed = FlushCommands( false ) ?? _disk.Records.Claim( SuperuserJournalBuffer.Physical( path ), text, SuperuserJournalBuffer.Stamp( _disk ) );
 			if ( failed is not null ) return failed;
 		}
 		_commands.Queue( path, text );
 		return null;
 	}
 
-	public string FlushCommands()
+	/// <summary>Saves the waiting commands, with <paramref name="small"/> also what <see cref="SmallPending"/> says.</summary>
+	public string FlushCommands( bool small )
 	{
-		if ( !_commands.Pending ) return null;
+		var audit = small && !_commands.Replays ? Logs.Flush() : null;
+		var files = small && _modulesDirty ? SmallModules() : null;
+		if ( !_commands.Pending && files is null ) return audit;
 		_disk.BeginBatch();
 		string staged = null;
 		string commit = null;
-		try { staged = _commands.Stage( _disk, false ); }
+		try
+		{
+			staged = _commands.Stage( _disk, false );
+			for ( var i = 0; staged is null && files is not null && i < files.Count; i++ ) staged = Document( files[i] );
+		}
+		catch ( Exception e ) { staged = e.Message; }
 		finally { commit = _disk.EndBatch(); }
-		if ( staged is null && commit is null ) _commands.Saved( false );
-		return staged ?? commit;
+		if ( staged is not null || commit is not null ) return staged ?? commit;
+		_commands.Saved( false );
+		if ( files is null ) return audit;
+		foreach ( var file in files ) _dirty.Remove( file );
+		_modulesDirty = false;
+		return audit;
+	}
+
+	// Every changed module file, or null when they are too large together: a killed server never keeps only some of them
+	List<string> SmallModules()
+	{
+		var files = new List<string>();
+		var chars = 0L;
+		foreach ( var key in _dirty )
+		{
+			if ( !Module( key ) ) continue;
+			chars += _memory.Size( key );
+			if ( chars > SmallChars ) return null;
+			files.Add( key );
+		}
+		return files;
+	}
+
+	static bool Module( string path ) => path.StartsWith( "superuser/modules/" );
+
+	void Changed( string path )
+	{
+		_dirty.Add( path );
+		if ( Module( path ) ) _modulesDirty = true;
 	}
 
 	public override bool ModuleRoom( int characters ) => _memory.ModuleRoom( characters );
@@ -184,7 +228,7 @@ public sealed class SuperuserBufferedStore : SuperuserStore
 			var folder = path.Substring( 0, path.LastIndexOf( '/' ) );
 			_settings.Put( folder.Substring( SuperuserSettingsFiles.Folder.Length + 1 ), text );
 		}
-		else _dirty.Add( path );
+		else Changed( path );
 		return null;
 	}
 
@@ -197,7 +241,7 @@ public sealed class SuperuserBufferedStore : SuperuserStore
 		}
 		if ( !Cached( path ) ) return _disk.Delete( path );
 		if ( path.StartsWith( "superuser/journal/" ) ) _commands.Retire( path );
-		else _dirty.Add( path );
+		else Changed( path );
 		return _memory.Delete( path );
 	}
 
@@ -230,6 +274,7 @@ public sealed class SuperuserBufferedStore : SuperuserStore
 		_commands.Saved( audit is null );
 		if ( audit is not null ) return audit;
 		_dirty.Clear();
+		_modulesDirty = false;
 		if ( _removeImport && !_disk.Delete( SuperuserStoragePaths.OwnersImport ) ) return "Failed to retire the owners import.";
 		_removeImport = false;
 		return null;

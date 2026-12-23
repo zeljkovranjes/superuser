@@ -3,6 +3,7 @@ public sealed class SuperuserSpectateHud : PanelComponent
 {
 	string _steamId;
 	string _name;
+	int _localeVersion;
 
 	public static bool Watching( string steamId )
 	{
@@ -31,6 +32,20 @@ public sealed class SuperuserSpectateHud : PanelComponent
 		Panel.Style.Width = Length.Percent( 100f );
 		Panel.Style.JustifyContent = Justify.Center;
 		Panel.Style.PointerEvents = PointerEvents.None;
+		Fill();
+	}
+
+	// The menu can change the language meanwhile
+	protected override void OnUpdate()
+	{
+		if ( Panel is null || Panel.ChildrenCount == 0 || SuperuserLocale.Version() == _localeVersion ) return;
+		Panel.DeleteChildren( true );
+		Fill();
+	}
+
+	void Fill()
+	{
+		_localeVersion = SuperuserLocale.Version();
 		var chip = Panel.AddChild<Sandbox.UI.Panel>();
 		chip.Style.FlexDirection = FlexDirection.Row;
 		chip.Style.AlignItems = Align.Center;

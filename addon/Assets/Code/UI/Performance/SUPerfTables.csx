@@ -24,6 +24,8 @@ public sealed class SUPerfTables
 		if ( tab == "modules" )
 		{
 			_first = Table( column, "Module,Calls/s,ms/tick,Peak ms,Budget %", new float[] { 0, 84, 92, 92, 98 } );
+			System.Action<SuperuserTableRowView> name = NameCell;
+			_first.CustomCells( 0, name );
 			_first.Empty = SuperuserLocale.Text( "No installed modules" );
 			_second = Table( column, "C# component,Instances", new float[] { 0, 100 } );
 		}
@@ -72,6 +74,21 @@ public sealed class SUPerfTables
 		}
 		return table;
 	}
+	// The column is narrow: the icon says where an addon comes from, so the room is left for its name
+	void NameCell( SuperuserTableRowView view )
+	{
+		var cell = new Sandbox.UI.Panel();
+		cell.AddClass( "perf-name" );
+		var mark = SuperuserAddonMark.Icon( cell, "" );
+		var name = SuperuserText.Clip( cell.AddChild( new Sandbox.UI.Label( "" ) ) );
+		System.Action<SuperuserTableRow> bind = row =>
+		{
+			if ( row is null ) return;
+			SuperuserAddonMark.ShowPackage( mark, _rows[row.Key]["external"]?.ToString() );
+			name.Text = row.CellAt( 0 );
+		};
+		view.AddCustomCell( cell, bind );
+	}
 	static void Fit( SuperuserTable table )
 	{
 		if ( table is null ) return;
@@ -100,7 +117,6 @@ public sealed class SUPerfTables
 			foreach ( var field in columns )
 			{
 				var text = item[field]?.ToString() ?? "—";
-				if ( field == "name" && item["external"] is not null ) text = SuperuserAddonMark.NamedFrom( item["external"].ToString(), text );
 				var numeric = field != "name" && field != "primary" && field != "players";
 				row.SortKeys.Add( numeric && text != "—" ? Math.Round( SUPerfSection.Number( item, field ) * 100000 ).ToString( "F0" ) : text );
 				if ( text != "—" && (field == "perSec" || field == "avgMs" || field == "peakMs" || field == "budgetPct") ) text = SUPerfSection.Value( item, field );

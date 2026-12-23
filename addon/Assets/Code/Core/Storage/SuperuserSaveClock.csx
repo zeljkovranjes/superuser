@@ -9,6 +9,8 @@ public sealed class SuperuserSaveClock
 	double _documents;
 	double _maintain;
 	double _compact;
+	double _small = -1;
+	double _gap = 3;
 	bool _documentsFailed;
 	bool _commandsFailed;
 	public bool Unsaved => _commandsFailed;
@@ -40,6 +42,18 @@ public sealed class SuperuserSaveClock
 		_documents = now + 10;
 		return Documents;
 	}
+
+	/// <summary>True some seconds after the first small change that waits for a document flush, and at most that often.</summary>
+	public bool Small( double now, bool waiting )
+	{
+		var due = waiting && _small >= 0 && now >= _small;
+		if ( !waiting || due ) _small = -1;
+		else if ( _small < 0 ) _small = now + _gap;
+		return due;
+	}
+
+	/// <summary>How long that save took. Each one reads the whole table's checksum: three seconds apart, up to nine when the table is large.</summary>
+	public void SmallTook( double seconds ) => _gap = Math.Clamp( seconds * 500, 3, 9 );
 
 	public bool Maintenance( double now, bool large )
 	{
