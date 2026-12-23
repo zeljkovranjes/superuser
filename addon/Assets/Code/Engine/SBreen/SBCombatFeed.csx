@@ -6,7 +6,7 @@ public sealed class SBCombatFeed
 	const double TurnWindow = 0.10;
 	const int MaxChunk = 8;
 	const int MaxChunksPerTick = 4;
-	const int MaxSummaryChunk = 2;
+	const int MaxSummaryChunk = 1;
 	const int MaxSummaryChunksPerTick = 6;
 	const int EyeRingSize = 16;
 
@@ -203,11 +203,12 @@ public sealed class SBCombatFeed
 		var hitPos = info.Position.IsFinite ? info.Position : (victimBody is not null && victimBody.IsValid() ? victimBody.WorldPosition : eyePos);
 		var dist = eyePos.IsFinite && hitPos.IsFinite ? (double)eyePos.Distance( hitPos ) : 0.0;
 		var wall = vid != "" && vid != sid && ThroughSolidWorld( shooterBody, victimBody, eyePos, hitPos );
-		FillTags( info.Hitbox?.Tags, _hitboxTagScratch );
+		List<string> htags = null;
+		if ( info.Hitbox is not null ) { FillTags( info.Hitbox.Tags, _hitboxTagScratch ); htags = _hitboxTagScratch; }
 		FillTags( info.Tags, _damageTagScratch );
 		var bone = info.Hitbox?.Bone?.Name ?? "";
 		var amount = acceptedAmount > 0.0 ? acceptedAmount : (double)info.Damage;
-		_pulls.RecordDamageTagged( now, sid, weaponId, weaponName, vid, amount, bone, _hitboxTagScratch, _damageTagScratch, dist, false, moving, airborne, turn, wall );
+		_pulls.RecordDamageTagged( now, sid, weaponId, weaponName, vid, amount, bone, htags, _damageTagScratch, dist, false, moving, airborne, turn, wall );
 	}
 
 	public void OnDeath( Connection victim, Connection killer, string weaponId, string weaponName, string bone, IEnumerable<string> hitboxTags, IEnumerable<string> damageTags )
@@ -221,9 +222,10 @@ public sealed class SBCombatFeed
 			_pulls.ForgetPlayer( vid );
 			return;
 		}
-		FillTags( hitboxTags, _hitboxTagScratch );
+		List<string> htags = null;
+		if ( hitboxTags is not null ) { FillTags( hitboxTags, _hitboxTagScratch ); htags = _hitboxTagScratch; }
 		FillTags( damageTags, _damageTagScratch );
-		_pulls.RecordDeathTagged( RealTime.NowDouble, vid, kid, weaponId, weaponName, bone ?? "", _hitboxTagScratch, _damageTagScratch, false );
+		_pulls.RecordDeathTagged( RealTime.NowDouble, vid, kid, weaponId, weaponName, bone ?? "", htags, _damageTagScratch, false );
 	}
 
 	void ListenerModes( List<SBInstance> listeners, out bool wantBatch, out bool wantSummary )
@@ -318,7 +320,7 @@ public sealed class SBCombatFeed
 		{
 			_pulls.DrainToSummaries();
 			var guard = 0;
-			while ( _pulls.SummaryCount > 0 && ++guard <= 128 )
+			while ( _pulls.SummaryCount > 0 && ++guard <= 512 )
 			{
 				var count = _pulls.TakeSummaries( _summaryChunk, MaxSummaryChunk );
 				if ( count == 0 ) break;

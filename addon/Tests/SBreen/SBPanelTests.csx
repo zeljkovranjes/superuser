@@ -187,6 +187,8 @@ public static class SBPanelTests
 		pulls.RecordDamageTagged( 60.0, a, "w_rpg", "RPG", hidden, 100, "", new[] { "head" }, new[] { "blast" }, 300, true, false, false, 0.0, false );
 		pulls.RecordDeathTagged( 60.0, hidden, a, "w_rpg", "RPG", "", new[] { "head" }, new[] { "blast" }, true );
 		pulls.RecordDamageTagged( 60.0, a, "class:sharpgun", "SharpGun", b, 25, "", new[] { "chest" }, new[] { "head", "headhunter", "fire" }, 250, false, false, false, 0.0, false );
+		pulls.RecordDamageTagged( 60.2, a, "class:claim", "ClaimGun", b, 30, "", null, new[] { "bullet", "head" }, 250, false, false, false, 0.0, false );
+		pulls.RecordDeathTagged( 60.5, b, a, "class:claimdeath", "ClaimDeath", "", null, new[] { "bullet", "head" }, false );
 		pulls.HiddenIds.Clear();
 		pulls.FlushAll();
 		var roundCount = pulls.BeginSummaryRound();
@@ -196,15 +198,21 @@ public static class SBPanelTests
 		pulls.FlushAll();
 		pulls.DrainToSummaries();
 		var took2 = pulls.TakeSummaryRound( roundGroups, 4 );
-		SBCombatSummary sharpGroup = null;
+		SBCombatSummary sharpGroup = null, claimGroup = null, claimDeathGroup = null;
 		for ( int i = 0; i < roundGroups.Count; i++ )
-			if ( roundGroups[i].WeaponId == "class:sharpgun" ) { sharpGroup = roundGroups[i]; break; }
-		Check( failures, roundCount == 2 && took1 == 1 && took2 == 1 && !pulls.InSummaryRound && pulls.SummaryCount == 1
+		{
+			if ( roundGroups[i].WeaponId == "class:sharpgun" ) sharpGroup = roundGroups[i];
+			else if ( roundGroups[i].WeaponId == "class:claim" ) claimGroup = roundGroups[i];
+			else if ( roundGroups[i].WeaponId == "class:claimdeath" ) claimDeathGroup = roundGroups[i];
+		}
+		Check( failures, roundCount == 4 && took1 == 1 && took2 == 3 && !pulls.InSummaryRound && pulls.SummaryCount == 1
 			&& sharpGroup is not null && !sharpGroup.Explosive && sharpGroup.Zones[2] == 1 && sharpGroup.Zones[0] == 0
+			&& claimGroup is not null && claimGroup.Zones[0] == 1 && claimGroup.Zones[8] == 0
+			&& claimDeathGroup is not null && claimDeathGroup.Zones[0] == 1 && claimDeathGroup.Kills == 1
 			&& !SBCombatPulls.IsExplosive( "class:mc4_carbine", "MC4 Carbine", new[] { "bullet", "burn" } )
 			&& SBCombatPulls.IsExplosive( "object:scrap_frag", "Scrap Frag", null )
 			&& SBCombatPulls.ResolveZone( "", new[] { "chest", "headhunter" } ) == 2,
-			"Hidden filtering, whole-word explosive/hitbox checks, and snapshot summary rounds must hold." );
+			"Hidden filtering, whole-word explosive/hitbox checks, null-hitbox damage tag fallback, and snapshot summary rounds must hold." );
 	}
 
 	static void LiveViews( List<string> failures )

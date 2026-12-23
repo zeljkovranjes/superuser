@@ -666,7 +666,12 @@ public sealed class SBCombatPulls
 		var wid = CleanWeaponId( weaponId, weaponName, exp );
 		var wname = CleanWeaponName( weaponId, weaponName, exp );
 		var isPlayer = !string.IsNullOrEmpty( victim ) && victim != shooter;
-		var zone = isPlayer ? ResolveZone( bone, hitboxTags ) : -1;
+		var zone = -1;
+		if ( isPlayer )
+		{
+			zone = ResolveZone( bone, hitboxTags );
+			if ( zone == 8 && hitboxTags is null && string.IsNullOrEmpty( bone ) ) zone = ResolveZone( "", damageTags );
+		}
 		var dist = double.IsFinite( distance ) && distance >= 0.0 ? distance : 0.0;
 		var turn = double.IsFinite( turnDeg ) && turnDeg >= 0.0 ? turnDeg : 0.0;
 
@@ -818,6 +823,7 @@ public sealed class SBCombatPulls
 			var opening = ComputeOpening( state, finalWid, now );
 			state.LastWasKill = true;
 			var zone = ResolveZone( bone, hitboxTags );
+			if ( zone == 8 && hitboxTags is null && string.IsNullOrEmpty( bone ) ) zone = ResolveZone( "", damageTags );
 			var pNew = RentPending();
 			pNew.OpenedAt = now;
 			pNew.HitTime = now;
