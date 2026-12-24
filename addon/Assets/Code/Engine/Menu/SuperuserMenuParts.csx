@@ -35,7 +35,7 @@ public static class SuperuserMenuParts
 		var message = new JsonObject();
 		var any = false;
 		if ( Add( message, subscriber, "access", Access( state, id ) ) ) any = true;
-		if ( Add( message, subscriber, "server", Server( state, menu, id ) ) ) any = true;
+		if ( Add( message, subscriber, "server", Server( state, host, menu, id ) ) ) any = true;
 		if ( Add( message, subscriber, "online", SuperuserMenuPlayerLists.Pushed( state, menu, id ) ) ) any = true;
 		if ( Add( message, subscriber, "problems", Problems( state, id ) ) ) any = true;
 		if ( Add( message, subscriber, "activity", Activity( state, menu, id ) ) ) any = true;
@@ -74,7 +74,7 @@ public static class SuperuserMenuParts
 		var message = new JsonObject();
 		var any = false;
 		if ( Add( message, subscriber, "access", Access( state, id ) ) ) any = true;
-		if ( Add( message, subscriber, "server", Server( state, menu, id ) ) ) any = true;
+		if ( Add( message, subscriber, "server", Server( state, host, menu, id ) ) ) any = true;
 		if ( Add( message, subscriber, "online", SuperuserMenuPlayerLists.Pushed( state, menu, id ) ) ) any = true;
 		if ( Add( message, subscriber, "modules", Modules( state, id ) ) ) any = true;
 		if ( Add( message, subscriber, "commands", SuperuserMenuCommandsJson.ForPanel( state, id ) ) ) any = true;
@@ -133,7 +133,7 @@ public static class SuperuserMenuParts
 		return json;
 	}
 
-	static JsonObject Server( SuperuserHostState state, SuperuserMenuHost menu, string id )
+	static JsonObject Server( SuperuserHostState state, SuperuserHost host, SuperuserMenuHost menu, string id )
 	{
 		var json = new JsonObject();
 		json["name"] = JsonValue.Create( Networking.ServerName ?? "" );
@@ -143,9 +143,14 @@ public static class SuperuserMenuParts
 		json["started"] = JsonValue.Create( SuperuserMenuJson.Ticks( menu.Started ) );
 		json["version"] = JsonValue.Create( SuperuserVersion );
 		json["dedicated"] = JsonValue.Create( Networking.IsDedicatedServer );
+		json["gamemode"] = JsonValue.Create( Game.Ident ?? "" );
+		json["tickrate"] = JsonValue.Create( Math.Round( host.Scene.FixedUpdateFrequency, 0 ) );
+		json["frame"] = JsonValue.Create( Math.Round( state.Server.FrameMs, 0 ) );
+		json["mapProblem"] = JsonValue.Create( SuperuserServerControl.MapProblem( host ) );
+		json["restartProblem"] = JsonValue.Create( SuperuserServerControl.RestartProblem( state ) );
 		// The same broad or per-setting grant checked again by set/reset. Other staff need audit access to read it.
 		var edit = state.Resolver.MayChangeSetting( id, SuperuserCoreSettings.StaffHandoff ).IsAllowed;
-		if ( edit || state.Has( id, SuperuserPermissions.AuditRead ) )
+		if ( !state.Remote.ForOthers && (edit || state.Has( id, SuperuserPermissions.AuditRead )) )
 		{
 			json["handoff"] = JsonValue.Create( state.Settings.Registry.Value( SuperuserCoreSettings.StaffHandoff ) );
 			json["editHandoff"] = JsonValue.Create( edit );
@@ -157,6 +162,9 @@ public static class SuperuserMenuParts
 	static JsonArray Problems( SuperuserHostState state, string id )
 	{
 		var problems = new JsonArray();
+		var ranks = state.Resolver.RankGroup( id ) == SuperuserGroup.OwnerId ? state.Network.RanksToAsk( state ) : new List<string>();
+		if ( ranks.Count > 0 )
+			problems.Add( Problem( "network.ranks", "amber", "Network ranks need a decision", "A network rank has the same id as a rank here: " + string.Join( ", ", ranks ) + ".", "network", "staff" ) );
 		if ( state.Has( id, SuperuserPermissions.AuditRead ) )
 		{
 			if ( state.SaveError != "" ) problems.Add( Problem( "storage.save", "red", "Changes aren't being saved", state.SaveError, "", "" ) );

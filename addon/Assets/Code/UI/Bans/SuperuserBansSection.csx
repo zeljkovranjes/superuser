@@ -69,6 +69,7 @@ public sealed class SuperuserBansSection : SuperuserMenuSection
 		_tabs.Changed = change;
 		System.Action add = AddBan;
 		_add = SuperuserIconButton.Plus( nav, add );
+		SUNetGate.Over( _add, SuperuserMenuSections.Data( body ), "ban" );
 		_list.AddChild( new SBExtensionTabs( "bans", nav ) );
 
 		var bar = _list.AddChild<Sandbox.UI.Panel>( "players-bar" );
@@ -319,7 +320,7 @@ public sealed class SuperuserBansSection : SuperuserMenuSection
 				row.Cells.Add( record.Reason );
 				row.Cells.Add( record.Issuer );
 				row.Cells.Add( SuperuserLogsTime.Exact( record.CreatedTicks ).Substring( 0, 10 ) );
-				row.Cells.Add( record.Anticheat || record.Policy ? record.Source : record.BlockedTicks > 0 ? SuperuserLocale.Text( "Evasion" ) : "" );
+				row.Cells.Add( record.Origin != "" || record.Anticheat || record.Policy ? record.Source : record.BlockedTicks > 0 ? SuperuserLocale.Text( "Evasion" ) : "" );
 				row.Tones.Clear();
 				row.Tones.Add( "" );
 				row.Tones.Add( "" );
@@ -361,6 +362,7 @@ public sealed class SuperuserBansSection : SuperuserMenuSection
 		}
 		if ( record.ExpiresTicks != 0 && record.ExpiresTicks <= Now() ) return false;
 		var ban = record.Kind == "ban";
+		if ( edit && _data.Remote is not null ) return false;
 		if ( !edit ) return record.CanLift && SuperuserModerationMenu.LiftRefusal( ban, _data.Has( ban ? SuperuserPermissions.Unban : SuperuserPermissions.Ungag ),
 			_data.Has( SuperuserPermissions.UnbanOwn ), record.Policy, record.ActorSteamId, _data.SteamId() ) == "";
 		return record.CanEdit && SuperuserModerationMenu.AmendRefusal( ban, _data.Has( SuperuserPermissions.Amend ), _data.Has( SuperuserPermissions.AmendOwn ),
@@ -438,7 +440,8 @@ public sealed class SuperuserBansSection : SuperuserMenuSection
 		System.Action amend = () => { Inspect( id, true ); };
 		if ( CanChange( record, true ) ) menu.Add( "edit", SuperuserLocale.Text( "Edit" ), "", true, "", amend );
 		System.Action lift = () => { Confirm( Find( id ) ); };
-		if ( CanChange( record, false ) ) menu.Add( "unlock", SuperuserLocale.Text( record.Kind == "ban" ? "Unban" : "Ungag" ), "", true, "", lift );
+		var why = _data.WhyNot( record.Kind == "ban" ? "unban" : "ungag" );
+		if ( CanChange( record, false ) ) menu.Add( "unlock", SuperuserLocale.Text( record.Kind == "ban" ? "Unban" : "Ungag" ), "", why == "", SuperuserLocale.Text( why ), lift );
 		SBPageActions.Context( menu, _body, "bans", id );
 	}
 
@@ -490,6 +493,7 @@ public sealed class SuperuserBanTools
 		};
 		_edit = bar.AddChild( new SuperuserIconButton( "edit", SuperuserLocale.Text( "Edit" ), "", edit ) );
 		_lift = bar.AddChild( new SuperuserIconButton( "unlock", SuperuserLocale.Text( "Lift restriction" ), "", lift ) );
+		SUNetGate.Over( _lift, SuperuserMenuSections.Data( view ), "unban" );
 		_profile = bar.AddChild( new SuperuserIconButton( "person", SuperuserLocale.Text( "Open profile" ), "", profile ) );
 	}
 

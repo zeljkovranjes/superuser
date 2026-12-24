@@ -94,6 +94,7 @@ public sealed class SuperuserBansDetail : Sandbox.UI.Panel
 		_footer = AddChild<Sandbox.UI.Panel>( "ban-footer hidden" );
 		System.Action lift = () => { _section.Confirm( Record ); };
 		_lift = _footer.AddChild( new SuperuserButton( SuperuserLocale.Text( record.Kind == "ban" ? "Unban Player" : "Ungag Player" ), "secondary", lift ) );
+		SUNetGate.Over( _lift, _data, "unban" );
 		Facts();
 		Refresh();
 	}

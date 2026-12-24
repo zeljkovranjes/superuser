@@ -21,7 +21,7 @@ public static class SuperuserPlayerMenu
 		menu.Add( "copy", SuperuserLocale.Text( "Copy name" ), "", name != "", SuperuserLocale.Text( "No name known" ), copyName );
 		var list = actions ?? new List<string>();
 		menu.AddSeparator();
-		for ( int i = 0; i < list.Count && i < MostActions; i++ ) Action( menu, steamId, list[i], run );
+		for ( int i = 0; i < list.Count && i < MostActions; i++ ) Action( menu, steamId, list[i], SuperuserMenuSections.WhyNot( anyPanel, list[i] ), run );
 		// Go to can still be allowed for a protected target: it moves the caller only.
 		if ( list.Count == 0 || (list.Count == 1 && list[0] == "goto") )
 		{
@@ -32,14 +32,14 @@ public static class SuperuserPlayerMenu
 		SBPageActions.Context( menu, anyPanel, "players", steamId );
 	}
 
-	static void Action( SuperuserContextMenu menu, string steamId, string action, System.Action<string> run )
+	static void Action( SuperuserContextMenu menu, string steamId, string action, string why, System.Action<string> run )
 	{
 		var stop = action == "spectate" && SuperuserSpectateHud.Watching( steamId );
 		var label = stop ? SuperuserLocale.Text( "Stop spectating" ) : SuperuserPlayersText.ActionName( action );
 		var icon = stop ? "eye-off" : SuperuserPlayersText.ActionIcon( action );
 		if ( NeedsForm( action ) ) label += "…";
 		System.Action choose = () => { run( action ); };
-		menu.Add( icon, label, "", true, "", choose );
+		menu.Add( icon, label, "", why == "", SuperuserLocale.Text( why ), choose );
 	}
 
 	static bool NeedsForm( string action ) => action == "warn" || action == "kick" || action == "note" || SuperuserPlayersText.TakesLength( action );
@@ -50,7 +50,7 @@ public static class SuperuserPlayerMenu
 		var root = SuperuserMenuSections.Root( parent );
 		if ( root is null || !root.Allowed( "players" ) ) return;
 		var player = current();
-		if ( player is null || !player.Actions.Contains( action ) ) return;
+		if ( player is null || !player.Actions.Contains( action ) || root.Data.WhyNot( action ) != "" ) return;
 		var id = player.SteamId;
 		if ( action == "acclip" ) SuperuserLogActions.Clip( parent, id );
 		else if ( action == "spectate" ) Spectate( parent, id );

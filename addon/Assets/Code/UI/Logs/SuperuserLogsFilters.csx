@@ -178,7 +178,7 @@ public sealed class SuperuserLogsFilters
 	// A changed stream list is also an access boundary: discard rows from the previous list.
 	public bool Refresh( SuperuserMenuData data )
 	{
-		_store.SetClass( "hidden", !data.IsOwner() );
+		_store.SetClass( "hidden", !data.IsOwner() || data.Remote is not null );
 		var commands = data.Commands();
 		if ( commands.Count != _commands )
 		{

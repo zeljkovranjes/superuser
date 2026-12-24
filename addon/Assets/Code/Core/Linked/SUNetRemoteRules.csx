@@ -93,6 +93,7 @@ public static class SUNetRemoteRules
 			case "permissions":
 			case "granted":
 			case "rankaccess":
+			case "maps":
 			case "modules":
 			case "module": return true;
 		}

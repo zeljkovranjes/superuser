@@ -250,6 +250,7 @@ public sealed class SuperuserRanksPermissionRow : Sandbox.UI.Panel
 			new List<string> { SuperuserLocale.Text( "Allow" ), SuperuserLocale.Text( "Deny" ), SuperuserLocale.Text( "Clear" ) }, "unset", false );
 		System.Action<string> change = how => { Set( how ); };
 		_choice.Changed = change;
+		SUNetGate.Over( _choice, context.Data, "group" );
 	}
 
 	public void Show( SuperuserMenuPermission permission, SuperuserMenuRank definition )

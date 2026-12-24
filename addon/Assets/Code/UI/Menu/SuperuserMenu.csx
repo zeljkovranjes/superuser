@@ -97,6 +97,83 @@ public sealed class SuperuserMenu : PanelComponent
 	/// <summary>What the menu shows and asks, filled by the host feed each frame, even before the frame is built.</summary>
 	public SuperuserMenuData Data { get; private set; } = new SuperuserMenuData();
 
+	// Another linked server: a menu of its own beside this one, with its own data. The local menu waits untouched behind it
+	SuperuserMenuRoot _localRoot;
+	SuperuserMenuFeed _remoteFeed;
+	SuperuserMenuData _remoteData;
+
+	/// <summary>The other server the menu shows (null: the one this player is on).</summary>
+	public SUNetContext Remote => _remoteData?.Remote;
+
+	/// <summary>
+	/// Shows the whole menu of another linked server, or with "" of this one again. Every switch makes the other server's menu
+	/// new, so nothing of an earlier one (rows, drafts, dialogs, searches, answers on their way) can be left in it.
+	/// </summary>
+	public void Switch( string server )
+	{
+		var open = IsOpen;
+		if ( Remote is not null && Remote.Server == server ) return;
+		LeaveRemote();
+		var target = Data.Network.Server( server ?? "" );
+		if ( target is null || target.Id == Data.Network.Here || target.WhyNotView() != "" || _root is null || !_root.IsValid() )
+		{
+			if ( open && _root is not null && _root.IsValid() ) _root.SetOpen( true );
+			return;
+		}
+		_root.Suspend( true );
+		_localRoot = _root;
+		_remoteData = new SuperuserMenuData();
+		_remoteData.Network = Data.Network;
+		_remoteData.Remote = new SUNetContext( Data.Network, target );
+		var feed = new SuperuserMenuHostFeed();
+		feed.Remote = _remoteData.Remote;
+		_remoteFeed = feed;
+		_root = NewRoot( _remoteData );
+		_root.SetOpen( true );
+	}
+
+	void LeaveRemote()
+	{
+		if ( _remoteData is null ) return;
+		if ( _remoteFeed is SuperuserMenuHostFeed feed ) feed.Leave();
+		if ( _root is not null && _root.IsValid() )
+		{
+			SuperuserMenuSections.ReleaseKeys( _root );
+			_root.Delete( true );
+		}
+		_remoteData.Forget();
+		_remoteData = null;
+		_remoteFeed = null;
+		_root = _localRoot;
+		_localRoot = null;
+		if ( _root is not null && _root.IsValid() ) _root.Suspend( false );
+	}
+
+	SuperuserMenuRoot NewRoot( SuperuserMenuData data )
+	{
+		var root = Panel.AddChild( new SuperuserMenuRoot() );
+		SuperuserTooltip.Suppress( Panel );
+		root.Data = data;
+		root.Local = Data;
+		System.Action<string> change = Switch;
+		root.ShowServer = change;
+		return root;
+	}
+
+	// The panel of another server ends when this player may no longer look, the link is gone or the server left the network
+	void CheckRemote()
+	{
+		if ( _remoteData is null ) return;
+		var network = Data.Network;
+		if ( Data.IsAdmin() && network.IsLinked && network.MayView && network.Server( Remote.Server ) is not null ) return;
+		var open = IsOpen;
+		var name = Remote.Name;
+		LeaveRemote();
+		if ( !open || _root is null || !_root.IsValid() ) return;
+		_root.SetOpen( true );
+		SuperuserToasts.Show( _root, SuperuserLocale.Format( "{0} can't be shown any more. This is your own server again.", name, null, null ), "error", "", null );
+	}
+
 	/// <summary>Whether the menu is open.</summary>
 	public bool IsOpen => _root is not null && _root.IsValid() && _root.IsOpen;
 
@@ -122,9 +199,7 @@ public sealed class SuperuserMenu : PanelComponent
 	void MakeRoot()
 	{
 		_localeVersion = SuperuserLocale.Version();
-		_root = Panel.AddChild( new SuperuserMenuRoot() );
-		SuperuserTooltip.Suppress( Panel );
-		_root.Data = Data;
+		_root = NewRoot( Data );
 	}
 	// After a script reload every callback in the old tree is stale: the menu is made again (what it remembers is kept
 	// on disk, the data here), open again if it was
@@ -135,6 +210,8 @@ public sealed class SuperuserMenu : PanelComponent
 		if ( root.CallbacksCurrent() ) return;
 		SBCatalog.Invalidate();
 		var open = root.IsOpen;
+		LeaveRemote();
+		root = _root;
 		root.Delete( true );
 		if ( SuperuserLocale.IsEnabled() ) SuperuserLocalizationPacks.BindLoaders();
 		MakeRoot();
@@ -147,6 +224,8 @@ public sealed class SuperuserMenu : PanelComponent
 	{
 		if ( SuperuserLocale.Version() == _localeVersion ) return;
 		var open = root.IsOpen;
+		LeaveRemote();
+		root = _root;
 		var current = root.Current;
 		// The language list just had the keyboard
 		SuperuserMenuSections.ReleaseKeys( root );
@@ -163,11 +242,14 @@ public sealed class SuperuserMenu : PanelComponent
 	protected override void OnUpdate()
 	{
 		Feed();
+		CheckRemote();
+		Data.Network.OpenPages();
 		if ( _startedAt < 0f ) _startedAt = RealTime.Now;
 		var root = _root;
 		// Only an admin's machine makes the menu at all; losing access takes it down (pinned windows too)
 		if ( !Data.IsAdmin() )
 		{
+			root = _root;
 			if ( root is not null ) Drop( root );
 			return;
 		}
@@ -222,6 +304,18 @@ public sealed class SuperuserMenu : PanelComponent
 		try
 		{
 			feed.Update( Data );
+			if ( _remoteFeed is SuperuserMenuHostFeed remote && feed is SuperuserMenuHostFeed local )
+			{
+				foreach ( var message in local.Incoming ) remote.Incoming.Add( message );
+				remote.Update( _remoteData );
+			}
+			if ( feed is SuperuserMenuHostFeed read )
+			{
+				if ( Data.Network.Look is SUNetLook look )
+					foreach ( var message in read.Incoming )
+						if ( SuperuserRemoteReply.Parse( message ) is JsonObject about ) look.Take( about );
+				read.Incoming.Clear();
+			}
 		}
 		catch ( System.Exception e )
 		{

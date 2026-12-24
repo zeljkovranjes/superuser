@@ -140,6 +140,13 @@ public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
 		var icon = SuperuserPlayersText.ActionIcon( action );
 		var glyph = SuperuserIcons.Add( button, icon != "" ? icon : "more" );
 		button.SetChildIndex( glyph, 0 );
+		var why = SuperuserMenuSections.WhyNot( this, action );
+		if ( why != "" )
+		{
+			// In its usual place, but it can't be used on the server shown
+			button.SetEnabled( false, SuperuserLocale.Text( why ) );
+			return button;
+		}
 		if ( action == "spectate" )
 		{
 			_watchButton = button;
@@ -164,6 +171,7 @@ public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
 
 	void Trigger( string action )
 	{
+		if ( SuperuserMenuSections.WhyNot( this, action ) != "" ) return;
 		if ( action == "acclip" )
 		{
 			SuperuserLogActions.Clip( this, _steamId );
@@ -236,6 +244,7 @@ public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
 		SuperuserSegmented lengthSeg = null;
 		SuperuserTextField customField = null;
 		if ( takesLength ) BuildLengthControls( form, out lengthSeg, out customField );
+		var scope = SUNetScopeToggle.Add( form, SuperuserMenuSections.Data( parent ), action );
 
 		// Staff who can add a note but not read history must not open the notes list or save private text as a reason.
 		var noteOnly = action == "note";
@@ -278,7 +287,7 @@ public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
 					return;
 				}
 			}
-			SubmitModal( modal, id, action, lengthSeg, customField, reasonField, error, submitted );
+			SubmitModal( modal, id, action, lengthSeg, customField, reasonField, error, submitted, scope is not null && scope.Value == "here" );
 		};
 		System.Func<string, bool> enter = button =>
 		{
@@ -331,7 +340,7 @@ public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
 	}
 
 	static void SubmitModal( SuperuserModal modal, string target, string action, SuperuserSegmented lengthSeg, SuperuserTextField customField,
-		SuperuserTextField reasonField, Sandbox.UI.Label error, System.Action<int> submitted )
+		SuperuserTextField reasonField, Sandbox.UI.Label error, System.Action<int> submitted, bool here )
 	{
 		var reason = (reasonField.Text ?? "").Trim();
 		if ( reason == "" )
@@ -358,7 +367,7 @@ public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
 			SuperuserUiMemory.Set( LengthKey, length );
 		}
 
-		var line = SuperuserPlayersText.Command( action, target, length, SuperuserMenuLines.Quote( reason ) );
+		var line = SuperuserPlayersText.Command( action, target, length, SuperuserMenuLines.Quote( reason ) ) + (here ? " " + SUNetScope.HereFlag : "");
 		var request = SuperuserMenuSections.Change( modal, line, "", "" );
 		if ( request == 0 ) return;
 		if ( submitted is not null ) submitted( request );

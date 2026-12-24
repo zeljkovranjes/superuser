@@ -58,6 +58,7 @@ public sealed class SuperuserRanksDirect : Sandbox.UI.Panel
 				SuperuserRanksGrant.Open( this, _context, "", _member );
 		};
 		_change = head.AddChild( new SuperuserButton( SuperuserLocale.Text( "Change rank" ), "secondary", change ) );
+		SUNetGate.Over( _change, _context.Data, "rank" );
 		var find = _content.AddChild<Sandbox.UI.Panel>( "ranks-toolbar" );
 		_add = find.AddChild( new SuperuserSuggestField( SuperuserLocale.Text( "Find a permission to give or deny" ) ) );
 		_add.AddClass( "ranks-add-key" );
@@ -75,6 +76,7 @@ public sealed class SuperuserRanksDirect : Sandbox.UI.Panel
 		_allow = Button( bar, SuperuserLocale.Text( "Allow" ), "secondary", "allow" );
 		_deny = Button( bar, SuperuserLocale.Text( "Deny" ), "ghost destructive", "deny" );
 		_clear = Button( bar, SuperuserLocale.Text( "Clear" ), "ghost", "unset" );
+		SUNetGate.Over( bar, _context.Data, "user" );
 		System.Action<string> selected = key => { Buttons(); };
 		_table.SelectionChanged = selected;
 	}

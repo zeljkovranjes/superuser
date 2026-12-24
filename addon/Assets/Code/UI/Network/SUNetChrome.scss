@@ -1,0 +1,83 @@
+// Around the sections: the switcher in the title bar, and the frame and bars while another server is shown.
+// Colour never says it alone: the badge names the mode and the server's name stands beside it.
+.net-switcher
+{
+	flex-shrink: 1;
+	min-width: 0;
+	margin-left: $s-2;
+	pointer-events: all;
+	&.hidden { display: none; }
+	.superuser-dropdown
+	{
+		width: 220px;
+		.field { height: 26px; padding: 0 $s-2; background-color: rgba( #ffffff, 0.04 ); border: 1px solid $hairline; }
+		.text { font-size: $fs-label; }
+	}
+}
+
+.superuser-window.menu-main.remote
+{
+	border: 2px solid $remote;
+	box-shadow: 0 0 24px rgba( $remote, 0.28 );
+	.window-title { border-top: 3px solid $remote; }
+	.net-switcher .field { border-color: rgba( $remote, $status-edge ); }
+}
+
+.net-remote { flex-direction: column; flex-shrink: 0; }
+.net-remote-bar
+{
+	flex-direction: row;
+	align-items: center;
+	height: $row-log;
+	padding: 0 $s-2 0 $s-3;
+	gap: $s-2;
+	background-color: rgba( $remote, $status-fill );
+	border-bottom: 1px solid rgba( $remote, $status-edge );
+	.superuser-icon { color: $remote; }
+	.net-remote-badge { flex-shrink: 0; padding: 2px 6px; font-family: $font-ui; font-size: $fs-badge; font-weight: 700; letter-spacing: $track-title; color: $on-light; background-color: $remote; border-radius: $radius-compact; }
+	.net-remote-name { flex-shrink: 1; min-width: 80px; font-family: $font-body; font-size: $fs-body; font-weight: 600; color: $text-strong; }
+	.net-remote-meta { flex-grow: 1; flex-shrink: 2; flex-basis: 0; min-width: 0; font-family: $font-body; font-size: $fs-label; font-variant-numeric: tabular-nums; color: $text-soft; }
+	.net-remote-age { flex-shrink: 0; font-family: $font-ui; font-size: $fs-kbd; font-variant-numeric: tabular-nums; color: $text-2; }
+	.superuser-button { flex-shrink: 0; height: 26px; font-size: $fs-label; }
+}
+.net-remote-strip
+{
+	flex-direction: row;
+	align-items: center;
+	min-height: 28px;
+	padding: 0 $s-3;
+	gap: $s-2;
+	background-color: rgba( $amber, $status-fill );
+	border-bottom: 1px solid rgba( $amber, $status-edge );
+	&.hidden { display: none; }
+	.superuser-icon { color: $amber; }
+	.net-remote-why { flex-grow: 1; min-width: 0; font-family: $font-body; font-size: $fs-label; font-weight: 600; color: $amber; white-space: normal; }
+}
+.net-remote-state { &.hidden { display: none; } .superuser-button { margin-top: $s-2; } }
+.menu-section.hidden { display: none; }
+.rail-entry.unavailable { opacity: 0.45; cursor: not-allowed; }
+
+.net-orders { flex-direction: column; flex-shrink: 0; border-top: 1px solid $hairline; background-color: $bg-raised; &.hidden { display: none; } }
+.net-order
+{
+	flex-direction: row;
+	align-items: center;
+	min-height: $row-log;
+	padding: 0 $s-3;
+	gap: $s-2;
+	border-bottom: 1px solid $hairline;
+	.net-order-text { flex-shrink: 1; min-width: 0; font-family: $font-body; font-size: $fs-label; font-weight: 600; color: $text; }
+	.net-order-message { flex-grow: 1; flex-basis: 0; min-width: 0; font-family: $font-body; font-size: $fs-label; color: $text-2; }
+	.net-order-code { flex-shrink: 0; font-family: $font-ui; font-size: $fs-body; font-weight: 600; letter-spacing: $track-title; color: $text-strong; }
+	.superuser-button { height: 26px; font-size: $fs-label; }
+	.hidden { display: none; }
+}
+.net-gate
+{
+	position: absolute;
+	left: 0; top: 0; right: 0; bottom: 0;
+	z-index: 40;
+	pointer-events: none;
+	&.closed { pointer-events: all; cursor: not-allowed; }
+}
+.net-gated { opacity: 0.45; }

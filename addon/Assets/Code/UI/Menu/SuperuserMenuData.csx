@@ -24,6 +24,18 @@ public sealed class SuperuserMenuData
 	int _version = 1;
 	int _nextRequest = 1;
 
+	/// <summary>The network of servers, as the server this player is on tells it.</summary>
+	public SUNetClient Network { get; set; } = new SUNetClient();
+
+	/// <summary>The other linked server this data is about; null for the server this player is on.</summary>
+	public SUNetContext Remote { get; set; }
+
+	/// <summary>
+	/// Why a command or player action can't be used on the server shown, "" when it can. Always "" on the server this player is
+	/// on. Decided by the one list next to the commands (<see cref="SUNetRemoteRules"/>), not by each screen.
+	/// </summary>
+	public string WhyNot( string command ) => Remote is null ? "" : Remote.Why( command );
+
 	/// <summary>Goes up whenever anything a screen shows changed.</summary>
 	public int Version() => _version;
 

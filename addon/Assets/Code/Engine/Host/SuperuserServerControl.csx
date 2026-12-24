@@ -11,6 +11,9 @@ public sealed class SuperuserServerControl
 	double _closeAt = -1.0;
 	int _said;
 
+	/// <summary>The average frame of the last seconds, in milliseconds.</summary>
+	public double FrameMs { get; private set; }
+
 	public bool Restarting => _closeAt >= 0.0;
 
 	/// <summary>Why this server can't be restarted from Superuser, "" when it can.</summary>
@@ -64,6 +67,7 @@ public sealed class SuperuserServerControl
 
 	public void Update( SuperuserHostState state, SuperuserHost host )
 	{
+		FrameMs = FrameMs <= 0.0 ? RealTime.Delta * 1000.0 : FrameMs * 0.98 + RealTime.Delta * 1000.0 * 0.02;
 		if ( _closeAt < 0.0 ) return;
 		var left = (int)Math.Ceiling( _closeAt - RealTime.NowDouble );
 		foreach ( var mark in new int[] { 1, 5, 10, 30, 60, 120, 300 } )

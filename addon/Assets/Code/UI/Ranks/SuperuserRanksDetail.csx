@@ -36,9 +36,11 @@ public sealed class SuperuserRanksDetail : Sandbox.UI.Panel
 		_facts = SuperuserText.Clip( words.AddChild( new Sandbox.UI.Label( "", "ranks-facts" ) ) );
 		System.Action duplicate = Duplicate;
 		_duplicate = head.AddChild( new SuperuserIconButton( "copy", SuperuserLocale.Text( "Duplicate rank" ), "", duplicate ) );
+		SUNetGate.Over( _duplicate, context.Data, "group" );
 		System.Action remove = DeleteRole;
 		_delete = head.AddChild( new SuperuserIconButton( "delete", SuperuserLocale.Text( "Delete rank" ), "", remove ) );
 		_delete.AddClass( "role-remove" );
+		SUNetGate.Over( _delete, context.Data, "group" );
 		System.Action check = () => SuperuserRanksCheck.Open( this, _context );
 		_check = head.AddChild( new SuperuserButton( SuperuserLocale.Text( "Check Access" ), "ghost", check ) );
 		_check.AddClass( "role-access" );

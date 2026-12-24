@@ -23,7 +23,6 @@ public sealed class SUNetHost
 	string _profile = "";
 	string _grants;
 	long _started;
-	double _frameMs;
 	double _dropAt;
 	bool _outboxFull;
 	SUNetWarnings _warnings = new SUNetWarnings();
@@ -94,7 +93,6 @@ public sealed class SUNetHost
 	{
 		if ( _sync.State == SUNetSync.Unlinked && _linkVersion == _sync.LinkVersion && _jobs.Count == 0 ) return;
 		var now = RealTime.NowDouble;
-		_frameMs = _frameMs <= 0.0 ? RealTime.Delta * 1000.0 : _frameMs * 0.98 + RealTime.Delta * 1000.0 * 0.02;
 		if ( _linkVersion != _sync.LinkVersion )
 		{
 			_linkVersion = _sync.LinkVersion;
@@ -155,7 +153,7 @@ public sealed class SUNetHost
 		beat.StartedMs = Started();
 		beat.Remote = SUNetSettings.On( state, SUNetSettings.Remote );
 		beat.Tickrate = host.Scene.FixedUpdateFrequency;
-		beat.FrameMs = _frameMs;
+		beat.FrameMs = state.Server.FrameMs;
 		beat.Map = Networking.MapName ?? "";
 		return beat;
 	}

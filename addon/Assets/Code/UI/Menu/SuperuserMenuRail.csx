@@ -272,7 +272,8 @@ public sealed class SuperuserMenuRail : Sandbox.UI.Panel
 	{
 		var current = tool.Id == active;
 		var popped = tool.Slot.PoppedOut && (!tool.Detail || tool.Module == detail);
-		if ( !tool.Slot.Allowed )
+		var unavailable = !tool.Slot.Allowed && tool.Slot.Unavailable != "";
+		if ( !tool.Slot.Allowed && !unavailable )
 		{
 			if ( tool.Entry is not null ) tool.Entry.AddClass( "hidden" );
 			return;
@@ -302,7 +303,8 @@ public sealed class SuperuserMenuRail : Sandbox.UI.Panel
 		}
 		entry.SetClass( "current", current && !popped );
 		entry.SetClass( "popped", popped );
-		entry.Tooltip = popped ? tool.Hint() : "";
+		entry.SetClass( "unavailable", unavailable );
+		entry.Tooltip = unavailable ? SuperuserLocale.Text( tool.Slot.Unavailable ) : popped ? tool.Hint() : "";
 		if ( !current ) return;
 		band.AddClass( "selected" );
 		if ( !match || active == _selected && !moved ) return;

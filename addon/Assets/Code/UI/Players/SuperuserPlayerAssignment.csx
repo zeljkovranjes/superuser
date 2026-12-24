@@ -86,6 +86,7 @@ public sealed class SuperuserPlayerAssignment : Sandbox.UI.Panel
 		modal.AddAction( SuperuserLocale.Text( "Cancel" ), "secondary", cancel );
 		_save = modal.AddAction( SuperuserLocale.Text( "Save" ), "primary", send );
 		_save.SetEnabled( false, _note.Text );
+		SUNetGate.Over( _save, data, rank ? "rank" : "prefix" );
 	}
 
 	public override void Tick()

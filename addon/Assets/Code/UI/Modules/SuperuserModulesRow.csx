@@ -40,6 +40,7 @@ public sealed class SuperuserModulesRow : Sandbox.UI.Panel
 			_section.Switched( _module.Id, on );
 		};
 		_toggle.Changed = flip;
+		SUNetGate.Over( control, SuperuserMenuSections.Data( section.Body ), "module" );
 	}
 
 	public void Show( SuperuserMenuModule module )

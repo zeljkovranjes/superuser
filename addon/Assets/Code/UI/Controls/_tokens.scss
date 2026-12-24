@@ -79,12 +79,15 @@ $text-time: rgba( #ffffff, 0.55 );
 $text-quiet: rgba( #ffffff, 0.32 );
 $on-light: #121316;   // text on a light fill (primary button, toggle on)
 
+// Another server is shown: its frame, banner and badge. Used for nothing else
+$remote: #91c9ff;
+
 // Outcomes only (and red for destructive)
 $green: #4cc27e;
 $amber: #e0a84a;
 $red: #e0584a;
 $red-text: #ff6e60;
-$status-info: #91c9ff;
+$status-info: $remote;
 $status-ok-soft: #88b59b;
 $tag-neutral: #b2bfce;
 $tag-permissions: #c7b7ef;

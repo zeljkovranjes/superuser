@@ -36,8 +36,9 @@ public sealed class SuperuserHomeUtilities : Sandbox.UI.Panel
 		_version = data.Version();
 		// The root refreshes slot permissions before updating sections. Recheck the live grant on press too.
 		var commands = Slot( root, "commands" );
-		Quick( data, Slot( root, "server" ), "", "Change map", "globe" );
-		Quick( data, commands, "announce", "Announce", "wireless" );
+		var server = Slot( root, "server" );
+		Quick( data, data.Has( SuperuserPermissions.ScriptMap ) ? server : null, "", "Change map", "globe" );
+		Quick( data, data.Has( SuperuserPermissions.ServerAnnounce ) ? server : null, "", "Announce", "wireless" );
 		Quick( data, Slot( root, "players" ), "", "Players", "person" );
 		Quick( data, Slot( root, "reports" ), "", "Reports", "flag" );
 		Quick( data, commands, "cleanup", "Cleanup", "delete" );

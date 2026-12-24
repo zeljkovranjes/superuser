@@ -15,6 +15,14 @@ public sealed class SuperuserMenuServer
 	/// <summary>Whether the host is a dedicated server.</summary>
 	public bool Dedicated { get; set; }
 
+	public string Gamemode { get; set; } = "";
+	public float Tickrate { get; set; }
+	/// <summary>The average frame, in whole milliseconds.</summary>
+	public float FrameMs { get; set; }
+	/// <summary>Why the map can't be changed or the server restarted from here, "" when it can.</summary>
+	public string MapProblem { get; set; } = "";
+	public string RestartProblem { get; set; } = "";
+
 	/// <summary>Current staff note, empty when unset or the viewer may not read it.</summary>
 	public string Handoff { get; set; } = "";
 	public bool CanEditHandoff { get; set; }

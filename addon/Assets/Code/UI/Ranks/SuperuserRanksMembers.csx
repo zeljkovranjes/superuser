@@ -30,6 +30,7 @@ public sealed class SuperuserRanksMembers : Sandbox.UI.Panel
 		_direct = _toolbar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Direct permissions" ), "secondary", direct ) );
 		System.Action assign = () => { SuperuserRanksGrant.Open( this, _context, _rank, null ); };
 		_assign = SuperuserIconButton.Plus( _toolbar, assign );
+		SUNetGate.Over( _assign, context.Data, "rank" );
 		_note = AddChild( new Sandbox.UI.Label( "", "ranks-note" ) );
 		_everyone = EmptyState.Add( this, SuperuserLocale.Text( "Everyone without a rank is a player: give a rank from that rank's members." ) );
 		_list = AddChild( new SuperuserRanksPaged() );
@@ -155,9 +156,13 @@ public sealed class SuperuserRanksMembers : Sandbox.UI.Panel
 		System.Action direct = () => { Direct( view.Key ); };
 		tools.AddChild( new SuperuserIconButton( "lock", SuperuserLocale.Text( "Direct permissions" ), "", direct ) ).AddClass( "member-direct" );
 		System.Action change = () => { Change( view.Key, false ); };
-		tools.AddChild( new SuperuserIconButton( "edit", SuperuserLocale.Text( "Reassign or change length" ), "", change ) ).AddClass( "member-edit" );
+		var edit = tools.AddChild( new SuperuserIconButton( "edit", SuperuserLocale.Text( "Reassign or change length" ), "", change ) );
+		edit.AddClass( "member-edit" );
+		SUNetGate.Over( edit, _context.Data, "rank" );
 		System.Action remove = () => { Remove( view.Key ); };
-		tools.AddChild( new SuperuserIconButton( "remove", SuperuserLocale.Text( "Remove from rank" ), "", remove ) ).AddClass( "member-edit destructive" );
+		var gone = tools.AddChild( new SuperuserIconButton( "remove", SuperuserLocale.Text( "Remove from rank" ), "", remove ) );
+		gone.AddClass( "member-edit destructive" );
+		SUNetGate.Over( gone, _context.Data, "rank" );
 	}
 
 	// Refreshes keep old rows on screen. They must not be used as grants for a different rank or a newer answer.
@@ -204,14 +209,15 @@ public sealed class SuperuserRanksMembers : Sandbox.UI.Panel
 		System.Action direct = () => { Direct( steamId ); };
 		if ( _context.Data.IsOwner() ) menu.Add( "lock", SuperuserLocale.Text( "Direct permissions" ), "", true, "", direct );
 		if ( !MayChange( member ) ) return;
+		var why = SuperuserLocale.Text( _context.Data.WhyNot( "rank" ) );
 		var stamp = _shown;
 		System.Action change = () => { if ( stamp == _shown ) Change( steamId, false ); };
-		menu.Add( "edit", SuperuserLocale.Text( "Reassign" ), "", true, "", change );
+		menu.Add( "edit", SuperuserLocale.Text( "Reassign" ), "", why == "", why, change );
 		if ( _rank == SuperuserRanksRules.Player ) return;
 		System.Action length = () => { if ( stamp == _shown ) Change( steamId, true ); };
-		if ( member.Rank != SuperuserRanksRules.Owner ) menu.Add( "timer", SuperuserLocale.Text( "Change length" ), "", true, "", length );
+		if ( member.Rank != SuperuserRanksRules.Owner ) menu.Add( "timer", SuperuserLocale.Text( "Change length" ), "", why == "", why, length );
 		System.Action remove = () => { if ( stamp == _shown ) Remove( steamId ); };
-		menu.Add( "remove", SuperuserLocale.Text( "Remove from rank" ), "", true, "", remove );
+		menu.Add( "remove", SuperuserLocale.Text( "Remove from rank" ), "", why == "", why, remove );
 	}
 
 	void Change( string steamId, bool lengthOnly )

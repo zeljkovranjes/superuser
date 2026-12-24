@@ -10,7 +10,7 @@ public static class SuperuserMenuDiscovery
 			new SuperuserHomeSection(), new SuperuserPlayersSection(), new SuperuserReportsSection(),
 			new SuperuserBansSection(), new SuperuserCommandsSection(), new SuperuserSettingsSection(),
 			new SuperuserRanksSection(), new SuperuserLogsSection(), new SuperuserStorageSection(),
-			new SUPerfSection(), new SuperuserModulesSection()
+			new SUPerfSection(), new SuperuserModulesSection(), new SUServerSection(), new SUNetSection()
 		};
 		var slots = new List<SuperuserMenuSlot>();
 		foreach ( var section in sections )
@@ -35,6 +35,9 @@ public static class SuperuserMenuDiscovery
 	{
 		try
 		{
+			// Another server's menu: only the sections on the list, and before its answer arrives all of them, waiting
+			if ( data.Remote is not null && !SUNetRemoteRules.Section( slot.Id ) ) return false;
+			if ( data.Remote is not null && !data.IsAdmin() ) return true;
 			if ( !HasAny( data, slot.Section.Permission() ?? "" ) ) return false;
 			var module = slot.Section.Module() ?? "";
 			if ( module == "" ) return true;

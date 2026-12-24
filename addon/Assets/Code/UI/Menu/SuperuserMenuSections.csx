@@ -35,6 +35,20 @@ public static class SuperuserMenuSections
 		return root is null ? new SuperuserMenuData() : root.Data;
 	}
 
+	/// <summary>The data of the server this player is on, also while the menu shows another one.</summary>
+	public static SuperuserMenuData Local( Sandbox.UI.Panel anyPanel )
+	{
+		var root = Root( anyPanel );
+		return root is null ? new SuperuserMenuData() : root.Local ?? root.Data;
+	}
+
+	/// <summary>Why a command or player action can't be used on the server the menu shows, "" when it can.</summary>
+	public static string WhyNot( Sandbox.UI.Panel anyPanel, string command )
+	{
+		var root = Root( anyPanel );
+		return root is null ? "" : root.Data.WhyNot( command );
+	}
+
 	/// <summary>Asks the host to run <paramref name="commandLine"/> quietly (no toast); the request's id (0 when nothing was sent). Watch it with Data(…).Result( id ).</summary>
 	public static int Run( Sandbox.UI.Panel anyPanel, string commandLine )
 	{

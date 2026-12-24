@@ -27,6 +27,7 @@ public sealed class SuperuserRanksView : Sandbox.UI.Panel
 		_create = rail.AddChild( new SuperuserButton( SuperuserLocale.Text( "New Rank" ), "secondary", create ) );
 		_create.AddClass( "rank-create hidden" );
 		_create.LeadingIcon( "add" );
+		SUNetGate.Over( _create, context.Data, "group" );
 		_search = SearchInput.Plain( rail, SuperuserLocale.Text( "Find rank by name or ID" ), "", SuperuserKey.MaximumLength );
 		_search.AddClass( "role-filter" );
 		var labels = rail.AddChild<Sandbox.UI.Panel>( "rank-column-labels" );

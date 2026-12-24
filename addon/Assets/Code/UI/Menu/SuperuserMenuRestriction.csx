@@ -39,6 +39,8 @@ public sealed class SuperuserMenuRestriction
 	public long RevokedTicks { get; set; }
 	public string RevokedBy { get; set; } = "";
 	public string RevokeReason { get; set; } = "";
+	/// <summary>The linked server it came from, "" for this server's own.</summary>
+	public string Origin { get; set; } = "";
 	public bool Anticheat { get; set; }
 	public string ClipId { get; set; } = "";
 	public long BlockedTicks { get; set; }
@@ -47,7 +49,7 @@ public sealed class SuperuserMenuRestriction
 	public string Player => Name == "" ? SuperuserLocale.Text( "Unknown player" ) : Name;
 	public string Issuer => ActorName != "" ? ActorName : ActorSteamId != "" ? ActorSteamId : SuperuserLocale.Text( "Server" );
 	public string TypeName => SuperuserLocale.Text( Kind == "gag" ? "Gag" : Ip ? "IP ban" : "Ban" );
-	public string Source => Anticheat ? "CAnticheat" : SuperuserLocale.Text( Policy ? "Warning policy" : ActorSteamId == "" ? "Server" : "Manual" );
+	public string Source => Origin != "" ? Origin : Anticheat ? "CAnticheat" : SuperuserLocale.Text( Policy ? "Warning policy" : ActorSteamId == "" ? "Server" : "Manual" );
 	public string Tone => State == "revoked" ? "ok" : State == "expired" ? "muted" : ExpiresTicks == 0 ? "error" : "warn";
 
 	public string Status( long now )

@@ -126,6 +126,7 @@ public static class SuperuserMenuHostRows
 		restriction.ActorName = Text( json, "actorName" );
 		restriction.CreatedTicks = Long( json, "created" );
 		restriction.ExpiresTicks = Long( json, "expires" );
+		restriction.Origin = Text( json, "origin" );
 		restriction.Ip = Bool( json, "ip" );
 		restriction.Policy = Bool( json, "policy" );
 		restriction.State = Text( json, "state" );
@@ -473,6 +474,7 @@ public static class SuperuserMenuHostRows
 		entry.Text = Text( json, "text" );
 		entry.Outcome = Text( json, "outcome" );
 		entry.Message = Text( json, "message" );
+		entry.Origin = Text( json, "origin" );
 		return entry;
 	}
 }

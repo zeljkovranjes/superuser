@@ -40,6 +40,8 @@ public sealed class SuperuserPlayerTools
 			_buttons[action] = button;
 		}
 		_buttons[action].SetClass( "hidden", !allowed );
+		var why = SuperuserMenuSections.WhyNot( _view, action );
+		_buttons[action].SetEnabled( why == "", SuperuserLocale.Text( why ) );
 	}
 
 	void Run( string action )

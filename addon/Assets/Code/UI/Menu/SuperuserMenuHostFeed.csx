@@ -12,6 +12,18 @@ public sealed class SuperuserMenuHostFeed : SuperuserMenuFeed
 	const int MostMessages = 64;
 
 	const float AnswerSeconds = 5f;
+	// Another server answers with its next check-in; what is on its way is kept by the network, not lost
+	const float RemoteAnswerSeconds = 180f;
+	const float HereSeconds = 10f;
+
+	/// <summary>The other server this feed fills a menu from; null for the host.</summary>
+	public SUNetContext Remote { get; set; }
+
+	/// <summary>The host's messages about other servers' panels, for the feed of the one shown.</summary>
+	public List<string> Incoming { get; private set; } = new List<string>();
+	float _hereAt = -100f;
+	string _hereSections = "";
+	bool _wasOffline;
 
 	Guid _hostId;
 	bool _hello;
@@ -32,6 +44,11 @@ public sealed class SuperuserMenuHostFeed : SuperuserMenuFeed
 		if ( menu is null ) return;
 		var host = SuperuserHost.Find( Game.ActiveScene );
 		if ( host is null ) return;
+		if ( Remote is not null )
+		{
+			UpdateRemote( menu, host );
+			return;
+		}
 		if ( !_hello || !_hostId.Equals( host.Id ) )
 		{
 			if ( _hello )
@@ -57,6 +74,160 @@ public sealed class SuperuserMenuHostFeed : SuperuserMenuFeed
 		Ask( menu, host );
 		Fetch( menu, host );
 		FetchLogs( menu, host );
+	}
+
+	// ---- Another server, through the host this player is on
+
+	void UpdateRemote( SuperuserMenuData menu, SuperuserHost host )
+	{
+		var messages = Incoming.ToList();
+		Incoming.Clear();
+		foreach ( var text in messages ) FromRemote( menu, text );
+		if ( Remote.Refused != "" ) return;
+		if ( !_hello )
+		{
+			_hello = true;
+			_hereAt = RealTime.Now;
+			_hereSections = Remote.Sections;
+			var open = About( "open" );
+			open["server"] = JsonValue.Create( Remote.Server );
+			open["sections"] = JsonValue.Create( Remote.Sections );
+			Send( host, open.ToJsonString() );
+		}
+		else if ( _hereSections != Remote.Sections || RealTime.Now - _hereAt > HereSeconds )
+		{
+			_hereAt = RealTime.Now;
+			_hereSections = Remote.Sections;
+			var here = About( "here" );
+			here["sections"] = JsonValue.Create( Remote.Sections );
+			Send( host, here.ToJsonString() );
+		}
+		// Back again: everything is read anew before anyone acts on it
+		var offline = Remote.Offline;
+		if ( _wasOffline && !offline )
+		{
+			menu.ForgetPages( "" );
+			menu.ForgetLogs();
+			Pass( host, "{\"op\":\"hello\"}" );
+		}
+		_wasOffline = offline;
+		AskRemote( menu, host );
+		if ( offline ) return;
+		Fetch( menu, host );
+		FetchLogs( menu, host );
+	}
+
+	JsonObject About( string act )
+	{
+		var json = new JsonObject();
+		json["op"] = JsonValue.Create( "remote" );
+		json["act"] = JsonValue.Create( act );
+		json["view"] = JsonValue.Create( Remote.View );
+		return json;
+	}
+
+	// One of the menu's own messages, wrapped for the server shown
+	void Pass( SuperuserHost host, string body )
+	{
+		if ( Remote is null )
+		{
+			Send( host, body );
+			return;
+		}
+		var ask = About( "ask" );
+		ask["body"] = JsonValue.Create( body );
+		Send( host, ask.ToJsonString() );
+	}
+
+	void FromRemote( SuperuserMenuData menu, string text )
+	{
+		var json = SuperuserRemoteReply.Parse( text );
+		// An answer for a panel that was closed or switched away from
+		if ( json is null || SUNetJson.Text( json, "view" ) != Remote.View ) return;
+		if ( json.ContainsKey( "refused" ) )
+		{
+			Remote.Refused = SUNetJson.Text( json, "refused" );
+			menu.Changed();
+			return;
+		}
+		if ( json.ContainsKey( "live" ) )
+		{
+			menu.Changed();
+			return;
+		}
+		if ( json.ContainsKey( "request" ) )
+		{
+			menu.Answer( (int)SUNetJson.Long( json, "request" ), SUNetJson.Flag( json, "ok" ), SUNetJson.Text( json, "text" ) );
+			return;
+		}
+		Remote.Heard();
+		Message( menu, SUNetJson.Text( json, "body" ) );
+	}
+
+	// Commands go to the queue of the server shown. Settings saved together go as one command with the values seen
+	void AskRemote( SuperuserMenuData menu, SuperuserHost host )
+	{
+		var lines = new JsonArray();
+		var seen = new JsonArray();
+		var first = 0;
+		var requests = menu.Requests();
+		for ( int i = 0; i < requests.Count; i++ )
+		{
+			var request = requests[i];
+			if ( request.Sent ) continue;
+			var name = request.Command.Split( ' ' )[0].ToLowerInvariant();
+			var why = Remote.Why( name );
+			if ( why != "" )
+			{
+				request.Sent = true;
+				menu.Answer( request.Request, false, why == SUNetRemoteRules.NotRemote || why == SUNetRemoteRules.LocalOnly ? $"/{name}: {why}." : why );
+				continue;
+			}
+			var setting = name == "set" || name == "reset";
+			if ( first != 0 && !setting ) break;
+			request.Sent = true;
+			lines.Add( JsonValue.Create( request.Command ) );
+			seen.Add( JsonValue.Create( setting ? Seen( menu, request.Command ) : "" ) );
+			if ( first == 0 ) first = request.Request;
+			else _together[request.Request] = first;
+			if ( !setting || lines.Count >= SUNetRemoteRules.MostSettings ) break;
+		}
+		foreach ( var other in _together.Keys.ToList() )
+		{
+			var leader = menu.Result( _together[other] );
+			if ( leader is not null && leader.State == "pending" ) continue;
+			menu.Answer( other, leader is not null && leader.State == "ok", leader is null ? "" : leader.Text );
+			_together.Remove( other );
+		}
+		if ( first == 0 ) return;
+		var json = About( "run" );
+		json["id"] = JsonValue.Create( first );
+		json["lines"] = lines;
+		json["seen"] = seen;
+		Send( host, json.ToJsonString() );
+	}
+
+	Dictionary<int, int> _together = new Dictionary<int, int>();
+
+	// The value of the setting as this menu shows it (or one rank's own value): the other server refuses when it changed
+	static string Seen( SuperuserMenuData menu, string command )
+	{
+		var line = SuperuserTokenizer.Tokenize( command );
+		if ( !line.IsSuccess || line.Tokens.Count < 2 ) return "";
+		var rank = line.Tokens.IndexOf( SuperuserSettingActions.RankFlag );
+		foreach ( var setting in menu.Settings() )
+		{
+			if ( setting.Key != line.Tokens[1].ToLowerInvariant() ) continue;
+			return rank > 0 && rank + 1 < line.Tokens.Count ? setting.Override( line.Tokens[rank + 1] ) ?? "" : setting.Value;
+		}
+		return "";
+	}
+
+	/// <summary>This panel is left: the other server stops sending.</summary>
+	public void Leave()
+	{
+		var host = SuperuserHost.Find( Game.ActiveScene );
+		if ( host is not null && Remote is not null && _hello && Remote.Refused == "" ) Send( host, About( "close" ).ToJsonString() );
 	}
 
 	// ---- To the host
@@ -130,7 +301,7 @@ public sealed class SuperuserMenuHostFeed : SuperuserMenuFeed
 			_askedTimes.Add( RealTime.Now );
 			if ( _askedIds.Count > MostAsked ) Unask( 0 );
 
-			Send( host, PageJson( id, page.Query ) );
+			Pass( host, PageJson( id, page.Query ) );
 		}
 	}
 
@@ -159,7 +330,7 @@ public sealed class SuperuserMenuHostFeed : SuperuserMenuFeed
 				_logPages.RemoveAt( 0 );
 			}
 
-			Send( host, json );
+			Pass( host, json );
 		}
 	}
 
@@ -195,7 +366,7 @@ public sealed class SuperuserMenuHostFeed : SuperuserMenuFeed
 	{
 		for ( int i = _askedIds.Count - 1; i >= 0; i-- )
 		{
-			if ( RealTime.Now - _askedTimes[i] < AnswerSeconds ) continue;
+			if ( RealTime.Now - _askedTimes[i] < (Remote is null ? AnswerSeconds : RemoteAnswerSeconds) ) continue;
 			_askedPages[i].Sent = false;
 			Unask( i );
 		}
@@ -228,18 +399,25 @@ public sealed class SuperuserMenuHostFeed : SuperuserMenuFeed
 		var messages = host.Client.TakeMenu();
 		for ( int i = 0; i < messages.Count && i < MostMessages; i++ )
 		{
-			try
-			{
-				var message = SuperuserJson.Parse( messages[i] );
-				string op = SuperuserMenuHostRows.Text( message, "op" );
-				if ( op == "state" ) SuperuserMenuHostState.Apply( menu, message, _versions );
-				else if ( op == "page" ) Paged( menu, message );
-				else if ( op == "log" ) LogPaged( menu, message );
-			}
-			catch ( Exception e )
-			{
-				Log.Warning( "Superuser: menu data from the host couldn't be read: " + e.Message );
-			}
+			if ( messages[i].StartsWith( "{\"op\":\"remote\"" ) ) Incoming.Add( messages[i] );
+			else Message( menu, messages[i] );
+		}
+		while ( Incoming.Count > MostMessages * 4 ) Incoming.RemoveAt( 0 );
+	}
+
+	void Message( SuperuserMenuData menu, string text )
+	{
+		try
+		{
+			var message = SuperuserJson.Parse( text );
+			string op = SuperuserMenuHostRows.Text( message, "op" );
+			if ( op == "state" ) SuperuserMenuHostState.Apply( menu, message, _versions );
+			else if ( op == "page" ) Paged( menu, message );
+			else if ( op == "log" ) LogPaged( menu, message );
+		}
+		catch ( Exception e )
+		{
+			Log.Warning( "Superuser: menu data from the host couldn't be read: " + e.Message );
 		}
 	}
 
@@ -294,7 +472,7 @@ public sealed class SuperuserMenuHostFeed : SuperuserMenuFeed
 	void Prefetch( SuperuserMenuData menu, SuperuserMenuPage page )
 	{
 		var query = page.Query;
-		if ( query.List == "canticheat.clip" ) return;
+		if ( query.List == "canticheat.clip" || Remote is not null ) return;
 		var key = query.List + "|" + query.Key + "|" + query.Search + "|" + query.Page;
 		if ( page.State != "ok" || query.Page + 1 >= page.Pages || _prefetched.Contains( key ) ) return;
 		var next = new SuperuserMenuQuery();

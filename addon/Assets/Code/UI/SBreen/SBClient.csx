@@ -26,7 +26,12 @@ public sealed class SBClient
 		var hub = SBHub.Find();
 		return hub is not null && hub.Client._callback is not null;
 	}
-	public static bool Allowed( Sandbox.UI.Panel panel ) => SuperuserMenuSections.Data( panel ).IsOwner();
+	/// <summary>Its requests always go to the server the player is on, so never while the menu shows another one.</summary>
+	public static bool Allowed( Sandbox.UI.Panel panel )
+	{
+		var data = SuperuserMenuSections.Data( panel );
+		return data.IsOwner() && data.Remote is null;
+	}
 
 	public static void Send( string op, string json, System.Action<string> result )
 	{

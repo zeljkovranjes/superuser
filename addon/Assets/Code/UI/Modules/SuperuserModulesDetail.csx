@@ -57,6 +57,7 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 			if ( _section.CanSwitch( _query.Key ) ) _section.Switched( _query.Key, on );
 		};
 		_toggle.Changed = flipped;
+		SUNetGate.Over( _toggle, SuperuserMenuSections.Data( section.Body ), "module" );
 		System.Action close = () => { _section.Open( "" ); };
 		head.AddChild( new SuperuserIconButton( "close", "", "", close ) ).AddClass( "inline-remove" );
 		Header( module );
@@ -95,8 +96,8 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 		if ( full is not null && (full.Running != summary.Running || full.Enabled != summary.Enabled || full.Problem != summary.Problem) ) full = null;
 		var accessChanged = _access != data.LogAccessVersion;
 		if ( accessChanged || _summary is not null && (_summary.Source != summary.Source || _summary.Version != summary.Version) ) Suspend();
-		_edit.SetClass( "hidden", !data.IsOwner() || summary.Source != "local" );
-		_inspect.SetClass( "hidden", summary.External || !data.IsOwner() && summary.Source != "registry" );
+		_edit.SetClass( "hidden", !data.IsOwner() || data.Remote is not null || summary.Source != "local" );
+		_inspect.SetClass( "hidden", summary.External || data.Remote is not null || !data.IsOwner() && summary.Source != "registry" );
 		var canSwitch = _section.CanSwitch( _query.Key );
 		_toggle.AcceptsFocus = canSwitch;
 		_toggle.SetClass( "hidden", !canSwitch );

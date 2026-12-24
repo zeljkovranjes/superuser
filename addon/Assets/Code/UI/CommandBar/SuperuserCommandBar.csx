@@ -111,7 +111,7 @@ public sealed class SuperuserCommandBar : PanelComponent
 		if ( !_open ) CheckReload();
 		if ( !_open && _key != "" && Input.Keyboard.Pressed( _key ) && !SBChatScreen.IsTyping( Scene ) )
 		{
-			if ( _key != "/" || Data() is null || !_menu.IsOpen || !_menu.Root.SearchShortcut( false ) ) OpenBar( "" );
+			if ( Data() is null || _key != "/" && _menu.Remote is null || !_menu.IsOpen || !_menu.Root.SearchShortcut( false ) ) OpenBar( "" );
 		}
 		if ( _open ) Frame();
 		else if ( _closing )

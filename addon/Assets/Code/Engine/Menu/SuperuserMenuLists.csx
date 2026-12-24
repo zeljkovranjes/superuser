@@ -36,6 +36,7 @@ public static class SuperuserMenuLists
 			case "user":
 			case "permissions":
 			case "granted": return SuperuserMenuRankLists.Answer( state, actor, request );
+			case "maps": return Maps( state, host, actor );
 			case "network.bans":
 			case "network.staff":
 			case "network.log":
@@ -45,6 +46,15 @@ public static class SuperuserMenuLists
 		}
 
 		return SuperuserMenuModuleLists.Owned( state, caller, actor, request );
+	}
+
+	// Maps to offer, as one item: {"maps":[["org.map","Title"],…]}. Empty while the game still looks them up
+	static JsonObject Maps( SuperuserHostState state, SuperuserHost host, string actor )
+	{
+		if ( !state.Has( actor, SuperuserPermissions.ScriptMap ) ) return Failed( "You can't change the map." );
+		var item = new JsonObject();
+		item["maps"] = host.Adapter is null ? new JsonArray() : JsonNode.Parse( host.Adapter.Maps() );
+		return SuperuserMenuJson.One( item );
 	}
 
 	/// <summary>Whether the actor may see bans in force, with their reason, actor and end: ban, unban, unban.own or history.</summary>

@@ -23,6 +23,9 @@ public sealed class SuperuserMenuPage
 	public int Count { get; set; }
 	public int Pages { get; set; } = 1;
 
+	/// <summary>The host is still fetching it from the network: this answer is empty, another follows.</summary>
+	public bool Loading { get; set; }
+
 	/// <summary>Outstanding tickets before queue filters, on report pages only.</summary>
 	public int OpenReports { get; set; }
 

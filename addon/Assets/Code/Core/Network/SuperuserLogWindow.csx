@@ -95,6 +95,7 @@ public sealed class SuperuserLogWindow
 		json["text"] = JsonValue.Create( row.Text );
 		json["outcome"] = JsonValue.Create( row.Outcome );
 		json["message"] = JsonValue.Create( row.Message );
+		if ( row.Origin != "" ) json["origin"] = JsonValue.Create( row.Origin );
 		if ( row.Kind == "anticheat" )
 		{
 			json["clipId"] = JsonValue.Create( row.ClipId );

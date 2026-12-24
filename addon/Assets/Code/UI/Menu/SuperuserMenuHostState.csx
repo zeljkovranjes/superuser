@@ -9,6 +9,7 @@ public static class SuperuserMenuHostState
 	public static void Apply( SuperuserMenuData menu, JsonObject message, Dictionary<string, int> versions )
 	{
 		if ( message["access"] is JsonObject access && !Access( menu, access, versions ) ) return;
+		if ( message["network"] is JsonObject network ) menu.Network.Read( network );
 		if ( message["server"] is JsonObject server ) Server( menu, server );
 		if ( message["online"] is JsonArray online ) Online( menu, online );
 		if ( message["problems"] is JsonArray problems ) Problems( menu, problems );
@@ -57,6 +58,11 @@ public static class SuperuserMenuHostState
 		server.StartedTicks = SuperuserMenuHostRows.Long( json, "started" );
 		server.Version = SuperuserMenuHostRows.Text( json, "version" );
 		server.Dedicated = SuperuserMenuHostRows.Bool( json, "dedicated" );
+		server.Gamemode = SuperuserMenuHostRows.Text( json, "gamemode" );
+		server.Tickrate = SuperuserMenuHostRows.Float( json, "tickrate" );
+		server.FrameMs = SuperuserMenuHostRows.Float( json, "frame" );
+		server.MapProblem = SuperuserMenuHostRows.Text( json, "mapProblem" );
+		server.RestartProblem = SuperuserMenuHostRows.Text( json, "restartProblem" );
 		server.Handoff = SuperuserMenuHostRows.Text( json, "handoff" );
 		server.CanEditHandoff = SuperuserMenuHostRows.Bool( json, "editHandoff" );
 	}
@@ -111,6 +117,15 @@ public static class SuperuserMenuHostState
 		commands.Clear();
 		for ( int i = 0; i < array.Count && i < SuperuserDispatcher.MaximumCommands; i++ )
 		{
+			// Another server only names Superuser's own commands
+			if ( menu.Remote is not null )
+			{
+				var own = SuperuserCommands.Describe( SUNetJson.TextOf( array[i] ) );
+				if ( own is null ) continue;
+				commands.Add( own );
+				menu.SetCommandInfo( new SuperuserMenuCommandInfo { Name = own.Name, Confirm = own.Name == "kick" ? "always" : own.Name == "ban" ? "perm" : "" } );
+				continue;
+			}
 			if ( array[i] is not JsonObject json ) continue;
 			var command = SuperuserMenuHostRows.Command( json );
 			if ( command is null ) continue;

@@ -20,6 +20,7 @@ public static class SuperuserMenuHostPages
 				if ( item is not null ) page.Items.Add( item );
 			}
 
+		page.Loading = SuperuserMenuHostRows.Bool( answer, "loading" );
 		page.Count = SuperuserMenuHostRows.Int( answer, "count" );
 		if ( list == "reports" ) page.OpenReports = SuperuserMenuHostRows.Int( answer, "openReports" );
 		if ( list == "restrictions" )

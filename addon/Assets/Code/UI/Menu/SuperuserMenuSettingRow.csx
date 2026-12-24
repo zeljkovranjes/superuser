@@ -66,6 +66,7 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 		// Toggle, dropdown and slider controls are direct children of the row. Their binding owns no layout space.
 		if ( row.Toggle is not null || row.Dropdown is not null || row.Slider is not null ) keeper.AddClass( "binding-only" );
 		row.AddControl( keeper );
+		SUNetGate.Over( row, SuperuserMenuSections.Data( section ), "set" );
 		return row;
 	}
 

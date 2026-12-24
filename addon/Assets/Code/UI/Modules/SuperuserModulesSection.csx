@@ -3,6 +3,7 @@ public sealed class SuperuserModulesSection : SuperuserMenuSection
 {
 	const string DetailMemory = "modules/detail";
 	Sandbox.UI.Panel _body;
+	public Sandbox.UI.Panel Body => _body;
 	SuperuserSegmented _tabs;
 	Sandbox.UI.Panel _errors;
 	Sandbox.UI.Label _total;
@@ -229,7 +230,8 @@ public sealed class SuperuserModulesSection : SuperuserMenuSection
 	{
 		if ( _body is null ) return;
 		var data = SuperuserMenuSections.Data( _body );
-		if ( _owner != data.IsOwner() ) Access( data.IsOwner() );
+		var owner = SBClient.Allowed( _body );
+		if ( _owner != owner ) Access( owner );
 		if ( _modes.Value != "installed" ) return;
 		if ( _drawer is null )
 		{

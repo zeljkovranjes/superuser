@@ -113,11 +113,11 @@ public sealed class SuperuserHomeSection : SuperuserMenuSection
 	{
 		var server = data.Server();
 		var name = server.Name != "" ? server.Name : SuperuserLocale.Text( server.Dedicated ? "Dedicated server" : "Listen server" );
-		var game = TitleOf( Game.Ident );
+		var game = TitleOf( data.Remote is null ? Game.Ident : server.Gamemode );
 		_game.Text = game == "" ? name : game;
 		_server.Text = name;
 		_server.SetClass( "hidden", name == _game.Text );
-		var id = MapId( server.Map );
+		var id = data.Remote is null ? MapId( server.Map ) : server.Map;
 		if ( id != _mapId.Text || _map.Text == "" )
 		{
 			_map.Text = id == "" ? SuperuserLocale.Text( "Unknown" ) : TitleOf( id );

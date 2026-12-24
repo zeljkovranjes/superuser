@@ -47,6 +47,18 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 	/// <summary>What the menu shows (<see cref="SuperuserMenu.Data"/>, set before the first frame; never null).</summary>
 	public SuperuserMenuData Data { get; set; } = new SuperuserMenuData();
 
+	/// <summary>The data of the server this player is on: <see cref="Data"/> itself unless this menu shows another one.</summary>
+	public SuperuserMenuData Local { get; set; }
+
+	/// <summary>Shows another linked server's menu by its id, or "" for this server's.</summary>
+	public System.Action<string> ShowServer { get; set; }
+
+	/// <summary>When the live server list was last asked for (<see cref="SUNetAsk"/>).</summary>
+	public float ListAskedAt { get; set; } = -100f;
+
+	bool IsRemote => Data.Remote is not null;
+	SUNetRemoteState _state;
+
 	/// <summary>Whether the frame was built (an admin's machine prepares it in steps; opening finishes it).</summary>
 	public bool Built { get; private set; }
 
@@ -212,11 +224,11 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		}
 		if ( step == 4 )
 		{
-			var wanted = SuperuserUiMemory.Get( SectionKey, "home" );
+			var wanted = IsRemote ? "home" : SuperuserUiMemory.Get( SectionKey, "home" );
 			Show( Allowed( wanted ) ? wanted : FirstInMain() );
 			return;
 		}
-		var popped = SuperuserUiMemory.Get( PoppedKey, "" ).Split( ',' );
+		var popped = IsRemote ? new string[0] : SuperuserUiMemory.Get( PoppedKey, "" ).Split( ',' );
 		var index = step - 5;
 		if ( index < popped.Length && index < MostSlots )
 		{
@@ -278,9 +290,17 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		var mark = SuperuserIcons.Add( bar, "superuser-mark" );
 		mark.AddClass( "brand-mark" );
 		bar.SetChildIndex( mark, 1 );
+		bar.SetChildIndex( bar.AddChild( new SUNetSwitcher( this ) ), 4 );
+		if ( IsRemote )
+		{
+			_main.AddClass( "remote" );
+			_main.Body.AddChild( new SUNetBanner( this ) );
+		}
 		System.Action popOut = () => { PopOut( _current ); };
 		_popOut = _main.Tools.AddChild( new SuperuserIconButton( "pop-out", SuperuserLocale.Text( "Pop out: this section in its own window" ), "", popOut ) );
+		_popOut.SetClass( "hidden", IsRemote );
 		var row = _main.Body.AddChild<Sandbox.UI.Panel>( "menu-row" );
+		_main.Body.AddChild( new SUNetOrdersBar( this ) );
 		System.Action<string> pick = id => { Go( id, "" ); };
 		_rail = row.AddChild( new SuperuserMenuRail( pick ) );
 		_area = row.AddChild<Sandbox.UI.Panel>( "menu-area" );
@@ -289,6 +309,17 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		_preparing.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Preparing" ) ) ).AddClass( "menu-state-text" );
 	}
 
+
+	/// <summary>Puts this menu away with everything in it while another server's is shown, or brings it back.</summary>
+	public void Suspend( bool away )
+	{
+		if ( away ) SetOpen( false );
+		SetClass( "hidden", away );
+		for ( int i = 0; i < _slots.Count; i++ )
+			if ( _slots[i].PoppedOut ) _slots[i].Window.SetAside( away );
+		foreach ( var window in _adopted )
+			if ( window.IsValid() ) window.SetAside( away );
+	}
 
 	/// <summary>Opens or closes the menu: every window hears it; closing writes what was remembered.</summary>
 	public void SetOpen( bool open )
@@ -374,6 +405,7 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 			if ( _viewVersion != Data.ViewVersion ) SyncPages( false );
 			RefreshAllowed();
 		}
+		if ( IsRemote ) FrameRemote();
 		for ( int i = 0; i < _slots.Count; i++ ) FrameSlot( _slots[i] );
 		if ( _focusRail )
 		{
@@ -386,6 +418,19 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		Answers();
 		SlowWheel();
 		SuperuserUiMemory.Flush( false );
+	}
+
+	// What the other server sends follows the open section. Until it answers, one panel says what is going on
+	void FrameRemote()
+	{
+		var remote = Data.Remote;
+		remote.Sections = !IsOpen ? remote.Sections : _current == "" ? "home" : _current;
+		var waiting = !Data.IsAdmin();
+		if ( waiting && _state is null ) _state = _area.AddChild( new SUNetRemoteState( this ) );
+		if ( _state is null ) return;
+		var shown = Find( _current );
+		if ( shown is not null && shown.Body is not null ) shown.Body.SetClass( "hidden", waiting && shown.Id != "network" );
+		_state.SetClass( "hidden", !waiting || _current == "network" );
 	}
 
 	// The list under the pointer that the wheel is moving, and how fast it moved a frame ago
@@ -508,14 +553,14 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		SuperuserMotion.FadeIn( slot.Body );
 		_rail.Mark( _current, _slots );
 		_popOut.SetEnabled( true, "" );
-		SuperuserUiMemory.Set( SectionKey, id );
+		if ( !IsRemote ) SuperuserUiMemory.Set( SectionKey, id );
 	}
 
 	/// <summary>Moves section <paramref name="id"/> into its own window (its panel moves, nothing is rebuilt); its place, size and pin are remembered.</summary>
 	public void PopOut( string id )
 	{
 		var slot = Find( id );
-		if ( slot is null || slot.PoppedOut || !slot.Allowed || !SuperuserMenuDiscovery.Ensure( slot ) ) return;
+		if ( IsRemote || slot is null || slot.PoppedOut || !slot.Allowed || !SuperuserMenuDiscovery.Ensure( slot ) ) return;
 		var section = slot.Section;
 		var place = "superuser/windows/" + id + ".json";
 		slot.PlaceWanted = !FileSystem.Data.FileExists( place );
@@ -707,7 +752,7 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 	{
 		_viewVersion = Data.ViewVersion;
 		var pending = new Dictionary<string, SBViewWire>();
-		foreach ( var view in Data.Views )
+		foreach ( var view in (IsRemote ? Local : Data).Views )
 			if ( view.Page ) pending[view.Id] = view;
 		var changed = initial;
 		for ( int i = _slots.Count - 1; i >= 0; i-- )
@@ -758,8 +803,11 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		var changed = false;
 		for ( int i = 0; i < _slots.Count; i++ )
 		{
-			var allowed = SuperuserMenuDiscovery.Allowed( _slots[i], Data );
-			if ( allowed == _slots[i].Allowed ) continue;
+			// The network is this server's, whatever server is shown
+			var allowed = SuperuserMenuDiscovery.Allowed( _slots[i], _slots[i].Id == "network" && Local is not null ? Local : Data );
+			var unavailable = IsRemote && !SUNetRemoteRules.Section( _slots[i].Id ) && SuperuserMenuDiscovery.Allowed( _slots[i], Local ) ? SUNetRemoteRules.NotRemote : "";
+			if ( allowed == _slots[i].Allowed && unavailable == _slots[i].Unavailable ) continue;
+			_slots[i].Unavailable = unavailable;
 			_slots[i].Allowed = allowed;
 			changed = true;
 			if ( !allowed && _slots[i].PoppedOut ) BringBack( _slots[i].Id );

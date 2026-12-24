@@ -222,6 +222,7 @@ public sealed class SuperuserRankRuleRow : Sandbox.UI.Panel
 		System.Action reset = () => { if ( _own ) Send( null ); };
 		row.ResetWith = reset;
 		AddClass( "setting-keeper" );
+		SUNetGate.Over( row, context.Data, "set" );
 		if ( setting.Kind == "bool" )
 		{
 			var toggle = row.AddToggle();

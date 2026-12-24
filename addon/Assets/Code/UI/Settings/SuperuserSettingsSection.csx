@@ -87,6 +87,7 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 		_toggle = _header.AddChild( new SuperuserToggle() );
 		System.Action<bool> flip = on => { SwitchModule( on ); };
 		_toggle.Changed = flip;
+		SUNetGate.Over( _toggle, SuperuserMenuSections.Data( body ), "module" );
 		_empty = EmptyState.Add( _column, SuperuserLocale.Text( "No matching settings" ) );
 		_empty.AddClass( "settings-empty hidden" );
 		System.Action clear = () => { Back(); };
@@ -218,7 +219,7 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 		var manage = data.Has( SuperuserPermissions.ModulesManage );
 		var view = manage || data.Has( SuperuserPermissions.ModulesView );
 		var rebuild = _modules.Count != modules.Count || _canView != view || _settingsVersion < 0
-			|| (_sharing is null ? data.IsOwner() : !_sharing.Current);
+			|| (_sharing is null ? data.IsOwner() && data.Remote is null : !_sharing.Current);
 		var refresh = _canManage != manage;
 		_canManage = manage;
 		_canView = view;
@@ -353,7 +354,7 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 			_sharing.Panel.Delete( true );
 			_sharing = null;
 		}
-		if ( data.IsOwner() )
+		if ( data.IsOwner() && data.Remote is null )
 		{
 			_sharing ??= new SuperuserSharedStats( _column, data );
 			Category( SuperuserSharedStats.Category, SuperuserLocale.Text( SuperuserSharedStat.Title ), null );

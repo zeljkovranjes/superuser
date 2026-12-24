@@ -107,6 +107,16 @@ public static class SuperuserCommands
 		return SuperuserCommandResult.Refused( "unsupported", $"/{name} has no handler." );
 	}
 
+	/// <summary>Superuser's own command of this name, for a menu that shows another server; null for none.</summary>
+	public static SuperuserCommandDescriptor Describe( string name )
+	{
+		foreach ( var command in Descriptors() )
+			if ( command.Name == name ) return command;
+		foreach ( var command in SettingDescriptors() )
+			if ( command.Name == name ) return command;
+		return null;
+	}
+
 	static List<SuperuserCommandDescriptor> Descriptors()
 	{
 		var players = SuperuserTargetPolicy.PunitiveOnlinePlayer;

@@ -11,9 +11,9 @@ public static class SUNetCommand
 		var command = new SuperuserCommandDescriptor( "network", SuperuserPermissions.NetworkManage, "Link this server to your network of servers, and manage its ranks and servers.", SuperuserExecutionPolicy.ChangesState )
 			.Argument( SuperuserArgumentDescriptor.Choice( "action", "status, sync, link, unlink, staff, rank, revoke, undo or config.",
 				new List<string> { "status", "sync", "link", "unlink", "staff", "rank", "revoke", "undo", "config" } ).Optional() )
-			.Argument( SuperuserArgumentDescriptor.Text( "first", "link: the address. staff: a Steam ID. rank: a rank. revoke: a server's id. undo: a punishment's id. config: the setting." ).Optional() )
-			.Argument( SuperuserArgumentDescriptor.Text( "second", "link and undo: the pairing secret. staff: the rank, or none. rank: use or ignore. revoke: none, 1h, 24h, 7d or all. config: the value." ).Optional() )
-			.Argument( SuperuserArgumentDescriptor.Text( "third", "staff: all, or server ids separated by commas. revoke and config: the pairing secret. undo: why." ).Optional() );
+			.Argument( SuperuserArgumentDescriptor.Text( "first", "link: the address. staff: a Steam ID. rank: a rank. revoke: a server's id. undo: a punishment's id. config: name=value, several with commas." ).Optional() )
+			.Argument( SuperuserArgumentDescriptor.Text( "second", "link, undo and config: the pairing secret. staff: the rank, or none. rank: use or ignore. revoke: none, 1h, 24h, 7d or all." ).Optional() )
+			.Argument( SuperuserArgumentDescriptor.Text( "third", "staff: all, or server ids separated by commas. revoke: the pairing secret. undo: why." ).Optional() );
 		return command;
 	}
 
@@ -60,7 +60,7 @@ public static class SUNetCommand
 		if ( action == "rank" ) return UseRank( state, host, first, second );
 		if ( action == "revoke" ) return Revoke( state, actor, first, second, third );
 		if ( action == "undo" ) return Undo( state, actor, first, second, third );
-		return Config( state, actor, first, second, third );
+		return Config( state, actor, first, second );
 	}
 
 	static SuperuserCommandResult Link( SuperuserHostState state, string actor, string url, string secret )
@@ -205,14 +205,21 @@ public static class SUNetCommand
 		return Owner( state, actor, what, secret, "Undoing it for the whole network.", done );
 	}
 
-	static SuperuserCommandResult Config( SuperuserHostState state, string actor, string key, string value, string secret )
+	// changes: "host_mode=cf_paid,daily_budget=300000"
+	static SuperuserCommandResult Config( SuperuserHostState state, string actor, string changes, string secret )
 	{
 		var what = new JsonObject();
 		what["do"] = JsonValue.Create( "config" );
-		if ( key == "host_mode" || key == "main_server_id" ) what[key] = JsonValue.Create( value );
-		else if ( (key == "daily_budget" || key == "base_poll_ms") && SuperuserArgumentParser.IsInteger( value ) ) what[key] = JsonValue.Create( SuperuserArgumentParser.ReadInteger( value ) );
-		else if ( key == "confirm_all" && (value == "true" || value == "false") ) what[key] = JsonValue.Create( value == "true" );
-		else return Refused( "Change host_mode, daily_budget, base_poll_ms, main_server_id or confirm_all." );
+		foreach ( var change in changes.Split( ',' ) )
+		{
+			var equals = change.IndexOf( '=' );
+			var key = equals < 0 ? "" : change.Substring( 0, equals );
+			var value = equals < 0 ? "" : change.Substring( equals + 1 );
+			if ( key == "host_mode" || key == "main_server_id" ) what[key] = JsonValue.Create( value );
+			else if ( (key == "daily_budget" || key == "base_poll_ms") && SuperuserArgumentParser.IsInteger( value ) ) what[key] = JsonValue.Create( SuperuserArgumentParser.ReadInteger( value ) );
+			else if ( key == "confirm_all" && (value == "true" || value == "false") ) what[key] = JsonValue.Create( value == "true" );
+			else return Refused( "Change host_mode, daily_budget, base_poll_ms, main_server_id or confirm_all, like host_mode=self_hosted." );
+		}
 		var net = state.Network;
 		Action<SUNetReply> done = reply =>
 		{

@@ -40,5 +40,8 @@ public sealed class SuperuserMenuSlot
 	/// <summary>Whether the admin may see it now (permission, its module running): its rail entry shows.</summary>
 	public bool Allowed { get; set; }
 
+	/// <summary>Why its rail entry is greyed out while another server is shown ("" for one that can be opened).</summary>
+	public string Unavailable { get; set; } = "";
+
 	public bool PoppedOut => Window is not null && Window.IsValid();
 }

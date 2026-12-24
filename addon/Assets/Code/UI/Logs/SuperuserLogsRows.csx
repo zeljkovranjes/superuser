@@ -116,7 +116,8 @@ public static class SuperuserLogsRows
 			Set( row, OutcomeColumn, "", "", "", "" );
 			return;
 		}
-		Set( row, DetailsColumn, Details( entry ), "", IsSetting( entry ) ? "setting" : "", "" );
+		var origin = entry.Origin == "" ? "" : "[" + entry.Origin + "] ";
+		Set( row, DetailsColumn, origin + Details( entry ), "", IsSetting( entry ) ? "setting" : "", entry.Origin == "" ? "" : SuperuserLocale.Text( "Made on" ) + " " + entry.Origin );
 		var outcome = SuperuserLogsOutcome.Word( entry.Outcome );
 		if ( kind == "anticheat" )
 		{
@@ -139,14 +140,14 @@ public static class SuperuserLogsRows
 		return flag ? "flag" : "";
 	}
 
-	public static bool HasCommand( string kind ) => kind == "audit" || kind == "anticheat";
+	public static bool HasCommand( string kind ) => kind == "audit" || kind == "anticheat" || kind == "network";
 
 	public static string ActionTitle( string kind, string command ) => HasCommand( kind ) ? command : KindTitle( kind );
 
 	public static string Category( string kind, string command )
 	{
 		if ( kind == "anticheat" ) return "moderation";
-		if ( kind != "audit" ) return "";
+		if ( kind != "audit" && kind != "network" ) return "";
 		switch ( command )
 		{
 			case "grant": case "revoke": case "rank": case "rankof": case "testrank": case "group": case "user": case "claim": case "explain":
@@ -206,6 +207,7 @@ public static class SuperuserLogsRows
 		{
 			case "all": return SuperuserLocale.Text( "All" );
 			case "audit": return SuperuserLocale.Text( "Audit" );
+			case "network": return SuperuserLocale.Text( "Network" );
 			case "anticheat": return SuperuserLocale.Text( "Anticheat" );
 			case "connections": return SuperuserLocale.Text( "Connections" );
 			case "chat": return SuperuserLocale.Text( "Chat" );

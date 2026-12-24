@@ -12,6 +12,7 @@ public sealed class SuperuserPlayerModeration : Sandbox.UI.Panel
 	Sandbox.UI.Label _points;
 	Sandbox.UI.Panel _historyBlock;
 	SuperuserPlayerList _history;
+	SUNetHistory _network;
 	SuperuserTable _table;
 	List<SuperuserTableRow> _rows = new List<SuperuserTableRow>();
 	List<SuperuserMenuRecord> _recentHistory = new List<SuperuserMenuRecord>();
@@ -61,6 +62,8 @@ public sealed class SuperuserPlayerModeration : Sandbox.UI.Panel
 		_table.AddPlayerColumn( SuperuserLocale.Text( "By" ), 120f, false );
 		System.Action<SuperuserMenuPage> history = History;
 		_history.Filled = history;
+
+		_network = AddChild( new SUNetHistory() );
 
 		_notesBlock = AddChild<Sandbox.UI.Panel>( "player-mod-block hidden" );
 		SectionHeader.Add( _notesBlock, SuperuserLocale.Text( "Staff notes" ) );
@@ -115,6 +118,7 @@ public sealed class SuperuserPlayerModeration : Sandbox.UI.Panel
 		_historyBlock.AddClass( "hidden" );
 		_notesBlock.AddClass( "hidden" );
 		ClearHistory();
+		_network.Show( _steamId );
 		_notes.Show( _steamId );
 		ClearPreview();
 	}
@@ -251,6 +255,7 @@ public sealed class SuperuserPlayerModeration : Sandbox.UI.Panel
 			SuperuserMenuSections.Change( row, lift + " " + targetId, done, "" );
 		};
 		var button = row.AddChild( new SuperuserButton( SuperuserLocale.Text( "Lift" ), "ghost", run ) );
+		SUNetGate.Over( button, SuperuserMenuSections.Data( row ), lift );
 		button.Tooltip = SuperuserPlayersText.ActionHint( lift ) + "\n/" + lift + " " + targetId;
 	}
 

@@ -80,6 +80,7 @@ public sealed class SuperuserRanksSettings : Sandbox.UI.Panel
 		_addParent.Changed = added;
 
 		var limits = AddChild<Sandbox.UI.Panel>( "rank-property-pair" );
+		foreach ( var pair in new Sandbox.UI.Panel[] { identity, hierarchy, limits } ) SUNetGate.Over( pair, context.Data, "group" );
 		_ban = Limit( limits, SuperuserLocale.Text( "Longest ban" ), "ban" );
 		_gag = Limit( limits, SuperuserLocale.Text( "Longest gag" ), "gag" );
 		hierarchy.SetClass( "hidden", owner );

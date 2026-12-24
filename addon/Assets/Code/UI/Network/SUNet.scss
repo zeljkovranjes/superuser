@@ -1,0 +1,220 @@
+@import "/Code/UI/Controls/_tokens.scss";
+
+// The Network and Server pages, and what the menu shows around another server
+.section-network, .section-server
+{
+	.hidden { display: none; }
+}
+.section-server { overflow-x: hidden; .net-group { max-width: 760px; } .net-actions { justify-content: flex-start; .superuser-dropdown { width: 240px; } .superuser-field { flex-grow: 1; flex-basis: 0; min-width: 0; } } }
+
+.net-linked { flex-direction: column; flex-grow: 1; min-height: 0; gap: $s-3; }
+.net-tab { flex-direction: column; flex-grow: 1; min-height: 0; flex-basis: 0; }
+.net-table { gap: $s-2; }
+
+.net-label { flex-shrink: 0; font-family: $font-body; font-size: $fs-label; font-weight: 600; color: $text; margin-top: $s-1; }
+.net-hint
+{
+	flex-shrink: 0;
+	min-width: 0;
+	font-family: $font-body;
+	font-size: $fs-label;
+	line-height: 18px;
+	white-space: normal;
+	color: $text-time;
+	&.error { color: $red-text; }
+	&.warn { color: $amber; }
+}
+.net-actions { flex-direction: row; align-items: center; justify-content: flex-end; flex-shrink: 0; gap: $s-2; }
+
+// ---- Not linked
+
+.net-setup { flex-direction: column; align-items: center; flex-grow: 1; min-height: 0; padding: $s-4 0; }
+.net-card
+{
+	flex-direction: column;
+	flex-shrink: 0;
+	width: 100%;
+	max-width: 520px;
+	margin: auto 0;
+	padding: $s-5;
+	gap: $s-2;
+	background-color: $bg-raised;
+	border: 1px solid $hairline;
+	border-radius: $radius;
+	.net-card-icon { align-self: center; width: 28px; height: 28px; font-size: 28px; color: $accent; }
+	.net-card-title { align-self: center; font-family: $font-body; font-size: 18px; font-weight: 600; color: $text-strong; }
+	.net-card-text { text-align: center; justify-content: center; font-family: $font-body; font-size: $fs-body; line-height: 20px; color: $text-2; white-space: normal; }
+	.superuser-field { width: 100%; background-color: $bg-well; }
+}
+.net-form, .net-wait { flex-direction: column; gap: $s-2; margin-top: $s-2; .hidden { display: none; } }
+.net-wait .net-actions { justify-content: center; }
+.key-reveal { flex-direction: row; align-items: center; flex-shrink: 0; gap: $s-1; .superuser-field { flex-grow: 1; min-width: 0; } }
+.superuser-button.net-wide { width: 100%; justify-content: center; margin-top: $s-2; }
+.superuser-button.net-fold { align-self: center; color: $text-2; }
+.net-code { align-self: center; font-family: $font-ui; font-size: 28px; font-weight: 600; letter-spacing: 0.2em; color: $text-strong; }
+.net-guide { flex-direction: column; gap: $s-2; > .superuser-button { align-self: flex-start; } }
+.net-way { flex-direction: row; align-items: center; justify-content: space-between; }
+.net-commands
+{
+	padding: $s-2 $s-3;
+	font-family: $font-ui;
+	font-size: $fs-kbd;
+	line-height: 18px;
+	color: $text;
+	white-space: pre-wrap;
+	word-break: break-all;
+	background-color: $bg-recessed;
+	border: 1px solid $hairline;
+	border-radius: $radius-compact;
+}
+
+.net-toggle
+{
+	flex-direction: row;
+	align-items: flex-start;
+	flex-shrink: 0;
+	gap: $s-3;
+	padding: $s-1 0;
+	.net-toggle-words { flex-direction: column; flex-grow: 1; flex-basis: 0; min-width: 0; gap: 2px; }
+	.net-toggle-name { font-family: $font-body; font-size: $fs-body; font-weight: 600; color: $text; }
+}
+
+// ---- The strip
+
+.net-strip
+{
+	flex-direction: row;
+	align-items: center;
+	flex-shrink: 0;
+	gap: $s-2;
+	min-height: $row-log;
+	padding: $s-1 $s-3;
+	background-color: $bg-raised;
+	border: 1px solid $hairline;
+	border-radius: $radius-popover;
+	.net-strip-name { flex-shrink: 1; min-width: 0; font-family: $font-body; font-size: $fs-body; font-weight: 600; color: $text-strong; }
+	.net-strip-why { flex-grow: 1; flex-basis: 0; min-width: 0; font-family: $font-body; font-size: $fs-label; color: $text-2; }
+	.net-strip-poll { flex-shrink: 0; font-family: $font-ui; font-size: $fs-label; font-variant-numeric: tabular-nums; color: $text; }
+	.hidden { display: none; }
+}
+
+// ---- Servers
+
+.net-rows { flex-direction: column; flex-shrink: 0; }
+.net-row
+{
+	flex-direction: row;
+	align-items: center;
+	flex-shrink: 0;
+	min-height: 44px;
+	gap: $s-2;
+	padding: 0 $s-2;
+	border-bottom: 1px solid $hairline;
+	&:hover { background-color: $tone-subtle; }
+	&.net-head { min-height: $row-nav; &:hover { background-color: transparent; } .net-cell { font-family: $font-body; font-size: $fs-kbd; font-weight: 600; color: $text-time; } }
+	.net-cell { flex-shrink: 0; font-family: $font-ui; font-size: $fs-label; font-variant-numeric: tabular-nums; color: $text; }
+	.net-server { flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-width: 0; flex-direction: row; align-items: center; gap: $s-2; }
+	.net-server-words { flex-direction: column; min-width: 0; flex-grow: 1; }
+	.net-server-name { font-family: $font-body; font-size: $fs-body; font-weight: 600; color: $text-strong; }
+	.net-server-note { font-family: $font-body; font-size: $fs-kbd; color: $text-time; }
+	.net-dot { flex-shrink: 0; width: 12px; font-size: 12px; color: $text-time; &.online { color: $green; } }
+	.net-players { width: 72px; }
+	.net-last-sync { width: 88px; }
+	.net-punishments { width: 88px; }
+	.net-tools { width: 336px; flex-direction: row; justify-content: flex-end; gap: $s-1; }
+	.superuser-button { height: $row-nav; padding: 0 $s-2; font-size: $fs-label; }
+	.hidden { display: none; }
+}
+.compact .net-row
+{
+	.net-tools { width: 300px; }
+	.net-punishments { display: none; }
+	.net-last-sync { width: 72px; }
+	.superuser-button { padding: 0 6px; font-size: $fs-kbd; }
+}
+.net-owner { flex-direction: column; flex-shrink: 0; gap: $s-1; margin-top: $s-4; }
+.net-owner-row { flex-direction: row; align-items: center; gap: $s-2; min-height: $row; padding: 0 $s-2; .net-owner-text { flex-grow: 1; min-width: 0; font-family: $font-body; font-size: $fs-label; color: $text; } }
+
+.net-drawer
+{
+	position: absolute;
+	left: 0; top: 0; right: 0; bottom: 0;
+	flex-direction: row;
+	justify-content: flex-end;
+	z-index: 20;
+	pointer-events: all;
+	.net-drawer-shade { flex-grow: 1; background-color: $scrim; }
+	.net-drawer-card
+	{
+		flex-direction: column;
+		width: 440px;
+		max-width: 86%;
+		padding: $s-4;
+		gap: $s-3;
+		background-color: $bg-dialog;
+		border-left: 1px solid $control-edge;
+		animation: superuser-fade $t-open $ease-out 1;
+	}
+	.net-drawer-head { flex-direction: row; align-items: center; gap: $s-2; }
+	.net-drawer-title { flex-grow: 1; min-width: 0; font-family: $font-body; font-size: 17px; font-weight: 600; color: $text-strong; }
+	.net-drawer-body { flex-direction: column; flex-grow: 1; min-height: 0; gap: $s-2; }
+	.net-drawer-list { flex-direction: column; flex-shrink: 0; margin-bottom: $s-2; }
+	.net-drawer-row { flex-direction: row; align-items: center; min-height: $row-nav; gap: $s-2; border-bottom: 1px solid $hairline; }
+	.net-drawer-name { flex-grow: 1; min-width: 0; font-family: $font-body; font-size: $fs-body; color: $text; }
+	.net-drawer-rank { font-family: $font-body; font-size: $fs-label; color: $text-2; }
+	.net-drawer-ping { width: 64px; justify-content: flex-end; text-align: right; font-family: $font-ui; font-size: $fs-label; color: $text-2; }
+	.net-drawer-pills { flex-direction: row; flex-wrap: wrap; gap: $s-1; }
+}
+
+.net-metrics { flex-direction: row; flex-wrap: wrap; flex-shrink: 0; background-color: $bg-raised; border: 1px solid $hairline; border-radius: $radius-popover; }
+.net-metric
+{
+	flex-direction: column;
+	flex-grow: 1;
+	flex-basis: 110px;
+	min-width: 0;
+	padding: $s-2 $s-3;
+	gap: 2px;
+	.net-metric-name { font-family: $font-body; font-size: $fs-badge; font-weight: 600; color: $text-time; }
+	.net-metric-value { font-family: $font-ui; font-size: $fs-title; font-weight: 600; font-variant-numeric: tabular-nums; color: $text-strong; }
+}
+
+// ---- Bans and staff
+
+.net-bar { flex-direction: row; flex-wrap: wrap; align-items: center; flex-shrink: 0; gap: $s-2; .superuser-field { width: 240px; flex-grow: 1; } .superuser-segmented { flex-shrink: 0; } .net-where { flex-grow: 1; flex-basis: 200px; } }
+.net-badge { flex-direction: row; min-width: 0; overflow: hidden; }
+.net-ask { flex-direction: column; flex-shrink: 0; gap: $s-2; }
+.net-ask-row
+{
+	flex-direction: row;
+	align-items: center;
+	gap: $s-2;
+	padding: $s-2 $s-3;
+	background-color: rgba( $amber, $tag-fill );
+	border: 1px solid rgba( $amber, $status-edge );
+	border-radius: $radius-popover;
+	.net-ask-text { flex-grow: 1; flex-basis: 0; min-width: 0; font-family: $font-body; font-size: $fs-label; line-height: 18px; white-space: normal; color: $text; }
+}
+.net-line { flex-direction: row; flex-shrink: 0; gap: $s-3; min-height: 26px; .net-line-name { width: 76px; flex-shrink: 0; font-family: $font-body; font-size: $fs-label; color: $text-time; } .net-line-value { flex-grow: 1; min-width: 0; white-space: normal; font-family: $font-body; font-size: $fs-body; color: $text; } }
+.net-checks { flex-direction: column; flex-shrink: 0; max-height: 220px; overflow-y: scroll; &.hidden { display: none; } .superuser-button { justify-content: flex-start; } }
+.superuser-modal .hidden { display: none; }
+
+// ---- Options
+
+.net-options { gap: $s-2; }
+.net-group
+{
+	flex-direction: column;
+	flex-shrink: 0;
+	max-width: 760px;
+	gap: $s-2;
+	padding: $s-3;
+	margin-bottom: $s-3;
+	background-color: $bg-raised;
+	border: 1px solid $hairline;
+	border-radius: $radius-popover;
+	.net-service { flex-grow: 1; }
+	.net-estimate { color: $text; font-variant-numeric: tabular-nums; }
+}
+.net-fields { flex-direction: row; gap: $s-3; .net-field { flex-direction: column; flex-grow: 1; flex-basis: 0; gap: 2px; } }
+.net-meter { flex-direction: column; gap: $s-1; .net-meter-bar { height: $s-1; background-color: $bg-well; border-radius: $radius-compact; } .net-meter-fill { height: 100%; width: 0%; background-color: $accent; border-radius: $radius-compact; &.high { background-color: $amber; } } }
