@@ -131,6 +131,10 @@ public static class SUNetRemoteRules
 			case "broadcast_message": return "Announce: " + SUNetJson.Text( payload, "text" );
 			case "run_command": return "/" + SUNetJson.Text( payload, "line" );
 			case "change_staff": return SUNetJson.Text( payload, "rank" ) == "" ? "Remove a network rank" : "Give the network rank " + SUNetJson.Text( payload, "rank" );
+			case "change_config": return "Change the network's settings";
+			case "revoke_server": return "Remove " + SUNetJson.Text( payload, "name" ) + " from the network";
+			case "revoke_punishment": return SUNetJson.Text( payload, "name" ) == "" ? "Undo a punishment on every server" : $"Undo the punishment of {SUNetJson.Text( payload, "name" )} on every server";
+			case "end_session": return "End the remote session of " + SUNetJson.Text( payload, "name" );
 			case "change_settings":
 				var changes = SUNetJson.List( payload, "changes" );
 				if ( changes is null || changes.Count == 0 ) return "Change settings";

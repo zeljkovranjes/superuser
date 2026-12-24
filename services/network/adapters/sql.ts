@@ -92,6 +92,14 @@ export class SqlStore implements Store {
     return { seq: Number(row.seq), inbox: Number(row.inbox ?? 0), active: row.status === "active", watched: Number(row.watched ?? 0) };
   }
 
+  async signingKey(fresh: string): Promise<string> {
+    const [, kept] = await this.#db.batch([
+      ["INSERT OR IGNORE INTO network_config (key, value) VALUES ('signing_key', ?1)", fresh],
+      ["SELECT value FROM network_config WHERE key = 'signing_key'"],
+    ]);
+    return String(kept.rows[0].value);
+  }
+
   async config(defaults: Config): Promise<Config> {
     let rows = await this.#db.all(["SELECT key, value FROM network_config"]);
     if (!rows.some((row) => row.key === "host_mode")) {
@@ -132,6 +140,11 @@ export class SqlStore implements Store {
 
   async staff(steamIds: string[]): Promise<Staff[]> {
     return (await this.#db.all([`${STAFF} WHERE s.steam_id IN (SELECT value FROM json_each(?1))`, JSON.stringify(steamIds)])).map(toStaff);
+  }
+
+  async undoable(serverId: string, since: number): Promise<number> {
+    const [row] = await this.#db.all(["SELECT COUNT(*) AS n FROM punishments WHERE origin_server_id = ?1 AND revoked = 0 AND received_at >= ?2", serverId, since]);
+    return Number(row.n);
   }
 
   async applied(ids: string[]): Promise<string[]> {

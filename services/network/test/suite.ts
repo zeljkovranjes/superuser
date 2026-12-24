@@ -122,9 +122,12 @@ export function suite(name: string, open: () => Promise<Store>): void {
         await b.change(kept);
         const { cursor } = await b.sync();
 
-        await assert.rejects(a.owner({ do: "revoke_server", server: bad.id, window: "1h" }, "not the pairing secret"), refused("auth"));
+        const { url } = await a.ask("revoke_server", { server: bad.id, window: "1h" });
+        const owner = new Browser(w, OWNER);
+        assert.match(await owner.open(url), /Remove Gamma from the network and undo every punishment it made in the last hour.*Punishments it undoes<\/dt><dd>3, on every server/s);
         assert.equal((await bad.sync()).ok, true);
-        assert.equal((await a.owner({ do: "revoke_server", server: bad.id, window: "1h" })).undone, 3);
+        assert.match(await owner.press(), /Confirmed/);
+        assert.match((await w.store.command(new URL(url).searchParams.get("c")!))!.result_message, /3 punishments of it were undone/);
         await assert.rejects(bad.sync(), refused("revoked"));
         await assert.rejects(bad.change(ban(w)), refused("revoked"));
 
@@ -134,23 +137,109 @@ export function suite(name: string, open: () => Promise<Store>): void {
         assert.partialDeepStrictEqual(got.servers[0], { server_id: bad.id, status: "revoked" });
         assert.equal((await a.history(old.steam)).punishments[0].revoked, false);
         assert.equal((await a.history(kept.steam)).punishments[0].revoked, false);
-        await assert.rejects(a.owner({ do: "revoke_server", server: bad.id, window: "all" }), refused("missing"));
+        await assert.rejects(a.ask("revoke_server", { server: bad.id, window: "all" }), refused("missing"));
       });
 
-      it("lets the owner undo any punishment and change the settings with the pairing secret", async () => {
+      it("does what only the network owner may once, after that Steam account confirmed it", async () => {
         const { w, a, b } = await pair(Route);
         const change = ban(w);
         await b.change(change);
-        await a.owner({ do: "revoke_punishment", punishment: change.id, reason: "Mistake" });
-        assert.partialDeepStrictEqual((await b.history(change.steam)).punishments[0], { revoked: true, revoke_reason: "Mistake" });
-
+        const punishment = async () => (await b.history(change.steam)).punishments[0];
+        const config = async () => (await b.load()).config;
         const { cursor } = await b.sync();
-        await assert.rejects(a.owner({ do: "config", host_mode: "cf_paid" }, "not the pairing secret"), refused("auth"));
-        await a.owner({ do: "config", host_mode: "cf_paid", base_poll_ms: 4000, main_server_id: b.id });
-        const got = await b.sync({ since: cursor });
-        assert.partialDeepStrictEqual(got.config, { host_mode: "cf_paid", daily_budget: 300_000, base_poll_ms: 4000, main_server_id: b.id });
-        assert.equal(got.next_poll_ms, 4000);
-        await assert.rejects(a.owner({ do: "config", base_poll_ms: 1 }), refused("bad"));
+
+        const gamma = await new GameServer(w).link("Gamma");
+        const session = await b.session(gamma);
+        const owners: [string, Json, RegExp, () => Promise<unknown>, unknown][] = [
+          ["end_session", { session }, /End the remote session of Staff.*Beta \(.*Gamma \(/s, async () => (await w.store.session(session))!.ended, "The network owner ended it."],
+          ["revoke_punishment", { punishment: change.id, reason: "Mistake" }, /Undo the ban of Zoë ✓.*Prop spam.*Beta/s, async () => (await punishment()).revoked, true],
+          ["change_config", { host_mode: "cf_paid", base_poll_ms: 4000 }, /Cloudflare Free {2}→ {2}Cloudflare Paid.*15 seconds {2}→ {2}4 seconds/s, async () => (await config()).base_poll_ms, 4000],
+          ["change_config", { main_server_id: b.id }, /make Beta the main server.*Alpha \(.*→ {2}Beta \(/s, async () => (await config()).main_server_id, b.id],
+          ["revoke_server", { server: gamma.id, window: "none" }, /Remove Gamma from the network\..*they all stay/s, async () => (await w.store.server(gamma.id))!.status, "revoked"],
+        ];
+        for (const [action, payload, says, now, then] of owners) {
+          const before = await now();
+          const late = await a.ask(action, payload);
+          w.now += 2 * 60_000 + 1;
+          assert.match(await new Browser(w, OWNER).open(late.url), /nothing to confirm/, "an expired page");
+
+          await assert.rejects(a.ask(action, payload, steamId()), refused("denied", /Only the network owner/));
+          const { url, command } = await a.ask(action, payload);
+          const stranger = new Browser(w, steamId());
+          assert.match(await stranger.open(url), /didn&#39;t confirm/);
+          stranger.html = `<form action="${url}"><input name="csrf" value="${"0".repeat(64)}">`;
+          assert.doesNotMatch(await stranger.press(), /Confirmed/);
+          const [owner, second] = [new Browser(w, OWNER), new Browser(w, OWNER)];
+          assert.match(await owner.open(url), says);
+          await second.open(url);
+          assert.deepEqual(await now(), before, "nothing before Confirm");
+          const pressed = [await owner.press(), await second.press()];
+          assert.match(pressed[0], /Confirmed/);
+          assert.match(pressed[1], /nothing to confirm/, "a used page");
+          assert.deepEqual(await now(), then);
+          assert.equal((await w.store.command(command.id))!.status, "succeeded");
+          assert.deepEqual((await a.sync({ inbox: -1 })).inbox?.run ?? [], [], "the backend did it, not the server");
+        }
+        assert.partialDeepStrictEqual(await punishment(), { revoke_reason: "Mistake", revoked_by: OWNER });
+        const { next_poll_ms, config: news } = await b.sync({ since: cursor });
+        assert.equal(next_poll_ms, 4000);
+        assert.partialDeepStrictEqual(news, { host_mode: "cf_paid", daily_budget: 300_000 });
+        await assert.rejects(a.ask("change_config", { base_poll_ms: 1 }), refused("bad"));
+      });
+
+      it("gives nothing but the start of a link to someone who has the pairing secret and a linked server's key", async () => {
+        const { w, a, b } = await pair(Route);
+        const change = ban(w);
+        await b.change(change);
+        const session = await b.session(a);
+        const state = async () => JSON.stringify([(await a.load()).servers, (await a.load()).config, await w.store.punishments([change.id]), await w.store.sessions(w.now)]);
+        const before = await state();
+
+        // Everything they can send for the owner, with the secret wherever it used to count
+        const tool = Object.assign(new Tool(w), { id: a.id, token: a.token });
+        const proof = { pairing_secret: SECRETS.pairingSecret, steam_id: OWNER };
+        for (const [method, path, body] of [
+          ["POST", `/servers/${b.id}/revoke`, { window: "all" }],
+          ["POST", `/punishments/${change.id}/revoke`, { reason: "x" }],
+          ["PATCH", "/config", { main_server_id: b.id }],
+          ["POST", "/remote-commands", { action: "end_session", payload: { session } }],
+        ] as const) {
+          const { command, confirm } = await tool.call(method, path, { ...proof, ...body, id: randomUUID() });
+          assert.deepEqual([confirm, command.status], [true, "waiting"]);
+          await tool.ack(command.id, "succeeded");
+          assert.equal((await w.store.command(command.id))!.status, "waiting");
+        }
+        const owner = await w.fetch(new Request(`${BASE}/v1/owner?w=${a.id}`));
+        assert.equal(owner.status, 404);
+        await assert.rejects(new Tool(w).call("DELETE", `/remote-sessions/${session}`, proof, SECRETS.pairingSecret), refused("auth"));
+        assert.equal(await state(), before);
+
+        // What the backend once made from the pairing secret signs nothing
+        const waiting = (await w.store.openCommands())[0].id;
+        for (const key of [SECRETS.pairingSecret, `superuser/network/token-secret/v1\n${SECRETS.pairingSecret}`]) {
+          const until = w.now + 3_600_000;
+          const flow = "a".repeat(32);
+          const cookie = `__Host-SuperuserLogin=${OWNER}.${until}.${hmac(key, `superuser/network/login/v1\n${OWNER}\n${until}`)}; __Host-SuperuserFlow=${flow}`;
+          const page = `${BASE}/confirm?c=${waiting}`;
+          assert.equal((await w.fetch(new Request(page, { headers: { cookie } }))).status, 303, "sent to Steam like anybody else");
+          const press = (csrf: string, cookies: string) => w.fetch(new Request(page, { method: "POST", body: `csrf=${csrf}`, headers: { cookie: cookies, origin: BASE, "content-type": "application/x-www-form-urlencoded" } }));
+          const form = hmac(key, `superuser/network/form/v1\n${flow}\nconfirm ${waiting} ${OWNER}`);
+          assert.equal((await press(form, cookie)).status, 403);
+          const real = `__Host-SuperuserLogin=${OWNER}.${until}.${hmac(await w.store.signingKey("x"), `superuser/network/login/v1\n${OWNER}\n${until}`)}; __Host-SuperuserFlow=${flow}`;
+          assert.equal((await press(form, real)).status, 403, "a forged form, even signed in");
+          const salt = (await w.store.glance(b.id, "")).server!.token_salt;
+          const forged = Object.assign(new Route(w), { id: b.id, token: `${b.id}.${hmac(key, `superuser/network/server/v1\n${b.id}\n${salt}`)}` });
+          await assert.rejects(forged.sync(), refused("auth"));
+        }
+        assert.equal(await state(), before);
+      });
+
+      it("keeps the servers linked when the pairing secret changes, and asks for the new one", async () => {
+        const { w, a, b } = await pair(Route);
+        const later = new World(w.store, "cf_free", { ...SECRETS, pairingSecret: "another-pairing-secret" });
+        for (const server of [a, b]) assert.equal((await Object.assign(new Route(later), { id: server.id, token: server.token }).sync()).ok, true);
+        await assert.rejects(new Route(later).startPair("Gamma"), refused("auth"));
+        assert.ok((await new Route(later).startPair("Gamma", OWNER, "another-pairing-secret")).url);
       });
 
       it("runs a remote command only for the person who signed in, on the one server they signed in for", async () => {
@@ -241,10 +330,10 @@ export function suite(name: string, open: () => Promise<Store>): void {
       assert.equal(await interval(), 90_000);
       w.now += 12 * 3_600_000 + 1000;
       assert.equal(await interval(), 15_000, "a new day in UTC");
-      await a.owner({ do: "config", host_mode: "cf_paid" });
+      await a.owner("change_config", { host_mode: "cf_paid" });
       assert.equal(await interval(), 5_000);
       assert.equal(await interval(0), 120_000);
-      await a.owner({ do: "config", host_mode: "self_hosted" });
+      await a.owner("change_config", { host_mode: "self_hosted" });
       assert.equal(await interval(), 3_000);
       assert.equal(await interval(0), 60_000);
 
@@ -346,7 +435,9 @@ export function suite(name: string, open: () => Promise<Store>): void {
       const a = await new GameServer(w).link("Alpha");
       const bad = await new GameServer(w).link("Beta");
       const changes = Array.from({ length: 20 }, () => ban(w));
-      await Promise.allSettled([...changes.slice(0, 10).map((c) => bad.change(c)), a.owner({ do: "revoke_server", server: bad.id, window: "all" }), ...changes.slice(10).map((c) => bad.change(c))]);
+      const owner = new Browser(w, OWNER);
+      await owner.open((await a.ask("revoke_server", { server: bad.id, window: "all" })).url);
+      await Promise.allSettled([...changes.slice(0, 10).map((c) => bad.change(c)), owner.press(), ...changes.slice(10).map((c) => bad.change(c))]);
       const left = (await w.store.punishments(changes.map((c) => c.id))).filter((p) => !p.revoked);
       assert.deepEqual(left, []);
       assert.equal((await a.load()).config.active_servers, 1);
@@ -411,12 +502,6 @@ export function suite(name: string, open: () => Promise<Store>): void {
       await assert.rejects(a.raw(`${query}&sig=${hmac(sha256(a.token), query)}`), refused("auth"), "the stored hash is no key");
       await assert.rejects(a.get("history", [["w", a.id], ["q", OWNER]], a.token, w.now - 6 * 60_000), refused("clock"));
 
-      const config = a.ownerParams({ do: "config", confirm_all: true });
-      await a.get("owner", config);
-      await a.owner({ do: "config", confirm_all: false });
-      await assert.rejects(a.get("owner", config), refused("conflict"), "the owner's proof works once");
-      assert.equal((await a.load()).config.confirm_all, false);
-
       const change = staff(steamId(), "moderator");
       await a.change(change);
       await a.change(staff(change.steam, "admin"));
@@ -424,10 +509,27 @@ export function suite(name: string, open: () => Promise<Store>): void {
       assert.equal((await a.load()).staff[0].rank_id, "admin", "an old change sent again doesn't undo a newer one");
 
       const everything = JSON.stringify([await a.load(), await a.sync({ list: OWNER }), await w.store.servers()]);
-      for (const secret of [a.token.split(".")[1], SECRETS.pairingSecret, SECRETS.tokenSecret]) assert.ok(!everything.includes(secret));
+      for (const secret of [a.token.split(".")[1], SECRETS.pairingSecret, await w.store.signingKey("x")]) assert.ok(!everything.includes(secret));
     });
 
-    it("says which setting is missing", async () => {
+    it("makes one signing key for two backends that start at the same time, and prefers TOKEN_SECRET", async () => {
+      const store = await open();
+      const worlds = [new World(store), new World(store)];
+      const starts = await Promise.all(worlds.map((w) => new GameServer(w).startPair("Alpha")));
+      for (const [i, w] of worlds.entries()) {
+        // Each started by one, finished and used at the other
+        const other = worlds[1 - i];
+        const browser = new Browser(other, OWNER);
+        await browser.open(starts[i].url);
+        assert.match(await browser.press(), /is linked/);
+        for (const at of [w, other]) assert.equal((await Object.assign(new GameServer(at), { id: starts[i].server_id, token: starts[i].token }).sync()).ok, true);
+      }
+      const own = new World(store, "cf_free", { ...SECRETS, tokenSecret: "a-token-secret-of-32-characters-or-more" });
+      await assert.rejects(Object.assign(new GameServer(own), { id: starts[0].server_id, token: starts[0].token }).sync(), refused("auth"));
+      await new GameServer(own).link("Gamma");
+    });
+
+    it("says which setting is wrong", async () => {
       const w = new World(await open(), "cf_free", { ...SECRETS, tokenSecret: "short" });
       await assert.rejects(new GameServer(w).startPair("Alpha"), refused("setup", /TOKEN_SECRET/));
     });
@@ -507,7 +609,7 @@ export function suite(name: string, open: () => Promise<Store>): void {
       // A network rank from a server that isn't the main one: the owner only, and only on the page
       const mod = steamId();
       const change = { id: randomUUID(), action: "change_staff", payload: { steam: mod, name: "Mod", rank: "moderator", scope: "global", servers: [] }, steam: OWNER, name: "Owner" };
-      await assert.rejects(b.queue({ ...change, steam: steamId() }), refused("denied", /main server/));
+      await assert.rejects(b.queue({ ...change, steam: steamId() }), refused("denied", /Only the network owner/));
       const asked = await b.queue(change);
       assert.deepEqual((await b.load()).staff, []);
       await owner.open(asked.url);
@@ -560,7 +662,7 @@ export function suite(name: string, open: () => Promise<Store>): void {
         assert.equal(await w.store.command(command.id), null, action);
       }
       assert.deepEqual((await b.sync()).inbox.run, []);
-      await assert.rejects(a.owner({ do: "config", host_mode: "constructor" }), refused("bad", /host mode/));
+      await assert.rejects(a.ask("change_config", { host_mode: "constructor" }), refused("bad", /host mode/));
       const known = say(session);
       await a.queue(known);
       assert.equal((await b.sync()).inbox.run[0].id, known.id);
@@ -608,7 +710,7 @@ export function suite(name: string, open: () => Promise<Store>): void {
 
     it("asks for the page on every action when the network says so", async () => {
       const { a, b, session } = await pairWithSession();
-      await a.owner({ do: "config", confirm_all: true });
+      await a.owner("change_config", { confirm_all: true });
       assert.equal((await a.queue(say(session))).confirm, true);
       assert.deepEqual((await b.sync()).inbox.run, []);
     });

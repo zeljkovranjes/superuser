@@ -7,9 +7,9 @@ A Worker with a D1 database. A free Cloudflare account is enough for a community
 ## Set it up
 
 1. **Deploy.** Press the button and sign in to Cloudflare. Enter two things:
-   - `OWNER_STEAM_ID`: your 17-digit Steam ID. Only this Steam account can link servers.
+   - `OWNER_STEAM_ID`: your 17-digit Steam ID. Only this Steam account can link servers and change the network.
    - `PAIRING_SECRET`: a password you make up, 16 to 128 characters. Use a long random one from a password manager. You type
-     it in the game to link a server, so keep it.
+     it in the game to link a server, so keep it. It does nothing else, and never without your Steam sign-in.
 
    The other fields can stay as they are. Cloudflare copies this folder into a new repository in your GitHub or GitLab
    account, creates the database and deploys the Worker.
@@ -39,14 +39,12 @@ hand: `git pull`, then `npm run deploy`.
 
 ## Changing a secret
 
-- `PAIRING_SECRET`: the keys of your servers are made from it, so changing it **unlinks every server**. Link them again with the
-  new one. The network's bans and staff stay.
-- To be able to change it later without that, add the secret `TOKEN_SECRET` (32 characters or more, from `openssl rand -hex 32`)
-  **before you link the first server**. The keys are made from it then, and you never type it anywhere. Changing
-  `TOKEN_SECRET`, or adding it later, unlinks every server.
-- If you lose the pairing secret, set a new one in the Worker's settings and link your servers again.
-- The database holds no secret. But somebody who has both a copy of the database and a guessable pairing secret could make a
-  server's key, which is why it should be long and random.
+- `PAIRING_SECRET`: change it in the Worker's settings whenever you like, also when you lost it. Your servers stay linked; the next
+  one you link needs the new secret.
+- The Worker makes its own signing key and keeps it in the database. Somebody with a copy of the database could use it to act as one
+  of your servers or as you, so don't share exports of it.
+- To keep that key out of the database, add the secret `TOKEN_SECRET` (32 characters or more, from `openssl rand -hex 32`)
+  **before you link the first server**. You never type it anywhere. Adding, changing or removing it later unlinks every server.
 
 ## Free plan
 

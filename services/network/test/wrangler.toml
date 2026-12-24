@@ -6,7 +6,6 @@ compatibility_date = "2026-12-10"
 [vars]
 OWNER_STEAM_ID = "76561198000000001"
 PAIRING_SECRET = "pairing-secret-for-tests"
-TOKEN_SECRET = "token-secret-for-tests-0123456789abcdef"
 TEST_STEAM = "http://localhost:8390/openid/login"
 
 [[d1_databases]]

@@ -27,7 +27,6 @@ public sealed class SUNetSync
 	public const string Revoked = "revoked";
 
 	SuperuserRemoteText _text;
-	SuperuserRemoteHash _hash = new SuperuserRemoteHash();
 	List<SuperuserRemoteRequest> _outgoing = new List<SuperuserRemoteRequest>();
 	List<SUNetPage> _pages = new List<SUNetPage>();
 	List<SUNetReply> _replies = new List<SUNetReply>();
@@ -189,17 +188,6 @@ public sealed class SUNetSync
 
 	/// <summary>Reads or does one thing; the answer arrives as a reply named <paramref name="tag"/>.</summary>
 	public void Ask( string op, string more, string tag ) => Send( op, "w=" + Here + more, "ask:" + tag );
-
-	/// <summary>
-	/// An owner's action, proven with the pairing secret: used for this one proof, never kept or sent. The answer arrives as a
-	/// reply named <paramref name="tag"/>.
-	/// </summary>
-	public void AskOwner( JsonObject what, string secret, string tag )
-	{
-		var query = "w=" + Here + "&d=" + _text.Text64( what.ToJsonString() ) + "&k=" + Guid.NewGuid().ToString( "N" );
-		var proof = _text.Hex( _hash.Hmac( _text.Utf8( secret ), _text.Utf8( "owner/owner?" + query ) ) );
-		Send( "owner", query + "&p=" + proof, "ask:" + tag );
-	}
 
 	/// <summary>Asks for something that needs a body. False when it doesn't fit into one request.</summary>
 	public bool AskWith( string op, JsonObject body, string tag )

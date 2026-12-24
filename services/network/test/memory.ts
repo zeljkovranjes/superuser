@@ -32,6 +32,7 @@ const isOpen = (command: Command) => command.completed_at === 0;
 export class MemoryStore implements Store {
   readonly name = "Memory";
   #seq = 0;
+  #key = "";
   #config: Config | null = null;
   #servers = new Map<string, ListedServer>();
   #punishments = new Map<string, Punishment>();
@@ -73,6 +74,9 @@ export class MemoryStore implements Store {
     const server = this.#servers.get(serverId);
     return { seq: this.#seq, inbox: server?.inbox ?? 0, active: server?.status === "active", watched: this.#servers.get(watched)?.last_seen_at ?? 0 };
   }
+  async signingKey(fresh: string): Promise<string> {
+    return (this.#key ||= fresh);
+  }
   async config(defaults: Config): Promise<Config> {
     this.#config ??= copy(defaults);
     return copy(this.#config);
@@ -91,6 +95,9 @@ export class MemoryStore implements Store {
   }
   async staff(steamIds: string[]): Promise<Staff[]> {
     return copy([...this.#staff.values()].filter((s) => steamIds.includes(s.steam_id)));
+  }
+  async undoable(serverId: string, since: number): Promise<number> {
+    return [...this.#punishments.values()].filter((p) => p.origin_server_id === serverId && !p.revoked && p.received_at >= since).length;
   }
   async applied(ids: string[]): Promise<string[]> {
     return ids.filter((id) => this.#audit.has(id));

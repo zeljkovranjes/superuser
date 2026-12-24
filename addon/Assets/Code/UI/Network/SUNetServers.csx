@@ -118,8 +118,8 @@ public sealed class SUNetServers : Sandbox.UI.Panel
 		window.Set( "none", false );
 		SUNetWords.Text( modal.Body, "Counted from when a punishment reached the network, not from the time the server wrote on it.", "net-hint" );
 		if ( id == _section.Network.Main ) SUNetWords.Text( modal.Body, "This is the main server. Choose another one under Sync & Settings afterwards, or nobody can change network ranks.", "net-hint warn" );
-		System.Func<string, string> line = secret => "network revoke " + id + " " + window.Value + " " + secret;
-		_section.AskSecret( modal, SuperuserLocale.Text( "Revoke & Remove" ), "destructive danger", line );
+		System.Func<string> line = () => "network revoke " + id + " " + window.Value;
+		_section.AskOwner( modal, SuperuserLocale.Text( "Revoke & Remove" ), "destructive danger", line );
 	}
 }
 
@@ -185,8 +185,7 @@ public sealed class SUNetServerRow : Sandbox.UI.Panel
 		_look.SetEnabled( why == "", SuperuserLocale.Text( why ) );
 		_manage.SetClass( "hidden", here );
 		_manage.SetEnabled( why == "", SuperuserLocale.Text( why ) );
-		var owner = _tab.Section.Data.IsOwner();
-		_revoke.SetClass( "hidden", !owner );
+		_revoke.SetClass( "hidden", !network.IsNetworkOwner );
 		_revoke.SetEnabled( network.Online, SuperuserLocale.Text( "The network can't be reached." ) );
 	}
 }

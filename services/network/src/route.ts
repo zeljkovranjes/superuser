@@ -28,12 +28,11 @@ const REQUESTS: Record<string, readonly string[]> = {
   piece: ["w", "u", "i", "c", "d"],
   load: ["w", "a", "z"],
   history: ["w", "q"],
-  owner: ["w", "d", "k", "p"],
   leave: ["w"],
   "remote/open": ["w", "to", "steam", "name"],
   "remote/queue": ["w", "u", "i", "c", "d"],
   "remote/cancel": ["w", "c"],
-  "remote/end": ["w", "c", "steam"],
+  "remote/end": ["w", "c"],
 };
 
 export interface NetworkOptions extends Options {
@@ -166,10 +165,10 @@ async function game(api: Api, name: string, query: string, base: string): Promis
   if (!caller || !(await proves(caller.token))) throw new Refusal("auth", NOT_LINKED);
   const sentAt = readTime(api, params.get("t"));
   await api.admit(caller);
-  return operate(api, caller, name, get, sentAt, signed, base);
+  return operate(api, caller, name, get, sentAt, base);
 }
 
-async function operate(api: Api, caller: Caller, name: string, get: (key: string) => string, sentAt: number, signed: string, base: string): Promise<Json> {
+async function operate(api: Api, caller: Caller, name: string, get: (key: string) => string, sentAt: number, base: string): Promise<Json> {
   const here = caller.server.server_id;
   /** The JSON of an upload whose last piece this is. */
   const joined = async (): Promise<unknown> => {
@@ -197,11 +196,6 @@ async function operate(api: Api, caller: Caller, name: string, get: (key: string
       return api.load(caller, readNumber(get("a"), Number.MAX_SAFE_INTEGER, "a"), readNumber(get("z"), Number.MAX_SAFE_INTEGER, "z"));
     case "history":
       return api.history(get("q"));
-    case "owner": {
-      const at = signed.indexOf("&p=");
-      if (!HEX64.test(get("p")) || !HEX32.test(get("k")) || !(await verify(api.secrets.pairingSecret, `owner/owner?${signed.slice(0, at)}`, get("p")))) throw new Refusal("auth", WRONG_SECRET);
-      return api.owner(caller, readObject(decodeJson(get("d"), "d")), get("k"));
-    }
     case "leave":
       return api.leave(caller);
     case "remote/open": {
@@ -213,7 +207,7 @@ async function operate(api: Api, caller: Caller, name: string, get: (key: string
     case "remote/cancel":
       return api.cancel(caller, get("c"));
     default:
-      return api.endSession(caller, get("c"), get("steam"));
+      return api.endSession(caller, get("c"));
   }
 }
 
@@ -281,10 +275,8 @@ async function json(api: Api, request: Request, path: string, search: URLSearchP
     if (refused) throw new Refusal(refused[1], refused[2]);
     return { id: entry.id };
   };
-  const owner = async (what: Json): Promise<Json> => {
-    if (!(await sameSecret(string("pairing_secret"), api.secrets.pairingSecret))) throw new Refusal("auth", WRONG_SECRET);
-    return api.owner(caller, what, randomId());
-  };
+  /** Something only the network owner does: it waits for their confirmation page. */
+  const owner = async (action: string, payload: Json): Promise<Json> => withPage(await api.queue(caller, { id: body.id, action, payload, steam: body.steam_id, name: body.actor_name }), base);
   const query = (key: string, most: number) => (search.has(key) ? readNumber(search.get(key)!, most, key) : 0);
 
   if (is("GET", "sync")) {
@@ -314,16 +306,16 @@ async function json(api: Api, request: Request, path: string, search: URLSearchP
   if (is("GET", "history", ":")) return api.history(parts[1]);
   if (is("POST", "punishments")) return change({ created: now, ...body, op: "punish" });
   if (is("POST", "punishments", ":", "revoke"))
-    return body.pairing_secret === undefined ? change({ ...body, op: "revoke", punishment: parts[1] }) : owner({ do: "revoke_punishment", punishment: parts[1], reason: body.reason });
+    return body.steam_id === undefined ? change({ ...body, op: "revoke", punishment: parts[1] }) : owner("revoke_punishment", { punishment: parts[1], reason: body.reason });
   if (is("POST", "staff")) return change({ scope: "global", ...body, op: "staff" });
   if (is("DELETE", "staff", ":")) return change({ actor: "console", id: randomId(), ...body, op: "staff", steam: parts[1], rank: "", scope: "global" });
-  if (is("POST", "servers", ":", "revoke")) return owner({ do: "revoke_server", server: parts[1], window: body.window ?? "none" });
-  if (is("PATCH", "config")) return owner({ ...body, do: "config" });
+  if (is("POST", "servers", ":", "revoke")) return owner("revoke_server", { server: parts[1], window: body.window ?? "none" });
+  if (is("PATCH", "config")) return owner("change_config", body);
   if (is("POST", "remote-sessions")) {
     const { device } = await api.openSession(caller, string("target_server_id"), string("steam_id"), string("actor_name"));
     return { code: await displayCode(api, device), url: `${base}/steam/link?device=${device}` };
   }
-  if (is("DELETE", "remote-sessions", ":")) return api.endSession(caller, parts[1], "");
+  if (is("DELETE", "remote-sessions", ":")) return api.endSession(caller, parts[1]);
   if (is("POST", "remote-commands")) return withPage(await api.queue(caller, { id: body.id, session: body.session_id, action: body.action, payload: body.payload, target: body.target_server_id, steam: body.steam_id, name: body.actor_name }), base);
   if (is("DELETE", "remote-commands", ":")) return api.cancel(caller, parts[1]);
   if (is("POST", "remote-commands", ":", "ack")) {

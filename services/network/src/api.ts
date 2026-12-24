@@ -9,6 +9,7 @@ import type {
   CommandStatus,
   Config,
   HostMode,
+  OwnerAction,
   Plan,
   Punishment,
   PunishmentType,
@@ -31,20 +32,30 @@ export const REMOTE_MANAGE = "network.remote_manage";
 export const REMOTE_RESTART = "network.remote_restart";
 const PERMISSIONS = [BAN_GLOBAL, "network.manage", REMOTE_VIEW, REMOTE_MANAGE, REMOTE_RESTART];
 
-const ACTIONS: Record<CommandAction, { permission: string; risky: boolean }> = {
+/** What one server may ask of another in a remote session. */
+const ACTIONS: Record<Exclude<CommandAction, OwnerAction>, { permission: string; risky: boolean }> = {
   change_map: { permission: REMOTE_MANAGE, risky: true },
   toggle_module: { permission: REMOTE_MANAGE, risky: true },
   change_settings: { permission: REMOTE_MANAGE, risky: true },
   change_rank: { permission: REMOTE_MANAGE, risky: true },
-  change_staff: { permission: "", risky: true },
   restart_server: { permission: REMOTE_RESTART, risky: true },
   kick_player: { permission: REMOTE_MANAGE, risky: false },
   broadcast_message: { permission: REMOTE_MANAGE, risky: false },
   run_command: { permission: REMOTE_MANAGE, risky: false },
 };
-/** What a server may want confirmed for itself, and the owner's own change of a network rank. */
-const OWN_ACTIONS: CommandAction[] = ["change_map", "toggle_module", "restart_server", "change_staff"];
-const WINDOWS: Record<string, number | null> = { "1h": 3_600_000, "24h": 86_400_000, "7d": 604_800_000, all: Number.MAX_SAFE_INTEGER, none: null };
+/** What a server may want confirmed for itself. */
+const OWN_ACTIONS: CommandAction[] = ["change_map", "toggle_module", "restart_server"];
+const OWNER_ACTIONS: readonly string[] = ["change_staff", "change_config", "revoke_server", "revoke_punishment", "end_session"] satisfies OwnerAction[];
+const isOwners = (action: CommandAction): action is OwnerAction => OWNER_ACTIONS.includes(action);
+/** How far back removing a server undoes its punishments. */
+const WINDOWS: Record<string, { ms: number | null; words: string }> = {
+  none: { ms: null, words: "" },
+  "1h": { ms: 3_600_000, words: " in the last hour" },
+  "24h": { ms: 86_400_000, words: " in the last 24 hours" },
+  "7d": { ms: 604_800_000, words: " in the last 7 days" },
+  all: { ms: Number.MAX_SAFE_INTEGER, words: "" },
+};
+type ConfigChange = Partial<Omit<Config, "seq" | "active_servers">>;
 
 export const SIGN_IN_MS = 5 * 60_000;
 export const SESSION_MS = 30 * 60_000;
@@ -70,6 +81,17 @@ const MOST_TIME = 253_402_300_799_000;
 const ID = /^[0-9a-f-]{1,64}$/;
 const KEY = /^[a-z0-9_][a-z0-9_.-]{0,127}$/;
 const MAP = /^[a-z0-9_-]{1,64}\.[a-z0-9_-]{1,64}$/;
+
+const GONE = "This server isn't in the network any more.";
+const EMPTY_PLAN: Plan = { punishments: [], staff: [], rank_permissions: null, profile: null, audit: [] };
+const MODES: Record<HostMode, string> = { cf_free: "Cloudflare Free", cf_paid: "Cloudflare Paid", self_hosted: "Self-Hosted" };
+/** The network's settings as the page names them. */
+const SETTINGS: Partial<Record<keyof ConfigChange, { name: string; show: (value: unknown) => string }>> = {
+  host_mode: { name: "Host mode", show: (value) => MODES[value as HostMode] },
+  daily_budget: { name: "Requests per day", show: (value) => (value === 0 ? "No limit" : (value as number).toLocaleString("en")) },
+  base_poll_ms: { name: "Poll interval", show: (value) => `${(value as number) / 1000} seconds` },
+  confirm_all: { name: "Confirm every remote action", show: (value) => (value ? "On" : "Off") },
+};
 
 type Json = Record<string, unknown>;
 export type Entry = Omit<Audit, "seq">;
@@ -149,6 +171,7 @@ export class Api {
   #mode: HostMode;
   #config: Config | null = null;
   #configSeq = -1;
+  #key = "";
   #tokens = new Map<string, string>();
   // Requests not yet added to the store's count, the day they belong to and when counting them began
   #counted = 0;
@@ -169,6 +192,15 @@ export class Api {
     return new Date(this.now()).toISOString().slice(0, 10);
   }
 
+  /**
+   * Signs the servers' tokens, the sign-in cookies and the pages' forms: TOKEN_SECRET, else 32 random bytes the backend made
+   * on first use and keeps in its database.
+   */
+  async key(): Promise<string> {
+    this.#key ||= this.secrets.tokenSecret || (await this.store.signingKey(randomId() + randomId()));
+    return this.#key;
+  }
+
   /** The sender's row and token. The route proves the request with the token before anything else happens. */
   async caller(serverId: string): Promise<(Caller & { token: string }) | null> {
     if (!HEX32.test(serverId)) return null;
@@ -177,7 +209,7 @@ export class Api {
     const known = `${serverId}|${server.token_salt}`;
     let token = this.#tokens.get(known);
     if (token === undefined) {
-      token = await deriveToken(this.secrets.tokenSecret, serverId, server.token_salt);
+      token = await deriveToken(await this.key(), serverId, server.token_salt);
       if ((await sha256Hex(token)) !== server.token_hash) return null;
       if (this.#tokens.size > 1000) this.#tokens.clear();
       this.#tokens.set(known, token);
@@ -273,7 +305,7 @@ export class Api {
     const now = this.now();
     const server_id = randomId();
     const salt = randomId();
-    const token = await deriveToken(this.secrets.tokenSecret, server_id, salt);
+    const token = await deriveToken(await this.key(), server_id, salt);
     const device = randomId();
     const detail = JSON.stringify({ server_id, salt, name: title, address });
     await this.store.addSignIn({ device, purpose: "pair", steam_id: steam, detail, response_nonce: "", expires_at: now + SIGN_IN_MS }, now);
@@ -290,7 +322,7 @@ export class Api {
     const signIn = await this.store.signIn(device, this.now());
     if (!signIn || signIn.purpose !== "pair") throw new Refusal("auth", SIGN_IN_EXPIRED);
     const detail = JSON.parse(signIn.detail) as { server_id: string; salt: string };
-    if (detail.server_id !== serverId || !(await prove(await deriveToken(this.secrets.tokenSecret, serverId, detail.salt)))) throw new Refusal("auth", SIGN_IN_EXPIRED);
+    if (detail.server_id !== serverId || !(await prove(await deriveToken(await this.key(), serverId, detail.salt)))) throw new Refusal("auth", SIGN_IN_EXPIRED);
     return false;
   }
 
@@ -299,7 +331,7 @@ export class Api {
     const { server_id, salt, name, address } = JSON.parse(detail) as { server_id: string; salt: string; name: string; address: string };
     const now = this.now();
     await this.#freshConfig();
-    const token_hash = await sha256Hex(await deriveToken(this.secrets.tokenSecret, server_id, salt));
+    const token_hash = await sha256Hex(await deriveToken(await this.key(), server_id, salt));
     const audit = this.#entry(`${server_id}-1`, "link", steam, "", server_id, "", `Linked ${name}.`, now);
     return this.store.finishPairing(device, { server_id, token_hash, token_salt: salt, name, address }, audit, now);
   }
@@ -437,6 +469,7 @@ export class Api {
     const inbox = await this.store.inbox(server.server_id, now);
     const run: Command[] = [];
     for (const command of inbox.run) {
+      if (isOwners(command.action)) continue;
       // It checked in with a new start time: the restart it accepted is done
       if (command.action === "restart_server" && command.status === "running" && command.boot > 0) {
         if (boot !== command.boot) await this.#finish(command, "succeeded", "It restarted and is back.", now);
@@ -460,7 +493,8 @@ export class Api {
     const answer: Json = { live: servers.filter((s) => s.status === "active").map((s) => liveServer(s, isOnline(s, config.host_mode, now), false)) };
     if (viewer === config.owner_steam_id) {
       answer.sessions = (await this.store.sessions(now)).map(publicSession);
-      answer.commands = (await this.store.openCommands()).map(publicCommand);
+      // In words: a setting's new value on another server is nothing for this one
+      answer.commands = (await this.store.openCommands()).map((c) => ({ ...publicCommand(c), payload: {}, text: describe(c) }));
     }
     return answer;
   }
@@ -527,7 +561,7 @@ export class Api {
     const results: { command: Command; status: CommandStatus; message: string }[] = [];
     for (const [id, status, message] of acks) {
       const command = await this.store.command(id);
-      if (!command || command.target_server_id !== server.server_id) continue;
+      if (!command || command.target_server_id !== server.server_id || isOwners(command.action)) continue;
       results.push({ command, status: status as CommandStatus, message });
     }
 
@@ -705,79 +739,187 @@ export class Api {
     return { servers: servers.map((s) => ({ ...publicServer(s), ...liveServer(s, isOnline(s, config.host_mode, now), false) })) };
   }
 
-  // ---- The network owner, proven with the pairing secret
+  // ---- What only the network owner does. Asked for by any server, proven on the confirmation page, done here
 
-  async owner(caller: Caller, body: Json, nonce: string): Promise<Json> {
-    const now = this.now();
-    const owner = this.secrets.ownerSteamId;
-    const here = caller.server.server_id;
-    const config = await this.config(caller.seq);
-    const used = () => new Refusal("conflict", "This request was already used.");
-
-    if (body.do === "revoke_server") {
-      const window = WINDOWS[String(body.window)];
-      if (typeof body.server !== "string" || !HEX32.test(body.server) || window === undefined) throw bad("the server or the window");
-      const target = await this.store.server(body.server);
-      if (!target || target.status !== "active") throw new Refusal("missing", "This server isn't linked any more.");
-      const since = window === null ? null : Math.max(0, now - window);
-      const audit = this.#entry(nonce, "revoke_server", owner, "", here, "", `Removed ${target.name}${window === null ? "." : ` and undid what it did (${String(body.window)}).`}`, now);
-      const undone = await this.store.revokeServer(body.server, since, audit, now);
-      if (undone === false) throw used();
-      return { undone };
+  /** The request checked against the network as it is now, with the names that the page and the log show. */
+  async #ownerPayload(action: OwnerAction, p: Json, here: Server, config: Config, now: number): Promise<Json> {
+    switch (action) {
+      case "change_staff":
+        this.#staffPlan(p, "", "", "", here, config, now);
+        return p;
+      case "change_config": {
+        const change = await this.#configChange(p, config);
+        if (Object.keys(change).length === 0) throw new Refusal("conflict", "Nothing would change.");
+        return change.main_server_id ? { ...p, main_name: (await this.#target(change.main_server_id)).name } : p;
+      }
+      case "revoke_server":
+        return { ...p, name: (await this.#target(p.server)).name };
+      case "revoke_punishment": {
+        const old = await this.#punishment(p.punishment);
+        if (old.revoked) throw new Refusal("conflict", "This punishment was lifted already.");
+        return { ...p, type: old.type, steam: old.target_steam_id, name: old.target_name };
+      }
+      case "end_session": {
+        const session = await this.store.session(p.session as string);
+        if (!session || session.ended !== "" || session.expires_at <= now) throw new Refusal("missing", "There is no such remote session.");
+        return { ...p, steam: session.steam_id, name: session.actor_name };
+      }
     }
+  }
 
-    if (body.do === "revoke_punishment") {
-      const reason = text(body.reason, 256) || "Undone by the network owner.";
-      const [old] = typeof body.punishment === "string" ? await this.store.punishments([body.punishment]) : [];
-      if (!old) throw new Refusal("missing", "The network has no such punishment.");
-      if (old.revoked) return {};
-      const plan: Plan = {
-        punishments: [{ ...old, revoked: true, revoked_by: owner, revoke_reason: reason, updated_at: now }],
-        staff: [],
-        rank_permissions: null,
-        profile: null,
-        audit: [this.#entry(nonce, `un${old.type}`, owner, "", here, old.target_steam_id, reason, now)],
-      };
-      if (!(await this.store.apply(here, plan, now))) throw new Refusal("revoked", REMOVED);
-      return {};
+  /** What the page lists: everything the owner needs to know before Confirm, as it is now. */
+  async #ownerDetails(command: Command, config: Config): Promise<[string, string][]> {
+    const p = JSON.parse(command.payload_json) as Json;
+    const server = async (id: string) => {
+      const found = id === "" ? null : await this.store.server(id);
+      // Its first digits too: a server chooses its own name
+      return found ? `${found.name} (${id.slice(0, 8)})` : "(none)";
+    };
+    switch (command.action) {
+      case "change_config": {
+        const change = await this.#configChange(p, config);
+        const lines: [string, string][] = [];
+        for (const key of Object.keys(change) as (keyof ConfigChange)[]) {
+          if (key === "main_server_id") lines.push(["Main server", `${await server(config.main_server_id)}  →  ${await server(change.main_server_id!)}`]);
+          else lines.push([SETTINGS[key]!.name, `${SETTINGS[key]!.show(config[key])}  →  ${SETTINGS[key]!.show(change[key])}`]);
+        }
+        return lines;
+      }
+      case "revoke_server": {
+        const id = p.server as string;
+        const since = this.#since(command);
+        const undone = since === null ? 0 : await this.store.undoable(id, since);
+        const lines: [string, string][] = [["Server", await server(id)], ["Punishments it undoes", since === null ? "None, they all stay" : `${undone}, on every server`]];
+        if (config.main_server_id === id) lines.push(["Main server", "Yes. Choose another one afterwards"]);
+        return lines;
+      }
+      case "revoke_punishment": {
+        const old = await this.#punishment(p.punishment);
+        return [["Player", `${old.target_name} (${old.target_steam_id})`], ["Given for", old.reason], ["Given on", `${await server(old.origin_server_id)}, by ${old.actor_name || old.actor_steam_id}`], ["Why undo it", p.reason as string]];
+      }
+      case "end_session": {
+        const session = await this.store.session(p.session as string);
+        return session ? [["Of", `${session.actor_name} (${session.steam_id})`], ["From", await server(session.origin_server_id)], ["To", await server(session.target_server_id)]] : [];
+      }
+      case "change_staff": {
+        const servers = p.scope === "scoped" ? (p.servers as string[]) : [];
+        return servers.length ? [["Servers", (await Promise.all(servers.map(server))).join(", ")]] : [];
+      }
+      default:
+        return [];
     }
+  }
 
-    if (body.do !== "config") throw bad("what to do");
-    const change: Partial<Omit<Config, "seq" | "active_servers">> = {};
-    const mode = (body.host_mode ?? config.host_mode) as HostMode;
+  /** Does it, once, after the owner pressed Confirm. */
+  async #runOwner(command: Command, here: Server, config: Config, now: number): Promise<boolean> {
+    // Taken first, so that two presses can't both do it
+    if (!(await this.store.advance(command.id, ["waiting"], "running", "", now + RUN_MS, 0, now))) return false;
+    try {
+      const message = await this.#own(command, here, config, now);
+      await this.store.advance(command.id, ["running"], "succeeded", message, 0, 0, now);
+      return true;
+    } catch (error) {
+      const why = error instanceof Refusal ? error.message : "The network's database didn't answer.";
+      await this.store.advance(command.id, ["running"], "failed", why, 0, 0, now);
+      throw error;
+    }
+  }
+
+  async #own(command: Command, here: Server, config: Config, now: number): Promise<string> {
+    const p = JSON.parse(command.payload_json) as Json;
+    const { actor_steam_id: owner, actor_name: name } = command;
+    const entry = (action: string, player: string, summary: string) => this.#entry(`${command.id}-2`, action, owner, name, here.server_id, player, summary, now);
+    switch (command.action) {
+      case "change_config": {
+        const change = await this.#configChange(p, config);
+        if (Object.keys(change).length === 0) return "Nothing was left to change.";
+        await this.store.configure(change, entry("config", "", `Changed ${Object.keys(change).join(", ")}.`));
+        this.#configSeq = -1;
+        return "Saved for the whole network.";
+      }
+      case "revoke_server": {
+        const undone = await this.store.revokeServer(p.server as string, this.#since(command), entry("revoke_server", "", describe(command)), now);
+        if (undone === false) throw new Refusal("missing", GONE);
+        return `${p.name} was removed from the network.${undone > 0 ? ` ${plural(undone, "punishment")} of it ${undone === 1 ? "was" : "were"} undone.` : ""}`;
+      }
+      case "revoke_punishment": {
+        const old = await this.#punishment(p.punishment);
+        if (old.revoked) return "It was lifted already.";
+        const punishments = [{ ...old, revoked: true, revoked_by: owner, revoke_reason: p.reason as string, updated_at: now }];
+        await this.#write(here, { ...EMPTY_PLAN, punishments, audit: [entry(`un${old.type}`, old.target_steam_id, p.reason as string)] }, now);
+        return "Undone on every server.";
+      }
+      case "end_session":
+        await this.store.endSessions({ session_id: p.session as string }, "The network owner ended it.", now);
+        await this.#log(here.server_id, entry("end_session", p.steam as string, describe(command)), now);
+        return "The remote session ended.";
+      default:
+        await this.#write(here, this.#staffPlan(p, `${command.id}-2`, owner, name, here, config, now), now);
+        await this.#dropSessionsWithoutPermission(now);
+        return "Changed.";
+    }
+  }
+
+  async #write(here: Server, plan: Plan, now: number): Promise<void> {
+    if (!(await this.store.apply(here.server_id, plan, now))) throw new Refusal("revoked", REMOVED);
+  }
+
+  async #punishment(id: unknown): Promise<Punishment> {
+    const [found] = await this.store.punishments([id as string]);
+    if (!found) throw new Refusal("missing", "The network has no such punishment.");
+    return found;
+  }
+
+  /** From when on removing the server undoes its punishments, counted from when it was asked. null: it undoes none. */
+  #since(command: Command): number | null {
+    const { window } = JSON.parse(command.payload_json) as { window: string };
+    const { ms } = WINDOWS[window];
+    return ms === null ? null : Math.max(0, command.created_at - ms);
+  }
+
+  // The owner proves who they are on the page, so this counts wherever it is asked for
+  #staffPlan(p: Json, id: string, actor: string, name: string, here: Server, config: Config, now: number): Plan {
+    const plan: Plan = { ...EMPTY_PLAN, audit: [] };
+    const staffed = new Map<string, Omit<Staff, "seq">>();
+    this.#change({ ...p, op: "staff", actor: actor || config.owner_steam_id, actor_name: name }, id, here, { ...config, main_server_id: here.server_id }, new Map(), new Map(), new Map(), staffed, plan, now);
+    plan.staff = [...staffed.values()];
+    return plan;
+  }
+
+  /** What the asked settings would change, checked. A new host mode brings its own budget and interval. */
+  async #configChange(p: Json, config: Config): Promise<ConfigChange> {
+    const change: ConfigChange = {};
+    const mode = (p.host_mode ?? config.host_mode) as HostMode;
     if (!Object.hasOwn(DEFAULTS, mode)) throw bad("the host mode");
     if (mode !== config.host_mode) Object.assign(change, { host_mode: mode, ...DEFAULTS[mode] });
     const { budget, base } = LIMITS[mode];
-    if (body.daily_budget !== undefined && mode !== "self_hosted") {
-      const value = integer(body.daily_budget, budget[0], budget[1]);
+    if (p.daily_budget !== undefined && mode !== "self_hosted") {
+      const value = integer(p.daily_budget, budget[0], budget[1]);
       if (value === null) throw new Refusal("bad", `The daily budget is ${budget[0].toLocaleString("en")} to ${budget[1].toLocaleString("en")} requests.`);
       change.daily_budget = value;
     }
-    if (body.base_poll_ms !== undefined) {
-      const value = integer(body.base_poll_ms, base[0], base[1]);
+    if (p.base_poll_ms !== undefined) {
+      const value = integer(p.base_poll_ms, base[0], base[1]);
       if (value === null) throw new Refusal("bad", `The poll interval is ${base[0] / 1000} to ${base[1] / 1000} seconds.`);
       change.base_poll_ms = value;
     }
-    if (body.main_server_id !== undefined) {
-      const main = typeof body.main_server_id === "string" && HEX32.test(body.main_server_id) ? await this.store.server(body.main_server_id) : null;
+    if (p.main_server_id !== undefined) {
+      const main = typeof p.main_server_id === "string" && HEX32.test(p.main_server_id) ? await this.store.server(p.main_server_id) : null;
       if (!main || main.status !== "active") throw new Refusal("missing", "The main server must be a linked server.");
       change.main_server_id = main.server_id;
     }
-    if (body.confirm_all !== undefined) {
-      if (typeof body.confirm_all !== "boolean") throw bad("confirm_all");
-      change.confirm_all = body.confirm_all;
+    if (p.confirm_all !== undefined) {
+      if (typeof p.confirm_all !== "boolean") throw bad("confirm_all");
+      change.confirm_all = p.confirm_all;
     }
-    if (Object.keys(change).length === 0) throw bad("nothing to change");
-    const audit = this.#entry(nonce, "config", owner, "", here, "", `Changed ${Object.keys(change).join(", ")}.`, now);
-    if (!(await this.store.configure(change, audit))) throw used();
-    return { config: this.#publicConfig(await this.#freshConfig()) };
+    return Object.fromEntries(Object.entries(change).filter(([key, value]) => config[key as keyof Config] !== value)) as ConfigChange;
   }
 
   // ---- Remote management
 
   async #target(id: unknown): Promise<Server> {
     const target = typeof id === "string" && HEX32.test(id) ? await this.store.server(id) : null;
-    if (!target || target.status !== "active") throw new Refusal("missing", "This server isn't in the network any more.");
+    if (!target || target.status !== "active") throw new Refusal("missing", GONE);
     return target;
   }
 
@@ -821,9 +963,8 @@ export class Api {
     const here = caller.server;
     const action = body.action as CommandAction;
     if (typeof body.id !== "string" || !ID.test(body.id)) throw bad("the command's id");
-    if (!Object.hasOwn(ACTIONS, action)) throw bad("the action");
-    const rule = ACTIONS[action];
-    const payload = readPayload(action, body.payload);
+    if (!Object.hasOwn(ACTIONS, action) && !isOwners(action)) throw bad("the action");
+    let payload = readPayload(action, body.payload);
     const config = await this.config(caller.seq);
     const command: Command = {
       id: body.id,
@@ -843,12 +984,16 @@ export class Api {
     };
 
     if (body.session === undefined || body.session === "") {
-      // This server's own action, which its owner wants confirmed. Nobody else is affected, so the server names the person,
-      // and only that Steam account can press Confirm
-      if (!OWN_ACTIONS.includes(action)) throw new Refusal("denied", "Actions on another server need a remote session. Sign in with Steam first.");
+      // This server's own action, which its owner wants confirmed, or one of the network owner's. The server only names the
+      // person: nothing happens until that Steam account presses Confirm
+      if (!isOwners(action) && !OWN_ACTIONS.includes(action)) throw new Refusal("denied", "Actions on another server need a remote session. Sign in with Steam first.");
       const name = text(body.name ?? "", 128);
       if (!isSteamId(body.steam) || name === null) throw bad("the staff member");
-      if (action === "change_staff" && body.steam !== config.owner_steam_id) throw new Refusal("denied", "Network ranks are given and removed on the main server.");
+      if (isOwners(action)) {
+        if (body.steam !== config.owner_steam_id) throw new Refusal("denied", "Only the network owner can do this, and that is another Steam account.");
+        payload = await this.#ownerPayload(action, payload, here, config, now);
+        command.payload_json = JSON.stringify(payload);
+      }
       command.actor_steam_id = body.steam;
       command.actor_name = name;
     } else {
@@ -856,7 +1001,8 @@ export class Api {
       if (!session || session.origin_server_id !== here.server_id) throw new Refusal("denied", "There is no such remote session. Sign in with Steam first.");
       if (session.ended !== "" || session.expires_at <= now || session.last_used_at + SESSION_IDLE_MS <= now)
         throw new Refusal("denied", "The remote session ended. Sign in with Steam again.");
-      if (action === "change_staff") throw bad("the action");
+      if (isOwners(action)) throw bad("the action");
+      const rule = ACTIONS[action];
       if (body.target !== undefined && body.target !== session.target_server_id) throw new Refusal("denied", "This remote session is for another server.");
       const target = await this.#target(session.target_server_id);
       if (!target.remote_enabled) throw new Refusal("conflict", `Remote management is off on ${target.name}.`);
@@ -883,12 +1029,13 @@ export class Api {
     if (queued === "closed") throw new Refusal("denied", "The remote session ended. Sign in with Steam again.");
     const stored = queued === "again" ? await this.store.command(command.id) : command;
     if (!stored || stored.origin_server_id !== here.server_id) throw new Refusal("conflict", "This command ID is already used.");
-    await this.#log(here.server_id, this.#entry(`${stored.id}-1`, stored.action, stored.actor_steam_id, stored.actor_name, here.server_id, payloadPlayer(stored), describe(stored), now), now);
+    const what = stored.status === "waiting" ? `Asked for, not confirmed yet: ${describe(stored)}` : describe(stored);
+    await this.#log(here.server_id, this.#entry(`${stored.id}-1`, stored.action, stored.actor_steam_id, stored.actor_name, here.server_id, payloadPlayer(stored), what, now), now);
     return { command: publicCommand(stored), confirm: stored.status === "waiting" };
   }
 
   async #log(serverId: string, entry: Entry, now: number): Promise<void> {
-    await this.store.apply(serverId, { punishments: [], staff: [], rank_permissions: null, profile: null, audit: [entry] }, now);
+    await this.store.apply(serverId, { ...EMPTY_PLAN, audit: [entry] }, now);
   }
 
   /** Until when a queued command may start: 60 seconds, or a little after the next check-in of a server that is online but asks rarely. */
@@ -908,7 +1055,8 @@ export class Api {
     if (!command || command.status !== "waiting" || command.expires_at <= this.now()) return null;
     const [target, origin] = await Promise.all([this.store.server(command.target_server_id), this.store.server(command.origin_server_id)]);
     if (!target || !origin || target.status !== "active" || origin.status !== "active") return null;
-    return { command, what: describe(command), details: detailsOf(command), target: command.action === "change_staff" ? "The whole network" : target.name, origin: origin.name, local: target.server_id === origin.server_id };
+    if (isOwners(command.action)) return { command, what: describe(command), details: await this.#ownerDetails(command, await this.#freshConfig()), target: "The whole network", origin: origin.name, local: false };
+    return { command, what: describe(command), details: detailsOf(command), target: target.name, origin: origin.name, local: target.server_id === origin.server_id };
   }
 
   /** The person who gave the command pressed Confirm. Everything is checked again: time has passed. */
@@ -919,28 +1067,13 @@ export class Api {
     const { command } = shown;
     const config = await this.#freshConfig();
     const target = await this.#target(command.target_server_id);
+    if (isOwners(command.action)) return steam === config.owner_steam_id && this.#runOwner(command, target, config, now);
     if (!shown.local) {
       const session = await this.store.session(command.session_id);
       if (!session || session.ended !== "" || session.expires_at <= now) return false;
       if (!target.remote_enabled || !(await this.#has(steam, target.server_id, config, ACTIONS[command.action].permission))) return false;
     }
-    if (command.action === "change_staff") return this.#changeStaff(command, target, config, now);
     return this.store.confirm(id, this.#runBy(target, config, now), now);
-  }
-
-  // The owner proved who they are on the page, so this counts wherever it was asked for
-  async #changeStaff(command: Command, here: Server, config: Config, now: number): Promise<boolean> {
-    if (command.actor_steam_id !== config.owner_steam_id) return false;
-    // Taken first, so that two presses can't both write
-    if (!(await this.store.advance(command.id, ["waiting"], "succeeded", "Changed.", 0, 0, now))) return false;
-    const plan: Plan = { punishments: [], staff: [], rank_permissions: null, profile: null, audit: [] };
-    const change = { ...(JSON.parse(command.payload_json) as Json), id: `${command.id}-2`, op: "staff", actor: command.actor_steam_id, actor_name: command.actor_name };
-    const staffed = new Map<string, Omit<Staff, "seq">>();
-    this.#change(change, change.id, here, { ...config, main_server_id: here.server_id }, new Map(), new Map(), new Map(), staffed, plan, now);
-    plan.staff = [...staffed.values()];
-    if (!(await this.store.apply(here.server_id, plan, now))) return false;
-    await this.#dropSessionsWithoutPermission(now);
-    return true;
   }
 
   async cancel(caller: Caller, id: string): Promise<Json> {
@@ -951,11 +1084,11 @@ export class Api {
     return {};
   }
 
-  /** The server a session started on or acts on can end it, and so can the network owner from anywhere. */
-  async endSession(caller: Caller, id: string, steam: string): Promise<Json> {
+  /** The server a session started on or acts on can end it. The network owner ends any other with "end_session". */
+  async endSession(caller: Caller, id: string): Promise<Json> {
     const session = HEX32.test(id) ? await this.store.session(id) : null;
     const here = caller.server.server_id;
-    if (!session || (session.origin_server_id !== here && session.target_server_id !== here && steam !== this.secrets.ownerSteamId))
+    if (!session || (session.origin_server_id !== here && session.target_server_id !== here))
       throw new Refusal("missing", "There is no such remote session.");
     await this.store.endSessions({ session_id: id }, "Ended.", this.now());
     return {};
@@ -996,6 +1129,17 @@ function readPayload(action: CommandAction, payload: unknown): Json {
       return { command: from.command, arguments: from.arguments };
     case "change_staff":
       return { steam: from.steam, name: from.name, rank: from.rank, scope: from.scope, servers: from.servers };
+    case "change_config":
+      return { host_mode: from.host_mode, daily_budget: from.daily_budget, base_poll_ms: from.base_poll_ms, main_server_id: from.main_server_id, confirm_all: from.confirm_all };
+    case "revoke_server":
+      if (!HEX32.test(from.server as string) || typeof from.window !== "string" || !Object.hasOwn(WINDOWS, from.window)) throw bad("the server or the window");
+      return { server: from.server, window: from.window };
+    case "revoke_punishment":
+      if (typeof from.punishment !== "string" || !ID.test(from.punishment) || !isLine(from.reason ?? "Undone by the network owner.", 256)) throw bad("the punishment or reason");
+      return { punishment: from.punishment, reason: from.reason ?? "Undone by the network owner." };
+    case "end_session":
+      if (!HEX32.test(from.session as string)) throw bad("the remote session");
+      return { session: from.session };
     case "kick_player":
       if (!isSteamId(from.steam) || !isLine(from.reason ?? "No reason given.", 256)) throw bad("the player or reason");
       return { steam: from.steam, reason: from.reason ?? "No reason given." };
@@ -1015,7 +1159,7 @@ const payloadPlayer = (command: Command): string => {
 
 /** A stored command in one sentence. */
 export function describe(command: Pick<Command, "action" | "payload_json">): string {
-  const p = JSON.parse(command.payload_json) as { map: string; module: string; enabled: boolean; delay: number; steam: string; reason: string; text: string; line: string; changes: unknown[]; command: string; arguments: string[]; rank: string; name: string; scope: string; servers: string[] };
+  const p = JSON.parse(command.payload_json) as { map: string; module: string; enabled: boolean; delay: number; steam: string; reason: string; text: string; line: string; changes: unknown[]; command: string; arguments: string[]; rank: string; name: string; scope: string; servers: string[]; window: string; type: string; main_name?: string };
   switch (command.action) {
     case "change_map":
       return `Change the map to ${p.map}.`;
@@ -1029,6 +1173,14 @@ export function describe(command: Pick<Command, "action" | "payload_json">): str
       return `Change ranks: /${[p.command, ...p.arguments].join(" ")}`;
     case "change_staff":
       return p.rank === "" ? `Remove ${p.name || p.steam} (${p.steam}) from the network's staff.` : `Give ${p.name || p.steam} (${p.steam}) the network rank ${p.rank} on ${p.scope === "scoped" ? plural(p.servers.length, "server") : "all servers"}.`;
+    case "change_config":
+      return p.main_name ? `Change the network's settings and make ${p.main_name} the main server.` : "Change the network's settings.";
+    case "revoke_server":
+      return `Remove ${p.name} from the network${p.window === "none" ? "" : ` and undo every punishment it made${WINDOWS[p.window].words}`}.`;
+    case "revoke_punishment":
+      return `Undo the ${p.type} of ${p.name || p.steam} on the whole network.`;
+    case "end_session":
+      return `End the remote session of ${p.name || p.steam}.`;
     case "kick_player":
       return `Kick ${p.steam}: ${p.reason}`;
     case "broadcast_message":

@@ -179,11 +179,12 @@ export type CommandAction =
   | "toggle_module"
   | "change_settings"
   | "change_rank"
-  /** A network rank, done by the backend itself once confirmed. */
-  | "change_staff"
   | "kick_player"
   | "broadcast_message"
-  | "run_command";
+  | "run_command"
+  | OwnerAction;
+/** What only the network owner does, for the whole network. The backend does it itself once the page is confirmed. */
+export type OwnerAction = "change_staff" | "change_config" | "revoke_server" | "revoke_punishment" | "end_session";
 /** waiting: for its confirmation page. cancelled: taken back before it ran. */
 export type CommandStatus = "waiting" | "queued" | "running" | "succeeded" | "failed" | "expired" | "cancelled";
 
@@ -289,6 +290,11 @@ export interface Store {
   glance(serverId: string, day: string): Promise<Glance>;
   /** Just enough to know whether a held request has something to answer. Called often: keep it to a few rows. */
   pulse(serverId: string, watched: string): Promise<Pulse>;
+  /**
+   * ATOMIC. The key that signs, kept for good: `fresh` when there is none yet, else the stored one. Two that ask at the same
+   * time get the same answer. Never part of `config` or of any other answer.
+   */
+  signingKey(fresh: string): Promise<string>;
   /** The configuration, creating it with `defaults` when there is none. */
   config(defaults: Config): Promise<Config>;
   servers(): Promise<ListedServer[]>;
@@ -298,6 +304,8 @@ export interface Store {
   staffMember(steamId: string): Promise<Staff | null>;
   /** The staff rows of these players. */
   staff(steamIds: string[]): Promise<Staff[]>;
+  /** How many punishments `revokeServer` would undo. */
+  undoable(serverId: string, since: number): Promise<number>;
   /** Which of these change ids were applied already. */
   applied(ids: string[]): Promise<string[]>;
   /** A player's punishments on every server, newest first, at most `most`. */

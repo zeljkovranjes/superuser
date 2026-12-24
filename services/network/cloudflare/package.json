@@ -12,10 +12,10 @@
   "cloudflare": {
     "bindings": {
       "OWNER_STEAM_ID": {
-        "description": "Your 17-digit Steam ID, for example 76561198000000001. Only this Steam account can link servers."
+        "description": "Your 17-digit Steam ID, for example 76561198000000001. Only this Steam account can link servers and change the network."
       },
       "PAIRING_SECRET": {
-        "description": "A password you make up, 16 to 128 characters: better a long random one from a password manager. You type it in the game to link a server, so keep it."
+        "description": "A password you make up, 16 to 128 characters: better a long random one from a password manager. You type it in the game to link a server, so keep it. You can change it later."
       },
       "DB": {
         "description": "The database that holds the network's bans, staff and servers. The default name is fine."

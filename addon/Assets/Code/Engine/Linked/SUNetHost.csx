@@ -472,11 +472,11 @@ public sealed class SUNetHost
 	// ---- Asking the backend
 
 	/// <summary>Starts something that ends with an answer; the actor's menu follows it.</summary>
-	public SUNetJob Begin( string actor, string kind, string text, Action<SUNetReply> done )
+	public SUNetJob Begin( string actor, string kind, string text )
 	{
 		foreach ( var number in _jobs.Keys.ToList() )
 			if ( _jobs[number].Actor == actor && _jobs[number].State != "pending" ) _jobs.Remove( number );
-		var job = new SUNetJob { Number = _nextJob++, Actor = actor, Kind = kind, Text = text, Done = done };
+		var job = new SUNetJob { Number = _nextJob++, Actor = actor, Kind = kind, Text = text };
 		_jobs[job.Number] = job;
 		_shown = -1;
 		return job;
@@ -532,20 +532,7 @@ public sealed class SUNetHost
 				state.Remote.Reply( state, reply );
 				continue;
 			}
-			if ( reply.Tag.StartsWith( "history:" ) )
-			{
-				Heard( state, reply );
-				continue;
-			}
-			var number = SuperuserArgumentParser.IsInteger( reply.Tag ) ? (int)SuperuserArgumentParser.ReadInteger( reply.Tag ) : 0;
-			if ( !_jobs.ContainsKey( number ) ) continue;
-			var job = _jobs[number];
-			job.State = reply.Ok ? "ok" : "failed";
-			job.Text = reply.Error;
-			job.Done?.Invoke( reply );
-			var caller = state.FindPlayer( job.Actor );
-			if ( job.Text != "" ) state.Notify( host, caller, job.Text );
-			_shown = -1;
+			if ( reply.Tag.StartsWith( "history:" ) ) Heard( state, reply );
 		}
 	}
 

@@ -302,19 +302,15 @@ async function sha256Hex(text2) {
   const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", encoder3.encode(text2)));
   return Array.from(hash, (b) => b.toString(16).padStart(2, "0")).join("");
 }
-async function deriveToken(tokenSecret, serverId, salt) {
-  return `${serverId}.${await hmacHex(tokenSecret, `superuser/network/server/v1
+async function deriveToken(key, serverId, salt) {
+  return `${serverId}.${await hmacHex(key, `superuser/network/server/v1
 ${serverId}
 ${salt}`)}`;
-}
-function tokenSecretOr(given, pairingSecret) {
-  return given || pairingSecret && `superuser/network/token-secret/v1
-${pairingSecret}`;
 }
 function secretsProblem(secrets) {
   if (!/^\d{17}$/.test(secrets.ownerSteamId)) return "OWNER_STEAM_ID is missing or isn't a 17-digit Steam ID.";
   if (secrets.pairingSecret.length < 16 || secrets.pairingSecret.length > 128) return "PAIRING_SECRET is missing or isn't 16 to 128 characters.";
-  if (secrets.tokenSecret.length < 32) return "TOKEN_SECRET is missing or shorter than 32 characters.";
+  if (secrets.tokenSecret !== "" && secrets.tokenSecret.length < 32) return "TOKEN_SECRET is shorter than 32 characters. Leave it out to let the backend make its own.";
   if (secrets.tokenSecret === secrets.pairingSecret) return "TOKEN_SECRET and PAIRING_SECRET must be different.";
   return null;
 }
@@ -334,14 +330,21 @@ var ACTIONS = {
   toggle_module: { permission: REMOTE_MANAGE, risky: true },
   change_settings: { permission: REMOTE_MANAGE, risky: true },
   change_rank: { permission: REMOTE_MANAGE, risky: true },
-  change_staff: { permission: "", risky: true },
   restart_server: { permission: REMOTE_RESTART, risky: true },
   kick_player: { permission: REMOTE_MANAGE, risky: false },
   broadcast_message: { permission: REMOTE_MANAGE, risky: false },
   run_command: { permission: REMOTE_MANAGE, risky: false }
 };
-var OWN_ACTIONS = ["change_map", "toggle_module", "restart_server", "change_staff"];
-var WINDOWS = { "1h": 36e5, "24h": 864e5, "7d": 6048e5, all: Number.MAX_SAFE_INTEGER, none: null };
+var OWN_ACTIONS = ["change_map", "toggle_module", "restart_server"];
+var OWNER_ACTIONS = ["change_staff", "change_config", "revoke_server", "revoke_punishment", "end_session"];
+var isOwners = (action) => OWNER_ACTIONS.includes(action);
+var WINDOWS = {
+  none: { ms: null, words: "" },
+  "1h": { ms: 36e5, words: " in the last hour" },
+  "24h": { ms: 864e5, words: " in the last 24 hours" },
+  "7d": { ms: 6048e5, words: " in the last 7 days" },
+  all: { ms: Number.MAX_SAFE_INTEGER, words: "" }
+};
 var SIGN_IN_MS = 5 * 6e4;
 var SESSION_MS = 30 * 6e4;
 var SESSION_IDLE_MS = 10 * 6e4;
@@ -364,6 +367,15 @@ var MOST_TIME = 253402300799e3;
 var ID = /^[0-9a-f-]{1,64}$/;
 var KEY = /^[a-z0-9_][a-z0-9_.-]{0,127}$/;
 var MAP = /^[a-z0-9_-]{1,64}\.[a-z0-9_-]{1,64}$/;
+var GONE = "This server isn't in the network any more.";
+var EMPTY_PLAN = { punishments: [], staff: [], rank_permissions: null, profile: null, audit: [] };
+var MODES = { cf_free: "Cloudflare Free", cf_paid: "Cloudflare Paid", self_hosted: "Self-Hosted" };
+var SETTINGS = {
+  host_mode: { name: "Host mode", show: (value) => MODES[value] },
+  daily_budget: { name: "Requests per day", show: (value) => value === 0 ? "No limit" : value.toLocaleString("en") },
+  base_poll_ms: { name: "Poll interval", show: (value) => `${value / 1e3} seconds` },
+  confirm_all: { name: "Confirm every remote action", show: (value) => value ? "On" : "Off" }
+};
 var text = (value, most) => typeof value === "string" && value.length <= most && value.isWellFormed() && !value.includes("\0") ? value : null;
 var isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var integer = (value, least, most) => typeof value === "number" && Number.isSafeInteger(value) && value >= least && value <= most ? value : null;
@@ -377,6 +389,7 @@ var Api = class {
   #mode;
   #config = null;
   #configSeq = -1;
+  #key = "";
   #tokens = /* @__PURE__ */ new Map();
   // Requests not yet added to the store's count, the day they belong to and when counting them began
   #counted = 0;
@@ -393,6 +406,14 @@ var Api = class {
   day() {
     return new Date(this.now()).toISOString().slice(0, 10);
   }
+  /**
+   * Signs the servers' tokens, the sign-in cookies and the pages' forms: TOKEN_SECRET, else 32 random bytes the backend made
+   * on first use and keeps in its database.
+   */
+  async key() {
+    this.#key ||= this.secrets.tokenSecret || await this.store.signingKey(randomId() + randomId());
+    return this.#key;
+  }
   /** The sender's row and token. The route proves the request with the token before anything else happens. */
   async caller(serverId) {
     if (!HEX32.test(serverId)) return null;
@@ -401,7 +422,7 @@ var Api = class {
     const known = `${serverId}|${server.token_salt}`;
     let token = this.#tokens.get(known);
     if (token === void 0) {
-      token = await deriveToken(this.secrets.tokenSecret, serverId, server.token_salt);
+      token = await deriveToken(await this.key(), serverId, server.token_salt);
       if (await sha256Hex(token) !== server.token_hash) return null;
       if (this.#tokens.size > 1e3) this.#tokens.clear();
       this.#tokens.set(known, token);
@@ -486,7 +507,7 @@ var Api = class {
     const now = this.now();
     const server_id = randomId();
     const salt = randomId();
-    const token = await deriveToken(this.secrets.tokenSecret, server_id, salt);
+    const token = await deriveToken(await this.key(), server_id, salt);
     const device = randomId();
     const detail = JSON.stringify({ server_id, salt, name: title, address });
     await this.store.addSignIn({ device, purpose: "pair", steam_id: steam, detail, response_nonce: "", expires_at: now + SIGN_IN_MS }, now);
@@ -502,7 +523,7 @@ var Api = class {
     const signIn = await this.store.signIn(device, this.now());
     if (!signIn || signIn.purpose !== "pair") throw new Refusal("auth", SIGN_IN_EXPIRED);
     const detail = JSON.parse(signIn.detail);
-    if (detail.server_id !== serverId || !await prove(await deriveToken(this.secrets.tokenSecret, serverId, detail.salt))) throw new Refusal("auth", SIGN_IN_EXPIRED);
+    if (detail.server_id !== serverId || !await prove(await deriveToken(await this.key(), serverId, detail.salt))) throw new Refusal("auth", SIGN_IN_EXPIRED);
     return false;
   }
   /** After Steam confirmed the owner: the server joins. */
@@ -510,7 +531,7 @@ var Api = class {
     const { server_id, salt, name, address } = JSON.parse(detail);
     const now = this.now();
     await this.#freshConfig();
-    const token_hash = await sha256Hex(await deriveToken(this.secrets.tokenSecret, server_id, salt));
+    const token_hash = await sha256Hex(await deriveToken(await this.key(), server_id, salt));
     const audit = this.#entry(`${server_id}-1`, "link", steam, "", server_id, "", `Linked ${name}.`, now);
     return this.store.finishPairing(device, { server_id, token_hash, token_salt: salt, name, address }, audit, now);
   }
@@ -630,6 +651,7 @@ var Api = class {
     const inbox = await this.store.inbox(server.server_id, now);
     const run = [];
     for (const command of inbox.run) {
+      if (isOwners(command.action)) continue;
       if (command.action === "restart_server" && command.status === "running" && command.boot > 0) {
         if (boot !== command.boot) await this.#finish(command, "succeeded", "It restarted and is back.", now);
         continue;
@@ -651,7 +673,7 @@ var Api = class {
     const answer2 = { live: servers.filter((s) => s.status === "active").map((s) => liveServer(s, isOnline(s, config.host_mode, now), false)) };
     if (viewer === config.owner_steam_id) {
       answer2.sessions = (await this.store.sessions(now)).map(publicSession);
-      answer2.commands = (await this.store.openCommands()).map(publicCommand);
+      answer2.commands = (await this.store.openCommands()).map((c) => ({ ...publicCommand(c), payload: {}, text: describe(c) }));
     }
     return answer2;
   }
@@ -704,7 +726,7 @@ var Api = class {
     const results = [];
     for (const [id, status, message] of acks) {
       const command = await this.store.command(id);
-      if (!command || command.target_server_id !== server.server_id) continue;
+      if (!command || command.target_server_id !== server.server_id || isOwners(command.action)) continue;
       results.push({ command, status, message });
     }
     if (plan.punishments.length || plan.staff.length || plan.rank_permissions || plan.profile || plan.audit.length) {
@@ -854,73 +876,174 @@ var Api = class {
     const servers = await this.store.servers();
     return { servers: servers.map((s) => ({ ...publicServer(s), ...liveServer(s, isOnline(s, config.host_mode, now), false) })) };
   }
-  // ---- The network owner, proven with the pairing secret
-  async owner(caller, body2, nonce) {
-    const now = this.now();
-    const owner = this.secrets.ownerSteamId;
-    const here = caller.server.server_id;
-    const config = await this.config(caller.seq);
-    const used = () => new Refusal("conflict", "This request was already used.");
-    if (body2.do === "revoke_server") {
-      const window = WINDOWS[String(body2.window)];
-      if (typeof body2.server !== "string" || !HEX32.test(body2.server) || window === void 0) throw bad("the server or the window");
-      const target = await this.store.server(body2.server);
-      if (!target || target.status !== "active") throw new Refusal("missing", "This server isn't linked any more.");
-      const since = window === null ? null : Math.max(0, now - window);
-      const audit2 = this.#entry(nonce, "revoke_server", owner, "", here, "", `Removed ${target.name}${window === null ? "." : ` and undid what it did (${String(body2.window)}).`}`, now);
-      const undone = await this.store.revokeServer(body2.server, since, audit2, now);
-      if (undone === false) throw used();
-      return { undone };
+  // ---- What only the network owner does. Asked for by any server, proven on the confirmation page, done here
+  /** The request checked against the network as it is now, with the names that the page and the log show. */
+  async #ownerPayload(action, p, here, config, now) {
+    switch (action) {
+      case "change_staff":
+        this.#staffPlan(p, "", "", "", here, config, now);
+        return p;
+      case "change_config": {
+        const change = await this.#configChange(p, config);
+        if (Object.keys(change).length === 0) throw new Refusal("conflict", "Nothing would change.");
+        return change.main_server_id ? { ...p, main_name: (await this.#target(change.main_server_id)).name } : p;
+      }
+      case "revoke_server":
+        return { ...p, name: (await this.#target(p.server)).name };
+      case "revoke_punishment": {
+        const old = await this.#punishment(p.punishment);
+        if (old.revoked) throw new Refusal("conflict", "This punishment was lifted already.");
+        return { ...p, type: old.type, steam: old.target_steam_id, name: old.target_name };
+      }
+      case "end_session": {
+        const session = await this.store.session(p.session);
+        if (!session || session.ended !== "" || session.expires_at <= now) throw new Refusal("missing", "There is no such remote session.");
+        return { ...p, steam: session.steam_id, name: session.actor_name };
+      }
     }
-    if (body2.do === "revoke_punishment") {
-      const reason = text(body2.reason, 256) || "Undone by the network owner.";
-      const [old] = typeof body2.punishment === "string" ? await this.store.punishments([body2.punishment]) : [];
-      if (!old) throw new Refusal("missing", "The network has no such punishment.");
-      if (old.revoked) return {};
-      const plan = {
-        punishments: [{ ...old, revoked: true, revoked_by: owner, revoke_reason: reason, updated_at: now }],
-        staff: [],
-        rank_permissions: null,
-        profile: null,
-        audit: [this.#entry(nonce, `un${old.type}`, owner, "", here, old.target_steam_id, reason, now)]
-      };
-      if (!await this.store.apply(here, plan, now)) throw new Refusal("revoked", REMOVED);
-      return {};
+  }
+  /** What the page lists: everything the owner needs to know before Confirm, as it is now. */
+  async #ownerDetails(command, config) {
+    const p = JSON.parse(command.payload_json);
+    const server = async (id) => {
+      const found = id === "" ? null : await this.store.server(id);
+      return found ? `${found.name} (${id.slice(0, 8)})` : "(none)";
+    };
+    switch (command.action) {
+      case "change_config": {
+        const change = await this.#configChange(p, config);
+        const lines = [];
+        for (const key of Object.keys(change)) {
+          if (key === "main_server_id") lines.push(["Main server", `${await server(config.main_server_id)}  \u2192  ${await server(change.main_server_id)}`]);
+          else lines.push([SETTINGS[key].name, `${SETTINGS[key].show(config[key])}  \u2192  ${SETTINGS[key].show(change[key])}`]);
+        }
+        return lines;
+      }
+      case "revoke_server": {
+        const id = p.server;
+        const since = this.#since(command);
+        const undone = since === null ? 0 : await this.store.undoable(id, since);
+        const lines = [["Server", await server(id)], ["Punishments it undoes", since === null ? "None, they all stay" : `${undone}, on every server`]];
+        if (config.main_server_id === id) lines.push(["Main server", "Yes. Choose another one afterwards"]);
+        return lines;
+      }
+      case "revoke_punishment": {
+        const old = await this.#punishment(p.punishment);
+        return [["Player", `${old.target_name} (${old.target_steam_id})`], ["Given for", old.reason], ["Given on", `${await server(old.origin_server_id)}, by ${old.actor_name || old.actor_steam_id}`], ["Why undo it", p.reason]];
+      }
+      case "end_session": {
+        const session = await this.store.session(p.session);
+        return session ? [["Of", `${session.actor_name} (${session.steam_id})`], ["From", await server(session.origin_server_id)], ["To", await server(session.target_server_id)]] : [];
+      }
+      case "change_staff": {
+        const servers = p.scope === "scoped" ? p.servers : [];
+        return servers.length ? [["Servers", (await Promise.all(servers.map(server))).join(", ")]] : [];
+      }
+      default:
+        return [];
     }
-    if (body2.do !== "config") throw bad("what to do");
+  }
+  /** Does it, once, after the owner pressed Confirm. */
+  async #runOwner(command, here, config, now) {
+    if (!await this.store.advance(command.id, ["waiting"], "running", "", now + RUN_MS, 0, now)) return false;
+    try {
+      const message = await this.#own(command, here, config, now);
+      await this.store.advance(command.id, ["running"], "succeeded", message, 0, 0, now);
+      return true;
+    } catch (error) {
+      const why = error instanceof Refusal ? error.message : "The network's database didn't answer.";
+      await this.store.advance(command.id, ["running"], "failed", why, 0, 0, now);
+      throw error;
+    }
+  }
+  async #own(command, here, config, now) {
+    const p = JSON.parse(command.payload_json);
+    const { actor_steam_id: owner, actor_name: name } = command;
+    const entry = (action, player, summary) => this.#entry(`${command.id}-2`, action, owner, name, here.server_id, player, summary, now);
+    switch (command.action) {
+      case "change_config": {
+        const change = await this.#configChange(p, config);
+        if (Object.keys(change).length === 0) return "Nothing was left to change.";
+        await this.store.configure(change, entry("config", "", `Changed ${Object.keys(change).join(", ")}.`));
+        this.#configSeq = -1;
+        return "Saved for the whole network.";
+      }
+      case "revoke_server": {
+        const undone = await this.store.revokeServer(p.server, this.#since(command), entry("revoke_server", "", describe(command)), now);
+        if (undone === false) throw new Refusal("missing", GONE);
+        return `${p.name} was removed from the network.${undone > 0 ? ` ${plural(undone, "punishment")} of it ${undone === 1 ? "was" : "were"} undone.` : ""}`;
+      }
+      case "revoke_punishment": {
+        const old = await this.#punishment(p.punishment);
+        if (old.revoked) return "It was lifted already.";
+        const punishments = [{ ...old, revoked: true, revoked_by: owner, revoke_reason: p.reason, updated_at: now }];
+        await this.#write(here, { ...EMPTY_PLAN, punishments, audit: [entry(`un${old.type}`, old.target_steam_id, p.reason)] }, now);
+        return "Undone on every server.";
+      }
+      case "end_session":
+        await this.store.endSessions({ session_id: p.session }, "The network owner ended it.", now);
+        await this.#log(here.server_id, entry("end_session", p.steam, describe(command)), now);
+        return "The remote session ended.";
+      default:
+        await this.#write(here, this.#staffPlan(p, `${command.id}-2`, owner, name, here, config, now), now);
+        await this.#dropSessionsWithoutPermission(now);
+        return "Changed.";
+    }
+  }
+  async #write(here, plan, now) {
+    if (!await this.store.apply(here.server_id, plan, now)) throw new Refusal("revoked", REMOVED);
+  }
+  async #punishment(id) {
+    const [found] = await this.store.punishments([id]);
+    if (!found) throw new Refusal("missing", "The network has no such punishment.");
+    return found;
+  }
+  /** From when on removing the server undoes its punishments, counted from when it was asked. null: it undoes none. */
+  #since(command) {
+    const { window } = JSON.parse(command.payload_json);
+    const { ms } = WINDOWS[window];
+    return ms === null ? null : Math.max(0, command.created_at - ms);
+  }
+  // The owner proves who they are on the page, so this counts wherever it is asked for
+  #staffPlan(p, id, actor, name, here, config, now) {
+    const plan = { ...EMPTY_PLAN, audit: [] };
+    const staffed = /* @__PURE__ */ new Map();
+    this.#change({ ...p, op: "staff", actor: actor || config.owner_steam_id, actor_name: name }, id, here, { ...config, main_server_id: here.server_id }, /* @__PURE__ */ new Map(), /* @__PURE__ */ new Map(), /* @__PURE__ */ new Map(), staffed, plan, now);
+    plan.staff = [...staffed.values()];
+    return plan;
+  }
+  /** What the asked settings would change, checked. A new host mode brings its own budget and interval. */
+  async #configChange(p, config) {
     const change = {};
-    const mode = body2.host_mode ?? config.host_mode;
+    const mode = p.host_mode ?? config.host_mode;
     if (!Object.hasOwn(DEFAULTS, mode)) throw bad("the host mode");
     if (mode !== config.host_mode) Object.assign(change, { host_mode: mode, ...DEFAULTS[mode] });
     const { budget, base } = LIMITS[mode];
-    if (body2.daily_budget !== void 0 && mode !== "self_hosted") {
-      const value = integer(body2.daily_budget, budget[0], budget[1]);
+    if (p.daily_budget !== void 0 && mode !== "self_hosted") {
+      const value = integer(p.daily_budget, budget[0], budget[1]);
       if (value === null) throw new Refusal("bad", `The daily budget is ${budget[0].toLocaleString("en")} to ${budget[1].toLocaleString("en")} requests.`);
       change.daily_budget = value;
     }
-    if (body2.base_poll_ms !== void 0) {
-      const value = integer(body2.base_poll_ms, base[0], base[1]);
+    if (p.base_poll_ms !== void 0) {
+      const value = integer(p.base_poll_ms, base[0], base[1]);
       if (value === null) throw new Refusal("bad", `The poll interval is ${base[0] / 1e3} to ${base[1] / 1e3} seconds.`);
       change.base_poll_ms = value;
     }
-    if (body2.main_server_id !== void 0) {
-      const main = typeof body2.main_server_id === "string" && HEX32.test(body2.main_server_id) ? await this.store.server(body2.main_server_id) : null;
+    if (p.main_server_id !== void 0) {
+      const main = typeof p.main_server_id === "string" && HEX32.test(p.main_server_id) ? await this.store.server(p.main_server_id) : null;
       if (!main || main.status !== "active") throw new Refusal("missing", "The main server must be a linked server.");
       change.main_server_id = main.server_id;
     }
-    if (body2.confirm_all !== void 0) {
-      if (typeof body2.confirm_all !== "boolean") throw bad("confirm_all");
-      change.confirm_all = body2.confirm_all;
+    if (p.confirm_all !== void 0) {
+      if (typeof p.confirm_all !== "boolean") throw bad("confirm_all");
+      change.confirm_all = p.confirm_all;
     }
-    if (Object.keys(change).length === 0) throw bad("nothing to change");
-    const audit = this.#entry(nonce, "config", owner, "", here, "", `Changed ${Object.keys(change).join(", ")}.`, now);
-    if (!await this.store.configure(change, audit)) throw used();
-    return { config: this.#publicConfig(await this.#freshConfig()) };
+    return Object.fromEntries(Object.entries(change).filter(([key, value]) => config[key] !== value));
   }
   // ---- Remote management
   async #target(id) {
     const target = typeof id === "string" && HEX32.test(id) ? await this.store.server(id) : null;
-    if (!target || target.status !== "active") throw new Refusal("missing", "This server isn't in the network any more.");
+    if (!target || target.status !== "active") throw new Refusal("missing", GONE);
     return target;
   }
   /** Starts the Steam sign-in that opens a remote session from this server to `to`. */
@@ -961,9 +1084,8 @@ var Api = class {
     const here = caller.server;
     const action = body2.action;
     if (typeof body2.id !== "string" || !ID.test(body2.id)) throw bad("the command's id");
-    if (!Object.hasOwn(ACTIONS, action)) throw bad("the action");
-    const rule = ACTIONS[action];
-    const payload = readPayload(action, body2.payload);
+    if (!Object.hasOwn(ACTIONS, action) && !isOwners(action)) throw bad("the action");
+    let payload = readPayload(action, body2.payload);
     const config = await this.config(caller.seq);
     const command = {
       id: body2.id,
@@ -982,10 +1104,14 @@ var Api = class {
       boot: 0
     };
     if (body2.session === void 0 || body2.session === "") {
-      if (!OWN_ACTIONS.includes(action)) throw new Refusal("denied", "Actions on another server need a remote session. Sign in with Steam first.");
+      if (!isOwners(action) && !OWN_ACTIONS.includes(action)) throw new Refusal("denied", "Actions on another server need a remote session. Sign in with Steam first.");
       const name = text(body2.name ?? "", 128);
       if (!isSteamId(body2.steam) || name === null) throw bad("the staff member");
-      if (action === "change_staff" && body2.steam !== config.owner_steam_id) throw new Refusal("denied", "Network ranks are given and removed on the main server.");
+      if (isOwners(action)) {
+        if (body2.steam !== config.owner_steam_id) throw new Refusal("denied", "Only the network owner can do this, and that is another Steam account.");
+        payload = await this.#ownerPayload(action, payload, here, config, now);
+        command.payload_json = JSON.stringify(payload);
+      }
       command.actor_steam_id = body2.steam;
       command.actor_name = name;
     } else {
@@ -993,7 +1119,8 @@ var Api = class {
       if (!session || session.origin_server_id !== here.server_id) throw new Refusal("denied", "There is no such remote session. Sign in with Steam first.");
       if (session.ended !== "" || session.expires_at <= now || session.last_used_at + SESSION_IDLE_MS <= now)
         throw new Refusal("denied", "The remote session ended. Sign in with Steam again.");
-      if (action === "change_staff") throw bad("the action");
+      if (isOwners(action)) throw bad("the action");
+      const rule = ACTIONS[action];
       if (body2.target !== void 0 && body2.target !== session.target_server_id) throw new Refusal("denied", "This remote session is for another server.");
       const target = await this.#target(session.target_server_id);
       if (!target.remote_enabled) throw new Refusal("conflict", `Remote management is off on ${target.name}.`);
@@ -1019,11 +1146,12 @@ var Api = class {
     if (queued === "closed") throw new Refusal("denied", "The remote session ended. Sign in with Steam again.");
     const stored = queued === "again" ? await this.store.command(command.id) : command;
     if (!stored || stored.origin_server_id !== here.server_id) throw new Refusal("conflict", "This command ID is already used.");
-    await this.#log(here.server_id, this.#entry(`${stored.id}-1`, stored.action, stored.actor_steam_id, stored.actor_name, here.server_id, payloadPlayer(stored), describe(stored), now), now);
+    const what = stored.status === "waiting" ? `Asked for, not confirmed yet: ${describe(stored)}` : describe(stored);
+    await this.#log(here.server_id, this.#entry(`${stored.id}-1`, stored.action, stored.actor_steam_id, stored.actor_name, here.server_id, payloadPlayer(stored), what, now), now);
     return { command: publicCommand(stored), confirm: stored.status === "waiting" };
   }
   async #log(serverId, entry, now) {
-    await this.store.apply(serverId, { punishments: [], staff: [], rank_permissions: null, profile: null, audit: [entry] }, now);
+    await this.store.apply(serverId, { ...EMPTY_PLAN, audit: [entry] }, now);
   }
   /** Until when a queued command may start: 60 seconds, or a little after the next check-in of a server that is online but asks rarely. */
   #runBy(target, config, now) {
@@ -1040,7 +1168,8 @@ var Api = class {
     if (!command || command.status !== "waiting" || command.expires_at <= this.now()) return null;
     const [target, origin] = await Promise.all([this.store.server(command.target_server_id), this.store.server(command.origin_server_id)]);
     if (!target || !origin || target.status !== "active" || origin.status !== "active") return null;
-    return { command, what: describe(command), details: detailsOf(command), target: command.action === "change_staff" ? "The whole network" : target.name, origin: origin.name, local: target.server_id === origin.server_id };
+    if (isOwners(command.action)) return { command, what: describe(command), details: await this.#ownerDetails(command, await this.#freshConfig()), target: "The whole network", origin: origin.name, local: false };
+    return { command, what: describe(command), details: detailsOf(command), target: target.name, origin: origin.name, local: target.server_id === origin.server_id };
   }
   /** The person who gave the command pressed Confirm. Everything is checked again: time has passed. */
   async confirm(id, steam) {
@@ -1050,26 +1179,13 @@ var Api = class {
     const { command } = shown;
     const config = await this.#freshConfig();
     const target = await this.#target(command.target_server_id);
+    if (isOwners(command.action)) return steam === config.owner_steam_id && this.#runOwner(command, target, config, now);
     if (!shown.local) {
       const session = await this.store.session(command.session_id);
       if (!session || session.ended !== "" || session.expires_at <= now) return false;
       if (!target.remote_enabled || !await this.#has(steam, target.server_id, config, ACTIONS[command.action].permission)) return false;
     }
-    if (command.action === "change_staff") return this.#changeStaff(command, target, config, now);
     return this.store.confirm(id, this.#runBy(target, config, now), now);
-  }
-  // The owner proved who they are on the page, so this counts wherever it was asked for
-  async #changeStaff(command, here, config, now) {
-    if (command.actor_steam_id !== config.owner_steam_id) return false;
-    if (!await this.store.advance(command.id, ["waiting"], "succeeded", "Changed.", 0, 0, now)) return false;
-    const plan = { punishments: [], staff: [], rank_permissions: null, profile: null, audit: [] };
-    const change = { ...JSON.parse(command.payload_json), id: `${command.id}-2`, op: "staff", actor: command.actor_steam_id, actor_name: command.actor_name };
-    const staffed = /* @__PURE__ */ new Map();
-    this.#change(change, change.id, here, { ...config, main_server_id: here.server_id }, /* @__PURE__ */ new Map(), /* @__PURE__ */ new Map(), /* @__PURE__ */ new Map(), staffed, plan, now);
-    plan.staff = [...staffed.values()];
-    if (!await this.store.apply(here.server_id, plan, now)) return false;
-    await this.#dropSessionsWithoutPermission(now);
-    return true;
   }
   async cancel(caller, id) {
     const command = ID.test(id) ? await this.store.command(id) : null;
@@ -1078,11 +1194,11 @@ var Api = class {
     if (!await this.store.advance(id, ["waiting", "queued"], "cancelled", "Cancelled.", 0, 0, this.now())) throw new Refusal("conflict", "It is too late to cancel this.");
     return {};
   }
-  /** The server a session started on or acts on can end it, and so can the network owner from anywhere. */
-  async endSession(caller, id, steam) {
+  /** The server a session started on or acts on can end it. The network owner ends any other with "end_session". */
+  async endSession(caller, id) {
     const session = HEX32.test(id) ? await this.store.session(id) : null;
     const here = caller.server.server_id;
-    if (!session || session.origin_server_id !== here && session.target_server_id !== here && steam !== this.secrets.ownerSteamId)
+    if (!session || session.origin_server_id !== here && session.target_server_id !== here)
       throw new Refusal("missing", "There is no such remote session.");
     await this.store.endSessions({ session_id: id }, "Ended.", this.now());
     return {};
@@ -1118,6 +1234,17 @@ function readPayload(action, payload) {
       return { command: from.command, arguments: from.arguments };
     case "change_staff":
       return { steam: from.steam, name: from.name, rank: from.rank, scope: from.scope, servers: from.servers };
+    case "change_config":
+      return { host_mode: from.host_mode, daily_budget: from.daily_budget, base_poll_ms: from.base_poll_ms, main_server_id: from.main_server_id, confirm_all: from.confirm_all };
+    case "revoke_server":
+      if (!HEX32.test(from.server) || typeof from.window !== "string" || !Object.hasOwn(WINDOWS, from.window)) throw bad("the server or the window");
+      return { server: from.server, window: from.window };
+    case "revoke_punishment":
+      if (typeof from.punishment !== "string" || !ID.test(from.punishment) || !isLine(from.reason ?? "Undone by the network owner.", 256)) throw bad("the punishment or reason");
+      return { punishment: from.punishment, reason: from.reason ?? "Undone by the network owner." };
+    case "end_session":
+      if (!HEX32.test(from.session)) throw bad("the remote session");
+      return { session: from.session };
     case "kick_player":
       if (!isSteamId(from.steam) || !isLine(from.reason ?? "No reason given.", 256)) throw bad("the player or reason");
       return { steam: from.steam, reason: from.reason ?? "No reason given." };
@@ -1148,6 +1275,14 @@ function describe(command) {
       return `Change ranks: /${[p.command, ...p.arguments].join(" ")}`;
     case "change_staff":
       return p.rank === "" ? `Remove ${p.name || p.steam} (${p.steam}) from the network's staff.` : `Give ${p.name || p.steam} (${p.steam}) the network rank ${p.rank} on ${p.scope === "scoped" ? plural(p.servers.length, "server") : "all servers"}.`;
+    case "change_config":
+      return p.main_name ? `Change the network's settings and make ${p.main_name} the main server.` : "Change the network's settings.";
+    case "revoke_server":
+      return `Remove ${p.name} from the network${p.window === "none" ? "" : ` and undo every punishment it made${WINDOWS[p.window].words}`}.`;
+    case "revoke_punishment":
+      return `Undo the ${p.type} of ${p.name || p.steam} on the whole network.`;
+    case "end_session":
+      return `End the remote session of ${p.name || p.steam}.`;
     case "kick_player":
       return `Kick ${p.steam}: ${p.reason}`;
     case "broadcast_message":
@@ -1320,7 +1455,7 @@ var STEAM = {
   }
 };
 async function displayCode(api, device) {
-  const mac = await hmacHex(api.secrets.tokenSecret, `superuser/network/code/v1
+  const mac = await hmacHex(await api.key(), `superuser/network/code/v1
 ${device}`);
   return (Number.parseInt(mac.slice(0, 12), 16) % 1e6).toString().padStart(6, "0");
 }
@@ -1361,20 +1496,20 @@ var Pages = class {
   async #login(request, base) {
     const match = /^(\d{17})\.(\d{13})\.([0-9a-f]{64})$/.exec(this.#read(request, base, "SuperuserLogin"));
     if (!match || Number(match[2]) <= this.#api.now()) return "";
-    return await verify(this.#api.secrets.tokenSecret, `superuser/network/login/v1
+    return await verify(await this.#api.key(), `superuser/network/login/v1
 ${match[1]}
 ${match[2]}`, match[3]) ? match[1] : "";
   }
   async #loginCookie(base, steam) {
     const until = this.#api.now() + LOGIN_MS;
-    const mac = await hmacHex(this.#api.secrets.tokenSecret, `superuser/network/login/v1
+    const mac = await hmacHex(await this.#api.key(), `superuser/network/login/v1
 ${steam}
 ${until}`);
     return this.#cookie(base, "SuperuserLogin", `${steam}.${until}.${mac}`, LOGIN_MS / 1e3);
   }
   /** The form's token belongs to this browser and this one thing. */
   async #formToken(flow, about) {
-    return hmacHex(this.#api.secrets.tokenSecret, `superuser/network/form/v1
+    return hmacHex(await this.#api.key(), `superuser/network/form/v1
 ${flow}
 ${about}`);
   }
@@ -1383,7 +1518,7 @@ ${about}`);
     const type = request.headers.get("content-type") ?? "";
     const body2 = /^application\/x-www-form-urlencoded(?:;|$)/i.test(type) ? (await request.text()).slice(0, 200) : "";
     const sent = /^csrf=([0-9a-f]{64})$/.exec(body2)?.[1];
-    if (request.headers.get("origin") !== new URL(base).origin || !HEX32.test(flow) || !sent || !await verify(this.#api.secrets.tokenSecret, `superuser/network/form/v1
+    if (request.headers.get("origin") !== new URL(base).origin || !HEX32.test(flow) || !sent || !await verify(await this.#api.key(), `superuser/network/form/v1
 ${flow}
 ${about}`, sent))
       throw new Refusal("denied", "This page is out of date. Open it again from the game.");
@@ -1533,14 +1668,14 @@ ${about}`, sent))
         what,
         lines: [
           ...details,
-          ["On", local && command.action !== "change_staff" ? `This server: ${target}` : target],
+          ["On", local ? `This server: ${target}` : target],
           ["Asked from", origin],
           ["By", `${command.actor_name} (${command.actor_steam_id})`],
           ["Time left", left >= 60 ? `${Math.floor(left / 60)} min ${left % 60} s` : `${left} s`]
         ],
         action: `${base}/confirm?c=${id}`,
         csrf: await this.#formToken(flow, `confirm ${id} ${command.actor_steam_id}`),
-        danger: command.action === "restart_server"
+        danger: command.action === "restart_server" || command.action === "revoke_server"
       },
       200,
       [cookie]
@@ -1571,12 +1706,11 @@ var REQUESTS = {
   piece: ["w", "u", "i", "c", "d"],
   load: ["w", "a", "z"],
   history: ["w", "q"],
-  owner: ["w", "d", "k", "p"],
   leave: ["w"],
   "remote/open": ["w", "to", "steam", "name"],
   "remote/queue": ["w", "u", "i", "c", "d"],
   "remote/cancel": ["w", "c"],
-  "remote/end": ["w", "c", "steam"]
+  "remote/end": ["w", "c"]
 };
 function createNetwork(options) {
   const api = new Api(options);
@@ -1687,9 +1821,9 @@ async function game(api, name, query, base) {
   if (!caller || !await proves(caller.token)) throw new Refusal("auth", NOT_LINKED);
   const sentAt = readTime(api, params.get("t"));
   await api.admit(caller);
-  return operate(api, caller, name, get, sentAt, signed, base);
+  return operate(api, caller, name, get, sentAt, base);
 }
-async function operate(api, caller, name, get, sentAt, signed, base) {
+async function operate(api, caller, name, get, sentAt, base) {
   const here = caller.server.server_id;
   const joined = async () => {
     const { upload, count, text: text2 } = readPiece(get, true);
@@ -1716,11 +1850,6 @@ async function operate(api, caller, name, get, sentAt, signed, base) {
       return api.load(caller, readNumber(get("a"), Number.MAX_SAFE_INTEGER, "a"), readNumber(get("z"), Number.MAX_SAFE_INTEGER, "z"));
     case "history":
       return api.history(get("q"));
-    case "owner": {
-      const at = signed.indexOf("&p=");
-      if (!HEX64.test(get("p")) || !HEX32.test(get("k")) || !await verify(api.secrets.pairingSecret, `owner/owner?${signed.slice(0, at)}`, get("p"))) throw new Refusal("auth", WRONG_SECRET);
-      return api.owner(caller, readObject(decodeJson(get("d"), "d")), get("k"));
-    }
     case "leave":
       return api.leave(caller);
     case "remote/open": {
@@ -1732,7 +1861,7 @@ async function operate(api, caller, name, get, sentAt, signed, base) {
     case "remote/cancel":
       return api.cancel(caller, get("c"));
     default:
-      return api.endSession(caller, get("c"), get("steam"));
+      return api.endSession(caller, get("c"));
   }
 }
 var withPage = (answer2, base) => answer2.confirm ? { ...answer2, url: `${base}/confirm?c=${answer2.command.id}` } : answer2;
@@ -1790,10 +1919,7 @@ async function json(api, request, path, search, base) {
     if (refused) throw new Refusal(refused[1], refused[2]);
     return { id: entry.id };
   };
-  const owner = async (what) => {
-    if (!await sameSecret(string("pairing_secret"), api.secrets.pairingSecret)) throw new Refusal("auth", WRONG_SECRET);
-    return api.owner(caller, what, randomId());
-  };
+  const owner = async (action, payload) => withPage(await api.queue(caller, { id: body2.id, action, payload, steam: body2.steam_id, name: body2.actor_name }), base);
   const query = (key, most) => search.has(key) ? readNumber(search.get(key), most, key) : 0;
   if (is("GET", "sync")) {
     const live = caller.server;
@@ -1821,16 +1947,16 @@ async function json(api, request, path, search, base) {
   if (is("GET", "history", ":")) return api.history(parts[1]);
   if (is("POST", "punishments")) return change({ created: now, ...body2, op: "punish" });
   if (is("POST", "punishments", ":", "revoke"))
-    return body2.pairing_secret === void 0 ? change({ ...body2, op: "revoke", punishment: parts[1] }) : owner({ do: "revoke_punishment", punishment: parts[1], reason: body2.reason });
+    return body2.steam_id === void 0 ? change({ ...body2, op: "revoke", punishment: parts[1] }) : owner("revoke_punishment", { punishment: parts[1], reason: body2.reason });
   if (is("POST", "staff")) return change({ scope: "global", ...body2, op: "staff" });
   if (is("DELETE", "staff", ":")) return change({ actor: "console", id: randomId(), ...body2, op: "staff", steam: parts[1], rank: "", scope: "global" });
-  if (is("POST", "servers", ":", "revoke")) return owner({ do: "revoke_server", server: parts[1], window: body2.window ?? "none" });
-  if (is("PATCH", "config")) return owner({ ...body2, do: "config" });
+  if (is("POST", "servers", ":", "revoke")) return owner("revoke_server", { server: parts[1], window: body2.window ?? "none" });
+  if (is("PATCH", "config")) return owner("change_config", body2);
   if (is("POST", "remote-sessions")) {
     const { device } = await api.openSession(caller, string("target_server_id"), string("steam_id"), string("actor_name"));
     return { code: await displayCode(api, device), url: `${base}/steam/link?device=${device}` };
   }
-  if (is("DELETE", "remote-sessions", ":")) return api.endSession(caller, parts[1], "");
+  if (is("DELETE", "remote-sessions", ":")) return api.endSession(caller, parts[1]);
   if (is("POST", "remote-commands")) return withPage(await api.queue(caller, { id: body2.id, session: body2.session_id, action: body2.action, payload: body2.payload, target: body2.target_server_id, steam: body2.steam_id, name: body2.actor_name }), base);
   if (is("DELETE", "remote-commands", ":")) return api.cancel(caller, parts[1]);
   if (is("POST", "remote-commands", ":", "ack")) {
@@ -1896,6 +2022,13 @@ var SqlStore = class {
     ]);
     return { seq: Number(row.seq), inbox: Number(row.inbox ?? 0), active: row.status === "active", watched: Number(row.watched ?? 0) };
   }
+  async signingKey(fresh) {
+    const [, kept] = await this.#db.batch([
+      ["INSERT OR IGNORE INTO network_config (key, value) VALUES ('signing_key', ?1)", fresh],
+      ["SELECT value FROM network_config WHERE key = 'signing_key'"]
+    ]);
+    return String(kept.rows[0].value);
+  }
   async config(defaults) {
     let rows2 = await this.#db.all(["SELECT key, value FROM network_config"]);
     if (!rows2.some((row) => row.key === "host_mode")) {
@@ -1931,6 +2064,10 @@ var SqlStore = class {
   }
   async staff(steamIds) {
     return (await this.#db.all([`${STAFF} WHERE s.steam_id IN (SELECT value FROM json_each(?1))`, JSON.stringify(steamIds)])).map(toStaff);
+  }
+  async undoable(serverId, since) {
+    const [row] = await this.#db.all(["SELECT COUNT(*) AS n FROM punishments WHERE origin_server_id = ?1 AND revoked = 0 AND received_at >= ?2", serverId, since]);
+    return Number(row.n);
   }
   async applied(ids) {
     return (await this.#db.all(["SELECT id FROM audit_log WHERE id IN (SELECT value FROM json_each(?1))", JSON.stringify(ids)])).map((row) => String(row.id));
@@ -2444,7 +2581,7 @@ var index_default = {
   fetch(request, env) {
     network ??= createNetwork({
       store: openD1(env.DB),
-      secrets: { ownerSteamId: env.OWNER_STEAM_ID ?? "", pairingSecret: env.PAIRING_SECRET ?? "", tokenSecret: tokenSecretOr(env.TOKEN_SECRET, env.PAIRING_SECRET ?? "") },
+      secrets: { ownerSteamId: env.OWNER_STEAM_ID ?? "", pairingSecret: env.PAIRING_SECRET ?? "", tokenSecret: env.TOKEN_SECRET ?? "" },
       mode: "cf_free",
       base: (asked) => env.PUBLIC_URL?.replace(/\/+$/, "") || new URL(asked.url).origin
     });

@@ -27,10 +27,11 @@ actions never wait for the backend. While it can't be reached:
 
 1. Start a backend: [on Cloudflare](cloudflare/README.md) or [on your own machine](selfhosted/README.md). It needs two
    values: `OWNER_STEAM_ID` (your 17-digit Steam ID) and `PAIRING_SECRET` (a long random password you type to link a server).
-   Changing the pairing secret later unlinks every server, unless you set the optional `TOKEN_SECRET` before linking the first.
+   Changing the pairing secret later doesn't touch the servers that are linked.
 2. Join your server as its owner. Open the Superuser menu, then **Network**. Enter the address and the pairing secret
    and press **Verify with Steam & Link Server**. A page opens in the Steam overlay: check that it shows the same code as
    the game and sign in. Nobody else's Steam account can link a server, even with the pairing secret.
+   Starting a link is all the pairing secret is good for: every server you type it into could keep it.
 3. Do the same on the next server. The first one linked is the **main server**: network ranks are given and removed
    there. You can choose another one in the Network menu.
 
@@ -52,7 +53,16 @@ network you trust.
   person's rank, but a server that has been taken over can lie about the name. Revoke it: its key stops working with
   the same step that undoes its recent bans.
 - **A server can only undo its own punishments** for the whole network. `/unban` on another server lets the player back in
-  there only. You can undo anything with the pairing secret.
+  there only. The network owner can undo anything.
+- **What only the network owner does is confirmed on a page in the Steam overlay**: removing a server, undoing another server's
+  punishment, changing the network's settings or its main server, ending a remote session between two other servers, and network
+  ranks from a server that isn't the main one. The page says what will happen, with names and numbers. Read it before you press
+  Confirm: any linked server can ask for it, and nothing happens until you confirm it with your own Steam account.
+- **The main server decides who is network staff** and what their ranks may do. Someone who takes it over can make their own Steam
+  account staff of the whole network. Make the server you protect best the main one.
+- **The backend's database is as private as a password.** It holds the key that signs for the servers and for your sign-in. Someone
+  who copies it could act as a server or as you. Set the optional `TOKEN_SECRET` before you link the first server to
+  keep the key out of the database.
 - **Owners are never affected** by a network ban or gag, and being an owner is never shared.
 - **IP bans** are shared as normal bans, without the address.
 - **The first look at an empty server takes a while.** It checks in once a minute (every 2 minutes on Cloudflare), so its panel can
@@ -94,15 +104,10 @@ The game route uses the signing, the picture format, the text rules and the answ
 `pair/start`, which is signed with the pairing secret. Neither ever appears in an address.
 
 A server token is `{server_id}.{64 hex digits}`. The digits are
-`HMAC(TOKEN_SECRET, "superuser/network/server/v1\n" + server_id + "\n" + salt)`. The database holds the salt and the
-SHA-256 of the token, so someone who copies the database can't sign as a server. Without `TOKEN_SECRET` the key is
-`"superuser/network/token-secret/v1\n" + PAIRING_SECRET`. Revoking a server takes effect with the
-same transaction that marks it.
-
-**Owner proof.** Revoking, rolling back, changing the settings and undoing another server's punishment also need the
-pairing secret, typed again for each. The request carries `p`, the last parameter before `n`:
-`HMAC(pairing secret, "owner/{request}?{the parameters before &p=}")`. The parameters include `k`, 32 random hex digits that
-are kept, so the same request can't be sent twice.
+`HMAC(key, "superuser/network/server/v1\n" + server_id + "\n" + salt)`. The key is 32 random bytes that the backend makes on
+first use and keeps in its database, or `TOKEN_SECRET` when that is set. It also signs the sign-in cookies and the forms of the
+pages, and never appears in an answer. Nothing is made from the pairing secret. For each server the database holds the salt and
+the SHA-256 of the token. Revoking a server takes effect with the same transaction that marks it.
 
 Refusals are `{"ok":false,"code":"...","error":"A sentence for people."}`:
 
@@ -217,17 +222,9 @@ missing from its page or replaced by the change, never lost, and storing it twic
 
 `w`, `q` (a Steam ID): every punishment of that player on every server, newest first, at most 200.
 
-### `owner` (with owner proof)
+### `leave`
 
-`d`, base64url of one of:
-
-- `{"do":"revoke_server","server":"...","window":"none|1h|24h|7d|all"}`. The window goes by when a punishment reached the
-  backend, not by the time the server wrote on it. The answer says how many were undone.
-- `{"do":"revoke_punishment","punishment":"...","reason":"..."}`
-- `{"do":"config","host_mode":"...","daily_budget":0,"base_poll_ms":0,"main_server_id":"...","confirm_all":false}`, each
-  optional.
-
-`leave` (`w`, no proof) unlinks the server that sends it.
+`w`. Unlinks the server that sends it.
 
 ### Remote management
 
@@ -270,14 +267,30 @@ A scoped rank counts only for its servers.
 
 **A server's own actions.** With **Confirm local actions with Steam** on, a server sends its own restarts, map changes and
 module switches as commands to itself (`remote/queue` without a session, with `steam` and `name` in `d`). The page then says
-"this server" and only that Steam ID can confirm. The action runs once it is confirmed. In the same way the network owner can
-change a network rank from a server that isn't the main one (`change_staff`): the backend does it once it is confirmed.
+"this server" and only that Steam ID can confirm. The action runs once it is confirmed.
 
-`remote/cancel` (`w`, `c`: a command id) and `remote/end` (`w`, `c`: a session id, `steam`: whose) take things back.
+**What only the network owner does** is asked for in the same way, from any linked server: `remote/queue` without a session, with
+`steam` and `name`. It is refused unless `steam` is `OWNER_STEAM_ID`, which proves nothing yet: it always becomes `waiting`, and
+only that Steam account can confirm it on the page. Then the backend does it, once.
+
+| action | payload | the page also shows |
+|---|---|---|
+| `revoke_server` | `{"server":"...","window":"none\|1h\|24h\|7d\|all"}` | how many punishments it undoes |
+| `revoke_punishment` | `{"punishment":"...","reason":"..."}` | the player, what it was given for, and by whom |
+| `change_config` | `{"host_mode":"...","daily_budget":0,"base_poll_ms":0,"main_server_id":"...","confirm_all":false}`, each optional | each setting's old and new value |
+| `change_staff` | `{"steam","name","rank","scope","servers"}` | the servers it counts on |
+| `end_session` | `{"session":"..."}` | whose, from where to where |
+
+The window goes back from the moment it was asked for, and by when a punishment reached the backend, not by the time the server
+wrote on it.
+
+`remote/cancel` (`w`, `c`: a command id) takes a command back that was sent from or to this server. `remote/end` (`w`, `c`: a session
+id) ends a session from or to this server.
 
 ### JSON route
 
-`Authorization: Bearer {server_token}`. Bodies and answers are JSON. Owner actions carry `pairing_secret` in the body.
+`Authorization: Bearer {server_token}`. Bodies and answers are JSON. What only the network owner does carries `id steam_id
+actor_name` in the body and answers `confirm` and the `url` of its page.
 
 | request | |
 |---|---|
@@ -287,14 +300,14 @@ change a network rank from a server that isn't the main one (`change_staff`): th
 | `POST /sync` | everything `sync` can do: `since inbox wait list looks beat batch` |
 | `GET /load?from=&to=` | as `load` |
 | `POST /punishments` | one `punish` |
-| `POST /punishments/:id/revoke` | `id reason actor actor_name`, or `pairing_secret` and `reason` to undo another server's |
+| `POST /punishments/:id/revoke` | `id reason actor actor_name`; with `id steam_id actor_name reason` another server's, on the page |
 | `POST /staff`, `DELETE /staff/:steam_id` | one `staff` |
-| `POST /servers/:id/revoke` | `pairing_secret window` |
+| `POST /servers/:id/revoke` | `id steam_id actor_name window`, on the page |
 | `GET /servers` | the servers with their live state |
 | `GET /history/:steam_id` | |
-| `PATCH /config` | `pairing_secret` and the settings |
+| `PATCH /config` | `id steam_id actor_name` and the settings, on the page |
 | `POST /remote-sessions`, `DELETE /remote-sessions/:id` | `target_server_id steam_id actor_name` |
-| `POST /remote-commands`, `DELETE /remote-commands/:id` | `id session_id action payload` |
+| `POST /remote-commands`, `DELETE /remote-commands/:id` | `id session_id action payload`, or `id steam_id actor_name action payload` without a session |
 | `POST /remote-commands/:id/ack` | `status message` |
 
 ### Pages
@@ -318,6 +331,8 @@ this server and undo its bans", so another database needs three things and no ch
 
 Rules that differ between databases and are easy to get wrong:
 
+- **One signing key.** `signingKey` keeps the first key it is given and answers that one ever after, also when two backends start on
+  an empty database at the same moment: insert if missing, then read.
 - **Atomic.** Methods marked ATOMIC happen entirely or not at all, also against each other. `apply` must check that the
   server is still active inside the same transaction: otherwise a batch on its way could land after its server was revoked
   and rolled back.

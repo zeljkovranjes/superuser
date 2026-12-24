@@ -165,7 +165,7 @@ public sealed class SUNetOptions : Sandbox.UI.Panel
 			_fill.SetClass( "high", share >= 80.0 );
 			_used.Text = $"{network.Used:N0} of {network.Budget:N0} requests used today" + (share >= 80.0 ? ". Servers ask less often until midnight UTC." : "");
 		}
-		var why = !_section.Data.IsOwner() ? "Only this server's owners can do that." : !network.Online ? "The network can't be reached." : Changed() == "" ? "Nothing changed." : "";
+		var why = !_section.Network.IsNetworkOwner ? "Only the network owner can do that." : !network.Online ? "The network can't be reached." : Changed() == "" ? "Nothing changed." : "";
 		_save.SetEnabled( why == "", SuperuserLocale.Text( why ) );
 	}
 
@@ -190,8 +190,8 @@ public sealed class SUNetOptions : Sandbox.UI.Panel
 		var modal = SuperuserModal.Open( _section.Body, "sm", SuperuserLocale.Text( "Save for the Network" ), "" );
 		modal.StyleSheet.Load( "/Code/UI/Network/SUNet.scss" );
 		SUNetWords.Text( modal.Body, "This changes it for every linked server.", "modal-text" );
-		System.Func<string, string> line = secret => "network config " + change + " " + secret;
-		_section.AskSecret( modal, SuperuserLocale.Text( "Save" ), "primary", line );
+		System.Func<string> line = () => "network config " + change;
+		_section.AskOwner( modal, SuperuserLocale.Text( "Save" ), "primary", line );
 	}
 
 	void Unlink()

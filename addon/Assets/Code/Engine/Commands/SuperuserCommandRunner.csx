@@ -220,7 +220,7 @@ public static class SuperuserCommandRunner
 	{
 		// storage connect carries an access key: the audit and journal keep the action and the address's origin only
 		if ( dispatch.Command is not null && dispatch.Command.Name == "storage" ) arguments = SuperuserRemoteAddress.AuditArguments( arguments );
-		// network link, revoke, undo and config carry the pairing secret
+		// network link carries the pairing secret
 		if ( dispatch.Command is not null && dispatch.Command.Name == "network" ) arguments = SUNetCommand.AuditArguments( arguments );
 		// Review notes are private to the anticheat team, including when a request is denied.
 		if ( dispatch.Command is not null && (dispatch.Command.Name == "acreview" || dispatch.Command.PrivateArguments) ) arguments = "";

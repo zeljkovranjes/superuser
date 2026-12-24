@@ -57,9 +57,11 @@ docker compose exec network node -e "new (require('node:sqlite').DatabaseSync)('
 docker compose cp network:/data/backup.db .
 ```
 
-The file holds bans, names, reasons and staff, but nothing that can sign as a server. Keep `.env` separately: without the same
-secrets every server has to be linked again. The servers' keys are made from `TOKEN_SECRET`, or from `PAIRING_SECRET` while
-that isn't set: changing the one they are made from unlinks every server.
+Keep the copy as private as a password. Besides bans, names, reasons and staff it holds the key that signs for your servers and for
+your sign-in, so restoring it brings the linked servers back too.
+
+To keep that key out of the database, set `TOKEN_SECRET` in `.env` before you link the first server, and keep a copy of it somewhere
+else: adding, changing or losing it later unlinks every server. `PAIRING_SECRET` can be changed at any time; linked servers stay linked.
 
 ## Another database
 

@@ -3,7 +3,7 @@ public sealed class SUNetJob
 {
 	public int Number { get; set; }
 	public string Actor { get; set; } = "";
-	/// <summary>link, unlink, owner, history or remote.</summary>
+	/// <summary>link or unlink.</summary>
 	public string Kind { get; set; } = "";
 	/// <summary>pending, ok or failed.</summary>
 	public string State { get; set; } = "pending";
@@ -11,5 +11,4 @@ public sealed class SUNetJob
 	/// <summary>A page to open in the Steam overlay, "" for none.</summary>
 	public string Url { get; set; } = "";
 	public string Code { get; set; } = "";
-	public Action<SUNetReply> Done { get; set; }
 }

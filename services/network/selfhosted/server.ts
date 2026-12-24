@@ -2,7 +2,6 @@
 
 import { createServer } from "node:http";
 import { createNetwork, type NetworkOptions } from "../src/route.ts";
-import { tokenSecretOr } from "../src/token.ts";
 import { ADAPTERS } from "./adapters.ts";
 
 const MOST_BODY_BYTES = 600_000;
@@ -15,7 +14,7 @@ export async function serve(env: Record<string, string | undefined>, more: Parti
   const base = (env.PUBLIC_URL || `http://localhost:${port}`).replace(/\/+$/, "");
   const network = createNetwork({
     store: await open(env.DATABASE_URL || ""),
-    secrets: { ownerSteamId: env.OWNER_STEAM_ID || "", pairingSecret: env.PAIRING_SECRET || "", tokenSecret: tokenSecretOr(env.TOKEN_SECRET, env.PAIRING_SECRET || "") },
+    secrets: { ownerSteamId: env.OWNER_STEAM_ID || "", pairingSecret: env.PAIRING_SECRET || "", tokenSecret: env.TOKEN_SECRET || "" },
     mode: "self_hosted",
     base: () => base,
     ...more,

@@ -36,7 +36,7 @@ export const STEAM: Steam = {
 
 /** Six digits to compare by eye. They prove nothing. */
 export async function displayCode(api: Api, device: string): Promise<string> {
-  const mac = await hmacHex(api.secrets.tokenSecret, `superuser/network/code/v1\n${device}`);
+  const mac = await hmacHex(await api.key(), `superuser/network/code/v1\n${device}`);
   return (Number.parseInt(mac.slice(0, 12), 16) % 1_000_000).toString().padStart(6, "0");
 }
 
@@ -82,18 +82,18 @@ export class Pages {
   async #login(request: Request, base: string): Promise<string> {
     const match = /^(\d{17})\.(\d{13})\.([0-9a-f]{64})$/.exec(this.#read(request, base, "SuperuserLogin"));
     if (!match || Number(match[2]) <= this.#api.now()) return "";
-    return (await verify(this.#api.secrets.tokenSecret, `superuser/network/login/v1\n${match[1]}\n${match[2]}`, match[3])) ? match[1] : "";
+    return (await verify(await this.#api.key(), `superuser/network/login/v1\n${match[1]}\n${match[2]}`, match[3])) ? match[1] : "";
   }
 
   async #loginCookie(base: string, steam: string): Promise<string> {
     const until = this.#api.now() + LOGIN_MS;
-    const mac = await hmacHex(this.#api.secrets.tokenSecret, `superuser/network/login/v1\n${steam}\n${until}`);
+    const mac = await hmacHex(await this.#api.key(), `superuser/network/login/v1\n${steam}\n${until}`);
     return this.#cookie(base, "SuperuserLogin", `${steam}.${until}.${mac}`, LOGIN_MS / 1000);
   }
 
   /** The form's token belongs to this browser and this one thing. */
   async #formToken(flow: string, about: string): Promise<string> {
-    return hmacHex(this.#api.secrets.tokenSecret, `superuser/network/form/v1\n${flow}\n${about}`);
+    return hmacHex(await this.#api.key(), `superuser/network/form/v1\n${flow}\n${about}`);
   }
 
   async #checkForm(request: Request, base: string, about: string): Promise<void> {
@@ -101,7 +101,7 @@ export class Pages {
     const type = request.headers.get("content-type") ?? "";
     const body = /^application\/x-www-form-urlencoded(?:;|$)/i.test(type) ? (await request.text()).slice(0, 200) : "";
     const sent = /^csrf=([0-9a-f]{64})$/.exec(body)?.[1];
-    if (request.headers.get("origin") !== new URL(base).origin || !HEX32.test(flow) || !sent || !(await verify(this.#api.secrets.tokenSecret, `superuser/network/form/v1\n${flow}\n${about}`, sent)))
+    if (request.headers.get("origin") !== new URL(base).origin || !HEX32.test(flow) || !sent || !(await verify(await this.#api.key(), `superuser/network/form/v1\n${flow}\n${about}`, sent)))
       throw new Refusal("denied", "This page is out of date. Open it again from the game.");
   }
 
@@ -277,14 +277,14 @@ export class Pages {
         what,
         lines: [
           ...details,
-          ["On", local && command.action !== "change_staff" ? `This server: ${target}` : target],
+          ["On", local ? `This server: ${target}` : target],
           ["Asked from", origin],
           ["By", `${command.actor_name} (${command.actor_steam_id})`],
           ["Time left", left >= 60 ? `${Math.floor(left / 60)} min ${left % 60} s` : `${left} s`],
         ],
         action: `${base}/confirm?c=${id}`,
         csrf: await this.#formToken(flow, `confirm ${id} ${command.actor_steam_id}`),
-        danger: command.action === "restart_server",
+        danger: command.action === "restart_server" || command.action === "revoke_server",
       },
       200,
       [cookie],

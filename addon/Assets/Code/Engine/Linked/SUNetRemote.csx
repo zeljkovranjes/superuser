@@ -156,7 +156,7 @@ public sealed class SUNetRemote
 		}
 		if ( act == "end" )
 		{
-			state.Network.Sync.Ask( "remote/end", "&c=" + Hex( SUNetJson.Text( message, "id" ) ) + "&steam=" + steamId, "remote:end" );
+			EndSession( state, host, caller, steamId, SUNetJson.Text( message, "id" ) );
 			return;
 		}
 		var id = SUNetJson.Text( message, "view" );
@@ -185,8 +185,6 @@ public sealed class SUNetRemote
 		else if ( act == "ask" ) PassOn( state, host, caller, view, SUNetJson.Text( message, "body" ) );
 		else if ( act == "run" ) Run( state, host, caller, view, message );
 	}
-
-	static string Hex( string id ) => SuperuserRemoteConfig.IsId( id ) ? id : "";
 
 	static string Sections( JsonObject message )
 	{
@@ -244,7 +242,31 @@ public sealed class SUNetRemote
 	{
 		for ( var i = 0; i < _sessions.Count; i++ )
 			if ( _sessions[i] is JsonObject session && SUNetJson.Text( session, "steam_id" ) == steamId && SUNetJson.Text( session, "target" ) == server )
-				state.Network.Sync.Ask( "remote/end", "&c=" + SUNetJson.Text( session, "id" ) + "&steam=" + steamId, "remote:end" );
+				state.Network.Sync.Ask( "remote/end", "&c=" + SUNetJson.Text( session, "id" ), "remote:end" );
+	}
+
+	// One of the network owner's list, or their own. A session between two other servers needs the owner's confirmation page:
+	// those servers can't know who asks here
+	void EndSession( SuperuserHostState state, SuperuserHost host, Connection caller, string steamId, string id )
+	{
+		var owner = steamId == state.Network.Book.Rules.Owner;
+		foreach ( var list in new JsonArray[] { _sessions, _allSessions } )
+			for ( var i = 0; i < list.Count; i++ )
+			{
+				if ( list[i] is not JsonObject session || SUNetJson.Text( session, "id" ) != id ) continue;
+				if ( !owner && SUNetJson.Text( session, "steam_id" ) != steamId ) return;
+				if ( SUNetJson.Text( session, "origin" ) == state.Network.Here || SUNetJson.Text( session, "target" ) == state.Network.Here )
+				{
+					state.Network.Sync.Ask( "remote/end", "&c=" + id, "remote:end" );
+					return;
+				}
+				var payload = new JsonObject();
+				payload["session"] = JsonValue.Create( id );
+				payload["name"] = JsonValue.Create( SUNetJson.Text( session, "name" ) );
+				var asked = ForOwner( state, steamId, "end_session", payload );
+				if ( asked.Outcome != "success" ) state.Notify( host, caller, asked.Message );
+				return;
+			}
 	}
 
 	// Pages go to the other server, except logs: the network's log is already here
@@ -624,8 +646,23 @@ public sealed class SUNetRemote
 		return problem != "" ? SuperuserCommandResult.Refused( "unsupported", problem ) : SuperuserCommandResult.Success( "Confirm it on the page that opens in the Steam overlay. Nothing happened yet." );
 	}
 
-	/// <summary>A network rank changed by the network owner on a server that isn't the main one: the backend does it once confirmed.</summary>
-	public SuperuserCommandResult ChangeStaff( SuperuserHostState state, SuperuserHost host, string actor, SUNetStaff staff )
+	/// <summary>
+	/// What only the network owner does, for every server. This server's word isn't enough for it: the backend does it once the
+	/// owner pressed Confirm on the page, signed in with their Steam account.
+	/// </summary>
+	public SuperuserCommandResult ForOwner( SuperuserHostState state, string actor, string action, JsonObject payload )
+	{
+		if ( actor == SuperuserRankResolver.Console ) return SuperuserCommandResult.Refused( "unsupported", "Join as the network owner and do it there: the page to confirm it opens in your Steam overlay." );
+		if ( actor != state.Network.Book.Rules.Owner ) return SuperuserCommandResult.Refused( "denied", "Only the network owner can do that." );
+		var order = new SUNetOrder { Id = Guid.NewGuid().ToString( "N" ), SteamId = actor, Server = state.Network.Here, Action = action, Payload = payload };
+		order.Name = SuperuserMenuJson.Name( state, actor );
+		var problem = Give( state, order );
+		order.ServerName = "Whole network";
+		return problem != "" ? SuperuserCommandResult.Refused( "unsupported", problem ) : SuperuserCommandResult.Success( "Confirm it on the page that opens in the Steam overlay. Nothing happened yet." );
+	}
+
+	/// <summary>A network rank changed by the network owner on a server that isn't the main one.</summary>
+	public SuperuserCommandResult ChangeStaff( SuperuserHostState state, string actor, SUNetStaff staff )
 	{
 		var payload = new JsonObject();
 		payload["steam"] = JsonValue.Create( staff.SteamId );
@@ -633,10 +670,7 @@ public sealed class SUNetRemote
 		payload["rank"] = JsonValue.Create( staff.Rank );
 		payload["scope"] = JsonValue.Create( staff.Scoped ? "scoped" : "global" );
 		payload["servers"] = SuperuserJson.TextArray( staff.Servers );
-		var order = new SUNetOrder { Id = Guid.NewGuid().ToString( "N" ), SteamId = actor, Server = state.Network.Here, Action = "change_staff", Payload = payload };
-		order.Name = SuperuserMenuJson.Name( state, actor );
-		var problem = Give( state, order );
-		return problem != "" ? SuperuserCommandResult.Refused( "unsupported", problem ) : SuperuserCommandResult.Success( "Confirm it on the page that opens in the Steam overlay. This isn't the main server." );
+		return ForOwner( state, actor, "change_staff", payload );
 	}
 
 	// ---- What the menu shows of it
@@ -682,7 +716,7 @@ public sealed class SUNetRemote
 			row["name"] = JsonValue.Create( SUNetJson.Text( command, "actor_name" ) );
 			row["to"] = JsonValue.Create( SUNetMenu.Name( state.Network, SUNetJson.Text( command, "target" ) ) );
 			row["state"] = JsonValue.Create( SUNetJson.Text( command, "status" ) );
-			row["text"] = JsonValue.Create( SUNetRemoteRules.Describe( SUNetJson.Text( command, "action" ), SuperuserRemoteReply.Field( command, "payload" ) as JsonObject ?? new JsonObject() ) );
+			row["text"] = JsonValue.Create( SUNetJson.Text( command, "text" ) );
 			commands.Add( row );
 		}
 		json["commands"] = commands;

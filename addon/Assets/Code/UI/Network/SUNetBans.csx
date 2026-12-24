@@ -159,7 +159,7 @@ public sealed class SUNetBans : Sandbox.UI.Panel
 			System.Action here = () => { if ( _section.Run( lift + " " + steamId, "" ) != 0 ) modal.Close(); };
 			modal.AddAction( SuperuserLocale.Text( "Lift on This Server Only" ), "secondary", here ).SetEnabled( canLift, SuperuserLocale.Text( "Your rank can't lift this." ) );
 		}
-		if ( !_section.Data.IsOwner() ) return;
+		if ( !_section.Network.IsNetworkOwner ) return;
 		System.Action undo = () => { modal.Close(); Undo( id, name == "" ? steamId : name, kind ); };
 		modal.AddAction( SuperuserLocale.Text( "Revoke Everywhere" ), "destructive", undo ).SetEnabled( _section.Network.Online, SuperuserLocale.Text( "The network can't be reached." ) );
 	}
@@ -168,10 +168,10 @@ public sealed class SUNetBans : Sandbox.UI.Panel
 	{
 		var modal = SuperuserModal.Open( _section.Body, "md", SuperuserLocale.Text( "Revoke Everywhere" ) + ": " + name, "" );
 		modal.StyleSheet.Load( "/Code/UI/Network/SUNet.scss" );
-		SUNetWords.Text( modal.Body, "Another server made this one, so only the network owner can undo it for every server.", "modal-text" );
+		SUNetWords.Text( modal.Body, "Another server made this one. This undoes it on every server.", "modal-text" );
 		var reason = SearchInput.Plain( modal.Body, SuperuserLocale.Text( "Reason (optional)" ), "", SuperuserModerationRecord.MaximumReasonLength );
-		System.Func<string, string> line = secret => "network undo " + id + " " + secret + ((reason.Text ?? "").Trim() == "" ? "" : " " + SuperuserMenuLines.Quote( reason.Text.Trim() ));
-		_section.AskSecret( modal, SuperuserLocale.Text( "Revoke Everywhere" ), "destructive danger", line );
+		System.Func<string> line = () => "network undo " + id + ((reason.Text ?? "").Trim() == "" ? "" : " " + SuperuserMenuLines.Quote( reason.Text.Trim() ));
+		_section.AskOwner( modal, SuperuserLocale.Text( "Revoke Everywhere" ), "destructive danger", line );
 	}
 
 	public static void Line( SuperuserModal modal, string name, string value )

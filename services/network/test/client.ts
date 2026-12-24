@@ -7,7 +7,8 @@ import { createNetwork } from "../src/route.ts";
 import type { Steam } from "../src/steam.ts";
 
 export const OWNER = "76561198000000001";
-export const SECRETS = { ownerSteamId: OWNER, pairingSecret: "pairing-secret-for-tests", tokenSecret: "token-secret-for-tests-0123456789abcdef" };
+/** Without TOKEN_SECRET, as most people set it up. */
+export const SECRETS = { ownerSteamId: OWNER, pairingSecret: "pairing-secret-for-tests", tokenSecret: "" };
 export const BASE = "https://network.test";
 const STEAM_PAGE = "https://steam.test/openid/login";
 const START = Date.parse("2026-12-23T12:00:00Z");
@@ -206,7 +207,8 @@ export abstract class Linked {
   abstract change(change: Json): Promise<void>;
   abstract load(from?: number, to?: number): Promise<Json>;
   abstract history(steam: string): Promise<Json>;
-  abstract owner(what: Json, secret?: string): Promise<Json>;
+  /** Asks for something only the network owner does. Answers the page's address. */
+  abstract ask(action: string, payload: Json, steam?: string): Promise<Json>;
   abstract openSession(target: string, steam: string): Promise<Json>;
   abstract queue(command: Json): Promise<Json>;
   abstract ack(id: string, status: string, message?: string): Promise<void>;
@@ -222,6 +224,14 @@ export abstract class Linked {
     await browser.press();
     if (!/is linked/.test(browser.html)) throw new Error(`not linked: ${browser.html}`);
     return this;
+  }
+  /** Asks for it and has the network owner confirm it. Answers the command as it ended. */
+  async owner(action: string, payload: Json): Promise<Json> {
+    const { url, command } = await this.ask(action, payload);
+    const browser = new Browser(this.world, OWNER);
+    await browser.open(url);
+    if (!/Confirmed/.test(await browser.press())) throw new Error(`not confirmed: ${browser.html}`);
+    return (await this.world.store.command(command.id))!;
   }
   /** Opens a remote session with the Steam sign-in and answers its id. */
   async session(target: Linked, steam = OWNER, browser = new Browser(this.world, steam)): Promise<string> {
@@ -285,12 +295,8 @@ export class GameServer extends Linked {
   history(steam: string) {
     return this.get("history", [["w", this.id], ["q", steam]]);
   }
-  ownerParams(what: Json, secret = SECRETS.pairingSecret, nonce = hex()): [string, string][] {
-    const params: [string, string][] = [["w", this.id], ["d", b64(what)], ["k", nonce]];
-    return [...params, ["p", hmac(secret, `owner/owner?${params.map(([k, v]) => `${k}=${v}`).join("&")}`)]];
-  }
-  owner(what: Json, secret = SECRETS.pairingSecret) {
-    return this.get("owner", this.ownerParams(what, secret));
+  ask(action: string, payload: Json, steam = OWNER) {
+    return this.queue({ id: randomUUID(), action, payload, steam, name: "Owner" });
   }
   openSession(target: string, steam: string) {
     return this.get("remote/open", [["w", this.id], ["to", target], ["steam", steam], ["name", b64("Staff")]]);
@@ -305,7 +311,7 @@ export class GameServer extends Linked {
     await this.get("remote/cancel", [["w", this.id], ["c", id]]);
   }
   async endSession(id: string) {
-    await this.get("remote/end", [["w", this.id], ["c", id], ["steam", "-"]]);
+    await this.get("remote/end", [["w", this.id], ["c", id]]);
   }
 }
 
@@ -348,11 +354,12 @@ export class Tool extends Linked {
   history(steam: string) {
     return this.call("GET", `/history/${steam}`);
   }
-  owner({ do: what, ...rest }: Json, secret = SECRETS.pairingSecret) {
-    const body = { ...rest, pairing_secret: secret };
-    if (what === "revoke_server") return this.call("POST", `/servers/${rest.server}/revoke`, body);
-    if (what === "revoke_punishment") return this.call("POST", `/punishments/${rest.punishment}/revoke`, body);
-    return this.call("PATCH", "/config", body);
+  ask(action: string, payload: Json, steam = OWNER) {
+    const body = { ...payload, id: randomUUID(), steam_id: steam, actor_name: "Owner" };
+    if (action === "revoke_server") return this.call("POST", `/servers/${payload.server}/revoke`, body);
+    if (action === "revoke_punishment") return this.call("POST", `/punishments/${payload.punishment}/revoke`, body);
+    if (action === "change_config") return this.call("PATCH", "/config", body);
+    return this.queue({ id: body.id, action, payload, steam, name: "Owner" });
   }
   openSession(target: string, steam: string) {
     return this.call("POST", "/remote-sessions", { target_server_id: target, steam_id: steam, actor_name: "Staff" });

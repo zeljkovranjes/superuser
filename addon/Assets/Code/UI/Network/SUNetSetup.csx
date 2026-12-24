@@ -37,6 +37,7 @@ public sealed class SUNetSetup : Sandbox.UI.Panel
 		_secret = secret.AddChild( new SuperuserSecretField() );
 		_secret.Placeholder = SuperuserLocale.Text( "The PAIRING_SECRET of your backend" );
 		secret.AddChild( new SuperuserRevealButton( _secret ) );
+		SUNetWords.Text( _form, "Only starts the link. You then sign in with your own Steam account, and everything you change for the whole network later is confirmed with it too.", "net-hint" );
 		_remote = SUNetOptions.Toggle( _form, _section, SUNetSettings.Remote, "Remote management", "Your network staff can manage this server from the others. Off isolates it: only bans and ranks sync." );
 		_local = SUNetOptions.Toggle( _form, _section, SUNetSettings.AllowLocal, "Allow Local/LAN Network Host", "For a backend on this machine or your own network. Other addresses than localhost also need the server started with -allowlocalhttp." );
 		System.Action link = Link;

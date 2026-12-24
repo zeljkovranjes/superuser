@@ -1,4 +1,4 @@
-// Server tokens and everything else that is derived from the two secrets.
+// Server tokens and the settings a backend needs.
 
 import { hmacHex, verify } from "../../storage/cloudflare-d1/src/sign.ts";
 
@@ -6,7 +6,9 @@ const encoder = new TextEncoder();
 
 export interface Secrets {
   ownerSteamId: string;
+  /** Good for one thing: asking to link a server. Every server it was typed into may know it, so nothing is made from it. */
   pairingSecret: string;
+  /** Optional, "" for none: signs in place of the key in the database (Api.key). */
   tokenSecret: string;
 }
 
@@ -29,23 +31,15 @@ export async function sha256Hex(text: string): Promise<string> {
   return Array.from(hash, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-export async function deriveToken(tokenSecret: string, serverId: string, salt: string): Promise<string> {
-  return `${serverId}.${await hmacHex(tokenSecret, `superuser/network/server/v1\n${serverId}\n${salt}`)}`;
-}
-
-/**
- * The secret the servers' keys are made with. Without one of its own it comes from the pairing secret, behind a fixed text so
- * that the two never sign the same thing. Then changing the pairing secret unlinks every server.
- */
-export function tokenSecretOr(given: string | undefined, pairingSecret: string): string {
-  return given || (pairingSecret && `superuser/network/token-secret/v1\n${pairingSecret}`);
+export async function deriveToken(key: string, serverId: string, salt: string): Promise<string> {
+  return `${serverId}.${await hmacHex(key, `superuser/network/server/v1\n${serverId}\n${salt}`)}`;
 }
 
 /** Why the backend's settings can't be used, or null. */
 export function secretsProblem(secrets: Secrets): string | null {
   if (!/^\d{17}$/.test(secrets.ownerSteamId)) return "OWNER_STEAM_ID is missing or isn't a 17-digit Steam ID.";
   if (secrets.pairingSecret.length < 16 || secrets.pairingSecret.length > 128) return "PAIRING_SECRET is missing or isn't 16 to 128 characters.";
-  if (secrets.tokenSecret.length < 32) return "TOKEN_SECRET is missing or shorter than 32 characters.";
+  if (secrets.tokenSecret !== "" && secrets.tokenSecret.length < 32) return "TOKEN_SECRET is shorter than 32 characters. Leave it out to let the backend make its own.";
   if (secrets.tokenSecret === secrets.pairingSecret) return "TOKEN_SECRET and PAIRING_SECRET must be different.";
   return null;
 }

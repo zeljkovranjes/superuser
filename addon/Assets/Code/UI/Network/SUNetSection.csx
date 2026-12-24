@@ -143,31 +143,16 @@ public sealed class SUNetSection : SuperuserMenuSection
 		return request;
 	}
 
-	/// <summary>Asks for the pairing secret, typed again for every owner action, and what comes with it.</summary>
-	public void AskSecret( SuperuserModal modal, string label, string kind, System.Func<string, string> line )
+	/// <summary>
+	/// The end of a window for something only the network owner does: it says that a page opens, and its button asks for it
+	/// with the line of that moment.
+	/// </summary>
+	public void AskOwner( SuperuserModal modal, string label, string kind, System.Func<string> line )
 	{
-		SUNetWords.Text( modal.Body, "Pairing secret", "net-label" );
-		var row = modal.Body.AddChild<Sandbox.UI.Panel>( "key-reveal" );
-		var secret = row.AddChild( new SuperuserSecretField() );
-		row.AddChild( new SuperuserRevealButton( secret ) );
-		secret.Placeholder = SuperuserLocale.Text( "Typed again each time and never kept" );
+		SUNetWords.Text( modal.Body, "A confirmation page opens in the Steam overlay and says what will happen. Nothing is done until you confirm it there with your Steam account.", "net-hint" );
 		System.Action cancel = modal.Close;
 		modal.AddAction( SuperuserLocale.Text( "Cancel" ), "secondary", cancel );
-		var request = 0;
-		System.Action submit = () =>
-		{
-			if ( request != 0 ) return;
-			if ( secret.Secret.Length < 16 )
-			{
-				secret.AddClass( "invalid" );
-				secret.Focus();
-				return;
-			}
-			request = RunSecret( line( SuperuserMenuLines.Quote( secret.Secret ) ) );
-			secret.Forget();
-			modal.Close();
-		};
+		System.Action submit = () => { if ( Run( line(), "" ) != 0 ) modal.Close(); };
 		modal.AddAction( label, kind, submit );
-		secret.Focus();
 	}
 }
