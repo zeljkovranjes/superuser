@@ -24,11 +24,13 @@ public static class SuperuserPunishActions
 		if ( step.Kind == SuperuserModerationKind.VoiceGag && (adapter is null || !adapter.CanGag()) && !Sandbox.Platform.Chat.Enabled )
 			return SuperuserCommandResult.Refused( "unsupported", "This game has no chat or voice gag Superuser can enforce." );
 
-		var note = arguments.Has( "note" ) ? arguments.Text( "note" ).Trim() : "";
+		var typed = arguments.Has( "note" ) ? arguments.Text( "note" ) : "";
+		var here = SUNetScope.Here( typed );
+		var note = SUNetScope.Strip( typed );
 		var reason = Fit( note == "" ? template.Reason : $"{template.Reason}: {note}" );
 		var applied = step.Kind == SuperuserModerationKind.Warn
-			? SuperuserModerationActions.WarnFor( state, host, actor, target, reason, template.Id, step.Points )
-			: SuperuserModerationActions.Apply( state, host, actor, target, step, reason, template.Id );
+			? SuperuserModerationActions.WarnFor( state, host, actor, target, reason, template.Id, step.Points, here )
+			: SuperuserModerationActions.Apply( state, host, actor, target, step, reason, template.Id, here );
 		var message = decision.Reason + "\n" + applied.Message;
 		if ( applied.Outcome != "success" ) return new SuperuserCommandResult( applied.Outcome, message );
 		if ( step.Kind == SuperuserModerationKind.Ban ) return SuperuserCommandResult.Undoable( message, $"unban {target} Undo of /punish {id}" );

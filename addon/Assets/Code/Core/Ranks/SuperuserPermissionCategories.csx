@@ -7,6 +7,7 @@ public static class SuperuserPermissionCategories
 		if ( key.StartsWith( "admin.players" ) || key.StartsWith( "admin.reports" ) ) return "Players";
 		if ( key.StartsWith( "admin.ranks" ) || key.StartsWith( "admin.permissions" ) ) return "Ranks";
 		if ( key.StartsWith( "admin.settings" ) || key.StartsWith( "admin.modules" ) || key.StartsWith( "admin.storage" ) ) return "Server";
+		if ( key.StartsWith( "network." ) ) return "Network";
 		if ( key.StartsWith( "admin." ) ) return "Moderation";
 		var dot = key.IndexOf( '.' );
 		if ( dot <= 0 ) return "General";

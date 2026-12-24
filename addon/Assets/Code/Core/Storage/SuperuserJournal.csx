@@ -159,6 +159,9 @@ public sealed class SuperuserJournal
 	/// </summary>
 	public string Commit( SuperuserStore store, SuperuserJournalChange change ) => Write( store, change, null );
 
+	/// <summary>Two changes in one file: after a crash both are replayed or neither.</summary>
+	public string CommitBoth( SuperuserStore store, SuperuserJournalChange change, SuperuserJournalChange also ) => Write( store, change, null, also );
+
 	/// <summary>Writes the command's intent alone, before a handler whose effects Superuser can't journal runs.</summary>
 	public string WriteIntent( SuperuserStore store ) => _intentWritten ? null : Write( store, null, null );
 
@@ -241,14 +244,14 @@ public sealed class SuperuserJournal
 		if ( failed > 0 ) _warnings.Add( $"{failed} journal file(s) in {Folder}/ couldn't be deleted (first {first}); the next start tries again. They are never replayed." );
 	}
 
-	string Write( SuperuserStore store, SuperuserJournalChange change, SuperuserAuditEntry outcome )
+	string Write( SuperuserStore store, SuperuserJournalChange change, SuperuserAuditEntry outcome, SuperuserJournalChange also = null )
 	{
 		var refused = Refusal( store.JournalLimit() );
 		if ( refused is not null ) return refused;
 		string text;
 		try
 		{
-			text = Text( change, outcome );
+			text = Text( change, outcome, also );
 		}
 		catch ( Exception e )
 		{
@@ -292,12 +295,13 @@ public sealed class SuperuserJournal
 		return $"{_waiting.Count} changes are still waiting to be saved; try again once saving catches up.";
 	}
 
-	string Text( SuperuserJournalChange change, SuperuserAuditEntry outcome )
+	string Text( SuperuserJournalChange change, SuperuserAuditEntry outcome, SuperuserJournalChange also )
 	{
 		var data = new JsonObject();
 		if ( _intent is not null && !_intentWritten ) data["intent"] = SuperuserAuditFormat.WriteEntry( _intent );
 		var changes = new JsonArray();
 		if ( change is not null ) changes.Add( change.Write() );
+		if ( also is not null ) changes.Add( also.Write() );
 		data["changes"] = changes;
 		if ( outcome is not null ) data["outcome"] = SuperuserAuditFormat.WriteEntry( outcome );
 		return SuperuserDocumentFormat.Write( new SuperuserDocument( Kind, Schema, _sequence, data ) );

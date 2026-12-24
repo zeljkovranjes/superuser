@@ -31,6 +31,11 @@ public static class SuperuserMenuPermissionText
 			case "admin.settings.edit": return "Change every server setting.";
 			case "admin.prefixes.manage": return "Manage name prefixes.";
 			case "admin.ranks.manage": return "Give and take ranks below your own.";
+			case "network.ban_global": return "Ban, gag and warn on every linked server, not only this one. The main server decides which ranks can.";
+			case "network.manage": return "Open the Network section and, on the main server, give network ranks.";
+			case "network.remote_view": return "Look at other linked servers. The main server decides which ranks can.";
+			case "network.remote_manage": return "Manage other linked servers: players, map, modules, settings and ranks. Needs a Steam sign-in.";
+			case "network.remote_restart": return "Restart other linked servers. Each restart is confirmed with Steam.";
 			case "admin.modules.manage": return "Turn modules on and off.";
 		}
 

@@ -16,6 +16,8 @@ public sealed class SuperuserRemoteRequest
 	/// <summary>The change number it carries, else 0.</summary>
 	public long U { get; set; }
 	public string Answer { get; set; } = "";
+	/// <summary>When its sender made it (the sender's clock), for one that needs to know.</summary>
+	public double Started { get; set; }
 	/// <summary>Host-observed time from starting the request to receiving the response, excluding the send queue.</summary>
 	public int LatencyMs { get; set; } = -1;
 }

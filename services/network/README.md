@@ -137,8 +137,7 @@ One request sends changes and receives them.
 | `s` | cursor: the last `seq` this server has |
 | `x` | the last `inbox` number it has, or `-1` to ask for the inbox in any case |
 | `h` | milliseconds the backend may hold the request open, 0 to 15000 |
-| `v` | what someone here looks at: `-` nothing, `all` for the server list, or a server id |
-| `by` | the Steam ID of who looks, or `-` |
+| `v` | `-`, or base64url of what people here look at: `{"list":"steam id","looks":[["view","server id","steam id",3,"home,players"]]}` |
 | `b` | state, base64url of `[players, most players, started at, remote management 0\|1, tickrate, frame ms, map]` |
 | `u` `i` `c` `d` | a batch: its number, this piece, how many pieces, the piece (as `records/push` does; at most 64). `c=0` for none |
 
@@ -146,10 +145,12 @@ Earlier pieces of a long batch travel as `piece` (`w u i c d`) in any order; the
 base64url of
 
 ```json
-{"changes":[...],"acks":[["command id","succeeded","message"]],"profile":{...},"details":{...}}
+{"changes":[...],"acks":[["command id","succeeded","message"]],"profile":{...},"details":{...},
+ "asks":[["view","message"]],"shows":[["view","message"]],"heard":[["view",3]],"closed":["view"]}
 ```
 
-Its changes are applied in one atomic step. `profile` is the server's name, address, gamemode and what it supports.
+Its changes are applied in one atomic step. On the game route a change is a list of values instead, `["p", ...]`, in the order of
+[`src/pack.ts`](src/pack.ts), so that more of them fit into a request. `profile` is the server's name, address, gamemode and what it supports.
 `details` is its players, modules and maps, sent only while the answer says `viewed`.
 
 The answer:
@@ -157,8 +158,8 @@ The answer:
 ```json
 {"ok":true,"cursor":812,"more":false,"next_poll_ms":15000,"now":1797500012345,
  "punishments":[...],"staff":[...],"servers":[...],"audit":[...],"config":{...},
- "refused":[["change id","code","why"]],"inbox":{"number":4,"viewed":false,"run":[...],"sent":[...],"sessions":[...]},
- "live":[...]}
+ "refused":[["change id","code","why"]],"inbox":{"number":4,"viewed":false,"run":[...],"sent":[...],"sessions":[...],"views":[...]},
+ "live":[...],"looks":[{"view":"...","live":{...},"mail":[[4,"message"]]}]}
 ```
 
 `config`, `inbox` and `live` are present only when they changed or were asked for. With `more`, ask again at once. With
@@ -224,20 +225,25 @@ missing from its page or replaced by the change, never lost, and storing it twic
 A server reports what it can do (`abilities`: action and, when it can't, why in one sentence). The backend refuses to queue
 anything else, and so does the server. Nobody guesses from the gamemode's name.
 
-**Looking.** `v={server id}` on a sync. The network rank of `by` must hold `network.remote_view`. A server shares its map,
-players and modules only while someone looks. Vanished staff are never in the list or the count.
+**Looking.** Someone who looks at another server has a **view**: 32 hex digits their server makes up, the target, their Steam ID,
+the last message received and the open sections. Their network rank must hold `network.remote_view`. A view stays open while a
+sync names it at least once a minute. The target hears of it in its inbox and sends its players, modules and maps only
+meanwhile. Vanished staff are never in the list or the count.
+
+**Panels.** A view carries messages both ways: `asks` to the server looked at, `shows` back. They are the messages Superuser's own
+menu exchanges with its host, so the backend doesn't read them. Each side says how far it got (the fourth value of a look, and
+`heard`); until then a message comes again. A server puts its `version` and the `format` of these messages into its profile.
 
 **Sessions.** Before the first command, `remote/open` (`w`, `to`, `steam`, `name`) answers `code` and `url`. The staff member
 signs in on that page as when linking. That opens a session for this Steam ID, from this server, to that one target: at most 30
 minutes, 10 minutes without use, 20 commands a minute. Over the limit it ends and the network owner is told.
 
-**Commands.** `remote/queue` (`w`, `d`: `{"id","session","action","payload"}`). The actor is the session's; nothing else in the
+**Commands.** `remote/queue` (`w`, and `u i c d` as in `sync` with `{"id","session","action","payload"}`). The actor is the session's; nothing else in the
 request can name one. `kick_player`, `broadcast_message` and `run_command` are queued. `restart_server`, `change_map` and
-`toggle_module` become `waiting` until the same person confirms that one command on the backend's page
+`toggle_module`, `change_settings` and `change_rank` become `waiting` until the same person confirms that one command on the backend's page
 (`{address}/confirm?c={id}`), within two minutes. The page is written from the stored command.
 
-`kick_player`, `change_map`, `toggle_module`, `broadcast_message` and `run_command` need `network.remote_manage`,
-`restart_server` needs `network.remote_restart`. Only `OWNER_STEAM_ID` has them until the main server gives them to a rank.
+`restart_server` needs `network.remote_restart`, everything else `network.remote_manage`. Only `OWNER_STEAM_ID` has them until the main server gives them to a rank.
 A scoped rank counts only for its servers.
 
 | status | |
@@ -251,7 +257,8 @@ A scoped rank counts only for its servers.
 
 **A server's own actions.** With **Confirm local actions with Steam** on, a server sends its own restarts, map changes and
 module switches as commands to itself (`remote/queue` without a session, with `steam` and `name` in `d`). The page then says
-"this server" and only that Steam ID can confirm. The action runs once it is confirmed.
+"this server" and only that Steam ID can confirm. The action runs once it is confirmed. In the same way the network owner can
+change a network rank from a server that isn't the main one (`change_staff`): the backend does it once it is confirmed.
 
 `remote/cancel` (`w`, `c`: a command id) and `remote/end` (`w`, `c`: a session id, `steam`: whose) take things back.
 
@@ -263,7 +270,8 @@ module switches as commands to itself (`remote/queue` without a session, with `s
 |---|---|
 | `POST /pair` | `owner_steam_id pairing_secret name address`: answers `server_id server_token code url device`; the token works after the Steam sign-in at `url` |
 | `GET /pair?device=` | with that token: `{"linked":true}` once it is done |
-| `GET /sync?since=&players=&wait=` | as `sync` |
+| `GET /sync?since=&players=&wait=` | as `sync`, receiving only |
+| `POST /sync` | everything `sync` can do: `since inbox wait list looks beat batch` |
 | `GET /load?from=&to=` | as `load` |
 | `POST /punishments` | one `punish` |
 | `POST /punishments/:id/revoke` | `id reason actor actor_name`, or `pairing_secret` and `reason` to undo another server's |

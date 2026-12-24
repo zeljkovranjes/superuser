@@ -109,6 +109,7 @@ public sealed class SuperuserHostState
 	/// <summary>The original host's selected store, kept for a successor unless this is a dedicated server.</summary>
 	public SuperuserHostState( SuperuserStore store )
 	{
+		Requests = new SuperuserRemoteBudget();
 		var local = Connection.Local;
 		_store = new SuperuserHandoffStore( store, local is null || !local.IsDedicatedServer );
 		Storage.Begin( this, store );
@@ -132,6 +133,18 @@ public sealed class SuperuserHostState
 		// Everything carried goes on to a later successor, also files this host never reads
 		foreach ( var path in carried.Paths() ) _store.Read( path );
 	}
+
+	/// <summary>What all links of this server to outside services share.</summary>
+	public SuperuserRemoteBudget Requests { get; private set; }
+
+	/// <summary>The running host's shared budget, or one of its own for a link on a player's machine.</summary>
+	public static SuperuserRemoteBudget SharedRequests() => SuperuserHost.Find( Game.ActiveScene )?.State?.Requests ?? new SuperuserRemoteBudget();
+
+	/// <summary>The network this server is linked to.</summary>
+	public SUNetHost Network { get; private set; } = new SUNetHost();
+
+	/// <summary>Looking at and managing the other linked servers, and being managed by them.</summary>
+	public SUNetRemote Remote { get; private set; } = new SUNetRemote();
 
 	/// <summary>Whether this machine took over the game from another host (its data lives in memory for this game only).</summary>
 	public bool IsMigrated => _migrated;
@@ -274,6 +287,7 @@ public sealed class SuperuserHostState
 			Sync( host );
 		}
 
+		if ( !_migrated ) Network.Update( this, host );
 		Performance.Update( host );
 		Modules.Tick( this, host );
 		Save( host, now );
@@ -322,6 +336,7 @@ public sealed class SuperuserHostState
 		}
 
 		if ( !_journal.Replay( _store, _data, Now() ) ) return;
+		if ( !_migrated && !Network.Load( this ) ) return;
 		GrantNewKeys();
 		// Superuser's own commands and settings first: they touch no game code, so whatever the game or a module does
 		// next, the host never runs "ready" without them
@@ -429,12 +444,13 @@ public sealed class SuperuserHostState
 		Activity.ConnectionChanged( this, id, connection.DisplayName, "joined" );
 		Departures.Arrived( connection.Id.ToString(), id, connection.DisplayName );
 		JoinWatch.Joined( this, connection, id );
-		var gag = _data.Ledger.Active( id, SuperuserModerationKind.VoiceGag, Now() );
+		var gag = Restriction( id, SuperuserModerationKind.VoiceGag );
 		if ( gag is not null ) Notify( host, connection, SBChatText.Muted( gag.Reason ) );
 		Warnings.Joined( this, host, connection, id );
 		if ( Has( id, SuperuserPermissions.AuditRead ) )
 			foreach ( var notice in _notices.Skip( Math.Max( 0, _notices.Count - NoticesOnJoin ) ) ) host.SendNotice( connection, "Superuser: " + notice );
 		Menu.Joined( connection, id );
+		Network.PlayerJoined();
 		_joined.Add( connection.Id.ToString() );
 		Modules.Join( this, connection );
 	}
@@ -701,7 +717,7 @@ public sealed class SuperuserHostState
 
 		try
 		{
-			_resolver = new SuperuserRankResolver( _data.Ranks, owners, known, false );
+			_resolver = new SuperuserRankResolver( _data.Ranks, owners, known, false, Network.Ranks( this ) );
 		}
 		catch ( Exception e )
 		{
@@ -1054,7 +1070,7 @@ public sealed class SuperuserHostState
 		{
 			var id = PlayerId( connection );
 			if ( id is null ) continue;
-			var record = _data.Ledger.Active( id, SuperuserModerationKind.VoiceGag, now );
+			var record = Restriction( id, SuperuserModerationKind.VoiceGag );
 			var key = connection.Id.ToString();
 			if ( record is not null )
 			{
@@ -1197,8 +1213,11 @@ public sealed class SuperuserHostState
 		var now = Now();
 		var gameAdmin = _data.Ledger.HasIpBans && IsRuntimeOwner( adapter, connection );
 		var ipHash = _data.Ledger.HasIpBans && !gameAdmin ? SuperuserEvasionHost.IpHash( this, connection ) : "";
-		return _data.Ledger.BanFor( _resolver, id, ipHash, gameAdmin, now );
+		return _data.Ledger.BanFor( _resolver, id, ipHash, gameAdmin, now ) ?? (IsRuntimeOwner( adapter, connection ) ? null : Network.Restriction( this, id, SuperuserModerationKind.Ban ));
 	}
+
+	/// <summary>The player's ban or gag in force here: this server's own, else one of the network's. Null for none.</summary>
+	public SuperuserModerationRecord Restriction( string id, SuperuserModerationKind kind ) => _data.Ledger.Active( id, kind, Now() ) ?? Network.Restriction( this, id, kind );
 
 	/// <summary>Whether an IP ban keeps this account out, by its author's rank when it was made (see <see cref="Keeps"/>).</summary>
 	public bool HoldsBack( SuperuserModerationRecord ban, string id ) => Keeps( ban.Actor, ban.IpRank, id );
@@ -1265,12 +1284,20 @@ public sealed class SuperuserHostState
 	/// Check and queue the journal entry with the command's audit intent before applying. Buffered hosts
 	/// append within one second; a claim waits for the append itself. A refusal leaves the change unapplied.
 	/// </summary>
-	public SuperuserCommandResult Commit( SuperuserJournalChange change )
+	public SuperuserCommandResult Commit( SuperuserJournalChange change ) => CommitWith( change, null, null );
+
+	/// <summary>
+	/// <see cref="Commit(SuperuserJournalChange)"/>, writing Superuser's own module file <paramref name="file"/> as
+	/// <paramref name="text"/> with the same journal entry: a crash leaves both changes or neither.
+	/// </summary>
+	public SuperuserCommandResult CommitWith( SuperuserJournalChange change, string file, string text )
 	{
 		var now = Now();
-		var problem = change.Check( _data, now );
+		const string owner = SuperuserWarningDelivery.FileModule;
+		var problem = change.Check( _data, now ) ?? (file is null ? null : _data.ModuleData.Check( _store, owner, file, text, now ));
 		if ( problem is not null ) return SuperuserCommandResult.Refused( "conflict", problem );
-		var unsaved = _journal.Commit( _store, change );
+		var generation = file is null ? 0 : _data.ModuleData.NextGeneration( _store, owner, file, now );
+		var unsaved = _journal.CommitBoth( _store, change, file is null ? null : SuperuserJournalChange.ModuleState( SuperuserModuleChanges.Data( owner, file, generation, text ) ) );
 		if ( unsaved is not null )
 		{
 			// Anyone may try /claim: the disk error names the server's folders, so it stays in the console.
@@ -1280,6 +1307,14 @@ public sealed class SuperuserHostState
 		}
 		problem = change.Apply( _data, now );
 		if ( problem is not null ) return SuperuserCommandResult.Refused( "failed", problem );
+		if ( file is not null )
+		{
+			// In the journal already: a copy that can't be written yet is tried again with the other saves
+			var late = _data.ModuleData.Apply( _store, owner, file, text, generation, now );
+			if ( late is null ) _data.ModuleData.Settled( owner, file );
+			else if ( _data.ModuleData.WriteProblem( owner, file ) is null ) _data.ModuleData.Defer( owner, file, text, generation );
+		}
+		Network.LedgerChanged();
 		if ( Modules.AnyAddon() ) change.Tell( Modules.Addons.News, _data, now );
 		Menu.DataChanged();
 		return null;

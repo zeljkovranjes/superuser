@@ -261,6 +261,7 @@ export class GameServer extends Linked {
   async syncParams({ since = 0, inbox = -1, players = 4, hold = 0, list = "", looks = [], ...batch }: SyncOptions = {}): Promise<[string, string | number][]> {
     const beat = [players, 32, this.started, this.remote ? 1 : 0, 50, 4.5, this.map];
     const params: [string, string | number][] = [["w", this.id], ["s", since], ["x", inbox ?? -1], ["h", hold], ["v", list || looks.length ? b64({ list, looks }) : "-"], ["b", b64(beat)]];
+    if (batch.changes) batch.changes = batch.changes.map(packed);
     if (Object.keys(batch).length === 0) return [...params, ["u", 0], ["i", 0], ["c", 0], ["d", ""]];
     return [...params, ...(await this.upload(batch))];
   }
@@ -369,6 +370,19 @@ export class Tool extends Linked {
     await this.call("DELETE", `/remote-sessions/${id}`, {});
   }
 }
+
+const ORDER: Record<string, [string, string]> = {
+  punish: ["p", "id type steam name reason expires created actor actor_name rank points everywhere"],
+  revoke: ["r", "id punishment reason actor actor_name"],
+  amend: ["a", "id punishment reason expires actor actor_name"],
+  staff: ["s", "id steam name rank scope servers actor actor_name"],
+  ranks: ["k", "id permissions actor actor_name"],
+};
+/** A change as the game sends it. */
+const packed = (change: Json): Json => {
+  const [kind, names] = ORDER[change.op];
+  return [kind, ...names.split(" ").map((name) => (name === "everywhere" ? Number(change[name]) : change[name]))];
+};
 
 let nextSteam = 100;
 export const steamId = () => `7656119800${String(nextSteam++).padStart(7, "0")}`;

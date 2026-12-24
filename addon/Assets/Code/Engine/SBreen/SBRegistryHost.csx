@@ -77,7 +77,7 @@ public sealed class SBRegistryHost
 		_verified.Clear();
 		_url = url;
 		_author = author;
-		_link = new SuperuserRemoteLink( url, key == "" ? null : _text.Utf8( key ) );
+		_link = new SuperuserRemoteLink( url, key == "" ? null : _text.Utf8( key ), SuperuserHostState.SharedRequests() );
 	}
 
 	// Independent queue for signed searches. No publication state, callbacks or credentials cross the wire.

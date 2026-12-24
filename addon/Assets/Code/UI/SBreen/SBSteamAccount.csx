@@ -119,7 +119,7 @@ public sealed class SBSteamAccount
 		_modal.AddAction( "Cancel", "ghost", cancel );
 		System.Action closed = ClearPair;
 		_modal.Layer.Closed = closed;
-		_pair = new SuperuserRemoteLink( SBRegistryHost.DefaultUrl, null );
+		_pair = new SuperuserRemoteLink( SBRegistryHost.DefaultUrl, null, SuperuserHostState.SharedRequests() );
 		var request = new SuperuserRemoteRequest();
 		request.Op = "steam-start";
 		request.Query = "steam=" + _viewer;
@@ -154,7 +154,7 @@ public sealed class SBSteamAccount
 			throw new Exception( "Invalid Steam challenge." );
 		_id = id;
 		_pendingKey = key;
-		_pair = new SuperuserRemoteLink( SBRegistryHost.DefaultUrl, new SuperuserRemoteNativeText().Utf8( key ) );
+		_pair = new SuperuserRemoteLink( SBRegistryHost.DefaultUrl, new SuperuserRemoteNativeText().Utf8( key ), SuperuserHostState.SharedRequests() );
 		_message.Text = "Your code: " + code + "\n\nOnly approve the matching code for your Steam account. Enter credentials only on Steam. This code expires in 5 minutes. This device will stay signed in for 30 days.";
 		System.Action open = () =>
 		{

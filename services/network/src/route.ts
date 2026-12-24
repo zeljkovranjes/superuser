@@ -6,7 +6,7 @@ import { decodeText } from "../../storage/cloudflare-d1/src/text.ts";
 import type { Audit, Punishment, Staff } from "./adapter.ts";
 import { bad, type Code, HTTP_STATUS, NOT_LINKED, Refusal, WRONG_SECRET } from "./answers.ts";
 import { Api, type Batch, type Caller, type Options, readBatch, readBeat, readLooks, type SyncRequest } from "./api.ts";
-import { packAudit, packPunishment, packStaff } from "./pack.ts";
+import { packAudit, packPunishment, packStaff, unpackChange } from "./pack.ts";
 import { displayCode, Pages, STEAM, type Steam } from "./steam.ts";
 import { HEX32, HEX64, isSteamId, randomId, sameSecret, secretsProblem, verify } from "./token.ts";
 
@@ -190,6 +190,7 @@ async function operate(api: Api, caller: Caller, name: string, get: (key: string
     case "sync": {
       let batch: Batch | null = null;
       if (get("c") !== "0") batch = readBatch(await joined());
+      if (batch) batch.changes = batch.changes.map(unpackChange);
       return api.sync(caller, readSync(get, sentAt, batch));
     }
     case "load":

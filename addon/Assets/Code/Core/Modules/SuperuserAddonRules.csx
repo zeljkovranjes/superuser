@@ -9,7 +9,7 @@ public static class SuperuserAddonRules
 	public const int MaximumPermissionsLength = MaximumPermissions * (SuperuserKey.MaximumLength + 8);
 
 	// Menu sections, key prefixes and folders Superuser itself uses, besides the IDs no sBreen module may take either
-	const string Reserved = ",superuser,admin,audit,evasion,moderation,alerts,home,players,reports,bans,commands,settings,ranks,logs,storage,modules,docs,sandbox,core,sbreen,console,server,owner,player,external,";
+	const string Reserved = ",superuser,admin,audit,evasion,moderation,alerts,home,players,reports,bans,commands,settings,ranks,logs,storage,modules,network,docs,sandbox,core,sbreen,console,server,owner,player,external,";
 
 	// The only things an addon can do through Superuser, and so the only Superuser permissions it can ask for
 	static readonly List<string> Actions = new List<string>

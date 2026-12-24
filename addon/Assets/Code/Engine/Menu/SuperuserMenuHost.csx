@@ -84,6 +84,15 @@ public sealed class SuperuserMenuHost
 		_changed = true;
 	}
 
+	/// <summary>The network's state changed (connected, linked, a sign-in to show).</summary>
+	public void NetworkChanged() => _changed = true;
+
+	/// <summary>Punishments, staff or log lines of the network changed.</summary>
+	public void NetworkRowsChanged()
+	{
+		foreach ( var list in new string[] { "network.bans", "network.staff", "network.log", "network.history", "players", "restrictions", "profile", "audit" } ) Bump( list );
+	}
+
 	/// <summary>Moderation, ranks or modules changed: every list built on them goes stale.</summary>
 	public void DataChanged()
 	{

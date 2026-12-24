@@ -95,6 +95,7 @@ public static class SuperuserCommands
 			case "user": return SuperuserRankDefinitionActions.User( state, host, actor, arguments );
 			case "explain": return SuperuserRankDefinitionActions.Explain( state, arguments );
 			case "audit": return Audit( state, host, caller, actor, arguments );
+			case "network": return SUNetCommand.Run( state, host, actor, arguments );
 			case "storage":
 				return state.Storage.Run( state, actor, arguments.Text( "action" ), arguments.Has( "address" ) ? arguments.Text( "address" ) : "",
 					arguments.Has( "key" ) ? arguments.Text( "key" ) : "" );
@@ -213,6 +214,7 @@ public static class SuperuserCommands
 					new List<string> { "status", "convert", "flush", "backup", "remote", "test", "connect", "upload", "restore", "disconnect", "retry" } ) )
 				.Argument( SuperuserArgumentDescriptor.Text( "address", "For connect: the storage service's address (https://…)." ).Optional() )
 				.Argument( SuperuserArgumentDescriptor.Text( "key", "For connect: the service's access key." ).Optional() ),
+			SUNetCommand.Describe(),
 			new SuperuserCommandDescriptor( "audit", SuperuserPermissions.AuditManage, "Export the audit log to the server's data folder (owners).", SuperuserExecutionPolicy.ChangesState )
 				.Argument( SuperuserArgumentDescriptor.Choice( "action", "export.", new List<string> { "export" } ) )
 				.Argument( SuperuserArgumentDescriptor.Text( "value", "24h, 7d, 30d or all." ) ),

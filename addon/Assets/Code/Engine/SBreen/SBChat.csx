@@ -31,7 +31,7 @@ public sealed class SBChat
 
 	static SuperuserModerationRecord Mute( SuperuserHostState state, string id )
 	{
-		return id is null ? null : state.Data.Ledger.Active( id, SuperuserModerationKind.VoiceGag, SuperuserHostState.Now() );
+		return id is null ? null : state.Restriction( id, SuperuserModerationKind.VoiceGag );
 	}
 
 	public static void Restriction( SuperuserHost host, Connection player, SuperuserModerationRecord record )

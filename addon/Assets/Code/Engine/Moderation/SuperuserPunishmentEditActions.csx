@@ -114,7 +114,8 @@ public static class SuperuserPunishmentEditActions
 				+ $"Nothing changed; type the same /banip again within {SuperuserConfirmations.KeptSeconds / 60} minutes to ban anyway." );
 		}
 
-		var reason = arguments.Has( "reason" ) && arguments.Text( "reason" ).Trim() != "" ? Fit( arguments.Text( "reason" ).Trim() ) : "No reason given.";
+		var typed = arguments.Has( "reason" ) ? arguments.Text( "reason" ) : "";
+		var reason = SUNetScope.Strip( typed ) != "" ? Fit( SUNetScope.Strip( typed ) ) : "No reason given.";
 		SuperuserModerationRecord drafted;
 		try
 		{
@@ -126,7 +127,8 @@ public static class SuperuserPunishmentEditActions
 			return SuperuserCommandResult.Refused( "conflict", e.Message );
 		}
 
-		var unsaved = state.Commit( SuperuserJournalChange.Record( drafted ) );
+		// The network gets the ban, never the address
+		var unsaved = state.Network.Record( state, host, drafted, SUNetScope.Here( typed ) );
 		if ( unsaved is not null ) return unsaved;
 		var kicked = KickBanned( state, host );
 		var which = connection is not null ? "the address they are connected from" : $"the address they last joined from (last seen {SuperuserUtc.Text( identity.LastSeen )})";

@@ -29,7 +29,7 @@ public static class SuperuserModerationActions
 		var step = SuperuserPunishmentStep.Restrict( kind, arguments.Duration( "length" ) );
 		var limit = state.Data.Punishment.Limits.Check( state.Resolver, actor, step );
 		if ( !limit.IsAllowed ) return SuperuserCommandResult.Refused( "denied", limit.Reason );
-		return Apply( state, host, actor, arguments.Player( "target" ), step, Reason( arguments, "reason" ), "" );
+		return Apply( state, host, actor, arguments.Player( "target" ), step, Reason( arguments, "reason" ), "", Here( arguments, "reason" ) );
 	}
 
 	/// <summary>
@@ -42,6 +42,8 @@ public static class SuperuserModerationActions
 		var reason = Reason( arguments, "reason" );
 		var now = SuperuserHostState.Now();
 		var problem = state.Data.Ledger.CheckLift( target, kind, actor, reason, now );
+		// Banned by another server of the network: they may come back in here, the ban itself stays that server's
+		if ( problem is not null && state.Network.LiftHere( state, host, actor, target, kind ) is SuperuserCommandResult lifted ) return lifted;
 		if ( problem is not null ) return SuperuserCommandResult.Refused( "nochange", problem );
 		var active = state.Data.Ledger.Active( target, kind, now );
 		if ( kind == SuperuserModerationKind.Ban && !state.Has( actor, SuperuserPermissions.Unban ) && (active.Actor != actor || active.Policy) )
@@ -50,8 +52,9 @@ public static class SuperuserModerationActions
 				: $"You can only lift bans you made; ban {active.ShortId} is by {Actor( state, active.Actor )} ({SuperuserPermissions.Unban} lifts any)." );
 		var refused = state.Commit( SuperuserJournalChange.Lift( state.Data.Ledger, target, kind, actor, reason, now ) );
 		if ( refused is not null ) return refused;
+		var also = state.Network.LiftHere( state, host, actor, target, kind );
 		if ( kind == SuperuserModerationKind.VoiceGag ) state.GagsChanged( host );
-		return SuperuserCommandResult.Success( $"Lifted the {SuperuserPunishmentStep.Noun( kind )} {active.ShortId} on {state.Who( target )}: {reason}" );
+		return SuperuserCommandResult.Success( $"Lifted the {SuperuserPunishmentStep.Noun( kind )} {active.ShortId} on {state.Who( target )}: {reason}" + (also is null ? "" : "\n" + also.Message) );
 	}
 
 	/// <summary>
@@ -60,14 +63,14 @@ public static class SuperuserModerationActions
 	/// </summary>
 	public static SuperuserCommandResult Warn( SuperuserHostState state, SuperuserHost host, string actor, SuperuserArguments arguments )
 	{
-		return WarnFor( state, host, actor, arguments.Player( "target" ), Reason( arguments, "reason" ), "", 1 );
+		return WarnFor( state, host, actor, arguments.Player( "target" ), Reason( arguments, "reason" ), "", 1, Here( arguments, "reason" ) );
 	}
 
 	/// <summary>
 	/// A warning worth <c>points</c> (from template <c>template</c>, "" for none), shown to the player; reaching a
 	/// warning-points threshold applies its punishment.
 	/// </summary>
-	public static SuperuserCommandResult WarnFor( SuperuserHostState state, SuperuserHost host, string actor, string target, string reason, string template, int points )
+	public static SuperuserCommandResult WarnFor( SuperuserHostState state, SuperuserHost host, string actor, string target, string reason, string template, int points, bool here = false )
 	{
 		var now = SuperuserHostState.Now();
 		SuperuserModerationRecord record;
@@ -80,12 +83,12 @@ public static class SuperuserModerationActions
 			return SuperuserCommandResult.Refused( "conflict", e.Message );
 		}
 
-		var refused = state.Commit( SuperuserJournalChange.Record( record ) );
+		var refused = state.Network.Record( state, host, record, here );
 		if ( refused is not null ) return refused;
 		// Shown to the player now, or kept for their next join (also for /punish warning steps)
 		var delivered = state.Warnings.Issued( state, host, record );
 		var active = SuperuserWarningNotice.PointsText( state.Data.Punishment.Warnings.ActivePoints( state.Data.Ledger, target, now ) );
-		var message = $"Warned {state.Who( target )}: {reason} ({active} now). {delivered}";
+		var message = $"Warned {state.Who( target )}{state.Network.Where( record.Id )}: {reason} ({active} now). {delivered}";
 		var escalation = SuperuserPunishmentRules.Escalation( state.Data.Punishment, state.Resolver, actor, state.Data.Ledger, target, points, now );
 		var undo = $"unwarn {target} {record.Id}";
 		if ( escalation is null ) return SuperuserCommandResult.Undoable( message, undo );
@@ -93,7 +96,7 @@ public static class SuperuserModerationActions
 
 		// The server's warning policy acts, not the warner: recorded and audited as such
 		var policy = $"Policy escalation triggered by {state.Who( actor )}: {escalation.Reason}";
-		var applied = Applied( state, host, actor, target, escalation.Step, Fit( policy ), "", true );
+		var applied = Applied( state, host, actor, target, escalation.Step, Fit( policy ), "", true, here );
 		state.Audit( Id(), SuperuserAuditStage.Outcome, actor, Name( state, actor ), "escalate", "", new List<string> { target }, applied.Outcome, policy + " " + applied.Message );
 		// The warning is committed. A failed policy action must not invite a retry that adds points twice.
 		if ( applied.Outcome != "success" ) return SuperuserCommandResult.Undoable( message + "\nEscalation failed: " + applied.Message, undo );
@@ -158,14 +161,14 @@ public static class SuperuserModerationActions
 	/// online. Warnings go through <see cref="WarnFor"/>.
 	/// </summary>
 	public static SuperuserCommandResult Apply( SuperuserHostState state, SuperuserHost host, string actor, string target, SuperuserPunishmentStep step, string reason,
-		string template )
+		string template, bool here = false )
 	{
-		return Applied( state, host, actor, target, step, reason, template, false );
+		return Applied( state, host, actor, target, step, reason, template, false, here );
 	}
 
 	// As Apply; a ban or gag the warning policy makes (an escalation) is marked as the policy's, not the warner's own
 	static SuperuserCommandResult Applied( SuperuserHostState state, SuperuserHost host, string actor, string target, SuperuserPunishmentStep step, string reason,
-		string template, bool policy )
+		string template, bool policy, bool here )
 	{
 		var ledger = state.Data.Ledger;
 		var now = SuperuserHostState.Now();
@@ -192,19 +195,19 @@ public static class SuperuserModerationActions
 		}
 
 		// Journaled before the ledger changes, the kick and the answer
-		var unsaved = state.Commit( SuperuserJournalChange.Record( drafted ) );
+		var unsaved = state.Network.Record( state, host, drafted, here );
 		if ( unsaved is not null ) return unsaved;
 		var record = ledger.Active( target, step.Kind, now );
 		if ( step.Kind == SuperuserModerationKind.Ban )
 		{
 			if ( connection is not null && !connection.IsHost ) connection.Kick( state.BanText( record, false ) );
-			return SuperuserCommandResult.Success( $"Banned {who} {SuperuserHostState.Until( record )}: {reason} (ID {record.ShortId})" );
+			return SuperuserCommandResult.Success( $"Banned {who}{state.Network.Where( record.Id )} {SuperuserHostState.Until( record )}: {reason} (ID {record.ShortId})" );
 		}
 
 		state.GagsChanged( host );
 		state.Notify( host, connection, SBChatText.Muted( reason ) );
 		var action = host.Adapter is not null && host.Adapter.CanGag() ? "Gagged" : "Muted in text chat only:";
-		return SuperuserCommandResult.Success( $"{action} {who} {SuperuserHostState.Until( record )}: {reason}" );
+		return SuperuserCommandResult.Success( $"{action} {who}{state.Network.Where( record.Id )} {SuperuserHostState.Until( record )}: {reason}" );
 	}
 
 	// A warning, note or kick: drafted, journaled, then in the ledger. Null when recorded, else the refusal
@@ -239,10 +242,12 @@ public static class SuperuserModerationActions
 	static string Reason( SuperuserArguments arguments, string name )
 	{
 		if ( !arguments.Has( name ) ) return NoReason;
-		var text = arguments.Text( name ).Trim();
+		var text = SUNetScope.Strip( arguments.Text( name ) );
 		if ( text == "" ) return NoReason;
 		return text.Length > SuperuserModerationRecord.MaximumReasonLength ? text.Substring( 0, SuperuserModerationRecord.MaximumReasonLength ) : text;
 	}
+
+	static bool Here( SuperuserArguments arguments, string name ) => arguments.Has( name ) && SUNetScope.Here( arguments.Text( name ) );
 
 	static string Id() => Guid.NewGuid().ToString();
 

@@ -2,9 +2,8 @@
 /// The line to a storage service (after Picasso's cloud link). Scripts can't make HTTP requests, but
 /// <c>Texture.Load( url )</c> makes the engine GET the address and decode the PNG it answers: a request is an address
 /// (a fresh nonce each, the engine caches an address for ten minutes), the answer the picture's pixels.
-/// - At most <see cref="MostFlying"/> on their way, one started a frame, <see cref="MostIn10"/> started in any 10 s and
-///   <see cref="MostIn60"/> in any minute (Picasso's proven limits); a request not answered in
-///   <see cref="TimeoutSeconds"/> got nothing.
+/// - One started a frame, within the <see cref="SuperuserRemoteBudget"/> it shares with the server's other links; a
+///   request not answered in <see cref="TimeoutSeconds"/> got nothing.
 /// - Authenticated requests use HMAC with the access key, which never goes into the address. That frame does nothing else
 ///   heavy. Taking a loaded answer's pixels is alone in its frame too, and its bytes are copied over the next frames
 ///   (<see cref="ReadAFrame"/> a frame). A picture that isn't 256 wide, or is taller than the largest answer needs, is
@@ -15,9 +14,6 @@
 /// </summary>
 public sealed class SuperuserRemoteLink
 {
-	const int MostFlying = 4;
-	const int MostIn10 = 40;
-	const int MostIn60 = 110;
 	const double TimeoutSeconds = 20.0;
 	const int ReadAFrame = 32001;
 	const long TicksAt1970 = 621355968000000000L;
@@ -26,9 +22,8 @@ public sealed class SuperuserRemoteLink
 	byte[] _key;
 	SuperuserRemoteHash _hash = new SuperuserRemoteHash();
 	SuperuserRemoteNativeText _text = new SuperuserRemoteNativeText();
-	// When the last MostIn60 requests started, oldest at _nextStart (a ring: no allocation)
-	double[] _starts = new double[110];
-	int _nextStart;
+	SuperuserRemoteBudget _budget;
+	int _member;
 	List<SuperuserRemoteFlight> _waiting = new List<SuperuserRemoteFlight>();
 	List<SuperuserRemoteFlight> _flying = new List<SuperuserRemoteFlight>();
 	SuperuserRemoteFlight _reading;
@@ -36,11 +31,12 @@ public sealed class SuperuserRemoteLink
 	int _heardRead;
 
 	/// <summary>All links sign requests except the public Registry catalog, which passes a null key.</summary>
-	public SuperuserRemoteLink( string url, byte[] key )
+	public SuperuserRemoteLink( string url, byte[] key, SuperuserRemoteBudget budget )
 	{
 		_url = url;
 		_key = key;
-		for ( var i = 0; i < _starts.Length; i++ ) _starts[i] = -1000.0;
+		_budget = budget;
+		_member = budget.Join();
 	}
 
 	/// <summary>Milliseconds the last signing took, and the frames and milliseconds of the last answer read (for measuring).</summary>
@@ -97,6 +93,7 @@ public sealed class SuperuserRemoteLink
 			var answered = loaded && SuperuserRemoteFrame.Fits( texture.Width, texture.Height );
 			if ( answered && busy ) continue;
 			_flying.RemoveAt( i );
+			_budget.End();
 			if ( answered ) busy = true;
 			var begun = answered && Begin( flight );
 			if ( begun ) flight.Request.LatencyMs = (int)Math.Round( (now - flight.Started) * 1000.0 );
@@ -104,12 +101,9 @@ public sealed class SuperuserRemoteLink
 			flight.Texture = null;
 			if ( !begun ) Heard( flight, "" );
 		}
-		if ( busy || _waiting.Count == 0 || _flying.Count >= MostFlying ) return;
-		if ( now - _starts[_nextStart] < 60.0 || now - _starts[(_nextStart + MostIn60 - MostIn10) % MostIn60] < 10.0 ) return;
+		if ( busy || _waiting.Count == 0 || !_budget.Start( _member, now ) ) return;
 		var next = _waiting[0];
 		_waiting.RemoveAt( 0 );
-		_starts[_nextStart] = now;
-		_nextStart = (_nextStart + 1) % MostIn60;
 		Start( next, now );
 	}
 
@@ -196,6 +190,7 @@ public sealed class SuperuserRemoteLink
 		}
 		if ( texture is null )
 		{
+			_budget.End();
 			Heard( flight, "" );
 			return;
 		}
@@ -210,6 +205,7 @@ public sealed class SuperuserRemoteLink
 		{
 			var texture = _flying[i].Texture;
 			if ( texture is not null && texture.IsValid() ) texture.Dispose();
+			_budget.End();
 		}
 		_flying.Clear();
 		_waiting.Clear();

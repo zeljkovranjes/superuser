@@ -6,6 +6,11 @@
 public static class SuperuserMenuParts
 {
 	public const string SuperuserVersion = "0.1.24";
+	/// <summary>
+	/// The layout of these parts and lists. Raise it when an older menu can't read them any more: another server's panel of
+	/// a different format opens read-only.
+	/// </summary>
+	public const int PanelFormat = 1;
 	const int MostProblems = 16;
 
 	/// <summary>Sent once to someone who lost every staff permission: the client drops the menu and its data.</summary>
@@ -51,6 +56,7 @@ public static class SuperuserMenuParts
 				any = true;
 			}
 		}
+		if ( Add( message, subscriber, "network", SUNetMenu.Part( state, id ) ) ) any = true;
 		if ( Add( message, subscriber, "logs", Logs( state, menu, id ) ) ) any = true;
 		if ( Add( message, subscriber, "versions", Versions( menu ) ) ) any = true;
 		if ( !any ) return null;

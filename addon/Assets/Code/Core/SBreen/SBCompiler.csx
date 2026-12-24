@@ -9,7 +9,7 @@ public static class SBCompiler
 	// owner is no longer installed. Core selectors and the runtime's own namespaces are reserved too.
 	const string Reserved = ",areas,better-hud,broadcasts,canticheat,chat,gameplay,localization,maps,motd,native,performance,"
 		+ "playercommands,spromote,stime,votes,chatbox,scoreboard,sbreen,admin,superuser,audit,"
-		+ "evasion,moderation,alerts,picasso,chimerapets,chimera-pets,chimera,";
+		+ "evasion,moderation,alerts,network,picasso,chimerapets,chimera-pets,chimera,";
 
 	public static bool LegalId( string id ) => SBParser.IsId( id ) && !Reserved.Contains( "," + id + "," );
 

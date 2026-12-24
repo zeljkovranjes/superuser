@@ -36,6 +36,10 @@ public static class SuperuserMenuLists
 			case "user":
 			case "permissions":
 			case "granted": return SuperuserMenuRankLists.Answer( state, actor, request );
+			case "network.bans":
+			case "network.staff":
+			case "network.log":
+			case "network.history": return SUNetMenu.Answer( state, actor, request );
 			case "modules":
 			case "module": return SuperuserMenuModuleLists.Answer( state, actor, request );
 		}

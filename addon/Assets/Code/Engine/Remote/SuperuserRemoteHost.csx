@@ -19,8 +19,11 @@ public sealed class SuperuserRemoteHost
 	long[] _totals;
 	int _totalsVersion = -1;
 
-	public SuperuserRemoteHost( SuperuserBufferedStore store )
+	SuperuserRemoteBudget _budget;
+
+	public SuperuserRemoteHost( SuperuserBufferedStore store, SuperuserRemoteBudget budget )
 	{
+		_budget = budget;
 		_records = store.Disk.Records;
 		_table = new SuperuserRemoteRecords( _records );
 		_sync = new SuperuserRemoteSync( new SuperuserRemoteDisk(), _text );
@@ -38,13 +41,13 @@ public sealed class SuperuserRemoteHost
 	/// At start, right after the store loaded: the remote host when remote.cfg (or its copy) or remote.txt exists, else
 	/// null (and nothing more is done). A cfg neither copy of which reads keeps a host that says so in the menu.
 	/// </summary>
-	public static SuperuserRemoteHost Open( SuperuserBufferedStore store )
+	public static SuperuserRemoteHost Open( SuperuserBufferedStore store, SuperuserRemoteBudget budget )
 	{
 		var disk = new SuperuserRemoteDisk();
 		var configs = SuperuserRemoteCopies.Read( disk, SuperuserRemotePaths.Config );
 		var seeded = FileSystem.Data.FileExists( SuperuserRemotePaths.Seed );
 		if ( configs.Count == 0 && !seeded ) return null;
-		var remote = new SuperuserRemoteHost( store );
+		var remote = new SuperuserRemoteHost( store, budget );
 		if ( configs.Count == 0 )
 		{
 			remote._seed = true;
@@ -79,7 +82,7 @@ public sealed class SuperuserRemoteHost
 	void Link()
 	{
 		if ( _link is not null ) _link.Clear();
-		_link = new SuperuserRemoteLink( _sync.Config.Url, _text.Utf8( _sync.Config.Key ) );
+		_link = new SuperuserRemoteLink( _sync.Config.Url, _text.Utf8( _sync.Config.Key ), _budget );
 	}
 
 	static long NowMs() => (DateTime.UtcNow.Ticks - TicksAt1970) / 10000;

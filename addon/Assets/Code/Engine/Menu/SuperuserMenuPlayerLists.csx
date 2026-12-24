@@ -41,7 +41,7 @@ public static class SuperuserMenuPlayerLists
 		{
 			case "staff": return state.IsStaff( id );
 			case "warned": return state.Data.Ledger.WarningPoints( id, 0 ) > 0;
-			case "gagged": return state.Data.Ledger.Active( id, SuperuserModerationKind.VoiceGag, now ) is not null;
+			case "gagged": return state.Restriction( id, SuperuserModerationKind.VoiceGag ) is not null;
 			case "flagged": return request.List == "players" && VisibleFlag( state, actor, id ) != "";
 		}
 		return true;
@@ -187,8 +187,8 @@ public static class SuperuserMenuPlayerLists
 		json["online"] = JsonValue.Create( online );
 		json["warnings"] = JsonValue.Create( state.Has( actor, SuperuserPermissions.History ) ? state.Data.Ledger.WarningPoints( id, 0 ) : -1 );
 		// A ban's facts only to who may see bans; a gag's reason and actor only to who may see gags (that a player is gagged, every machine knows)
-		var ban = state.Data.Ledger.Active( id, SuperuserModerationKind.Ban, now );
-		var gag = state.Data.Ledger.Active( id, SuperuserModerationKind.VoiceGag, now );
+		var ban = state.Restriction( id, SuperuserModerationKind.Ban );
+		var gag = state.Restriction( id, SuperuserModerationKind.VoiceGag );
 		var bans = SuperuserMenuLists.SeesBans( state, actor );
 		var gags = SuperuserMenuLists.SeesGags( state, actor );
 		json["banned"] = JsonValue.Create( bans && ban is not null );
@@ -294,8 +294,8 @@ public static class SuperuserMenuPlayerLists
 		Counts( state, actor, steamId, history, json );
 		json["known"] = JsonValue.Create( connection is not null || seen is not null || json["historyCount"].GetValue<int>() > 0
 			|| state.Data.Ranks.User( steamId ) is not null || json["linkedCount"].GetValue<int>() > 0 || json["evasionScore"].GetValue<int>() >= 0 );
-		var ban = state.Data.Ledger.Active( steamId, SuperuserModerationKind.Ban, now );
-		var gag = state.Data.Ledger.Active( steamId, SuperuserModerationKind.VoiceGag, now );
+		var ban = state.Restriction( steamId, SuperuserModerationKind.Ban );
+		var gag = state.Restriction( steamId, SuperuserModerationKind.VoiceGag );
 		var restrictions = new JsonArray();
 		if ( ban is not null && SuperuserMenuLists.SeesBans( state, actor ) ) restrictions.Add( SuperuserMenuJson.Record( state, ban, now ) );
 		if ( gag is not null && SuperuserMenuLists.SeesGags( state, actor ) ) restrictions.Add( SuperuserMenuJson.Record( state, gag, now ) );

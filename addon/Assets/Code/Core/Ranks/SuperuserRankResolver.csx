@@ -47,7 +47,8 @@ public sealed class SuperuserRankResolver
 	/// Resolves over a copy of <c>ranks</c> (validated here) and <c>owners</c>. <c>knownPermissions</c> are the keys
 	/// registered by Superuser and its modules: any other key is denied to everyone. Throws when the ranks don't validate.
 	/// </summary>
-	public SuperuserRankResolver( SuperuserRanks ranks, SuperuserOwners owners, List<string> knownPermissions, bool equalRankMayAct )
+	/// <remarks><paramref name="network"/> gives players one more of these groups by Steam ID (their network rank); one that doesn't exist here does nothing.</remarks>
+	public SuperuserRankResolver( SuperuserRanks ranks, SuperuserOwners owners, List<string> knownPermissions, bool equalRankMayAct, Dictionary<string, string> network = null )
 	{
 		if ( ranks is null || owners is null || knownPermissions is null ) throw new Exception( "Ranks, owners and permissions are required." );
 		var problem = ranks.Validate();
@@ -69,6 +70,13 @@ public sealed class SuperuserRankResolver
 			_userGroups[user.SteamId] = user.Groups();
 			if ( user.Permissions.Count > 0 ) _userEntries[user.SteamId] = Copy( user.Permissions );
 		}
+		if ( network is not null )
+			foreach ( var id in network.Keys )
+			{
+				if ( !_groupImmunity.ContainsKey( network[id] ) ) continue;
+				if ( !_userGroups.ContainsKey( id ) ) _userGroups[id] = new List<string>();
+				if ( !_userGroups[id].Contains( network[id] ) ) _userGroups[id].Add( network[id] );
+			}
 
 		_equalRankMayAct = equalRankMayAct;
 	}
@@ -212,7 +220,9 @@ public sealed class SuperuserRankResolver
 		return granting;
 	}
 
-	// Whether a group allows the permission through its own or inherited entries, none of them denying it
+	/// <summary>Whether a rank allows the permission through its own or inherited entries, none of them denying it.</summary>
+	public bool RankHolds( string groupId, string permission ) => _groupImmunity.ContainsKey( groupId ) && Grants( groupId, permission );
+
 	bool Grants( string groupId, string permission )
 	{
 		var ancestors = _ancestors[groupId];

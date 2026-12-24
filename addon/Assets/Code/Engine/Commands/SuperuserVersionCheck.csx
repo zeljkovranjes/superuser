@@ -12,7 +12,7 @@ public sealed class SuperuserVersionCheck
 		if ( _reply is not null && RealTime.Now < _until ) return SuperuserCommandResult.Success( _reply );
 		if ( _link is null )
 		{
-			_link = new SuperuserRemoteLink( SBRegistryHost.DefaultUrl, null );
+			_link = new SuperuserRemoteLink( SBRegistryHost.DefaultUrl, null, SuperuserHostState.SharedRequests() );
 			_link.Send( new SuperuserRemoteRequest { Op = "version", Query = "public=1" } );
 		}
 		if ( !_waiting.Contains( caller ) ) _waiting.Add( caller );

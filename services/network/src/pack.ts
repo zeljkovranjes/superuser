@@ -27,6 +27,26 @@ export const packStaff = (s: Staff) => [s.seq, s.steam_id, s.name, s.rank_id, s.
 
 export const packAudit = (a: Audit) => [a.seq, a.id, a.action, a.actor_steam_id, a.actor_name, a.origin_server_id, a.target_steam_id, a.summary, a.created_at];
 
+// The changes of an upload, the other way round: the first value says which kind. Game servers send as many as fit.
+const CHANGES: Record<string, [string, string[]]> = {
+  p: ["punish", ["id", "type", "steam", "name", "reason", "expires", "created", "actor", "actor_name", "rank", "points", "everywhere"]],
+  r: ["revoke", ["id", "punishment", "reason", "actor", "actor_name"]],
+  a: ["amend", ["id", "punishment", "reason", "expires", "actor", "actor_name"]],
+  s: ["staff", ["id", "steam", "name", "rank", "scope", "servers", "actor", "actor_name"]],
+  k: ["ranks", ["id", "permissions", "actor", "actor_name"]],
+};
+
+/** A change as an object. Anything else is answered as it is, for the API to refuse. */
+export function unpackChange(change: unknown): unknown {
+  if (!Array.isArray(change)) return change;
+  const shape = CHANGES[change[0] as string];
+  if (!shape || change.length !== shape[1].length + 1) return change;
+  const read: Record<string, unknown> = { op: shape[0] };
+  shape[1].forEach((name, i) => (read[name] = change[i + 1]));
+  if ("everywhere" in read) read.everywhere = read.everywhere === 1;
+  return read;
+}
+
 /** What every server may know of another. */
 export const publicServer = (s: Server) => ({
   seq: s.seq,

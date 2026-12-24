@@ -209,6 +209,8 @@ public static class SuperuserCommandRunner
 	{
 		// storage connect carries an access key: the audit and journal keep the action and the address's origin only
 		if ( dispatch.Command is not null && dispatch.Command.Name == "storage" ) arguments = SuperuserRemoteAddress.AuditArguments( arguments );
+		// network link, revoke, undo and config carry the pairing secret
+		if ( dispatch.Command is not null && dispatch.Command.Name == "network" ) arguments = SUNetCommand.AuditArguments( arguments );
 		// Review notes are private to the anticheat team, including when a request is denied.
 		if ( dispatch.Command is not null && (dispatch.Command.Name == "acreview" || dispatch.Command.PrivateArguments) ) arguments = "";
 		if ( !dispatch.IsReady )
@@ -232,7 +234,7 @@ public static class SuperuserCommandRunner
 
 		// Interceptors see only the canonical command and caller, never arguments, passwords or response text.
 		// Console and the recovery path cannot be locked out by an installed project.
-		var hooks = caller is not null && dispatch.Owner != SuperuserClaim.Owner && command.Name != "module" && command.Name != "storage" && command.Name != "testrank";
+		var hooks = caller is not null && dispatch.Owner != SuperuserClaim.Owner && command.Name != "module" && command.Name != "storage" && command.Name != "network" && command.Name != "testrank";
 		// An addon may kick or demote the caller in there. Compared, because open commands decide for themselves who may run them
 		return hooks ? Asked( state, host, caller, actor, actorName, dispatch, arguments, state.Modules.AnyAddon() && Stands( state, caller, actor, command ) )
 			: Complete( state, host, caller, actor, actorName, dispatch, arguments, false );
@@ -284,6 +286,7 @@ public static class SuperuserCommandRunner
 		var command = dispatch.Command;
 		var audited = command.ExecutionPolicy == SuperuserExecutionPolicy.ChangesState;
 		if ( command.Name == "storage" && (dispatch.Arguments.Text( "action" ) == "status" || dispatch.Arguments.Text( "action" ) == "remote") ) audited = false;
+		if ( command.Name == "network" && SUNetCommand.ReadOnly( dispatch.Arguments ) ) audited = false;
 		if ( dispatch.Owner == SuperuserDispatcher.SuperuserOwner ) SuperuserCommands.NameTargets( state, actor, dispatch );
 		var id = Guid.NewGuid().ToString();
 		if ( audited ) state.Journal.Begin( state.Audit( id, SuperuserAuditStage.Intent, actor, actorName, command.Name, arguments, dispatch.Targets, "", "" ) );

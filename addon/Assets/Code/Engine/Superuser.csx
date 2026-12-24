@@ -785,7 +785,7 @@ public static class Superuser
 	{
 		if ( kind != "ban" && kind != "gag" ) throw new Exception( "Only \"ban\" and \"gag\" can be in force." );
 		var now = SuperuserHostState.Now();
-		var record = State().Data.Ledger.Active( steamId, kind == "ban" ? SuperuserModerationKind.Ban : SuperuserModerationKind.VoiceGag, now );
+		var record = State().Restriction( steamId, kind == "ban" ? SuperuserModerationKind.Ban : SuperuserModerationKind.VoiceGag );
 		return record is null ? null : new SuperuserPunishment( record, now );
 	}
 

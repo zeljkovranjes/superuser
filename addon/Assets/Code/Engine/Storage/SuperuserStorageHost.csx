@@ -30,7 +30,7 @@ public sealed class SuperuserStorageHost
 	{
 		Buffered = store;
 		_clock = new SuperuserSaveClock( RealTime.Now );
-		if ( !state.IsMigrated ) _remote = SuperuserRemoteHost.Open( store );
+		if ( !state.IsMigrated ) _remote = SuperuserRemoteHost.Open( store, state.Requests );
 	}
 
 	public SuperuserCommandResult Run( SuperuserHostState state, string actor, string action, string address, string key )
@@ -142,7 +142,7 @@ public sealed class SuperuserStorageHost
 		if ( action == "connect" )
 		{
 			if ( address == "" || key == "" ) return SuperuserCommandResult.Refused( "invalid", "Give the address and the access key: storage connect <address> <key>." );
-			_remote ??= new SuperuserRemoteHost( Buffered );
+			_remote ??= new SuperuserRemoteHost( Buffered, state.Requests );
 			var problem = _remote.Connect( address, key );
 			return problem is null ? SuperuserCommandResult.Success( "connecting" ) : SuperuserCommandResult.Refused( "invalid", problem );
 		}
@@ -150,7 +150,7 @@ public sealed class SuperuserStorageHost
 		var saved = FileSystem.Data.FileExists( SuperuserRemotePaths.Config ) || FileSystem.Data.FileExists( SuperuserRemotePaths.Config + ".bak" );
 		if ( action == "disconnect" && (saved || (_remote is not null && _remote.Sync.Config is not null)) )
 		{
-			_remote ??= new SuperuserRemoteHost( Buffered );
+			_remote ??= new SuperuserRemoteHost( Buffered, state.Requests );
 			var failed = _remote.Disconnect();
 			_remote = null;
 			return failed is null ? SuperuserCommandResult.Success( "Remote storage is off. The address and key were removed; the remote and local data are unchanged." )

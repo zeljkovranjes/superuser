@@ -37,6 +37,9 @@ public sealed class SuperuserModerationLedger
 	/// <summary>The external addon acting as the server right now: what is drafted meanwhile is its record. "" otherwise.</summary>
 	public string Addon = "";
 
+	/// <summary>Warnings from other servers of the network, which count here too. Null on a server that isn't linked.</summary>
+	public SUNetWarnings Elsewhere { get; set; }
+
 	// Notes, warnings and kicks by addon
 	Dictionary<string, int> _addonRecords = new Dictionary<string, int>();
 	List<SuperuserModerationRecord> _records = new List<SuperuserModerationRecord>();
@@ -201,15 +204,17 @@ public sealed class SuperuserModerationLedger
 		if ( since <= 0 )
 		{
 			var all = AllPoints();
-			return target is not null && all.ContainsKey( target ) ? all[target] : 0;
+			return (target is not null && all.ContainsKey( target ) ? all[target] : 0) + PointsElsewhere( target, 0 );
 		}
-		var points = 0;
+		var points = PointsElsewhere( target, since );
 		foreach ( var record in _records )
 			if ( record.Target == target && record.Kind == SuperuserModerationKind.Warn && record.Created > since && !record.IsRevoked ) points += record.Points;
 		foreach ( var tally in _tallies )
 			if ( tally.Target == target && tally.Created > since ) points += tally.Points;
 		return points;
 	}
+
+	int PointsElsewhere( string target, long since ) => Elsewhere is null || target is null ? 0 : Elsewhere.Points( target, since );
 
 	Dictionary<string, int> AllPoints()
 	{

@@ -110,6 +110,24 @@ public static class SuperuserPermissions
 	/// <summary>Connect, change or disconnect the remote database, upload to it and restore from it; owners only (no group has it by default).</summary>
 	public const string StorageRemote = "admin.storage.remote";
 
+	/// <summary>Ban, gag and warn players on the whole network, not only on this server; owners only until a rank gets it.</summary>
+	public const string NetworkBan = "network.ban_global";
+
+	/// <summary>See the Network section, sync now, and give or remove network ranks on the main server; owners only until a rank gets it.</summary>
+	public const string NetworkManage = "network.manage";
+
+	/// <summary>Look at other linked servers. What counts is the rank's grant on the main server.</summary>
+	public const string RemoteView = "network.remote_view";
+
+	/// <summary>Kick, message, change maps, modules, settings and ranks on other linked servers.</summary>
+	public const string RemoteManage = "network.remote_manage";
+
+	/// <summary>Restart other linked servers.</summary>
+	public const string RemoteRestart = "network.remote_restart";
+
+	/// <summary>The keys that mean something on the whole network.</summary>
+	public static List<string> Network() => new List<string> { NetworkBan, NetworkManage, RemoteView, RemoteManage, RemoteRestart };
+
 	/// <summary>All of the above, for registering them with the resolver.</summary>
 	public static List<string> All() => new List<string>
 	{
@@ -117,6 +135,7 @@ public static class SuperuserPermissions
 		Rollback, Report, ReportsRead, ReportsHandle,
 		LimitsBypass, EvasionReview, EvasionBypass, ChatRead, AuditRead, PermissionsExplain, SecurityManage, SettingsEdit, SettingsPresets,
 		RanksManage, ModulesManage, ModulesView, Vanish, RanksDefine, TestRank, AuditManage, StorageManage, StorageRemote,
+		NetworkBan, NetworkManage, RemoteView, RemoteManage, RemoteRestart,
 		PerformanceView, PerformanceAct, PerformanceExport, PerformanceEmergency,
 		ScriptMap, ScriptProps, ScriptBulk, "admin.players.goto", "admin.players.bring", "admin.players.hp", "admin.players.freeze", "admin.players.unfreeze",
 		"admin.players.slay", "admin.players.respawn", "admin.players.god", "admin.players.armor", "admin.players.movement",
@@ -133,7 +152,7 @@ public static class SuperuserPermissions
 		Kick, Spectate, Warn, Unwarn, Note, Gag, Ungag, Ban, Unban, UnbanOwn, BanIp, Amend, AmendOwn, History, Screenshot, Ip, PlayersView,
 		Punish, PunishmentManage, Rollback, ReportsRead, ReportsHandle, LimitsBypass, EvasionReview, ChatRead, AuditRead,
 		PermissionsExplain, SecurityManage, SettingsEdit, SettingsPresets, RanksManage, ModulesManage, ModulesView, Vanish,
-		RanksDefine, AuditManage, StorageManage, StorageRemote,
+		RanksDefine, AuditManage, StorageManage, StorageRemote, NetworkBan, NetworkManage, RemoteView, RemoteManage, RemoteRestart,
 		PerformanceView, PerformanceAct, PerformanceExport, PerformanceEmergency,
 		ScriptMap, ScriptProps, ScriptBulk, "admin.players.goto", "admin.players.bring", "admin.players.hp", "admin.players.freeze", "admin.players.unfreeze",
 		"admin.players.slay", "admin.players.respawn", "admin.players.god", "admin.players.armor", "admin.players.movement",
