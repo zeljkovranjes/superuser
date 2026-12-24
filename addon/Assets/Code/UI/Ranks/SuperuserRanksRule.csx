@@ -19,7 +19,7 @@ public sealed class SuperuserRanksRule : Sandbox.UI.Panel
 		var current = context.Find( rank.Id );
 		if ( !SuperuserRanksGameplay.MayEdit( context.Data, current ) ) return;
 		var rule = SuperuserRanksGameplay.Find( context.Data, setting.Key );
-		if ( rule is null ) return;
+		if ( rule is null || SuperuserRanksGameplay.Unlimited( current, rule ) ) return;
 		var title = SuperuserRanksRules.Title( current ) + " / " + SuperuserLocale.Text( rule.Title );
 		var modal = SuperuserModal.Open( owner, rule.Kind == "list" ? "lg" : "md", title, rule.Key );
 		var editor = modal.Body.AddChild( new SuperuserRanksRule() );
@@ -175,6 +175,7 @@ public sealed class SuperuserRankRuleRow : Sandbox.UI.Panel
 	string _value;
 	string _words;
 	bool _own;
+	bool _unlimited;
 	SuperuserButton _source;
 	SuperuserStepper _stepper;
 	SuperuserJellyRadio _radio;
@@ -208,6 +209,14 @@ public sealed class SuperuserRankRuleRow : Sandbox.UI.Panel
 		System.Action edit = Edit;
 		_source = TagPill.Add( heading, "", "", edit );
 		if ( setting.Description != "" ) label.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( setting.Description ), "settings-description" ) );
+		_unlimited = SuperuserRanksGameplay.Unlimited( rank, setting );
+		if ( _unlimited )
+		{
+			row.AddClass( "studio-readonly" );
+			AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Never limited" ), "settings-studio-value" ) );
+			Refresh( rank, setting );
+			return;
+		}
 		System.Func<bool> modified = () => _own;
 		row.ChangedWhen = modified;
 		System.Action reset = () => { if ( _own ) Send( null ); };
@@ -276,6 +285,13 @@ public sealed class SuperuserRankRuleRow : Sandbox.UI.Panel
 	public bool Refresh( SuperuserMenuRank rank, SuperuserMenuSetting setting )
 	{
 		if ( !_item.Refresh( setting ) ) return false;
+		if ( _unlimited )
+		{
+			var why = SuperuserLocale.Text( rank.Id == SuperuserRanksRules.Owner ? "Owner default" : "Excluded rank" );
+			TagPill.Set( _source, why, "" );
+			_words = (_section.Title + " " + why).ToLowerInvariant();
+			return true;
+		}
 		_inherited = SuperuserRanksGameplay.InheritedRank( rank, setting );
 		_own = setting.Override( _rank ) is not null;
 		var source = _own ? _rank : _inherited;

@@ -195,6 +195,7 @@ public static class SuperuserMenuHostState
 			setting.Inverted = SuperuserMenuHostRows.Bool( json, "inverted" );
 			setting.Document = setting.Kind == "text" && SuperuserMenuHostRows.Bool( json, "document" );
 			setting.RankRule = SuperuserMenuHostRows.Bool( json, "rankRule" );
+			setting.Excluded = SuperuserMenuHostRows.Text( json, "excluded" );
 			setting.Catalog = SuperuserMenuHostRows.Text( json, "catalog" );
 			if ( setting.Kind == "list" )
 			{
@@ -226,6 +227,7 @@ public static class SuperuserMenuHostState
 			setting.Min = SuperuserMenuHostRows.Float( json, "min" );
 			setting.Max = SuperuserMenuHostRows.Float( json, "max" );
 			setting.Choices = SuperuserMenuHostRows.Texts( json, "choices" );
+			setting.Labels = SuperuserMenuHostRows.Texts( json, "labels" );
 			setting.Step = SuperuserMenuHostRows.Float( json, "step" );
 			setting.HasDefault = json["default"] is not null;
 			setting.Default = SuperuserMenuHostRows.Text( json, "default" );

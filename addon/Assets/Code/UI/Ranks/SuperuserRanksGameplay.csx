@@ -38,7 +38,8 @@ public sealed class SuperuserRanksGameplay : Sandbox.UI.Panel
 	public static bool IsRule( SuperuserMenuSetting setting )
 	{
 		var key = setting.Key;
-		if ( key == SBTrustedList.Key ) return false;
+		if ( key == SBTrustedList.Key || SuperuserDupePolicy.ForEveryone( key ) ) return false;
+		if ( key == SuperuserDupePolicy.Rule ) return true;
 		if ( key == SuperuserSettingsFiles.AllowNoclip ) return setting.RankRule && setting.Kind == "bool";
 		if ( key.StartsWith( "gameplay." ) ) return key != "gameplay.game_speed" && key != "gameplay.equal_rank_may_act" && key != "gameplay.defaults_revision";
 		return setting.Kind == "list" && SuperuserSettingDefinition.RuleList( setting.ListUI );
@@ -164,6 +165,10 @@ public sealed class SuperuserRanksGameplay : Sandbox.UI.Panel
 
 	const string OwnerDefault = "@owner";
 
+	/// <summary>Whether a rule never reaches this rank: loading dupes for owners and excluded ranks.</summary>
+	public static bool Unlimited( SuperuserMenuRank rank, SuperuserMenuSetting setting ) => setting.Key == SuperuserDupePolicy.Rule
+		&& (rank.Id == SuperuserRanksRules.Owner || setting.Excluded.Split( ',' ).ToList().Contains( rank.Id ));
+
 	/// <summary>The first rank with an override (including an empty list), the implicit owner exemption, or "" for the server value.</summary>
 	public static string SourceRank( SuperuserMenuRank rank, SuperuserMenuSetting setting )
 	{
@@ -174,6 +179,8 @@ public sealed class SuperuserRanksGameplay : Sandbox.UI.Panel
 	public static string InheritedRank( SuperuserMenuRank rank, SuperuserMenuSetting setting )
 	{
 		if ( rank.Id == SuperuserRanksRules.Owner && (setting.Key == "gameplay.bypass_rules" || setting.Key == "gameplay.bypass_limits") ) return OwnerDefault;
+		// Set for a rank alone, never for the ranks above it
+		if ( setting.Key == SuperuserDupePolicy.Rule ) return "";
 		foreach ( var id in rank.SettingRanks )
 			if ( id != rank.Id && setting.Override( id ) is not null ) return id;
 		return "";

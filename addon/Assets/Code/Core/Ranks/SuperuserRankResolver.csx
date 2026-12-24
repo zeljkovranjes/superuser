@@ -162,6 +162,13 @@ public sealed class SuperuserRankResolver
 		return ranks;
 	}
 
+	/// <summary>Whether the player is in exactly this rank, whatever other ranks they are in; a rank that inherits it doesn't count.</summary>
+	public bool InRank( string actor, string rank )
+	{
+		var groups = _userGroups.ContainsKey( actor ) ? _userGroups[actor] : null;
+		return groups is null || groups.Count == 0 ? rank == SuperuserRanks.PlayerGroup : groups.Contains( rank );
+	}
+
 	List<string> TopGroups( string actor )
 	{
 		var groups = new List<string>();

@@ -14,6 +14,7 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 	SuperuserSandboxSettingsCache _settings = new SuperuserSandboxSettingsCache();
 	SuperuserPropSignals _signals;
 	SuperuserHostState _policyHost;
+	SuperuserDupeGuard _dupes = new SuperuserDupeGuard();
 	SBGameNoclip _noclip = new SBGameNoclip();
 	SBGameWeld _weld;
 	string _registeredTools;
@@ -500,6 +501,8 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 		SuperuserCommands.RegisterSpectating( state );
 		if ( state.Settings.Registry.Definition( SuperuserPipPolicy.Guard ) is null )
 			SuperuserPipPolicy.Declare( state.Settings.Registry, state.Data.Settings );
+		if ( state.Settings.Registry.Definition( SuperuserDupePolicy.Rule ) is null )
+			SuperuserDupePolicy.Declare( state.Settings.Registry, state.Data.Settings );
 		var problem = state.DeclarePermission( SuperuserCoreSettings.ModerationModule, SuperuserPipPolicy.CrossOwner, "Wire another player's devices",
 			"Allow this player's PiP outputs to control another player's devices, subject to rank immunity, Sandbox access and any additional prop rules. Does not bypass resource limits." );
 		if ( problem is not null ) Log.Warning( "Superuser: " + problem );
@@ -569,6 +572,7 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 			_spectate?.Update( this, host.State );
 			_signals ??= new SuperuserPropSignals();
 			_signals.Step( Scene, host.State );
+			_dupes.Update( host.State, host );
 		}
 		else
 		{
@@ -661,6 +665,16 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 		var state = State();
 		if ( state is null || e.Cancelled || e.Player is null ) return;
 		if ( state.Vanish.Quiets( e.Player ) || Interactions is not null && Interactions.Busy( e.Player ) ) { e.Cancelled = true; return; }
+		if ( e.Spawner is DuplicatorSpawner dupe )
+		{
+			var refused = _dupes.Refusal( state, e.Player, dupe );
+			if ( refused is not null )
+			{
+				e.Cancelled = true;
+				_dupes.Tell( state, SuperuserHost.Find( Scene ), e.Player, refused );
+				return;
+			}
+		}
 		if ( !state.Modules.AnyRunning() ) return;
 		var at = e.Transform.Position;
 		var point = SBGeometry.Point( at.x, at.y, at.z );

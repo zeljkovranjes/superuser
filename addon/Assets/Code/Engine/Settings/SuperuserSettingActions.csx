@@ -71,7 +71,7 @@ public static class SuperuserSettingActions
 		}
 		if ( edit && definition is null ) return Refused( "invalid", $"{flag} requires a module list setting." );
 		if ( definition is null ) return Game( state, host, caller, actor, key, value, rank );
-		if ( (key == SBTrustedList.Key || SBOverrides.Owns( key )) && flag == RankFlag ) return Refused( "invalid", $"{Label( definition )} applies to everyone. Rank overrides are not allowed." );
+		if ( (key == SBTrustedList.Key || SBOverrides.Owns( key ) || SuperuserDupePolicy.ForEveryone( key )) && flag == RankFlag ) return Refused( "invalid", $"{Label( definition )} applies to everyone. Rank overrides are not allowed." );
 		var decision = state.Resolver.MayChangeSetting( actor, key );
 		if ( !decision.IsAllowed ) return Refused( "denied", decision.Reason );
 		var refused = OwnersRefusal( state, actor, definition ) ?? EditorRefusal( state, definition ) ?? (rank == "" ? null : RankRefusal( state, actor, rank ));

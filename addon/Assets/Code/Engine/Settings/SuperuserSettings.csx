@@ -248,6 +248,8 @@ public sealed class SuperuserSettings
 			var item = Item( settings._registry, definition );
 			var editor = Editor( state, definition );
 			if ( editor != "" ) item["editor"] = JsonValue.Create( editor );
+			if ( definition.Key == SuperuserDupePolicy.Excluded ) OfferRanks( state, item );
+			else if ( definition.Key == SuperuserDupePolicy.Rule ) item["excluded"] = JsonValue.Create( settings._registry.Value( SuperuserDupePolicy.Excluded ) );
 			matches.Add( item );
 		}
 
@@ -277,6 +279,24 @@ public sealed class SuperuserSettings
 		}
 
 		return matches;
+	}
+
+	// Highest first. Owners are never limited, so there is nothing to exclude them from
+	static void OfferRanks( SuperuserHostState state, JsonObject item )
+	{
+		var groups = state.Data.Ranks.Groups();
+		groups.Sort( ( a, b ) => a.Immunity != b.Immunity ? b.Immunity - a.Immunity : string.CompareOrdinal( a.Id, b.Id ) );
+		var ids = new List<string>();
+		var titles = new List<string>();
+		foreach ( var group in groups )
+		{
+			if ( ids.Count == SuperuserSettingDefinition.MaximumListItems ) break;
+			ids.Add( group.Id );
+			titles.Add( SuperuserMenuJson.Title( state, group.Id ) );
+		}
+
+		item["choices"] = SuperuserJson.TextArray( ids );
+		item["labels"] = SuperuserJson.TextArray( titles );
 	}
 
 	static bool Shows( SuperuserHostState state, string actor, string key, string title, string group, string place, string section, string search )

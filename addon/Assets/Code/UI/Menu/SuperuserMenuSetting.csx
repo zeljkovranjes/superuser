@@ -27,6 +27,9 @@ public sealed class SuperuserMenuSetting
 	public bool Inverted { get; set; }
 	public bool Document { get; set; }
 	public bool RankRule { get; set; }
+
+	/// <summary>The ranks this rule never reaches, comma-separated (<see cref="SuperuserDupePolicy.Excluded"/>).</summary>
+	public string Excluded { get; set; } = "";
 	public JsonObject Picker { get; set; }
 	public string PickerLayout { get; set; } = "";
 	public string OnAdd { get; set; } = "";
@@ -40,7 +43,7 @@ public sealed class SuperuserMenuSetting
 
 	/// <summary>
 	/// "bool" (Value "true"/"false"), "number" or "integer" (between <see cref="Min"/> and <see cref="Max"/>; an integer
-	/// is whole), "choice" (one of <see cref="Choices"/>), "list" (items comma-separated) or "text".
+	/// is whole), "choice" (one of <see cref="Choices"/>), "list" (items comma-separated, any of <see cref="Choices"/> if it has them) or "text".
 	/// </summary>
 	public string Kind { get; set; } = "text";
 
@@ -49,6 +52,9 @@ public sealed class SuperuserMenuSetting
 	public float Min { get; set; }
 	public float Max { get; set; } = 100f;
 	public List<string> Choices { get; set; } = new List<string>();
+
+	/// <summary>What to call each of <see cref="Choices"/>; empty when they are words already.</summary>
+	public List<string> Labels { get; set; } = new List<string>();
 
 	/// <summary>Its value as text, and its default.</summary>
 	public string Value { get; set; } = "";

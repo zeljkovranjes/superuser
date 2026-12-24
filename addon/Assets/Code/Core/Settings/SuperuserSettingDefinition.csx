@@ -172,7 +172,7 @@ public sealed class SuperuserSettingDefinition
 			case "text": return value;
 		}
 
-		return string.Join( ",", Items( value ) );
+		return SuperuserDupePolicy.IsList( Key ) ? SuperuserDupePolicy.Canonical( value ) : string.Join( ",", Items( value ) );
 	}
 
 	/// <summary>A slider's step: 1 for integers, a hundredth of the range for numbers, 0 for other kinds.</summary>
@@ -247,7 +247,7 @@ public sealed class SuperuserSettingDefinition
 			if ( item.Trim().Length > limit ) return $"Each item of {Key} is at most {limit} characters.";
 		if ( value.Length > MaximumValueLength && string.Join( ",", unique ).Length > MaximumValueLength )
 			return $"{Key} holds at most {MaximumValueLength} characters in total.";
-		return null;
+		return SuperuserDupePolicy.IsList( Key ) ? SuperuserDupePolicy.ListRefusal( value ) : null;
 	}
 
 	// Trimmed, without empty items or repeats, in order

@@ -54,7 +54,8 @@ strict = ('PlayerData|PlayerCarry|PlayerCarryEvent|PlayerInventory|PlayerDiedPar
           'ICarryEvent|IToolActionEvents|IToolgunEvent|IAdminEvents|AdminActionEvent|IPlayerEvents|ICleanupEvents|'
           'CleanupSystem|IUndoEvents|UndoSystem|ISaveEvents|IControlEvents|IExplosionEvents|IContextMenuEvent|IMenuBarEvent|'
           'IHudEvents|Global|ToolMode|ToolInput|Physgun|BaseSandboxWeapon|Scoreboard|ScoreboardRow|Nameplate|SpawnMenuHost|'
-          'UISheet|UIButton|UIDropdown|UIModal|UISlider|UICheckbox|DrivenProp|CameraEntity|GamePreferences')
+          'UISheet|UIButton|UIDropdown|UIModal|UISlider|UICheckbox|DrivenProp|CameraEntity|GamePreferences|'
+          'DuplicatorSpawner|DuplicatorTool|DuplicationData|WorkshopBrowser|WorkshopIcon|DupesLocal|LocalDupeIcon|DragHandler|DragData')
 both = r'(?:Player|Permissions)'
 pattern = re.compile(rf'(?<![.\w])(?:{strict})\b|<\s*{both}\s*>|\b{both}\s+[a-z_]\w*\s*[=;,)]|'
                      rf'[:,][ \t]*{both}\b(?!\s*\()|\b(?:new|is|as)\s+{both}\b|'
