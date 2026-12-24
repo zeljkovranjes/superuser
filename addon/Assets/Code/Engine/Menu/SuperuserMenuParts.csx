@@ -5,7 +5,7 @@
 /// </summary>
 public static class SuperuserMenuParts
 {
-	public const string SuperuserVersion = "0.1.26";
+	public const string SuperuserVersion = "0.1.27";
 	/// <summary>
 	/// The layout of these parts and lists. Raise it when an older menu can't read them any more: another server's panel of
 	/// a different format opens read-only.
