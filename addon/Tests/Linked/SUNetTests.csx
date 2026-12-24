@@ -52,6 +52,9 @@ public static class SUNetTests
 
 		Crash( failures );
 		Budget( failures );
+		Check( failures, "making an owner from another server is caught however it is written",
+			SUNetRemoteRules.NamesOwner( new List<string> { "rank", Admin, "owner" } ) && SUNetRemoteRules.NamesOwner( new List<string> { "rank", Admin, "Owner" } )
+			&& SUNetRemoteRules.NamesOwner( new List<string> { "group", "parent", "helper", "OWNER " } ) && !SUNetRemoteRules.NamesOwner( new List<string> { "rank", Admin, "helper" } ) );
 		return failures;
 	}
 

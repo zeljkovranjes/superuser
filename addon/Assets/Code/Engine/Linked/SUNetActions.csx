@@ -194,8 +194,9 @@ public sealed class SUNetActions
 				if ( kind != "rank" && kind != "group" && kind != "user" ) return SuperuserCommandResult.Refused( "denied", "That isn't a rank change." );
 				tokens.Add( kind );
 				tokens.AddRange( SUNetJson.Texts( SuperuserRemoteReply.Field( payload, "arguments" ), 8 ) );
-				// Being an owner is never given or taken from another server
-				if ( tokens.Contains( SuperuserGroup.OwnerId ) || kind == "rank" && tokens.Count > 1 && state.Resolver.RankGroup( tokens[1] ) == SuperuserGroup.OwnerId )
+				// Being an owner is never given or taken from another server, however the rank or the player is written
+				var change = state.Dispatcher.PrepareTokens( actor, tokens, state.Resolver, state.Candidates( actor ) );
+				if ( SUNetRemoteRules.NamesOwner( tokens ) || kind == "rank" && change.IsReady && state.Resolver.RankGroup( change.Arguments.Player( "target" ) ) == SuperuserGroup.OwnerId )
 					return SuperuserCommandResult.Refused( "denied", "Owners are only made and changed on their own server." );
 				break;
 			case "change_settings": return Settings( state, host, actor, name, origin, SUNetJson.List( payload, "changes" ) );

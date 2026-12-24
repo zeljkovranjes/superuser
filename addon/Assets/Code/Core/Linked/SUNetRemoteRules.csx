@@ -47,6 +47,14 @@ public static class SUNetRemoteRules
 	/// <summary>Whether a line of run_command may run here: checked by the server that runs it, whatever the sender checked.</summary>
 	public static bool Runs( string command ) => Action( command ) == "run_command";
 
+	/// <summary>Whether a rank change names the owner rank. Rank commands read it in any case, so this does too.</summary>
+	public static bool NamesOwner( List<string> tokens )
+	{
+		foreach ( var token in tokens )
+			if ( token.Trim().ToLowerInvariant() == SuperuserGroup.OwnerId ) return true;
+		return false;
+	}
+
 	/// <summary>Why a command or player action can't be used on another server, "" when it can.</summary>
 	public static string Why( string command )
 	{
