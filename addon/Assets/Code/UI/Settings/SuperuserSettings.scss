@@ -232,7 +232,7 @@
 			align-items: center;
 			padding: $s-2 $s-3;
 			gap: $s-3;
-			.settings-description { flex-grow: 1; }
+			.settings-description { flex-grow: 1; max-width: 100%; }
 		}
 
 		.row-name, .settings-description, .sharing-example { word-break: break-word; }
