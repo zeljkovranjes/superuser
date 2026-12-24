@@ -1,0 +1,16 @@
+# docker compose up -d --build
+services:
+  network:
+    build:
+      context: ../..
+      dockerfile: network/selfhosted/Dockerfile
+    image: superuser-network
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      # Only this machine: put Caddy or Nginx with https in front (README.md)
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - network-data:/data
+volumes:
+  network-data:

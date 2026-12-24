@@ -1,0 +1,25 @@
+{
+  "name": "superuser-network",
+  "private": true,
+  "version": "1.0.0",
+  "description": "The backend that links Superuser game servers into one community, on Cloudflare D1 or SQLite",
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "check": "tsc --noEmit -p cloudflare && tsc --noEmit",
+    "boundary": "node test/boundary.ts",
+    "test": "node --test --test-concurrency=1 test/*.test.ts",
+    "start": "node selfhosted/server.ts",
+    "dev:steam": "node test/steam.ts",
+    "dev:selfhosted": "node test/selfhosted.ts",
+    "dev:cloudflare": "cd test && wrangler d1 migrations apply DB --local -c wrangler.toml && wrangler dev -c wrangler.toml --port 8443"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261217.1",
+    "@types/node": "26.6.12",
+    "typescript": "5.9.3",
+    "wrangler": "4.175.0"
+  }
+}

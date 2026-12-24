@@ -1,0 +1,17 @@
+# podman-compose -f podman-compose.yml up -d --build
+services:
+  network:
+    build:
+      context: ../..
+      dockerfile: network/selfhosted/Dockerfile
+    image: localhost/superuser-network
+    # Podman has no daemon: `podman generate systemd` or a Quadlet starts it again after a reboot
+    restart: always
+    env_file: .env
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      # :Z gives the volume the right SELinux label on Fedora and RHEL
+      - network-data:/data:Z
+volumes:
+  network-data:

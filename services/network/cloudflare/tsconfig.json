@@ -1,0 +1,5 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "module": "es2022", "moduleResolution": "bundler", "lib": ["es2024"], "types": ["@cloudflare/workers-types"] },
+  "include": ["../../storage/cloudflare-d1/src/types.d.ts", "src"]
+}

@@ -8,6 +8,7 @@ subscribing to the Workshop addon is still the whole install.
 | [`permissions/`](permissions/) | Optional dedicated-server sync for Sandbox and addon permissions. |
 | [`storage/`](storage/) | Remote storage: the protocol a storage service speaks, for any database. |
 | [`storage/cloudflare-d1/`](storage/cloudflare-d1/) | A storage service on Cloudflare Workers and D1, with a deploy button. |
+| [`network/`](network/) | Links your servers into one community: shared bans, staff and remote management, on Cloudflare or your own machine. |
 
 ## Sandbox permissions
 
