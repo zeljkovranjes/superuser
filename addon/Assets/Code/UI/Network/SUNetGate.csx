@@ -11,10 +11,13 @@ public sealed class SUNetGate : Sandbox.UI.Panel
 
 	public static void Over( Sandbox.UI.Panel control, SuperuserMenuData data, string command )
 	{
-		if ( data is null || data.Remote is null ) return;
+		// A control that isn't in a menu yet finds out which server that shows once it is
+		var known = data is not null && data.Remote is not null;
+		if ( !known && SuperuserMenuSections.Root( control ) is not null ) return;
 		var gate = control.AddChild( new SUNetGate() );
-		gate._remote = data.Remote;
 		gate._command = command;
+		if ( !known ) return;
+		gate._remote = data.Remote;
 		gate.Refresh();
 	}
 
@@ -27,7 +30,18 @@ public sealed class SUNetGate : Sandbox.UI.Panel
 	public override void Tick()
 	{
 		base.Tick();
-		if ( _remote is null || RealTime.Now < _next ) return;
+		if ( RealTime.Now < _next ) return;
+		if ( _remote is null )
+		{
+			var root = SuperuserMenuSections.Root( this );
+			if ( root is null || root.Data is null ) return;
+			_remote = root.Data.Remote;
+			if ( _remote is null )
+			{
+				Delete( true );
+				return;
+			}
+		}
 		Refresh();
 	}
 

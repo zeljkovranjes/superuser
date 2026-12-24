@@ -55,6 +55,9 @@ network you trust.
   there only. You can undo anything with the pairing secret.
 - **Owners are never affected** by a network ban or gag, and being an owner is never shared.
 - **IP bans** are shared as normal bans, without the address.
+- **The first look at an empty server takes a while.** It checks in once a minute (every 2 minutes on Cloudflare), so its panel can
+  stay empty that long, and says so. A server with players shows up within about a second (up to about 10 s on Cloudflare's free
+  plan). While somebody looks at it, an empty server answers as fast as a full one.
 - **Looking at a server** needs no Steam sign-in, so a server that has been taken over could read the map, player list and
   modules of the others.
 - **A remote session** (below) lets the server it was opened on kick or message players on that one other server while it

@@ -11,7 +11,7 @@
 	{
 		width: 220px;
 		.field { height: 26px; padding: 0 $s-2; background-color: rgba( #ffffff, 0.04 ); border: 1px solid $hairline; }
-		.text { font-size: $fs-label; padding-top: 4px; }
+		.text { font-size: $fs-label; padding-top: 3px; }
 	}
 }
 
@@ -35,8 +35,8 @@
 	border-bottom: 1px solid rgba( $remote, $status-edge );
 	.superuser-icon { color: $remote; }
 	// One line through the middle of the capitals: Gothic A1 sits high in its box, the Roboto Mono of the badge and age doesn't
-	.net-remote-name, .net-remote-meta { padding-top: 4px; }
-	.superuser-button > .button-label { padding-top: 5px; }
+	.net-remote-name, .net-remote-meta { padding-top: 2.75px; }
+	.superuser-button > .button-label { padding-top: 3.25px; }
 	.net-remote-badge { flex-shrink: 0; padding: 2px 6px; font-family: $font-ui; font-size: $fs-badge; font-weight: 700; letter-spacing: $track-title; color: $on-light; background-color: $remote; border-radius: $radius-compact; }
 	.net-remote-name { flex-shrink: 1; min-width: 80px; font-family: $font-body; font-size: $fs-body; font-weight: 600; color: $text-strong; }
 	.net-remote-meta { flex-grow: 1; flex-shrink: 2; flex-basis: 0; min-width: 0; font-family: $font-body; font-size: $fs-label; font-variant-numeric: tabular-nums; color: $text-soft; }

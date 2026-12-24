@@ -10,7 +10,7 @@ const MOST_BODY_BYTES = 600_000;
 export async function serve(env: Record<string, string | undefined>, more: Partial<NetworkOptions> = {}) {
   const port = Number(env.PORT || 8080);
   const kind = env.DATABASE || "sqlite";
-  const open = ADAPTERS[kind];
+  const open = Object.hasOwn(ADAPTERS, kind) ? ADAPTERS[kind] : undefined;
   if (!open) throw new Error(`DATABASE is "${kind}". Known: ${Object.keys(ADAPTERS).join(", ")}.`);
   const base = (env.PUBLIC_URL || `http://localhost:${port}`).replace(/\/+$/, "");
   const network = createNetwork({

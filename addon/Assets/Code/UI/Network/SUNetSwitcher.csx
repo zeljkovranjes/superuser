@@ -37,8 +37,7 @@ public sealed class SUNetSwitcher : Sandbox.UI.Panel
 		_shown = text;
 		_pick.ClearChoices();
 		_pick.Add( "", SuperuserLocale.Text( "This Server (Local)" ) );
-		// Filled or empty: the dot also reads without its colour
-		foreach ( var server in others ) _pick.AddWithHint( server.Id, (server.Live && server.Online ? "● " : "○ ") + server.Name, server.WhyNotView() == "" ? server.Count() : server.WhyNotView() );
+		foreach ( var server in others ) _pick.AddWithHint( server.Id, server.Name, server.WhyNotView() == "" ? server.Count() : server.WhyNotView() );
 		_pick.Set( current, false );
 	}
 }

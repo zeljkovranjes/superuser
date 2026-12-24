@@ -102,6 +102,7 @@ public sealed class SuperuserPlayerModeration : Sandbox.UI.Panel
 		System.Action add = AddNote;
 		var button = _noteRow.AddChild( new SuperuserButton( SuperuserLocale.Text( "Add note" ), "secondary", add ) );
 		button.Tooltip = SuperuserPlayersText.ActionHint( "note" ) + "\n/note <steamid> <text>";
+		SUNetGate.Over( button, null, "note" );
 	}
 
 	/// <summary>Empties it for another player (the note typed goes).</summary>

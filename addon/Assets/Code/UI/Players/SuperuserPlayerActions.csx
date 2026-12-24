@@ -140,13 +140,7 @@ public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
 		var icon = SuperuserPlayersText.ActionIcon( action );
 		var glyph = SuperuserIcons.Add( button, icon != "" ? icon : "more" );
 		button.SetChildIndex( glyph, 0 );
-		var why = SuperuserMenuSections.WhyNot( this, action );
-		if ( why != "" )
-		{
-			// In its usual place, but it can't be used on the server shown
-			button.SetEnabled( false, SuperuserLocale.Text( why ) );
-			return button;
-		}
+		SUNetGate.Over( button, SuperuserMenuSections.Data( this ), action );
 		if ( action == "spectate" )
 		{
 			_watchButton = button;

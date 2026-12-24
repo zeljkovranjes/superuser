@@ -38,10 +38,9 @@ public sealed class SuperuserPlayerTools
 			button.AddClass( "player-action-icon" );
 			if ( action == "warn" || action == "kick" ) button.AddClass( action == "warn" ? "warn" : "destructive" );
 			_buttons[action] = button;
+			if ( !logs ) SUNetGate.Over( button, SuperuserMenuSections.Data( _view ), action );
 		}
 		_buttons[action].SetClass( "hidden", !allowed );
-		var why = SuperuserMenuSections.WhyNot( _view, action );
-		_buttons[action].SetEnabled( why == "", SuperuserLocale.Text( why ) );
 	}
 
 	void Run( string action )

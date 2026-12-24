@@ -30,7 +30,9 @@ public sealed class SUNetRemoteState : Sandbox.UI.Panel
 			_mark.Text = SuperuserLocale.Text( "Asking" ) + " " + server.Name;
 			var passed = (int)(RealTime.Now - remote.OpenedAt);
 			var due = server.Live && server.PollMs > 0 ? Math.Max( 1, (int)(server.PollMs / 1000) - (int)((DateTime.UtcNow.Ticks - server.SeenTicks) / 10000000L) ) : 0;
-			_detail.Text = due > 0 ? $"It checks in within {SUNetWords.Length( due )}. Waiting for {passed}s." : $"Waiting for its next check-in, for {passed}s now.";
+			var every = server.PollMs >= 120000 ? "every 2 minutes" : "once a minute";
+			var about = server.Live && server.Players == 0 && server.PollMs >= 60000 ? $"This server is empty and checks in {every}. Its data appears after that. " : "";
+			_detail.Text = about + (due > 0 ? $"Next check-in within {SUNetWords.Length( due )}." : $"Waiting for its next check-in, for {passed}s now.");
 			return;
 		}
 		_mark.Text = remote.Refused != "" ? remote.Refused : remote.Offline ? SuperuserLocale.Text( "This server is offline." ) : SuperuserLocale.Text( "You have no staff rank on this server." );

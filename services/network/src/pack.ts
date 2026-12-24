@@ -39,7 +39,7 @@ const CHANGES: Record<string, [string, string[]]> = {
 /** A change as an object. Anything else is answered as it is, for the API to refuse. */
 export function unpackChange(change: unknown): unknown {
   if (!Array.isArray(change)) return change;
-  const shape = CHANGES[change[0] as string];
+  const shape = Object.hasOwn(CHANGES, change[0] as string) ? CHANGES[change[0] as string] : undefined;
   if (!shape || change.length !== shape[1].length + 1) return change;
   const read: Record<string, unknown> = { op: shape[0] };
   shape[1].forEach((name, i) => (read[name] = change[i + 1]));

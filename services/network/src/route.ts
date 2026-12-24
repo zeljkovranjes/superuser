@@ -57,7 +57,7 @@ export function createNetwork(options: NetworkOptions): (request: Request) => Pr
 
     if (path.startsWith("/v1/")) {
       const name = path.slice(4);
-      if (request.method !== "GET" || !(name in REQUESTS)) return new Response("Not found.\n", { status: 404 });
+      if (request.method !== "GET" || !Object.hasOwn(REQUESTS, name)) return new Response("Not found.\n", { status: 404 });
       return picture(await answer(async () => {
         if (problem) throw new Refusal("setup", problem);
         return pack(await game(api, name, request.url.slice(request.url.indexOf("?") + 1), base));

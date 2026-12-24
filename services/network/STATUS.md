@@ -5,16 +5,21 @@ which wins over the first brief. Work alone, only in this worktree, never touch 
 
 ## Done
 
-- Backend: adapter interface, API, both routes, D1 / SQLite / memory adapters, suite, Docker files, host READMEs.
-- In game: linking, sync, outbox, network punishments and ranks, `/network` command, host side of remote management.
+- Backend: adapter interface, API, both routes, D1 / SQLite / memory adapters, suite (112 tests), Docker files, host READMEs, deploy
+  button folder (`cloudflare/` is complete on its own, `npm run bundle` / `npm run check`).
+- In game: linking, sync, outbox, network punishments and ranks, `/network` command, remote management on the host. An empty linked
+  dedicated server starts Superuser in any game (`Engine/Host/SuperuserGameBoot.csx`).
 - UI: Network page (4 tabs, unlinked state), Server page, scope toggle, history on all servers, log origin, panel switcher with
-  banner, gates on everything that can't work on another server.
+  banner. `SUNetGate.Over( control, data, command )` turns a control off while another server is shown; the list of what may be used
+  is `Core/Linked/SUNetRemoteRules.csx`.
+- `addon/dev/check.sh`, `check-sandbox-types.sh`, `build-any-game.sh`, `npm test`, `npm run check` and `npm run boundary` pass.
+- Proofs with Sandbox + Sandbox on VM2, see `PROOF.md`, which also names what has not been run.
 
 ## Next
 
-1. Live check of the panel switcher on VM2 with players on both servers, fix what shows
-2. `SuperuserGameBoot` outside Sandbox: start without a player
-3. Proofs on VM2 into `PROOF.md`, measurements, screenshots 1080/1440/4K, final docs, remove everything from VM2
+1. Whatever `PROOF.md` lists as not run
+2. Look at the shots of every tab at 1440p and 4K again after any change to the styles
+3. Delete this file
 
 ## File map
 
@@ -73,6 +78,9 @@ which wins over the first brief. Work alone, only in this worktree, never touch 
 - `run_command` runs through the normal dispatcher as that Steam ID without a connection, from a short allowed list.
 - Remote panel provider: `SuperuserMenuFeed` for the viewer, a `SuperuserMenuSubscriber` without a connection on the target.
 
-## Open
+## Test rig on VM2 (rebuild it when needed)
 
-- Why `SuperuserGameBoot` waits for a first player, and whether a linked server can start without one.
+Two dedicated servers with their own data and two clients, all from one install (hardlinks), `-nosteam`, linked to the backend in a
+container with `test/steam.ts` as the stand-in for Steam. `ssh vm2`; keep 4 GB of the disk free: the map `facepunch.construct` alone
+downloads 366 MB. `addon/dev/sbreen-vm2.sh` shows how a server and a client are started and called. For Signal Yard, open
+`addon/Tests/TestGame` with the output of `build-any-game.sh` in its `Assets` once in the editor so that `yard.scene_c` exists.

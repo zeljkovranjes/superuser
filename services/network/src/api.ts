@@ -745,7 +745,7 @@ export class Api {
     if (body.do !== "config") throw bad("what to do");
     const change: Partial<Omit<Config, "seq" | "active_servers">> = {};
     const mode = (body.host_mode ?? config.host_mode) as HostMode;
-    if (!(mode in DEFAULTS)) throw bad("the host mode");
+    if (!Object.hasOwn(DEFAULTS, mode)) throw bad("the host mode");
     if (mode !== config.host_mode) Object.assign(change, { host_mode: mode, ...DEFAULTS[mode] });
     const { budget, base } = LIMITS[mode];
     if (body.daily_budget !== undefined && mode !== "self_hosted") {
@@ -821,7 +821,7 @@ export class Api {
     const here = caller.server;
     const action = body.action as CommandAction;
     if (typeof body.id !== "string" || !ID.test(body.id)) throw bad("the command's id");
-    if (!(action in ACTIONS)) throw bad("the action");
+    if (!Object.hasOwn(ACTIONS, action)) throw bad("the action");
     const rule = ACTIONS[action];
     const payload = readPayload(action, body.payload);
     const config = await this.config(caller.seq);
@@ -1114,7 +1114,7 @@ function readProfile(value: unknown): Batch["profile"] {
   const abilities: Ability[] = [];
   if (name === null || address === null || gamemode === null || version === null || format === null || !Array.isArray(value.abilities) || value.abilities.length > 16) throw bad("the server's profile");
   for (const item of value.abilities as unknown[]) {
-    if (!Array.isArray(item) || !((item[0] as string) in ACTIONS) || text(item[1], 200) === null) throw bad("what the server supports");
+    if (!Array.isArray(item) || !Object.hasOwn(ACTIONS, item[0] as string) || text(item[1], 200) === null) throw bad("what the server supports");
     abilities.push({ action: item[0] as string, why: item[1] as string });
   }
   return { name, address, gamemode, abilities, version, format };

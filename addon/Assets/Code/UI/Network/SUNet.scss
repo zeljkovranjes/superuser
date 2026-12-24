@@ -92,8 +92,8 @@
 	background-color: $bg-raised;
 	border: 1px solid $hairline;
 	border-radius: $radius-popover;
-	.net-strip-name { flex-shrink: 1; min-width: 0; padding-top: 4px; font-family: $font-body; font-size: $fs-body; font-weight: 600; color: $text-strong; }
-	.net-strip-why { flex-grow: 1; flex-basis: 0; min-width: 0; padding-top: 4px; font-family: $font-body; font-size: $fs-label; color: $text-2; }
+	.net-strip-name { flex-shrink: 1; min-width: 0; padding-top: 3px; font-family: $font-body; font-size: $fs-body; font-weight: 600; color: $text-strong; }
+	.net-strip-why { flex-grow: 1; flex-basis: 0; min-width: 0; padding-top: 3px; font-family: $font-body; font-size: $fs-label; color: $text-2; }
 	.net-strip-poll { flex-shrink: 0; font-family: $font-ui; font-size: $fs-label; font-variant-numeric: tabular-nums; color: $text; }
 	.hidden { display: none; }
 }

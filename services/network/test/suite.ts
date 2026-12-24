@@ -552,6 +552,20 @@ export function suite(name: string, open: () => Promise<Store>): void {
       assert.deepEqual((await b.sync({ players: 0 })).inbox.run.map((c: Json) => c.id), [slow.id]);
     });
 
+    it("refuses actions it doesn't know, also names every object has", async () => {
+      const { w, a, b, session } = await pairWithSession();
+      for (const action of ["delete_everything", "constructor", "toString", "__proto__"]) {
+        const command = { ...say(session), action };
+        await assert.rejects(a.queue(command), refused("bad", /action/), action);
+        assert.equal(await w.store.command(command.id), null, action);
+      }
+      assert.deepEqual((await b.sync()).inbox.run, []);
+      await assert.rejects(a.owner({ do: "config", host_mode: "constructor" }), refused("bad", /host mode/));
+      const known = say(session);
+      await a.queue(known);
+      assert.equal((await b.sync()).inbox.run[0].id, known.id);
+    });
+
     it("ends a session that is idle, old, over its limit, or whose owner lost the rank", async () => {
       const { w, a, b, session } = await pairWithSession();
       for (let i = 0; i < 20; i++) await a.queue(say(session));

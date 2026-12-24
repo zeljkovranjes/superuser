@@ -155,7 +155,7 @@ var CHANGES = {
 };
 function unpackChange(change) {
   if (!Array.isArray(change)) return change;
-  const shape = CHANGES[change[0]];
+  const shape = Object.hasOwn(CHANGES, change[0]) ? CHANGES[change[0]] : void 0;
   if (!shape || change.length !== shape[1].length + 1) return change;
   const read = { op: shape[0] };
   shape[1].forEach((name, i) => read[name] = change[i + 1]);
@@ -890,7 +890,7 @@ var Api = class {
     if (body2.do !== "config") throw bad("what to do");
     const change = {};
     const mode = body2.host_mode ?? config.host_mode;
-    if (!(mode in DEFAULTS)) throw bad("the host mode");
+    if (!Object.hasOwn(DEFAULTS, mode)) throw bad("the host mode");
     if (mode !== config.host_mode) Object.assign(change, { host_mode: mode, ...DEFAULTS[mode] });
     const { budget, base } = LIMITS[mode];
     if (body2.daily_budget !== void 0 && mode !== "self_hosted") {
@@ -961,7 +961,7 @@ var Api = class {
     const here = caller.server;
     const action = body2.action;
     if (typeof body2.id !== "string" || !ID.test(body2.id)) throw bad("the command's id");
-    if (!(action in ACTIONS)) throw bad("the action");
+    if (!Object.hasOwn(ACTIONS, action)) throw bad("the action");
     const rule = ACTIONS[action];
     const payload = readPayload(action, body2.payload);
     const config = await this.config(caller.seq);
@@ -1222,7 +1222,7 @@ function readProfile(value) {
   const abilities = [];
   if (name === null || address === null || gamemode === null || version === null || format === null || !Array.isArray(value.abilities) || value.abilities.length > 16) throw bad("the server's profile");
   for (const item of value.abilities) {
-    if (!Array.isArray(item) || !(item[0] in ACTIONS) || text(item[1], 200) === null) throw bad("what the server supports");
+    if (!Array.isArray(item) || !Object.hasOwn(ACTIONS, item[0]) || text(item[1], 200) === null) throw bad("what the server supports");
     abilities.push({ action: item[0], why: item[1] });
   }
   return { name, address, gamemode, abilities, version, format };
@@ -1590,7 +1590,7 @@ function createNetwork(options) {
     const path = url.pathname.slice(prefix.length);
     if (path.startsWith("/v1/")) {
       const name = path.slice(4);
-      if (request.method !== "GET" || !(name in REQUESTS)) return new Response("Not found.\n", { status: 404 });
+      if (request.method !== "GET" || !Object.hasOwn(REQUESTS, name)) return new Response("Not found.\n", { status: 404 });
       return picture(await answer(async () => {
         if (problem) throw new Refusal("setup", problem);
         return pack(await game(api, name, request.url.slice(request.url.indexOf("?") + 1), base));
