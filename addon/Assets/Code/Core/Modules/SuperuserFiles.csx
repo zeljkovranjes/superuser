@@ -150,6 +150,8 @@ core/props/sbframeload
 core/props/sbpropcontract
 core/props/sbpropdecision
 core/props/sbproppolicy
+core/props/superuserdupepolicy
+core/props/superuserdupeversions
 core/props/superuserpippolicy
 core/props/superuserpropprotectionactivity
 core/props/superuserpropprotectionblocklist
@@ -804,6 +806,7 @@ engine/vanish/superuservanish
 engine/vanish/superuservanishinput
 engine/vanish/superuservanishview
 sandbox/props/sbpropservice
+sandbox/props/superuserdupeguard
 sandbox/props/superuserpipports
 sandbox/props/superuserpropprotectiondiagnostics
 sandbox/props/superuserpropprotectionhook
@@ -815,6 +818,8 @@ sandbox/props/superuserpropprotectionrules
 sandbox/props/superuserpropprotectionsettings
 sandbox/props/superuserpropprotectionstate
 sandbox/props/superuserpropsignals
+sandbox/props/ui/superuserdupebrowser
+sandbox/props/ui/superuserdupepicker
 sandbox/props/ui/superuserpropcatalog
 sandbox/props/ui/superuserpropinputs
 sandbox/props/ui/superuserproppicker

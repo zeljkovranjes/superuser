@@ -143,6 +143,8 @@ path code/core/props/sbframeload.csx
 path code/core/props/sbpropcontract.csx
 path code/core/props/sbpropdecision.csx
 path code/core/props/sbproppolicy.csx
+path code/core/props/superuserdupepolicy.csx
+path code/core/props/superuserdupeversions.csx
 path code/core/props/superuserpippolicy.csx
 path code/core/props/superuserpropprotectionactivity.csx
 path code/core/props/superuserpropprotectionblocklist.csx
@@ -797,6 +799,7 @@ path code/engine/vanish/superuservanish.csx
 path code/engine/vanish/superuservanishinput.csx
 path code/engine/vanish/superuservanishview.csx
 path code/sandbox/props/sbpropservice.csx
+path code/sandbox/props/superuserdupeguard.csx
 path code/sandbox/props/superuserpipports.csx
 path code/sandbox/props/superuserpropprotectiondiagnostics.csx
 path code/sandbox/props/superuserpropprotectionhook.csx
@@ -808,6 +811,8 @@ path code/sandbox/props/superuserpropprotectionrules.csx
 path code/sandbox/props/superuserpropprotectionsettings.csx
 path code/sandbox/props/superuserpropprotectionstate.csx
 path code/sandbox/props/superuserpropsignals.csx
+path code/sandbox/props/ui/superuserdupebrowser.csx
+path code/sandbox/props/ui/superuserdupepicker.csx
 path code/sandbox/props/ui/superuserpropcatalog.csx
 path code/sandbox/props/ui/superuserpropinputs.csx
 path code/sandbox/props/ui/superuserproppicker.csx
@@ -2088,6 +2093,11 @@ class SuperuserDocumentFormat
 class SuperuserDocumentRead
 class SuperuserDragCursor
 class SuperuserDropdown
+class SuperuserDupeBrowser
+class SuperuserDupeGuard
+class SuperuserDupePicker
+class SuperuserDupePolicy
+class SuperuserDupeVersions
 class SuperuserDuration
 class SuperuserEarlierNames
 class SuperuserEase

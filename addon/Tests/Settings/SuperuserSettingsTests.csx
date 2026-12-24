@@ -24,6 +24,7 @@ public static class SuperuserSettingsTests
 			&& Throws( () => new SuperuserSettingDefinition( "example", "example.x", "integer", "500", 0, 100, "", "", "", "T", "", false ) ) );
 
 		ListEdits( failures, exempt, mode );
+		Dupes( failures );
 
 		var files = new SuperuserSettingsFiles();
 		var saved = files.Module( "example" );
@@ -90,6 +91,63 @@ public static class SuperuserSettingsTests
 		Check( failures, "presets of owners-only settings are for owners only", core.PresetRefusal( "audit", false ) is not null
 			&& core.PresetRefusal( "audit", true ) is null && core.PresetRefusal( "example", false ) is null );
 		return failures;
+	}
+
+	static void Dupes( List<string> failures )
+	{
+		var files = new SuperuserSettingsFiles();
+		var saved = files.Module( "moderation" );
+		saved.Set( SuperuserDupePolicy.Rule, "", "whitelist" );
+		saved.Set( SuperuserDupePolicy.Rule, "player", "none" );
+		saved.Set( SuperuserDupePolicy.Excluded, "", "moderator" );
+		var ranks = SuperuserDefaultRanks.Create();
+		ranks.AddGroup( new SuperuserGroup( "vip", 1 ).Inherit( SuperuserRanks.PlayerGroup ) );
+		ranks.AddUser( new SuperuserRankUser( Moderator ).Join( "moderator" ) );
+		ranks.AddUser( new SuperuserRankUser( "76561199000000004" ).Join( "admin" ) );
+		ranks.AddUser( new SuperuserRankUser( "76561199000000005" ).Join( "admin" ).Join( "moderator" ) );
+		ranks.AddUser( new SuperuserRankUser( "76561199000000006" ).Join( "vip" ) );
+		var owners = new SuperuserOwners();
+		owners.Add( Owner );
+		var resolver = new SuperuserRankResolver( ranks, owners, SuperuserPermissions.All(), false );
+		var registry = new SuperuserSettingRegistry();
+		Check( failures, "other games never limit dupes, whatever a Sandbox server saved", registry.Count == 0
+			&& SuperuserDupePolicy.RuleFor( registry, resolver, Plain ) == "all" && SuperuserDupePolicy.RuleFor( registry, null, null ) == "all"
+			&& !SuperuserDupePolicy.Uses( registry, "none" ) && !SuperuserDupePolicy.Uses( registry, "whitelist" ) );
+
+		SuperuserDupePolicy.Declare( registry, files );
+		Check( failures, "a dupe rule is for exactly the rank it is set on, and so is an exclusion", SuperuserDupePolicy.RuleFor( registry, resolver, Plain ) == "none"
+			&& SuperuserDupePolicy.RuleFor( registry, resolver, "76561199000000006" ) == "whitelist"
+			&& SuperuserDupePolicy.RuleFor( registry, resolver, Moderator ) == "all" && SuperuserDupePolicy.RuleFor( registry, resolver, "76561199000000004" ) == "whitelist"
+			&& SuperuserDupePolicy.RuleFor( registry, resolver, "76561199000000005" ) == "all" && SuperuserDupePolicy.RuleFor( registry, resolver, Owner ) == "all" );
+
+		var hash = "0123456789abcdef0123456789abcdef";
+		var list = registry.Definition( SuperuserDupePolicy.Blacklist );
+		Check( failures, "a dupe is named by its Workshop link, number or version, and by nothing else",
+			SuperuserDupePolicy.Id( "https://steamcommunity.com/sharedfiles/filedetails/?appid=590830&id=3857198256&searchtext=" ) == "3857198256"
+			&& SuperuserDupePolicy.Id( "dupe.workshop:3857198256" ) == "3857198256" && SuperuserDupePolicy.Entry( hash + ":12", " A,\n B " ) == hash + ":12 A B"
+			&& SuperuserDupePolicy.Id( hash + ":12 A B" ) == hash + ":12" && list.Refusal( "https://steamcommunity.com/workshop/browse/?appid=590830" ) is not null
+			&& list.Refusal( "Cool car" ) is not null && list.Refusal( "0" ) is not null
+			&& list.Canonical( "3857198256 Car,https://steamcommunity.com/sharedfiles/filedetails/?id=3857198256" ) == "3857198256 Car" );
+		saved.Set( SuperuserDupePolicy.Blacklist, "", "3857198256 Car," + hash + ":12 Tank" );
+		registry.Refresh( files, SuperuserDupePolicy.Blacklist );
+		var link = "https://steamcommunity.com/sharedfiles/filedetails/?id=3857198256";
+		var removed = new SuperuserSettingListEdit( registry, list, link, false );
+		Check( failures, "a link finds the entry with its title", removed.Value == hash + ":12 Tank" && removed.Item == "3857198256 Car"
+			&& new SuperuserSettingListEdit( registry, list, link, true ).NoChange );
+
+		var value = registry.Value( SuperuserDupePolicy.Blacklist );
+		var versions = new SuperuserDupeVersions();
+		System.Func<string> md5 = () => hash;
+		System.Func<string> never = () => throw new Exception( "hashed a dupe no listed one is as long as" );
+		var early = versions.Waiting( value ) && versions.Listed( value, 12, md5 ) && !versions.Listed( value, 13, never );
+		versions.Learn( "3857198256", SuperuserDupePolicy.Version( 20, hash ) );
+		versions.Learn( "3857198256", SuperuserDupePolicy.Version( 21, hash ) );
+		Check( failures, "every version seen of a listed number is listed", early && !versions.Waiting( value ) && versions.Listed( value, 20, md5 ) && versions.Listed( value, 21, md5 )
+			&& !versions.Listed( value, 22, never ) && !versions.Fail( "3857198256" ) && versions.Fail( "77" ) && !versions.Fail( "77" ) && !versions.Waiting( "77" ) );
+		Check( failures, "each rule lets through what it says", SuperuserDupePolicy.Refusal( "none", true, false, true ) is null && SuperuserDupePolicy.Refusal( "none", false, true, false ) is not null
+			&& SuperuserDupePolicy.Refusal( "whitelist", false, true, true ) is null && SuperuserDupePolicy.Refusal( "whitelist", false, false, false ) is not null
+			&& SuperuserDupePolicy.Refusal( "blacklist", false, true, true ) is not null && SuperuserDupePolicy.Refusal( "blacklist", false, false, false ) is null
+			&& SuperuserDupePolicy.Refusal( "blacklist", false, false, true ) is not null );
 	}
 
 	static void ListEdits( List<string> failures, SuperuserSettingDefinition exempt, SuperuserSettingDefinition mode )

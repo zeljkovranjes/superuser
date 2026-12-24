@@ -1,0 +1,49 @@
+@import "/Code/UI/Controls/_tokens.scss";
+
+.superuser-modal.dupe-picker
+{
+	.asset-controls
+	{
+		flex-shrink: 0;
+		align-items: center;
+		gap: $s-2;
+		.superuser-field { flex-grow: 1; flex-shrink: 1; min-width: 0; }
+	}
+	.dupe-status { flex-shrink: 0; font-family: $font-body; font-size: $fs-label; color: $text-2; white-space: normal; }
+	.dupe-status.news { color: $text-strong; }
+	.dupe-status.problem { color: $amber; }
+	.dupe-page
+	{
+		flex-direction: column;
+		flex-grow: 1;
+		flex-shrink: 1;
+		flex-basis: 0;
+		min-height: 0;
+		min-width: 0;
+		WorkshopBrowser { width: 100%; height: 100%; }
+		// Sandbox sizes this grid in its spawn menu's own stylesheet, which doesn't apply here
+		WorkshopBrowser VirtualGrid
+		{
+			width: 100%;
+			height: 100%;
+			flex-grow: 1;
+			gap: $s-1;
+			padding: $s-2 18px $s-2 $s-4;
+		}
+	}
+	.dupe-list { overflow-y: scroll; gap: $s-1; }
+	.dupe-row
+	{
+		flex-shrink: 0;
+		align-items: center;
+		gap: $s-3;
+		padding: $s-2 $s-3;
+		border: 1px solid $hairline;
+		border-radius: $radius-compact;
+		background-color: $tone-alt;
+	}
+	.dupe-words { flex-direction: column; flex-grow: 1; flex-shrink: 1; min-width: 0; }
+	.dupe-title { font-family: $font-body; font-size: $fs-body; font-weight: 700; color: $text-strong; }
+	.dupe-kind { font-family: $font-ui; font-size: $fs-badge; color: $text-time; }
+	.hidden { display: none; }
+}

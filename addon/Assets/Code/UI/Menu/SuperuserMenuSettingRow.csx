@@ -80,7 +80,7 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 		_waiting = _hostValue;
 		AddClass( "setting-keeper" );
 		var kind = setting.Kind ?? "text";
-		if ( setting.ListUI == "asset_picker" ) MakeAssetPicker( setting.Catalog == "" ? null : catalog ?? SuperuserListPicker.Find( setting.Key ) );
+		if ( setting.ListUI == "asset_picker" ) MakeAssetPicker( setting.Catalog == "" && !SuperuserDupePolicy.IsList( setting.Key ) ? null : catalog ?? SuperuserListPicker.Find( setting.Key ) );
 		else if ( kind == "bool" ) MakeToggle();
 		else if ( kind == "number" ) MakeSlider();
 		else if ( kind == "integer" ) MakeStepper();
@@ -165,6 +165,14 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 	void MakeList( SuperuserListPicker catalog )
 	{
 		AddClass( "with-list" );
+		if ( _setting.Choices.Count > 0 )
+		{
+			_chips = AddChild<Sandbox.UI.Panel>( "superuser-list-editor" ).AddChild<Sandbox.UI.Panel>( "list-items" );
+			ShowChoices( _hostValue );
+			System.Func<bool> changedChoices = () => _waiting != _setting.Default;
+			_row.ChangedWhen = changedChoices;
+			return;
+		}
 		var picker = catalog ?? SuperuserListPicker.Find( _setting.Key );
 		if ( picker is not null )
 		{
@@ -203,6 +211,25 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 		_suggest.Entered = search;
 		System.Action open = () => { _suggest.Close(); picker.Open( this, _setting.Key ); };
 		controls.AddChild( new SuperuserIconButton( "pop-out", SuperuserLocale.Text( _setting.Title ), "", open ) );
+	}
+
+	// A list of a few known items: every one is there to click. One that is no longer offered can still be taken out.
+	void ShowChoices( string value )
+	{
+		_chips.DeleteChildren( true );
+		var on = value.Split( ',' ).ToList();
+		for ( int i = 0; i < _setting.Choices.Count; i++ )
+			AddChoice( _setting.Choices[i], i < _setting.Labels.Count ? _setting.Labels[i] : _setting.Choices[i], on.Contains( _setting.Choices[i] ) );
+		foreach ( var item in on )
+			if ( item != "" && !_setting.Choices.Contains( item ) ) AddChoice( item, item, true );
+	}
+
+	void AddChoice( string item, string label, bool on )
+	{
+		System.Action flip = () => { EditItem( item, !on ); };
+		var chip = FilterChip.Add( _chips, label, "", flip );
+		if ( on ) chip.LeadingIcon( "check" );
+		FilterChip.SetActive( chip, on );
 	}
 
 	void ShowChips( string value )
@@ -432,6 +459,7 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 		else if ( _row.Dropdown is not null ) _row.Dropdown.Set( value, false );
 		else if ( _stepper is not null ) _stepper.Set( Whole( Number( value ) ), false );
 		else if ( _list is not null ) _list.Set( value, false );
+		else if ( _chips is not null && _setting.Choices.Count > 0 ) ShowChoices( value );
 		else if ( _chips is not null ) ShowChips( value );
 		else if ( _assets is not null ) _assets.Text = AssetLabel( value );
 		else if ( _document is not null && _document.Source != value ) _document.LoadText( value );

@@ -33,6 +33,8 @@ public sealed class SuperuserSettingListEdit
 		var blocklist = SuperuserSettingDefinition.RuleList( definition.ListUI );
 		// Older block-lists can pack several entries into one comma-delimited field.
 		if ( blocklist ) current = current.Replace( ';', ',' );
+		// A link, a number and a number with its title are the same dupe
+		if ( SuperuserDupePolicy.IsList( key ) ) Item = SuperuserDupePolicy.Stored( current, Item ) ?? definition.Canonical( Item );
 		var entries = current.Split( ',' );
 		var index = Find( entries, Item, blocklist );
 		if ( add == (index >= 0) )
