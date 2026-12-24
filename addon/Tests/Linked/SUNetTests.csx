@@ -51,6 +51,7 @@ public static class SUNetTests
 		Check( failures, "a refused network ban is kept and named, never dropped silently", sync.Refused.Count > 0 && SUNetJson.TextOf( sync.Refused[0][1] ) == "denied" && sync.Outbox.Find( "c3000000" ) is not null );
 
 		Crash( failures );
+		Lists( failures );
 		Budget( failures );
 		Check( failures, "making an owner from another server is caught however it is written",
 			SUNetRemoteRules.NamesOwner( new List<string> { "rank", Admin, "owner" } ) && SUNetRemoteRules.NamesOwner( new List<string> { "rank", Admin, "Owner" } )
@@ -98,6 +99,38 @@ public static class SUNetTests
 		for ( var call = 0; call < 20 && !next.Replay( store, after, Noon ); call++ ) { }
 		var read = SUNetOutbox.Read( after.ModuleData.Read( store, "superuser", SUNetOutbox.FileName, Noon ) );
 		Check( failures, "a ban and its outbox entry survive a crash together", written is null && after.Ledger.ById( record.Id ) is not null && read.Find( record.Id ) is SUNetMade made && made.Everywhere );
+	}
+
+	// Rows come, change, are lifted and run out while lists of them are open
+	static void Lists( List<string> failures )
+	{
+		var book = new SUNetBook();
+		var wrong = "";
+		for ( var i = 1; i <= 600; i++ )
+		{
+			var number = i * 7919 % 97;
+			var type = number % 3 == 0 ? "gag" : number % 5 == 0 ? "warn" : "ban";
+			var created = (Noon - number * 1000L % 7000L) * 1000L;
+			var expires = number % 4 == 0 ? (Noon + i % 50) * 1000L : 0L;
+			var row = $"[{i},\"{number.ToString( "D8" )}\",\"{type}\",\"{SUNetFakeNetwork.Player( number % 40 )}\",\"Name {number}\",\"{(i % 2 == 0 ? "Aimbot" : "Spam")}\",{expires},\"{Admin}\",\"Admin\",\"f0\",\"{(number % 6 == 0 ? "f0" : "")}\",0,{(i % 7 == 0 ? 1 : 0)},\"\",\"\",{created},{created}]";
+			book.Take( JsonNode.Parse( row ) as JsonArray );
+			var now = Noon + i / 10;
+			foreach ( var wanted in new SUNetFilter[] { new SUNetFilter(), new SUNetFilter { Type = "ban", Duration = "permanent" }, new SUNetFilter { Search = "aimbot" }, new SUNetFilter { Scope = "local" }, new SUNetFilter { Search = "#0000001" } } )
+			{
+				var right = book.All().Where( one => one.InForce( now ) && (wanted.Type == "" || one.Type == wanted.Type) && (wanted.Duration == "" || one.Expires == 0) && (wanted.Scope == "" || !one.Everywhere)
+					&& (wanted.Search == "" || one.Reason == "Aimbot" && wanted.Search == "aimbot" || one.Id.StartsWith( wanted.Search.Substring( 1 ) )) ).Select( one => one.Id ).OrderBy( id => id ).ToList();
+				var shown = book.Filter( wanted, now );
+				var ids = new List<string>();
+				for ( var at = 0; at < shown.Count; at++ )
+				{
+					ids.Add( shown.At( at ).Id );
+					if ( at > 0 && shown.At( at ).Created > shown.At( at - 1 ).Created ) wrong = "order after " + i;
+				}
+				ids.Sort( string.CompareOrdinal );
+				if ( string.Join( ",", ids ) != string.Join( ",", right ) ) wrong = wanted.Key + " after " + i;
+			}
+		}
+		Check( failures, "an open list stays what working it out again would give, the newest first: " + wrong, wrong == "" );
 	}
 
 	static SuperuserData Load( SuperuserStore store )

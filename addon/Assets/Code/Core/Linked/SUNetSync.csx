@@ -46,6 +46,7 @@ public sealed class SUNetSync
 	bool _polling;
 	// Something new to say while the backend holds a request, and the request that says it
 	bool _urgent;
+	bool _more;
 	bool _asking;
 	double _pollAt;
 	double _pollSent;
@@ -116,6 +117,10 @@ public sealed class SUNetSync
 
 	public bool IsLinked => Config is not null && State != Unlinked && State != Pairing;
 	public string Here => Config is null ? "" : Config.Id;
+	/// <summary>More of the network is still coming in: saving the copy now would only write it again a moment later.</summary>
+	public bool CatchingUp => _pages.Count > 0 || State == Loading || _more && Online;
+	/// <summary>An answer is taken in only in part, a few rows each frame.</summary>
+	public bool InPage => _pages.Count > 0 && _pages[0].At > 0;
 	/// <summary>The key requests are signed with; "" while there is none.</summary>
 	public string Key => State == Pairing && _device == "" ? _secret : Config is null ? "" : Config.Token;
 
@@ -568,7 +573,8 @@ public sealed class SUNetSync
 			}
 		}
 		if ( SUNetJson.List( json, "live" ) is not null || SUNetJson.List( json, "looks" ) is not null ) LiveAnswer = json;
-		if ( SUNetJson.Flag( json, "more" ) ) SyncNow();
+		_more = SUNetJson.Flag( json, "more" );
+		if ( _more ) SyncNow();
 		return news;
 	}
 

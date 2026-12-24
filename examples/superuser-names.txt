@@ -42,6 +42,7 @@ path code/core/linked/sunetbook.csx
 path code/core/linked/sunetcarry.csx
 path code/core/linked/sunetconfig.csx
 path code/core/linked/sunetentry.csx
+path code/core/linked/sunetfilter.csx
 path code/core/linked/sunetjson.csx
 path code/core/linked/sunetlog.csx
 path code/core/linked/sunetmade.csx
@@ -2014,6 +2015,7 @@ class SUNetCommand
 class SUNetConfig
 class SUNetContext
 class SUNetEntry
+class SUNetFilter
 class SUNetGate
 class SUNetHistory
 class SUNetHost

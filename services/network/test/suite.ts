@@ -154,7 +154,7 @@ export function suite(name: string, open: () => Promise<Store>): void {
           ["end_session", { session }, /End the remote session of Staff.*Beta \(.*Gamma \(/s, async () => (await w.store.session(session))!.ended, "The network owner ended it."],
           ["revoke_punishment", { punishment: change.id, reason: "Mistake" }, /Undo the ban of Zoë ✓.*Prop spam.*Beta/s, async () => (await punishment()).revoked, true],
           ["change_config", { host_mode: "cf_paid", base_poll_ms: 4000 }, /Cloudflare Free {2}→ {2}Cloudflare Paid.*15 seconds {2}→ {2}4 seconds/s, async () => (await config()).base_poll_ms, 4000],
-          ["change_config", { main_server_id: b.id }, /make Beta the main server.*Alpha \(.*→ {2}Beta \(/s, async () => (await config()).main_server_id, b.id],
+          ["change_config", { main_server_id: b.id }, /<h1>Make Beta the main server.*Alpha \(.*→ {2}Beta \(/s, async () => (await config()).main_server_id, b.id],
           ["revoke_server", { server: gamma.id, window: "none" }, /Remove Gamma from the network\..*they all stay/s, async () => (await w.store.server(gamma.id))!.status, "revoked"],
         ];
         for (const [action, payload, says, now, then] of owners) {

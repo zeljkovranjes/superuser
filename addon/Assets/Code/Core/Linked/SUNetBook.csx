@@ -20,6 +20,11 @@ public sealed class SUNetBook
 	List<SUNetEntry> _entries = new List<SUNetEntry>();
 	HashSet<string> _entryIds = new HashSet<string>();
 	HashSet<int> _dirty = new HashSet<int>();
+	const int MostFilters = 8;
+	const long MostRows = 1 << 20;
+	SUNetFilter _all = new SUNetFilter();
+	List<SUNetFilter> _filters = new List<SUNetFilter>();
+	long _added;
 	bool _mainDirty;
 
 	public SUNetRules Rules { get; private set; } = new SUNetRules();
@@ -54,6 +59,31 @@ public sealed class SUNetBook
 	public List<SUNetPunishment> Of( string steamId ) => steamId is not null && _byPlayer.ContainsKey( steamId ) ? _byPlayer[steamId] : null;
 
 	public List<SUNetPunishment> All() => _rows.Values.ToList();
+
+	/// <summary>The rows that a list shows. The same filter again gives the same list, kept up to date.</summary>
+	public SUNetFilter Filter( SUNetFilter wanted, long now )
+	{
+		for ( var i = 0; i < _filters.Count; i++ )
+		{
+			var known = _filters[i];
+			if ( known.Key != wanted.Key || known.Ledger != wanted.Ledger ) continue;
+			if ( known.Next == 0 || known.Next > now ) return known;
+			_filters.RemoveAt( i );
+			break;
+		}
+		wanted.Fill( _all, now );
+		if ( _filters.Count >= MostFilters ) _filters.RemoveAt( 0 );
+		_filters.Add( wanted );
+		return wanted;
+	}
+
+	/// <summary>What the lists of this server's bans and gags leave out changed: they are worked out again when asked for.</summary>
+	public void ForgetHere()
+	{
+		for ( var i = _filters.Count - 1; i >= 0; i-- )
+			if ( _filters[i].Here != "" ) _filters.RemoveAt( i );
+	}
+
 	public SUNetStaff Staff( string steamId ) => steamId is not null && _staff.ContainsKey( steamId ) ? _staff[steamId] : null;
 	public List<SUNetStaff> AllStaff() => _staff.Values.ToList();
 	public SUNetServer Server( string id ) => id is not null && _servers.ContainsKey( id ) ? _servers[id] : null;
@@ -116,13 +146,20 @@ public sealed class SUNetBook
 	void Add( SUNetPunishment row )
 	{
 		_rows[row.Id] = row;
+		// By time, and apart when made in the same second
+		row.Order = row.Created * MostRows + _added++ % MostRows;
+		_all.Put( row );
+		foreach ( var filter in _filters ) filter.Take( row );
 		if ( !_byPlayer.ContainsKey( row.SteamId ) ) _byPlayer[row.SteamId] = new List<SUNetPunishment>();
 		_byPlayer[row.SteamId].Add( row );
 	}
 
 	void Remove( SUNetPunishment row )
 	{
+		row = _rows[row.Id];
 		_rows.Remove( row.Id );
+		_all.Remove( row );
+		foreach ( var filter in _filters ) filter.Remove( row );
 		if ( !_byPlayer.ContainsKey( row.SteamId ) ) return;
 		var list = _byPlayer[row.SteamId];
 		for ( var i = list.Count - 1; i >= 0; i-- )
@@ -206,6 +243,8 @@ public sealed class SUNetBook
 	public void Clear()
 	{
 		_rows.Clear();
+		_all = new SUNetFilter();
+		_filters.Clear();
 		_byPlayer.Clear();
 		_staff.Clear();
 		_servers.Clear();

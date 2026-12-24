@@ -211,7 +211,7 @@ public sealed class SUNetHost
 		else if ( _sync.State == SUNetSync.Unlinked && _sync.Error != "" ) Finish( "link", false, _sync.Error );
 		else if ( _sync.State == SUNetSync.Pairing && _sync.SignInUrl != "" ) ShowSignIn();
 
-		if ( _sync.Touched.Count > 0 )
+		if ( _sync.Touched.Count > 0 && !_sync.InPage )
 		{
 			foreach ( var row in _sync.Touched )
 			{
@@ -280,7 +280,11 @@ public sealed class SUNetHost
 	static string Short( string id ) => id.Length > SuperuserModerationRecord.ShortIdLength ? id.Substring( 0, SuperuserModerationRecord.ShortIdLength ) : id;
 
 	/// <summary>Something in the ledger changed: there may be something to send.</summary>
-	public void LedgerChanged() => _owes = true;
+	public void LedgerChanged()
+	{
+		_owes = true;
+		Book.ForgetHere();
+	}
 
 	/// <summary>A player joined: ask at once whether something about them is new.</summary>
 	public void PlayerJoined()
@@ -296,7 +300,7 @@ public sealed class SUNetHost
 			var failed = state.WriteModuleData( SuperuserWarningDelivery.FileModule, SUNetOutbox.FileName, _sync.Outbox.Text( null ) );
 			if ( failed is not null ) Log.Warning( "Superuser: the list of changes for the network wasn't saved: " + failed );
 		}
-		if ( !_sync.IsLinked || !Book.IsDirty || now < _saveAt ) return;
+		if ( !_sync.IsLinked || !Book.IsDirty || now < _saveAt || _sync.CatchingUp ) return;
 		var problem = Book.SaveNext( _disk );
 		_saveAt = now + (problem is null ? SaveEverySeconds : 10.0);
 		if ( problem is not null ) Log.Warning( "Superuser: the local copy of the network wasn't saved: " + problem );
@@ -304,8 +308,8 @@ public sealed class SUNetHost
 
 	// ---- Bans, gags, warnings
 
-	// The ones that count here now and aren't this server's own (the ledger decides about those)
-	bool Applies( SuperuserHostState state, SUNetPunishment row, long now ) =>
+	/// <summary>Whether it counts here now and isn't this server's own (the ledger decides about those).</summary>
+	public bool Applies( SuperuserHostState state, SUNetPunishment row, long now ) =>
 		row.InForce( now ) && row.Counts( Here ) && !_sync.Outbox.Lifted( row.Id ) && !state.Data.Ledger.Contains( row.Id );
 
 	bool Exempt( SuperuserHostState state, string steamId ) =>
@@ -334,8 +338,8 @@ public sealed class SUNetHost
 		new SuperuserModerationRecord( row.Id, kind, row.SteamId, row.Actor, row.Reason, row.Created, row.Expires );
 
 	/// <summary>
-	/// Why this staff member can't punish on the whole network, "" when they can. The rank needs network.ban_global here and
-	/// on the main server, which is what the backend goes by.
+	/// Why this staff member can't punish on the whole network, "" when they can. The main server's grant of
+	/// network.ban_global is what the backend goes by. A rank that isn't a network rank needs it on this server too.
 	/// </summary>
 	public string WhyNotEverywhere( SuperuserHostState state, string actor )
 	{
@@ -343,11 +347,11 @@ public sealed class SUNetHost
 		if ( actor == SuperuserRankResolver.Console ) return "";
 		var rank = state.Resolver.RankGroup( actor );
 		if ( rank == SuperuserGroup.OwnerId ) return "";
-		if ( !state.Has( actor, SuperuserPermissions.NetworkBan ) ) return $"Your rank can't punish on the whole network ({SuperuserPermissions.NetworkBan}).";
+		// For a network rank the main server alone decides
 		var staff = Book.Staff( actor );
-		var held = staff is not null && staff.Counts( Here ) && Book.Rules.Holds( staff.Rank, SuperuserPermissions.NetworkBan ) || Book.Rules.Holds( rank, SuperuserPermissions.NetworkBan )
-			|| Book.Rules.Main == Here;
-		return held ? "" : "The main server doesn't let your rank punish on the whole network.";
+		if ( staff is not null && staff.Counts( Here ) && RankState( state, staff.Rank ) == "ok" && Book.Rules.Holds( staff.Rank, SuperuserPermissions.NetworkBan ) ) return "";
+		if ( !state.Has( actor, SuperuserPermissions.NetworkBan ) ) return $"Your rank can't punish on the whole network ({SuperuserPermissions.NetworkBan}).";
+		return Book.Rules.Main == Here || Book.Rules.Holds( rank, SuperuserPermissions.NetworkBan ) ? "" : "The main server doesn't let your rank punish on the whole network.";
 	}
 
 	/// <summary>
@@ -383,15 +387,11 @@ public sealed class SUNetHost
 		return rows is not null ? rows[rows.Count - 1].Name : Book.Staff( steamId )?.Name ?? "";
 	}
 
-	/// <summary>The bans and gags of other servers in force here.</summary>
-	public List<SUNetPunishment> Restrictions( SuperuserHostState state )
+	/// <summary>The bans and gags of other servers in force here. <paramref name="type"/> "ban" or "gag", <paramref name="duration"/> "permanent" or "temporary", else "" for all.</summary>
+	public SUNetFilter Restrictions( SuperuserHostState state, string type, string duration, string search )
 	{
-		var found = new List<SUNetPunishment>();
-		if ( !_sync.IsLinked ) return found;
-		var now = SuperuserHostState.Now();
-		foreach ( var row in Book.All() )
-			if ( row.Type != "warn" && Applies( state, row, now ) ) found.Add( row );
-		return found;
+		var wanted = new SUNetFilter { Type = type, Duration = duration, Search = search.ToLowerInvariant(), Here = Here, Ledger = state.Data.Ledger, Outbox = _sync.Outbox };
+		return Book.Filter( wanted, SuperuserHostState.Now() );
 	}
 
 	static string NameOf( SuperuserHostState state, string steamId )
@@ -420,6 +420,7 @@ public sealed class SUNetHost
 			_sync.Outbox.Lift( row.Id );
 			row = Row( state, target, SuperuserModerationFormat.KindName( kind ) );
 		}
+		Book.ForgetHere();
 		_sync.OutboxChanged = true;
 		_sync.RanksChanged = false;
 		state.Menu.NetworkRowsChanged();

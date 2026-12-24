@@ -929,7 +929,7 @@ var Api = class {
       }
       case "revoke_punishment": {
         const old = await this.#punishment(p.punishment);
-        return [["Player", `${old.target_name} (${old.target_steam_id})`], ["Given for", old.reason], ["Given on", `${await server(old.origin_server_id)}, by ${old.actor_name || old.actor_steam_id}`], ["Why undo it", p.reason]];
+        return [["Player", `${old.target_name} (${old.target_steam_id})`.trim()], ["Given for", old.reason], ["Given on", `${await server(old.origin_server_id)}, by ${old.actor_name || old.actor_steam_id}`], ["Why undo it", p.reason]];
       }
       case "end_session": {
         const session = await this.store.session(p.session);
@@ -1276,6 +1276,7 @@ function describe(command) {
     case "change_staff":
       return p.rank === "" ? `Remove ${p.name || p.steam} (${p.steam}) from the network's staff.` : `Give ${p.name || p.steam} (${p.steam}) the network rank ${p.rank} on ${p.scope === "scoped" ? plural(p.servers.length, "server") : "all servers"}.`;
     case "change_config":
+      if (p.main_name && Object.keys(p).length === 2) return `Make ${p.main_name} the main server.`;
       return p.main_name ? `Change the network's settings and make ${p.main_name} the main server.` : "Change the network's settings.";
     case "revoke_server":
       return `Remove ${p.name} from the network${p.window === "none" ? "" : ` and undo every punishment it made${WINDOWS[p.window].words}`}.`;

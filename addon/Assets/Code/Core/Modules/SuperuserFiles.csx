@@ -49,6 +49,7 @@ core/linked/sunetbook
 core/linked/sunetcarry
 core/linked/sunetconfig
 core/linked/sunetentry
+core/linked/sunetfilter
 core/linked/sunetjson
 core/linked/sunetlog
 core/linked/sunetmade

@@ -25,7 +25,11 @@ public sealed class SUNetPunishment
 	public string RevokeReason { get; private set; } = "";
 	public long Created { get; private set; }
 	public long Updated { get; private set; }
+	/// <summary>Its place among the rows of the book, set when it gets there.</summary>
+	public long Order { get; set; }
 	public string Text { get; private set; } = "";
+	/// <summary>What a search looks through, in lower case: the player, the reason and the staff member. Made once, because a list may search ten thousand of these.</summary>
+	public string Words { get; private set; } = "";
 
 	public bool Everywhere => Target == "";
 
@@ -61,6 +65,7 @@ public sealed class SUNetPunishment
 		var known = read.Type == "ban" || read.Type == "gag" || read.Type == "warn";
 		if ( read.Seq <= 0 || !known || !SuperuserModerationRecord.IsId( read.Id ) || !SuperuserSteamId.IsValid( read.SteamId ) ) return null;
 		read.Text = row.ToJsonString();
+		read.Words = string.Join( "\n", new string[] { read.Name, read.SteamId, read.Reason, read.ActorName, read.Actor } ).ToLowerInvariant();
 		return read;
 	}
 }

@@ -105,21 +105,16 @@ public static class SUNetMenu
 	static JsonObject Bans( SuperuserHostState state, SuperuserMenuRequest request )
 	{
 		var book = state.Network.Book;
-		var now = SuperuserHostState.Now();
 		var search = request.Search.Trim().ToLowerInvariant();
-		var found = new List<SUNetPunishment>();
-		foreach ( var row in book.All() )
-		{
-			if ( !row.InForce( now ) ) continue;
-			if ( request.Key == "bans" && row.Type != "ban" || request.Key == "gags" && row.Type != "gag" || request.Key == "warnings" && row.Type != "warn"
-				|| request.Key == "global" && !row.Everywhere || request.Key == "local" && row.Everywhere ) continue;
-			if ( search != "" && !Has( row.Name, search ) && !row.SteamId.Contains( search ) && !Has( row.Reason, search ) && !Has( row.ActorName, search ) && !row.Id.StartsWith( search )
-				&& !Has( book.ServerName( row.Origin ), search ) ) continue;
-			found.Add( row );
-		}
-		found.Sort( ( a, b ) => b.Created != a.Created ? (b.Created > a.Created ? 1 : -1) : string.CompareOrdinal( a.Id, b.Id ) );
+		var wanted = new SUNetFilter { Search = search };
+		wanted.Type = request.Key == "bans" ? "ban" : request.Key == "gags" ? "gag" : request.Key == "warnings" ? "warn" : "";
+		wanted.Scope = request.Key == "global" || request.Key == "local" ? request.Key : "";
+		if ( search != "" )
+			foreach ( var server in book.Servers() )
+				if ( Has( server.Name, search ) ) wanted.Origins.Add( server.Id );
+		var found = book.Filter( wanted, SuperuserHostState.Now() );
 		var items = new JsonArray();
-		for ( var i = SuperuserMenuJson.First( found.Count, request.Page ); i < found.Count && items.Count < SuperuserMenuHost.PageSize; i++ ) items.Add( Row( state, found[i] ) );
+		for ( var i = SuperuserMenuJson.First( found.Count, request.Page ); i < found.Count && items.Count < SuperuserMenuHost.PageSize; i++ ) items.Add( Row( state, found.At( i ) ) );
 		return SuperuserMenuJson.Page( items, found.Count );
 	}
 
