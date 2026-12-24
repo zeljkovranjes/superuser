@@ -9,6 +9,7 @@ public sealed class SUNetRemote
 	const double LookSeconds = 25.0;
 	const double SignInSeconds = 300.0;
 	const double KeptSeconds = 120.0;
+	const double DoneSeconds = 12.0;
 	const int MostViews = 8;
 	const int MostOrders = 40;
 
@@ -573,7 +574,7 @@ public sealed class SUNetRemote
 			var order = _orders[i];
 			if ( order.Ended )
 			{
-				if ( now - order.EndedAt < KeptSeconds && _orders.Count <= MostOrders ) continue;
+				if ( now - order.EndedAt < KeptSeconds && _orders.Count <= MostOrders && (order.State != "succeeded" || now - order.EndedAt < DoneSeconds) ) continue;
 				_orders.RemoveAt( i );
 				state.Menu.NetworkChanged();
 				continue;

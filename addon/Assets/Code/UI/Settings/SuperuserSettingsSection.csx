@@ -366,6 +366,8 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 			if ( registered.Contains( module.Id ) ) Category( ModulePrefix + module.Id, module.Title != "" ? module.Title : module.Id, module );
 		}
 		_active = _categories.ContainsKey( _preferred ) ? _preferred : Local;
+		// Another server's own settings first, not those of this player's menu
+		if ( data.Remote is not null && _active == Local ) _active = _categories.Keys.FirstOrDefault( id => id != Local ) ?? Local;
 		_revealCategory = _categories[_active];
 		Filter();
 	}

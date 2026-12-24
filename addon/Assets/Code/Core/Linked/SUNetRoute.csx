@@ -59,7 +59,7 @@ public static class SUNetRoute
 		if ( action == "kick_player" )
 		{
 			payload["steam"] = JsonValue.Create( tokens[1] );
-			if ( tokens.Count > 2 ) payload["reason"] = JsonValue.Create( SuperuserTokenizer.Join( tokens, 2 ) );
+			if ( tokens.Count > 2 ) payload["reason"] = JsonValue.Create( string.Join( " ", tokens.Skip( 2 ) ) );
 			return "";
 		}
 		if ( action == "broadcast_message" )

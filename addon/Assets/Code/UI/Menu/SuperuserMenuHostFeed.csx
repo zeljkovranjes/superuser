@@ -112,7 +112,20 @@ public sealed class SuperuserMenuHostFeed : SuperuserMenuFeed
 		}
 		_wasOffline = offline;
 		AskRemote( menu, host );
-		if ( offline ) return;
+		if ( offline )
+		{
+			// Lists that never came say so instead of loading for ever. They are asked for again once it is back
+			foreach ( var page in menu.Pages().ToList() )
+			{
+				if ( page.State != "pending" ) continue;
+				page.Sent = true;
+				page.State = "failed";
+				page.Problem = SuperuserLocale.Text( "The server went offline before this was loaded." );
+				page.Retries = 99;
+				menu.Answered( page );
+			}
+			return;
+		}
 		Fetch( menu, host );
 		FetchLogs( menu, host );
 	}

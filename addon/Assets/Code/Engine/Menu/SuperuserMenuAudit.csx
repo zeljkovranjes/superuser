@@ -361,7 +361,7 @@ public sealed class SuperuserMenuAudit
 		{
 			if ( !own && entry.Origin == net.Here ) continue;
 			if ( server != "" && entry.Origin != server && !entry.Summary.StartsWith( "Whole network" ) && entry.Action != "config" && entry.Action != "ranks" && entry.Action != "staff" && entry.Action != "unstaff" ) continue;
-			var row = filter.Match( SuperuserMenuLogEntry.Network( entry, entry.Origin == "" ? "Network" : SUNetMenu.Name( net, entry.Origin ) ) );
+			var row = filter.Match( SuperuserMenuLogEntry.Network( entry, entry.Origin == server ? "" : entry.Origin == "" ? "Network" : SUNetMenu.Name( net, entry.Origin ) ) );
 			if ( row is not null ) matches.Add( row );
 		}
 	}

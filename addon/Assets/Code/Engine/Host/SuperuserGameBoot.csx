@@ -1,10 +1,13 @@
 /// <summary>A game which already starts Superuser wins. Otherwise give the first connection and
-/// game initialization time to settle, then start the normal host, without granting any owner role.</summary>
+/// game initialization time to settle, then start the normal host, without granting any owner role. An empty dedicated server
+/// linked to a network starts it after a few seconds instead: other servers must see it, and it must hear of bans and commands.</summary>
 public sealed class SuperuserGameBoot : GameObjectSystem, Component.ISceneStage
 {
 	SuperuserHost _host;
 	SuperuserHostState _migrated;
+	const int EmptySeconds = 5;
 	double _next;
+	int _empty;
 	bool _waiting;
 	bool _wasClient;
 
@@ -33,8 +36,15 @@ public sealed class SuperuserGameBoot : GameObjectSystem, Component.ISceneStage
 			joined = true;
 			break;
 		}
+		if ( !joined && !_waiting && HasDedicatedHost() && FileSystem.Data.FileExists( SUNetConfig.Path ) )
+		{
+			if ( ++_empty < EmptySeconds ) return;
+			joined = true;
+			_waiting = true;
+		}
 		if ( !joined || !_waiting ) { _waiting = joined; return; }
 		_waiting = false;
+		_empty = 0;
 		var holder = Scene.CreateObject( true );
 		holder.Name = "Superuser";
 		holder.Flags = holder.Flags | GameObjectFlags.NotSaved | GameObjectFlags.Hidden;
@@ -42,6 +52,8 @@ public sealed class SuperuserGameBoot : GameObjectSystem, Component.ISceneStage
 		if ( _wasClient || _migrated is not null ) _host.ResumeMigrated( _migrated );
 		if ( Networking.IsActive ) holder.NetworkSpawn( true, null );
 	}
+
+	static bool HasDedicatedHost() => Connection.Local is not null && Connection.Local.IsDedicatedServer;
 
 	public void End()
 	{
