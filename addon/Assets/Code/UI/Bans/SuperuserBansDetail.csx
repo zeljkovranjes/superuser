@@ -57,7 +57,7 @@ public sealed class SuperuserBansDetail : Sandbox.UI.Panel
 
 		var body = AddChild<Sandbox.UI.Panel>( "ban-scroll superuser-scroll" );
 		var details = body.AddChild<Sandbox.UI.Panel>( "ban-card" );
-		var head = SectionHeader.Add( details, SuperuserLocale.Text( record.Kind == "ban" ? "Ban details" : "Gag details" ) );
+		var head = SuperuserSectionHeader.Add( details, SuperuserLocale.Text( record.Kind == "ban" ? "Ban details" : "Gag details" ) );
 		head.AddChild( new Sandbox.UI.Label( "ID " + record.ShortId, "ban-mono" ) );
 		_issuer = Fact( details, "Issued by", record.Issuer );
 		_source = Fact( details, "Source", record.Source );
@@ -65,18 +65,18 @@ public sealed class SuperuserBansDetail : Sandbox.UI.Panel
 		_end = Fact( details, "Expires", "" );
 		_reason = details.AddChild( new Sandbox.UI.Label( "", "ban-text" ) );
 		_revoked = body.AddChild<Sandbox.UI.Panel>( "ban-card ban-revoked hidden" );
-		SectionHeader.Add( _revoked, SuperuserLocale.Text( record.Kind == "ban" ? "Unbanned" : "Ungagged" ) );
+		SuperuserSectionHeader.Add( _revoked, SuperuserLocale.Text( record.Kind == "ban" ? "Unbanned" : "Ungagged" ) );
 		_by = _revoked.AddChild( new Sandbox.UI.Label( "", "ban-mono" ) );
 		_why = _revoked.AddChild( new Sandbox.UI.Label( "", "ban-text" ) );
 		_evidence = body.AddChild<Sandbox.UI.Panel>( "ban-card hidden" );
 		_editor = body.AddChild<Sandbox.UI.Panel>( "ban-edit hidden" );
-		SectionHeader.Add( _editor, SuperuserLocale.Text( "Quick edit" ) );
+		SuperuserSectionHeader.Add( _editor, SuperuserLocale.Text( "Quick edit" ) );
 		var bar = _editor.AddChild<Sandbox.UI.Panel>( "ban-edit-row" );
 		_field = bar.AddChild( new SuperuserSegmented() );
 		_field.Add( "reason", SuperuserLocale.Text( "Reason" ), "", "" );
 		_field.Add( "length", SuperuserLocale.Text( "Duration" ), "", "" );
 		_field.Set( "reason", false );
-		_value = SearchInput.Plain( bar, SuperuserLocale.Text( "New reason" ), "", SuperuserModerationRecord.MaximumReasonLength );
+		_value = SuperuserSearchInput.Plain( bar, SuperuserLocale.Text( "New reason" ), "", SuperuserModerationRecord.MaximumReasonLength );
 		System.Action<string> choose = value =>
 		{
 			_value.Text = "";
@@ -129,7 +129,7 @@ public sealed class SuperuserBansDetail : Sandbox.UI.Panel
 		var clip = audit && Record.ClipId != "" && _data.Has( "canticheat.view" );
 		_evidence.SetClass( "hidden", !block && !clip );
 		if ( !block && !clip ) return;
-		var head = SectionHeader.Add( _evidence, SuperuserLocale.Text( "Evidence" ) );
+		var head = SuperuserSectionHeader.Add( _evidence, SuperuserLocale.Text( "Evidence" ) );
 		if ( clip )
 		{
 			System.Action watch = () => { SuperuserLogReplay.Watch( this, Record.ClipId ); };
@@ -147,7 +147,7 @@ public sealed class SuperuserBansDetail : Sandbox.UI.Panel
 		_history.DeleteChildren( true );
 		_history.SetClass( "hidden", Record.Edits.Count == 0 );
 		if ( Record.Edits.Count == 0 ) return;
-		SectionHeader.Add( _history, SuperuserLocale.Text( "Edit history" ) );
+		SuperuserSectionHeader.Add( _history, SuperuserLocale.Text( "Edit history" ) );
 		for ( int i = Record.Edits.Count - 1; i >= 0; i-- )
 		{
 			var edit = Record.Edits[i];

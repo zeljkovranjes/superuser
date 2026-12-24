@@ -3,7 +3,7 @@ public static class SuperuserLogCopyTests
 	public static List<string> Run()
 	{
 		var failures = new List<string>();
-		var row = new SuperuserMenuLogEntry();
+		var row = new SuperuserLogLine();
 		row.Kind = "audit";
 		row.AtTicks = SuperuserUtc.ToDateTime( 17 ).Ticks;
 		row.ActorName = "Staff";
@@ -13,7 +13,7 @@ public static class SuperuserLogCopyTests
 		row.Command = "warn";
 		row.Text = "Spam";
 		row.Note = "PRIVATE NOTE";
-		var entries = new List<SuperuserMenuLogEntry> { row };
+		var entries = new List<SuperuserLogLine> { row };
 		var text = SuperuserLogCopy.Format( entries );
 		if ( !text.Contains( "1970-01-01 00:00:17 UTC | warn | unknown" ) || !text.Contains( "Staff (76561198000000102)" )
 			|| !text.Contains( "76561198000000103" ) || !text.Contains( "Details: Spam" ) ) failures.Add( "Evidence: unknown audit outcome, date or identity lost" );
@@ -24,7 +24,7 @@ public static class SuperuserLogCopyTests
 		entries.Clear();
 		for ( int i = 0; i < 20; i++ )
 		{
-			var entry = new SuperuserMenuLogEntry();
+			var entry = new SuperuserLogLine();
 			entry.Kind = "chat";
 			entry.Text = "message-" + i + ":" + new string( 'x', 480 );
 			entries.Add( entry );

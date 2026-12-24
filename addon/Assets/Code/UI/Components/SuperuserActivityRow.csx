@@ -21,9 +21,9 @@ public sealed class SuperuserActivityRow : Sandbox.UI.Panel
 		_time = AddChild( new Sandbox.UI.Label( "", "activity-time" ) );
 		_avatar = AddChild( new SuperuserAvatar() );
 		_actor = SuperuserText.Clip( AddChild( new Sandbox.UI.Label( "", "activity-actor" ) ) );
-		_action = TagPill.Add( this, "", "", open );
+		_action = SuperuserTagPill.Add( this, "", "", open );
 		_detail = SuperuserText.Clip( AddChild( new Sandbox.UI.Label( "", "activity-detail" ) ) );
-		_outcome = StatusBadge.Add( this, "", "" );
+		_outcome = SuperuserStatusBadge.Add( this, "", "" );
 	}
 
 	void Open()
@@ -44,14 +44,14 @@ public sealed class SuperuserActivityRow : Sandbox.UI.Panel
 		_outcome.Set( outcome, tone );
 	}
 
-	public void Bind( SuperuserMenuLogEntry entry )
+	public void Bind( SuperuserLogLine entry )
 	{
 		SuperuserLogsRows.Fill( _row, entry, entry.Kind );
 		_time.Text = _row.CellAt( 0 );
 		_time.Tooltip = _row.TipAt( 0 );
 		_actor.Tooltip = _row.TipAt( 1 );
 		_action.RemoveClass( "hidden" );
-		TagPill.Set( _action, _row.CellAt( SuperuserLogsRows.ActionColumn ), _row.ToneAt( SuperuserLogsRows.ActionColumn ) );
+		SuperuserTagPill.Set( _action, _row.CellAt( SuperuserLogsRows.ActionColumn ), _row.ToneAt( SuperuserLogsRows.ActionColumn ) );
 		_outcome.Tooltip = _row.TipAt( SuperuserLogsRows.OutcomeColumn );
 		var details = _row.CellAt( SuperuserLogsRows.DetailsColumn );
 		if ( details == "" ) details = _row.CellAt( SuperuserLogsRows.TargetColumn );

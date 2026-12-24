@@ -56,7 +56,7 @@ public sealed class SBStatInput
 		}
 		else
 		{
-			_entry = SearchInput.Plain( _row, field.Default, "", 32 );
+			_entry = SuperuserSearchInput.Plain( _row, field.Default, "", 32 );
 			_entry.Text = _last;
 		}
 		Display( _last, _last == field.Default || field.Valid( _last ) );

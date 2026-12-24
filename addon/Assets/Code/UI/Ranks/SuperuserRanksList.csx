@@ -64,7 +64,7 @@ public sealed class SuperuserRanksList : Sandbox.UI.Panel
 		var choices = new List<SuperuserSuggestion>();
 		_picker.Begin( _key, "" );
 		if ( !_picker.Choices( _key, "", choices ) ) return;
-		_search = SearchInput.Plain( this, SuperuserLocale.Text( tools ? "Search installed tools" : "Search installed weapons" ), "", SuperuserMenuQuery.MostSearch );
+		_search = SuperuserSearchInput.Plain( this, SuperuserLocale.Text( tools ? "Search installed tools" : "Search installed weapons" ), "", SuperuserMenuQuery.MostSearch );
 		_installed = AddChild( new SuperuserTable() );
 		_installed.AddClass( "dense rule-list-installed" );
 		_installed.Empty = SuperuserLocale.Text( "No matches. Enter a name above to add it manually." );
@@ -136,7 +136,7 @@ public sealed class SuperuserRanksList : Sandbox.UI.Panel
 		{
 			var item = _items[i];
 			System.Action remove = () => { _items.Remove( item ); Rebuild(); };
-			var chip = TagPill.Add( _chips, item, "", remove );
+			var chip = SuperuserTagPill.Add( _chips, item, "", remove );
 			SuperuserIcons.Add( chip, "close" );
 		}
 	}

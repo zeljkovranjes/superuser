@@ -36,7 +36,7 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 		_title = SuperuserText.Clip( name.AddChild( new Sandbox.UI.Label( "", "profile-name no-clip-tip" ) ) );
 		_external = SuperuserAddonMark.Icon( name, "" );
 		_version = SuperuserText.Clip( name.AddChild( new Sandbox.UI.Label( "", "module-version no-clip-tip" ) ) );
-		_source = TagPill.Add( identity, "", "", null );
+		_source = SuperuserTagPill.Add( identity, "", "", null );
 		_source.AcceptsFocus = false;
 		_source.AddClass( "module-origin" );
 		System.Action configure = () => { if ( _section.CanConfigure( _query.Key ) ) _section.Configure( _query.Key ); };
@@ -75,7 +75,7 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 		_version.Text = SuperuserModulesRules.VersionWords( module );
 		_version.SetClass( "hidden", _version.Text == "" );
 		SuperuserAddonMark.Show( _external, module );
-		TagPill.Set( _source, module.External ? SuperuserAddonMark.Package( module.Workshop ) : SuperuserModulesRules.SourceWords( module ),
+		SuperuserTagPill.Set( _source, module.External ? SuperuserAddonMark.Package( module.Workshop ) : SuperuserModulesRules.SourceWords( module ),
 			module.External ? "" : module.Source == "registry" ? "moderation" : "config" );
 		_enabled = module.Enabled;
 		_toggle.Set( _enabled, false );
@@ -160,7 +160,7 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 		_reader.RemoveClass( "hidden" );
 		_overview.AddClass( "hidden" );
 		_info.AddClass( "hidden" );
-		var waiting = EmptyState.Add( _reader, "" );
+		var waiting = SuperuserEmptyState.Add( _reader, "" );
 		waiting.Loading( true );
 		var epoch = ++_request;
 		System.Action<string> received = json =>

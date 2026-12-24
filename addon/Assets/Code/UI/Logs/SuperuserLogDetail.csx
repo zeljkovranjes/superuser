@@ -23,7 +23,7 @@ public sealed class SuperuserLogDetail : Sandbox.UI.Panel
 	SuperuserButton _clip;
 	SuperuserButton _archive;
 	SuperuserButton _around;
-	SuperuserMenuLogEntry _entry;
+	SuperuserLogLine _entry;
 	string _clipPlayer;
 	string _section;
 	string _key;
@@ -36,7 +36,7 @@ public sealed class SuperuserLogDetail : Sandbox.UI.Panel
 		_source = head.AddChild( new SuperuserButton( "", "secondary", open ) );
 		_source.AddClass( "event-source" );
 		_title = Label( head, "event-title" );
-		_result = StatusBadge.Add( head, "", "" );
+		_result = SuperuserStatusBadge.Add( head, "", "" );
 		_time = Label( head, "event-time" );
 
 		var actions = head.AddChild<Sandbox.UI.Panel>( "event-actions" );
@@ -69,7 +69,7 @@ public sealed class SuperuserLogDetail : Sandbox.UI.Panel
 		_setting.AddClass( "event-setting hidden" );
 
 		_staff = AddChild<Sandbox.UI.Panel>( "event-staff" );
-		_status = StatusBadge.Add( _staff, "", "" );
+		_status = SuperuserStatusBadge.Add( _staff, "", "" );
 		_reviewer = Label( _staff, "event-reviewer" );
 		System.Action review = Review;
 		_review = _staff.AddChild( new SuperuserButton( SuperuserLocale.Text( "Review flag" ), "secondary", review ) );
@@ -95,7 +95,7 @@ public sealed class SuperuserLogDetail : Sandbox.UI.Panel
 		id.SetClass( "hidden", steamId == "" );
 	}
 
-	public void Show( SuperuserMenuLogEntry entry )
+	public void Show( SuperuserLogLine entry )
 	{
 		SetClass( "hidden", entry is null );
 		if ( entry is null ) { _entry = null; return; }
@@ -176,7 +176,7 @@ public sealed class SuperuserLogDetail : Sandbox.UI.Panel
 
 	void Copy()
 	{
-		if ( _entry is not null ) SuperuserLogActions.Copy( this, new List<SuperuserMenuLogEntry> { _entry } );
+		if ( _entry is not null ) SuperuserLogActions.Copy( this, new List<SuperuserLogLine> { _entry } );
 	}
 
 	void Around()
@@ -193,7 +193,7 @@ public sealed class SuperuserLogDetail : Sandbox.UI.Panel
 		}
 	}
 
-	string Source( SuperuserMenuLogEntry entry )
+	string Source( SuperuserLogLine entry )
 	{
 		_section = "";
 		_key = "";
@@ -235,7 +235,7 @@ public sealed class SuperuserLogDetail : Sandbox.UI.Panel
 	public static bool CanOpenCheck( SuperuserMenuRoot root ) => root is not null && root.Allowed( "canticheat" ) && root.Data.Has( SuperuserPermissions.AuditRead ) && root.Data.Has( "canticheat.view" );
 
 	// A manual clip has no check. A retired check must not produce a dead settings window.
-	public static string Check( SuperuserMenuData data, SuperuserMenuLogEntry entry )
+	public static string Check( SuperuserMenuData data, SuperuserLogLine entry )
 	{
 		if ( entry.Command == "clip" ) return ":options";
 		return SuperuserModulesDetail.Setting( data.Settings(), "canticheat." + entry.Command + ".on" ) is null ? "" : entry.Command;

@@ -55,7 +55,7 @@ public sealed class SBStudioPicker : Sandbox.UI.Panel
 		var bar = AddChild<Sandbox.UI.Panel>( "picker-search" );
 		System.Action focus = () => { _search.Focus(); };
 		System.Func<string, bool> keys = Key;
-		_search = SearchInput.Compact( bar, SuperuserLocale.Text( "Search" ), SuperuserLocale.Text( "Search" ), focus, keys );
+		_search = SuperuserSearchInput.Compact( bar, SuperuserLocale.Text( "Search" ), SuperuserLocale.Text( "Search" ), focus, keys );
 		_search.MaxLength = SBStudioInventoryPage.MaxQuery;
 		if ( _source == "game.all" || _source == "game.events" ) Sources( bar );
 		if ( _inventory is not null )

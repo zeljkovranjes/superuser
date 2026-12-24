@@ -17,7 +17,7 @@ public sealed class SBReaderDomain : Sandbox.UI.Panel
 		AddClass( "sb-site-actions" );
 		Style.Set( "flex-wrap", "wrap" );
 		Style.Set( "align-items", "center" );
-		_badge = StatusBadge.Add( this, "Enter a public HTTPS URL", "muted" );
+		_badge = SuperuserStatusBadge.Add( this, "Enter a public HTTPS URL", "muted" );
 		System.Action request = () => { if ( ManageRequested is not null ) ManageRequested(); else Manage(); };
 		_manage = AddChild( new SuperuserButton( "Add to Core Whitelist", "ghost", request ) );
 		_manage.AddClass( "hidden" );

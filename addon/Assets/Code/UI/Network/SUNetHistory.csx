@@ -15,10 +15,10 @@ public sealed class SUNetHistory : Sandbox.UI.Panel
 	{
 		StyleSheet.Load( "/Code/UI/Network/SUNetHistory.scss" );
 		AddClass( "player-mod-block net-history hidden" );
-		var heading = SectionHeader.Add( this, SuperuserLocale.Text( "On all linked servers" ) );
+		var heading = SuperuserSectionHeader.Add( this, SuperuserLocale.Text( "On all linked servers" ) );
 		_partial = heading.AddChild( new Sandbox.UI.Label( "", "net-history-partial" ) );
 		_rows = AddChild<Sandbox.UI.Panel>( "net-history-rows" );
-		_empty = EmptyState.Add( this, "" );
+		_empty = SuperuserEmptyState.Add( this, "" );
 		_pager = AddChild( new SuperuserPager() );
 		System.Action<int> turn = page => { _query.Page = page; _version = -1; };
 		_pager.Changed = turn;
@@ -61,7 +61,7 @@ public sealed class SUNetHistory : Sandbox.UI.Panel
 		var row = _rows.AddChild<Sandbox.UI.Panel>( "net-history-row" );
 		var kind = SUNetJson.Text( json, "kind" );
 		var state = SUNetJson.Text( json, "state" );
-		StatusBadge.Add( row, SuperuserLocale.Text( kind.ToTitleCase() ), state != "active" ? "muted" : kind == "ban" ? "error" : "warn" );
+		SuperuserStatusBadge.Add( row, SuperuserLocale.Text( kind.ToTitleCase() ), state != "active" ? "muted" : kind == "ban" ? "error" : "warn" );
 		var words = row.AddChild<Sandbox.UI.Panel>( "net-history-words" );
 		SuperuserText.Clip( words.AddChild( new Sandbox.UI.Label( SUNetJson.Text( json, "reason" ), "net-history-reason" ) ) );
 		var by = SUNetJson.Text( json, "actorName" );
@@ -70,7 +70,7 @@ public sealed class SUNetHistory : Sandbox.UI.Panel
 		if ( kind != "warn" ) detail += "  ·  " + (state == "revoked" ? SuperuserLocale.Text( "Revoked" ) : SUNetBans.Left( length ));
 		else if ( state == "revoked" ) detail += "  ·  " + SuperuserLocale.Text( "Revoked" );
 		SuperuserText.Clip( words.AddChild( new Sandbox.UI.Label( detail, "net-history-detail" ) ) );
-		var origin = StatusBadge.Add( row, SUNetJson.Text( json, "originName" ), "info" );
+		var origin = SuperuserStatusBadge.Add( row, SUNetJson.Text( json, "originName" ), "info" );
 		origin.Tooltip = SUNetJson.Text( json, "scope" ) == "" ? SuperuserLocale.Text( "Made there, counts on every linked server" ) : SuperuserLocale.Text( "Counts on that server only" );
 	}
 }

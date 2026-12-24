@@ -2,9 +2,9 @@ public static class SuperuserChatLogTests
 {
 	const long Now = 1796472000;
 
-	static SuperuserMenuLogEntry Message( int i )
+	static SuperuserLogLine Message( int i )
 	{
-		var row = new SuperuserMenuLogEntry();
+		var row = new SuperuserLogLine();
 		row.Kind = "chat";
 		row.AtTicks = SuperuserUtc.ToDateTime( Now + i ).Ticks;
 		row.ActorSteamId = "76561198000000001";

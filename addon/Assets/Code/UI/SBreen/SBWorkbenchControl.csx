@@ -79,7 +79,7 @@ public sealed class SBWorkbenchControl
 		if ( node.Text == "canvas" || node.Text == "screen" )
 		{
 			widget.AddClass( "wb-fill" );
-			_heading = SectionHeader.Add( _chrome, SuperuserLocale.Text( "Simulator" ) );
+			_heading = SuperuserSectionHeader.Add( _chrome, SuperuserLocale.Text( "Simulator" ) );
 			System.Action expand = Expand;
 			_expand = _heading.AddChild( new SuperuserIconButton( "window-maximize", SuperuserLocale.Text( "Expand simulator" ), "", expand ) );
 			_stage = _chrome.AddChild( new SBWorkbenchStage( node.Text == "screen" ) );
@@ -87,7 +87,7 @@ public sealed class SBWorkbenchControl
 			_title = Literal( SuperuserText.Clip( _chrome.AddChild( new Sandbox.UI.Label( "", "wb-help" ) ) ) );
 			return;
 		}
-		_heading = SectionHeader.Add( _chrome, "" );
+		_heading = SuperuserSectionHeader.Add( _chrome, "" );
 		_title = Literal( (Sandbox.UI.Label)_heading.GetChild( 0, false ) );
 		if ( node.Text == "inspector" || node.Text == "layers" )
 		{

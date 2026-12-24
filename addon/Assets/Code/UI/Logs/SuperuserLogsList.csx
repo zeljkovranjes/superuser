@@ -51,8 +51,6 @@ public sealed class SuperuserLogsGrip : Sandbox.UI.Panel
 		Tooltip = SuperuserLocale.Text( "Drag to resize. Double-click to reset." );
 	}
 
-	public override bool WantsDrag => true;
-
 	protected override void OnMouseDown( Sandbox.UI.MousePanelEvent e )
 	{
 		base.OnMouseDown( e );

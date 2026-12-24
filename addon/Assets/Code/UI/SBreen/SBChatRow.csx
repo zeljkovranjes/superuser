@@ -423,7 +423,7 @@ public sealed class SBChatRow
 	SuperuserChip Chip( Sandbox.UI.Panel parent, string text, string tone )
 	{
 		// Use the same font metrics as adjacent text, including custom chat fonts and sizes.
-		var badge = StatusBadge.Add( parent, text, tone );
+		var badge = SuperuserStatusBadge.Add( parent, text, tone );
 		badge.Style.FontFamily = Panel.Style.FontFamily;
 		badge.Style.FontSize = Panel.Style.FontSize;
 		return badge;

@@ -1,5 +1,5 @@
 /// <summary>Use the same loading mark while waiting and after a list settles. An optional action sits below it.</summary>
-public static class EmptyState
+public static class SuperuserEmptyState
 {
 	public static SuperuserStatusMark Add( Sandbox.UI.Panel parent, string message )
 	{

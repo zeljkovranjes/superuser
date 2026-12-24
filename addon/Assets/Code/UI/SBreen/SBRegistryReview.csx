@@ -106,10 +106,10 @@ public sealed class SBRegistryReview : Sandbox.UI.Panel
 	static void Status( Sandbox.UI.Panel parent, JsonObject item )
 	{
 		var status = Text( item, "status" );
-		if ( status == "pending" ) StatusBadge.Add( parent, "Pending", "warn" );
-		else if ( status == "deleted" ) StatusBadge.Add( parent, "Deleted", "error" );
-		else if ( status == "unlisted" ) StatusBadge.Add( parent, "Unlisted", "warn" );
-		else StatusBadge.Add( parent, "Active", "ok" );
+		if ( status == "pending" ) SuperuserStatusBadge.Add( parent, "Pending", "warn" );
+		else if ( status == "deleted" ) SuperuserStatusBadge.Add( parent, "Deleted", "error" );
+		else if ( status == "unlisted" ) SuperuserStatusBadge.Add( parent, "Unlisted", "warn" );
+		else SuperuserStatusBadge.Add( parent, "Active", "ok" );
 	}
 
 	void Module( Sandbox.UI.Panel body, JsonObject item, int index )
@@ -206,7 +206,7 @@ public sealed class SBRegistryReview : Sandbox.UI.Panel
 		var verified = SuperuserMenuHostRows.Bool( item, "verified" );
 		var heading = scroll.AddChild<Sandbox.UI.Panel>( "mod-line" );
 		Status( heading, item );
-		if ( verified ) StatusBadge.Add( heading, "Verified", "ok" );
+		if ( verified ) SuperuserStatusBadge.Add( heading, "Verified", "ok" );
 		var prefix = _submissions ? "Submitted " : "v" + Text( item, "version" ) + "  ·  ";
 		SBRegistryRow.Plain( heading, "mod-sub", prefix + SuperuserUtc.Day( SuperuserMenuHostRows.Long( item, "published" ) ) );
 		SBRegistryRow.Plain( scroll, "mod-title", title == "" ? id : title );
@@ -220,10 +220,10 @@ public sealed class SBRegistryReview : Sandbox.UI.Panel
 		}
 		if ( _queue )
 		{
-			SectionHeader.Add( scroll, Text( item, "origin" ) == "automatic" ? "Automatic flag" : "User report" );
+			SuperuserSectionHeader.Add( scroll, Text( item, "origin" ) == "automatic" ? "Automatic flag" : "User report" );
 			SBRegistryRow.Plain( scroll, "mod-copy mod-reason", Text( item, "reason" ) ).Selectable = true;
 		}
-		SectionHeader.Add( scroll, "Compiler-inferred capabilities" );
+		SuperuserSectionHeader.Add( scroll, "Compiler-inferred capabilities" );
 		var capabilities = SuperuserMenuHostRows.Texts( item, "capabilities" );
 		if ( capabilities.Count == 0 ) SBRegistryRow.Plain( scroll, "mod-copy", "None" );
 		else
@@ -232,7 +232,7 @@ public sealed class SBRegistryReview : Sandbox.UI.Panel
 			foreach ( var value in capabilities )
 			{
 				var tone = SBRegistryEntry.Tone( value );
-				var pill = TagPill.Add( group, "", tone, null );
+				var pill = SuperuserTagPill.Add( group, "", tone, null );
 				SBRegistryRow.SetPlain( pill.GetChild( 0, false ) as Sandbox.UI.Label, value );
 				pill.SetClass( "heavy", tone == "heavy" );
 				pill.AcceptsFocus = false;
@@ -300,7 +300,7 @@ public sealed class SBRegistryReview : Sandbox.UI.Panel
 		var revision = _submissions ? "Pending" : "v" + Text( item, "version" );
 		SuperuserText.Clip( SBRegistryRow.Plain( head, "mod-name", Text( item, "id" ) + "  ·  " + revision ) );
 		var body = _preview.AddChild<Sandbox.UI.Panel>( "mod-column" );
-		EmptyState.Add( body, "Loading source…" ).Loading( true );
+		SuperuserEmptyState.Add( body, "Loading source…" ).Loading( true );
 		System.Action<JsonObject> received = reply =>
 		{
 			body.DeleteChildren( true );

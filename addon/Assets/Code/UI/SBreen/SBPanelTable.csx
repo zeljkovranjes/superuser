@@ -55,10 +55,10 @@ public sealed class SBPanelTable : Sandbox.UI.Panel
 		if ( node.Spec.Args.ContainsKey( "badge" ) ) _badgeCol = (int)node.Number( "badge", -1, -1f, 0f, SuperuserUiLimits.MostColumns - 1 );
 		AddClass( "sb-panel-table" );
 		var title = node.Arg( "title", 2, "" );
-		if ( title != "" ) SectionHeader.Add( this, title );
+		if ( title != "" ) SuperuserSectionHeader.Add( this, title );
 		if ( node.Arg( "search", -1, "" ) == "true" )
 		{
-			_search = SearchInput.Plain( this, SuperuserLocale.Text( "Search" ), "", 128 );
+			_search = SuperuserSearchInput.Plain( this, SuperuserLocale.Text( "Search" ), "", 128 );
 			_search.ReadOnly = preview;
 		}
 		var scroll = AddChild<Sandbox.UI.Panel>( "sb-table-scroll" );

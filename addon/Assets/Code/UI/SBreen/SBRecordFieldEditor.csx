@@ -46,7 +46,7 @@ public sealed class SBRecordFieldEditor : Sandbox.UI.Panel
 		else
 		{
 			var sound = field.Kind == "sound";
-			_entry = SearchInput.Plain( line, sound ? "sounds/...sound" : field.Initial, label, sound ? 256 : 512 );
+			_entry = SuperuserSearchInput.Plain( line, sound ? "sounds/...sound" : field.Initial, label, sound ? 256 : 512 );
 			_entry.Text = _value;
 		}
 	}
@@ -100,7 +100,7 @@ public sealed class SBRecordFieldEditor : Sandbox.UI.Panel
 
 	void Rules( List<SuperuserSuggestion> tools )
 	{
-		var tab = new RuleListTab();
+		var tab = new SuperuserRuleListTab();
 		tab.Id = _field.Id;
 		tab.Label = _field.Label;
 		tab.Default = _field.Initial;
@@ -114,7 +114,7 @@ public sealed class SBRecordFieldEditor : Sandbox.UI.Panel
 		}
 		tab.Read( _value );
 		var header = AddChild<Sandbox.UI.Panel>( "record-rule-actions" );
-		var editor = AddChild( new RuleListEditor( header ) );
+		var editor = AddChild( new SuperuserRuleListEditor( header ) );
 		_problem = AddChild( new Sandbox.UI.Label( "", "record-notice error hidden" ) );
 		System.Action<string, string, bool> edit = ( id, item, add ) =>
 		{
@@ -141,6 +141,6 @@ public sealed class SBRecordFieldEditor : Sandbox.UI.Panel
 		};
 		editor.Edit = edit;
 		editor.Reset = reset;
-		editor.SetTabs( new List<RuleListTab> { tab } );
+		editor.SetTabs( new List<SuperuserRuleListTab> { tab } );
 	}
 }

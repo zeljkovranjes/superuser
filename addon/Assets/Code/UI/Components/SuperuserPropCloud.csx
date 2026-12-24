@@ -45,7 +45,7 @@ public sealed class SuperuserPropCloud
 
 	async Task Fetch( CancellationTokenSource source, string query, int page, string key )
 	{
-		var size = AssetPickerModal.PageSize;
+		var size = SuperuserAssetPickerModal.PageSize;
 		var result = await Package.FindAsync( query, size, page * size, source.Token );
 		if ( source != _cancel ) return;
 		if ( result is null || result.Facets is null || result.Packages is null )

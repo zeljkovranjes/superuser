@@ -73,7 +73,7 @@ public sealed class SuperuserMentionDeck : Sandbox.UI.Panel
 			Refresh();
 			_input.FocusField();
 		};
-		chip = TagPill.Add( _chips, "@" + item.Name, "config", remove );
+		chip = SuperuserTagPill.Add( _chips, "@" + item.Name, "config", remove );
 		if ( !_disabled ) SuperuserIcons.Add( chip, "close" );
 		Refresh();
 		if ( Changed is not null && _selected.Count < _max ) _input.FocusField();

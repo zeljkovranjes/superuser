@@ -24,7 +24,7 @@ public sealed class SBLayoutSession : Sandbox.UI.Panel
 		AddClass( "sb-layout-session" );
 		if ( !preview )
 		{
-			EmptyState.Add( this, SuperuserLocale.Text( "Loading…" ) ).Loading( true );
+			SuperuserEmptyState.Add( this, SuperuserLocale.Text( "Loading…" ) ).Loading( true );
 			return;
 		}
 		if ( program is null ) return;
@@ -38,7 +38,7 @@ public sealed class SBLayoutSession : Sandbox.UI.Panel
 			Builtins.Add( name );
 			Presets[name] = SBScoreboardLayout.Build( view );
 		}
-		if ( Initial is null ) EmptyState.Add( this, "Check the scoreboard declaration." );
+		if ( Initial is null ) SuperuserEmptyState.Add( this, "Check the scoreboard declaration." );
 		else SBLayoutEditor.Mount( this, this );
 	}
 
@@ -112,9 +112,9 @@ public sealed class SBLayoutSession : Sandbox.UI.Panel
 		Error = message;
 		if ( Changed is not null ) { Changed.Invoke(); return; }
 		DeleteChildren( true );
-		EmptyState.Add( this, message );
+		SuperuserEmptyState.Add( this, message );
 		System.Action retry = () => { if ( !Busy ) _started = false; };
-		EmptyState.Action( this, SuperuserLocale.Text( "Refresh" ), retry );
+		SuperuserEmptyState.Action( this, SuperuserLocale.Text( "Refresh" ), retry );
 	}
 
 	void Snapshot( JsonObject reply )

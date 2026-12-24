@@ -25,7 +25,7 @@ public sealed class SUNetStaffTab : Sandbox.UI.Panel
 		AddClass( "net-tab net-table hidden" );
 		_ask = AddChild<Sandbox.UI.Panel>( "net-ask hidden" );
 		var bar = AddChild<Sandbox.UI.Panel>( "net-bar" );
-		_search = SearchInput.Plain( bar, SuperuserLocale.Text( "Name, Steam ID or rank" ), "", SuperuserMenuQuery.MostSearch );
+		_search = SuperuserSearchInput.Plain( bar, SuperuserLocale.Text( "Name, Steam ID or rank" ), "", SuperuserMenuQuery.MostSearch );
 		_where = SUNetWords.Text( bar, "", "net-hint net-where" );
 		System.Action add = () => { Edit( null ); };
 		_add = SUNetWords.Button( bar, "Add Staff", "primary", add );
@@ -172,7 +172,7 @@ public sealed class SUNetStaffTab : Sandbox.UI.Panel
 		if ( adding )
 		{
 			SUNetWords.Text( modal.Body, "Steam ID or profile link", "net-label" );
-			steam = SearchInput.Plain( modal.Body, "7656119…", "", 128 );
+			steam = SuperuserSearchInput.Plain( modal.Body, "7656119…", "", 128 );
 		}
 		SUNetWords.Text( modal.Body, "Rank", "net-label" );
 		var rank = modal.Body.AddChild( new SuperuserDropdown() );

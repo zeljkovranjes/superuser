@@ -22,7 +22,7 @@ public sealed class SBStatBrowser : Sandbox.UI.Panel
 	{
 		_owner = owner;
 		AddClass( "stat-browser" );
-		_search = SearchInput.Plain( this, SuperuserLocale.Text( "Search by name or class..." ), "", 128 );
+		_search = SuperuserSearchInput.Plain( this, SuperuserLocale.Text( "Search by name or class..." ), "", 128 );
 		var tools = AddChild<Sandbox.UI.Panel>( "ui-action-row stat-filters" );
 		_category = tools.AddChild( new SuperuserDropdown() );
 		System.Action<string> category = value => Filter( true );
@@ -30,11 +30,11 @@ public sealed class SBStatBrowser : Sandbox.UI.Panel
 		System.Action only = () =>
 		{
 			_only = !_only;
-			FilterChip.SetActive( _modified, _only );
+			SuperuserFilterChip.SetActive( _modified, _only );
 			Filter( true );
 		};
-		_modified = FilterChip.Add( tools, SuperuserLocale.Text( "Modified Only" ), "", only );
-		_empty = EmptyState.Add( this, SuperuserLocale.Text( "No matching entries" ) );
+		_modified = SuperuserFilterChip.Add( tools, SuperuserLocale.Text( "Modified Only" ), "", only );
+		_empty = SuperuserEmptyState.Add( this, SuperuserLocale.Text( "No matching entries" ) );
 		_empty.AddClass( "hidden" );
 		_list = AddChild<Sandbox.UI.Panel>( "stat-list superuser-scroll" );
 		_list.CanDragScroll = false;
@@ -57,7 +57,7 @@ public sealed class SBStatBrowser : Sandbox.UI.Panel
 		_query = "";
 		_search.Text = "";
 		_only = false;
-		FilterChip.SetActive( _modified, false );
+		SuperuserFilterChip.SetActive( _modified, false );
 		_list.ScrollOffset = Vector2.Zero;
 		_matches.Clear();
 		_category.ClearChoices();

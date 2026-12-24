@@ -1,5 +1,5 @@
 /// <summary>Last ten minutes of observations. No interpolation across a hidden dashboard or server restart.</summary>
-public sealed class MetricTrend : Sandbox.UI.Panel
+public sealed class SuperuserMetricTrend : Sandbox.UI.Panel
 {
 	const int Capacity = 20;
 	const float Interval = 30f;
@@ -9,7 +9,7 @@ public sealed class MetricTrend : Sandbox.UI.Panel
 	float _sampled;
 	long _session;
 
-	public MetricTrend() { AddClass( "metric-trend" ); }
+	public SuperuserMetricTrend() { AddClass( "metric-trend" ); }
 
 	public void Sample( int value, long session )
 	{

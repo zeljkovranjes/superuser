@@ -58,13 +58,13 @@ public sealed class SBStudio : Sandbox.UI.Panel
 		_projects.Changed = pick;
 		System.Action reload = () => Index( "" );
 		bar.AddChild( new SuperuserIconButton( "reset", SuperuserLocale.Text( "Refresh project list" ), "", reload ) );
-		_state = StatusBadge.Add( bar, "", "" );
+		_state = SuperuserStatusBadge.Add( bar, "", "" );
 		_state.AddClass( "studio-status" );
 		bar.AddChild<Sandbox.UI.Panel>( "studio-spacer" );
 		System.Action docs = () => Docs( !_showDocs );
-		_docsButton = FilterChip.Add( bar, "Docs", "", docs );
+		_docsButton = SuperuserFilterChip.Add( bar, "Docs", "", docs );
 		System.Action preview = () => Preview( !_showPreview );
-		_previewButton = FilterChip.Add( bar, SuperuserLocale.Text( "Preview" ), "", preview );
+		_previewButton = SuperuserFilterChip.Add( bar, SuperuserLocale.Text( "Preview" ), "", preview );
 		System.Action save = SaveProject;
 		_save = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Save" ), "primary", save ) );
 		System.Action publish = Publish;
@@ -96,8 +96,8 @@ public sealed class SBStudio : Sandbox.UI.Panel
 		System.Action console = ConsoleSnapshot;
 		_output = middle.AddChild( new SBStudioOutput( jump, console ) );
 		_previewPane = _workspace.AddChild<Sandbox.UI.Panel>( "studio-preview hidden" );
-		var head = SectionHeader.Add( _previewPane, SuperuserLocale.Text( "Draft" ) );
-		_previewState = StatusBadge.Add( head, "", "" );
+		var head = SuperuserSectionHeader.Add( _previewPane, SuperuserLocale.Text( "Draft" ) );
+		_previewState = SuperuserStatusBadge.Add( head, "", "" );
 		head.AddChild( new SuperuserIconButton( "close", SuperuserLocale.Text( "Close preview" ), "", preview ) );
 		_sample = _previewPane.AddChild<Sandbox.UI.Panel>( "studio-sample superuser-scroll" );
 		_completion = AddChild( new SBStudioCompletion( _editor.Code ) );
@@ -351,7 +351,7 @@ public sealed class SBStudio : Sandbox.UI.Panel
 		if ( show && _showPreview ) Preview( false );
 		if ( show && _docs is null ) _docs = _workspace.AddChild( new SBDocs( this ) );
 		_showDocs = show;
-		FilterChip.SetActive( _docsButton, show );
+		SuperuserFilterChip.SetActive( _docsButton, show );
 		if ( _docs is not null ) _docs.SetClass( "hidden", !show );
 		_workspace.SetClass( "previewing", show );
 	}
@@ -361,7 +361,7 @@ public sealed class SBStudio : Sandbox.UI.Panel
 		if ( show && _showDocs ) Docs( false );
 		_completion.Dismiss();
 		_showPreview = show;
-		FilterChip.SetActive( _previewButton, show );
+		SuperuserFilterChip.SetActive( _previewButton, show );
 		_previewPane.SetClass( "hidden", !show );
 		_workspace.SetClass( "previewing", show );
 		if ( show ) { Sync(); Check(); RenderPreview(); }
@@ -554,9 +554,9 @@ public sealed class SBStudio : Sandbox.UI.Panel
 		var program = _project.Result.Program;
 		var modal = SuperuserModal.Open( this, "sm", SuperuserLocale.Text( "Publish to Registry" ), program.Id );
 		modal.Body.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "The Registry owner reviews the first release of each new module ID. Updates publish automatically after compiler and permission checks. Released files are public. Unchanged files keep their release number." ), "modal-text" ) );
-		SectionHeader.Add( modal.Body, SuperuserLocale.Text( "Description" ) );
+		SuperuserSectionHeader.Add( modal.Body, SuperuserLocale.Text( "Description" ) );
 		SBRegistryRow.Plain( modal.Body, "modal-text", program.Description == "" ? "Add description: \"...\" to the module header." : program.Description );
-		SectionHeader.Add( modal.Body, SuperuserLocale.Text( "Changelog" ) );
+		SuperuserSectionHeader.Add( modal.Body, SuperuserLocale.Text( "Changelog" ) );
 		SBRegistryRow.Plain( modal.Body, "modal-text", program.Changelog == "" ? "Add changelog: \"...\" to the module header." : program.Changelog );
 		var category = modal.Body.AddChild( new SuperuserDropdown() );
 		category.Add( "utility", SuperuserLocale.Text( "Utility" ) );

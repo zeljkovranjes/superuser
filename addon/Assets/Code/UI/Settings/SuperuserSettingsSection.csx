@@ -62,10 +62,10 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 		body.StyleSheet.Load( "/Code/UI/Settings/SuperuserSettings.scss" );
 		_preferred = SuperuserUiMemory.Get( CategoryKey, Local );
 		var bar = body.AddChild<Sandbox.UI.Panel>( "settings-toolbar" );
-		_search = SearchInput.Plain( bar, SuperuserLocale.Text( "Search settings, ConVars, or modules…" ), "", 128 );
+		_search = SuperuserSearchInput.Plain( bar, SuperuserLocale.Text( "Search settings, ConVars, or modules…" ), "", 128 );
 		_search.AddClass( "settings-search" );
 		System.Action modified = () => { Search( !_modified ); };
-		_modifiedOnly = FilterChip.Add( bar, SuperuserLocale.Text( "Modified only" ), "", modified );
+		_modifiedOnly = SuperuserFilterChip.Add( bar, SuperuserLocale.Text( "Modified only" ), "", modified );
 		System.Action expand = () => { Fold( true ); };
 		System.Action collapse = () => { Fold( false ); };
 		_expand = bar.AddChild( new SuperuserIconButton( "chevron-down", SuperuserLocale.Text( "Expand all" ), "", expand ) );
@@ -88,10 +88,10 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 		System.Action<bool> flip = on => { SwitchModule( on ); };
 		_toggle.Changed = flip;
 		SUNetGate.Over( _toggle, SuperuserMenuSections.Data( body ), "module" );
-		_empty = EmptyState.Add( _column, SuperuserLocale.Text( "No matching settings" ) );
+		_empty = SuperuserEmptyState.Add( _column, SuperuserLocale.Text( "No matching settings" ) );
 		_empty.AddClass( "settings-empty hidden" );
 		System.Action clear = () => { Back(); };
-		_clear = EmptyState.Action( _column, SuperuserLocale.Text( "Clear Search" ), clear );
+		_clear = SuperuserEmptyState.Action( _column, SuperuserLocale.Text( "Clear Search" ), clear );
 		_clear.AddClass( "settings-clear hidden" );
 		BuildLocal();
 	}
@@ -304,7 +304,7 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 			_groups[i].Panel.Delete( true );
 			_groups.RemoveAt( i );
 		}
-		SectionHeader.Add( _rail, SuperuserLocale.Text( "Core" ) );
+		SuperuserSectionHeader.Add( _rail, SuperuserLocale.Text( "Core" ) );
 		Category( Local, SuperuserLocale.Text( "Menu" ), null );
 		foreach ( var view in SuperuserMenuSections.Data( _body ).Views )
 			if ( view.Kind == SBViewWire.External && _modules.ContainsKey( view.Module ) ) registered.Add( view.Module );
@@ -359,7 +359,7 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 			_sharing ??= new SuperuserSharedStats( _column, data );
 			Category( SuperuserSharedStats.Category, SuperuserLocale.Text( SuperuserSharedStat.Title ), null );
 		}
-		if ( registered.Count > 0 ) SectionHeader.Add( _rail, SuperuserLocale.Text( "Modules" ) );
+		if ( registered.Count > 0 ) SuperuserSectionHeader.Add( _rail, SuperuserLocale.Text( "Modules" ) );
 		for ( int i = 0; i < modules.Count; i++ )
 		{
 			var module = modules[i];
@@ -402,7 +402,7 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 		var query = _typed.Trim().ToLowerInvariant();
 		_terms = query == "" ? null : query.Split( ' ' );
 		_modified = modified;
-		FilterChip.SetActive( _modifiedOnly, modified );
+		SuperuserFilterChip.SetActive( _modifiedOnly, modified );
 		_reveal = null;
 		Filter();
 		_scroll.ScrollOffset = Filtering() ? Vector2.Zero : _beforeSearch;
@@ -542,7 +542,7 @@ public sealed class SuperuserSettingsGroup
 	public string Category;
 	public SuperuserPropertySection Panel;
 	public List<SuperuserSettingsItem> Items = new List<SuperuserSettingsItem>();
-	public RuleListEditor Editor;
+	public SuperuserRuleListEditor Editor;
 	bool _lists;
 	string _crumb;
 	string _words;
@@ -594,7 +594,7 @@ public sealed class SuperuserSettingsGroup
 	// A rule_list opts in explicitly. Naming an ordinary setting group Lists must not change its controls.
 	bool ShowLists( string[] terms, bool modified )
 	{
-		var tabs = new List<RuleListTab>();
+		var tabs = new List<SuperuserRuleListTab>();
 		foreach ( var item in Items )
 		{
 			var setting = item.Setting;
@@ -604,7 +604,7 @@ public sealed class SuperuserSettingsGroup
 			{
 				Panel.AddClass( "rule-section" );
 				Panel.Content.AddChild( new Sandbox.UI.Label( _crumb, "settings-crumb" ) );
-				Editor = Panel.Content.AddChild( new RuleListEditor( Panel.Header ) );
+				Editor = Panel.Content.AddChild( new SuperuserRuleListEditor( Panel.Header ) );
 				System.Action<string, string, bool> change = (key, entry, add) => { SuperuserMenuSettingRow.ChangeItem( Editor, key, entry, add ); };
 				Editor.Edit = change;
 				System.Action<string> reset = key => { SuperuserMenuSettingRow.ResetList( Editor, key ); };
@@ -660,16 +660,16 @@ public sealed class SuperuserSettingsItem
 	public SuperuserPropertyRow Row;
 	public bool Modified;
 	SuperuserMenuSettingRow _keeper;
-	RuleListEditor _editor;
-	RuleListTab _tab;
+	SuperuserRuleListEditor _editor;
+	SuperuserRuleListTab _tab;
 	string _description;
 	string _words;
 
-	public RuleListTab ListTab( RuleListEditor editor )
+	public SuperuserRuleListTab ListTab( SuperuserRuleListEditor editor )
 	{
 		if ( _tab is not null ) return _tab;
 		_editor = editor;
-		_tab = new RuleListTab();
+		_tab = new SuperuserRuleListTab();
 		_tab.Id = Key;
 		_tab.Suggestions = SuperuserMenuSettingRow.Catalog( Setting ) ?? SuperuserListPicker.Find( Key );
 		_tab.Label = SuperuserLocale.Text( Setting.Title != "" ? Setting.Title : Key );

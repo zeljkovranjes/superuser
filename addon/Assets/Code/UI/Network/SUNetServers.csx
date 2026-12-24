@@ -57,7 +57,7 @@ public sealed class SUNetServers : Sandbox.UI.Panel
 		_ownerText = text;
 		_owner.DeleteChildren( true );
 		_owner.SetClass( "hidden", text == "" );
-		if ( network.Sessions.Count > 0 ) SectionHeader.Add( _owner, SuperuserLocale.Text( "Open remote sessions" ) );
+		if ( network.Sessions.Count > 0 ) SuperuserSectionHeader.Add( _owner, SuperuserLocale.Text( "Open remote sessions" ) );
 		foreach ( var session in network.Sessions )
 		{
 			var id = SUNetJson.Text( session, "id" );
@@ -66,13 +66,13 @@ public sealed class SUNetServers : Sandbox.UI.Panel
 			System.Action end = () => { SUNetAsk.Stop( "end", id ); };
 			SUNetWords.Button( row, "End", "secondary", end );
 		}
-		if ( network.Commands.Count > 0 ) SectionHeader.Add( _owner, SuperuserLocale.Text( "Commands on their way" ) );
+		if ( network.Commands.Count > 0 ) SuperuserSectionHeader.Add( _owner, SuperuserLocale.Text( "Commands on their way" ) );
 		foreach ( var command in network.Commands )
 		{
 			var id = SUNetJson.Text( command, "id" );
 			var state = SUNetJson.Text( command, "state" );
 			var row = _owner.AddChild<Sandbox.UI.Panel>( "net-owner-row" );
-			StatusBadge.Add( row, SuperuserLocale.Text( SUNetWords.Order( state, SUNetJson.Text( command, "to" ) ) ), SUNetWords.OrderTone( state ) );
+			SuperuserStatusBadge.Add( row, SuperuserLocale.Text( SUNetWords.Order( state, SUNetJson.Text( command, "to" ) ) ), SUNetWords.OrderTone( state ) );
 			SUNetWords.Text( row, "", "net-owner-text" ).Text = $"{SUNetJson.Text( command, "text" )}  ·  {SUNetJson.Text( command, "to" )}  ·  {SUNetJson.Text( command, "name" )}";
 			if ( state == "running" || !SUNetJson.Flag( command, "here" ) ) continue;
 			System.Action cancel = () => { SUNetAsk.Stop( "cancel", id ); };

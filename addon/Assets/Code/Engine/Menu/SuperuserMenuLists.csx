@@ -174,7 +174,7 @@ public static class SuperuserMenuLists
 		return state.Network.Restrictions( state, kind != "" || bans && gags ? kind : bans ? "ban" : "gag", duration, request.Search );
 	}
 
-	static bool HasFlag( SuperuserHostState state, string actor, SuperuserModerationRecord record, Dictionary<string, SuperuserMenuLogEntry> flags )
+	static bool HasFlag( SuperuserHostState state, string actor, SuperuserModerationRecord record, Dictionary<string, SuperuserLogLine> flags )
 		=> flags is not null && record.Actor == SuperuserRankResolver.Console && flags.ContainsKey( record.Id )
 			&& flags[record.Id].TargetSteamId == record.Target && !SuperuserMenuPlayerLists.Hidden( state, actor, record.Target );
 

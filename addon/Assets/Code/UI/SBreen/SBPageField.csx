@@ -197,7 +197,7 @@ public sealed class SBPageField : Sandbox.UI.Panel
 		}
 		else
 		{
-			_entry = SearchInput.Plain( this, node.Arg( "placeholder", 4, "" ), "", 512 );
+			_entry = SuperuserSearchInput.Plain( this, node.Arg( "placeholder", 4, "" ), "", 512 );
 			_entry.ReadOnly = preview;
 			_entry.Text = initial;
 		}

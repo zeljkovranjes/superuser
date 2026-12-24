@@ -35,7 +35,7 @@ public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
 	Sandbox.UI.Panel Group( string title )
 	{
 		var block = AddChild<Sandbox.UI.Panel>( "player-action-group" );
-		SectionHeader.Add( block, title );
+		SuperuserSectionHeader.Add( block, title );
 		return block.AddChild<Sandbox.UI.Panel>( "player-action-grid" );
 	}
 
@@ -232,7 +232,7 @@ public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
 		if ( manual )
 		{
 			form.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Steam ID" ), "player-modal-label" ) );
-			steam = SearchInput.Plain( form, SuperuserLocale.Text( "17-digit Steam ID, online or offline" ), "", 32 );
+			steam = SuperuserSearchInput.Plain( form, SuperuserLocale.Text( "17-digit Steam ID, online or offline" ), "", 32 );
 		}
 		var takesLength = SuperuserPlayersText.TakesLength( action );
 		SuperuserSegmented lengthSeg = null;

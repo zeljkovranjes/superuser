@@ -37,7 +37,7 @@ public sealed class SBChatTrayPicker : Sandbox.UI.Panel
 		SuperuserIconButton.Close( nav, close );
 		var tools = AddChild<Sandbox.UI.Panel>( "sb-tray-search" );
 		SuperuserIcons.Add( tools, "search" );
-		_search = SearchInput.Plain( tools, "", "", SBMediaPolicy.QueryLimit );
+		_search = SuperuserSearchInput.Plain( tools, "", "", SBMediaPolicy.QueryLimit );
 		_search.AllowEmojiReplace = false;
 		System.Func<string, bool> key = Key;
 		_search.Keys = key;
@@ -211,7 +211,7 @@ public sealed class SBChatTrayPicker : Sandbox.UI.Panel
 		if ( filter != "stars" ) Pictures( grid, _view.RecentGifs(), query, filter == "" );
 		if ( _tiles.Count != 0 ) return;
 		var hint = filter == "stars" ? "Star a GIF in chat to save it here." : "Paste a GIF link above or share one in chat.";
-		EmptyState.Add( _content, SuperuserLocale.Text( query == "" ? hint : "No matching GIFs" ) );
+		SuperuserEmptyState.Add( _content, SuperuserLocale.Text( query == "" ? hint : "No matching GIFs" ) );
 	}
 
 	void Pictures( Sandbox.UI.Panel grid, List<string> urls, string query, bool skipSaved )

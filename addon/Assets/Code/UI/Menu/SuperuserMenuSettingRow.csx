@@ -149,7 +149,7 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 		System.Action open = () =>
 		{
 			if ( picker is not null ) picker.Open( this, _setting.Key );
-			else AssetPickerModal.Open( this, _setting, _setting.Catalog, new List<SuperuserPropAsset>(), null );
+			else SuperuserAssetPickerModal.Open( this, _setting, _setting.Catalog, new List<SuperuserPropAsset>(), null );
 		};
 		_assets = AddChild( new SuperuserButton( AssetLabel( _hostValue ), "secondary", open ) );
 		System.Func<bool> changed = () => _hostValue != _setting.Default;
@@ -228,9 +228,9 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 	void AddChoice( string item, string label, bool on )
 	{
 		System.Action flip = () => { EditItem( item, !on ); };
-		var chip = FilterChip.Add( _chips, label, "", flip );
+		var chip = SuperuserFilterChip.Add( _chips, label, "", flip );
 		if ( on ) chip.LeadingIcon( "check" );
-		FilterChip.SetActive( chip, on );
+		SuperuserFilterChip.SetActive( chip, on );
 	}
 
 	void ShowChips( string value )
@@ -242,7 +242,7 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 			var item = part.Trim();
 			if ( item == "" ) continue;
 			System.Action remove = () => { EditItem( item, false ); };
-			var chip = TagPill.Add( _chips, item, "", remove );
+			var chip = SuperuserTagPill.Add( _chips, item, "", remove );
 			SuperuserIcons.Add( chip, "close" );
 		}
 		_chips.SetClass( "hidden", _chips.ChildrenCount == 0 );

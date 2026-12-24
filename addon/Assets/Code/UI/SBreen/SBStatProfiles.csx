@@ -22,7 +22,7 @@ public sealed class SBStatProfiles : Sandbox.UI.Panel
 		StyleSheet.Load( SBStatWorkspace.Sheet );
 		AddClass( "stat-dialog" );
 		var snapshot = owner.Snapshot;
-		SectionHeader.Add( this, SuperuserLocale.Text( "Saved profiles" ) );
+		SuperuserSectionHeader.Add( this, SuperuserLocale.Text( "Saved profiles" ) );
 		var row = AddChild<Sandbox.UI.Panel>( "ui-action-row" );
 		_profiles = row.AddChild( new SuperuserDropdown() );
 		foreach ( var name in snapshot.Profiles ) _profiles.Add( name, name );
@@ -34,9 +34,9 @@ public sealed class SBStatProfiles : Sandbox.UI.Panel
 		System.Action delete = DeleteProfile;
 		_delete = row.AddChild( new SuperuserButton( SuperuserLocale.Text( "Delete" ), "destructive", delete ) );
 		SelectProfile( snapshot.Active );
-		SectionHeader.Add( this, SuperuserLocale.Text( "New profile" ) );
-		_name = SearchInput.Plain( this, SuperuserLocale.Text( "Profile name" ), "", 32 );
-		_json = SearchInput.Plain( this, SuperuserLocale.Text( "Paste exported JSON to import, or leave blank to copy the active profile." ), "", SBStatWire.MaxImport + 1 );
+		SuperuserSectionHeader.Add( this, SuperuserLocale.Text( "New profile" ) );
+		_name = SuperuserSearchInput.Plain( this, SuperuserLocale.Text( "Profile name" ), "", 32 );
+		_json = SuperuserSearchInput.Plain( this, SuperuserLocale.Text( "Paste exported JSON to import, or leave blank to copy the active profile." ), "", SBStatWire.MaxImport + 1 );
 		_json.AddClass( "stat-json superuser-scroll" );
 		_json.Multiline = true;
 		_feedback = SBRegistryRow.Plain( this, "stat-feedback", "" );

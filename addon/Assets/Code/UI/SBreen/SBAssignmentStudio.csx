@@ -45,17 +45,17 @@ public sealed class SBAssignmentStudio : Sandbox.UI.Panel
 		AddClass( "sb-assignment-studio" );
 		var list = AddChild<Sandbox.UI.Panel>( "assignment-library superuser-scroll" );
 		list.CanDragScroll = false;
-		var heading = SectionHeader.Add( list, SuperuserLocale.Text( "Roles" ) );
+		var heading = SuperuserSectionHeader.Add( list, SuperuserLocale.Text( "Roles" ) );
 		System.Action reload = () => { _seen = -1; _failed = false; };
 		heading.AddChild( new SuperuserIconButton( "reset", SuperuserLocale.Text( "Refresh" ), "", reload ) );
 		_roles = list.AddChild<Sandbox.UI.Panel>( "assignment-group" );
-		SectionHeader.Add( list, SuperuserLocale.Text( "Player overrides" ) );
+		SuperuserSectionHeader.Add( list, SuperuserLocale.Text( "Player overrides" ) );
 		_person = list.AddChild( new SuperuserDropdown() );
 		_person.SearchById = true;
 		System.Action<string> choose = id => { if ( id != "" && _items.ContainsKey( "player:" + id ) ) Pick( _items["player:" + id] ); };
 		_person.Changed = choose;
 		_overrides = list.AddChild<Sandbox.UI.Panel>( "assignment-group" );
-		SectionHeader.Add( list, SuperuserLocale.Text( "Presets" ) );
+		SuperuserSectionHeader.Add( list, SuperuserLocale.Text( "Presets" ) );
 		_presets = list.AddChild<Sandbox.UI.Panel>( "assignment-group" );
 		_workspace = AddChild<Sandbox.UI.Panel>( "assignment-workspace" );
 		_notice = SBAssignmentItem.Caption( _workspace, "", "assignment-notice hidden" );
@@ -78,7 +78,7 @@ public sealed class SBAssignmentStudio : Sandbox.UI.Panel
 		_board = board.AddChild( new SBStyledText() );
 		_boardName = SBAssignmentItem.Caption( board, "", "assignment-author" );
 		var editor = _workspace.AddChild<Sandbox.UI.Panel>( "assignment-editor" );
-		var caption = SectionHeader.Add( editor, SuperuserLocale.Text( "Styled text" ) );
+		var caption = SuperuserSectionHeader.Add( editor, SuperuserLocale.Text( "Styled text" ) );
 		_count = SBAssignmentItem.Caption( caption, "", "assignment-count" );
 		System.Action search = SearchEffects;
 		caption.AddChild( new SuperuserIconButton( "search", SuperuserLocale.Text( "Search effects" ), "", search ) ).AddClass( "assignment-search" );
@@ -116,7 +116,7 @@ public sealed class SBAssignmentStudio : Sandbox.UI.Panel
 	static Sandbox.UI.Panel Tile( Sandbox.UI.Panel parent, string icon, string title )
 	{
 		var tile = parent.AddChild<Sandbox.UI.Panel>( "assignment-tile" );
-		var bar = SectionHeader.Add( tile, SuperuserLocale.Text( title ) );
+		var bar = SuperuserSectionHeader.Add( tile, SuperuserLocale.Text( title ) );
 		bar.SetChildIndex( SuperuserIcons.Add( bar, icon ), 0 );
 		return tile.AddChild<Sandbox.UI.Panel>( "assignment-sample" );
 	}
@@ -204,7 +204,7 @@ public sealed class SBAssignmentStudio : Sandbox.UI.Panel
 			}
 			else item.Add( _presets, this );
 		}
-		if ( _presets.ChildrenCount == 0 ) EmptyState.Add( _presets, SuperuserLocale.Text( "No saved presets" ) );
+		if ( _presets.ChildrenCount == 0 ) SuperuserEmptyState.Add( _presets, SuperuserLocale.Text( "No saved presets" ) );
 		_savedId = null;
 		var selected = _current is not null && _items.ContainsKey( _current.Id ) ? _items[_current.Id] : first;
 		var keep = _current is not null && selected.Id == _current.Id && selected.Draft is not null;

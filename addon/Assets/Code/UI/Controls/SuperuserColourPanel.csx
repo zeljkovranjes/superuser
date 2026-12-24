@@ -229,8 +229,6 @@ public sealed class SuperuserColourPanel : Sandbox.UI.Panel
 		if ( colour.HasValue ) SetColour( colour.Value, true, false );
 	}
 
-	// Claims pointer drags so scrollable ancestors never drag-scroll while picking a colour
-	public override bool WantsDrag => true;
 	protected override void OnMouseDown( Sandbox.UI.MousePanelEvent e )
 	{
 		base.OnMouseDown( e );
@@ -239,6 +237,7 @@ public sealed class SuperuserColourPanel : Sandbox.UI.Panel
 		_dragging = _square.HasHovered ? 1 : _hue.HasHovered ? 2 : 0;
 		if ( _dragging != 0 )
 		{
+			// Also keeps a scrolling ancestor still while a colour is picked
 			e.StopPropagation();
 			Focus();
 			SetClass( "hue-focus", _dragging == 2 );

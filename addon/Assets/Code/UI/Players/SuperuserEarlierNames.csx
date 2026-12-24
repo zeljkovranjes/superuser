@@ -16,7 +16,7 @@ public sealed class SuperuserEarlierNames : Sandbox.UI.Panel
 		var view = modal.Body.AddChild( new SuperuserEarlierNames() );
 		view.AddClass( "player-aliases" );
 		view._names = player.Names;
-		view._search = SearchInput.Plain( view, SuperuserLocale.Text( "Type to filter" ), "", SuperuserSeenPlayer.MaximumNameLength );
+		view._search = SuperuserSearchInput.Plain( view, SuperuserLocale.Text( "Type to filter" ), "", SuperuserSeenPlayer.MaximumNameLength );
 		view._rows = view.AddChild<Sandbox.UI.Panel>( "alias-rows" );
 		view._pager = view.AddChild( new SuperuserPager() );
 		System.Action<int> turn = view.ShowPage;
@@ -44,7 +44,7 @@ public sealed class SuperuserEarlierNames : Sandbox.UI.Panel
 		var names = _typed == "" ? _names : _matches;
 		_pager.Set( page, (names.Count + PageSize - 1) / PageSize );
 		_rows.DeleteChildren( true );
-		if ( names.Count == 0 ) EmptyState.Add( _rows, SuperuserLocale.Text( "Nothing matches these filters." ) );
+		if ( names.Count == 0 ) SuperuserEmptyState.Add( _rows, SuperuserLocale.Text( "Nothing matches these filters." ) );
 		var first = _pager.Page * PageSize;
 		for ( int i = first; i < names.Count && i < first + PageSize; i++ )
 		{

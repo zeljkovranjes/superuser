@@ -82,10 +82,10 @@ public sealed class SBRegistry : Sandbox.UI.Panel
 		previous.LeadingIcon( "arrow-left" );
 		SuperuserIcons.Add( _profile, "person" );
 		_author = SuperuserText.Clip( SBRegistryRow.Plain( _profile, "registry-profile-title", "" ) );
-		_trust = StatusBadge.Add( _profile, "", "" );
+		_trust = SuperuserStatusBadge.Add( _profile, "", "" );
 		var bar = list.AddChild<Sandbox.UI.Panel>( "players-bar" );
 		_bar = bar;
-		_search = SearchInput.Plain( bar, SuperuserLocale.Text( "Search modules or authors" ), "", 64 );
+		_search = SuperuserSearchInput.Plain( bar, SuperuserLocale.Text( "Search modules or authors" ), "", 64 );
 		_search.AddClass( "players-search" );
 		System.Func<string, bool> enter = key =>
 		{
@@ -95,9 +95,9 @@ public sealed class SBRegistry : Sandbox.UI.Panel
 		};
 		_search.Keys = enter;
 		System.Action verify = () => { _onlyVerified = !_onlyVerified; Ask( 0 ); };
-		_verified = FilterChip.Add( bar, SuperuserLocale.Text( "Verified" ), "", verify );
+		_verified = SuperuserFilterChip.Add( bar, SuperuserLocale.Text( "Verified" ), "", verify );
 		System.Action favorites = () => { _onlyFavorites = !_onlyFavorites; SuperuserMotion.Pulse( _favorites, _onlyFavorites ); Ask( 0 ); };
-		_favorites = FilterChip.Add( bar, SuperuserLocale.Text( "Favorites" ), "", favorites );
+		_favorites = SuperuserFilterChip.Add( bar, SuperuserLocale.Text( "Favorites" ), "", favorites );
 		_favorites.AddClass( "registry-favorites" );
 		_favoriteIcon = _favorites.LeadingIcon( "star" );
 		_signIn = SBSteamAccount.Button( bar );
@@ -124,10 +124,10 @@ public sealed class SBRegistry : Sandbox.UI.Panel
 		Header( header, "Rating", "registry-rating" );
 		Header( header, "Version status", "registry-state" );
 		_body = table.AddChild<Sandbox.UI.Panel>( "table-body superuser-scroll" );
-		_empty = EmptyState.Add( _body, "" );
+		_empty = SuperuserEmptyState.Add( _body, "" );
 		SBRegistryRow.SetPlain( _empty.GetChild( 0, false ) as Sandbox.UI.Label, "" );
 		System.Action again = Retry;
-		_retry = EmptyState.Action( _body, SuperuserLocale.Text( "Retry" ), again );
+		_retry = SuperuserEmptyState.Action( _body, SuperuserLocale.Text( "Retry" ), again );
 		_pager = table.AddChild( new SuperuserPager() );
 		System.Action<int> turn = Ask;
 		_pager.Changed = turn;
@@ -141,7 +141,7 @@ public sealed class SBRegistry : Sandbox.UI.Panel
 	void Category( Sandbox.UI.Panel bar, string name, string label )
 	{
 		System.Action choose = () => { _category = _category == name ? "" : name; Ask( 0 ); };
-		_categories[name] = FilterChip.Add( bar, SuperuserLocale.Text( label ), "", choose );
+		_categories[name] = SuperuserFilterChip.Add( bar, SuperuserLocale.Text( label ), "", choose );
 	}
 
 	void Account( SBSteamAccount steam )
@@ -276,10 +276,10 @@ public sealed class SBRegistry : Sandbox.UI.Panel
 		_typed = _search.Text ?? "";
 		_page = page;
 		_profile.SetClass( "hidden", _publisher == "" );
-		FilterChip.SetActive( _verified, _onlyVerified );
-		FilterChip.SetActive( _favorites, _onlyFavorites );
+		SuperuserFilterChip.SetActive( _verified, _onlyVerified );
+		SuperuserFilterChip.SetActive( _favorites, _onlyFavorites );
 		SuperuserIcons.Set( _favoriteIcon, _onlyFavorites ? "star-filled" : "star" );
-		foreach ( var name in _categories.Keys ) FilterChip.SetActive( _categories[name], name == _category );
+		foreach ( var name in _categories.Keys ) SuperuserFilterChip.SetActive( _categories[name], name == _category );
 		_clear.SetClass( "hidden", !Filtered() );
 		if ( !_indexed || !_open ) return;
 		var query = new JsonObject();
@@ -427,7 +427,7 @@ public sealed class SBRegistry : Sandbox.UI.Panel
 			SBRegistryRow.Plain( _ban, "mod-title", offline ? "Registry offline" : "Registry access restricted" );
 			_banText = SBRegistryRow.Plain( _ban, "mod-copy", "" );
 			System.Action check = Retry;
-			_checkAccess = EmptyState.Action( _ban, offline ? "Retry" : "Check access", check );
+			_checkAccess = SuperuserEmptyState.Action( _ban, offline ? "Retry" : "Check access", check );
 		}
 		_banText.Text = SuperuserMenuHostRows.Text( reply, "error" );
 		_checkAccess.SetEnabled( !offline, offline ? "Waiting for the connection to recover" : "" );

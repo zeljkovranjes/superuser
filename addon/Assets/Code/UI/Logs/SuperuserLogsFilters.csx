@@ -66,9 +66,9 @@ public sealed class SuperuserLogsFilters
 		_admin = Chip( "admin", "Admin Actions", "All admin commands" );
 		_failed = Chip( "failed", "Failed/Denied", "Failed or refused actions" );
 		System.Action unscope = () => { _query.AroundTicks = 0; _query.Player = ""; Apply(); };
-		_scope = FilterChip.Removable( _scopes, "", unscope );
+		_scope = SuperuserFilterChip.Removable( _scopes, "", unscope );
 		System.Action clearAction = () => { ResetAction(); Apply(); };
-		_action = FilterChip.Removable( _scopes, SuperuserLocale.Text( "Clear action filter" ), clearAction );
+		_action = SuperuserFilterChip.Removable( _scopes, SuperuserLocale.Text( "Clear action filter" ), clearAction );
 		BuildAdvanced( body );
 		Advanced( SuperuserUiMemory.GetFlag( AdvancedMemory, false ) );
 		Layout();
@@ -100,7 +100,7 @@ public sealed class SuperuserLogsFilters
 
 	static SuperuserTextField Field( Sandbox.UI.Panel parent, string placeholder, string tip )
 	{
-		var field = SearchInput.Plain( parent, SuperuserLocale.Text( placeholder ), SuperuserLocale.Text( tip ), SuperuserMenuLogQuery.MostFilter );
+		var field = SuperuserSearchInput.Plain( parent, SuperuserLocale.Text( placeholder ), SuperuserLocale.Text( tip ), SuperuserMenuLogQuery.MostFilter );
 		field.AddClass( "logs-field" );
 		return field;
 	}
@@ -116,7 +116,7 @@ public sealed class SuperuserLogsFilters
 			_outcome.Set( "", false );
 			Apply();
 		};
-		return FilterChip.Add( _scopes, SuperuserLocale.Text( label ), SuperuserLocale.Text( tip ), pick );
+		return SuperuserFilterChip.Add( _scopes, SuperuserLocale.Text( label ), SuperuserLocale.Text( tip ), pick );
 	}
 
 	public void Focus() => _search.Focus();
@@ -148,10 +148,10 @@ public sealed class SuperuserLogsFilters
 		_outcome.SetClass( "hidden", !commands );
 		_toggle.Active = !_advanced.HasClass( "hidden" ) || AdvancedFilter();
 		_clear.SetClass( "hidden", !Filtered() );
-		FilterChip.SetActive( _anticheat, _query.Category == "anticheat" );
-		FilterChip.SetActive( _punishments, _query.Category == "punishments" );
-		FilterChip.SetActive( _admin, _query.Category == "admin" );
-		FilterChip.SetActive( _failed, _query.Category == "failed" );
+		SuperuserFilterChip.SetActive( _anticheat, _query.Category == "anticheat" );
+		SuperuserFilterChip.SetActive( _punishments, _query.Category == "punishments" );
+		SuperuserFilterChip.SetActive( _admin, _query.Category == "admin" );
+		SuperuserFilterChip.SetActive( _failed, _query.Category == "failed" );
 		var action = _query.Stream != "" ? SuperuserLogsRows.KindTitle( _query.Stream ) : _actionCommand;
 		_action.SetClass( "hidden", action == "" );
 		if ( action != "" ) _action.Text = SuperuserLocale.Text( "Action" ) + ": " + action;
@@ -270,7 +270,7 @@ public sealed class SuperuserLogsFilters
 	}
 
 	// Command/check ids need not be available to run in the advanced dropdown.
-	public void ActionFilter( SuperuserMenuLogEntry entry )
+	public void ActionFilter( SuperuserLogLine entry )
 	{
 		var stream = entry.Command == "" ? entry.Kind : "";
 		var same = _actionCommand == entry.Command && _query.Stream == stream;

@@ -38,7 +38,7 @@ public sealed class SuperuserAnimatedList : Sandbox.UI.Panel
 			if ( !disabled ) Bind( row, index );
 			if ( _rows.Count >= 64 ) break;
 		}
-		if ( _rows.Count == 0 ) EmptyState.Add( this, SuperuserLocale.Text( "Nothing here yet" ) );
+		if ( _rows.Count == 0 ) SuperuserEmptyState.Add( this, SuperuserLocale.Text( "Nothing here yet" ) );
 	}
 
 	void Bind( Sandbox.UI.Panel row, int index )

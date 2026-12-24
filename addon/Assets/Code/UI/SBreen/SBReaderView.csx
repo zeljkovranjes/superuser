@@ -2,7 +2,7 @@
 public sealed class SBReaderView
 {
 	public const string ExternalPreference = "pages/external";
-	public ModalShell Frame;
+	public SuperuserModalShell Frame;
 	public SBReaderContent Content = new SBReaderContent();
 	public System.Action Closed;
 	public System.Action<int> Selected;
@@ -38,7 +38,7 @@ public sealed class SBReaderView
 			parent.AddClass( "sb-document" );
 		}
 		var scrim = parent.AddChild<Sandbox.UI.Panel>( "document-scrim" );
-		Frame = scrim.AddChild( new ModalShell() );
+		Frame = scrim.AddChild( new SuperuserModalShell() );
 		Frame.BuildShell( "l", "", "", Closed );
 		Frame.AddClass( "document-frame" );
 		Frame.Body.RemoveClass( "superuser-scroll" );
@@ -171,9 +171,9 @@ public sealed class SBReaderView
 		var label = SBRegistryRow.Plain( row, "document-option", "Allow external pages" );
 		System.Action flip = _allow.Flip;
 		label.AddEventListener( "onclick", flip );
-		_status = StatusBadge.Add( row, "", "muted" );
+		_status = SuperuserStatusBadge.Add( row, "", "muted" );
 		System.Action copy = () => { if ( !Preview && _url != "" ) SuperuserPlayerMenu.CopyBeside( _website, "Website URL", _url ); };
-		_website = TagPill.Add( row, "Copy Website URL", "config", copy );
+		_website = SuperuserTagPill.Add( row, "Copy Website URL", "config", copy );
 		SuperuserIcons.Add( _website, "copy" );
 	}
 
@@ -197,7 +197,7 @@ public sealed class SBReaderView
 		{
 			SuperuserButton chip = null;
 			System.Action copy = () => { if ( !Preview ) SuperuserPlayerMenu.CopyBeside( chip, "Copy text", style.CopyText ); };
-			chip = TagPill.Add( row, "", "config", copy );
+			chip = SuperuserTagPill.Add( row, "", "config", copy );
 			SBRegistryRow.SetPlain( chip.Caption, string.IsNullOrWhiteSpace( style.CopyLabel ) ? "Copy" : style.CopyLabel );
 			SuperuserIcons.Add( chip, "copy" );
 		}
@@ -246,6 +246,6 @@ public sealed class SBReaderView
 			_website.Style.Display = trusted ? Sandbox.UI.DisplayMode.Flex : Sandbox.UI.DisplayMode.None;
 		}
 		if ( remote || Content.Render( tab.Content, tab.Format, Link, true ) ) return;
-		EmptyState.Add( Content.Body, trusted ? "No local copy available. You can copy the website URL below." : "There is no readable content on this page." );
+		SuperuserEmptyState.Add( Content.Body, trusted ? "No local copy available. You can copy the website URL below." : "There is no readable content on this page." );
 	}
 }

@@ -115,7 +115,7 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 		AddClass( "player-profile" );
 		SetClass( "windowed", windowed );
 		BuildHeader();
-		_loading = EmptyState.Add( this, SuperuserLocale.Text( "Loading player" ) );
+		_loading = SuperuserEmptyState.Add( this, SuperuserLocale.Text( "Loading player" ) );
 		_loading.AddClass( "player-loading" );
 		BuildBody();
 	}
@@ -131,12 +131,12 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 		var title = words.AddChild<Sandbox.UI.Panel>( "player-line player-title" );
 		_name = SuperuserText.Clip( title.AddChild( new Sandbox.UI.Label( "" ) ) );
 		_name.AddClass( "profile-name" );
-		_rank = StatusBadge.Add( title, "", "" );
+		_rank = SuperuserStatusBadge.Add( title, "", "" );
 		_rank.AddClass( "player-rank" );
 		_rank.TooltipClass = "superuser-tooltip";
 		System.Action rank = () => { SuperuserPlayerAssignment.Open( this, _data, _head, true ); };
 		_rank.AddEventListener( "onclick", rank );
-		_prefix = StatusBadge.Add( title, "", "muted" );
+		_prefix = SuperuserStatusBadge.Add( title, "", "muted" );
 		_prefix.AddClass( "player-prefix hidden" );
 		_prefix.TooltipClass = "superuser-tooltip";
 		System.Action prefix = () => { SuperuserPlayerAssignment.Open( this, _data, _head, false ); };
@@ -246,7 +246,7 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 		_actions = _moderation.AddChild( new SuperuserPlayerActions() );
 		_moderation.SetChildIndex( _actions, 0 );
 		var modules = _moderation.AddChild<Sandbox.UI.Panel>( "player-action-group hidden" );
-		SectionHeader.Add( modules, SuperuserLocale.Text( "Modules" ) );
+		SuperuserSectionHeader.Add( modules, SuperuserLocale.Text( "Modules" ) );
 		_moduleGrid = modules.AddChild<Sandbox.UI.Panel>( "player-action-grid" );
 		_moderation.SetChildIndex( modules, 1 );
 		_refusedBar = _moderation.AddChild<Sandbox.UI.Panel>( "player-refused-bar hidden" );
@@ -330,10 +330,10 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 			if ( cell.HasClass( "cell" ) ) cell.AddChild<Sandbox.UI.Panel>( "tab-hover" );
 		if ( previous is null )
 		{
-			_linkedCount = StatusBadge.Add( _linkedTabBtn, "", "" );
+			_linkedCount = SuperuserStatusBadge.Add( _linkedTabBtn, "", "" );
 			_linkedCount.AddClass( "hidden" );
 			_linkedCount.Tooltip = SuperuserLocale.Text( "Linked accounts" );
-			_acCount = StatusBadge.Add( _acTabBtn, "", "" );
+			_acCount = SuperuserStatusBadge.Add( _acTabBtn, "", "" );
 			_acCount.AddClass( "hidden" );
 			_acCount.Tooltip = flags;
 		}
@@ -410,11 +410,11 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 		_evasion = _linkedPane.AddChild<Sandbox.UI.Panel>( "player-pane hidden" );
 		_linkedRisk = _evasion.AddChild<Sandbox.UI.Panel>( "profile-card profile-risk hidden" );
 		_family = _evasion.AddChild<Sandbox.UI.Panel>( "player-family hidden" );
-		SectionHeader.Add( _evasion, SuperuserLocale.Text( "Signals" ) );
+		SuperuserSectionHeader.Add( _evasion, SuperuserLocale.Text( "Signals" ) );
 		_evidence = _evasion.AddChild( new SuperuserPlayerList( "evidence", SuperuserLocale.Text( "No signals recorded." ) ) );
 		System.Action<SuperuserMenuPage> ev = Evidence;
 		_evidence.Filled = ev;
-		SectionHeader.Add( _evasion, SuperuserLocale.Text( "Linked accounts" ) );
+		SuperuserSectionHeader.Add( _evasion, SuperuserLocale.Text( "Linked accounts" ) );
 		_linked = _evasion.AddChild( new SuperuserPlayerList( "linked", SuperuserLocale.Text( "No linked accounts." ) ) );
 		System.Action<SuperuserMenuPage> ln = Linked;
 		_linked.Filled = ln;
@@ -424,7 +424,7 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 	{
 		_connPane = into.AddChild<Sandbox.UI.Panel>( "player-pane hidden" );
 		_connFacts = _connPane.AddChild<Sandbox.UI.Panel>( "profile-card" );
-		SectionHeader.Add( _connPane, SuperuserLocale.Text( "Network addresses" ) );
+		SuperuserSectionHeader.Add( _connPane, SuperuserLocale.Text( "Network addresses" ) );
 		_addresses = _connPane.AddChild( new SuperuserPlayerList( "addresses", SuperuserLocale.Text( "No address known." ) ) );
 		System.Action<SuperuserMenuPage> addr = Addresses;
 		_addresses.Filled = addr;
@@ -700,7 +700,7 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 		_badges.DeleteChildren( true );
 		foreach ( var module in head.Badges.Keys )
 		{
-			var badge = StatusBadge.Add( _badges, head.Badges[module], "muted" );
+			var badge = SuperuserStatusBadge.Add( _badges, head.Badges[module], "muted" );
 			badge.Tooltip = module + ": " + head.Badges[module];
 		}
 		_moduleGrid.DeleteChildren( true );
@@ -753,7 +753,7 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 	void FillConnectionFacts( SuperuserMenuProfile head )
 	{
 		_connFacts.DeleteChildren( true );
-		SectionHeader.Add( _connFacts, SuperuserLocale.Text( "Session" ) );
+		SuperuserSectionHeader.Add( _connFacts, SuperuserLocale.Text( "Session" ) );
 		var status = head.Online ? SuperuserLocale.Text( "Online" ) + " (" + head.Ping + " ms)" : SuperuserLocale.Text( "Offline" );
 		var lbl = Line( _connFacts, SuperuserLocale.Text( "Status" ), status );
 		if ( head.Online ) lbl.AddClass( "ok" );
@@ -887,10 +887,10 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 		var why = row.AddChild<Sandbox.UI.Panel>( "player-linked-why" );
 		if ( linked.Why != "" )
 		{
-			var tag = StatusBadge.Add( why, SuperuserLocale.Text( linked.Why ), "muted" );
+			var tag = SuperuserStatusBadge.Add( why, SuperuserLocale.Text( linked.Why ), "muted" );
 			tag.Tooltip = linked.Why;
 		}
-		StatusBadge.Add( row, SuperuserLocale.Text( linked.Banned ? "Banned" : "Not banned" ), linked.Banned ? "error" : "muted" );
+		SuperuserStatusBadge.Add( row, SuperuserLocale.Text( linked.Banned ? "Banned" : "Not banned" ), linked.Banned ? "error" : "muted" );
 		row.Tooltip = SuperuserLocale.Format( "Open {0}", linked.SteamId, null, null );
 		System.Action open = () => { Other( id ); };
 		row.AddEventListener( "onclick", open );
@@ -933,7 +933,7 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 	static void Activity( Sandbox.UI.Panel into, SuperuserMenuProfile head )
 	{
 		into.DeleteChildren( true );
-		SectionHeader.Add( into, SuperuserLocale.Text( "Activity" ) );
+		SuperuserSectionHeader.Add( into, SuperuserLocale.Text( "Activity" ) );
 		if ( head.FirstSeenTicks == 0 && head.Sessions == 0 )
 		{
 			Quiet( into, "Never seen on this server. You can still ban, warn or add a note by Steam ID." );
@@ -948,7 +948,7 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 		var preview = Line( into, title, head.Names[0] );
 		var row = preview.Parent;
 		row.AddClass( "profile-aliases" );
-		if ( head.Names.Count > 1 ) StatusBadge.Add( row, "+" + (head.Names.Count - 1), "muted" );
+		if ( head.Names.Count > 1 ) SuperuserStatusBadge.Add( row, "+" + (head.Names.Count - 1), "muted" );
 		SuperuserIcons.Add( row, "chevron-right" );
 		System.Action more = () => { SuperuserEarlierNames.Open( into, head ); };
 		row.AddEventListener( "onclick", more );
@@ -967,6 +967,6 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 	/// <summary>A quiet line saying there is nothing (secondary text).</summary>
 	public static void Quiet( Sandbox.UI.Panel into, string text )
 	{
-		EmptyState.Add( into, text ).AddClass( "player-quiet" );
+		SuperuserEmptyState.Add( into, text ).AddClass( "player-quiet" );
 	}
 }

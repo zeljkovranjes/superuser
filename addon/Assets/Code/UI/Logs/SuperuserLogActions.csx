@@ -79,12 +79,12 @@ public static class SuperuserLogActions
 		}
 	}
 
-	public static void Review( Sandbox.UI.Panel origin, SuperuserMenuLogEntry entry )
+	public static void Review( Sandbox.UI.Panel origin, SuperuserLogLine entry )
 	{
 		if ( entry.Kind == "anticheat" && CanManage( origin ) ) SuperuserLogReview.Open( origin, entry );
 	}
 
-	public static bool CanCopy( Sandbox.UI.Panel origin, List<SuperuserMenuLogEntry> entries )
+	public static bool CanCopy( Sandbox.UI.Panel origin, List<SuperuserLogLine> entries )
 	{
 		if ( entries.Count == 0 ) return false;
 		var data = SuperuserMenuSections.Data( origin );
@@ -101,7 +101,7 @@ public static class SuperuserLogActions
 		return true;
 	}
 
-	public static void Copy( Sandbox.UI.Panel origin, List<SuperuserMenuLogEntry> entries )
+	public static void Copy( Sandbox.UI.Panel origin, List<SuperuserLogLine> entries )
 	{
 		if ( CanCopy( origin, entries ) ) SuperuserLogCopyPanel.Open( origin, entries );
 	}

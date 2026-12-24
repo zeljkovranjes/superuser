@@ -34,7 +34,7 @@ public sealed class SuperuserRanksPermissions : Sandbox.UI.Panel
 		_scope.Set( "permissions", false );
 		System.Action<string> scoped = value => { Ask( 0 ); };
 		_scope.Changed = scoped;
-		_state = EmptyState.Add( _scroll, "" );
+		_state = SuperuserEmptyState.Add( _scroll, "" );
 		_cards = _scroll.AddChild<Sandbox.UI.Panel>( "rank-permission-cards" );
 		_pager = AddChild( new SuperuserPager() );
 		System.Action<int> turned = number =>
@@ -184,7 +184,7 @@ public sealed class SuperuserRanksPermissions : Sandbox.UI.Panel
 				if ( previous is null || previous.Module != permission.Module || previous.Category != permission.Category )
 				{
 					card = _cards.AddChild<Sandbox.UI.Panel>( "rank-permission-card" );
-					SectionHeader.Add( card, Group( permission ) );
+					SuperuserSectionHeader.Add( card, Group( permission ) );
 				}
 				var row = card.AddChild( new SuperuserRanksPermissionRow( _context, _rank.Id, permission ) );
 				_rows.Add( row );
@@ -280,7 +280,7 @@ public sealed class SuperuserRanksPermissionRow : Sandbox.UI.Panel
 		if ( _origin is null )
 		{
 			_origin = _words.AddChild<Sandbox.UI.Panel>( "permission-origin" );
-			StatusBadge.Add( _origin, SuperuserLocale.Text( "Inherited" ), "muted" );
+			SuperuserStatusBadge.Add( _origin, SuperuserLocale.Text( "Inherited" ), "muted" );
 			_via = _origin.AddChild( new Sandbox.UI.Label( "", "permission-via" ) );
 		}
 		_origin.RemoveClass( "hidden" );

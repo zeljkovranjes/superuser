@@ -5,9 +5,9 @@ public static class SuperuserLogCopy
 	const string End = "\n```";
 	const int Limit = 2000;
 
-	public static string Format( List<SuperuserMenuLogEntry> entries ) => string.Join( "\n", Messages( entries ) );
+	public static string Format( List<SuperuserLogLine> entries ) => string.Join( "\n", Messages( entries ) );
 
-	public static List<string> Messages( List<SuperuserMenuLogEntry> entries )
+	public static List<string> Messages( List<SuperuserLogLine> entries )
 	{
 		var messages = new List<string>();
 		var block = new StringBuilder();
@@ -36,7 +36,7 @@ public static class SuperuserLogCopy
 		return messages;
 	}
 
-	static string Line( SuperuserMenuLogEntry row )
+	static string Line( SuperuserLogLine row )
 	{
 		var at = new DateTime( row.AtTicks, DateTimeKind.Utc );
 		var time = $"{at.Year:0000}-{at.Month:00}-{at.Day:00} {at.Hour:00}:{at.Minute:00}:{at.Second:00} UTC";

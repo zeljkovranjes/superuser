@@ -32,7 +32,7 @@ public sealed class SuperuserRanksCheck : Sandbox.UI.Panel
 		_context = context;
 		AddClass( "rank-check" );
 		_player = Picker( SuperuserLocale.Text( "Player" ), false );
-		SectionHeader.Add( this, SuperuserLocale.Text( "Permission" ) );
+		SuperuserSectionHeader.Add( this, SuperuserLocale.Text( "Permission" ) );
 		_key = AddChild( new SuperuserSuggestField( "admin.players.ban" ) );
 		_key.KeepText = true;
 		_key.Limit( SuperuserKey.MaximumLength );
@@ -44,7 +44,7 @@ public sealed class SuperuserRanksCheck : Sandbox.UI.Panel
 		_key.Entered = enter;
 		_target = Picker( SuperuserLocale.Text( "Target player" ), true );
 		var result = AddChild<Sandbox.UI.Panel>( "role-result" );
-		_badge = StatusBadge.Add( result, "", "neutral" );
+		_badge = SuperuserStatusBadge.Add( result, "", "neutral" );
 		_reason = result.AddChild( new SuperuserStatusMark( "" ) );
 		_reason.AddClass( "ranks-note" );
 		Answer( "", SuperuserLocale.Text( "Pick a player first." ) );
@@ -53,7 +53,7 @@ public sealed class SuperuserRanksCheck : Sandbox.UI.Panel
 
 	SuperuserUserPicker Picker( string title, bool target )
 	{
-		SectionHeader.Add( this, title );
+		SuperuserSectionHeader.Add( this, title );
 		var picker = AddChild( new SuperuserUserPicker( SuperuserLocale.Text( "Name or Steam ID" ) ) );
 		System.Action<string> ask = text => Find( picker, text );
 		picker.Asked = ask;

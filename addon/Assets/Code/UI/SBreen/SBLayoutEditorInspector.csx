@@ -125,14 +125,14 @@ public sealed class SBLayoutEditorInspector : Sandbox.UI.Panel
 	SuperuserTextField TextField( string title, string value, int limit )
 	{
 		var row = Line( title );
-		var field = SearchInput.Plain( row, SuperuserLocale.Text( title ), "{server}  {map}  {count}  {max}", limit );
+		var field = SuperuserSearchInput.Plain( row, SuperuserLocale.Text( title ), "{server}  {map}  {count}  {max}", limit );
 		field.Text = value;
 		return field;
 	}
 
 	void Heading( string title )
 	{
-		SectionHeader.Add( _properties, SuperuserLocale.Text( title ) );
+		SuperuserSectionHeader.Add( _properties, SuperuserLocale.Text( title ) );
 	}
 
 	void Geometry()
@@ -302,7 +302,7 @@ public sealed class SBLayoutEditorInspector : Sandbox.UI.Panel
 	{
 		var modal = SuperuserModal.Open( this, "sm", SuperuserLocale.Text( "Rename heading" ), ColumnTitle( id ) );
 		_dialog = modal;
-		var field = SearchInput.Plain( modal.Body, ColumnTitle( id ), SuperuserLocale.Text( "Leave empty to restore the original heading" ), 24 );
+		var field = SuperuserSearchInput.Plain( modal.Body, ColumnTitle( id ), SuperuserLocale.Text( "Leave empty to restore the original heading" ), 24 );
 		field.Text = _columns.Caption( id );
 		var error = modal.Body.AddChild( new Sandbox.UI.Label( "", "modal-text" ) );
 		System.Action cancel = modal.Close;

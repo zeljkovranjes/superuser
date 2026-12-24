@@ -56,7 +56,7 @@ public static class SBPanelControls
 	public static void Tree( SBPage page, Sandbox.UI.Panel parent, SBViewWire node )
 	{
 		var tree = parent.AddChild<Sandbox.UI.Panel>( "sb-stack sb-tree" );
-		SectionHeader.Add( tree, node.Label );
+		SuperuserSectionHeader.Add( tree, node.Label );
 		var branches = new Dictionary<string, Sandbox.UI.Panel>();
 		var headers = new Dictionary<string, Sandbox.UI.Panel>();
 		var key = node.Arg( "bind", -1, "" );

@@ -67,7 +67,7 @@ public static class SBPageActions
 				var text = SuperuserMenuProfile.BadgeText( view.Arg( "text", 0, "" ) );
 				if ( text != "" )
 				{
-					var badge = StatusBadge.Add( badges, text, Tone( view.Arg( "tone", 1, "" ) ) );
+					var badge = SuperuserStatusBadge.Add( badges, text, Tone( view.Arg( "tone", 1, "" ) ) );
 					badge.SetChildIndex( SuperuserIcons.Add( badge, "module" ), 0 );
 					badge.Tooltip = view.Module + ": " + text;
 				}

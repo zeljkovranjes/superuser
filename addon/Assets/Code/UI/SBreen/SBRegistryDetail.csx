@@ -148,16 +148,16 @@ public sealed class SBRegistryDetail : Sandbox.UI.Panel
  		var words = identity.AddChild<Sandbox.UI.Panel>( "registry-words" );
  		var title = words.AddChild<Sandbox.UI.Panel>( "registry-title" );
  		SuperuserText.Clip( SBRegistryRow.Plain( title, "profile-name", _entry.Title == "" ? _entry.Id : _entry.Title ) );
- 		if ( _entry.Verified ) StatusBadge.Add( title, SuperuserLocale.Text( "Verified" ), "ok" );
+ 		if ( _entry.Verified ) SuperuserStatusBadge.Add( title, SuperuserLocale.Text( "Verified" ), "ok" );
 		if ( _owner.Staff )
 		{
-			_visibility = StatusBadge.Add( title, "Unlisted", "warn" );
+			_visibility = SuperuserStatusBadge.Add( title, "Unlisted", "warn" );
 			Listed( !_owner.Unlisted );
 		}
  		var by = words.AddChild<Sandbox.UI.Panel>( "registry-by" );
  		System.Action profile = () => _owner.Profile( _entry );
  		SBRegistryRow.ShowAuthor( SBRegistryRow.Author( by, profile ), _entry );
- 		StatusBadge.Add( by, "v" + _entry.Version, "muted" );
+ 		SuperuserStatusBadge.Add( by, "v" + _entry.Version, "muted" );
  		var actions = header.AddChild<Sandbox.UI.Panel>( "ui-action-row registry-actions" );
  		var listing = _owner.Listing;
  		System.Action subscribe = () => Subscribe( !Following() && !listing.Subscribed );
@@ -264,11 +264,11 @@ public sealed class SBRegistryDetail : Sandbox.UI.Panel
 		{
 			SBRegistryRow.Plain( _scroll, "module-error", _statsError );
  			System.Action retry = () => { _statsError = ""; Display(); };
-			EmptyState.Action( _scroll, SuperuserLocale.Text( "Retry" ), retry );
+			SuperuserEmptyState.Action( _scroll, SuperuserLocale.Text( "Retry" ), retry );
 			return;
 		}
  		if ( Idle ) Send( "registry.stats", new JsonObject() );
-		EmptyState.Add( _scroll, SuperuserLocale.Text( "Loading…" ) ).Loading( true );
+		SuperuserEmptyState.Add( _scroll, SuperuserLocale.Text( "Loading…" ) ).Loading( true );
 	}
 
 	void History()
@@ -277,7 +277,7 @@ public sealed class SBRegistryDetail : Sandbox.UI.Panel
  		{
  			SBRegistryRow.Plain( _scroll, "module-error", _historyError );
  			System.Action retry = () => { _historyError = ""; Display(); };
- 			EmptyState.Action( _scroll, "Retry", retry );
+ 			SuperuserEmptyState.Action( _scroll, "Retry", retry );
  			return;
  		}
 		if ( _history is null )
@@ -288,15 +288,15 @@ public sealed class SBRegistryDetail : Sandbox.UI.Panel
  				query["page"] = JsonValue.Create( _historyPage );
  				Send( "registry.history", query );
 			}
-			EmptyState.Add( _scroll, "Loading versions..." ).Loading( true );
+			SuperuserEmptyState.Add( _scroll, "Loading versions..." ).Loading( true );
 			return;
 		}
 		var items = _history["items"] as JsonArray;
 		var count = _history["count"].GetValue<int>();
- 		SectionHeader.Add( _scroll, "Release history" );
+ 		SuperuserSectionHeader.Add( _scroll, "Release history" );
 		for ( int i = 0; i < items.Count; i++ )
 			Release( new SBRegistryEntry( items[i] as JsonObject ), _historyPage == 0 && i == 0 );
-		if ( items.Count == 0 ) EmptyState.Add( _scroll, "No releases found" );
+		if ( items.Count == 0 ) SuperuserEmptyState.Add( _scroll, "No releases found" );
 		if ( count <= SBRegistryWire.PageSize ) return;
 		var pager = _scroll.AddChild( new SuperuserPager() );
 		pager.Set( _historyPage, (count + SBRegistryWire.PageSize - 1) / SBRegistryWire.PageSize );
@@ -322,9 +322,9 @@ public sealed class SBRegistryDetail : Sandbox.UI.Panel
  		};
  		toggle = Reaction( row, "ghost registry-expand", expanded ? "chevron-down" : "chevron-right", expand );
  		toggle.Text = "v" + entry.Version;
- 		if ( latest ) StatusBadge.Add( row, "Latest", "info" );
- 		if ( installed ) StatusBadge.Add( row, "Installed", "ok" );
- 		else if ( selected ) StatusBadge.Add( row, "Selected", "muted" );
+ 		if ( latest ) SuperuserStatusBadge.Add( row, "Latest", "info" );
+ 		if ( installed ) SuperuserStatusBadge.Add( row, "Installed", "ok" );
+ 		else if ( selected ) SuperuserStatusBadge.Add( row, "Selected", "muted" );
  		if ( entry.Published > 0 ) SBRegistryRow.Plain( row, "registry-date", SuperuserUtc.Day( entry.Published / 1000 ) );
  		var newer = SBRegistryWire.Newer( entry.MinSuperuser, SuperuserMenuParts.SuperuserVersion );
  		System.Action select = () => { if ( selected ) OpenSource(); else _owner.SelectRelease( entry, true ); };
@@ -370,10 +370,10 @@ public sealed class SBRegistryDetail : Sandbox.UI.Panel
  				Send( "registry.get", input );
  			}
  			if ( tab == "overview" ) Overview();
- 			else if ( !_compatible ) EmptyState.Add( _scroll, "This release requires Superuser " + _entry.MinSuperuser + "." );
+ 			else if ( !_compatible ) SuperuserEmptyState.Add( _scroll, "This release requires Superuser " + _entry.MinSuperuser + "." );
  			else if ( _files is null )
  			{
- 				if ( _error == "" ) EmptyState.Add( _scroll, "Loading source…" ).Loading( true );
+ 				if ( _error == "" ) SuperuserEmptyState.Add( _scroll, "Loading source…" ).Loading( true );
  				else SBRegistryRow.Plain( _scroll, "module-error", _error );
  			}
  			else Source();
@@ -394,21 +394,21 @@ public sealed class SBRegistryDetail : Sandbox.UI.Panel
 			};
 			SuperuserModulesParts.Link( _scroll, "Review compatible version " + _entry.Compatible, "download", open );
 		}
- 		var heading = SectionHeader.Add( _scroll, "Description" );
- 		StatusBadge.Add( heading, SuperuserLocale.Text( _state ), Updating() ? "warn" : _state == "Installed" ? "ok" : "muted" );
+ 		var heading = SuperuserSectionHeader.Add( _scroll, "Description" );
+ 		SuperuserStatusBadge.Add( heading, SuperuserLocale.Text( _state ), Updating() ? "warn" : _state == "Installed" ? "ok" : "muted" );
  		var empty = string.IsNullOrWhiteSpace( _entry.Description );
  		var description = SBRegistryRow.Plain( _scroll, "registry-prose", empty ? "No description provided." : _entry.Description );
  		description.SetClass( "muted", empty );
  		description.Selectable = !empty;
- 		if ( _pending == "registry.get" ) EmptyState.Add( _scroll, "Checking release…" ).Loading( true );
+ 		if ( _pending == "registry.get" ) SuperuserEmptyState.Add( _scroll, "Checking release…" ).Loading( true );
  		var latest = _owner.Listing;
  		var changes = _scroll.AddChild<Sandbox.UI.Panel>( "registry-card registry-changes" );
- 		var title = SectionHeader.Add( changes, "Latest Changes  ·  v" + latest.Version );
+ 		var title = SuperuserSectionHeader.Add( changes, "Latest Changes  ·  v" + latest.Version );
  		System.Action versions = () => { _historyPage = 0; _history = null; _tabs.Set( "versions", true ); };
  		SuperuserModulesParts.Link( title, "Versions", "chevron-right", versions );
  		SBRegistryRow.Plain( changes, "registry-prose", latest.Changelog == "" ? "No changes listed for this release." : latest.Changelog ).Selectable = true;
  		var updates = _scroll.AddChild<Sandbox.UI.Panel>( "modules-part" );
- 		var status = SectionHeader.Add( updates, "Automatic updates" );
+ 		var status = SuperuserSectionHeader.Add( updates, "Automatic updates" );
  		if ( !Following() && latest.Subscribed )
  		{
  			System.Action here = () => Subscribe( true );
@@ -470,7 +470,7 @@ public sealed class SBRegistryDetail : Sandbox.UI.Panel
  
  	static Sandbox.UI.Panel Heading( Sandbox.UI.Panel parent, string text )
 	{
-		var heading = SectionHeader.Add( parent, "" );
+		var heading = SuperuserSectionHeader.Add( parent, "" );
 		SBRegistryRow.SetPlain( heading.GetChild( 0, false ) as Sandbox.UI.Label, text );
 		return heading;
 	}
@@ -510,7 +510,7 @@ public sealed class SBRegistryDetail : Sandbox.UI.Panel
  			System.Action<string> select = value => { _diff = value == "diff"; Display(); };
  			mode.Changed = select;
  		}
- 		StatusBadge.Add( title, SuperuserLocale.Text( "SHA-256 matched" ), "ok" );
+ 		SuperuserStatusBadge.Add( title, SuperuserLocale.Text( "SHA-256 matched" ), "ok" );
  		if ( _diff && Updating() )
  		{
  			if ( _old is not null ) Diff();
@@ -518,7 +518,7 @@ public sealed class SBRegistryDetail : Sandbox.UI.Panel
  			else
  			{
  				if ( Idle ) Send( "projects", new JsonObject() );
- 				EmptyState.Add( _scroll, "Checking installed files…" ).Loading( true );
+ 				SuperuserEmptyState.Add( _scroll, "Checking installed files…" ).Loading( true );
  			}
  			return;
  		}
@@ -591,7 +591,7 @@ public sealed class SBRegistryDetail : Sandbox.UI.Panel
 	{
 		var part = _scroll.AddChild<Sandbox.UI.Panel>( "modules-part" );
 		var heading = Heading( part, name );
-		StatusBadge.Add( heading, SuperuserLocale.Text( kind ), kind == "Added" ? "ok" : kind == "Removed" ? "error" : "warn" );
+		SuperuserStatusBadge.Add( heading, SuperuserLocale.Text( kind ), kind == "Added" ? "ok" : kind == "Removed" ? "error" : "warn" );
 		Code( part, SBRegistryDiff.Compare( before, after ) );
 	}
 

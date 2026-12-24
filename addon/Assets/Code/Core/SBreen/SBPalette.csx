@@ -10,14 +10,14 @@ public static class SBPalette
 	// Max CompuPhase redmean distance between #000000 and #FFFFFF: 255 * sqrt(8 + 255/256).
 	static readonly double MaxRedmeanDistance = 255.0 * Math.Sqrt( 8.0 + 255.0 / 256.0 );
 
-	sealed class Color4
+	sealed class SBColor4
 	{
 		public readonly double R;
 		public readonly double G;
 		public readonly double B;
 		public readonly double A;
 
-		public Color4( double r, double g, double b, double a )
+		public SBColor4( double r, double g, double b, double a )
 		{
 			R = r;
 			G = g;
@@ -62,11 +62,11 @@ public static class SBPalette
 
 			case "color.with_alpha":
 				var ca = ParseHex( args[0] );
-				return SBDataValue.Text( FormatHex( new Color4( ca.R, ca.G, ca.B, Fraction( args, 1 ) ) ) );
+				return SBDataValue.Text( FormatHex( new SBColor4( ca.R, ca.G, ca.B, Fraction( args, 1 ) ) ) );
 			case "color.scale_alpha":
 				var cs = ParseHex( args[0] );
 				var factor = Nonnegative( args, 1 );
-				return SBDataValue.Text( FormatHex( new Color4( cs.R, cs.G, cs.B, Math.Clamp( cs.A * factor, 0.0, 1.0 ) ) ) );
+				return SBDataValue.Text( FormatHex( new SBColor4( cs.R, cs.G, cs.B, Math.Clamp( cs.A * factor, 0.0, 1.0 ) ) ) );
 			case "color.set_hue": return SBDataValue.Text( FormatHex( SetHue( ParseHex( args[0] ), Number( args, 1 ), false ) ) );
 			case "color.shift_hue": return SBDataValue.Text( FormatHex( SetHue( ParseHex( args[0] ), Number( args, 1 ), true ) ) );
 			case "color.saturate": return SBDataValue.Text( FormatHex( ShiftHsl( ParseHex( args[0] ), SignedUnit( args, 1 ), true ) ) );
@@ -74,16 +74,16 @@ public static class SBPalette
 			case "color.shade": return SBDataValue.Text( FormatHex( Shade( ParseHex( args[0] ), SignedUnit( args, 1 ) ) ) );
 			case "color.invert":
 				var ci = ParseHex( args[0] );
-				return SBDataValue.Text( FormatHex( new Color4( 1.0 - ci.R, 1.0 - ci.G, 1.0 - ci.B, ci.A ) ) );
+				return SBDataValue.Text( FormatHex( new SBColor4( 1.0 - ci.R, 1.0 - ci.G, 1.0 - ci.B, ci.A ) ) );
 			case "color.grayscale":
 				var cg = ParseHex( args[0] );
 				var luma = Math.Clamp( 0.2126 * cg.R + 0.7152 * cg.G + 0.0722 * cg.B, 0.0, 1.0 );
-				return SBDataValue.Text( FormatHex( new Color4( luma, luma, luma, cg.A ) ) );
+				return SBDataValue.Text( FormatHex( new SBColor4( luma, luma, luma, cg.A ) ) );
 			case "color.gamma":
 				var cm = ParseHex( args[0] );
 				var exp = Number( args, 1 );
 				if ( exp < 0.1 || exp > 10.0 ) throw new Exception( "Gamma exponent must be from 0.1 to 10." );
-				return SBDataValue.Text( FormatHex( new Color4( Math.Pow( cm.R, exp ), Math.Pow( cm.G, exp ), Math.Pow( cm.B, exp ), cm.A ) ) );
+				return SBDataValue.Text( FormatHex( new SBColor4( Math.Pow( cm.R, exp ), Math.Pow( cm.G, exp ), Math.Pow( cm.B, exp ), cm.A ) ) );
 
 			case "color.mix": return SBDataValue.Text( FormatHex( MixRgb( ParseHex( args[0] ), ParseHex( args[1] ), Math.Clamp( Number( args, 2 ), 0.0, 1.0 ) ) ) );
 			case "color.mix_hsv": return SBDataValue.Text( FormatHex( MixHsv( ParseHex( args[0] ), ParseHex( args[1] ), Math.Clamp( Number( args, 2 ), 0.0, 1.0 ) ) ) );
@@ -92,11 +92,11 @@ public static class SBPalette
 			case "color.multiply":
 				var ma = ParseHex( args[0] );
 				var mb = ParseHex( args[1] );
-				return SBDataValue.Text( FormatHex( new Color4( ma.R * mb.R, ma.G * mb.G, ma.B * mb.B, ma.A ) ) );
+				return SBDataValue.Text( FormatHex( new SBColor4( ma.R * mb.R, ma.G * mb.G, ma.B * mb.B, ma.A ) ) );
 			case "color.screen":
 				var sa = ParseHex( args[0] );
 				var sb = ParseHex( args[1] );
-				return SBDataValue.Text( FormatHex( new Color4( 1.0 - (1.0 - sa.R) * (1.0 - sb.R), 1.0 - (1.0 - sa.G) * (1.0 - sb.G), 1.0 - (1.0 - sa.B) * (1.0 - sb.B), sa.A ) ) );
+				return SBDataValue.Text( FormatHex( new SBColor4( 1.0 - (1.0 - sa.R) * (1.0 - sb.R), 1.0 - (1.0 - sa.G) * (1.0 - sb.G), 1.0 - (1.0 - sa.B) * (1.0 - sb.B), sa.A ) ) );
 			case "color.distance": return SBDataValue.Number( RedmeanDistance( ParseHex( args[0] ), ParseHex( args[1] ) ) );
 
 			case "color.luminance":
@@ -111,7 +111,7 @@ public static class SBPalette
 				return SBDataValue.Bool( Contrast( ParseHex( args[0] ), ParseHex( args[1] ) ) >= minReadable );
 			case "color.on":
 				var bgOn = ParseHex( args[0] );
-				var lightOn = args.Count > 1 ? ParseHex( args[1] ) : new Color4( 1.0, 1.0, 1.0, 1.0 );
+				var lightOn = args.Count > 1 ? ParseHex( args[1] ) : new SBColor4( 1.0, 1.0, 1.0, 1.0 );
 				var darkOn = args.Count > 2 ? ParseHex( args[2] ) : ParseHexText( "#121316" );
 				return SBDataValue.Text( FormatHex( Contrast( lightOn, bgOn ) >= Contrast( darkOn, bgOn ) ? lightOn : darkOn ) );
 			case "color.ensure_contrast":
@@ -270,7 +270,7 @@ public static class SBPalette
 		return -1;
 	}
 
-	static Color4 TryParseHex( string text )
+	static SBColor4 TryParseHex( string text )
 	{
 		if ( string.IsNullOrEmpty( text ) || text[0] != '#' ) return null;
 		var digits = text.Length - 1;
@@ -281,7 +281,7 @@ public static class SBPalette
 			var g = HexNibble( text[2] );
 			var b = HexNibble( text[3] );
 			if ( r < 0 || g < 0 || b < 0 ) return null;
-			return new Color4( (r * 17) / 255.0, (g * 17) / 255.0, (b * 17) / 255.0, 1.0 );
+			return new SBColor4( (r * 17) / 255.0, (g * 17) / 255.0, (b * 17) / 255.0, 1.0 );
 		}
 		var rH = HexNibble( text[1] ); var rL = HexNibble( text[2] );
 		var gH = HexNibble( text[3] ); var gL = HexNibble( text[4] );
@@ -294,17 +294,17 @@ public static class SBPalette
 			if ( aH < 0 || aL < 0 ) return null;
 			a = aH * 16 + aL;
 		}
-		return new Color4( (rH * 16 + rL) / 255.0, (gH * 16 + gL) / 255.0, (bH * 16 + bL) / 255.0, a / 255.0 );
+		return new SBColor4( (rH * 16 + rL) / 255.0, (gH * 16 + gL) / 255.0, (bH * 16 + bL) / 255.0, a / 255.0 );
 	}
 
-	static Color4 ParseHexText( string text )
+	static SBColor4 ParseHexText( string text )
 	{
 		var parsed = TryParseHex( text );
 		if ( parsed is null ) throw new Exception( "Expected #rgb, #rrggbb or #rrggbbaa hex color." );
 		return parsed;
 	}
 
-	static Color4 ParseHex( SBValue value )
+	static SBColor4 ParseHex( SBValue value )
 	{
 		if ( !SBChecker.Text( value.Kind ) ) throw new Exception( "Expected a hex color string." );
 		return ParseHexText( value.Text );
@@ -312,7 +312,7 @@ public static class SBPalette
 
 	static int ToByte( double channel ) => (int)Math.Round( Math.Clamp( channel, 0.0, 1.0 ) * 255.0 );
 
-	static Color4 Quantize( Color4 c ) => new Color4( ToByte( c.R ) / 255.0, ToByte( c.G ) / 255.0, ToByte( c.B ) / 255.0, ToByte( c.A ) / 255.0 );
+	static SBColor4 Quantize( SBColor4 c ) => new SBColor4( ToByte( c.R ) / 255.0, ToByte( c.G ) / 255.0, ToByte( c.B ) / 255.0, ToByte( c.A ) / 255.0 );
 
 	static string FormatBytes( int r, int g, int b, int a )
 	{
@@ -325,7 +325,7 @@ public static class SBPalette
 		return builder.ToString();
 	}
 
-	static string FormatHex( Color4 c ) => FormatBytes( ToByte( c.R ), ToByte( c.G ), ToByte( c.B ), ToByte( c.A ) );
+	static string FormatHex( SBColor4 c ) => FormatBytes( ToByte( c.R ), ToByte( c.G ), ToByte( c.B ), ToByte( c.A ) );
 
 	static double WrapHue( double degrees )
 	{
@@ -334,7 +334,7 @@ public static class SBPalette
 		return h >= 360.0 || h == 0.0 ? 0.0 : h;
 	}
 
-	static double Hue( Color4 c )
+	static double Hue( SBColor4 c )
 	{
 		var max = Math.Max( c.R, Math.Max( c.G, c.B ) );
 		var min = Math.Min( c.R, Math.Min( c.G, c.B ) );
@@ -347,21 +347,21 @@ public static class SBPalette
 		return WrapHue( h );
 	}
 
-	static double HsvSaturation( Color4 c )
+	static double HsvSaturation( SBColor4 c )
 	{
 		var max = Math.Max( c.R, Math.Max( c.G, c.B ) );
 		var min = Math.Min( c.R, Math.Min( c.G, c.B ) );
 		return max == 0 ? 0.0 : (max - min) / max;
 	}
 
-	static double HslLightness( Color4 c )
+	static double HslLightness( SBColor4 c )
 	{
 		var max = Math.Max( c.R, Math.Max( c.G, c.B ) );
 		var min = Math.Min( c.R, Math.Min( c.G, c.B ) );
 		return 0.5 * (max + min);
 	}
 
-	static double HslSaturation( Color4 c )
+	static double HslSaturation( SBColor4 c )
 	{
 		var max = Math.Max( c.R, Math.Max( c.G, c.B ) );
 		var min = Math.Min( c.R, Math.Min( c.G, c.B ) );
@@ -371,22 +371,22 @@ public static class SBPalette
 		return denom <= 0 ? 0.0 : Math.Clamp( d / denom, 0.0, 1.0 );
 	}
 
-	static Color4 FromHsv( double hue, double s, double v, double a )
+	static SBColor4 FromHsv( double hue, double s, double v, double a )
 	{
 		var sectorPos = WrapHue( hue ) / 60.0;
 		var chroma = Math.Clamp( v, 0.0, 1.0 ) * Math.Clamp( s, 0.0, 1.0 );
 		var x = chroma * (1.0 - Math.Abs( sectorPos % 2.0 - 1.0 ));
 		var m = Math.Clamp( v, 0.0, 1.0 ) - chroma;
 		var sector = (int)Math.Floor( sectorPos );
-		if ( sector == 0 ) return new Color4( chroma + m, x + m, m, a );
-		if ( sector == 1 ) return new Color4( x + m, chroma + m, m, a );
-		if ( sector == 2 ) return new Color4( m, chroma + m, x + m, a );
-		if ( sector == 3 ) return new Color4( m, x + m, chroma + m, a );
-		if ( sector == 4 ) return new Color4( x + m, m, chroma + m, a );
-		return new Color4( chroma + m, m, x + m, a );
+		if ( sector == 0 ) return new SBColor4( chroma + m, x + m, m, a );
+		if ( sector == 1 ) return new SBColor4( x + m, chroma + m, m, a );
+		if ( sector == 2 ) return new SBColor4( m, chroma + m, x + m, a );
+		if ( sector == 3 ) return new SBColor4( m, x + m, chroma + m, a );
+		if ( sector == 4 ) return new SBColor4( x + m, m, chroma + m, a );
+		return new SBColor4( chroma + m, m, x + m, a );
 	}
 
-	static Color4 FromHsl( double hue, double s, double l, double a )
+	static SBColor4 FromHsl( double hue, double s, double l, double a )
 	{
 		var sectorPos = WrapHue( hue ) / 60.0;
 		var sat = Math.Clamp( s, 0.0, 1.0 );
@@ -395,27 +395,27 @@ public static class SBPalette
 		var x = chroma * (1.0 - Math.Abs( sectorPos % 2.0 - 1.0 ));
 		var m = light - 0.5 * chroma;
 		var sector = (int)Math.Floor( sectorPos );
-		if ( sector == 0 ) return new Color4( chroma + m, x + m, m, a );
-		if ( sector == 1 ) return new Color4( x + m, chroma + m, m, a );
-		if ( sector == 2 ) return new Color4( m, chroma + m, x + m, a );
-		if ( sector == 3 ) return new Color4( m, x + m, chroma + m, a );
-		if ( sector == 4 ) return new Color4( x + m, m, chroma + m, a );
-		return new Color4( chroma + m, m, x + m, a );
+		if ( sector == 0 ) return new SBColor4( chroma + m, x + m, m, a );
+		if ( sector == 1 ) return new SBColor4( x + m, chroma + m, m, a );
+		if ( sector == 2 ) return new SBColor4( m, chroma + m, x + m, a );
+		if ( sector == 3 ) return new SBColor4( m, x + m, chroma + m, a );
+		if ( sector == 4 ) return new SBColor4( x + m, m, chroma + m, a );
+		return new SBColor4( chroma + m, m, x + m, a );
 	}
 
-	static Color4 FromHwb( double hue, double w, double b, double a )
+	static SBColor4 FromHwb( double hue, double w, double b, double a )
 	{
 		if ( w + b >= 1.0 )
 		{
 			var gray = w / (w + b);
-			return new Color4( gray, gray, gray, a );
+			return new SBColor4( gray, gray, gray, a );
 		}
 		var pure = FromHsl( hue, 1.0, 0.5, a );
 		var scale = 1.0 - w - b;
-		return new Color4( pure.R * scale + w, pure.G * scale + w, pure.B * scale + w, a );
+		return new SBColor4( pure.R * scale + w, pure.G * scale + w, pure.B * scale + w, a );
 	}
 
-	static Color4 FromKelvin( double kelvin, double a )
+	static SBColor4 FromKelvin( double kelvin, double a )
 	{
 		if ( kelvin < 1000.0 || kelvin > 15000.0 ) throw new Exception( "Kelvin temperature must be from 1000 to 15000." );
 		var temp = kelvin / 100.0;
@@ -424,17 +424,17 @@ public static class SBPalette
 			? 99.4708025861 * Math.Log( temp ) - 161.1195681661
 			: 288.1221695283 * Math.Pow( temp - 60.0, -0.0755148492 );
 		var b = temp >= 66.0 ? 255.0 : temp <= 19.0 ? 0.0 : 138.5177312231 * Math.Log( temp - 10.0 ) - 305.0447927307;
-		return new Color4( Math.Clamp( r / 255.0, 0.0, 1.0 ), Math.Clamp( g / 255.0, 0.0, 1.0 ), Math.Clamp( b / 255.0, 0.0, 1.0 ), a );
+		return new SBColor4( Math.Clamp( r / 255.0, 0.0, 1.0 ), Math.Clamp( g / 255.0, 0.0, 1.0 ), Math.Clamp( b / 255.0, 0.0, 1.0 ), a );
 	}
 
-	static Color4 SetHue( Color4 c, double degrees, bool relative )
+	static SBColor4 SetHue( SBColor4 c, double degrees, bool relative )
 	{
 		var h = relative ? Hue( c ) + degrees : degrees;
 		var v = Math.Max( c.R, Math.Max( c.G, c.B ) );
 		return FromHsv( h, HsvSaturation( c ), v, c.A );
 	}
 
-	static Color4 ShiftHsl( Color4 c, double delta, bool saturation )
+	static SBColor4 ShiftHsl( SBColor4 c, double delta, bool saturation )
 	{
 		var h = Hue( c );
 		var s = HslSaturation( c );
@@ -444,18 +444,18 @@ public static class SBPalette
 		return FromHsl( h, s, l, c.A );
 	}
 
-	static Color4 Shade( Color4 c, double amount )
+	static SBColor4 Shade( SBColor4 c, double amount )
 	{
 		if ( amount < 0 )
 		{
 			var k = 1.0 + amount;
-			return new Color4( c.R * k, c.G * k, c.B * k, c.A );
+			return new SBColor4( c.R * k, c.G * k, c.B * k, c.A );
 		}
-		return new Color4( c.R + (1.0 - c.R) * amount, c.G + (1.0 - c.G) * amount, c.B + (1.0 - c.B) * amount, c.A );
+		return new SBColor4( c.R + (1.0 - c.R) * amount, c.G + (1.0 - c.G) * amount, c.B + (1.0 - c.B) * amount, c.A );
 	}
 
-	static Color4 MixRgb( Color4 a, Color4 b, double t ) =>
-		new Color4( a.R + (b.R - a.R) * t, a.G + (b.G - a.G) * t, a.B + (b.B - a.B) * t, a.A + (b.A - a.A) * t );
+	static SBColor4 MixRgb( SBColor4 a, SBColor4 b, double t ) =>
+		new SBColor4( a.R + (b.R - a.R) * t, a.G + (b.G - a.G) * t, a.B + (b.B - a.B) * t, a.A + (b.A - a.A) * t );
 
 	static double LerpHue( double h1, bool valid1, double h2, bool valid2, double t )
 	{
@@ -466,7 +466,7 @@ public static class SBPalette
 		return WrapHue( h1 + diff * t );
 	}
 
-	static Color4 MixHsv( Color4 a, Color4 b, double t )
+	static SBColor4 MixHsv( SBColor4 a, SBColor4 b, double t )
 	{
 		var s1 = HsvSaturation( a ); var v1 = Math.Max( a.R, Math.Max( a.G, a.B ) );
 		var s2 = HsvSaturation( b ); var v2 = Math.Max( b.R, Math.Max( b.G, b.B ) );
@@ -474,7 +474,7 @@ public static class SBPalette
 		return FromHsv( h, s1 + (s2 - s1) * t, v1 + (v2 - v1) * t, a.A + (b.A - a.A) * t );
 	}
 
-	static Color4 MixHsl( Color4 a, Color4 b, double t )
+	static SBColor4 MixHsl( SBColor4 a, SBColor4 b, double t )
 	{
 		var s1 = HslSaturation( a ); var l1 = HslLightness( a );
 		var s2 = HslSaturation( b ); var l2 = HslLightness( b );
@@ -482,19 +482,19 @@ public static class SBPalette
 		return FromHsl( h, s1 + (s2 - s1) * t, l1 + (l2 - l1) * t, a.A + (b.A - a.A) * t );
 	}
 
-	static Color4 Interpolate( Color4 a, Color4 b, double t, string space )
+	static SBColor4 Interpolate( SBColor4 a, SBColor4 b, double t, string space )
 	{
 		if ( space == "hsv" ) return MixHsv( a, b, t );
 		if ( space == "hsl" ) return MixHsl( a, b, t );
 		return MixRgb( a, b, t );
 	}
 
-	static Color4 Over( Color4 fg, Color4 bg )
+	static SBColor4 Over( SBColor4 fg, SBColor4 bg )
 	{
 		var outA = fg.A + bg.A * (1.0 - fg.A);
-		if ( outA <= 0.0 ) return new Color4( 0.0, 0.0, 0.0, 0.0 );
+		if ( outA <= 0.0 ) return new SBColor4( 0.0, 0.0, 0.0, 0.0 );
 		var inv = bg.A * (1.0 - fg.A);
-		return new Color4(
+		return new SBColor4(
 			(fg.R * fg.A + bg.R * inv) / outA,
 			(fg.G * fg.A + bg.G * inv) / outA,
 			(fg.B * fg.A + bg.B * inv) / outA,
@@ -502,7 +502,7 @@ public static class SBPalette
 		);
 	}
 
-	static double RedmeanDistance( Color4 a, Color4 b )
+	static double RedmeanDistance( SBColor4 a, SBColor4 b )
 	{
 		var r1 = a.R * 255.0; var g1 = a.G * 255.0; var b1 = a.B * 255.0;
 		var r2 = b.R * 255.0; var g2 = b.G * 255.0; var b2 = b.B * 255.0;
@@ -516,7 +516,7 @@ public static class SBPalette
 
 	static double Luminance( double r, double g, double b ) => 0.2126 * Linearize( r ) + 0.7152 * Linearize( g ) + 0.0722 * Linearize( b );
 
-	static double Contrast( Color4 fg, Color4 bg )
+	static double Contrast( SBColor4 fg, SBColor4 bg )
 	{
 		var bgLum = Luminance( bg.R, bg.G, bg.B );
 		var fgR = fg.R * fg.A + bg.R * (1.0 - fg.A);
@@ -528,11 +528,11 @@ public static class SBPalette
 		return (hi + 0.05) / (lo + 0.05);
 	}
 
-	static Color4 EnsureContrast( Color4 fg, Color4 bg, double minimum )
+	static SBColor4 EnsureContrast( SBColor4 fg, SBColor4 bg, double minimum )
 	{
 		if ( Contrast( fg, bg ) >= minimum ) return fg;
-		var white = new Color4( 1.0, 1.0, 1.0, fg.A );
-		var black = new Color4( 0.0, 0.0, 0.0, fg.A );
+		var white = new SBColor4( 1.0, 1.0, 1.0, fg.A );
+		var black = new SBColor4( 0.0, 0.0, 0.0, fg.A );
 		var cWhite = Contrast( white, bg );
 		var cBlack = Contrast( black, bg );
 		if ( cWhite < minimum && cBlack < minimum ) return cWhite >= cBlack ? white : black;
@@ -540,7 +540,7 @@ public static class SBPalette
 		var h = Hue( fg );
 		var s = HslSaturation( fg );
 		var l = HslLightness( fg );
-		Color4 upBest = null;
+		SBColor4 upBest = null;
 		var upDelta = 2.0;
 		if ( cWhite >= minimum )
 		{
@@ -556,7 +556,7 @@ public static class SBPalette
 			}
 			upDelta = Math.Abs( HslLightness( upBest ) - l );
 		}
-		Color4 downBest = null;
+		SBColor4 downBest = null;
 		var downDelta = 2.0;
 		if ( cBlack >= minimum )
 		{
@@ -622,11 +622,11 @@ public static class SBPalette
 		return SBDataValue.Text( FormatHex( ParseHex( args[1] ) ) );
 	}
 
-	static List<Color4> TryParsePalette( string row )
+	static List<SBColor4> TryParsePalette( string row )
 	{
 		var items = SBDatasets.Unpack( row, 9 );
 		if ( items is null || items.Count == 0 ) return null;
-		var colors = new List<Color4>( items.Count );
+		var colors = new List<SBColor4>( items.Count );
 		for ( var i = 0; i < items.Count; i++ )
 		{
 			var parsed = TryParseHex( items[i] );
@@ -636,7 +636,7 @@ public static class SBPalette
 		return colors;
 	}
 
-	static List<Color4> ParsePalette( SBValue value )
+	static List<SBColor4> ParsePalette( SBValue value )
 	{
 		if ( !SBChecker.Text( value.Kind ) ) throw new Exception( "Expected a packed palette string." );
 		var colors = TryParsePalette( value.Text );
@@ -663,7 +663,7 @@ public static class SBPalette
 		throw new Exception( "Unknown palette theme." );
 	}
 
-	static List<string> Harmony( Color4 c, string scheme )
+	static List<string> Harmony( SBColor4 c, string scheme )
 	{
 		var h = Hue( c );
 		var s = HslSaturation( c );
@@ -689,14 +689,14 @@ public static class SBPalette
 		throw new Exception( "Harmony scheme must be complementary, analogous, triadic, split, tetradic or monochrome." );
 	}
 
-	static List<string> SurfacePair( Color4 accent, bool dark )
+	static List<string> SurfacePair( SBColor4 accent, bool dark )
 	{
 		var h = Hue( accent );
 		var s = Math.Min( HslSaturation( accent ), 0.16 );
 		var bg = Quantize( FromHsl( h, s, dark ? 0.08 : 0.97, 1.0 ) );
 		var surface = Quantize( FromHsl( h, s, dark ? 0.12 : 0.93, 1.0 ) );
 		var border = Quantize( FromHsl( h, s, dark ? 0.24 : 0.78, 1.0 ) );
-		var opaqueAccent = new Color4( accent.R, accent.G, accent.B, 1.0 );
+		var opaqueAccent = new SBColor4( accent.R, accent.G, accent.B, 1.0 );
 		var accentOut = EnsureContrast( opaqueAccent, surface, 4.5 );
 		var text = ParseHexText( dark ? "#F0F1F3" : "#121316" );
 		var muted = EnsureContrast( Quantize( FromHsl( h, s, dark ? 0.68 : 0.36, 1.0 ) ), surface, 4.5 );

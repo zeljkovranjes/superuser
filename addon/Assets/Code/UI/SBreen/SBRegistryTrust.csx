@@ -20,7 +20,7 @@ public sealed class SBRegistryTrust : Sandbox.UI.Panel
 		AddClass( "registry-trust-column" );
 		var scroll = AddChild<Sandbox.UI.Panel>( "registry-trust-scroll superuser-scroll" );
 		scroll.CanDragScroll = false;
-		SectionHeader.Add( scroll, "Trust & Stats" );
+		SuperuserSectionHeader.Add( scroll, "Trust & Stats" );
 		_summary = scroll.AddChild<Sandbox.UI.Panel>( "registry-card registry-summary" );
 		_summary.AddEventListener( "onclick", reviews );
 		var score = _summary.AddChild<Sandbox.UI.Panel>( "registry-tools" );
@@ -84,7 +84,7 @@ public sealed class SBRegistryTrust : Sandbox.UI.Panel
 		var capabilities = program is null ? entry.Capabilities : program.Capabilities;
 		if ( capabilities.Count == 0 ) SBRegistryRow.Plain( _facts, "registry-secondary", "No additional abilities." );
 		else Abilities( capabilities, program );
-		SectionHeader.Add( _facts, "Dependencies" );
+		SuperuserSectionHeader.Add( _facts, "Dependencies" );
 		SBRegistryRow.Plain( _facts, "registry-secondary", "Superuser " + entry.MinSuperuser + "+  ·  Server " + SuperuserMenuParts.SuperuserVersion );
 		if ( program is not null )
 		{
@@ -94,16 +94,16 @@ public sealed class SBRegistryTrust : Sandbox.UI.Panel
 			foreach ( var ident in program.RequiredAddons.Keys ) Dependency( "Required addon", program.RequiredAddons[ident] + " (" + ident + ")" );
 			foreach ( var pin in program.Addons.Keys ) Dependency( program.Addons[pin] ? "Addon" : "Optional", pin );
 		}
-		SectionHeader.Add( _facts, "Tags" );
+		SuperuserSectionHeader.Add( _facts, "Tags" );
 		var group = _facts.AddChild<Sandbox.UI.Panel>( "registry-tags" );
-		TagPill.Add( group, entry.CategoryName(), "config", null ).AcceptsFocus = false;
+		SuperuserTagPill.Add( group, entry.CategoryName(), "config", null ).AcceptsFocus = false;
 		if ( program is not null )
 		{
-			if ( program.Commands.Count > 0 ) TagPill.Add( group, "Commands", "", null ).AcceptsFocus = false;
-			if ( program.Settings.Count > 0 ) TagPill.Add( group, "Settings", "", null ).AcceptsFocus = false;
-			if ( program.Ui.Count > 0 && entry.Category != "ui" ) TagPill.Add( group, "UI", "", null ).AcceptsFocus = false;
+			if ( program.Commands.Count > 0 ) SuperuserTagPill.Add( group, "Commands", "", null ).AcceptsFocus = false;
+			if ( program.Settings.Count > 0 ) SuperuserTagPill.Add( group, "Settings", "", null ).AcceptsFocus = false;
+			if ( program.Ui.Count > 0 && entry.Category != "ui" ) SuperuserTagPill.Add( group, "UI", "", null ).AcceptsFocus = false;
 		}
-		var title = SectionHeader.Add( _facts, "Module ID" );
+		var title = SuperuserSectionHeader.Add( _facts, "Module ID" );
 		System.Action copy = () => SuperuserPlayerMenu.Copy( this, "Module ID", entry.Id );
 		SuperuserModulesParts.Link( title, "Copy ID", "copy", copy ).AddClass( "registry-copy-id" );
 		SBRegistryRow.Plain( _facts, "registry-pin", entry.Id ).Selectable = true;
@@ -116,7 +116,7 @@ public sealed class SBRegistryTrust : Sandbox.UI.Panel
 		var identity = SuperuserMenuHostRows.Text( installed, "id" ) + " v" + SuperuserMenuHostRows.Text( installed, "version" );
 		SBRegistryRow.Plain( words, "security-title", "Removed for security: " + identity );
 		SBRegistryRow.Plain( words, "security-reason", reason ).Selectable = true;
-		if ( installed.ContainsKey( "enabled" ) && !SuperuserMenuHostRows.Bool( installed, "enabled" ) ) { StatusBadge.Add( card, "Disabled", "muted" ); return; }
+		if ( installed.ContainsKey( "enabled" ) && !SuperuserMenuHostRows.Bool( installed, "enabled" ) ) { SuperuserStatusBadge.Add( card, "Disabled", "muted" ); return; }
 		SBRegistryRow.Plain( words, "security-reason", "Still enabled on this server." );
 		System.Action disable = () => SBRegistryDetail.Disable( owner, installed );
 		card.AddChild( new SuperuserButton( "Disable", "destructive", disable ) );
@@ -155,13 +155,13 @@ public sealed class SBRegistryTrust : Sandbox.UI.Panel
 
 	void Permissions( SBProgram program )
 	{
-		SectionHeader.Add( _facts, "Manifest permissions" );
+		SuperuserSectionHeader.Add( _facts, "Manifest permissions" );
 		if ( program.Grants.Count == 0 ) SBRegistryRow.Plain( _facts, "registry-secondary", "None" );
 		foreach ( var grant in program.Grants )
 			SBRegistryRow.Plain( _facts, "registry-secondary registry-grant", grant + "  ·  " + new SBRegistryAbility( grant ).Explanation );
 		if ( program.Commands.Count > 0 )
 		{
-			SectionHeader.Add( _facts, "Command access" );
+			SuperuserSectionHeader.Add( _facts, "Command access" );
 			foreach ( var command in program.Commands )
 			{
 				var access = command.Perm;
@@ -171,7 +171,7 @@ public sealed class SBRegistryTrust : Sandbox.UI.Panel
 			}
 		}
 		if ( program.Permissions.Count == 0 ) return;
-		SectionHeader.Add( _facts, "Default permission ranks" );
+		SuperuserSectionHeader.Add( _facts, "Default permission ranks" );
 		SBRegistryRow.Plain( _facts, "registry-secondary", "Defaults apply only when a permission is first registered. Existing server grants are kept." );
 		foreach ( var key in program.Permissions )
 		{
@@ -207,7 +207,7 @@ public sealed class SBRegistryTrust : Sandbox.UI.Panel
 		{
 			if ( !groups.ContainsKey( index ) ) continue;
 			var title = SBRegistryAbility.Heading( index % SBRegistryAbility.Groups );
-			SectionHeader.Add( _facts, index < SBRegistryAbility.Groups ? "Review · " + title : title );
+			SuperuserSectionHeader.Add( _facts, index < SBRegistryAbility.Groups ? "Review · " + title : title );
 			var tags = _facts.AddChild<Sandbox.UI.Panel>( "registry-tags" );
 			foreach ( var ability in groups[index] ) Capability( tags, ability );
 		}
@@ -217,7 +217,7 @@ public sealed class SBRegistryTrust : Sandbox.UI.Panel
 	{
 		var value = ability.Name;
 		var tone = ability.Risky ? "heavy" : SBRegistryEntry.Tone( value );
-		var pill = TagPill.Add( group, "", tone, null );
+		var pill = SuperuserTagPill.Add( group, "", tone, null );
 		var added = _installed is not null && !_installed.Contains( value );
 		var label = ability.Unknown ? ability.Explanation : value;
 		SBRegistryRow.SetPlain( pill.GetChild( 0, false ) as Sandbox.UI.Label, added ? "New · " + label : label );

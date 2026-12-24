@@ -14,7 +14,7 @@ public sealed class SBMarkupView
 		var template = SBMarkup.Parse( html, css, SBMarkupSchema.Empty() );
 		if ( template.Error != "" )
 		{
-			EmptyState.Add( parent, template.Error );
+			SuperuserEmptyState.Add( parent, template.Error );
 			return;
 		}
 		new SBMarkupView( parent, template.Root, null, null );

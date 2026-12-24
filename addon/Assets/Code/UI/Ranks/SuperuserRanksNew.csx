@@ -34,7 +34,7 @@ public sealed class SuperuserRanksNew : Sandbox.UI.Panel
 	{
 		_modal = modal;
 		_context = context;
-		SectionHeader.Add( this, SuperuserLocale.Text( "Rank ID" ) );
+		SuperuserSectionHeader.Add( this, SuperuserLocale.Text( "Rank ID" ) );
 		_id = AddChild( new SuperuserTextField() );
 		_id.AddClass( "superuser-field" );
 		_id.Placeholder = SuperuserLocale.Text( "Lowercase, e.g. trusted or senior-mod" );
@@ -51,14 +51,14 @@ public sealed class SuperuserRanksNew : Sandbox.UI.Panel
 
 	void Defaults( SuperuserRanksContext context )
 	{
-		SectionHeader.Add( this, SuperuserLocale.Text( "Immunity" ) );
+		SuperuserSectionHeader.Add( this, SuperuserLocale.Text( "Immunity" ) );
 		_immunity = AddChild( new SuperuserSlider() );
 		_immunity.Min = 0f;
 		_immunity.Max = 99f;
 		_immunity.Step = 1f;
 		_immunity.Decimals = 0;
 		_immunity.Set( 5f, false );
-		SectionHeader.Add( this, SuperuserLocale.Text( "Inherits" ) );
+		SuperuserSectionHeader.Add( this, SuperuserLocale.Text( "Inherits" ) );
 		_parent = AddChild( new SuperuserDropdown() );
 		_parent.SearchById = true;
 		_parent.Add( "", SuperuserLocale.Text( "Nothing" ) );

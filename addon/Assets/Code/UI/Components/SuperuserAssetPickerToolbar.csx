@@ -1,5 +1,5 @@
 /// <summary>The list browser owns the catalog, membership checks and server requests.</summary>
-public sealed class AssetPickerToolbar : Sandbox.UI.Panel
+public sealed class SuperuserAssetPickerToolbar : Sandbox.UI.Panel
 {
 	SuperuserSegmented _tabs;
 	List<Sandbox.UI.Label> _cells = new List<Sandbox.UI.Label>();
@@ -22,7 +22,7 @@ public sealed class AssetPickerToolbar : Sandbox.UI.Panel
 	/// <summary>Return a localized refusal, or an empty string and call SetBusy(false) when the request finishes.</summary>
 	public System.Func<string, string> Submit;
 
-	public AssetPickerToolbar( string kind, bool custom, JsonObject picker, string addLabel )
+	public SuperuserAssetPickerToolbar( string kind, bool custom, JsonObject picker, string addLabel )
 	{
 		AddClass( "sb-asset-toolbar" );
 		var exempt = kind == "exempt";
@@ -49,7 +49,7 @@ public sealed class AssetPickerToolbar : Sandbox.UI.Panel
 		if ( kind == "models" )
 		{
 			System.Action source = ToggleSource;
-			_source = FilterChip.Add( nav, "sbox.game", SuperuserLocale.Text( "Search online models instead of installed models." ), source );
+			_source = SuperuserFilterChip.Add( nav, "sbox.game", SuperuserLocale.Text( "Search online models instead of installed models." ), source );
 		}
 
 		var controls = AddChild<Sandbox.UI.Panel>( "asset-controls" );
@@ -60,7 +60,7 @@ public sealed class AssetPickerToolbar : Sandbox.UI.Panel
 		_search.Placeholder = SearchHint( kind );
 		_search.MaxLength = SuperuserSettingDefinition.MaximumBlocklistItemLength;
 		System.Action toggle = ToggleManual;
-		_toggle = FilterChip.Add( controls, SuperuserLocale.Text( custom || kind == "" || SuperuserMenuHostRows.Text( picker, "add" ) != "" ? "Add by ID" : exempt ? "Exempt by ID" : "Block by ID" ), "", toggle );
+		_toggle = SuperuserFilterChip.Add( controls, SuperuserLocale.Text( custom || kind == "" || SuperuserMenuHostRows.Text( picker, "add" ) != "" ? "Add by ID" : exempt ? "Exempt by ID" : "Block by ID" ), "", toggle );
 		_toggle.LeadingIcon( "add" );
 
 		_manual = AddChild<Sandbox.UI.Panel>( "asset-controls hidden" );
@@ -79,7 +79,7 @@ public sealed class AssetPickerToolbar : Sandbox.UI.Panel
 		_error.Tokenize = false;
 	}
 
-	public void Counts( AssetPickerIndex index )
+	public void Counts( SuperuserAssetPickerIndex index )
 	{
 		for ( int i = 0; i < TabIds.Count; i++ )
 		{
@@ -121,7 +121,7 @@ public sealed class AssetPickerToolbar : Sandbox.UI.Panel
 	void ToggleSource()
 	{
 		Cloud = !Cloud;
-		FilterChip.SetActive( _source, Cloud );
+		SuperuserFilterChip.SetActive( _source, Cloud );
 		_search.Placeholder = Cloud ? SuperuserLocale.Text( "Search models on sbox.game..." ) : SearchHint( "models" );
 		FocusSearch();
 	}
@@ -130,7 +130,7 @@ public sealed class AssetPickerToolbar : Sandbox.UI.Panel
 	{
 		var show = _manual.HasClass( "hidden" );
 		_manual.SetClass( "hidden", !show );
-		FilterChip.SetActive( _toggle, show );
+		SuperuserFilterChip.SetActive( _toggle, show );
 		if ( show ) _entry.Focus();
 		else
 		{

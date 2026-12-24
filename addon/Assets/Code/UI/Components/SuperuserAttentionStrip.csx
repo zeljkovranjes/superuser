@@ -1,10 +1,10 @@
 /// <summary>One actionable alert. Hide completely when there is nothing to report.</summary>
-public sealed class AttentionStrip : Sandbox.UI.Panel
+public sealed class SuperuserAttentionStrip : Sandbox.UI.Panel
 {
 	Sandbox.UI.Label _message;
 	SuperuserButton _open;
 
-	public AttentionStrip( System.Action open )
+	public SuperuserAttentionStrip( System.Action open )
 	{
 		AddClass( "attention-strip hidden" );
 		_message = SuperuserText.Clip( AddChild( new Sandbox.UI.Label( "" ) ) );

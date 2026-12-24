@@ -44,13 +44,13 @@ public sealed class SBPanelInput : Sandbox.UI.Panel
 		}
 		else if ( _kind == "ui.date" )
 		{
-			_entry = SearchInput.Plain( this, "YYYY-MM-DD", "", 10 );
+			_entry = SuperuserSearchInput.Plain( this, "YYYY-MM-DD", "", 10 );
 			_entry.Text = initial;
 			_entry.ReadOnly = preview;
 		}
 		else if ( _kind == "ui.keyBind" )
 		{
-			_entry = SearchInput.Plain( this, "Press a key", "Click, then press a key. Escape cancels.", 24 );
+			_entry = SuperuserSearchInput.Plain( this, "Press a key", "Click, then press a key. Escape cancels.", 24 );
 			_entry.ReadOnly = true;
 			_entry.AddClass( "menu-key-field" );
 			if ( !preview && initial != "" && !SBBindClient.Available( initial ) ) initial = "";

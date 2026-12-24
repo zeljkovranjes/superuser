@@ -34,7 +34,7 @@ public sealed class SBRegistryModeration : Sandbox.UI.Panel
 		_tabs.Add( "audit", owner.Admin ? "Audit Log & Staff" : "Audit Log", "", "" );
 		System.Action<string> choose = Select;
 		_tabs.Changed = choose;
-		StatusBadge.Add( nav, owner.Admin ? "Admin" : "Moderator", "muted" ).AddClass( "mod-viewer" );
+		SuperuserStatusBadge.Add( nav, owner.Admin ? "Admin" : "Moderator", "muted" ).AddClass( "mod-viewer" );
 		System.Action reload = Refresh;
 		nav.AddChild( new SuperuserIconButton( "reset", "Refresh", "", reload ) );
 		_tools = AddChild<Sandbox.UI.Panel>( "mod-tools" );
@@ -55,8 +55,8 @@ public sealed class SBRegistryModeration : Sandbox.UI.Panel
 		_filters.Clear();
 		_filter = "all";
 		_typed = "";
-		if ( view == "queue" ) SectionHeader.Add( _tools, "Reports & automatic flags" );
-		if ( view == "submissions" ) SectionHeader.Add( _tools, "First releases awaiting approval" );
+		if ( view == "queue" ) SuperuserSectionHeader.Add( _tools, "Reports & automatic flags" );
+		if ( view == "submissions" ) SuperuserSectionHeader.Add( _tools, "First releases awaiting approval" );
 		if ( view == "modules" )
 		{
 			Search( "Search modules or authors" );
@@ -81,8 +81,8 @@ public sealed class SBRegistryModeration : Sandbox.UI.Panel
 			{
 				System.Action audit = () => Select( "audit" );
 				System.Action staff = () => Select( "staff" );
-				FilterChip.SetActive( FilterChip.Add( _tools, "Audit Log", "", audit ), view == "audit" );
-				FilterChip.SetActive( FilterChip.Add( _tools, "Registry Staff", "", staff ), view == "staff" );
+				SuperuserFilterChip.SetActive( SuperuserFilterChip.Add( _tools, "Audit Log", "", audit ), view == "audit" );
+				SuperuserFilterChip.SetActive( SuperuserFilterChip.Add( _tools, "Registry Staff", "", staff ), view == "staff" );
 			}
 			if ( view == "audit" ) Search( "Search actor, action, target or reason" );
 			else
@@ -105,18 +105,18 @@ public sealed class SBRegistryModeration : Sandbox.UI.Panel
 		System.Action select = () =>
 		{
 			if ( key == _filter ) return;
-			FilterChip.SetActive( _filters[_filter], false );
+			SuperuserFilterChip.SetActive( _filters[_filter], false );
 			_filter = key;
-			FilterChip.SetActive( _filters[key], true );
+			SuperuserFilterChip.SetActive( _filters[key], true );
 			Load( 0 );
 		};
-		_filters[key] = FilterChip.Add( _tools, label, "", select );
-		FilterChip.SetActive( _filters[key], key == _filter );
+		_filters[key] = SuperuserFilterChip.Add( _tools, label, "", select );
+		SuperuserFilterChip.SetActive( _filters[key], key == _filter );
 	}
 
 	void Search( string hint )
 	{
-		_search = SearchInput.Plain( _tools, hint, "", 64 );
+		_search = SuperuserSearchInput.Plain( _tools, hint, "", 64 );
 		System.Func<string, bool> enter = key =>
 		{
 			if ( key != "enter" && key != "pad_enter" ) return false;
@@ -160,7 +160,7 @@ public sealed class SBRegistryModeration : Sandbox.UI.Panel
 			query["search"] = JsonValue.Create( _typed.Trim() );
 		}
 		if ( _filters.Count > 0 ) query["filter"] = JsonValue.Create( _filter );
-		EmptyState.Add( _content, "Loading…" ).Loading( true );
+		SuperuserEmptyState.Add( _content, "Loading…" ).Loading( true );
 		System.Action<JsonObject> reply = Display;
 		_owner.ModRequest( query, false, reply );
 	}
@@ -177,7 +177,7 @@ public sealed class SBRegistryModeration : Sandbox.UI.Panel
 	public static void Error( Sandbox.UI.Panel parent, JsonObject reply, System.Action retry )
 	{
 		SBRegistryRow.Plain( parent, "mod-copy mod-error", SuperuserMenuHostRows.Text( reply, "error" ) );
-		EmptyState.Action( parent, "Retry", retry );
+		SuperuserEmptyState.Action( parent, "Retry", retry );
 	}
 
 	void Display( JsonObject reply )
@@ -193,7 +193,7 @@ public sealed class SBRegistryModeration : Sandbox.UI.Panel
 		if ( rows.Count == 0 )
 		{
 			if ( _page > 0 ) { Load( 0 ); return; }
-			EmptyState.Add( _content, Empty() );
+			SuperuserEmptyState.Add( _content, Empty() );
 			return;
 		}
 		var more = SuperuserMenuHostRows.Bool( reply, "more" );

@@ -49,9 +49,9 @@ public sealed class SBPanelChart : Sandbox.UI.Panel
 			_fields[i] = path[1];
 		}
 		_live = !preview && _fields is not null;
-		var head = SectionHeader.Add( this, node.Label );
+		var head = SuperuserSectionHeader.Add( this, node.Label );
 		_summary = SuperuserText.Clip( head.AddChild( new Sandbox.UI.Label( "", "sb-field-label" ) ) );
-		_empty = EmptyState.Add( this, SuperuserLocale.Text( "No data" ) );
+		_empty = SuperuserEmptyState.Add( this, SuperuserLocale.Text( "No data" ) );
 		_body = AddChild<Sandbox.UI.Panel>( "sb-stack" );
 		if ( _kind == "donut" ) Ring();
 		else Cartesian();

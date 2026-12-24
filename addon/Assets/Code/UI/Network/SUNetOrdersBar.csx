@@ -64,7 +64,7 @@ public sealed class SUNetOrderRow : Sandbox.UI.Panel
 		_bar = bar;
 		_id = id;
 		AddClass( "net-order" );
-		_state = StatusBadge.Add( this, "", "pending" );
+		_state = SuperuserStatusBadge.Add( this, "", "pending" );
 		_text = SuperuserText.Clip( AddChild( new Sandbox.UI.Label( "", "net-order-text" ) ) );
 		_message = SuperuserText.Clip( AddChild( new Sandbox.UI.Label( "", "net-order-message" ) ) );
 		_code = AddChild( new Sandbox.UI.Label( "", "net-order-code" ) );

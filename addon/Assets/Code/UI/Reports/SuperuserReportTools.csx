@@ -96,7 +96,7 @@ public sealed class SuperuserReportTools
 	{
 		var cell = new Sandbox.UI.Panel();
 		cell.AddClass( "report-status" );
-		var badge = StatusBadge.Add( cell, "", "" );
+		var badge = SuperuserStatusBadge.Add( cell, "", "" );
 		var staff = SuperuserText.Clip( cell.AddChild( new Sandbox.UI.Label( "", "report-staff" ) ) );
 		System.Action<SuperuserTableRow> bind = row =>
 		{
@@ -134,13 +134,13 @@ public sealed class SuperuserReportTools
 			var ticket = queue.Ticket( view.Key );
 			if ( ticket is not null ) queue.Choose( ticket.Category );
 		};
-		var tag = TagPill.Add( cell, "", "", choose );
+		var tag = SuperuserTagPill.Add( cell, "", "", choose );
 		var preview = SuperuserText.Clip( cell.AddChild( new Sandbox.UI.Label( "", "report-preview" ) ) );
 		System.Action<SuperuserTableRow> bind = row =>
 		{
 			if ( row is null ) return;
 			var ticket = queue.Ticket( row.Key );
-			TagPill.Set( tag, SuperuserLocale.Text( ticket.Category ), ticket.TagTone );
+			SuperuserTagPill.Set( tag, SuperuserLocale.Text( ticket.Category ), ticket.TagTone );
 			preview.Text = ticket.Text;
 		};
 		view.AddCustomCell( cell, bind );

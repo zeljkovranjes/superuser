@@ -53,7 +53,7 @@ public sealed class SBReaderEditor : Sandbox.UI.Panel
 		List<SuperuserMenuSetting> fields;
 		if ( PreviewOnly )
 		{
-			if ( _program is null ) { EmptyState.Add( this, "Open a reader module to preview its settings." ); return; }
+			if ( _program is null ) { SuperuserEmptyState.Add( this, "Open a reader module to preview its settings." ); return; }
 			fields = new List<SuperuserMenuSetting>();
 			foreach ( var setting in _program.Settings )
 			{
@@ -71,7 +71,7 @@ public sealed class SBReaderEditor : Sandbox.UI.Panel
 		try { Draft = new SBReaderEditorDraft( _node, fields ); }
 		catch ( Exception e )
 		{
-			if ( Draft is null ) { DeleteChildren( true ); EmptyState.Add( this, e.Message ); }
+			if ( Draft is null ) { DeleteChildren( true ); SuperuserEmptyState.Add( this, e.Message ); }
 			else Warn( e.Message );
 			return;
 		}
@@ -98,7 +98,7 @@ public sealed class SBReaderEditor : Sandbox.UI.Panel
 		var split = _workspace.AddChild<Sandbox.UI.Panel>( "reader-split" );
 		_inspector = split.AddChild( new SBReaderEditorInspector( this ) );
 		var pane = split.AddChild<Sandbox.UI.Panel>( "reader-simulator" );
-		var head = SectionHeader.Add( pane, "Live preview" );
+		var head = SuperuserSectionHeader.Add( pane, "Live preview" );
 		System.Action full = Fullscreen;
 		_fullscreen = head.AddChild( new SuperuserButton( "Preview Fullscreen", "secondary", full ) );
 		_stage = pane.AddChild<Sandbox.UI.Panel>( "reader-stage" );
@@ -113,7 +113,7 @@ public sealed class SBReaderEditor : Sandbox.UI.Panel
 		System.Action manage = ManageDomains;
 		Domain.ManageRequested = manage;
 		var foot = _workspace.AddChild<Sandbox.UI.Panel>( "reader-foot ui-action-row" );
-		_badge = StatusBadge.Add( foot, "", "" );
+		_badge = SuperuserStatusBadge.Add( foot, "", "" );
 		_status = SuperuserText.Clip( foot.AddChild( new Sandbox.UI.Label( "", "ui-action-status" ) ) );
 		_status.IsRich = false;
 		_status.Tokenize = false;

@@ -2,7 +2,7 @@
 public sealed class SuperuserActivityLog
 {
 	public const int Most = 200;
-	Dictionary<string, List<SuperuserMenuLogEntry>> _lines = new Dictionary<string, List<SuperuserMenuLogEntry>>();
+	Dictionary<string, List<SuperuserLogLine>> _lines = new Dictionary<string, List<SuperuserLogLine>>();
 	long _sequence;
 	SuperuserChatLog _chat = new SuperuserChatLog();
 	float _saveAt;
@@ -74,7 +74,7 @@ public sealed class SuperuserActivityLog
 
 	void Add( SuperuserHostState state, string kind, string id, string name, string text, string target, string item, int limit = Most )
 	{
-		var entry = new SuperuserMenuLogEntry();
+		var entry = new SuperuserLogLine();
 		entry.Kind = kind;
 		entry.AtTicks = DateTime.UtcNow.Ticks;
 		entry.Arrival = state.Menu.Audit.NextArrival;
@@ -86,7 +86,7 @@ public sealed class SuperuserActivityLog
 		if ( kind == "chat" ) _chat.Add( entry );
 		else
 		{
-			if ( !_lines.ContainsKey( kind ) ) _lines[kind] = new List<SuperuserMenuLogEntry>();
+			if ( !_lines.ContainsKey( kind ) ) _lines[kind] = new List<SuperuserLogLine>();
 			var list = _lines[kind];
 			if ( list.Count >= limit ) list.RemoveRange( 0, list.Count - limit + 1 );
 			_sequence++;
@@ -98,7 +98,7 @@ public sealed class SuperuserActivityLog
 	}
 
 	/// <summary>Contribute only the activity streams this viewer may read, before any global sort or paging.</summary>
-	public void Append( List<SuperuserMenuLogEntry> matches, SuperuserLogFilter filter, bool audit, bool chat )
+	public void Append( List<SuperuserLogLine> matches, SuperuserLogFilter filter, bool audit, bool chat )
 	{
 		foreach ( var kind in _lines.Keys )
 		{

@@ -5,7 +5,7 @@ public sealed class SuperuserChatLog
 	SuperuserDocumentFile _file = new SuperuserDocumentFile( "chat", 1, "superuser/chat/recent" );
 	long _sequence;
 	bool _refreshBoth;
-	public List<SuperuserMenuLogEntry> Lines { get; private set; } = new List<SuperuserMenuLogEntry>();
+	public List<SuperuserLogLine> Lines { get; private set; } = new List<SuperuserLogLine>();
 	public bool Dirty { get; private set; }
 
 	public List<string> Open( SuperuserStore store, long now )
@@ -33,11 +33,11 @@ public sealed class SuperuserChatLog
 		var sequence = SuperuserJson.Long( data, "sequence", "chat" );
 		var items = SuperuserJson.Array( data, "messages", Limit, "chat" );
 		if ( sequence < items.Count || sequence == long.MaxValue ) throw new Exception( "Invalid chat sequence." );
-		var lines = new List<SuperuserMenuLogEntry>( Limit );
+		var lines = new List<SuperuserLogLine>( Limit );
 		for ( int i = 0; i < items.Count; i++ )
 		{
 			var item = SuperuserJson.Item( items, i, "chat" );
-			var entry = new SuperuserMenuLogEntry();
+			var entry = new SuperuserLogLine();
 			entry.Kind = "chat";
 			entry.Id = (sequence - items.Count + i + 1).ToString();
 			entry.AtTicks = SuperuserJson.Long( item, "at", "chat" );
@@ -53,7 +53,7 @@ public sealed class SuperuserChatLog
 		_sequence = sequence;
 	}
 
-	public void Add( SuperuserMenuLogEntry entry )
+	public void Add( SuperuserLogLine entry )
 	{
 		if ( Lines.Count == Limit ) Lines.RemoveAt( 0 );
 		_sequence++;

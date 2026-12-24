@@ -74,7 +74,7 @@ public sealed class SUNetOptions : Sandbox.UI.Panel
 
 	Sandbox.UI.Panel Group( string title )
 	{
-		SectionHeader.Add( this, SuperuserLocale.Text( title ) );
+		SuperuserSectionHeader.Add( this, SuperuserLocale.Text( title ) );
 		return AddChild<Sandbox.UI.Panel>( "net-group" );
 	}
 
@@ -82,7 +82,7 @@ public sealed class SUNetOptions : Sandbox.UI.Panel
 	{
 		var box = parent.AddChild<Sandbox.UI.Panel>( "net-field" );
 		SUNetWords.Text( box, label, "net-hint" );
-		var field = SearchInput.Plain( box, "", "", most );
+		var field = SuperuserSearchInput.Plain( box, "", "", most );
 		System.Func<string, bool> typed = key => { _edited = true; return false; };
 		field.Keys = typed;
 		return field;

@@ -355,7 +355,7 @@ public sealed class SBWorkbenchField : Sandbox.UI.Panel
 		var modal = SuperuserModal.Open( this, "sm", _caption, "" );
 		if ( _hint != "" ) SBWorkbenchControl.Literal( modal.Body.AddChild( new Sandbox.UI.Label( "", "modal-text" ) ) ).Text = _hint;
 		_dialog = modal;
-		var field = SearchInput.Plain( modal.Body, SuperuserLocale.Text( "Design name" ), "", 40 );
+		var field = SuperuserSearchInput.Plain( modal.Body, SuperuserLocale.Text( "Design name" ), "", 40 );
 		field.Text = _node.Text;
 		var error = SBWorkbenchControl.Literal( modal.Body.AddChild( new Sandbox.UI.Label( "", "modal-text" ) ) );
 		System.Action cancel = modal.Close;
@@ -545,7 +545,7 @@ public sealed class SBWorkbenchField : Sandbox.UI.Panel
 		var multi = _kind == "multiline";
 		var placeholder = _kind == "optionalColor" ? SuperuserLocale.Text( "Not set" ) : _hint == "" ? _caption : _hint;
 		var limit = _kind == "team" ? 64 : (_kind == "text" || _kind == "template") && _high >= 1 && _high < SBWorkbenchRules.TextLimit ? (int)_high : SBWorkbenchRules.TextLimit;
-		_entry = SearchInput.Plain( parent, placeholder, _hint, multi ? SBWorkbenchRules.MultilineLimit : limit );
+		_entry = SuperuserSearchInput.Plain( parent, placeholder, _hint, multi ? SBWorkbenchRules.MultilineLimit : limit );
 		if ( _kind == "optionalColor" )
 		{
 			System.Action clear = () => Change( "" );

@@ -38,10 +38,15 @@ static class SuperuserLint
 			GetOnlyProperties( c, problems );
 			Overloads( c, classes, engine, problems );
 			EngineNames( c, classes, engine, problems );
+			EngineProperties( c, classes, problems );
 			ExpressionVoids( c, scriptMethods, problems );
 			BaseMemberUses( c, classes, enums, engine, problems );
 		}
-		foreach ( var tree in trees ) CaseLabels( tree, classes, problems );
+		foreach ( var tree in trees )
+		{
+			CaseLabels( tree, classes, problems );
+			ClassNames( tree, problems );
+		}
 		return problems;
 	}
 
@@ -233,6 +238,40 @@ static class SuperuserLint
 				problems.Add( new CompileProblem( at.Path, at.StartLinePosition.Line + 1, at.StartLinePosition.Character + 1, "SU_ENGINE_NAME",
 					$"{name}.{identifier.ValueText} is named like {engineMember.DeclaringType?.Name}.{identifier.ValueText} ({kind}) of its engine base {engineBase.Name}: {effect}. Pick a name the engine type doesn't have." ) );
 			}
+		}
+	}
+
+	// Breen loads the scripts of all mounted addons as one batch, and an override of an engine property anywhere in it
+	// keeps the whole batch off the fast loader. The slow one gives some classes interfaces they may not have
+	// (sbox-public#12936), so addons that load without Superuser stopped loading with it. Method overrides and
+	// overrides of a script base's property are fine.
+	static void EngineProperties( ScriptClass c, Dictionary<string, ScriptClass> classes, List<CompileProblem> problems )
+	{
+		foreach ( var property in c.Syntax.Members.OfType<PropertyDeclarationSyntax>() )
+		{
+			if ( !property.Modifiers.Any( SyntaxKind.OverrideKeyword ) ) continue;
+			var name = property.Identifier.ValueText;
+			var declared = false;
+			var at = c.Base;
+			for ( int depth = 0; !declared && at != null && depth < 64 && classes.TryGetValue( at, out var script ); depth++ )
+			{
+				declared = script.Syntax.Members.OfType<PropertyDeclarationSyntax>().Any( p => p.Identifier.ValueText == name && p.Modifiers.Any( SyntaxKind.VirtualKeyword ) );
+				at = script.Base;
+			}
+			if ( !declared )
+				problems.Add( At( property, "SU_ENGINE_PROPERTY", $"{c.Syntax.Identifier.ValueText}.{name} overrides an engine property: it moves the scripts of every addon to Breen's slow loader, where other addons can fail. Use a method override or an event." ) );
+		}
+	}
+
+	// All mounted addons share one set of type names, nested types included: a name used twice stops both from loading
+	static void ClassNames( SyntaxTree tree, List<CompileProblem> problems )
+	{
+		if ( !tree.FilePath.StartsWith( "code/", StringComparison.Ordinal ) ) return;
+		foreach ( var type in tree.GetRoot().DescendantNodes().OfType<BaseTypeDeclarationSyntax>() )
+		{
+			var name = type.Identifier.ValueText;
+			if ( name.StartsWith( "Superuser", StringComparison.Ordinal ) || name.StartsWith( "SU", StringComparison.Ordinal ) || name.StartsWith( "SB", StringComparison.Ordinal ) ) continue;
+			problems.Add( At( type, "SU_TYPE_NAME", $"{name}: another addon can use this name too, and then neither loads. Start it with Superuser, SU or SB." ) );
 		}
 	}
 

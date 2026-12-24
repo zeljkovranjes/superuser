@@ -57,7 +57,7 @@ public sealed class SBZoneMap : Sandbox.UI.Panel
 		_list = _body.AddChild<Sandbox.UI.Panel>( "zm-list" );
 		_strip = AddChild<Sandbox.UI.Panel>( "zm-numbers zm-strip hidden" );
 
-		_empty = EmptyState.Add( this, preview ? "Host data is available on the installed page." : node.Arg( "empty", -1, "No data available yet." ) );
+		_empty = SuperuserEmptyState.Add( this, preview ? "Host data is available on the installed page." : node.Arg( "empty", -1, "No data available yet." ) );
 		var icon = node.Arg( "emptyIcon", -1, "" );
 		if ( SuperuserIcons.Glyph( icon ) != "" )
 		{
@@ -79,7 +79,7 @@ public sealed class SBZoneMap : Sandbox.UI.Panel
 		{
 			_emptyTab = tab[1];
 			System.Action other = OpenTab;
-			_emptyAction = EmptyState.Action( this, tab[0], other );
+			_emptyAction = SuperuserEmptyState.Action( this, tab[0], other );
 			_emptyAction.AddClass( "hidden" );
 		}
 
@@ -112,7 +112,7 @@ public sealed class SBZoneMap : Sandbox.UI.Panel
 
 	static string Read( JsonObject item, string key ) => item[key]?.GetValue<string>() ?? "";
 
-	static void Metric( MetricStrip strip, string title, string text, string tip )
+	static void Metric( SuperuserMetricStrip strip, string title, string text, string tip )
 	{
 		var value = new Sandbox.UI.Label( text );
 		value.Tokenize = false;
@@ -127,7 +127,7 @@ public sealed class SBZoneMap : Sandbox.UI.Panel
 		_numbers.DeleteChildren( true );
 		_status.DeleteChildren( true );
 		_strip.DeleteChildren( true );
-		MetricStrip strip = null;
+		SuperuserMetricStrip strip = null;
 		if ( reply["rows"] is JsonArray items )
 			foreach ( var entry in items )
 			{
@@ -135,18 +135,18 @@ public sealed class SBZoneMap : Sandbox.UI.Panel
 				var tone = Read( item, "tone" );
 				if ( tone == "" )
 				{
-					strip ??= _numbers.AddChild( new MetricStrip() );
+					strip ??= _numbers.AddChild( new SuperuserMetricStrip() );
 					Metric( strip, Read( item, "label" ), Read( item, "badge" ), Read( item, "detail" ) );
 					continue;
 				}
 				var line = _status.AddChild<Sandbox.UI.Panel>( "zm-status-line" );
-				StatusBadge.Add( line, Read( item, "label" ), SBPageActions.Tone( tone ) );
+				SuperuserStatusBadge.Add( line, Read( item, "label" ), SBPageActions.Tone( tone ) );
 				line.AddChild( new Sandbox.UI.Label( Read( item, "detail" ), "zm-status-text" ) ).Tokenize = false;
 			}
-		MetricStrip below = null;
+		SuperuserMetricStrip below = null;
 		foreach ( var pair in Json.Deserialize<Dictionary<string, string>>( reply["metrics"].ToJsonString() ) )
 		{
-			below ??= _strip.AddChild( new MetricStrip() );
+			below ??= _strip.AddChild( new SuperuserMetricStrip() );
 			Metric( below, pair.Key, pair.Value, "" );
 		}
 		_numbers.SetClass( "hidden", strip is null );

@@ -38,7 +38,7 @@
 	&.result { animation: superuser-fade 150ms $ease-out 1; }
 }
 
-// StatusBadge uses the same compact treatment for a chip and a pooled table label.
+// SuperuserStatusBadge uses the same compact treatment for a chip and a pooled table label.
 .superuser-chip.status-badge, .superuser-table .outcome-cell .status-badge
 {
 	flex-direction: row;

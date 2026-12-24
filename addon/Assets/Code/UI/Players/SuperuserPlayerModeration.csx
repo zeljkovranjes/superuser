@@ -42,13 +42,13 @@ public sealed class SuperuserPlayerModeration : Sandbox.UI.Panel
 	{
 		AddClass( "player-moderation" );
 		var active = AddChild<Sandbox.UI.Panel>( "player-mod-block" );
-		var heading = SectionHeader.Add( active, SuperuserLocale.Text( "In force" ) );
+		var heading = SuperuserSectionHeader.Add( active, SuperuserLocale.Text( "In force" ) );
 		_points = heading.AddChild( new Sandbox.UI.Label( "" ) );
 		_points.AddClass( "player-points warn hidden" );
 		_restrictions = active.AddChild<Sandbox.UI.Panel>( "player-restrictions" );
 
 		_historyBlock = AddChild<Sandbox.UI.Panel>( "player-mod-block hidden" );
-		SectionHeader.Add( _historyBlock, SuperuserLocale.Text( "History" ) );
+		SuperuserSectionHeader.Add( _historyBlock, SuperuserLocale.Text( "History" ) );
 		_history = _historyBlock.AddChild( new SuperuserPlayerList( "history", SuperuserLocale.Text( "Nothing on record." ) ) );
 		_history.KeepsRows = true;
 		_table = _history.Rows.AddChild( new SuperuserTable() );
@@ -66,7 +66,7 @@ public sealed class SuperuserPlayerModeration : Sandbox.UI.Panel
 		_network = AddChild( new SUNetHistory() );
 
 		_notesBlock = AddChild<Sandbox.UI.Panel>( "player-mod-block hidden" );
-		SectionHeader.Add( _notesBlock, SuperuserLocale.Text( "Staff notes" ) );
+		SuperuserSectionHeader.Add( _notesBlock, SuperuserLocale.Text( "Staff notes" ) );
 		_notes = _notesBlock.AddChild( new SuperuserPlayerList( "notes", SuperuserLocale.Text( "No notes." ) ) );
 		System.Action<SuperuserMenuPage> notes = Notes;
 		_notes.Filled = notes;
@@ -78,7 +78,7 @@ public sealed class SuperuserPlayerModeration : Sandbox.UI.Panel
 	{
 		_previewQuery.List = "notes";
 		_preview = into.AddChild<Sandbox.UI.Panel>( "player-notes-preview hidden" );
-		var heading = SectionHeader.Add( _preview, SuperuserLocale.Text( "Staff notes" ) );
+		var heading = SuperuserSectionHeader.Add( _preview, SuperuserLocale.Text( "Staff notes" ) );
 		System.Action open = () =>
 		{
 			if ( _canReadNotes ) SuperuserPlayerNotesModal.Open( _preview, _steamId, _name, _canNote );
@@ -86,7 +86,7 @@ public sealed class SuperuserPlayerModeration : Sandbox.UI.Panel
 		_previewOpen = heading.AddChild( new SuperuserButton( "", "ghost", open ) );
 		SuperuserIcons.Add( _previewOpen, "chevron-right" );
 		_previewRows = _preview.AddChild<Sandbox.UI.Panel>( "player-list-rows" );
-		_previewEmpty = EmptyState.Add( _preview, "" );
+		_previewEmpty = SuperuserEmptyState.Add( _preview, "" );
 	}
 
 	void BuildNote( Sandbox.UI.Panel into )
@@ -217,7 +217,7 @@ public sealed class SuperuserPlayerModeration : Sandbox.UI.Panel
 		into.DeleteChildren( true );
 		if ( head.Restrictions.Count == 0 )
 		{
-			EmptyState.Add( into, SuperuserLocale.Text( "No ban or gag in force." ) );
+			SuperuserEmptyState.Add( into, SuperuserLocale.Text( "No ban or gag in force." ) );
 			return;
 		}
 		var now = System.DateTime.UtcNow.Ticks;
@@ -229,7 +229,7 @@ public sealed class SuperuserPlayerModeration : Sandbox.UI.Panel
 	{
 		var ban = record.Kind == "ban";
 		var row = into.AddChild<Sandbox.UI.Panel>( "player-restriction" );
-		var kind = StatusBadge.Add( row, KindName( record ), KindTone( record ) );
+		var kind = SuperuserStatusBadge.Add( row, KindName( record ), KindTone( record ) );
 		kind.Tooltip = KindTip( record );
 		if ( record.ShortId != "" )
 		{

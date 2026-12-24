@@ -2,26 +2,26 @@
 public sealed class SuperuserLogCopyPanel : Sandbox.UI.Panel
 {
 	List<string> _messages;
-	List<SuperuserMenuLogEntry> _entries;
+	List<SuperuserLogLine> _entries;
 	SuperuserPopover _popover;
 	SuperuserMenuData _data;
 	int _version;
 	Sandbox.UI.Label _text;
 	SuperuserPager _pager;
 
-	public static void Open( Sandbox.UI.Panel origin, List<SuperuserMenuLogEntry> entries )
+	public static void Open( Sandbox.UI.Panel origin, List<SuperuserLogLine> entries )
 	{
 		var popover = SuperuserPopover.At( origin, Mouse.Position );
 		var panel = popover.AddChild( new SuperuserLogCopyPanel( popover, entries ) );
 		panel.Show( 0 );
 	}
 
-	SuperuserLogCopyPanel( SuperuserPopover popover, List<SuperuserMenuLogEntry> entries )
+	SuperuserLogCopyPanel( SuperuserPopover popover, List<SuperuserLogLine> entries )
 	{
 		_popover = popover;
 		_data = SuperuserMenuSections.Data( popover );
 		_version = _data.Version();
-		_entries = new List<SuperuserMenuLogEntry>( entries );
+		_entries = new List<SuperuserLogLine>( entries );
 		_messages = SuperuserLogCopy.Messages( entries );
 		AcceptsFocus = true;
 		StyleSheet.Load( "/Code/UI/Logs/SuperuserLogEvidence.scss" );

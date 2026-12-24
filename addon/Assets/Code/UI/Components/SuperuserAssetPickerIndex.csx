@@ -1,5 +1,5 @@
 /// <summary>Index by tab, not by card. Resolve membership before filtering so hidden matches never become manual IDs.</summary>
-public sealed class AssetPickerIndex
+public sealed class SuperuserAssetPickerIndex
 {
 	Dictionary<string, List<SuperuserPropAsset>> _results = new Dictionary<string, List<SuperuserPropAsset>>();
 	List<string> _tabs;
@@ -26,7 +26,7 @@ public sealed class AssetPickerIndex
 	public string Error { get; private set; } = "";
 	public int Revision { get; private set; }
 
-	public AssetPickerIndex( SuperuserMenuSetting setting, List<string> tabs )
+	public SuperuserAssetPickerIndex( SuperuserMenuSetting setting, List<string> tabs )
 	{
 		_tabs = tabs;
 		foreach ( var tab in tabs ) _results[tab] = new List<SuperuserPropAsset>();

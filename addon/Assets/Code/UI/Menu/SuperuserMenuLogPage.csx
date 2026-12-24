@@ -16,7 +16,7 @@ public sealed class SuperuserMenuLogPage
 	public string Problem { get; set; } = "";
 
 	/// <summary>At most <see cref="PageSize"/> entries, newest first.</summary>
-	public List<SuperuserMenuLogEntry> Entries { get; set; } = new List<SuperuserMenuLogEntry>();
+	public List<SuperuserLogLine> Entries { get; set; } = new List<SuperuserLogLine>();
 
 	/// <summary>How many pages the filters match (at least 1).</summary>
 	public int Pages { get; set; } = 1;

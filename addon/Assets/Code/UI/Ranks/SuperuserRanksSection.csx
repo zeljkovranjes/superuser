@@ -24,9 +24,9 @@ public sealed class SuperuserRanksSection : SuperuserMenuSection
 		body.AddClass( "ranks" );
 		_ranks = body.AddChild( new SuperuserRanksView( _context ) );
 		_accessOnly = body.AddChild<Sandbox.UI.Panel>( "rank-access-only hidden" );
-		EmptyState.Add( _accessOnly, SuperuserLocale.Text( "Check a player's permissions and target immunity." ) );
+		SuperuserEmptyState.Add( _accessOnly, SuperuserLocale.Text( "Check a player's permissions and target immunity." ) );
 		System.Action check = () => SuperuserRanksCheck.Open( _body, _context );
-		EmptyState.Action( _accessOnly, SuperuserLocale.Text( "Check Access" ), check );
+		SuperuserEmptyState.Action( _accessOnly, SuperuserLocale.Text( "Check Access" ), check );
 	}
 
 	public override void Shown() => _version = -1;

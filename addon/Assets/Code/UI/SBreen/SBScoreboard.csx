@@ -54,7 +54,7 @@ public sealed class SBScoreboard : Sandbox.UI.Panel
 	public static void Preview( Sandbox.UI.Panel parent, SBView view )
 	{
 		var layout = SBScoreboardLayout.From( view );
-		if ( layout is null ) EmptyState.Add( parent, SuperuserLocale.Text( "Invalid scoreboard options" ) );
+		if ( layout is null ) SuperuserEmptyState.Add( parent, SuperuserLocale.Text( "Invalid scoreboard options" ) );
 		else Simulate( parent, layout, 4 );
 	}
 
@@ -207,7 +207,7 @@ public sealed class SBScoreboard : Sandbox.UI.Panel
 		}
 		else if ( key == "search" && Layout.Search )
 		{
-			_search = SearchInput.Plain( parent, SuperuserLocale.Text( "Search players" ), "", 96 );
+			_search = SuperuserSearchInput.Plain( parent, SuperuserLocale.Text( "Search players" ), "", 96 );
 			_search.AddClass( "sb-score-search" );
 			_search.Keys = SearchKey;
 		}

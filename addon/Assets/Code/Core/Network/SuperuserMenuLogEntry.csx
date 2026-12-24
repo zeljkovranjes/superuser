@@ -1,7 +1,10 @@
 /// <summary>
 /// One command, activity event or anticheat finding. Evidence is fetched separately, never carried by a log page.
 /// </summary>
-public sealed class SuperuserMenuLogEntry
+// Named differently from its file on purpose. Superuser 1.x had the class SuperuserMenuLogEntry in UI/Menu, and some
+// installs still have that old file. The same class name in two files keeps every addon on that machine from loading, so no
+// class may keep its name when it moves to another file.
+public sealed class SuperuserLogLine
 {
 	public string Kind { get; set; } = "";
 
@@ -62,9 +65,9 @@ public sealed class SuperuserMenuLogEntry
 	public SuperuserAuditEntry MultiTarget { get; private set; }
 
 	/// <summary>A line of the network's log.</summary>
-	public static SuperuserMenuLogEntry Network( SUNetEntry entry, string origin )
+	public static SuperuserLogLine Network( SUNetEntry entry, string origin )
 	{
-		var row = new SuperuserMenuLogEntry();
+		var row = new SuperuserLogLine();
 		row.Kind = "network";
 		row.Id = entry.Id;
 		row.AtTicks = SuperuserUtc.ToDateTime( entry.Created ).Ticks;
@@ -79,9 +82,9 @@ public sealed class SuperuserMenuLogEntry
 	}
 
 	/// <summary>Project an audit once as it enters the retained index. Target names stay live.</summary>
-	public static SuperuserMenuLogEntry Audit( SuperuserAuditEntry entry, int target )
+	public static SuperuserLogLine Audit( SuperuserAuditEntry entry, int target )
 	{
-		var row = new SuperuserMenuLogEntry();
+		var row = new SuperuserLogLine();
 		row.Kind = "audit";
 		row.Id = entry.Id;
 		row.AtTicks = SuperuserUtc.ToDateTime( entry.Time ).Ticks;

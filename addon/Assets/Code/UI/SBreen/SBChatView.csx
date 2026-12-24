@@ -299,7 +299,7 @@ public sealed class SBChatView : Sandbox.UI.Panel
 	{
 		System.Action cycle = Cycle;
 		var canCycle = !Previewing && _options.Count > 1;
-		_switch = TagPill.Add( _bar, "", "config", canCycle ? cycle : null );
+		_switch = SuperuserTagPill.Add( _bar, "", "config", canCycle ? cycle : null );
 		_switch.AcceptsFocus = canCycle;
 		_switch.SetClass( "single", _options.Count == 1 );
 		_switch.SetClass( "hidden", !Layout.Switcher || !Layout.PlatformAnchor && _options.Count < 2 );

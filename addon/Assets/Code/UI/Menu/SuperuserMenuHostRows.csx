@@ -449,9 +449,9 @@ public static class SuperuserMenuHostRows
 		page.Problem = "";
 	}
 
-	static SuperuserMenuLogEntry LogEntry( JsonObject json )
+	static SuperuserLogLine LogEntry( JsonObject json )
 	{
-		var entry = new SuperuserMenuLogEntry();
+		var entry = new SuperuserLogLine();
 		entry.Kind = Text( json, "kind" );
 		entry.ClipId = Text( json, "clipId" );
 		entry.ArchiveId = Text( json, "archiveId" );

@@ -126,7 +126,7 @@ public sealed class SBRecordBrowser : Sandbox.UI.Panel
 		if ( badge != "" )
 		{
 			var group = Read( row, "group" );
-			var chip = StatusBadge.AddCell( caption );
+			var chip = SuperuserStatusBadge.AddCell( caption );
 			chip.Tokenize = false;
 			chip.Text = badge;
 			chip.AddClass( _tones.ContainsKey( group ) ? SBPageActions.Tone( _tones[group] ) : "info" );
@@ -171,7 +171,7 @@ public sealed class SBRecordBrowser : Sandbox.UI.Panel
 		}
 		var heading = Option( "events" );
 		if ( heading == "" ) return;
-		SectionHeader.Add( _inspector, heading );
+		SuperuserSectionHeader.Add( _inspector, heading );
 		var list = _inspector.AddChild<Sandbox.UI.Panel>( "file-events superuser-scroll" );
 		list.CanDragScroll = false;
 		Events( list, _selected );
@@ -180,8 +180,8 @@ public sealed class SBRecordBrowser : Sandbox.UI.Panel
 	void Events( Sandbox.UI.Panel list, string id )
 	{
 		var hub = SBHub.Find();
-		if ( hub is null ) { EmptyState.Add( list, "Host disconnected." ); return; }
-		EmptyState.Add( list, "" ).Loading( true );
+		if ( hub is null ) { SuperuserEmptyState.Add( list, "Host disconnected." ); return; }
+		SuperuserEmptyState.Add( list, "" ).Loading( true );
 		System.Action<JsonObject> done = reply =>
 		{
 			if ( !list.IsValid() || list.IsDeleting || id != _selected || !_table.Current() ) return;
@@ -189,13 +189,13 @@ public sealed class SBRecordBrowser : Sandbox.UI.Panel
 			var error = Read( reply, "error" );
 			if ( error != "" )
 			{
-				EmptyState.Add( list, error );
+				SuperuserEmptyState.Add( list, error );
 				System.Action retry = () => { if ( _table.Current() ) { list.DeleteChildren( true ); Events( list, id ); } };
-				EmptyState.Action( list, SuperuserLocale.Text( "Retry" ), retry );
+				SuperuserEmptyState.Action( list, SuperuserLocale.Text( "Retry" ), retry );
 				return;
 			}
 			var items = reply["rows"] as JsonArray;
-			if ( items.Count == 0 ) EmptyState.Add( list, SuperuserLocale.Text( "Nothing here yet" ) );
+			if ( items.Count == 0 ) SuperuserEmptyState.Add( list, SuperuserLocale.Text( "Nothing here yet" ) );
 			var enabled = _table.CanJump();
 			foreach ( var item in items ) Event( list, item as JsonObject, id, enabled );
 		};

@@ -11,11 +11,11 @@ public sealed class SuperuserMenuFakeLogs
 	const int MostEntries = 2000;
 	const int MadeUpLines = 60;
 
-	List<SuperuserMenuLogEntry> _audit = new List<SuperuserMenuLogEntry>();
-	List<SuperuserMenuLogEntry> _connections = new List<SuperuserMenuLogEntry>();
-	List<SuperuserMenuLogEntry> _kills = new List<SuperuserMenuLogEntry>();
-	List<SuperuserMenuLogEntry> _spawns = new List<SuperuserMenuLogEntry>();
-	List<SuperuserMenuLogEntry> _tools = new List<SuperuserMenuLogEntry>();
+	List<SuperuserLogLine> _audit = new List<SuperuserLogLine>();
+	List<SuperuserLogLine> _connections = new List<SuperuserLogLine>();
+	List<SuperuserLogLine> _kills = new List<SuperuserLogLine>();
+	List<SuperuserLogLine> _spawns = new List<SuperuserLogLine>();
+	List<SuperuserLogLine> _tools = new List<SuperuserLogLine>();
 	List<string> _reasons = new List<string> { "ban evasion", "cheating: aimbot", "prop spam", "mic spam", "racism in voice", "griefing builds", "exploiting the physgun", "harassing players" };
 	int _nextId = 1;
 	int _seed = 12345;
@@ -90,9 +90,9 @@ public sealed class SuperuserMenuFakeLogs
 		}
 	}
 
-	SuperuserMenuLogEntry Line( long at, string actorId, string actor, string targetId, string target, string command, string text, string outcome )
+	SuperuserLogLine Line( long at, string actorId, string actor, string targetId, string target, string command, string text, string outcome )
 	{
-		var entry = new SuperuserMenuLogEntry();
+		var entry = new SuperuserLogLine();
 		entry.Id = "e" + (_nextId++);
 		entry.AtTicks = at;
 		entry.ActorSteamId = actorId;
@@ -151,7 +151,7 @@ public sealed class SuperuserMenuFakeLogs
 		page.State = "ok";
 	}
 
-	List<SuperuserMenuLogEntry> Source( string kind )
+	List<SuperuserLogLine> Source( string kind )
 	{
 		switch ( kind )
 		{
@@ -164,7 +164,7 @@ public sealed class SuperuserMenuFakeLogs
 		return null;
 	}
 
-	static bool Matches( SuperuserMenuLogEntry entry, SuperuserMenuLogQuery query )
+	static bool Matches( SuperuserLogLine entry, SuperuserMenuLogQuery query )
 	{
 		if ( query.Command != "" && entry.Command != query.Command ) return false;
 		if ( query.Outcome != "" && SuperuserMenuLogQuery.OutcomeGroup( entry.Outcome ) != query.Outcome ) return false;

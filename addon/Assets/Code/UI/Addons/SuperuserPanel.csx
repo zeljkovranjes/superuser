@@ -69,7 +69,7 @@ public class SuperuserPanel : Sandbox.UI.Panel
 			return;
 		}
 		DeleteChildren( true );
-		EmptyState.Add( this, SuperuserLocale.Text( "This part of the addon failed. The console says why." ) );
+		SuperuserEmptyState.Add( this, SuperuserLocale.Text( "This part of the addon failed. The console says why." ) );
 	}
 
 	// ---- The server
@@ -143,12 +143,12 @@ public class SuperuserPanel : Sandbox.UI.Panel
 	public Sandbox.UI.Panel Card( Sandbox.UI.Panel parent, string title )
 	{
 		var card = parent.AddChild<Sandbox.UI.Panel>( "sb-stack sb-card" );
-		if ( !string.IsNullOrEmpty( title ) ) SectionHeader.Add( card, title );
+		if ( !string.IsNullOrEmpty( title ) ) SuperuserSectionHeader.Add( card, title );
 		return card;
 	}
 
 	/// <summary>A small heading.</summary>
-	public Sandbox.UI.Panel Heading( Sandbox.UI.Panel parent, string text ) => SectionHeader.Add( parent, text ?? "" );
+	public Sandbox.UI.Panel Heading( Sandbox.UI.Panel parent, string text ) => SuperuserSectionHeader.Add( parent, text ?? "" );
 
 	/// <summary>Plain text. Change it with the label's Text.</summary>
 	public Sandbox.UI.Label Text( Sandbox.UI.Panel parent, string text )
@@ -163,21 +163,21 @@ public class SuperuserPanel : Sandbox.UI.Panel
 	{
 		var text = new Sandbox.UI.Label( value ?? "" );
 		text.Tokenize = false;
-		parent.AddChild( new MetricStrip() ).AddMetric( label ?? "", text );
+		parent.AddChild( new SuperuserMetricStrip() ).AddMetric( label ?? "", text );
 		return text;
 	}
 
 	/// <summary>A small coloured label. <paramref name="tone"/>: ok, info, warn, error or muted.</summary>
-	public Sandbox.UI.Panel Badge( Sandbox.UI.Panel parent, string text, string tone ) => StatusBadge.Add( parent, text ?? "", tone ?? "muted" );
+	public Sandbox.UI.Panel Badge( Sandbox.UI.Panel parent, string text, string tone ) => SuperuserStatusBadge.Add( parent, text ?? "", tone ?? "muted" );
 
 	/// <summary>What to show when there is nothing to list.</summary>
-	public Sandbox.UI.Panel Empty( Sandbox.UI.Panel parent, string text ) => EmptyState.Add( parent, text ?? "" );
+	public Sandbox.UI.Panel Empty( Sandbox.UI.Panel parent, string text ) => SuperuserEmptyState.Add( parent, text ?? "" );
 
 	/// <summary>A button. <paramref name="style"/>: primary, secondary, ghost or destructive.</summary>
 	public SuperuserButton Button( Sandbox.UI.Panel parent, string text, string style, System.Action clicked ) => parent.AddChild( new SuperuserButton( text ?? "", style ?? "secondary", SuperuserAddonMount.Guard( this, clicked ) ) );
 
 	/// <summary>A one-line text field. Read its Text.</summary>
-	public SuperuserTextField Field( Sandbox.UI.Panel parent, string placeholder, int maximumLength ) => SearchInput.Plain( parent, placeholder ?? "", "", Math.Clamp( maximumLength, 1, 4096 ) );
+	public SuperuserTextField Field( Sandbox.UI.Panel parent, string placeholder, int maximumLength ) => SuperuserSearchInput.Plain( parent, placeholder ?? "", "", Math.Clamp( maximumLength, 1, 4096 ) );
 
 	/// <summary>A switch with a label. Read its Value, or change it with Set( on, false ).</summary>
 	public SuperuserToggle Toggle( Sandbox.UI.Panel parent, string label, bool on, System.Action<bool> changed )

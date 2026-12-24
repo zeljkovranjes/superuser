@@ -38,7 +38,6 @@ public sealed class SBShapeRange : Sandbox.UI.Panel
 	}
 
 	float Pointer => Math.Clamp( MousePosition.y / MathF.Max( Box.Rect.Height, 1f ), 0f, 1f );
-	public override bool WantsDrag => true;
 
 	protected override void OnMouseDown( Sandbox.UI.MousePanelEvent e )
 	{

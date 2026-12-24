@@ -45,7 +45,7 @@ public sealed class SUServerSection : SuperuserMenuSection
 		}
 		var say = Group( "Broadcast Announcement", "Everyone on the server reads it in chat." );
 		var line = say.AddChild<Sandbox.UI.Panel>( "net-actions" );
-		_announce = SearchInput.Plain( line, SuperuserLocale.Text( "What to say" ), "", 256 );
+		_announce = SuperuserSearchInput.Plain( line, SuperuserLocale.Text( "What to say" ), "", 256 );
 		System.Action send = Announce;
 		_send = SUNetWords.Button( line, "Send", "primary", send );
 		System.Func<string, bool> keys = key => { if ( key != "enter" && key != "pad_enter" ) return false; Announce(); return true; };
@@ -58,7 +58,7 @@ public sealed class SUServerSection : SuperuserMenuSection
 		_maps.SearchById = true;
 		System.Action<string> picked = map => { _map.Text = map; };
 		_maps.Changed = picked;
-		_map = SearchInput.Plain( choose, "facepunch.flatgrass", SuperuserLocale.Text( "Any published map, as org.map" ), 65 );
+		_map = SuperuserSearchInput.Plain( choose, "facepunch.flatgrass", SuperuserLocale.Text( "Any published map, as org.map" ), 65 );
 		System.Action change = ChangeMap;
 		_change = SUNetWords.Button( choose, "Change Map", "destructive", change );
 		_mapWhy = SUNetWords.Text( maps, "", "net-hint hidden" );
@@ -78,7 +78,7 @@ public sealed class SUServerSection : SuperuserMenuSection
 
 	Sandbox.UI.Panel Group( string title, string about )
 	{
-		SectionHeader.Add( _body, SuperuserLocale.Text( title ) );
+		SuperuserSectionHeader.Add( _body, SuperuserLocale.Text( title ) );
 		var group = _body.AddChild<Sandbox.UI.Panel>( "net-group" );
 		SUNetWords.Text( group, about, "net-hint" );
 		return group;

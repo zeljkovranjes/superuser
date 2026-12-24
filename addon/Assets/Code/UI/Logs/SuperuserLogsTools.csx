@@ -4,7 +4,7 @@ public sealed class SuperuserLogsTools
 	SuperuserLogsSection _logs;
 	Sandbox.UI.Panel _origin;
 	SuperuserTableRowView _view;
-	SuperuserMenuLogEntry _entry;
+	SuperuserLogLine _entry;
 	SuperuserIconButton _mark;
 	SuperuserButton _group;
 	Sandbox.UI.Panel _branch;
@@ -59,7 +59,7 @@ public sealed class SuperuserLogsTools
 		right.AddChild( new SuperuserIconButton( "copy", SuperuserLocale.Text( "Copy this entry" ), "", copy ) );
 	}
 
-	public void Bind( SuperuserMenuLogEntry entry, bool expanded, bool badge, bool canManage, bool canWatch )
+	public void Bind( SuperuserLogLine entry, bool expanded, bool badge, bool canManage, bool canWatch )
 	{
 		_entry = entry;
 		_view.GetChild( 1, false ).SetClass( "module-link", entry.Kind == "anticheat" && entry.ActorSteamId == "" && SuperuserLogDetail.CanOpenCheck( SuperuserMenuSections.Root( _origin ) ) );
@@ -111,7 +111,7 @@ public sealed class SuperuserLogsTools
 	}
 
 	// Audit targets and flagged players are the subject, not the staff member who took the action.
-	public static bool ClipTarget( SuperuserMenuLogEntry entry ) => entry.TargetSteamId != "" && (entry.Command != "" || entry.ActorSteamId == "");
+	public static bool ClipTarget( SuperuserLogLine entry ) => entry.TargetSteamId != "" && (entry.Command != "" || entry.ActorSteamId == "");
 
 	public void ClipAccess( bool canManage )
 	{
@@ -146,7 +146,7 @@ public sealed class SuperuserLogsTools
 
 	void Copy()
 	{
-		var entries = new List<SuperuserMenuLogEntry> { _entry };
+		var entries = new List<SuperuserLogLine> { _entry };
 		SuperuserLogActions.Copy( _origin, entries );
 	}
 

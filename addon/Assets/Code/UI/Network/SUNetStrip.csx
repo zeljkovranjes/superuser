@@ -14,12 +14,12 @@ public sealed class SUNetStrip : Sandbox.UI.Panel
 	{
 		_section = section;
 		AddClass( "net-strip" );
-		_state = StatusBadge.Add( this, "", "pending" );
+		_state = SuperuserStatusBadge.Add( this, "", "pending" );
 		_name = SuperuserText.Clip( AddChild( new Sandbox.UI.Label( "", "net-strip-name" ) ) );
 		_why = SuperuserText.Clip( AddChild( new Sandbox.UI.Label( "", "net-strip-why" ) ) );
-		_waiting = StatusBadge.Add( this, "", "warn" );
+		_waiting = SuperuserStatusBadge.Add( this, "", "warn" );
 		_waiting.Tooltip = SuperuserLocale.Text( "Changes made here that the network hasn't heard of yet. They are kept through a restart." );
-		_mode = StatusBadge.Add( this, "", "muted" );
+		_mode = SuperuserStatusBadge.Add( this, "", "muted" );
 		_poll = AddChild( new Sandbox.UI.Label( "", "net-strip-poll" ) );
 		_poll.Tooltip = SuperuserLocale.Text( "How often this server asks for news. A change made here is sent at once." );
 		System.Action sync = () => { _section.Run( "network sync", "" ); };

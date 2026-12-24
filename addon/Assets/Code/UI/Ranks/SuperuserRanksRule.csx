@@ -207,7 +207,7 @@ public sealed class SuperuserRankRuleRow : Sandbox.UI.Panel
 		var heading = label.AddChild<Sandbox.UI.Panel>( "rule-heading" );
 		name.Parent = heading;
 		System.Action edit = Edit;
-		_source = TagPill.Add( heading, "", "", edit );
+		_source = SuperuserTagPill.Add( heading, "", "", edit );
 		if ( setting.Description != "" ) label.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( setting.Description ), "settings-description" ) );
 		_unlimited = SuperuserRanksGameplay.Unlimited( rank, setting );
 		if ( _unlimited )
@@ -289,7 +289,7 @@ public sealed class SuperuserRankRuleRow : Sandbox.UI.Panel
 		if ( _unlimited )
 		{
 			var why = SuperuserLocale.Text( rank.Id == SuperuserRanksRules.Owner ? "Owner default" : "Excluded rank" );
-			TagPill.Set( _source, why, "" );
+			SuperuserTagPill.Set( _source, why, "" );
 			_words = (_section.Title + " " + why).ToLowerInvariant();
 			return true;
 		}
@@ -297,7 +297,7 @@ public sealed class SuperuserRankRuleRow : Sandbox.UI.Panel
 		_own = setting.Override( _rank ) is not null;
 		var source = _own ? _rank : _inherited;
 		var label = SuperuserRanksGameplay.SourceLabel( _context, _rank, source );
-		TagPill.Set( _source, label, _own ? "config" : "" );
+		SuperuserTagPill.Set( _source, label, _own ? "config" : "" );
 		_item.Row.SetClass( "is-modified", _own );
 		var value = SuperuserRanksGameplay.ValueAt( setting, source );
 		_words = (_section.Title + " " + SuperuserLocale.Text( _section.Title ) + " " + source + " " + label + " "

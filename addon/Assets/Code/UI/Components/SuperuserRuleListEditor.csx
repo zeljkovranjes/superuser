@@ -1,5 +1,5 @@
 /// <summary>One tab's saved items and optional catalog. The owner supplies the filtered set of tabs.</summary>
-public sealed class RuleListTab
+public sealed class SuperuserRuleListTab
 {
 	public string Id;
 	public string Label;
@@ -30,10 +30,10 @@ public sealed class RuleListTab
 }
 
 /// <summary>Inline rules. The host publishes the new list after an edit, including edits made by other staff.</summary>
-public sealed class RuleListEditor : Sandbox.UI.Panel
+public sealed class SuperuserRuleListEditor : Sandbox.UI.Panel
 {
-	List<RuleListTab> _tabs = new List<RuleListTab>();
-	RuleListTab _active;
+	List<SuperuserRuleListTab> _tabs = new List<SuperuserRuleListTab>();
+	SuperuserRuleListTab _active;
 	Sandbox.UI.Panel _nav;
 	SuperuserSegmented _bar;
 	SuperuserButton _reset;
@@ -55,7 +55,7 @@ public sealed class RuleListEditor : Sandbox.UI.Panel
 	public System.Action<string, string, bool> Edit;
 	public System.Action<string> Reset;
 
-	public RuleListEditor( Sandbox.UI.Panel header )
+	public SuperuserRuleListEditor( Sandbox.UI.Panel header )
 	{
 		AddClass( "rule-lists superuser-list-editor" );
 		System.Action reset = () => { Reset( _active.Id ); };
@@ -71,13 +71,13 @@ public sealed class RuleListEditor : Sandbox.UI.Panel
 		_input.Picked = pick;
 		System.Action add = () => { AddEntry( _input.Text ); };
 		_add = controls.AddChild( new SuperuserButton( SuperuserLocale.Text( "Add" ), "secondary rule-add", add ) );
-		_filter = SearchInput.Plain( controls, SuperuserLocale.Text( "Filter..." ), "", SuperuserSettingDefinition.MaximumBlocklistItemLength );
+		_filter = SuperuserSearchInput.Plain( controls, SuperuserLocale.Text( "Filter..." ), "", SuperuserSettingDefinition.MaximumBlocklistItemLength );
 		_filter.AddClass( "rule-filter" );
 		_grid = AddChild<Sandbox.UI.Panel>( "list-items" );
-		_empty = EmptyState.Add( this, "" );
+		_empty = SuperuserEmptyState.Add( this, "" );
 	}
 
-	public void SetTabs( List<RuleListTab> tabs )
+	public void SetTabs( List<SuperuserRuleListTab> tabs )
 	{
 		var same = _tabs.Count == tabs.Count;
 		for ( int i = 0; same && i < tabs.Count; i++ ) same = tabs[i] == _tabs[i];
@@ -120,7 +120,7 @@ public sealed class RuleListEditor : Sandbox.UI.Panel
 		}
 	}
 
-	public void Refresh( RuleListTab tab, string value )
+	public void Refresh( SuperuserRuleListTab tab, string value )
 	{
 		if ( tab.Items == value ) return;
 		tab.Read( value );

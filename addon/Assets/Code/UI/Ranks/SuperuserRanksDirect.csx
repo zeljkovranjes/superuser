@@ -34,7 +34,7 @@ public sealed class SuperuserRanksDirect : Sandbox.UI.Panel
 		_context = context;
 		_access = context.Data.LogAccessVersion;
 		AddClass( "ranks-direct" );
-		_empty = EmptyState.Add( this, SuperuserLocale.Text( "Select a player" ) );
+		_empty = SuperuserEmptyState.Add( this, SuperuserLocale.Text( "Select a player" ) );
 		BuildContent();
 	}
 

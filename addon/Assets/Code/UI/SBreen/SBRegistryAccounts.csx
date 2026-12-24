@@ -11,7 +11,7 @@ public sealed class SBRegistryAccounts : Sandbox.UI.Panel
 		if ( view == "audit" )
 		{
 			AddClass( "mod-column mod-scroll superuser-scroll" );
-			SectionHeader.Add( this, "Immutable registry audit log  ·  UTC" );
+			SuperuserSectionHeader.Add( this, "Immutable registry audit log  ·  UTC" );
 			Audit( this, rows );
 			return;
 		}
@@ -48,15 +48,15 @@ public sealed class SBRegistryAccounts : Sandbox.UI.Panel
 	static void Role( Sandbox.UI.Panel parent, JsonObject user )
 	{
 		var role = Text( user, "role" );
-		if ( role == "admin" || role == "moderator" ) StatusBadge.Add( parent, role == "admin" ? "Admin" : "Moderator", "info" );
+		if ( role == "admin" || role == "moderator" ) SuperuserStatusBadge.Add( parent, role == "admin" ? "Admin" : "Moderator", "info" );
 	}
 
 	static void Scope( Sandbox.UI.Panel parent, JsonObject user )
 	{
 		var scope = Text( user, "scope" );
-		if ( scope == "publish" ) StatusBadge.Add( parent, "Publish", "warn" );
-		else if ( scope == "full" ) StatusBadge.Add( parent, "Full", "error" );
-		else StatusBadge.Add( parent, "Clear", "ok" );
+		if ( scope == "publish" ) SuperuserStatusBadge.Add( parent, "Publish", "warn" );
+		else if ( scope == "full" ) SuperuserStatusBadge.Add( parent, "Full", "error" );
+		else SuperuserStatusBadge.Add( parent, "Clear", "ok" );
 	}
 
 	void Account( Sandbox.UI.Panel body, JsonObject user, int index, bool users )
@@ -96,7 +96,7 @@ public sealed class SBRegistryAccounts : Sandbox.UI.Panel
 		_selected = row;
 		row.AddClass( "selected" );
 		_inspector.DeleteChildren( true );
-		EmptyState.Add( _inspector, "Loading history…" ).Loading( true );
+		SuperuserEmptyState.Add( _inspector, "Loading history…" ).Loading( true );
 		System.Action<JsonObject> received = reply =>
 		{
 			_inspector.DeleteChildren( true );
@@ -128,11 +128,11 @@ public sealed class SBRegistryAccounts : Sandbox.UI.Panel
 		if ( scope != "" )
 		{
 			var expires = SuperuserMenuHostRows.Long( user, "expires" );
-			SectionHeader.Add( scroll, scope == "full" ? "Full Registry Ban" : "Publish Ban" );
+			SuperuserSectionHeader.Add( scroll, scope == "full" ? "Full Registry Ban" : "Publish Ban" );
 			SBRegistryRow.Plain( scroll, "mod-copy", expires == 0 ? "Permanent" : "Expires " + SuperuserUtc.Text( expires ) + " UTC" );
 			SBRegistryRow.Plain( scroll, "mod-copy mod-reason", Text( user, "reason" ) ).Selectable = true;
 		}
-		SectionHeader.Add( scroll, "Moderation history  ·  UTC" );
+		SuperuserSectionHeader.Add( scroll, "Moderation history  ·  UTC" );
 		if ( history.Count == 0 ) SBRegistryRow.Plain( scroll, "mod-copy", "No previous actions." );
 		else Audit( scroll, history );
 		var footer = _inspector.AddChild<Sandbox.UI.Panel>( "mod-line mod-footer" );
@@ -171,7 +171,7 @@ public sealed class SBRegistryAccounts : Sandbox.UI.Panel
 		var time = SuperuserUtc.Text( SuperuserMenuHostRows.Long( item, "time" ) );
 		SBRegistryRow.Plain( line, "mod-id", time );
 		SBRegistryRow.Plain( line, "mod-name", Text( item, "actor" ) );
-		StatusBadge.Add( line, action.Replace( "_", " " ), Tone( action ) );
+		SuperuserStatusBadge.Add( line, action.Replace( "_", " " ), Tone( action ) );
 		if ( _owner.Admin && SuperuserMenuHostRows.Bool( item, "reversible" ) )
 		{
 			System.Action reverse = () => _owner.Change( "reverse", Text( item, "id" ), action + "  ·  " + target + "\n" + time + " UTC" );

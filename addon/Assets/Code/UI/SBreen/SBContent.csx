@@ -116,7 +116,7 @@ public sealed class SBContent : Sandbox.UI.Panel
 	{
 		if ( !HasTool( key ) ) return;
 		System.Action apply = () => Wrap( left, right, hint );
-		FilterChip.Add( _bar, caption, "", apply );
+		SuperuserFilterChip.Add( _bar, caption, "", apply );
 	}
 
 	void Wrap( string left, string right, string hint )
@@ -136,8 +136,8 @@ public sealed class SBContent : Sandbox.UI.Panel
 		var domain = SBWebPolicy.Host( url );
 		var card = AddChild<Sandbox.UI.Panel>( "sb-site" );
 		SBRegistryRow.Plain( card, "sb-copy sb-bold", _node.Arg( "fallbackTitle", 1, "Website" ) );
-		if ( domain == "" ) { StatusBadge.Add( card, "Requires a public HTTPS address", "warn" ); return; }
-		StatusBadge.Add( card, _preview ? "Preview only" : "External content", "warn" );
+		if ( domain == "" ) { SuperuserStatusBadge.Add( card, "Requires a public HTTPS address", "warn" ); return; }
+		SuperuserStatusBadge.Add( card, _preview ? "Preview only" : "External content", "warn" );
 		SBRegistryRow.Plain( card, "sb-copy", _node.Arg( "fallbackText", 2, "Open this site only if you trust its address." ) );
 		SBRegistryRow.Plain( card, "sb-code", url );
 		var actions = card.AddChild<Sandbox.UI.Panel>( "sb-site-actions" );
@@ -149,7 +149,7 @@ public sealed class SBContent : Sandbox.UI.Panel
 			System.Action open = () => { SBWebAccess.Prompt( this, url ); };
 			actions.AddChild( new SuperuserButton( "Open site", "ghost", open ) );
 		}
-		else StatusBadge.Add( actions, "Not trusted", "warn" );
+		else SuperuserStatusBadge.Add( actions, "Not trusted", "warn" );
 		SBRich.Copy( actions, "Copy URL", url, false );
 	}
 

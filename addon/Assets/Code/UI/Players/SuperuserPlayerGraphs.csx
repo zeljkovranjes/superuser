@@ -147,7 +147,7 @@ public static class SuperuserPlayerGraphs
 		{
 			into.SetClass( "high", score >= alert );
 			into.SetClass( "suspect", score > 0 && score < alert );
-			StatusBadge.Add( head, SuperuserLocale.Text( score >= alert ? "High risk" : score > 0 ? "Suspicious" : "Clean" ), tone );
+			SuperuserStatusBadge.Add( head, SuperuserLocale.Text( score >= alert ? "High risk" : score > 0 ? "Suspicious" : "Clean" ), tone );
 		}
 		else head.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Ban-evasion risk" ) ) ).AddClass( "profile-card-title" );
 		var val = head.AddChild( new Sandbox.UI.Label( (score <= 100 ? score + " / 100" : score.ToString()) + "   Alert " + alert ) );

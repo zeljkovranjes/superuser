@@ -31,9 +31,9 @@ public sealed class SUNetInspect : Sandbox.UI.Panel
 			_metrics[name] = SuperuserText.Clip( cell.AddChild( new Sandbox.UI.Label( "…", "net-metric-value" ) ) );
 		}
 		var body = card.AddChild<Sandbox.UI.Panel>( "net-drawer-body superuser-scroll" );
-		SectionHeader.Add( body, SuperuserLocale.Text( "Players" ) );
+		SuperuserSectionHeader.Add( body, SuperuserLocale.Text( "Players" ) );
 		_players = body.AddChild<Sandbox.UI.Panel>( "net-drawer-list" );
-		SectionHeader.Add( body, SuperuserLocale.Text( "Modules" ) );
+		SuperuserSectionHeader.Add( body, SuperuserLocale.Text( "Modules" ) );
 		_modules = body.AddChild<Sandbox.UI.Panel>( "net-drawer-pills" );
 		var foot = card.AddChild<Sandbox.UI.Panel>( "net-actions" );
 		System.Action manage = () => { _tab.Manage( _id ); };
@@ -86,7 +86,7 @@ public sealed class SUNetInspect : Sandbox.UI.Panel
 			if ( modules[i] is JsonArray module && module.Count == 4 )
 			{
 				var on = SUNetJson.LongOf( module[3] ) == 1;
-				StatusBadge.Add( _modules, SUNetJson.TextOf( module[1] ) + (on ? "" : " · " + SuperuserLocale.Text( "off" )), on ? "ok" : "muted" );
+				SuperuserStatusBadge.Add( _modules, SUNetJson.TextOf( module[1] ) + (on ? "" : " · " + SuperuserLocale.Text( "off" )), on ? "ok" : "muted" );
 			}
 		if ( modules.Count == 0 ) SUNetWords.Text( _modules, "No modules are installed.", "net-hint" );
 	}

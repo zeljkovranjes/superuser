@@ -27,7 +27,7 @@ public sealed class SBRecordPart : Sandbox.UI.Panel
 		_chevron = SuperuserIcons.Add( head, "chevron-right" );
 		SuperuserIcons.Add( head, Icon( Variant ) ).AddClass( "record-icon" );
 		SuperuserText.Clip( head.AddChild( new Sandbox.UI.Label( Variant.Title, "record-name" ) ) );
-		StatusBadge.Add( head, Variant.Trigger, "muted" );
+		SuperuserStatusBadge.Add( head, Variant.Trigger, "muted" );
 		var controls = bar.AddChild<Sandbox.UI.Panel>( "record-controls" );
 		System.Action up = () => { editor.Move( this, -1 ); };
 		System.Action down = () => { editor.Move( this, 1 ); };

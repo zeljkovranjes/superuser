@@ -21,7 +21,7 @@ public sealed class SBStudioPickerOption : Sandbox.UI.Panel
 		_description = SuperuserText.Clip( copy.AddChild( new Sandbox.UI.Label( "", "picker-description" ) ) );
 		_name.Tokenize = false;
 		_description.Tokenize = false;
-		_group = StatusBadge.Add( this, "", "muted" );
+		_group = SuperuserStatusBadge.Add( this, "", "muted" );
 		System.Action play = () => picker.PreviewSound( _path );
 		_play = AddChild( new SuperuserButton( SuperuserLocale.Text( "Play" ), "ghost", play ) );
 		_play.AcceptsFocus = false;

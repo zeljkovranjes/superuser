@@ -305,7 +305,7 @@ public sealed class SBCombatPulls
 	public const int MaxEngagements = 512;
 	public const int MaxSummaries = 1024;
 
-	sealed class PendingPull
+	sealed class SBPendingPull
 	{
 		public double OpenedAt;
 		public double HitTime;
@@ -357,14 +357,14 @@ public sealed class SBCombatPulls
 		}
 	}
 
-	sealed class ShooterState
+	sealed class SBShooterState
 	{
 		public string LastWeapon = "";
 		public double LastShotAt = -1000.0;
 		public bool LastWasKill;
 	}
 
-	sealed class EngageState
+	sealed class SBEngageState
 	{
 		public string Attacker = "";
 		public string Victim = "";
@@ -372,13 +372,13 @@ public sealed class SBCombatPulls
 		public double LastAt;
 	}
 
-	List<PendingPull> _pending = new List<PendingPull>();
-	List<PendingPull> _pendingPool = new List<PendingPull>( 64 );
-	Dictionary<string, List<PendingPull>> _byShooter = new Dictionary<string, List<PendingPull>>();
+	List<SBPendingPull> _pending = new List<SBPendingPull>();
+	List<SBPendingPull> _pendingPool = new List<SBPendingPull>( 64 );
+	Dictionary<string, List<SBPendingPull>> _byShooter = new Dictionary<string, List<SBPendingPull>>();
 	List<SBCombatPull> _ready = new List<SBCombatPull>();
 	int _readyHead;
-	Dictionary<string, ShooterState> _shooters = new Dictionary<string, ShooterState>();
-	Dictionary<string, EngageState> _engagements = new Dictionary<string, EngageState>();
+	Dictionary<string, SBShooterState> _shooters = new Dictionary<string, SBShooterState>();
+	Dictionary<string, SBEngageState> _engagements = new Dictionary<string, SBEngageState>();
 	Dictionary<string, double> _contact = new Dictionary<string, double>();
 	Dictionary<string, SBCombatSummary> _summaryMap = new Dictionary<string, SBCombatSummary>();
 	List<string> _summaryOrder = new List<string>();
@@ -396,17 +396,17 @@ public sealed class SBCombatPulls
 
 	bool Hidden( string id ) => !string.IsNullOrEmpty( id ) && HiddenIds.Count > 0 && HiddenIds.Contains( id );
 
-	PendingPull RentPending()
+	SBPendingPull RentPending()
 	{
 		var last = _pendingPool.Count - 1;
-		if ( last < 0 ) return new PendingPull();
+		if ( last < 0 ) return new SBPendingPull();
 		var p = _pendingPool[last];
 		_pendingPool.RemoveAt( last );
 		p.Reset();
 		return p;
 	}
 
-	void ReturnPending( PendingPull p )
+	void ReturnPending( SBPendingPull p )
 	{
 		if ( _pendingPool.Count < 256 ) _pendingPool.Add( p );
 	}
@@ -541,16 +541,16 @@ public sealed class SBCombatPulls
 			|| tok == "mine" || tok == "claymore" || tok == "slam";
 	}
 
-	ShooterState Shooter( string id )
+	SBShooterState Shooter( string id )
 	{
 		if ( _shooters.ContainsKey( id ) ) return _shooters[id];
 		if ( _shooters.Count >= MaxShooters ) _shooters.Clear();
-		var state = new ShooterState();
+		var state = new SBShooterState();
 		_shooters[id] = state;
 		return state;
 	}
 
-	bool ComputeOpening( ShooterState state, string weaponId, double now )
+	bool ComputeOpening( SBShooterState state, string weaponId, double now )
 	{
 		var opening = state.LastShotAt < -500.0
 			|| state.LastWeapon != weaponId
@@ -584,11 +584,11 @@ public sealed class SBCombatPulls
 		if ( drop is not null ) foreach ( var k in drop ) _contact.Remove( k );
 	}
 
-	void AddPending( PendingPull p )
+	void AddPending( SBPendingPull p )
 	{
 		if ( _pending.Count >= MaxPending ) FinalizeIndex( 0 );
 		_pending.Add( p );
-		if ( !_byShooter.ContainsKey( p.Shooter ) ) _byShooter[p.Shooter] = new List<PendingPull>( 4 );
+		if ( !_byShooter.ContainsKey( p.Shooter ) ) _byShooter[p.Shooter] = new List<SBPendingPull>( 4 );
 		_byShooter[p.Shooter].Add( p );
 	}
 
@@ -682,7 +682,7 @@ public sealed class SBCombatPulls
 			TouchContact( victim, now );
 		}
 
-		PendingPull target = null;
+		SBPendingPull target = null;
 		var list = _byShooter.ContainsKey( shooter ) ? _byShooter[shooter] : null;
 
 		if ( list is not null )
@@ -782,7 +782,7 @@ public sealed class SBCombatPulls
 			TouchContact( victim, now );
 
 			// Attach kill to matching pending pull WITHOUT closing it, so a trailing Fired still joins.
-			PendingPull match = null;
+			SBPendingPull match = null;
 			var list = _byShooter.ContainsKey( killer ) ? _byShooter[killer] : null;
 			if ( list is not null )
 			{
@@ -857,7 +857,7 @@ public sealed class SBCombatPulls
 		}
 		if ( _engagements.Count >= MaxEngagements ) PruneEngagements( now );
 		if ( _engagements.Count >= MaxEngagements ) _engagements.Clear();
-		_engagements[key] = new EngageState { Attacker = attacker, Victim = victim, StartAt = now, LastAt = now };
+		_engagements[key] = new SBEngageState { Attacker = attacker, Victim = victim, StartAt = now, LastAt = now };
 	}
 
 	double ConsumeEngagement( string attacker, string victim, double now )
@@ -921,7 +921,7 @@ public sealed class SBCombatPulls
 		FinalizePull( p );
 	}
 
-	void FinalizePull( PendingPull p )
+	void FinalizePull( SBPendingPull p )
 	{
 		if ( _byShooter.ContainsKey( p.Shooter ) )
 		{
@@ -1127,7 +1127,7 @@ public sealed class SBCombatPulls
 		_contact.Remove( playerId );
 		if ( _byShooter.ContainsKey( playerId ) )
 		{
-			var list = new List<PendingPull>( _byShooter[playerId] );
+			var list = new List<SBPendingPull>( _byShooter[playerId] );
 			for ( int i = 0; i < list.Count; i++ )
 			{
 				_pending.Remove( list[i] );

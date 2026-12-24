@@ -8,7 +8,7 @@ public sealed class SBStatMetric
 	string _unit;
 	double _shown = double.NaN;
 
-	public SBStatMetric( MetricStrip strip, string label, string expression )
+	public SBStatMetric( SuperuserMetricStrip strip, string label, string expression )
 	{
 		_unit = label.EndsWith( " (s)" ) ? "s" : "";
 		if ( _unit != "" ) label = label.Substring( 0, label.Length - 4 );

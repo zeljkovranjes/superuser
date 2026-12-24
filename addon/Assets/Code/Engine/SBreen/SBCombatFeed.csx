@@ -10,7 +10,7 @@ public sealed class SBCombatFeed
 	const int MaxSummaryChunksPerTick = 6;
 	const int EyeRingSize = 16;
 
-	sealed class EyeTrack
+	sealed class SBEyeTrack
 	{
 		public Guid BodyId;
 		public double[] Times = new double[16];
@@ -21,7 +21,7 @@ public sealed class SBCombatFeed
 
 	SuperuserHost _host;
 	SBCombatPulls _pulls = new SBCombatPulls();
-	Dictionary<string, EyeTrack> _eyes = new Dictionary<string, EyeTrack>();
+	Dictionary<string, SBEyeTrack> _eyes = new Dictionary<string, SBEyeTrack>();
 	HashSet<string> _seenOnline = new HashSet<string>();
 	List<string> _gone = new List<string>();
 	List<SBCombatPull> _chunk = new List<SBCombatPull>( MaxChunk );
@@ -64,11 +64,11 @@ public sealed class SBCombatFeed
 			if ( body is null || !body.IsValid() || body.IsDestroyed ) continue;
 			var controller = body.Components.GetInDescendantsOrSelf<PlayerController>();
 			if ( controller is null || !controller.IsValid() ) continue;
-			EyeTrack track;
+			SBEyeTrack track;
 			if ( !_eyes.ContainsKey( id ) )
 			{
 				if ( _eyes.Count >= SBCombatPulls.MaxShooters ) _eyes.Clear();
-				track = new EyeTrack { BodyId = body.Id };
+				track = new SBEyeTrack { BodyId = body.Id };
 				_eyes[id] = track;
 			}
 			else

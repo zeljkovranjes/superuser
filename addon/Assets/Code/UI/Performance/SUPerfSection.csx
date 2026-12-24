@@ -67,7 +67,7 @@ public sealed class SUPerfSection : SuperuserMenuSection
 		body.StyleSheet.Load( "/Code/UI/Performance/SUPerf.scss" );
 		body.AddClass( "perf-page" );
 		var header = body.AddChild<Sandbox.UI.Panel>( "perf-head" );
-		_health = StatusBadge.Add( header, L( "Sampling" ), "pending" );
+		_health = SuperuserStatusBadge.Add( header, L( "Sampling" ), "pending" );
 		_map = SuperuserText.Clip( header.AddChild( new Sandbox.UI.Label( "", "perf-map" ) ) );
 		System.Action pause = Pause;
 		_pause = header.AddChild( new SuperuserButton( L( "Pause" ), "ghost", pause ) );
@@ -85,7 +85,7 @@ public sealed class SUPerfSection : SuperuserMenuSection
 		System.Action emergency = Emergency;
 		_emergency = header.AddChild( new SuperuserButton( L( "Emergency" ), "ghost", emergency ) );
 		_emergency.AddClass( "perf-hidden" );
-		var cards = body.AddChild( new MetricStrip() );
+		var cards = body.AddChild( new SuperuserMetricStrip() );
 		var names = new string[] { "Tickrate", "Frame time", "Physics", "Entities", "Your game" };
 		for ( int i = 0; i < 5; i++ )
 		{
@@ -299,13 +299,13 @@ public sealed class SUPerfSection : SuperuserMenuSection
 	{
 		_selected = spike;
 		_aside.DeleteChildren( true );
-		SectionHeader.Add( _aside, L( "Spike inspector" ) );
+		SuperuserSectionHeader.Add( _aside, L( "Spike inspector" ) );
 		if ( spike is null ) { _aside.AddChild( new Sandbox.UI.Label( L( "Select a red marker to inspect a frame." ), "perf-copy" ) ); return; }
 		_age = _aside.AddChild( new Sandbox.UI.Label( "", "perf-hitch" ) );
 		UpdateAge();
 		_aside.AddChild( new Sandbox.UI.Label( SUPerfReason.Describe( spike ), "perf-copy" ) );
 		_inspector = _aside.AddChild( new SUPerfContextPanel() );
-		SectionHeader.Add( _inspector, L( "Around that time" ) );
+		SuperuserSectionHeader.Add( _inspector, L( "Around that time" ) );
 		if ( spike["scanOffsetSec"] is null ) { _inspector.AddChild( new Sandbox.UI.Label( L( "Scan unavailable" ), "perf-copy" ) ); return; }
 		_inspector.AddChild( new Sandbox.UI.Label( Format( "Scanned {0} s after the spike", Number( spike, "scanOffsetSec" ).ToString( "F1" ) ), "perf-copy" ) );
 		if ( spike["likelyPile"] is not null ) _inspector.AddChild( new Sandbox.UI.Label( SUPerfReason.Context( spike ), "perf-copy" ) );
@@ -322,7 +322,7 @@ public sealed class SUPerfSection : SuperuserMenuSection
 	{
 		var items = spike[key] as JsonArray;
 		if ( items.Count == 0 ) return;
-		SectionHeader.Add( _inspector, L( title ) );
+		SuperuserSectionHeader.Add( _inspector, L( title ) );
 		foreach ( var item in items )
 		{
 			var name = item["name"].ToString();

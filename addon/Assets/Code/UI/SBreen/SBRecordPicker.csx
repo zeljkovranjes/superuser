@@ -16,11 +16,11 @@ public sealed class SBRecordPicker : Sandbox.UI.Panel
 		modal.Body.RemoveClass( "superuser-scroll" );
 		var picker = modal.Body.AddChild( new SBRecordPicker() );
 		picker.AddClass( "record-picker" );
-		picker._search = SearchInput.Plain( picker, SuperuserLocale.Text( "Search" ) + " " + editor.Owner.Schema.Parts.ToLowerInvariant(), "", 128 );
+		picker._search = SuperuserSearchInput.Plain( picker, SuperuserLocale.Text( "Search" ) + " " + editor.Owner.Schema.Parts.ToLowerInvariant(), "", 128 );
 		picker._list = picker.AddChild<Sandbox.UI.Panel>( "record-catalog superuser-scroll" );
 		picker._list.CanDragScroll = false;
 		foreach ( var variant in editor.Owner.Schema.Variants ) picker.AddOption( editor, modal, variant );
-		picker._empty = EmptyState.Add( picker._list, SuperuserLocale.Text( "No matching entries" ) );
+		picker._empty = SuperuserEmptyState.Add( picker._list, SuperuserLocale.Text( "No matching entries" ) );
 		picker._empty.AddClass( "hidden" );
 		picker._search.Focus();
 	}
@@ -30,7 +30,7 @@ public sealed class SBRecordPicker : Sandbox.UI.Panel
 		if ( !_groups.ContainsKey( variant.Category ) )
 		{
 			var group = _list.AddChild<Sandbox.UI.Panel>( "record-group" );
-			SectionHeader.Add( group, variant.Category );
+			SuperuserSectionHeader.Add( group, variant.Category );
 			_groups[variant.Category] = group;
 		}
 		System.Action choose = () =>
@@ -44,10 +44,10 @@ public sealed class SBRecordPicker : Sandbox.UI.Panel
 		var text = button.AddChild<Sandbox.UI.Panel>( "record-caption" );
 		SuperuserText.Clip( text.AddChild( new Sandbox.UI.Label( variant.Title, "record-name" ) ) );
 		if ( variant.Description != "" ) text.AddChild( new Sandbox.UI.Label( variant.Description, "record-desc" ) );
-		StatusBadge.Add( button, variant.Trigger, "muted" );
+		SuperuserStatusBadge.Add( button, variant.Trigger, "muted" );
 		if ( !variant.Repeatable && editor.FindPart( variant ) is not null )
 		{
-			StatusBadge.Add( button, SuperuserLocale.Text( "Added" ), "ok" );
+			SuperuserStatusBadge.Add( button, SuperuserLocale.Text( "Added" ), "ok" );
 			button.SetEnabled( false, SuperuserLocale.Text( "Already added." ) );
 		}
 		else SuperuserIcons.Add( button, "add" );

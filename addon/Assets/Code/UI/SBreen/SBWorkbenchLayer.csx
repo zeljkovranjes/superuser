@@ -21,8 +21,6 @@ public sealed class SBWorkbenchLayer : Sandbox.UI.Panel
 		Tooltip = node.Hint == "" ? node.Caption : node.Hint;
 	}
 
-	public override bool WantsDrag => true;
-
 	protected override void OnMouseDown( Sandbox.UI.MousePanelEvent e )
 	{
 		base.OnMouseDown( e );

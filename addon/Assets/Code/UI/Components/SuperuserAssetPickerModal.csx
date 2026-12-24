@@ -1,5 +1,5 @@
 /// <summary>Core asset picker. The game adapter supplies local records in slices; scripts supply setting keys, never textures.</summary>
-public sealed class AssetPickerModal : Sandbox.UI.Panel
+public sealed class SuperuserAssetPickerModal : Sandbox.UI.Panel
 {
 	public const int PageSize = 12;
 	SuperuserMenuData _data;
@@ -9,13 +9,13 @@ public sealed class AssetPickerModal : Sandbox.UI.Panel
 	SuperuserButton _clear;
 	SuperuserStatusMark _empty;
 	SuperuserButton _retry;
-	AssetPickerToolbar _toolbar;
+	SuperuserAssetPickerToolbar _toolbar;
 	SuperuserPager _pager;
 	SuperuserPropCloud _cloud;
 	SuperuserPropBlocks _rules;
 	List<SuperuserPropAsset> _items;
 	System.Func<bool> _advance;
-	AssetPickerIndex _index;
+	SuperuserAssetPickerIndex _index;
 	Sandbox.UI.Panel _draftOwner;
 	System.Action<string> _draftChanged;
 	int _revision;
@@ -24,7 +24,7 @@ public sealed class AssetPickerModal : Sandbox.UI.Panel
 	Sandbox.UI.Panel _after;
 	Sandbox.UI.Label _tip;
 	List<Sandbox.UI.Panel> _rows = new List<Sandbox.UI.Panel>();
-	List<AssetPickerCard> _cards = new List<AssetPickerCard>();
+	List<SuperuserAssetPickerCard> _cards = new List<SuperuserAssetPickerCard>();
 	int _version = -1;
 	int _request;
 	int _page;
@@ -65,10 +65,10 @@ public sealed class AssetPickerModal : Sandbox.UI.Panel
 		List<SuperuserPropAsset> items, System.Func<bool> advance, System.Action<string> changed = null )
 	{
 		var modal = SuperuserModal.Open( owner, "l", SuperuserLocale.Text( setting.Title ), "" );
-		modal.StyleSheet.Load( "/Code/UI/Components/AssetPickerModal.scss" );
+		modal.StyleSheet.Load( "/Code/UI/Components/SuperuserAssetPickerModal.scss" );
 		modal.AddClass( "asset-picker" );
 		modal.Body.RemoveClass( "superuser-scroll" );
-		var picker = modal.Body.AddChild( new AssetPickerModal() );
+		var picker = modal.Body.AddChild( new SuperuserAssetPickerModal() );
 		if ( changed is not null )
 		{
 			picker._draftOwner = owner;
@@ -95,9 +95,9 @@ public sealed class AssetPickerModal : Sandbox.UI.Panel
 		Listed = Wording( "selected", custom ? "In list" : exempt ? "Exempt" : "Blocked" );
 		AddLabel = Wording( "add", custom ? "Add" : exempt ? "Exempt" : "Block" );
 		RemoveLabel = Wording( "remove", custom || exempt ? "Remove" : "Unblock" );
-		_count = StatusBadge.Add( modal.Tools, "", "muted" );
-		_toolbar = AddChild( new AssetPickerToolbar( source, custom, setting.Picker, AddLabel ) );
-		_index = new AssetPickerIndex( setting, _toolbar.TabIds );
+		_count = SuperuserStatusBadge.Add( modal.Tools, "", "muted" );
+		_toolbar = AddChild( new SuperuserAssetPickerToolbar( source, custom, setting.Picker, AddLabel ) );
+		_index = new SuperuserAssetPickerIndex( setting, _toolbar.TabIds );
 		_toolbar.AllowManual( setting.ListUI != "asset_picker" || setting.AllowManualId );
 		System.Func<string, string> submit = Submit;
 		_toolbar.Submit = submit;
@@ -105,9 +105,9 @@ public sealed class AssetPickerModal : Sandbox.UI.Panel
 		_grid.CanDragScroll = false;
 		_before = _grid.AddChild<Sandbox.UI.Panel>( "asset-spacer" );
 		_after = _grid.AddChild<Sandbox.UI.Panel>( "asset-spacer" );
-		_empty = EmptyState.Add( this, "" );
+		_empty = SuperuserEmptyState.Add( this, "" );
 		System.Action retry = () => { Restart( true, true ); };
-		_retry = EmptyState.Action( this, SuperuserLocale.Text( "Retry" ), retry );
+		_retry = SuperuserEmptyState.Action( this, SuperuserLocale.Text( "Retry" ), retry );
 		_retry.AddClass( "hidden" );
 		_tip = AddChild( new Sandbox.UI.Label( "", "asset-tooltip hidden" ) );
 		_tip.Tokenize = false;
@@ -345,7 +345,7 @@ public sealed class AssetPickerModal : Sandbox.UI.Panel
 			{
 				var row = _grid.AddChild<Sandbox.UI.Panel>( "asset-row" );
 				_rows.Add( row );
-				for ( int i = 0; i < 3; i++ ) _cards.Add( row.AddChild( new AssetPickerCard( this ) ) );
+				for ( int i = 0; i < 3; i++ ) _cards.Add( row.AddChild( new SuperuserAssetPickerCard( this ) ) );
 				_grid.SetChildIndex( _after, _grid.ChildrenCount - 1 );
 			}
 			_before.Style.Height = Sandbox.UI.Length.Pixels( first * stride );

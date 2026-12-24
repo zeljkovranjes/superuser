@@ -24,7 +24,7 @@ public sealed class SuperuserRanksMembers : Sandbox.UI.Panel
 		_context = context;
 		AddClass( "ranks-members" );
 		_toolbar = AddChild<Sandbox.UI.Panel>( "ranks-toolbar" );
-		_search = SearchInput.Plain( _toolbar, SuperuserLocale.Text( "Search by name or Steam ID" ), "", 64 );
+		_search = SuperuserSearchInput.Plain( _toolbar, SuperuserLocale.Text( "Search by name or Steam ID" ), "", 64 );
 		_search.AddClass( "ranks-member-search" );
 		System.Action direct = () => { SuperuserRanksPlayers.Open( this, _context, "" ); };
 		_direct = _toolbar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Direct permissions" ), "secondary", direct ) );
@@ -32,7 +32,7 @@ public sealed class SuperuserRanksMembers : Sandbox.UI.Panel
 		_assign = SuperuserIconButton.Plus( _toolbar, assign );
 		SUNetGate.Over( _assign, context.Data, "rank" );
 		_note = AddChild( new Sandbox.UI.Label( "", "ranks-note" ) );
-		_everyone = EmptyState.Add( this, SuperuserLocale.Text( "Everyone without a rank is a player: give a rank from that rank's members." ) );
+		_everyone = SuperuserEmptyState.Add( this, SuperuserLocale.Text( "Everyone without a rank is a player: give a rank from that rank's members." ) );
 		_list = AddChild( new SuperuserRanksPaged() );
 		var table = _list.Table;
 		table.AddClass( "dense" );

@@ -54,17 +54,17 @@ public sealed class SBRegistryRow : Sandbox.UI.Panel
 		_title = SuperuserText.Clip( Plain( identity, "modules-name no-clip-tip", "" ) );
 		_version = SuperuserText.Clip( Plain( identity, "modules-version no-clip-tip", "" ) );
 		var publisher = AddChild<Sandbox.UI.Panel>( "table-cell modules-origin" );
-		_category = TagPill.Add( publisher, "", "", null );
+		_category = SuperuserTagPill.Add( publisher, "", "", null );
 		_category.AcceptsFocus = false;
 		System.Action profile = () => _owner.Profile( Entry );
 		_author = Author( publisher, profile );
 		_author.AddClass( "modules-author" );
-		_trust = StatusBadge.Add( AddChild<Sandbox.UI.Panel>( "table-cell registry-trust" ), "", "" );
+		_trust = SuperuserStatusBadge.Add( AddChild<Sandbox.UI.Panel>( "table-cell registry-trust" ), "", "" );
 		var rating = AddChild<Sandbox.UI.Panel>( "table-cell registry-rating" );
 		_stars = Stars( rating );
 		_votes = Plain( rating, "registry-votes", "" );
 		_unrated = Plain( rating, "registry-unrated", SuperuserLocale.Text( "Not enough ratings" ) );
-		_state = StatusBadge.Add( AddChild<Sandbox.UI.Panel>( "table-cell registry-state" ), "", "" );
+		_state = SuperuserStatusBadge.Add( AddChild<Sandbox.UI.Panel>( "table-cell registry-state" ), "", "" );
 	}
 
 	public static Sandbox.UI.Panel Stars( Sandbox.UI.Panel parent )
@@ -120,7 +120,7 @@ public sealed class SBRegistryRow : Sandbox.UI.Panel
 		_version.Text = "v" + entry.Version;
 		ShowRating();
 		var tone = entry.Category == "moderation" ? "moderation" : entry.Category == "ui" ? "permissions" : entry.Category == "gameplay" ? "config" : "";
-		TagPill.Set( _category, SuperuserLocale.Text( entry.CategoryName() ), tone );
+		SuperuserTagPill.Set( _category, SuperuserLocale.Text( entry.CategoryName() ), tone );
 		_trust.Set( SuperuserLocale.Text( entry.Verified ? "Verified" : "Community" ), entry.Verified ? "ok" : "muted" );
 		var state = State( entry, installed );
 		if ( Security( installed ) || entry.Security ) _state.Set( "Security removal", "error" );

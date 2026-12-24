@@ -1,7 +1,7 @@
 /// <summary>
-/// A ModalShell hosted on a focus-restoring menu layer. Set Layer.ScrimCloses to false for protected drafts.
+/// A SuperuserModalShell hosted on a focus-restoring menu layer. Set Layer.ScrimCloses to false for protected drafts.
 /// </summary>
-public sealed class SuperuserModal : ModalShell
+public sealed class SuperuserModal : SuperuserModalShell
 {
 	/// <summary>The layer (and scrim) it lives in.</summary>
 	public SuperuserLayer Layer { get; private set; }

@@ -45,7 +45,7 @@ public sealed class SBRecordCollection : Sandbox.UI.Panel
 		SBRegistryRow.SetPlain( _notice.GetChild( 0, false ) as Sandbox.UI.Label, "" );
 		_list = AddChild<Sandbox.UI.Panel>( "sb-stack" );
 		var bar = _list.AddChild<Sandbox.UI.Panel>( "record-toolbar" );
-		_search = SearchInput.Plain( bar, SuperuserLocale.Text( "Search by name" ), "", 64 );
+		_search = SuperuserSearchInput.Plain( bar, SuperuserLocale.Text( "Search by name" ), "", 64 );
 		System.Action refresh = () => { Notice( "", false ); Reload(); };
 		var reload = bar.AddChild( new SuperuserIconButton( "reset", SuperuserLocale.Text( "Refresh" ), "", refresh ) );
 		System.Action create = Create;
@@ -53,7 +53,7 @@ public sealed class SBRecordCollection : Sandbox.UI.Panel
 		_new.RemoveClass( "hidden" );
 		_new.SetEnabled( false, "" );
 		_rows = _list.AddChild<Sandbox.UI.Panel>( "record-rows" );
-		_empty = EmptyState.Add( _list, preview ? SuperuserLocale.Text( "Nothing here yet" ) : "" );
+		_empty = SuperuserEmptyState.Add( _list, preview ? SuperuserLocale.Text( "Nothing here yet" ) : "" );
 		_empty.Loading( !preview );
 		_pager = _list.AddChild( new SuperuserPager() );
 		System.Action<int> turn = page => { ShowPage( page ); Reveal( bar ); };

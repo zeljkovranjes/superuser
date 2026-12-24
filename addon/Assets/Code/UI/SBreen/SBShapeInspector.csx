@@ -17,7 +17,7 @@ public sealed class SBShapeInspector : Sandbox.UI.Panel
 		AddClass( "shape-inspector" );
 		SetClass( "compact", compact );
 		Heading( "Name" );
-		_name = SearchInput.Plain( this, "Name", "", 64 );
+		_name = SuperuserSearchInput.Plain( this, "Name", "", 64 );
 		_name.Text = tools.Name;
 		var colors = AddChild<Sandbox.UI.Panel>( "ui-action-row" );
 		colors.AddChild( new Sandbox.UI.Label( "Color", "shape-caption" ) );
@@ -65,7 +65,7 @@ public sealed class SBShapeInspector : Sandbox.UI.Panel
 	{
 		var row = parent.AddChild<Sandbox.UI.Panel>( "ui-action-row" );
 		row.AddChild( new Sandbox.UI.Label( label, "shape-caption" ) );
-		var field = SearchInput.Plain( row, label, "World units", 12 );
+		var field = SuperuserSearchInput.Plain( row, label, "World units", 12 );
 		System.Func<string, bool> keys = key =>
 		{
 			if ( key != "enter" && key != "pad_enter" && key != "escape" ) return false;

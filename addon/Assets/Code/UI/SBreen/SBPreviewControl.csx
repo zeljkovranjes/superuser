@@ -98,7 +98,7 @@ public sealed class SBPreviewControl : Sandbox.UI.Panel
 				_label = Literal( line, "preview-name" );
 				_owner.HintFor( _label );
 				_dot = line.AddChild<Sandbox.UI.Panel>( "preview-dot" );
-				_tag = StatusBadge.Add( line, "", "muted" );
+				_tag = SuperuserStatusBadge.Add( line, "", "muted" );
 				_secondary = Literal( body, "preview-meta" );
 				_icon = IconButton( "chevron-up", "", "" );
 				break;

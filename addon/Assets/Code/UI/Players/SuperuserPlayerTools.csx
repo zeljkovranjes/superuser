@@ -60,7 +60,7 @@ public sealed class SuperuserPlayerTools
 	{
 		var cell = new Sandbox.UI.Panel();
 		cell.AddClass( "roster-rank" );
-		var badge = StatusBadge.Add( cell, "", "" );
+		var badge = SuperuserStatusBadge.Add( cell, "", "" );
 		badge.TooltipClass = "superuser-tooltip";
 		System.Action<SuperuserTableRow> bind = row =>
 		{
@@ -121,10 +121,10 @@ public sealed class SuperuserPlayerStates : Sandbox.UI.Panel
 		AddClass( "roster-states" );
 		TooltipClass = "superuser-tooltip";
 		if ( placeholder ) _normal = AddChild( new Sandbox.UI.Label( "-", "normal-state" ) );
-		_banned = StatusBadge.Add( this, SuperuserLocale.Text( "Banned" ), "error" );
-		_gagged = StatusBadge.Add( this, SuperuserLocale.Text( "Gagged" ), "warn" );
-		_flagged = StatusBadge.Add( this, SuperuserLocale.Text( "Flagged" ), "warn" );
-		if ( !placeholder ) _frozen = StatusBadge.Add( this, SuperuserLocale.Text( "Frozen" ), "info" );
+		_banned = SuperuserStatusBadge.Add( this, SuperuserLocale.Text( "Banned" ), "error" );
+		_gagged = SuperuserStatusBadge.Add( this, SuperuserLocale.Text( "Gagged" ), "warn" );
+		_flagged = SuperuserStatusBadge.Add( this, SuperuserLocale.Text( "Flagged" ), "warn" );
+		if ( !placeholder ) _frozen = SuperuserStatusBadge.Add( this, SuperuserLocale.Text( "Frozen" ), "info" );
 		Present( "", "" );
 	}
 

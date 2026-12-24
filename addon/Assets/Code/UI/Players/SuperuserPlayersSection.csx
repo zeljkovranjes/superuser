@@ -73,7 +73,7 @@ public sealed class SuperuserPlayersSection : SuperuserMenuSection
 		_recent = Table( "Left", 116f, "Nobody left lately" );
 		_seen = Table( "Last seen", 116f, "Nobody offline yet" );
 		System.Action reset = Clear;
-		_emptyClear = EmptyState.Action( _list, SuperuserLocale.Text( "Clear filters" ), reset );
+		_emptyClear = SuperuserEmptyState.Action( _list, SuperuserLocale.Text( "Clear filters" ), reset );
 		_emptyClear.AddClass( "hidden" );
 		_pager = _list.AddChild( new SuperuserPager() );
 		System.Action<int> turned = page => { Turn( page ); };
@@ -115,7 +115,7 @@ public sealed class SuperuserPlayersSection : SuperuserMenuSection
 		parent.AddChild( new SBExtensionTabs( "players", nav ) );
 
 		var bar = parent.AddChild<Sandbox.UI.Panel>( "players-bar" );
-		_search = SearchInput.Plain( bar, SuperuserLocale.Text( "Name or Steam ID" ), SuperuserLocale.Text( "Search by name or Steam ID (Ctrl+F). A full Steam ID opens that player, online or not." ), SuperuserMenuQuery.MostSearch );
+		_search = SuperuserSearchInput.Plain( bar, SuperuserLocale.Text( "Name or Steam ID" ), SuperuserLocale.Text( "Search by name or Steam ID (Ctrl+F). A full Steam ID opens that player, online or not." ), SuperuserMenuQuery.MostSearch );
 		_search.AddClass( "players-search" );
 		System.Func<string, bool> keys = SearchKey;
 		_search.Keys = keys;
@@ -135,7 +135,7 @@ public sealed class SuperuserPlayersSection : SuperuserMenuSection
 			_query.Key = _query.Key == key ? "" : key;
 			ApplySearch();
 		};
-		return FilterChip.Add( bar, SuperuserLocale.Text( text ), tip, toggle );
+		return SuperuserFilterChip.Add( bar, SuperuserLocale.Text( text ), tip, toggle );
 	}
 
 	void Clear()
@@ -170,10 +170,10 @@ public sealed class SuperuserPlayersSection : SuperuserMenuSection
 		}
 		_warned.SetClass( "hidden", !history );
 		_flagged.SetClass( "hidden", !online );
-		FilterChip.SetActive( _staff, _query.Key == "staff" );
-		FilterChip.SetActive( _warned, _query.Key == "warned" );
-		FilterChip.SetActive( _gagged, _query.Key == "gagged" );
-		FilterChip.SetActive( _flagged, _query.Key == "flagged" );
+		SuperuserFilterChip.SetActive( _staff, _query.Key == "staff" );
+		SuperuserFilterChip.SetActive( _warned, _query.Key == "warned" );
+		SuperuserFilterChip.SetActive( _gagged, _query.Key == "gagged" );
+		SuperuserFilterChip.SetActive( _flagged, _query.Key == "flagged" );
 	}
 
 	static Sandbox.UI.Label Count( Sandbox.UI.Panel cell )

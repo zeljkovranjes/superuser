@@ -88,8 +88,8 @@ public sealed class SBRegistryAction
 		var body = _dialog.Body;
 		if ( target == "" && (_action == "ban" || _action == "role") )
 		{
-			SectionHeader.Add( body, "Registry user" );
-			_target = SearchInput.Plain( body, "Username or SteamID64", "", 96 );
+			SuperuserSectionHeader.Add( body, "Registry user" );
+			_target = SuperuserSearchInput.Plain( body, "Username or SteamID64", "", 96 );
 		}
 		else
 		{
@@ -115,8 +115,8 @@ public sealed class SBRegistryAction
 		}
 		if ( _action != "approve" )
 		{
-			SectionHeader.Add( body, _required ? "Reason (required)" : "Reason (optional)" );
-			_reason = SearchInput.Plain( body, _action == "ban" ? "Shown to the user and recorded in the audit log" : "Up to 256 characters", "", 256 );
+			SuperuserSectionHeader.Add( body, _required ? "Reason (required)" : "Reason (optional)" );
+			_reason = SuperuserSearchInput.Plain( body, _action == "ban" ? "Shown to the user and recorded in the audit log" : "Up to 256 characters", "", 256 );
 		}
 		_error = SBRegistryRow.Plain( body, "mod-copy mod-error hidden", "" );
 		System.Action cancel = Close;
@@ -131,7 +131,7 @@ public sealed class SBRegistryAction
 
 	void Role( Sandbox.UI.Panel body )
 	{
-		SectionHeader.Add( body, "Registry role" );
+		SuperuserSectionHeader.Add( body, "Registry role" );
 		_role = body.AddChild( new SuperuserDropdown() );
 		_role.Add( "moderator", "Moderator" );
 		_role.Add( "admin", "Admin" );
@@ -143,7 +143,7 @@ public sealed class SBRegistryAction
 
 	void Restriction( Sandbox.UI.Panel body )
 	{
-		SectionHeader.Add( body, "Restriction scope" );
+		SuperuserSectionHeader.Add( body, "Restriction scope" );
 		_scope = body.AddChild( new SuperuserSegmented() );
 		_scope.Add( "publish", "Publish Ban", "", "" );
 		_scope.Add( "full", "Full Registry Ban", "", "" );
@@ -154,7 +154,7 @@ public sealed class SBRegistryAction
 		};
 		_scope.Changed = describe;
 		_scope.Set( SuperuserMenuHostRows.Text( _input, "scope" ) == "full" ? "full" : "publish", true );
-		SectionHeader.Add( body, "Duration" );
+		SuperuserSectionHeader.Add( body, "Duration" );
 		_duration = body.AddChild( new SuperuserSegmented() );
 		_duration.Add( "1", "24h", "", "" );
 		_duration.Add( "7", "7d", "", "" );

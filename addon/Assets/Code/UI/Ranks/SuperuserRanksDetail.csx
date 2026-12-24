@@ -32,7 +32,7 @@ public sealed class SuperuserRanksDetail : Sandbox.UI.Panel
 		var words = head.AddChild<Sandbox.UI.Panel>( "role-identity" );
 		var row = words.AddChild<Sandbox.UI.Panel>( "role-heading" );
 		_title = SuperuserText.Clip( row.AddChild( new Sandbox.UI.Label( "", "ranks-title" ) ) );
-		_immunity = StatusBadge.Add( row, "", "neutral" );
+		_immunity = SuperuserStatusBadge.Add( row, "", "neutral" );
 		_facts = SuperuserText.Clip( words.AddChild( new Sandbox.UI.Label( "", "ranks-facts" ) ) );
 		System.Action duplicate = Duplicate;
 		_duplicate = head.AddChild( new SuperuserIconButton( "copy", SuperuserLocale.Text( "Duplicate rank" ), "", duplicate ) );

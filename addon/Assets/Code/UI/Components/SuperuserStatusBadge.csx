@@ -1,5 +1,5 @@
 /// <summary>Compact status text. Use the chip's Set method to update its text and tone together.</summary>
-public static class StatusBadge
+public static class SuperuserStatusBadge
 {
 	public static SuperuserChip Add( Sandbox.UI.Panel parent, string text, string tone )
 	{

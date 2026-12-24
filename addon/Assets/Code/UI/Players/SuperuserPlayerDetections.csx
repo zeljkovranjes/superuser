@@ -8,7 +8,7 @@ public sealed class SuperuserPlayerDetections : Sandbox.UI.Panel
 	public SuperuserPlayerDetections()
 	{
 		AddClass( "player-detections hidden" );
-		var strip = AddChild( new MetricStrip() );
+		var strip = AddChild( new SuperuserMetricStrip() );
 		_total = new Sandbox.UI.Label( "" );
 		_highest = new Sandbox.UI.Label( "" );
 		_last = new Sandbox.UI.Label( "" );
@@ -70,7 +70,7 @@ public sealed class SuperuserPlayerDetections : Sandbox.UI.Panel
 		var words = row.AddChild<Sandbox.UI.Panel>( "detection-words" );
 		var line = words.AddChild<Sandbox.UI.Panel>( "detection-line" );
 		var severity = Severity( flag, SuperuserMenuHostRows.Text( flag, "failed" ) != "" );
-		var badge = StatusBadge.Add( line, severity, SuperuserMenuHostRows.Text( flag, "severityTone" ) );
+		var badge = SuperuserStatusBadge.Add( line, severity, SuperuserMenuHostRows.Text( flag, "severityTone" ) );
 		badge.Tooltip = severity + "\n" + SuperuserLocale.Text( "Strikes" ) + ": " + SuperuserMenuHostRows.Float( flag, "strikes" );
 		var check = SuperuserLocale.Text( SuperuserMenuHostRows.Text( flag, "checkTitle" ) );
 		SuperuserText.Clip( line.AddChild( new Sandbox.UI.Label( check ) ) ).AddClass( "player-flag-check" );

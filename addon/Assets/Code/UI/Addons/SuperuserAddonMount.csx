@@ -13,7 +13,7 @@ public static class SuperuserAddonMount
 		catch ( Exception e )
 		{
 			Log.Warning( $"Superuser: the panel {type} of the addon {addon} can't be shown: {e.Message}" );
-			if ( !hud ) EmptyState.Add( parent, SuperuserLocale.Text( "This part of the addon failed. The console says why." ) );
+			if ( !hud ) SuperuserEmptyState.Add( parent, SuperuserLocale.Text( "This part of the addon failed. The console says why." ) );
 			return null;
 		}
 		panel.AddClass( "sb-stack" );

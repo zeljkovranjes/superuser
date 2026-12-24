@@ -1,5 +1,5 @@
 /// <summary>Only visible rows own panels or request textures. A recycled card never adopts a late result.</summary>
-public sealed class AssetPickerCard : Sandbox.UI.Panel
+public sealed class SuperuserAssetPickerCard : Sandbox.UI.Panel
 {
 	Sandbox.UI.Panel _frame;
 	Sandbox.UI.IconPanel _icon;
@@ -9,17 +9,17 @@ public sealed class AssetPickerCard : Sandbox.UI.Panel
 	Sandbox.UI.Label _path;
 	SuperuserButton _action;
 	SuperuserPropAsset _asset;
-	AssetPickerModal _picker;
+	SuperuserAssetPickerModal _picker;
 	bool _requested;
 
-	public AssetPickerCard( AssetPickerModal picker )
+	public SuperuserAssetPickerCard( SuperuserAssetPickerModal picker )
 	{
 		_picker = picker;
 		AddClass( "asset-card" );
 		_frame = AddChild<Sandbox.UI.Panel>( "asset-thumb" );
 		_icon = _frame.AddChild( new Sandbox.UI.IconPanel( "inventory_2" ) );
 		_icon.AddClass( "asset-icon" );
-		_status = StatusBadge.Add( _frame, picker.Listed, picker.Tone );
+		_status = SuperuserStatusBadge.Add( _frame, picker.Listed, picker.Tone );
 		_badge = SuperuserText.Clip( _frame.AddChild( new Sandbox.UI.Label( "", "asset-badge" ) ) );
 		_badge.Tokenize = false;
 		_status.AddClass( "asset-status" );
@@ -27,7 +27,7 @@ public sealed class AssetPickerCard : Sandbox.UI.Panel
 		var line = meta.AddChild<Sandbox.UI.Panel>( "asset-name" );
 		_title = SuperuserText.Clip( line.AddChild( new Sandbox.UI.Label( "", "asset-title" ) ) );
 		_title.Tokenize = false;
-		StatusBadge.Add( line, SuperuserLocale.Text( "Manual ID" ), "muted" ).AddClass( "manual-id" );
+		SuperuserStatusBadge.Add( line, SuperuserLocale.Text( "Manual ID" ), "muted" ).AddClass( "manual-id" );
 		_path = SuperuserText.Clip( meta.AddChild( new Sandbox.UI.Label( "", "asset-path" ) ) );
 		_path.Tokenize = false;
 		System.Action toggle = () => { if ( _asset is not null ) _picker.Toggle( _asset ); };

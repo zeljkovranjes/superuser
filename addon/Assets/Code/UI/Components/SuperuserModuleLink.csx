@@ -1,5 +1,5 @@
 /// <summary>A keyboard-accessible module badge. Keep the state legible even when a long name needs clipping.</summary>
-public sealed class ModuleLink
+public sealed class SuperuserModuleLink
 {
 	SuperuserChip _badge;
 	Sandbox.UI.Label _name;
@@ -10,12 +10,12 @@ public sealed class ModuleLink
 
 	public SuperuserButton Button { get; private set; }
 
-	public ModuleLink( Sandbox.UI.Panel parent )
+	public SuperuserModuleLink( Sandbox.UI.Panel parent )
 	{
 		System.Action open = Open;
 		Button = parent.AddChild( new SuperuserButton( "", "ghost", open ) );
 		Button.AddClass( "module-link" );
-		_badge = StatusBadge.Add( Button, "", "" );
+		_badge = SuperuserStatusBadge.Add( Button, "", "" );
 		_name = SuperuserText.Clip( _badge.AddChild( new Sandbox.UI.Label( "", "module-link-name" ) ) );
 		_badge.SetChildIndex( _name, 0 );
 	}

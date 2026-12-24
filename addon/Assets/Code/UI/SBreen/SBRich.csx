@@ -5,7 +5,7 @@ public static class SBRich
 	{
 		SuperuserButton chip = null;
 		System.Action copy = () => { if ( !preview ) SuperuserPlayerMenu.CopyBeside( chip, label, value ); };
-		chip = TagPill.Add( parent, label, "config", copy );
+		chip = SuperuserTagPill.Add( parent, label, "config", copy );
 		SuperuserIcons.Add( chip, "copy" );
 	}
 

@@ -73,7 +73,7 @@ public sealed class SuperuserBansSection : SuperuserMenuSection
 		_list.AddChild( new SBExtensionTabs( "bans", nav ) );
 
 		var bar = _list.AddChild<Sandbox.UI.Panel>( "players-bar" );
-		_search = SearchInput.Plain( bar, SuperuserLocale.Text( "Name, Steam ID, reason or issuer" ), "", SuperuserMenuQuery.MostSearch );
+		_search = SuperuserSearchInput.Plain( bar, SuperuserLocale.Text( "Name, Steam ID, reason or issuer" ), "", SuperuserMenuQuery.MostSearch );
 		_search.AddClass( "players-search" );
 		System.Func<string, bool> key = Key;
 		_search.Keys = key;
@@ -111,7 +111,7 @@ public sealed class SuperuserBansSection : SuperuserMenuSection
 		_table.RowActivated = select;
 		System.Action<string> menu = OpenMenu;
 		_table.RowMenu = menu;
-		_emptyClear = EmptyState.Action( _table.ScrollBody, SuperuserLocale.Text( "Clear filters" ), reset );
+		_emptyClear = SuperuserEmptyState.Action( _table.ScrollBody, SuperuserLocale.Text( "Clear filters" ), reset );
 		_emptyClear.AddClass( "hidden" );
 		_pager = _list.AddChild( new SuperuserPager() );
 		_pager.AddClass( "bans-pager" );
@@ -130,7 +130,7 @@ public sealed class SuperuserBansSection : SuperuserMenuSection
 			else _source = _source == key ? "" : key;
 			Apply();
 		};
-		return FilterChip.Add( bar, SuperuserLocale.Text( title ), "", press );
+		return SuperuserFilterChip.Add( bar, SuperuserLocale.Text( title ), "", press );
 	}
 
 	void Apply()
@@ -140,10 +140,10 @@ public sealed class SuperuserBansSection : SuperuserMenuSection
 		_query.Search = _typed.Trim();
 		if ( _kind.Value == "gag" ) _source = "";
 		_query.Key = _tabs.Value + ":" + _kind.Value + ":" + _duration + ":" + _source;
-		FilterChip.SetActive( _permanent, _duration == "permanent" );
-		FilterChip.SetActive( _temporary, _duration == "temporary" );
-		FilterChip.SetActive( _anticheat, _source == "anticheat" );
-		FilterChip.SetActive( _evasion, _source == "evasion" );
+		SuperuserFilterChip.SetActive( _permanent, _duration == "permanent" );
+		SuperuserFilterChip.SetActive( _temporary, _duration == "temporary" );
+		SuperuserFilterChip.SetActive( _anticheat, _source == "anticheat" );
+		SuperuserFilterChip.SetActive( _evasion, _source == "evasion" );
 		Turn( 0 );
 	}
 
@@ -409,7 +409,7 @@ public sealed class SuperuserBansSection : SuperuserMenuSection
 		var ban = record.Kind == "ban";
 		var title = SuperuserLocale.Text( ban ? "Unban Player" : "Ungag Player" );
 		var modal = SuperuserModal.Open( _body, "sm", title, record.Player + " / " + record.SteamId );
-		var reason = SearchInput.Plain( modal.Body, SuperuserLocale.Text( "Reason (optional)" ), "", SuperuserModerationRecord.MaximumReasonLength );
+		var reason = SuperuserSearchInput.Plain( modal.Body, SuperuserLocale.Text( "Reason (optional)" ), "", SuperuserModerationRecord.MaximumReasonLength );
 		System.Action cancel = modal.Close;
 		modal.AddAction( SuperuserLocale.Text( "Cancel" ), "ghost", cancel );
 		System.Action submit = () =>
@@ -530,7 +530,7 @@ public sealed class SuperuserBanTools
 	{
 		var cell = new Sandbox.UI.Panel();
 		cell.AddClass( "ban-status" );
-		var badge = StatusBadge.Add( cell, "", "" );
+		var badge = SuperuserStatusBadge.Add( cell, "", "" );
 		System.Action<SuperuserTableRow> bind = row =>
 		{
 			if ( row is not null ) badge.Set( row.CellAt( 2 ), row.ToneAt( 2 ) );
@@ -542,7 +542,7 @@ public sealed class SuperuserBanTools
 	{
 		var cell = new Sandbox.UI.Panel();
 		cell.AddClass( "ban-reason" );
-		var source = StatusBadge.Add( cell, "", "" );
+		var source = SuperuserStatusBadge.Add( cell, "", "" );
 		var preview = SuperuserText.Clip( cell.AddChild( new Sandbox.UI.Label( "", "ban-preview" ) ) );
 		System.Action<SuperuserTableRow> bind = row =>
 		{

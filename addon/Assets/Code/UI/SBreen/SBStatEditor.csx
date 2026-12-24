@@ -23,7 +23,7 @@ public sealed class SBStatEditor : Sandbox.UI.Panel
 	public bool Dirty => Patch.Count > 0;
 	public bool Valid => _errors.Count == 0;
 
-	public SBStatEditor( SBStatWorkspace owner, MetricStrip strip, SuperuserTextField filter )
+	public SBStatEditor( SBStatWorkspace owner, SuperuserMetricStrip strip, SuperuserTextField filter )
 	{
 		_owner = owner;
 		_filter = filter;
@@ -140,7 +140,7 @@ public sealed class SBStatEditor : Sandbox.UI.Panel
 			}
 		}
 		_pager.Set( page, (count + PageSize - 1) / PageSize );
-		if ( count == 0 ) EmptyState.Add( _fields, SuperuserLocale.Text( item is null ? "Nothing here yet" : query == "" ? "No editable stats in this group" : "No matching stats" ) );
+		if ( count == 0 ) SuperuserEmptyState.Add( _fields, SuperuserLocale.Text( item is null ? "Nothing here yet" : query == "" ? "No editable stats in this group" : "No matching stats" ) );
 	}
 
 	public void Change( SBStatField field, string saved, string value, bool valid )

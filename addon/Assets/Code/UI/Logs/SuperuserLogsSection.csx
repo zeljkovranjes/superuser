@@ -27,10 +27,10 @@ public sealed class SuperuserLogsSection : SuperuserMenuSection
 	SuperuserMenuLogPage _page;
 	List<SuperuserTableRow> _rows = new List<SuperuserTableRow>();
 	List<SuperuserTableRow> _pool = new List<SuperuserTableRow>();
-	List<SuperuserMenuLogEntry> _shown = new List<SuperuserMenuLogEntry>();
+	List<SuperuserLogLine> _shown = new List<SuperuserLogLine>();
 	List<SuperuserLogsTools> _tools = new List<SuperuserLogsTools>();
 	List<string> _picked = new List<string>();
-	List<SuperuserMenuLogEntry> _selected = new List<SuperuserMenuLogEntry>();
+	List<SuperuserLogLine> _selected = new List<SuperuserLogLine>();
 	string _anchor = "";
 	string _activityLink;
 	string _activityPlayer = "";
@@ -67,7 +67,7 @@ public sealed class SuperuserLogsSection : SuperuserMenuSection
 		SuperuserLogsRows.Columns( _table );
 		_filters.BindNames( _table );
 		System.Action clearFilters = _filters.Clear;
-		_emptyClear = EmptyState.Action( _table.ScrollBody, SuperuserLocale.Text( "Clear Filters" ), clearFilters );
+		_emptyClear = SuperuserEmptyState.Action( _table.ScrollBody, SuperuserLocale.Text( "Clear Filters" ), clearFilters );
 		_emptyClear.AddClass( "hidden" );
 		System.Action<string> selected = Selected;
 		_table.SelectionChanged = selected;
@@ -243,7 +243,7 @@ public sealed class SuperuserLogsSection : SuperuserMenuSection
 
 	public void Around( long ticks ) => _filters.Investigate( "", ticks );
 	public void FilterPlayer( string id ) => _filters.Investigate( id, 0 );
-	public void ActionFilter( SuperuserMenuLogEntry entry ) => _filters.ActionFilter( entry );
+	public void ActionFilter( SuperuserLogLine entry ) => _filters.ActionFilter( entry );
 
 	void Turn( int page )
 	{
@@ -327,7 +327,7 @@ public sealed class SuperuserLogsSection : SuperuserMenuSection
 		return SuperuserLocale.Text( "Nothing logged yet." );
 	}
 
-	static string GroupKey( SuperuserMenuLogEntry entry ) => entry.Kind + ":" + entry.GroupId;
+	static string GroupKey( SuperuserLogLine entry ) => entry.Kind + ":" + entry.GroupId;
 
 	// The host already paged visible entries. Never collapse a second time on the client.
 	void Draw()
@@ -377,7 +377,7 @@ public sealed class SuperuserLogsSection : SuperuserMenuSection
 		else ShowDetail( _table.Selected );
 	}
 
-	public void Expand( SuperuserMenuLogEntry entry )
+	public void Expand( SuperuserLogLine entry )
 	{
 		var at = _shown.IndexOf( entry );
 		if ( at < 0 || _page is null ) return;
@@ -469,7 +469,7 @@ public sealed class SuperuserLogsSection : SuperuserMenuSection
 		{
 			var index = Index( _table.Selected );
 			if ( index < 0 ) return "";
-			entries = new List<SuperuserMenuLogEntry> { _shown[index] };
+			entries = new List<SuperuserLogLine> { _shown[index] };
 		}
 		return SuperuserLogActions.CanCopy( _body, entries ) ? SuperuserLogCopy.Format( entries ) : "";
 	}
@@ -500,7 +500,7 @@ public sealed class SuperuserLogsSection : SuperuserMenuSection
 		SuperuserScreenshotViewer.Open( _body, target, shotId );
 	}
 
-	static string ShotIdOf( SuperuserMenuLogEntry entry )
+	static string ShotIdOf( SuperuserLogLine entry )
 	{
 		var text = (entry.Text ?? "").Trim();
 		if ( SuperuserScreenshotRecord.IsId( text ) ) return text;

@@ -69,7 +69,7 @@ public sealed class SBRegistryFeed
 			{
 				SBRegistryRow.Plain( parent, "module-error", _error );
 				System.Action retry = () => Refresh( _index );
-				EmptyState.Action( parent, "Retry", retry );
+				SuperuserEmptyState.Action( parent, "Retry", retry );
 				return;
 			}
 			if ( _detail.Idle )
@@ -80,7 +80,7 @@ public sealed class SBRegistryFeed
 				query["page"] = JsonValue.Create( _index );
 				_detail.Send( "registry.reviews", query );
 			}
-			EmptyState.Add( parent, "Loading reviews…" ).Loading( true );
+			SuperuserEmptyState.Add( parent, "Loading reviews…" ).Loading( true );
 			return;
 		}
 		var bar = parent.AddChild<Sandbox.UI.Panel>( "ui-action-row review-tools" );
@@ -115,7 +115,7 @@ public sealed class SBRegistryFeed
 		if ( _error != "" ) SBRegistryRow.Plain( parent, "registry-secondary error", _error );
 		var items = _page["items"] as JsonArray;
 		for ( var i = 0; i < items.Count; i++ ) Card( parent, items[i] as JsonObject );
-		if ( items.Count == 0 ) EmptyState.Add( parent, _listing.Reviews == 0 ? "No reviews yet" : "No reviews match this filter" );
+		if ( items.Count == 0 ) SuperuserEmptyState.Add( parent, _listing.Reviews == 0 ? "No reviews yet" : "No reviews match this filter" );
 		var count = _page["count"].GetValue<int>();
 		if ( count <= SBRegistryWire.ReviewPageSize ) return;
 		var pager = parent.AddChild( new SuperuserPager() );
@@ -127,7 +127,7 @@ public sealed class SBRegistryFeed
 	void Filter( Sandbox.UI.Panel bar, string key, string label )
 	{
 		System.Action pick = () => { if ( key == _filter ) return; _filter = key; Refresh( 0 ); };
-		FilterChip.SetActive( FilterChip.Add( bar, label, "", pick ), key == _filter );
+		SuperuserFilterChip.SetActive( SuperuserFilterChip.Add( bar, label, "", pick ), key == _filter );
 	}
 
 	void Compose( Sandbox.UI.Panel parent, JsonObject own )
@@ -140,7 +140,7 @@ public sealed class SBRegistryFeed
 		choice.Set( _recommend, false );
 		System.Action<string> change = value => { _recommend = value; Validate(); };
 		choice.Changed = change;
-		StatusBadge.Add( header, "v" + _release.Version, "muted" );
+		SuperuserStatusBadge.Add( header, "v" + _release.Version, "muted" );
 		if ( own is not null && own["version"].GetValue<string>() != _release.Version )
 			SBRegistryRow.Plain( card, "registry-secondary", "This replaces your review of v" + own["version"].GetValue<string>() + "." );
 		_input = card.AddChild( new SuperuserTextField() );
@@ -182,9 +182,9 @@ public sealed class SBRegistryFeed
 		var older = SBRegistryWire.Newer( _listing.Version, version );
 		var card = parent.AddChild<Sandbox.UI.Panel>( "registry-card review-card" );
 		var header = card.AddChild<Sandbox.UI.Panel>( "registry-tools" );
-		StatusBadge.Add( header, positive ? "Recommended" : "Not Recommended", positive ? "ok" : "error" );
+		SuperuserStatusBadge.Add( header, positive ? "Recommended" : "Not Recommended", positive ? "ok" : "error" );
 		SuperuserText.Clip( SBRegistryRow.Plain( header, "review-author", item["author"].GetValue<string>() ) );
-		if ( mine ) StatusBadge.Add( header, "You", "muted" );
+		if ( mine ) SuperuserStatusBadge.Add( header, "You", "muted" );
 		SBRegistryRow.Plain( header, "registry-date", SuperuserUtc.Text( item["at"].GetValue<long>() / 1000 ) );
 		SBRegistryRow.Plain( card, older ? "review-version older" : "review-version", "Reviewed on v" + version + (older ? "  ·  Older version" : "") );
 		SBRegistryRow.Plain( card, "registry-prose", item["text"].GetValue<string>() ).Selectable = true;

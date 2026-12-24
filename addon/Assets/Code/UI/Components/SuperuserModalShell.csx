@@ -1,5 +1,5 @@
 /// <summary>Shared Breen popup layout. Add content to Body; requesting Footer or adding an action creates the strip.</summary>
-public class ModalShell : Sandbox.UI.Panel
+public class SuperuserModalShell : Sandbox.UI.Panel
 {
 	public Sandbox.UI.Panel Body { get; private set; }
 	public Sandbox.UI.Panel Tools { get; private set; }

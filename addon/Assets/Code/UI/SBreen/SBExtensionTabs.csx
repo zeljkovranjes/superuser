@@ -210,7 +210,7 @@ public sealed class SBExtensionCard : Sandbox.UI.Panel
 	{
 		ViewId = view.Id;
 		AddClass( "sb-extension-card" );
-		var heading = SectionHeader.Add( this, view.Module );
+		var heading = SuperuserSectionHeader.Add( this, view.Module );
 		heading.AddClass( "home-heading" );
 		_title = SuperuserText.Clip( heading.AddChild( new Sandbox.UI.Label( "", "home-heading-text" ) ) );
 		heading.SetChildIndex( _title, 0 );

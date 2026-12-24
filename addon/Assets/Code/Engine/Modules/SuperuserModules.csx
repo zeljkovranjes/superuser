@@ -1396,7 +1396,7 @@ public sealed class SuperuserModules
 	}
 
 	/// <summary>Only the active CAnticheat may contribute investigation rows, never clip contents.</summary>
-	public void InvestigationLogs( List<SuperuserMenuLogEntry> rows )
+	public void InvestigationLogs( List<SuperuserLogLine> rows )
 	{
 		var index = Index( "canticheat" );
 		if ( index < 0 || !_entries[index].IsRunning || _instances[index] is not SuperuserHostModule module ) return;

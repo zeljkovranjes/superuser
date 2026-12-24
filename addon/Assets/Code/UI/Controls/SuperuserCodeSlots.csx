@@ -18,7 +18,7 @@ public sealed class SuperuserCodeSlots : Sandbox.UI.Panel
 			var cell = AddChild<Sandbox.UI.Panel>( "code-cell" );
 			_slots[i] = cell.AddChild( new Sandbox.UI.Label( "", "code-digit" ) );
 		}
-		_field = SearchInput.Plain( this, "", "", 128 );
+		_field = SuperuserSearchInput.Plain( this, "", "", 128 );
 		_field.AddClass( "code-entry" );
 		_field.ReadOnly = disabled;
 		_field.AcceptsFocus = !disabled;

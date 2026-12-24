@@ -20,7 +20,7 @@ public sealed class SUPerfTables
 		_tab = tab;
 		var column = canvas.AddChild<Sandbox.UI.Panel>( "perf-main-column" );
 		var hint = tab == "modules" ? "Search modules and components" : tab == "entities" ? "Search players and models" : tab == "physics" ? "Search clusters and owners" : "Search connections and requests";
-		_search = SearchInput.Plain( column, SuperuserLocale.Text( hint ), "", 64 );
+		_search = SuperuserSearchInput.Plain( column, SuperuserLocale.Text( hint ), "", 64 );
 		if ( tab == "modules" )
 		{
 			_first = Table( column, "Module,Calls/s,ms/tick,Peak ms,Budget %", new float[] { 0, 84, 92, 92, 98 } );
@@ -33,7 +33,7 @@ public sealed class SUPerfTables
 		{
 			_status = column.AddChild<Sandbox.UI.Panel>( "perf-strip" );
 			_first = Table( column, "Player,Owned,Props,Awake,NPC,Ragdolls,Physics share", new float[] { 0, 68, 62, 68, 54, 82, 116 } );
-			SectionHeader.Add( column, SuperuserLocale.Text( "Heavy models & prefabs" ) );
+			SuperuserSectionHeader.Add( column, SuperuserLocale.Text( "Heavy models & prefabs" ) );
 			_second = Table( column, "Path,Count,Awake,Owners", new float[] { 0, 72, 76, 140 } );
 		}
 		if ( tab == "physics" )
@@ -44,9 +44,9 @@ public sealed class SUPerfTables
 		}
 		if ( tab == "network" )
 		{
-			SectionHeader.Add( column, SuperuserLocale.Text( "Connections · rates per second" ) );
+			SuperuserSectionHeader.Add( column, SuperuserLocale.Text( "Connections · rates per second" ) );
 			_first = Table( column, "Player,Ping ms,Jitter ms,Loss ~%,In KB/s,Out KB/s,Sent,Received", new float[] { 0, 76, 80, 76, 74, 84, 66, 86 } );
-			SectionHeader.Add( column, SuperuserLocale.Text( "Superuser · top requests and commands" ) );
+			SuperuserSectionHeader.Add( column, SuperuserLocale.Text( "Superuser · top requests and commands" ) );
 			_second = Table( column, "Request,Calls / second", new float[] { 0, 150 } );
 			_second.Empty = SuperuserLocale.Text( "No measured requests this second" );
 			return;
@@ -188,7 +188,7 @@ public sealed class SUPerfTables
 		_shape = shape;
 		_hookRows.Clear();
 		_side.DeleteChildren( true );
-		SectionHeader.Add( _side, SuperuserLocale.Text( "Details & actions" ) );
+		SuperuserSectionHeader.Add( _side, SuperuserLocale.Text( "Details & actions" ) );
 		if ( !_rows.ContainsKey( key ) )
 		{
 			_side.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( key == "" ? "Select a row to inspect it." : "Selection expired. Choose a current row." ), "perf-copy" ) );
@@ -205,7 +205,7 @@ public sealed class SUPerfTables
 			if ( item["external"] is not null ) SuperuserAddonMark.Line( _side, item["external"].ToString(), SuperuserAddonMark.Package( item["external"].ToString() ) );
 			else ActionButton( enabled ? "Pause module" : "Resume module", enabled ? "pause" : "resume", "" );
 			if ( enabled && item["external"] is null ) ActionButton( "Reload module", "reload", "" );
-			SectionHeader.Add( _side, SuperuserLocale.Text( "Hooks · calls / peak ms" ) );
+			SuperuserSectionHeader.Add( _side, SuperuserLocale.Text( "Hooks · calls / peak ms" ) );
 			foreach ( var hook in item["hooks"] as JsonArray ) _hookRows.Add( _side.AddChild( new Sandbox.UI.Label( Hook( hook ), "perf-copy" ) ) );
 			if ( item["hooksTotal"] is not null ) _side.AddChild( new Sandbox.UI.Label( SuperuserLocale.Format( "Showing the {0} busiest of {1} hooks.", _hookRows.Count.ToString(), item["hooksTotal"].ToString(), null ), "perf-copy" ) );
 		}

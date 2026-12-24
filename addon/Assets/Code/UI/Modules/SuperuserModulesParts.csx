@@ -12,7 +12,7 @@ public static class SuperuserModulesParts
 	static Sandbox.UI.Panel Part( Sandbox.UI.Panel parent, string title )
 	{
 		var part = parent.AddChild<Sandbox.UI.Panel>( "modules-part" );
-		SectionHeader.Add( part, SuperuserLocale.Text( title ) );
+		SuperuserSectionHeader.Add( part, SuperuserLocale.Text( title ) );
 		return part;
 	}
 
@@ -20,16 +20,16 @@ public static class SuperuserModulesParts
 	{
 		if ( module is null )
 		{
-			StatusBadge.Add( parent, SuperuserLocale.Text( "Not installed" ), "error" );
+			SuperuserStatusBadge.Add( parent, SuperuserLocale.Text( "Not installed" ), "error" );
 			return;
 		}
 		var state = SuperuserModulesRules.State( module ) == "failed" ? SuperuserLocale.Text( "Failed" ) : SuperuserModulesRules.StateWords( module );
-		StatusBadge.Add( parent, state, SuperuserModulesRules.Tone( module ) );
+		SuperuserStatusBadge.Add( parent, state, SuperuserModulesRules.Tone( module ) );
 	}
 
 	public static void Overview( Sandbox.UI.Panel parent, SuperuserMenuModule module, SuperuserMenuPage page )
 	{
-		var heading = SectionHeader.Add( parent, SuperuserLocale.Text( "Overview" ) );
+		var heading = SuperuserSectionHeader.Add( parent, SuperuserLocale.Text( "Overview" ) );
 		Status( heading, module );
 		var description = module.Description != "" ? module.Description : "The author has not provided a description.";
 		if ( module.External )
@@ -46,7 +46,7 @@ public static class SuperuserModulesParts
 		Problems( parent, module, page );
 		Asks( parent, module );
 		if ( module.Running ) Actions( parent, module.Id );
-		if ( page.State == "pending" ) EmptyState.Add( parent, "" ).Loading( true );
+		if ( page.State == "pending" ) SuperuserEmptyState.Add( parent, "" ).Loading( true );
 	}
 
 	static void Package( Sandbox.UI.Panel facts, SuperuserMenuModule module )
@@ -100,7 +100,7 @@ public static class SuperuserModulesParts
 		var note = !module.Enabled && module.Problem == "" && !failed;
 		var box = parent.AddChild<Sandbox.UI.Panel>( "module-problems" );
 		box.SetClass( "danger", !note );
-		SectionHeader.Add( box, SuperuserLocale.Text( note ? "Status" : "Error details" ) );
+		SuperuserSectionHeader.Add( box, SuperuserLocale.Text( note ? "Status" : "Error details" ) );
 		if ( module.Problem != "" ) box.AddChild( new Sandbox.UI.Label( module.Problem, "module-error" ) );
 		for ( int i = 0; i < module.Errors.Count && i < 16; i++ )
 			if ( module.Errors[i] != module.Problem ) box.AddChild( new Sandbox.UI.Label( module.Errors[i], "module-error" ) );

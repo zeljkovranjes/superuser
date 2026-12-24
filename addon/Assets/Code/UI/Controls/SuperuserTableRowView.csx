@@ -46,7 +46,7 @@ public sealed class SuperuserTableRowView : Sandbox.UI.Panel
 			var cell = outcome ? AddChild<Sandbox.UI.Panel>( "outcome-cell" ) : AddChild( new Sandbox.UI.Label( "" ) );
 			cell.AddClass( "table-cell" );
 			SuperuserTable.SizeCell( cell, width, alignRight );
-			_cells.Add( outcome ? StatusBadge.AddCell( cell ) : cell as Sandbox.UI.Label );
+			_cells.Add( outcome ? SuperuserStatusBadge.AddCell( cell ) : cell as Sandbox.UI.Label );
 			_avatars.Add( null );
 			_tones.Add( "" );
 			_iconCells.Add( null );

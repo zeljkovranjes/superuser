@@ -20,7 +20,7 @@ public sealed class SUNetBans : Sandbox.UI.Panel
 		_section = section;
 		AddClass( "net-tab net-table hidden" );
 		var bar = AddChild<Sandbox.UI.Panel>( "net-bar" );
-		_search = SearchInput.Plain( bar, SuperuserLocale.Text( "Name, Steam ID, reason, staff or server" ), "", SuperuserMenuQuery.MostSearch );
+		_search = SuperuserSearchInput.Plain( bar, SuperuserLocale.Text( "Name, Steam ID, reason, staff or server" ), "", SuperuserMenuQuery.MostSearch );
 		_kind = bar.AddChild( new SuperuserSegmented() );
 		_kind.Add( "", SuperuserLocale.Text( "All" ), "", "" );
 		_kind.Add( "bans", SuperuserLocale.Text( "Bans" ), "", "" );
@@ -51,7 +51,7 @@ public sealed class SUNetBans : Sandbox.UI.Panel
 	{
 		var cell = new Sandbox.UI.Panel();
 		cell.AddClass( "net-badge" );
-		var badge = StatusBadge.Add( cell, "", "muted" );
+		var badge = SuperuserStatusBadge.Add( cell, "", "muted" );
 		System.Action<SuperuserTableRow> bind = row =>
 		{
 			if ( row is not null ) badge.Set( row.CellAt( column ), row.ToneAt( column ) );
@@ -169,7 +169,7 @@ public sealed class SUNetBans : Sandbox.UI.Panel
 		var modal = SuperuserModal.Open( _section.Body, "md", SuperuserLocale.Text( "Revoke Everywhere" ) + ": " + name, "" );
 		modal.StyleSheet.Load( "/Code/UI/Network/SUNet.scss" );
 		SUNetWords.Text( modal.Body, "Another server made this one. This undoes it on every server.", "modal-text" );
-		var reason = SearchInput.Plain( modal.Body, SuperuserLocale.Text( "Reason (optional)" ), "", SuperuserModerationRecord.MaximumReasonLength );
+		var reason = SuperuserSearchInput.Plain( modal.Body, SuperuserLocale.Text( "Reason (optional)" ), "", SuperuserModerationRecord.MaximumReasonLength );
 		System.Func<string> line = () => "network undo " + id + ((reason.Text ?? "").Trim() == "" ? "" : " " + SuperuserMenuLines.Quote( reason.Text.Trim() ));
 		_section.AskOwner( modal, SuperuserLocale.Text( "Revoke Everywhere" ), "destructive danger", line );
 	}

@@ -1,5 +1,5 @@
 /// <summary>Title row with space for trailing controls. The caller owns expansion, memory and filtering.</summary>
-public static class SectionHeader
+public static class SuperuserSectionHeader
 {
 	public static Sandbox.UI.Panel Add( Sandbox.UI.Panel parent, string text ) => Create( parent, text, "ui-caption" );
 

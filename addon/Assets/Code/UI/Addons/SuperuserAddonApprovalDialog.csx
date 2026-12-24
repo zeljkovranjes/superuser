@@ -19,14 +19,14 @@ public static class SuperuserAddonApprovalDialog
 		var powers = SuperuserAddonRules.Powers( module.Id, module.Declared );
 		if ( powers.Count > 0 )
 		{
-			SectionHeader.Add( modal.Body, SuperuserLocale.Text( "Through Superuser" ) );
+			SuperuserSectionHeader.Add( modal.Body, SuperuserLocale.Text( "Through Superuser" ) );
 			foreach ( var power in powers ) Text( modal, "• " + SuperuserLocale.Text( power ) );
 		}
 		var own = new List<string>();
 		foreach ( var key in SuperuserAddonRules.List( module.Declared ) ) if ( key.StartsWith( module.Id + "." ) ) own.Add( key );
 		if ( own.Count > 0 )
 		{
-			SectionHeader.Add( modal.Body, SuperuserLocale.Text( "Permissions it adds" ) );
+			SuperuserSectionHeader.Add( modal.Body, SuperuserLocale.Text( "Permissions it adds" ) );
 			Text( modal, string.Join( ", ", own ) );
 		}
 		if ( module.Declared == "" ) Text( modal, SuperuserLocale.Text( SuperuserAddonMark.Undeclared ) );

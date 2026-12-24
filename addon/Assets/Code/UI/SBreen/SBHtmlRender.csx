@@ -11,7 +11,7 @@ public static class SBHtmlRender
 	{
 		var markup = new SBReaderMarkup();
 		var document = SBHtmlDocument.Local( html, markup );
-		if ( document.Error != "" ) { EmptyState.Add( parent, document.Error ); return; }
+		if ( document.Error != "" ) { SuperuserEmptyState.Add( parent, document.Error ); return; }
 		Draw( parent, document, markup, link );
 	}
 

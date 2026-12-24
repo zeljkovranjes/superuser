@@ -41,7 +41,7 @@ public sealed class SuperuserPropertySection : Sandbox.UI.Panel
 		AddClass( "superuser-section" );
 		SetClass( "open", SuperuserUiMemory.GetFlag( MemoryKey(), open ) );
 
-		_header = SectionHeader.Toggle( this, display, true );
+		_header = SuperuserSectionHeader.Toggle( this, display, true );
 		_header.AddClass( "section-header" );
 		var header = _header;
 		System.Action reset = AskReset;

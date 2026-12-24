@@ -43,7 +43,7 @@ public sealed class SuperuserRanksPlayers : Sandbox.UI.Panel
 		AddClass( "ranks-players" );
 		_directory = AddChild<Sandbox.UI.Panel>( "ranks-directory" );
 		var bar = _directory.AddChild<Sandbox.UI.Panel>( "ranks-toolbar" );
-		_search = SearchInput.Plain( bar, SuperuserLocale.Text( "Search saved players" ), "", 64 );
+		_search = SuperuserSearchInput.Plain( bar, SuperuserLocale.Text( "Search saved players" ), "", 64 );
 		_search.AddClass( "ranks-member-search" );
 		_find = bar.AddChild( new SuperuserUserPicker( SuperuserLocale.Text( "Online player or Steam ID" ) ) );
 		_find.AddClass( "ranks-find" );

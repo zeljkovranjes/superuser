@@ -1,5 +1,5 @@
 /// <summary>Return the live entry so the owner can read text, focus it and handle shortcuts.</summary>
-public static class SearchInput
+public static class SuperuserSearchInput
 {
 	public static SuperuserTextField Plain( Sandbox.UI.Panel parent, string placeholder, string tip, int maxLength )
 	{

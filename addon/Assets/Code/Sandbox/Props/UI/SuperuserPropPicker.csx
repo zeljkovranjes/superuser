@@ -83,7 +83,7 @@ public sealed class SuperuserPropPicker : SuperuserListPicker
 	{
 		var catalog = new SuperuserPropCatalog( kind );
 		System.Func<bool> advance = () => { catalog.Update(); return catalog.Ready; };
-		if ( changed is null ) AssetPickerModal.Open( owner, setting, kind, catalog.Items, advance );
-		else AssetPickerModal.OpenDraft( owner, setting, kind, catalog.Items, advance, changed );
+		if ( changed is null ) SuperuserAssetPickerModal.Open( owner, setting, kind, catalog.Items, advance );
+		else SuperuserAssetPickerModal.OpenDraft( owner, setting, kind, catalog.Items, advance, changed );
 	}
 }

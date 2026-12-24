@@ -199,8 +199,6 @@ public sealed class SBShapeMap : Sandbox.UI.Panel
 		_position.Text = _hit ? "X " + _aim.x.ToString( "0" ) + "   Y " + _aim.y.ToString( "0" ) + "   Z " + _aim.z.ToString( "0" ) : "No static surface";
 	}
 
-	public override bool WantsDrag => true;
-
 	public override void OnMouseWheel( Vector2 value )
 	{
 		if ( !_view.Ready || _button != 0 || value.y == 0f ) return;

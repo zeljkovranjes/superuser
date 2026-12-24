@@ -7,7 +7,7 @@ public class SuperuserListPicker
 	/// <summary>A local list; never route a draft through a server setting key.</summary>
 	public virtual void OpenDraft( Sandbox.UI.Panel owner, SuperuserMenuSetting setting, System.Action<string> changed )
 	{
-		AssetPickerModal.OpenDraft( owner, setting, setting.Catalog, new List<SuperuserPropAsset>(), null, changed );
+		SuperuserAssetPickerModal.OpenDraft( owner, setting, setting.Catalog, new List<SuperuserPropAsset>(), null, changed );
 	}
 
 	public virtual string Hint( string key ) => "Search installed items";

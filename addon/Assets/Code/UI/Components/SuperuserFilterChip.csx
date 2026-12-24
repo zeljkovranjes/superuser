@@ -1,5 +1,5 @@
 /// <summary>Selection belongs to the filter model. Reflect it after a click or an external reset.</summary>
-public static class FilterChip
+public static class SuperuserFilterChip
 {
 	public static SuperuserButton Add( Sandbox.UI.Panel parent, string label, string tip, System.Action click )
 	{

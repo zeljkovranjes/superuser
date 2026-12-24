@@ -32,7 +32,7 @@ public sealed class SBPageTabs : Sandbox.UI.Panel
 		{
 			System.Action rename = Rename;
 			nav.AddChild( new SuperuserIconButton( "edit", "Rename tab", "", rename ) );
-			_edit = SearchInput.Plain( this, "Tab name", "", 40 );
+			_edit = SuperuserSearchInput.Plain( this, "Tab name", "", 40 );
 			_edit.AddClass( "hidden" );
 			System.Func<string, bool> keys = EditKey;
 			_edit.Keys = keys;

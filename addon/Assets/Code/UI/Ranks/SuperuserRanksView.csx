@@ -28,13 +28,13 @@ public sealed class SuperuserRanksView : Sandbox.UI.Panel
 		_create.AddClass( "rank-create hidden" );
 		_create.LeadingIcon( "add" );
 		SUNetGate.Over( _create, context.Data, "group" );
-		_search = SearchInput.Plain( rail, SuperuserLocale.Text( "Find rank by name or ID" ), "", SuperuserKey.MaximumLength );
+		_search = SuperuserSearchInput.Plain( rail, SuperuserLocale.Text( "Find rank by name or ID" ), "", SuperuserKey.MaximumLength );
 		_search.AddClass( "role-filter" );
 		var labels = rail.AddChild<Sandbox.UI.Panel>( "rank-column-labels" );
-		SectionHeader.Add( labels, SuperuserLocale.Text( "Ranks" ) );
-		SectionHeader.Add( labels, SuperuserLocale.Text( "Level" ) );
-		SectionHeader.Add( labels, SuperuserLocale.Text( "Users" ) );
-		_status = EmptyState.Add( rail, "" );
+		SuperuserSectionHeader.Add( labels, SuperuserLocale.Text( "Ranks" ) );
+		SuperuserSectionHeader.Add( labels, SuperuserLocale.Text( "Level" ) );
+		SuperuserSectionHeader.Add( labels, SuperuserLocale.Text( "Users" ) );
+		_status = SuperuserEmptyState.Add( rail, "" );
 		_status.Loading( true );
 		_list = rail.AddChild<Sandbox.UI.Panel>( "rank-hierarchy superuser-scroll" );
 		_list.CanDragScroll = false;

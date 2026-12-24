@@ -1,10 +1,10 @@
 // Superuser UI system. Import this file in standalone stylesheets; partials inherit it from their entry point.
 // Reuse Code/UI/Components before adding controls. The root loads their styles from SuperuserControls.scss.
-//   SuperuserModal.Open(parent, "sm"|"md"|"lg", title, subtitle) hosts ModalShell: Body, Tools, optional Footer/AddAction.
-//   StatusBadge.Add(parent, text, tone) and TagPill.Add(parent, text, category, click) reuse chip/button state.
-//   SearchInput.Compact (icon and /) or .Plain; FilterChip.Add and .SetActive. The caller owns filters and key routing.
-//   EmptyState.Add, .Action; SectionHeader.Add, .Toggle. Pass translated labels. Leave data and permissions in the panel.
-//   MetricStrip and AttentionStrip share the compact dashboard layout. Never use decorative status dots.
+//   SuperuserModal.Open(parent, "sm"|"md"|"lg", title, subtitle) hosts SuperuserModalShell: Body, Tools, optional Footer/AddAction.
+//   SuperuserStatusBadge.Add(parent, text, tone) and SuperuserTagPill.Add(parent, text, category, click) reuse chip/button state.
+//   SuperuserSearchInput.Compact (icon and /) or .Plain; SuperuserFilterChip.Add and .SetActive. The caller owns filters and key routing.
+//   SuperuserEmptyState.Add, .Action; SuperuserSectionHeader.Add, .Toggle. Pass translated labels. Leave data and permissions in the panel.
+//   SuperuserMetricStrip and SuperuserAttentionStrip share the compact dashboard layout. Never use decorative status dots.
 //   ui-nav > ui-tabs > SuperuserSegmented.tabs and SuperuserTable.dense share navigation and row rhythm.
 
 // Type: Gothic A1 for UI labels, headings and body text; Roboto Mono for the SUPERUSER wordmark, numbers, keys and code; Superuser CJK for CJK locales

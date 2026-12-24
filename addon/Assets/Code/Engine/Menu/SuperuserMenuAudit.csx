@@ -13,7 +13,7 @@ public sealed class SuperuserMenuAudit
 	const string Folder = "superuser/audit";
 	const string ExportFolder = "superuser/exports";
 
-	List<SuperuserMenuLogEntry> _entries = new List<SuperuserMenuLogEntry>();
+	List<SuperuserLogLine> _entries = new List<SuperuserLogLine>();
 	Dictionary<string, long> _intents = new Dictionary<string, long>();
 	// Advance only when serving a snapshot. A batch can share a stamp, even with whole-second event times.
 	long _snapshot;
@@ -73,7 +73,7 @@ public sealed class SuperuserMenuAudit
 	public void Audited( SuperuserAuditEntry entry )
 	{
 		if ( entry is null || !Keep( entry, NextArrival ) ) return;
-		var row = SuperuserMenuLogEntry.Audit( entry, 0 );
+		var row = SuperuserLogLine.Audit( entry, 0 );
 		// Completing an already visible request is not another event.
 		row.Arrival = _intents.ContainsKey( entry.Id ) ? _intents[entry.Id] : NextArrival;
 		_entries.Insert( 0, row );
@@ -132,7 +132,7 @@ public sealed class SuperuserMenuAudit
 		_reader = null;
 		// Older than everything kept: appended, the file's newest first
 		for ( var i = entries.Count - 1; i >= 0 && _entries.Count < KeptEntries; i-- )
-			if ( Keep( entries[i], 0 ) ) _entries.Add( SuperuserMenuLogEntry.Audit( entries[i], 0 ) );
+			if ( Keep( entries[i], 0 ) ) _entries.Add( SuperuserLogLine.Audit( entries[i], 0 ) );
 		return !IsLoading;
 	}
 
@@ -158,7 +158,7 @@ public sealed class SuperuserMenuAudit
 			{
 				var entry = SuperuserAuditFormat.ReadEntry( SuperuserJson.Parse( _dayText.Substring( start, length ) ), path );
 				if ( SuperuserUtc.Day( entry.Time ) != day ) throw new Exception( "Entry on the wrong day." );
-				if ( Keep( entry, 0 ) ) _entries.Add( SuperuserMenuLogEntry.Audit( entry, 0 ) );
+				if ( Keep( entry, 0 ) ) _entries.Add( SuperuserLogLine.Audit( entry, 0 ) );
 			}
 			catch ( Exception e )
 			{
@@ -224,15 +224,15 @@ public sealed class SuperuserMenuAudit
 
 	// Built once per flag revision, never on Tick. Keep only exact enforcement links, not bundles or replay data.
 	int _banVersion = -1;
-	Dictionary<string, SuperuserMenuLogEntry> _banFlags = new Dictionary<string, SuperuserMenuLogEntry>();
+	Dictionary<string, SuperuserLogLine> _banFlags = new Dictionary<string, SuperuserLogLine>();
 
-	public Dictionary<string, SuperuserMenuLogEntry> BanFlags( SuperuserHostState state )
+	public Dictionary<string, SuperuserLogLine> BanFlags( SuperuserHostState state )
 	{
 		var version = state.Menu.Version( "canticheat.flags" );
 		if ( _banVersion == version ) return _banFlags;
 		_banVersion = version;
 		_banFlags.Clear();
-		var flags = new List<SuperuserMenuLogEntry>();
+		var flags = new List<SuperuserLogLine>();
 		state.Modules.InvestigationLogs( flags );
 		foreach ( var flag in flags )
 		{
@@ -244,9 +244,9 @@ public sealed class SuperuserMenuAudit
 	}
 
 	// One pass over the retained, throttled audit. Only the newest blocked account per punishment is displayed.
-	public Dictionary<string, SuperuserMenuLogEntry> BlockedJoins( SuperuserHostState state, string actor )
+	public Dictionary<string, SuperuserLogLine> BlockedJoins( SuperuserHostState state, string actor )
 	{
-		var matches = new Dictionary<string, SuperuserMenuLogEntry>();
+		var matches = new Dictionary<string, SuperuserLogLine>();
 		foreach ( var entry in _entries )
 		{
 			var refused = entry.Command == "join" && entry.Outcome == "denied";
@@ -276,7 +276,7 @@ public sealed class SuperuserMenuAudit
 			return SuperuserMenuJson.Failed( "That log snapshot is no longer available." );
 
 		var filter = new SuperuserLogFilter( request, ( string id ) => SuperuserMenuJson.Name( state, id ) );
-		var matches = new List<SuperuserMenuLogEntry>();
+		var matches = new List<SuperuserLogLine>();
 		if ( filter.Includes( "audit" ) )
 		{
 			var reports = state.ReportAccess( actor );
@@ -294,7 +294,7 @@ public sealed class SuperuserMenuAudit
 		state.Activity.Append( matches, filter, audit, chat );
 		if ( flags && filter.Includes( "anticheat" ) )
 		{
-			var findings = new List<SuperuserMenuLogEntry>();
+			var findings = new List<SuperuserLogLine>();
 			if ( native ) state.Modules.InvestigationLogs( findings );
 			SBEvidence.Stream( state, actor, "anticheat", findings );
 			foreach ( var finding in findings )
@@ -337,7 +337,7 @@ public sealed class SuperuserMenuAudit
 	public JsonObject AnswerNetwork( SuperuserHostState state, SuperuserMenuRequest request, string server )
 	{
 		var filter = new SuperuserLogFilter( request, ( string id ) => SuperuserMenuJson.Name( state, id ) );
-		var matches = new List<SuperuserMenuLogEntry>();
+		var matches = new List<SuperuserLogLine>();
 		if ( filter.Includes( "network" ) ) AddNetwork( state, matches, filter, server, true );
 		if ( request.Since != 0 )
 		{
@@ -353,7 +353,7 @@ public sealed class SuperuserMenuAudit
 		return answer;
 	}
 
-	static void AddNetwork( SuperuserHostState state, List<SuperuserMenuLogEntry> matches, SuperuserLogFilter filter, string server, bool own )
+	static void AddNetwork( SuperuserHostState state, List<SuperuserLogLine> matches, SuperuserLogFilter filter, string server, bool own )
 	{
 		var net = state.Network;
 		if ( !net.IsLinked ) return;
@@ -361,7 +361,7 @@ public sealed class SuperuserMenuAudit
 		{
 			if ( !own && entry.Origin == net.Here ) continue;
 			if ( server != "" && entry.Origin != server && !entry.Summary.StartsWith( "Whole network" ) && entry.Action != "config" && entry.Action != "ranks" && entry.Action != "staff" && entry.Action != "unstaff" ) continue;
-			var row = filter.Match( SuperuserMenuLogEntry.Network( entry, entry.Origin == server ? "" : entry.Origin == "" ? "Network" : SUNetMenu.Name( net, entry.Origin ) ) );
+			var row = filter.Match( SuperuserLogLine.Network( entry, entry.Origin == server ? "" : entry.Origin == "" ? "Network" : SUNetMenu.Name( net, entry.Origin ) ) );
 			if ( row is not null ) matches.Add( row );
 		}
 	}

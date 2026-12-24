@@ -53,7 +53,7 @@ public sealed class SBMarkdownView
 			if ( block.Kind == "alert" )
 			{
 				var tone = block.Info == "WARNING" ? "warn" : block.Info == "CAUTION" ? "error" : block.Info == "TIP" ? "ok" : "info";
-				StatusBadge.Add( row, block.Info, tone );
+				SuperuserStatusBadge.Add( row, block.Info, tone );
 			}
 			if ( block.Kind == "footnote" )
 			{

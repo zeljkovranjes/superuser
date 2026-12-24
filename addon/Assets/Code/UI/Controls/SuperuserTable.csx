@@ -88,7 +88,7 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 		AddClass( "superuser-table" );
 		_header = AddChild<Sandbox.UI.Panel>( "table-header" );
 		_body = AddChild<Sandbox.UI.Panel>( "table-body" );
-		_empty = EmptyState.Add( _body, "" );
+		_empty = SuperuserEmptyState.Add( _body, "" );
 		_empty.AddClass( "table-empty" );
 		Pager = AddChild( new SuperuserPager() );
 		System.Action<int> turned = TurnedTo;

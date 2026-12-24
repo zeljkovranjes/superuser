@@ -31,7 +31,7 @@ public sealed class SuperuserPlayerList : Sandbox.UI.Panel
 		AddClass( "player-list" );
 		_query.List = list;
 		_empty = empty ?? "";
-		_quiet = EmptyState.Add( this, "" );
+		_quiet = SuperuserEmptyState.Add( this, "" );
 		_quiet.AddClass( "player-quiet" );
 		Rows = AddChild<Sandbox.UI.Panel>( "player-list-rows" );
 		Pager = AddChild( new SuperuserPager() );

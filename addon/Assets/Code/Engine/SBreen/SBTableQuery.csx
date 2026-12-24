@@ -8,8 +8,8 @@ public sealed class SBTableQuery
 	const int DisplayBudget = 120000;
 	const double CacheTtl = 1.5;
 	const int CacheMax = 128;
-	sealed class CacheEntry { public double Expires; public string Json; }
-	static readonly Dictionary<string, CacheEntry> _cache = new Dictionary<string, CacheEntry>();
+	sealed class SBCacheEntry { public double Expires; public string Json; }
+	static readonly Dictionary<string, SBCacheEntry> _cache = new Dictionary<string, SBCacheEntry>();
 
 	// Answers live for seconds, so what expired makes room long before a full cache has to be thrown away.
 	static void Remember( string key, double now, string json )
@@ -21,7 +21,7 @@ public sealed class SBTableQuery
 			foreach ( var k in expired ) _cache.Remove( k );
 			if ( _cache.Count >= CacheMax ) _cache.Clear();
 		}
-		_cache[key] = new CacheEntry { Expires = now + CacheTtl, Json = json };
+		_cache[key] = new SBCacheEntry { Expires = now + CacheTtl, Json = json };
 	}
 
 	public static void ClearCache( string module )

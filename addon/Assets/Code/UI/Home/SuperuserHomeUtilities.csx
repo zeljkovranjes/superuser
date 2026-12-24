@@ -9,7 +9,7 @@ public sealed class SuperuserHomeUtilities : Sandbox.UI.Panel
 	SuperuserButton _more;
 	Dictionary<string, SuperuserButton> _actions = new Dictionary<string, SuperuserButton>();
 	Dictionary<string, SuperuserMenuSlot> _tabs = new Dictionary<string, SuperuserMenuSlot>();
-	List<ModuleLink> _links = new List<ModuleLink>();
+	List<SuperuserModuleLink> _links = new List<SuperuserModuleLink>();
 	int _version = -1;
 	int _total;
 	bool _expanded;
@@ -18,10 +18,10 @@ public sealed class SuperuserHomeUtilities : Sandbox.UI.Panel
 	{
 		AddClass( "home-utilities" );
 		_quick = AddChild<Sandbox.UI.Panel>( "home-utility-group" );
-		SectionHeader.Add( _quick, SuperuserLocale.Text( "Quick actions" ) );
+		SuperuserSectionHeader.Add( _quick, SuperuserLocale.Text( "Quick actions" ) );
 		_grid = _quick.AddChild<Sandbox.UI.Panel>( "home-action-grid" );
 		_modules = AddChild<Sandbox.UI.Panel>( "home-utility-group" );
-		var heading = SectionHeader.Add( _modules, SuperuserLocale.Text( "Modules" ) );
+		var heading = SuperuserSectionHeader.Add( _modules, SuperuserLocale.Text( "Modules" ) );
 		System.Action toggle = Toggle;
 		_more = heading.AddChild( new SuperuserButton( "", "ghost", toggle ) );
 		_more.AddClass( "home-modules-more" );
@@ -148,7 +148,7 @@ public sealed class SuperuserHomeUtilities : Sandbox.UI.Panel
 			if ( destination is null ) continue;
 			if ( _expanded || count < Preview )
 			{
-				if ( count == _links.Count ) _links.Add( new ModuleLink( _badges ) );
+				if ( count == _links.Count ) _links.Add( new SuperuserModuleLink( _badges ) );
 				_links[count].Show( module, destination );
 			}
 			count++;

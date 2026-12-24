@@ -10,7 +10,7 @@ public sealed class SuperuserHomeSection : SuperuserMenuSection
 	SuperuserChip _version;
 	SuperuserLiveNumber _players;
 	Sandbox.UI.Panel _capacity;
-	MetricTrend _trend;
+	SuperuserMetricTrend _trend;
 	Sandbox.UI.Label _staff;
 	Sandbox.UI.Label _uptime;
 	SuperuserHomeAttention _attention;
@@ -46,18 +46,18 @@ public sealed class SuperuserHomeSection : SuperuserMenuSection
 		SuperuserIcons.Add( location, "globe" );
 		_map = SuperuserText.Clip( location.AddChild( new Sandbox.UI.Label( "", "home-map" ) ) );
 		System.Action copy = CopyMap;
-		_mapId = TagPill.Add( location, "", "", copy );
+		_mapId = SuperuserTagPill.Add( location, "", "", copy );
 		_mapId.AddClass( "home-map-id" );
 		SuperuserIcons.Add( _mapId, "copy" );
-		_version = StatusBadge.Add( banner, "", "muted" );
+		_version = SuperuserStatusBadge.Add( banner, "", "muted" );
 		_version.AddClass( "home-version" );
 
-		var metrics = _scroll.AddChild( new MetricStrip() );
+		var metrics = _scroll.AddChild( new SuperuserMetricStrip() );
 		_players = new SuperuserLiveNumber( 0f );
 		var population = metrics.AddMetric( SuperuserLocale.Text( "Players" ), _players );
 		population.AddClass( "home-population" );
 		_capacity = population.AddChild<Sandbox.UI.Panel>( "home-meter" ).AddChild<Sandbox.UI.Panel>( "home-fill" );
-		_trend = population.AddChild( new MetricTrend() );
+		_trend = population.AddChild( new SuperuserMetricTrend() );
 		_staff = new Sandbox.UI.Label( "" );
 		metrics.AddMetric( SuperuserLocale.Text( "Staff online" ), _staff );
 		_uptime = new Sandbox.UI.Label( "" );

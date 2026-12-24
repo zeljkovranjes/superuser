@@ -21,17 +21,17 @@ public sealed class SuperuserRanksGameplay : Sandbox.UI.Panel
 		_context = context;
 		AddClass( "ranks-gameplay settings-workspace" );
 		var bar = AddChild<Sandbox.UI.Panel>( "settings-toolbar" );
-		_search = SearchInput.Plain( bar, SuperuserLocale.Text( "Search tools, items, limits…" ), "", SuperuserMenuQuery.MostSearch );
+		_search = SuperuserSearchInput.Plain( bar, SuperuserLocale.Text( "Search tools, items, limits…" ), "", SuperuserMenuQuery.MostSearch );
 		_search.AddClass( "settings-search" );
 		System.Action filter = () => { Search( !_own ); };
-		_overrides = FilterChip.Add( bar, SuperuserLocale.Text( "Overrides" ), "", filter );
+		_overrides = SuperuserFilterChip.Add( bar, SuperuserLocale.Text( "Overrides" ), "", filter );
 		_scroll = AddChild<Sandbox.UI.Panel>( "gameplay-scroll superuser-scroll" );
 		_scroll.CanDragScroll = false;
 		_note = _scroll.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "A rank's own rules take priority over inherited rules. Select the source beside a rule to save an override or return to Inherit." ), "settings-description gameplay-note" ) );
 		_column = _scroll.AddChild<Sandbox.UI.Panel>( "settings-column" );
-		_empty = EmptyState.Add( _scroll, "" );
+		_empty = SuperuserEmptyState.Add( _scroll, "" );
 		System.Action clear = () => { Back(); };
-		_clear = EmptyState.Action( _scroll, SuperuserLocale.Text( "Clear filters" ), clear );
+		_clear = SuperuserEmptyState.Action( _scroll, SuperuserLocale.Text( "Clear filters" ), clear );
 	}
 
 	// Scripts resolve list settings against the original actor's rank, even after disconnect.
@@ -136,7 +136,7 @@ public sealed class SuperuserRanksGameplay : Sandbox.UI.Panel
 	{
 		_own = own;
 		_typed = _search.Text ?? "";
-		FilterChip.SetActive( _overrides, own );
+		SuperuserFilterChip.SetActive( _overrides, own );
 		Filter();
 		_scroll.ScrollOffset = Vector2.Zero;
 	}

@@ -36,8 +36,8 @@ public sealed class SuperuserReportInspector : Sandbox.UI.Panel
 		AddClass( "player-profile report-inspector" );
 		var header = AddChild<Sandbox.UI.Panel>( "report-header" );
 		header.AddChild( new Sandbox.UI.Label( SuperuserLocale.Format( "Report #{0}", ticket.ShortId, null, null ), "ticket-id" ) );
-		_status = StatusBadge.Add( header, ticket.Status, ticket.Tone );
-		StatusBadge.Add( header, SuperuserLocale.Text( ticket.Category ), ticket.Category == "Cheating" ? "error" : "muted" );
+		_status = SuperuserStatusBadge.Add( header, ticket.Status, ticket.Tone );
+		SuperuserStatusBadge.Add( header, SuperuserLocale.Text( ticket.Category ), ticket.Category == "Cheating" ? "error" : "muted" );
 		header.AddChild<Sandbox.UI.Panel>( "report-space" );
 		_claim = Decision( header, "Claim", "claim", "primary" );
 		_resolve = Decision( header, "Resolve", "handle", "primary" );
@@ -49,7 +49,7 @@ public sealed class SuperuserReportInspector : Sandbox.UI.Panel
 		_target = new SuperuserReportPerson( people, root, "Target", ticket.TargetSteamId, ticket.Target );
 		_reporter = new SuperuserReportPerson( people, root, "Reporter", ticket.ReporterSteamId, ticket.Reporter );
 		var message = body.AddChild<Sandbox.UI.Panel>( "report-message" );
-		var title = SectionHeader.Add( message, SuperuserLocale.Text( "Report message" ) );
+		var title = SuperuserSectionHeader.Add( message, SuperuserLocale.Text( "Report message" ) );
 		title.AddChild( new Sandbox.UI.Label( SuperuserLogsTime.Exact( ticket.CreatedTicks ), "report-time" ) );
 		message.AddChild( new Sandbox.UI.Label( ticket.Text, "report-text" ) );
 		_staff = message.AddChild( new Sandbox.UI.Label( "", "report-time" ) );
@@ -60,7 +60,7 @@ public sealed class SuperuserReportInspector : Sandbox.UI.Panel
 		_activity.ReportContext( false );
 
 		_footer = AddChild<Sandbox.UI.Panel>( "report-footer" );
-		_note = SearchInput.Plain( _footer, SuperuserLocale.Text( "Resolution note for staff (optional)" ), "", 180 );
+		_note = SuperuserSearchInput.Plain( _footer, SuperuserLocale.Text( "Resolution note for staff (optional)" ), "", 180 );
 		_punishments = _footer.AddChild<Sandbox.UI.Panel>( "report-punishments" );
 		_warn = Punishment( "warn" );
 		_kick = Punishment( "kick" );
@@ -205,7 +205,7 @@ public sealed class SuperuserReportPerson
 		portrait.AddChild( new SuperuserAvatar() ).Show( id );
 		_presence = portrait.AddChild<Sandbox.UI.Panel>( "player-presence" );
 		SuperuserText.Clip( row.AddChild( new Sandbox.UI.Label( name, "report-name" ) ) );
-		_rank = StatusBadge.Add( row, "", "" );
+		_rank = SuperuserStatusBadge.Add( row, "", "" );
 		row.AddChild<Sandbox.UI.Panel>( "report-space" );
 		_spectate = Utility( row, "spectate" );
 		_goto = Utility( row, "goto" );

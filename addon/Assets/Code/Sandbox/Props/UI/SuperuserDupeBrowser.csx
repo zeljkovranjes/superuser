@@ -43,7 +43,7 @@ public sealed class SuperuserDupeBrowser : Sandbox.UI.Panel
 		var setting = root is null ? null : SuperuserModulesDetail.Setting( root.Data.Settings(), key );
 		if ( setting is null ) return;
 		var modal = SuperuserModal.Open( owner, "l", SuperuserLocale.Text( setting.Title ), "" );
-		modal.StyleSheet.Load( "/Code/UI/Components/AssetPickerModal.scss" );
+		modal.StyleSheet.Load( "/Code/UI/Components/SuperuserAssetPickerModal.scss" );
 		modal.StyleSheet.Load( "/Code/Sandbox/Props/UI/SuperuserDupeBrowser.scss" );
 		modal.AddClass( "asset-picker dupe-picker" );
 		modal.Body.RemoveClass( "superuser-scroll" );
@@ -56,7 +56,7 @@ public sealed class SuperuserDupeBrowser : Sandbox.UI.Panel
 		_modal = modal;
 		_setting = setting;
 		_data = SuperuserMenuSections.Data( this );
-		_count = StatusBadge.Add( modal.Tools, "", "muted" );
+		_count = SuperuserStatusBadge.Add( modal.Tools, "", "muted" );
 		var nav = AddChild<Sandbox.UI.Panel>( "ui-nav" );
 		_tabs = nav.AddChild<Sandbox.UI.Panel>( "ui-tabs" ).AddChild( new SuperuserSegmented() );
 		_tabs.AddClass( "tabs" );
@@ -67,7 +67,7 @@ public sealed class SuperuserDupeBrowser : Sandbox.UI.Panel
 		_tabs.Changed = show;
 
 		var controls = AddChild<Sandbox.UI.Panel>( "asset-controls" );
-		_link = SearchInput.Plain( controls, SuperuserLocale.Text( "Paste a Steam Workshop link or number..." ), "", SuperuserSettingDefinition.MaximumBlocklistItemLength );
+		_link = SuperuserSearchInput.Plain( controls, SuperuserLocale.Text( "Paste a Steam Workshop link or number..." ), "", SuperuserSettingDefinition.MaximumBlocklistItemLength );
 		System.Func<string, bool> keys = button =>
 		{
 			if ( button != "enter" && button != "pad_enter" ) return false;
@@ -312,7 +312,7 @@ public sealed class SuperuserDupeBrowser : Sandbox.UI.Panel
 			row.AddChild( new SuperuserButton( SuperuserLocale.Text( "Remove" ), "secondary", remove ) );
 		}
 
-		if ( count == 0 ) EmptyState.Add( _list, SuperuserLocale.Text( "No dupes in this list yet" ) );
+		if ( count == 0 ) SuperuserEmptyState.Add( _list, SuperuserLocale.Text( "No dupes in this list yet" ) );
 		_count.Set( SuperuserLocale.Text( "In list" ) + " (" + count + ")", count > 0 ? "info" : "muted" );
 	}
 }

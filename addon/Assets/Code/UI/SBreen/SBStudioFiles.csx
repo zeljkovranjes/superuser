@@ -31,7 +31,7 @@ public sealed class SBStudioFiles : Sandbox.UI.Panel
 			starter( id );
 		};
 		_templates.Changed = pick;
-		SectionHeader.Add( this, SuperuserLocale.Text( "Files" ) );
+		SuperuserSectionHeader.Add( this, SuperuserLocale.Text( "Files" ) );
 		_tree = AddChild<Sandbox.UI.Panel>( "studio-tree superuser-scroll" );
 		_tree.CanDragScroll = false;
 		System.Action create = () => FileDialog( "" );
@@ -122,7 +122,7 @@ public sealed class SBStudioFiles : Sandbox.UI.Panel
 		var generation = _generation;
 		var title = SuperuserLocale.Text( old == "" ? "New File" : "Rename file" );
 		var modal = SuperuserModal.Open( this, "sm", title, SuperuserLocale.Text( "Start with a letter. Use a–z, 0–9, - or _." ) );
-		var field = SearchInput.Plain( modal.Body, "events.sbreen", "", 47 );
+		var field = SuperuserSearchInput.Plain( modal.Body, "events.sbreen", "", 47 );
 		field.Text = old;
 		var message = modal.Body.AddChild( new Sandbox.UI.Label( "", "modal-text" ) );
 		System.Action cancel = modal.Close;

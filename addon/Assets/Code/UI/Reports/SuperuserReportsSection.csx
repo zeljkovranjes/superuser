@@ -51,17 +51,17 @@ public sealed class SuperuserReportsSection : SuperuserMenuSection
 		_tabs.Set( "open", false );
 		System.Action<string> pick = tab => { _waiting = false; Apply(); };
 		_tabs.Changed = pick;
-		StatusBadge.Add( nav, SuperuserLocale.Text( "Live" ), "ok" );
+		SuperuserStatusBadge.Add( nav, SuperuserLocale.Text( "Live" ), "ok" );
 		list.AddChild( new SBExtensionTabs( "reports", nav ) );
 
 		var bar = list.AddChild<Sandbox.UI.Panel>( "players-bar" );
-		_search = SearchInput.Plain( bar, SuperuserLocale.Text( "Target, reporter or reason" ), "", SuperuserMenuQuery.MostSearch );
+		_search = SuperuserSearchInput.Plain( bar, SuperuserLocale.Text( "Target, reporter or reason" ), "", SuperuserMenuQuery.MostSearch );
 		_search.AddClass( "players-search" );
 		System.Func<string, bool> keys = Key;
 		_search.Keys = keys;
 		foreach ( var category in _categories ) AddChip( bar, category );
 		System.Action toggle = () => { _waiting = !_waiting; Apply(); };
-		_unclaimed = FilterChip.Add( bar, SuperuserLocale.Text( "Unclaimed" ), "", toggle );
+		_unclaimed = SuperuserFilterChip.Add( bar, SuperuserLocale.Text( "Unclaimed" ), "", toggle );
 		System.Action reset = Clear;
 		_clear = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Clear filters" ), "ghost", reset ) );
 		_clear.AddClass( "hidden" );
@@ -85,7 +85,7 @@ public sealed class SuperuserReportsSection : SuperuserMenuSection
 			if ( ticket is not null && !ticket.ReadOnlyStaff ) SBPageActions.Context( null, _body, "reports", id );
 		};
 		_table.RowMenu = context;
-		_emptyClear = EmptyState.Action( _table.ScrollBody, SuperuserLocale.Text( "Clear filters" ), reset );
+		_emptyClear = SuperuserEmptyState.Action( _table.ScrollBody, SuperuserLocale.Text( "Clear filters" ), reset );
 		_emptyClear.AddClass( "hidden" );
 		_pager = list.AddChild( new SuperuserPager() );
 		System.Action<int> turn = Turn;
@@ -95,7 +95,7 @@ public sealed class SuperuserReportsSection : SuperuserMenuSection
 	void AddChip( Sandbox.UI.Panel bar, string category )
 	{
 		System.Action choose = () => { Choose( category ); };
-		_chips.Add( FilterChip.Add( bar, SuperuserLocale.Text( category ), "", choose ) );
+		_chips.Add( SuperuserFilterChip.Add( bar, SuperuserLocale.Text( category ), "", choose ) );
 	}
 
 	public void Choose( string category )
@@ -122,8 +122,8 @@ public sealed class SuperuserReportsSection : SuperuserMenuSection
 		var view = _waiting ? "unclaimed" : _tabs.Value;
 		_query.Key = _category == "" ? (view == "open" ? "" : view) : view + ":" + _category;
 		_unclaimed.SetClass( "hidden", _tabs.Value != "open" );
-		FilterChip.SetActive( _unclaimed, _waiting );
-		for ( int i = 0; i < _chips.Count; i++ ) FilterChip.SetActive( _chips[i], _categories[i] == _category );
+		SuperuserFilterChip.SetActive( _unclaimed, _waiting );
+		for ( int i = 0; i < _chips.Count; i++ ) SuperuserFilterChip.SetActive( _chips[i], _categories[i] == _category );
 		Turn( 0 );
 	}
 

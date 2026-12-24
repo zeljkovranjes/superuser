@@ -1,5 +1,5 @@
 /// <summary>A compact action button whose explicit tooltip takes precedence over clipped text.</summary>
-public static class TagPill
+public static class SuperuserTagPill
 {
 	public static SuperuserButton Add( Sandbox.UI.Panel parent, string text, string tone, System.Action action )
 	{

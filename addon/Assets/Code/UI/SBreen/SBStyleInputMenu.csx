@@ -45,7 +45,7 @@ public sealed class SBStyleInputMenu
 			_names.Add( Label( title, "style-name" ) );
 			_args.Add( Label( title, "style-args" ) );
 			_help.Add( Label( words, "style-help" ) );
-			_badges.Add( StatusBadge.Add( row, "", "muted" ) );
+			_badges.Add( SuperuserStatusBadge.Add( row, "", "muted" ) );
 			System.Action click = () => { if ( Open ) pick( _top + slot ); };
 			row.AddEventListener( "onclick", click );
 		}

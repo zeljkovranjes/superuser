@@ -19,7 +19,7 @@ public sealed class SBDocs : Sandbox.UI.Panel
 		if ( studio is not null ) AddClass( "studio-preview docked" );
 		StyleSheet.Load( "/Code/UI/SBreen/SBDocs.scss" );
 		var rail = AddChild<Sandbox.UI.Panel>( "doc-rail" );
-		_search = SearchInput.Plain( rail, "Search docs", "", 96 );
+		_search = SuperuserSearchInput.Plain( rail, "Search docs", "", 96 );
 		_nav = rail.AddChild<Sandbox.UI.Panel>( "doc-links superuser-scroll" );
 		_scroll = AddChild<Sandbox.UI.Panel>( "doc-scroll superuser-scroll" );
 		_content = _scroll.AddChild<Sandbox.UI.Panel>( "doc-body" );
@@ -31,7 +31,7 @@ public sealed class SBDocs : Sandbox.UI.Panel
 			if ( group != page.Group )
 			{
 				group = page.Group;
-				_groups.Add( SectionHeader.Add( _nav, group ) );
+				_groups.Add( SuperuserSectionHeader.Add( _nav, group ) );
 			}
 			AddLink( i );
 		}
@@ -89,13 +89,13 @@ public sealed class SBDocs : Sandbox.UI.Panel
 		_content.DeleteChildren( true );
 		if ( _selected < 0 )
 		{
-			EmptyState.Add( _content, "No matching pages" );
+			SuperuserEmptyState.Add( _content, "No matching pages" );
 			System.Action clear = () => { _search.Text = ""; _search.Focus(); };
-			EmptyState.Action( _content, "Clear search", clear );
+			SuperuserEmptyState.Action( _content, "Clear search", clear );
 			return;
 		}
 		var page = _pages[_selected];
-		SectionHeader.Add( _content, page.Group );
+		SuperuserSectionHeader.Add( _content, page.Group );
 		SBRegistryRow.Plain( _content, "doc-title", page.Title );
 		if ( page.Spec is not null ) Reference( page );
 		SBRegistryRow.Plain( _content, "doc-prose", page.Notes );
@@ -108,18 +108,18 @@ public sealed class SBDocs : Sandbox.UI.Panel
 		var spec = page.Spec;
 		var tags = _content.AddChild<Sandbox.UI.Panel>( "doc-tags" );
 		var cap = page.Capability();
-		if ( cap != "" ) TagPill.Add( tags, cap, cap == "ui.webview" ? "moderation" : "config", null );
+		if ( cap != "" ) SuperuserTagPill.Add( tags, cap, cap == "ui.webview" ? "moderation" : "config", null );
 		if ( spec.Context == "command" )
 		{
-			StatusBadge.Add( tags, "Caller-bound", "warn" );
-			StatusBadge.Add( tags, "Audit-logged", "info" );
+			SuperuserStatusBadge.Add( tags, "Caller-bound", "warn" );
+			SuperuserStatusBadge.Add( tags, "Audit-logged", "info" );
 		}
-		if ( page.Title == "chat.broadcast" || page.Title == "chat.sendTo" || page.Title == "print" || page.Title == "kv.set" || page.Title == "kv.delete" ) StatusBadge.Add( tags, "Rate-limited", "warn" );
-		if ( spec.Context == "chat" ) StatusBadge.Add( tags, "chat.send only", "info" );
-		if ( spec.Context == "view" ) StatusBadge.Add( tags, "Top level", "muted" );
+		if ( page.Title == "chat.broadcast" || page.Title == "chat.sendTo" || page.Title == "print" || page.Title == "kv.set" || page.Title == "kv.delete" ) SuperuserStatusBadge.Add( tags, "Rate-limited", "warn" );
+		if ( spec.Context == "chat" ) SuperuserStatusBadge.Add( tags, "chat.send only", "info" );
+		if ( spec.Context == "view" ) SuperuserStatusBadge.Add( tags, "Top level", "muted" );
 		if ( spec.Context == "event" && SBGuiCatalog.ClientEvent( spec.Name ) || spec.Context == "gui" || spec.Context == "gui.render" || spec.Context == "gui.submit" )
-			StatusBadge.Add( tags, "Client", "info" );
-		if ( spec.Since != SBProgram.Baseline ) StatusBadge.Add( tags, "Since " + spec.Since, "muted" );
+			SuperuserStatusBadge.Add( tags, "Client", "info" );
+		if ( spec.Since != SBProgram.Baseline ) SuperuserStatusBadge.Add( tags, "Since " + spec.Since, "muted" );
 		if ( spec.Context == "gui.both" ) Block( spec.Name + "(surface:string) — client", false );
 		Block( spec.Signature.Substring( 0, spec.Signature.IndexOf( " - " ) ), false );
 	}

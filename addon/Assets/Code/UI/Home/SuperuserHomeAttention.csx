@@ -3,12 +3,12 @@ public sealed class SuperuserHomeAttention
 {
 	Sandbox.UI.Panel _origin;
 	Sandbox.UI.Label _count;
-	AttentionStrip _strip;
+	SuperuserAttentionStrip _strip;
 	SuperuserModal _queue;
 	SuperuserMenuProblem _first;
 	List<SuperuserMenuProblem> _shown = new List<SuperuserMenuProblem>();
 
-	public SuperuserHomeAttention( Sandbox.UI.Panel origin, MetricStrip metrics )
+	public SuperuserHomeAttention( Sandbox.UI.Panel origin, SuperuserMetricStrip metrics )
 	{
 		_origin = origin;
 		_count = new Sandbox.UI.Label( "0" );
@@ -16,7 +16,7 @@ public sealed class SuperuserHomeAttention
 		System.Action review = Review;
 		cell.AddEventListener( "onclick", review );
 		System.Action open = OpenFirst;
-		_strip = origin.AddChild( new AttentionStrip( open ) );
+		_strip = origin.AddChild( new SuperuserAttentionStrip( open ) );
 	}
 
 	public void Refresh( SuperuserMenuData data )

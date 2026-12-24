@@ -62,7 +62,7 @@ public static class SuperuserInvestigationTests
 	{
 		var audit = SuperuserAuditEntry.Create( "a2", SuperuserAuditStage.Outcome, 1796472000, "101", "Staff", "ban", "griefing",
 			new List<string> { "102", "103" }, "denied", "Denied by immunity" );
-		var row = SuperuserMenuLogEntry.Audit( audit, 0 );
+		var row = SuperuserLogLine.Audit( audit, 0 );
 		Check( failures, "exact actor and secondary target, not partial ID", Filter( ",\"player\":\"101\"" ).Match( row ) is not null
 			&& Filter( ",\"player\":\"10\"" ).Match( row ) is null && Filter( ",\"player\":\"103\"" ).Match( row ).TargetSteamId == "103" );
 		Check( failures, "mixed-case search across secondary names, replies and actors", Filter( ",\"search\":\"seCOND\"" ).Match( row ).TargetSteamId == "103"
@@ -75,7 +75,7 @@ public static class SuperuserInvestigationTests
 		Check( failures, "unrelated success is not a failed command or punishment", failed.Match( row ) is null && punishments.Match( row ) is null );
 		var flags = Filter( ",\"category\":\"anticheat\"" );
 		Check( failures, "category gates entire streams", flags.Includes( "anticheat" ) && !flags.Includes( "audit" ) && !punishments.Includes( "kills" ) );
-		var damage = new SuperuserMenuLogEntry { Kind = "damage", ActorSteamId = "101", TargetSteamId = "102", Text = "17 damage (impact)" };
+		var damage = new SuperuserLogLine { Kind = "damage", ActorSteamId = "101", TargetSteamId = "102", Text = "17 damage (impact)" };
 		var hits = new SuperuserLogFilter( Request( "damage", ",\"player\":\"102\",\"search\":\"Impact\"" ), null );
 		Check( failures, "player pivots match both sides of a hit and keep the cause filter",
 			hits.Includes( "damage" ) && !hits.Includes( "kills" ) && hits.Match( damage ) == damage
@@ -125,9 +125,9 @@ public static class SuperuserInvestigationTests
 		Check( failures, "other checks stay out even when the search matches", actions.Match( flag ) is null );
 	}
 
-	static SuperuserMenuLogEntry Event( string id, long at, string text )
+	static SuperuserLogLine Event( string id, long at, string text )
 	{
-		var row = new SuperuserMenuLogEntry();
+		var row = new SuperuserLogLine();
 		row.Kind = "connections";
 		row.Id = id;
 		row.ActorSteamId = "101";
@@ -145,7 +145,7 @@ public static class SuperuserInvestigationTests
 		flag.Note = "Needs review";
 		flag.Review = "unreviewed";
 		Check( failures, "search review notes", Filter( ",\"search\":\"NEEDS\"" ).Match( flag ) is not null );
-		var rows = new List<SuperuserMenuLogEntry>
+		var rows = new List<SuperuserLogLine>
 		{
 			Event( "outside", Pivot - 50000001L, "joined" ), Event( "first", Pivot, "joined" ), Event( "between", Pivot - 10, "left" ),
 			Event( "second", Pivot - 50000000L, "joined" ), flag,

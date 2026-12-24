@@ -21,11 +21,11 @@ public sealed class SBPanelCondition : Sandbox.UI.Panel
 			_reading = new Sandbox.UI.Label( "" );
 			_reading.Tokenize = false;
 			_reading.IsRich = false;
-			AddChild( new MetricStrip() ).AddMetric( node.Label, _reading );
+			AddChild( new SuperuserMetricStrip() ).AddMetric( node.Label, _reading );
 		}
 		else if ( node.Kind == "ui.progress" )
 		{
-			var head = SectionHeader.Add( this, node.Label );
+			var head = SuperuserSectionHeader.Add( this, node.Label );
 			_reading = head.AddChild( new Sandbox.UI.Label( "", "sb-field-label" ) );
 			var track = AddChild<Sandbox.UI.Panel>( "sb-progress-track" );
 			_fill = track.AddChild<Sandbox.UI.Panel>( "sb-progress-fill " + SBPanelControls.Tone( node ) );

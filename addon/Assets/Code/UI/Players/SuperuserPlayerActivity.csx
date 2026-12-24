@@ -6,7 +6,7 @@ public sealed class SuperuserPlayerActivity : Sandbox.UI.Panel
 {
 	const int Limit = 4;
 	SuperuserMenuLogQuery _query = new SuperuserMenuLogQuery();
-	List<SuperuserMenuLogEntry> _entries = new List<SuperuserMenuLogEntry>();
+	List<SuperuserLogLine> _entries = new List<SuperuserLogLine>();
 	List<SuperuserActivityRow> _rows = new List<SuperuserActivityRow>();
 	List<SuperuserButton> _watch = new List<SuperuserButton>();
 	Sandbox.UI.Panel _recordings;
@@ -21,14 +21,14 @@ public sealed class SuperuserPlayerActivity : Sandbox.UI.Panel
 	{
 		AddClass( "player-activity hidden" );
 		_query.Kind = clips ? "anticheat" : "all";
-		_heading = SectionHeader.Add( this, SuperuserLocale.Text( clips ? "Saved clips" : "Recent activity" ) );
+		_heading = SuperuserSectionHeader.Add( this, SuperuserLocale.Text( clips ? "Saved clips" : "Recent activity" ) );
 		if ( clips )
 		{
 			// Automatic recordings are linked directly from their detection, not repeated here.
 			_query.Command = "clip";
 			_recordings = AddChild<Sandbox.UI.Panel>( "player-recordings" );
 		}
-		_empty = EmptyState.Add( this, "" );
+		_empty = SuperuserEmptyState.Add( this, "" );
 	}
 
 	// A ticket shows ordinary activity and a separate, time-limited stream of detections and manual clips.
@@ -38,7 +38,7 @@ public sealed class SuperuserPlayerActivity : Sandbox.UI.Panel
 		if ( !checks ) return;
 		_query.Kind = "anticheat";
 		_heading.Delete( true );
-		_heading = SectionHeader.Add( this, SuperuserLocale.Text( "Anticheat / Last 5 minutes" ) );
+		_heading = SuperuserSectionHeader.Add( this, SuperuserLocale.Text( "Anticheat / Last 5 minutes" ) );
 		SetChildIndex( _heading, 0 );
 	}
 
@@ -109,7 +109,7 @@ public sealed class SuperuserPlayerActivity : Sandbox.UI.Panel
 		else _empty.Text = SuperuserLocale.Text( pending ? "Loading…" : "Nothing logged yet." );
 	}
 
-	void BindRow( int slot, SuperuserMenuLogEntry entry )
+	void BindRow( int slot, SuperuserLogLine entry )
 	{
 		if ( slot == _rows.Count )
 		{
@@ -121,13 +121,13 @@ public sealed class SuperuserPlayerActivity : Sandbox.UI.Panel
 		_rows[slot].Bind( entry );
 	}
 
-	void BindWatch( int slot, SuperuserMenuLogEntry entry )
+	void BindWatch( int slot, SuperuserLogLine entry )
 	{
 		while ( _watch.Count <= slot ) _watch.Add( null );
 		if ( _watch[slot] is null )
 		{
 			System.Action watch = () => { Watch( slot ); };
-			if ( _recordings is not null ) _watch[slot] = TagPill.Add( _recordings, "", "moderation", watch );
+			if ( _recordings is not null ) _watch[slot] = SuperuserTagPill.Add( _recordings, "", "moderation", watch );
 			else
 			{
 				_watch[slot] = _rows[slot].AddChild( new SuperuserButton( SuperuserLocale.Text( "Watch Clip" ), "secondary", watch ) );

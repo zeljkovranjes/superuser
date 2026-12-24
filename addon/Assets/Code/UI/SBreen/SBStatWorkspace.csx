@@ -52,10 +52,10 @@ public sealed class SBStatWorkspace : Sandbox.UI.Panel
 		SBRegistryRow.SetPlain( _reset.GetChild( 0, false ) as Sandbox.UI.Label, _reset.Text );
 		System.Action save = Save;
 		_save = SuperuserIconButton.Confirm( actions, "Save", save );
-		var metrics = work.AddChild( new MetricStrip() );
+		var metrics = work.AddChild( new SuperuserMetricStrip() );
 		metrics.SetClass( "hidden", config.Metrics.Count == 0 );
 		var tools = work.AddChild<Sandbox.UI.Panel>( "ui-action-row stat-tools" );
-		var filter = SearchInput.Plain( tools, SuperuserLocale.Text( "Filter stats..." ), "", 128 );
+		var filter = SuperuserSearchInput.Plain( tools, SuperuserLocale.Text( "Filter stats..." ), "", 128 );
 		System.Action discard = () => _editor.Open( Selected );
 		_discard = tools.AddChild( new SuperuserButton( SuperuserLocale.Text( "Discard edits" ), "ghost hidden", discard ) );
 		System.Action profiles = Profiles;

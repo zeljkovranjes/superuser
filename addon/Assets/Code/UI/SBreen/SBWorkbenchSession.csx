@@ -25,7 +25,7 @@ public sealed class SBWorkbenchSession : Sandbox.UI.Panel
 		AddClass( "sb-workbench" );
 		StyleSheet.Load( "/Code/UI/SBreen/SBWorkbench.scss" );
 		_notice = AddChild<Sandbox.UI.Panel>( "wb-notice" );
-		EmptyState.Add( _notice, preview ? SuperuserLocale.Text( "Open the installed page to use this studio." ) : SuperuserLocale.Text( "Studio unavailable. Check panel permissions and visibility." ) );
+		SuperuserEmptyState.Add( _notice, preview ? SuperuserLocale.Text( "Open the installed page to use this studio." ) : SuperuserLocale.Text( "Studio unavailable. Check panel permissions and visibility." ) );
 		if ( _preview ) return;
 		Workspace = AddChild<Sandbox.UI.Panel>( "wb-workspace wb-hidden" );
 	}

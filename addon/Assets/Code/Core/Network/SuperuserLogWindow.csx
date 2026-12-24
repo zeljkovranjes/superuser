@@ -5,7 +5,7 @@ public sealed class SuperuserLogWindow
 	public JsonArray Items { get; private set; } = new JsonArray();
 	public int Count { get; private set; }
 
-	public SuperuserLogWindow( List<SuperuserMenuLogEntry> rows, SuperuserLogFilter filter, SuperuserMenuRequest request, int page, int size )
+	public SuperuserLogWindow( List<SuperuserLogLine> rows, SuperuserLogFilter filter, SuperuserMenuRequest request, int page, int size )
 	{
 		Count = rows.Count;
 		if ( Count == 0 ) return;
@@ -73,7 +73,7 @@ public sealed class SuperuserLogWindow
 	}
 
 	// Length-prefix free text so delimiters in display names cannot merge different identities.
-	static string Key( SuperuserMenuLogEntry row )
+	static string Key( SuperuserLogLine row )
 	{
 		var actor = row.ActorSteamId == "" ? "n" + row.ActorName : row.ActorSteamId;
 		var target = row.TargetSteamId == "" ? "n" + row.TargetName : row.TargetSteamId;
@@ -81,7 +81,7 @@ public sealed class SuperuserLogWindow
 		return $"{row.Kind}:{actor.Length}:{actor}{target.Length}:{target}{action}";
 	}
 
-	static JsonObject Entry( SuperuserMenuLogEntry row, SuperuserLogFilter filter, string group, int count, int index )
+	static JsonObject Entry( SuperuserLogLine row, SuperuserLogFilter filter, string group, int count, int index )
 	{
 		var json = new JsonObject();
 		json["kind"] = JsonValue.Create( row.Kind );

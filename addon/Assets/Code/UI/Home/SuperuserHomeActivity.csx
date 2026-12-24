@@ -13,11 +13,11 @@ public sealed class SuperuserHomeActivity : Sandbox.UI.Panel
 	{
 		AddClass( "home-activity" );
 		_query.Kind = "all";
-		var heading = SectionHeader.Add( this, SuperuserLocale.Text( "Recent activity" ) );
+		var heading = SuperuserSectionHeader.Add( this, SuperuserLocale.Text( "Recent activity" ) );
 		System.Action logs = () => { SuperuserMenuSections.Go( this, "logs", "activity/" ); };
 		_all = heading.AddChild( new SuperuserButton( SuperuserLocale.Text( "All activity" ), "ghost", logs ) );
 		SuperuserIcons.Add( _all, "chevron-right" );
-		_empty = EmptyState.Add( this, "" );
+		_empty = SuperuserEmptyState.Add( this, "" );
 	}
 
 	SuperuserActivityRow Row( int i )

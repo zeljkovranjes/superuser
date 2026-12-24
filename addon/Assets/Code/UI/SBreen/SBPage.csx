@@ -52,13 +52,13 @@ public sealed class SBPage : Sandbox.UI.Panel
 		else if ( source.Kind == "ui.page" )
 		{
 			var module = _preview ? "" : SuperuserModulesRules.Title( SuperuserMenuSections.Data( this ), source.Module );
-			var heading = SectionHeader.Add( content, module == source.Title ? "" : module );
+			var heading = SuperuserSectionHeader.Add( content, module == source.Title ? "" : module );
 			SuperuserText.Clip( heading.AddChild( new Sandbox.UI.Label( source.Title, "sb-title" ) ) );
 			heading.SetChildIndex( heading.GetChild( 1, false ), 0 );
 			var addon = _preview ? null : SuperuserAddonMark.Of( SuperuserMenuSections.Data( this ), source.Module );
 			if ( addon is not null ) SuperuserAddonMark.Icon( heading, addon.Workshop );
 			Fill( content, source );
-			if ( source.Children.Count == 0 ) EmptyState.Add( content, SuperuserLocale.Text( "Nothing here yet" ) );
+			if ( source.Children.Count == 0 ) SuperuserEmptyState.Add( content, SuperuserLocale.Text( "Nothing here yet" ) );
 		}
 		else Render( content, source );
 		SBContent.Refresh( this, _values );
@@ -96,7 +96,7 @@ public sealed class SBPage : Sandbox.UI.Panel
 		{
 			if ( _preview )
 			{
-				var shell = parent.AddChild( new ModalShell() );
+				var shell = parent.AddChild( new SuperuserModalShell() );
 				shell.BuildShell( "md", node.Title, node.Module, null );
 				shell.AddClass( "sb-inline-window" );
 				Fill( shell.Body, node );
@@ -147,7 +147,7 @@ public sealed class SBPage : Sandbox.UI.Panel
 			{
 				group.AddClass( "sb-card" );
 				var title = node.Arg( "title", 0, "" );
-				if ( title != "" ) SectionHeader.Add( group, title );
+				if ( title != "" ) SuperuserSectionHeader.Add( group, title );
 				var accent = node.Arg( "accent", 1, "" );
 				if ( accent != "" ) Accent( group, accent );
 			}
@@ -166,12 +166,12 @@ public sealed class SBPage : Sandbox.UI.Panel
 		else if ( kind == "ui.badge" || kind == "ui.playerBadge" )
 		{
 			var color = node.Arg( kind == "ui.badge" ? "color" : "tone", 1, "" );
-			var chip = StatusBadge.Add( parent, node.Arg( "text", 0, "" ), SBPageActions.Tone( color ) );
+			var chip = SuperuserStatusBadge.Add( parent, node.Arg( "text", 0, "" ), SBPageActions.Tone( color ) );
 			if ( color.StartsWith( "#" ) && color.Length == 7 ) chip.Style.FontColor = SBTint.Ink( color );
 		}
 		else if ( kind == "ui.stat" )
 		{
-			var metrics = parent.AddChild( new MetricStrip() );
+			var metrics = parent.AddChild( new SuperuserMetricStrip() );
 			metrics.AddMetric( node.Arg( "label", 0, "" ), new Sandbox.UI.Label( node.Arg( "value", 1, "" ) ) );
 		}
 		else if ( kind == "ui.table" ) parent.AddChild( new SBPanelTable() ).Build( this, _source, node, _preview );
@@ -243,7 +243,7 @@ public sealed class SBPage : Sandbox.UI.Panel
 		}
 		else if ( kind == "ui.slot" )
 		{
-			if ( _preview ) SectionHeader.Add( parent, node.Slot );
+			if ( _preview ) SuperuserSectionHeader.Add( parent, node.Slot );
 			else parent.AddChild( new SBExtensionTabs( node.Slot, null ) );
 		}
 		else if ( SBViewWire.Button( kind ) || kind == "ui.playerAction" || kind == "ui.contextAction" )
@@ -280,7 +280,7 @@ public sealed class SBPage : Sandbox.UI.Panel
 		var host = SBWebPolicy.Host( node.Arg( "url", -1, "" ) );
 		var trusted = host != "" && node.Arg( "trusted", -1, "" ) == "true";
 		var bar = site.AddChild<Sandbox.UI.Panel>( "sb-site-actions" );
-		StatusBadge.Add( bar, _preview ? "Preview only" : trusted ? "Trusted domain" : host == "" ? "Enter a public HTTPS address" : "Domain not trusted", trusted ? "ok" : "warn" );
+		SuperuserStatusBadge.Add( bar, _preview ? "Preview only" : trusted ? "Trusted domain" : host == "" ? "Enter a public HTTPS address" : "Domain not trusted", trusted ? "ok" : "warn" );
 		if ( host != "" ) SBRegistryRow.Plain( bar, "sb-code", host );
 		if ( _preview || node.Arg( "manage", -1, "" ) != "true" ) return;
 		System.Action manage = () =>
@@ -294,7 +294,7 @@ public sealed class SBPage : Sandbox.UI.Panel
 	void Settings( Sandbox.UI.Panel parent, SBViewWire node )
 	{
 		var title = node.Arg( "group", 0, "" );
-		if ( _preview ) { SectionHeader.Add( parent, title ); return; }
+		if ( _preview ) { SuperuserSectionHeader.Add( parent, title ); return; }
 		Track( new SBPageSettings( parent, node, title, title ) );
 	}
 
@@ -427,7 +427,7 @@ public sealed class SBPage : Sandbox.UI.Panel
 		else if ( kind == "ui.chart" ) parent.AddChild( new SBPanelChart() ).Build( this, node, _preview );
 		else if ( kind == "ui.tree" ) SBPanelControls.Tree( this, parent, node );
 		else if ( kind == "ui.breadcrumbs" ) SBPanelControls.Breadcrumbs( this, parent, node );
-		else if ( kind == "ui.emptyState" ) EmptyState.Add( parent, node.Spec.Args["message"] );
+		else if ( kind == "ui.emptyState" ) SuperuserEmptyState.Add( parent, node.Spec.Args["message"] );
 		else if ( kind == "ui.toast" ) SBPanelControls.Toast( parent, node, _preview );
 	}
 

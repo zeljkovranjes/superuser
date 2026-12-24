@@ -31,7 +31,7 @@ public sealed class SUNetSetup : Sandbox.UI.Panel
 		SUNetWords.Text( card, "Link your servers and manage bans and staff for all of them in one place.", "net-card-text" );
 		_form = card.AddChild<Sandbox.UI.Panel>( "net-form" );
 		SUNetWords.Text( _form, "Network URL", "net-label" );
-		_address = SearchInput.Plain( _form, "https://network.example.workers.dev", "", 200 );
+		_address = SuperuserSearchInput.Plain( _form, "https://network.example.workers.dev", "", 200 );
 		SUNetWords.Text( _form, "Pairing Secret", "net-label" );
 		var secret = _form.AddChild<Sandbox.UI.Panel>( "key-reveal" );
 		_secret = secret.AddChild( new SuperuserSecretField() );

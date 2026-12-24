@@ -26,7 +26,7 @@ public sealed class SBRecordRow : Sandbox.UI.Panel
 		var title = text.AddChild<Sandbox.UI.Panel>( "record-line" );
 		var label = SuperuserText.Clip( title.AddChild( new Sandbox.UI.Label( name, "record-name" ) ) );
 		label.Tokenize = false;
-		if ( owner.Schema.Spatial ) StatusBadge.Add( title, SBRecordCollection.Shape( row ), "muted" );
+		if ( owner.Schema.Spatial ) SuperuserStatusBadge.Add( title, SBRecordCollection.Shape( row ), "muted" );
 		var parts = row["parts"] as JsonArray;
 		Sandbox.UI.Panel badges = null;
 		var active = 0;
@@ -37,13 +37,13 @@ public sealed class SBRecordRow : Sandbox.UI.Panel
 			main.Tooltip += "\n" + variant.Title;
 			if ( ++active > 3 ) continue;
 			badges ??= text.AddChild<Sandbox.UI.Panel>( "record-line record-badges" );
-			StatusBadge.Add( badges, variant.Title, "info" );
+			SuperuserStatusBadge.Add( badges, variant.Title, "info" );
 		}
-		if ( active > 3 ) StatusBadge.Add( badges, "+" + (active - 3), "muted" );
+		if ( active > 3 ) SuperuserStatusBadge.Add( badges, "+" + (active - 3), "muted" );
 		var controls = AddChild<Sandbox.UI.Panel>( "record-controls" );
 		if ( owner.Schema.Spatial )
 		{
-			_count = StatusBadge.Add( controls, "", "muted" );
+			_count = SuperuserStatusBadge.Add( controls, "", "muted" );
 			_count.SetChildIndex( SuperuserIcons.Add( _count, "person" ), 0 );
 			_count.Tooltip = SuperuserLocale.Text( "Players inside" );
 			Refresh( owner.Rows );

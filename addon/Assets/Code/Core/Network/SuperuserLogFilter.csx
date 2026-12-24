@@ -96,7 +96,7 @@ public sealed class SuperuserLogFilter
 	}
 
 	/// <summary>Within one included, authorized stream. A matching secondary target becomes the one offered for investigation.</summary>
-	public SuperuserMenuLogEntry Match( SuperuserMenuLogEntry row )
+	public SuperuserLogLine Match( SuperuserLogLine row )
 	{
 		if ( _request.Since != 0 && row.Arrival <= _request.Since ) return null;
 		if ( _request.Through != 0 && row.Arrival > _request.Through ) return null;
@@ -120,7 +120,7 @@ public sealed class SuperuserLogFilter
 		{
 			for ( var i = 1; i < multi.TargetCount; i++ )
 			{
-				var other = SuperuserMenuLogEntry.Audit( multi, i );
+				var other = SuperuserLogLine.Audit( multi, i );
 				other.Arrival = row.Arrival;
 				if ( MatchesTarget( other ) ) return other;
 			}
@@ -128,7 +128,7 @@ public sealed class SuperuserLogFilter
 		return null;
 	}
 
-	bool MatchesTarget( SuperuserMenuLogEntry row )
+	bool MatchesTarget( SuperuserLogLine row )
 	{
 		if ( _request.Player != "" && row.ActorSteamId != _request.Player && row.TargetSteamId != _request.Player ) return false;
 		if ( _target != "" && !row.TargetSteamId.Contains( _target ) && !TargetName( row ).ToLowerInvariant().Contains( _target ) ) return false;
@@ -139,7 +139,7 @@ public sealed class SuperuserLogFilter
 
 	bool Found( string value ) => value != "" && value.ToLowerInvariant().Contains( _search );
 
-	public string TargetName( SuperuserMenuLogEntry row )
+	public string TargetName( SuperuserLogLine row )
 	{
 		var id = row.TargetSteamId;
 		if ( row.Kind != "audit" && row.Kind != "network" || id == "" ) return row.TargetName;

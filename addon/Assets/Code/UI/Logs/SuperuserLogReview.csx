@@ -3,7 +3,7 @@ public sealed class SuperuserLogReview : Sandbox.UI.Panel
 {
 	SuperuserModal _modal;
 	SuperuserMenuData _data;
-	SuperuserMenuLogEntry _entry;
+	SuperuserLogLine _entry;
 	SuperuserSegmented _status;
 	SuperuserTextField _note;
 	SuperuserButton _save;
@@ -13,7 +13,7 @@ public sealed class SuperuserLogReview : Sandbox.UI.Panel
 	string _submittedStatus;
 	string _submittedNote;
 
-	public static void Open( Sandbox.UI.Panel origin, SuperuserMenuLogEntry entry )
+	public static void Open( Sandbox.UI.Panel origin, SuperuserLogLine entry )
 	{
 		var title = SuperuserLocale.Text( "Review flag" );
 		if ( entry.GroupCount > 1 ) title += "  " + (entry.GroupIndex + 1) + " / " + entry.GroupCount;
@@ -25,7 +25,7 @@ public sealed class SuperuserLogReview : Sandbox.UI.Panel
 		modal.Body.AddChild( new SuperuserLogReview( modal, SuperuserMenuSections.Data( origin ), entry ) );
 	}
 
-	SuperuserLogReview( SuperuserModal modal, SuperuserMenuData data, SuperuserMenuLogEntry entry )
+	SuperuserLogReview( SuperuserModal modal, SuperuserMenuData data, SuperuserLogLine entry )
 	{
 		_modal = modal;
 		_data = data;

@@ -32,7 +32,7 @@ public sealed class SBStatBulk : Sandbox.UI.Panel
 			if ( _field.Value == "" ) _field.Set( config.Bulk[label], false );
 		}
 		var row = AddChild( new SuperuserPropertyRow( SuperuserLocale.Text( "Change (%)" ), "number" ) );
-		_percent = SearchInput.Plain( row, SuperuserArgumentParser.Format( config.MinPercent ) + " … +" + SuperuserArgumentParser.Format( config.MaxPercent ), "", 24 );
+		_percent = SuperuserSearchInput.Plain( row, SuperuserArgumentParser.Format( config.MinPercent ) + " … +" + SuperuserArgumentParser.Format( config.MaxPercent ), "", 24 );
 		foreach ( var control in Children ) control.GetChild( 0, false ).Tooltip = "";
 		System.Action<string> invalidate = value => InvalidatePreview();
 		_field.Changed = invalidate;

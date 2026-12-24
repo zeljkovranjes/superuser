@@ -15,7 +15,7 @@ public class SuperuserHostModule : SuperuserModule
 	public virtual string PlayerProfile( Connection caller, string steamId, bool online, SuperuserProfileBadge badge ) => null;
 
 	/// <summary>Rows an anticheat adds to the investigation logs.</summary>
-	public virtual void InvestigationLogs( List<SuperuserMenuLogEntry> rows )
+	public virtual void InvestigationLogs( List<SuperuserLogLine> rows )
 	{
 	}
 

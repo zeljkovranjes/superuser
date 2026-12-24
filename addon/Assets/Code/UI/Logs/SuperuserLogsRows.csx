@@ -39,14 +39,14 @@ public static class SuperuserLogsRows
 			if ( activate is not null ) activate();
 		};
 		var data = SuperuserMenuSections.Data( view );
-		var button = TagPill.Add( cell, "", "", filter );
+		var button = SuperuserTagPill.Add( cell, "", "", filter );
 		System.Action<SuperuserTableRow> bind = row =>
 		{
 			if ( row is null ) return;
 			var severity = row.ToneAt( 0 );
 			view.SetClass( "logs-critical", severity == "critical" );
 			view.SetClass( "logs-flag", severity == "flag" );
-			TagPill.Set( button, row.CellAt( ActionColumn ), row.ToneAt( ActionColumn ) );
+			SuperuserTagPill.Set( button, row.CellAt( ActionColumn ), row.ToneAt( ActionColumn ) );
 			var tip = row.TipAt( ActionColumn );
 			if ( tip == "" && row.Key.StartsWith( "audit:" ) )
 			{
@@ -86,17 +86,17 @@ public static class SuperuserLogsRows
 		return row;
 	}
 
-	public static bool IsSetting( SuperuserMenuLogEntry entry ) =>
+	public static bool IsSetting( SuperuserLogLine entry ) =>
 		entry.Kind == "audit" && entry.Outcome == "success" && (entry.Command == "set" || entry.Command == "reset");
 
-	public static string Details( SuperuserMenuLogEntry entry )
+	public static string Details( SuperuserLogLine entry )
 	{
 		if ( entry.Text == "" ) return entry.Message;
 		if ( entry.Message == "" || entry.Message == entry.Text ) return entry.Text;
 		return entry.Text + ": " + entry.Message;
 	}
 
-	public static void Fill( SuperuserTableRow row, SuperuserMenuLogEntry entry, string kind )
+	public static void Fill( SuperuserTableRow row, SuperuserLogLine entry, string kind )
 	{
 		// Id is unique within a stream, not across streams.
 		row.Key = kind + ":" + entry.Id;
@@ -131,7 +131,7 @@ public static class SuperuserLogsRows
 	}
 
 	// Never infer severity from player-authored text. A manual clip is not a detection.
-	static string Severity( SuperuserMenuLogEntry entry, string kind )
+	static string Severity( SuperuserLogLine entry, string kind )
 	{
 		var flag = kind == "anticheat";
 		if ( flag && (entry.Command == "clip" || entry.Review == "falsepositive") ) return "";
@@ -178,10 +178,10 @@ public static class SuperuserLogsRows
 		row.Tips[column] = tip;
 	}
 
-	public static string Actor( SuperuserMenuLogEntry entry )
+	public static string Actor( SuperuserLogLine entry )
 		=> entry.ActorName != "" ? entry.ActorName : entry.ActorSteamId != "" ? SuperuserLocale.Text( "Unknown player" ) : SuperuserLocale.Text( "Server" );
 
-	public static string Target( SuperuserMenuLogEntry entry )
+	public static string Target( SuperuserLogLine entry )
 		=> entry.TargetName != "" ? entry.TargetName : entry.TargetSteamId != "" ? SuperuserLocale.Text( "Unknown player" ) : "";
 
 	public static string ReviewTone( string state ) => state == "reviewed" ? "ok" : state == "falsepositive" ? "info" : "warn";
@@ -193,7 +193,7 @@ public static class SuperuserLogsRows
 		return SuperuserLocale.Text( "Unreviewed" );
 	}
 
-	public static string Review( SuperuserMenuLogEntry entry )
+	public static string Review( SuperuserLogLine entry )
 	{
 		var text = ReviewTitle( entry.Review );
 		if ( entry.Reviewer != "" ) text += " / " + entry.Reviewer;

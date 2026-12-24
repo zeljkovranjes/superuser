@@ -41,7 +41,7 @@ public sealed class SuperuserMenuRail : Sandbox.UI.Panel
 		System.Action palette = Palette;
 		System.Func<string, bool> key = Key;
 		var iconTip = SuperuserLocale.Text( "Search sections, players, commands and settings" ) + " (Ctrl+K)";
-		_search = SearchInput.Compact( top, SuperuserLocale.Text( "Search" ), iconTip, palette, key );
+		_search = SuperuserSearchInput.Compact( top, SuperuserLocale.Text( "Search" ), iconTip, palette, key );
 
 		var tools = top.AddChild<Sandbox.UI.Panel>( "rail-entry rail-launcher" );
 		SuperuserIcons.Add( tools, "module" ).AddClass( "rail-icon" );
@@ -50,7 +50,7 @@ public sealed class SuperuserMenuRail : Sandbox.UI.Panel
 		System.Action browse = Browse;
 		tools.AddEventListener( "onclick", browse );
 		_entries = AddChild<Sandbox.UI.Panel>( "rail-entries superuser-scroll" );
-		_empty = EmptyState.Add( _entries, SuperuserLocale.Text( "Nothing matches" ) );
+		_empty = SuperuserEmptyState.Add( _entries, SuperuserLocale.Text( "Nothing matches" ) );
 		_empty.AddClass( "rail-empty hidden" );
 		if ( SuperuserLocale.IsEnabled() ) AddChild( new SuperuserLocaleSwitcher() );
 	}
@@ -133,7 +133,7 @@ public sealed class SuperuserMenuRail : Sandbox.UI.Panel
 		{
 			var key = "rail/" + group;
 			band.SetClass( "folded", SuperuserUiMemory.GetFlag( key, false ) );
-			var header = SectionHeader.Toggle( band, SuperuserLocale.Text( group ), false );
+			var header = SuperuserSectionHeader.Toggle( band, SuperuserLocale.Text( group ), false );
 			header.AddClass( "rail-group" );
 			System.Action toggle = () =>
 			{

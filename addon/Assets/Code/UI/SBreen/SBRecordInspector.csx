@@ -51,7 +51,7 @@ public sealed class SBRecordInspector : Sandbox.UI.Panel
 		_body = AddChild<Sandbox.UI.Panel>( "sb-stack record-parts superuser-scroll" );
 		_body.CanDragScroll = false;
 		if ( schema.Templates ) Presets();
-		_empty = EmptyState.Add( _body, SuperuserLocale.Text( "No" ) + " " + schema.Parts.ToLowerInvariant() + " " + SuperuserLocale.Text( "added yet." ) );
+		_empty = SuperuserEmptyState.Add( _body, SuperuserLocale.Text( "No" ) + " " + schema.Parts.ToLowerInvariant() + " " + SuperuserLocale.Text( "added yet." ) );
 		_cards = _body.AddChild<Sandbox.UI.Panel>( "sb-stack" );
 		System.Action pick = () => { SBRecordPicker.Open( this ); };
 		_add = _body.AddChild( new SuperuserButton( AddLabel, "secondary record-add", pick ) );
@@ -73,7 +73,7 @@ public sealed class SBRecordInspector : Sandbox.UI.Panel
 			if ( !variant.Quick ) continue;
 			if ( chips is null )
 			{
-				SectionHeader.Add( _body, SuperuserLocale.Text( "Quick presets" ) );
+				SuperuserSectionHeader.Add( _body, SuperuserLocale.Text( "Quick presets" ) );
 				chips = _body.AddChild<Sandbox.UI.Panel>( "record-presets" );
 			}
 			System.Action apply = () =>
@@ -82,7 +82,7 @@ public sealed class SBRecordInspector : Sandbox.UI.Panel
 				if ( card is null ) Append( variant );
 				else card.Flip();
 			};
-			var chip = FilterChip.Add( chips, variant.Title, variant.Description, apply );
+			var chip = SuperuserFilterChip.Add( chips, variant.Title, variant.Description, apply );
 			chip.LeadingIcon( SBRecordPart.Icon( variant ) );
 			_quick[variant.Id] = chip;
 		}
@@ -90,7 +90,7 @@ public sealed class SBRecordInspector : Sandbox.UI.Panel
 
 	public void RefreshQuick( SBRecordVariant variant, bool on )
 	{
-		if ( _quick.ContainsKey( variant.Id ) ) FilterChip.SetActive( _quick[variant.Id], on );
+		if ( _quick.ContainsKey( variant.Id ) ) SuperuserFilterChip.SetActive( _quick[variant.Id], on );
 	}
 
 	void LoadParts()
@@ -167,7 +167,7 @@ public sealed class SBRecordInspector : Sandbox.UI.Panel
 
 	void Settings( Sandbox.UI.Panel color )
 	{
-		_name = SearchInput.Plain( Property( "Name" ), Owner.Schema.Singular, "", 64 );
+		_name = SuperuserSearchInput.Plain( Property( "Name" ), Owner.Schema.Singular, "", 64 );
 		_name.Text = _draft["name"].GetValue<string>();
 		System.Action<string> choose = hex =>
 		{
@@ -175,12 +175,12 @@ public sealed class SBRecordInspector : Sandbox.UI.Panel
 			color.Style.BackgroundColor = SuperuserColours.Parse( hex ) ?? Color.White;
 		};
 		SBRecordFieldEditor.ColorField( Property( "Color" ), _draft["color"].GetValue<string>(), choose );
-		_priority = SearchInput.Plain( Property( "Priority" ), "0", SuperuserLocale.Text( "Higher values take precedence." ), 8 );
+		_priority = SuperuserSearchInput.Plain( Property( "Priority" ), "0", SuperuserLocale.Text( "Higher values take precedence." ), 8 );
 		_priority.Text = _draft["priority"].GetValue<int>().ToString();
 		if ( Owner.Schema.Spatial )
 		{
 			var bounds = Property( "Bounds" );
-			StatusBadge.Add( bounds, SBRecordCollection.Shape( _draft ), "muted" );
+			SuperuserStatusBadge.Add( bounds, SBRecordCollection.Shape( _draft ), "muted" );
 			System.Action map = () => { if ( ReadSettings() ) Owner.Bounds( _draft, false ); };
 			System.Action world = () => { if ( ReadSettings() ) Owner.Bounds( _draft, true ); };
 			bounds.AddChild( new SuperuserButton( SuperuserLocale.Text( "Edit on Map" ), "secondary", map ) );

@@ -61,7 +61,7 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 		nav.AddChild( new SuperuserCommandBarKeyField() ).Tooltip = "";
 
 		var bar = body.AddChild<Sandbox.UI.Panel>( "commands-bar" );
-		_search = SearchInput.Plain( bar, SuperuserLocale.Text( "Search commands or type a command" ), "", 512 );
+		_search = SuperuserSearchInput.Plain( bar, SuperuserLocale.Text( "Search commands or type a command" ), "", 512 );
 		_search.AddClass( "commands-search" );
 		System.Func<string, bool> keys = SearchKey;
 		_search.Keys = keys;
@@ -84,7 +84,7 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 		System.Action<string> activate = key => { Activate( key, false ); };
 		_table.RowActivated = activate;
 		System.Action reset = Reset;
-		_reset = EmptyState.Action( _table.ScrollBody, SuperuserLocale.Text( "Clear filters" ), reset );
+		_reset = SuperuserEmptyState.Action( _table.ScrollBody, SuperuserLocale.Text( "Clear filters" ), reset );
 		_last = SuperuserUiMemory.Get( LastKey, "" );
 	}
 
@@ -196,7 +196,7 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 		var label = group == ":moderation" ? SuperuserLocale.Text( "Moderation" ) : group == ":permissions" ? SuperuserLocale.Text( "Permissions" )
 			: group == ":config" ? SuperuserLocale.Text( "Configuration" ) : SuperuserMenuCommandPages.GroupTitle( _data, name );
 		System.Action click = () => { Toggle( group ); };
-		_chips[group] = FilterChip.Add( _filters, label, "", click );
+		_chips[group] = SuperuserFilterChip.Add( _filters, label, "", click );
 	}
 
 	void Toggle( string group )
@@ -229,7 +229,7 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 		var query = Unprefix( _typed ).ToLowerInvariant();
 		var filtered = query != "" || _categories.Count > 0;
 		_clear.SetClass( "hidden", !filtered );
-		foreach ( var id in _chips.Keys ) FilterChip.SetActive( _chips[id], _categories.Contains( id ) );
+		foreach ( var id in _chips.Keys ) SuperuserFilterChip.SetActive( _chips[id], _categories.Contains( id ) );
 		_shown.Clear();
 		var source = _tabs.Value == "recent" ? _recent : _catalog;
 		foreach ( var row in source )
@@ -325,7 +325,7 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 		cell.AddClass( "commands-category" );
 		System.Action choose = () => { if ( view.Key != "" ) Toggle( Group( Name( view.Key ) ) ); };
 		var external = SuperuserAddonMark.Icon( cell, "" );
-		var tag = TagPill.Add( cell, "", "", choose );
+		var tag = SuperuserTagPill.Add( cell, "", "", choose );
 		System.Action<SuperuserTableRow> bind = row =>
 		{
 			if ( row is null ) return;
@@ -334,7 +334,7 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 			var module = SuperuserAddonMark.Of( _data, _modules[name] );
 			var addon = module is not null;
 			SuperuserAddonMark.Show( external, module );
-			TagPill.Set( tag, addon ? SuperuserModulesRules.Title( _data, _modules[name] ) : row.CellAt( 2 ), _modules[name] == "" ? SuperuserLogsRows.Category( "audit", name ) : "config" );
+			SuperuserTagPill.Set( tag, addon ? SuperuserModulesRules.Title( _data, _modules[name] ) : row.CellAt( 2 ), _modules[name] == "" ? SuperuserLogsRows.Category( "audit", name ) : "config" );
 			tag.Tooltip = addon ? row.CellAt( 2 ) : "";
 		};
 		view.AddCustomCell( cell, bind );

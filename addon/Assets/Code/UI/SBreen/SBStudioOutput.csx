@@ -56,7 +56,7 @@ public sealed class SBStudioOutput : Sandbox.UI.Panel
 	{
 		_last = null;
 		_console.DeleteChildren( true );
-		if ( text != "" ) EmptyState.Add( _console, text );
+		if ( text != "" ) SuperuserEmptyState.Add( _console, text );
 	}
 
 	public void ConsoleLines( JsonArray lines )
@@ -91,7 +91,7 @@ public sealed class SBStudioOutput : Sandbox.UI.Panel
 			var row = _issues.AddChild<Sandbox.UI.Panel>( "studio-problem" );
 			var warning = issue.Severity == "warning";
 			if ( !warning ) error = true;
-			StatusBadge.Add( row, SuperuserLocale.Text( warning ? "Warning" : "Error" ), warning ? "warn" : "error" );
+			SuperuserStatusBadge.Add( row, SuperuserLocale.Text( warning ? "Warning" : "Error" ), warning ? "warn" : "error" );
 			if ( issue.File != "" && issue.Line > 0 )
 			{
 				var place = issue.File + ":" + issue.Line + (issue.Column > 0 ? ":" + issue.Column : "");
@@ -102,7 +102,7 @@ public sealed class SBStudioOutput : Sandbox.UI.Panel
 			}
 			row.AddChild( new Sandbox.UI.Label( issue.Message, "studio-message" ) ).Tokenize = false;
 		}
-		if ( total == 0 ) EmptyState.Add( _issues, SuperuserLocale.Text( "No diagnostics" ) );
+		if ( total == 0 ) SuperuserEmptyState.Add( _issues, SuperuserLocale.Text( "No diagnostics" ) );
 		_count.Text = total.ToString();
 		_count.SetClass( "error", error );
 		_count.SetClass( "warn", !error && total > 0 );

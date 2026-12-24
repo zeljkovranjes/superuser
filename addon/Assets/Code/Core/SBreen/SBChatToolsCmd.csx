@@ -1,7 +1,7 @@
 /// <summary>Command-line parsing, quoting, flags, key=value pairs and argument matching.</summary>
 public static class SBChatToolsCmd
 {
-	sealed class CmdToken
+	sealed class SBCmdToken
 	{
 		public string Text;
 		public int RawStart;
@@ -73,15 +73,15 @@ public static class SBChatToolsCmd
 		return false;
 	}
 
-	static List<CmdToken> RequireTokens( string line )
+	static List<SBCmdToken> RequireTokens( string line )
 	{
 		if ( !TryTokenize( line, out var tokens, out var error ) ) throw new Exception( error );
 		return tokens;
 	}
 
-	static bool TryTokenize( string text, out List<CmdToken> tokens, out string error )
+	static bool TryTokenize( string text, out List<SBCmdToken> tokens, out string error )
 	{
-		tokens = new List<CmdToken>();
+		tokens = new List<SBCmdToken>();
 		error = null;
 		if ( text.Length > SuperuserTokenizer.MaximumTextLength || HasBadControl( text ) )
 		{
@@ -143,7 +143,7 @@ public static class SBChatToolsCmd
 				error = "Unterminated quoted token.";
 				return false;
 			}
-			tokens.Add( new CmdToken { Text = token.ToString(), RawStart = rawStart } );
+			tokens.Add( new SBCmdToken { Text = token.ToString(), RawStart = rawStart } );
 		}
 		return true;
 	}
@@ -248,7 +248,7 @@ public static class SBChatToolsCmd
 		return flag;
 	}
 
-	static bool HasFlag( List<CmdToken> tokens, string flag, bool ignoreCase )
+	static bool HasFlag( List<SBCmdToken> tokens, string flag, bool ignoreCase )
 	{
 		var cmp = ignoreCase ? System.StringComparison.OrdinalIgnoreCase : System.StringComparison.Ordinal;
 		foreach ( var token in tokens )
@@ -260,7 +260,7 @@ public static class SBChatToolsCmd
 		return false;
 	}
 
-	static string FlagValue( List<CmdToken> tokens, string flag, string fallback )
+	static string FlagValue( List<SBCmdToken> tokens, string flag, string fallback )
 	{
 		for ( var i = 0; i < tokens.Count; i++ )
 		{
@@ -278,7 +278,7 @@ public static class SBChatToolsCmd
 		return fallback;
 	}
 
-	static string StripFlags( List<CmdToken> tokens )
+	static string StripFlags( List<SBCmdToken> tokens )
 	{
 		var kept = new List<string>();
 		var after = false;

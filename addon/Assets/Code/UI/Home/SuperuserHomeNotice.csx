@@ -69,7 +69,7 @@ public sealed class SuperuserHomeNotice : Sandbox.UI.Panel
 		_modal.Layer.ScrimCloses = false;
 		System.Action closed = Dismiss;
 		_modal.Layer.Closed = closed;
-		_field = SearchInput.Plain( _modal.Body, SuperuserLocale.Text( "Add note" ), "", SuperuserSettingDefinition.MaximumTextLength );
+		_field = SuperuserSearchInput.Plain( _modal.Body, SuperuserLocale.Text( "Add note" ), "", SuperuserSettingDefinition.MaximumTextLength );
 		_field.Text = _original;
 		System.Func<string, bool> keys = key =>
 		{

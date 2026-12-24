@@ -28,7 +28,7 @@ public sealed class SBRegistryStats : Sandbox.UI.Panel
 	void Build()
 	{
 		var s = _series;
-		SectionHeader.Add( this, "Audience" );
+		SuperuserSectionHeader.Add( this, "Audience" );
 		Metric( "Unique visitors", s.Visitors.ToString(), "Lifetime" );
 		Metric( "Subscribers", s.Subscribers.ToString(), s.UniqueSubscribers + " lifetime unique" );
  		Metric( "Subscriber retention", s.UniqueSubscribers == 0 ? "—" : Math.Round( 100.0 * s.Subscribers / s.UniqueSubscribers ) + "%", "Still subscribed today" );
@@ -36,13 +36,13 @@ public sealed class SBRegistryStats : Sandbox.UI.Panel
 		Metric( "Total ratings", (s.Up + s.Down).ToString(), "" );
 		Metric( "Positive ratings", s.Up.ToString(), s.Percentage( true ) );
 		Metric( "Negative ratings", s.Down.ToString(), s.Percentage( false ) );
-		if ( s.Dates.Count == 0 ) { EmptyState.Add( this, "No daily activity yet." ); return; }
+		if ( s.Dates.Count == 0 ) { SuperuserEmptyState.Add( this, "No daily activity yet." ); return; }
 		_labels = AddChild<Sandbox.UI.Panel>( "stat-range" );
-		SectionHeader.Add( _labels, "Daily activity (UTC)" );
+		SuperuserSectionHeader.Add( _labels, "Daily activity (UTC)" );
 		if ( s.Dates.Count > 30 )
 		{
 			System.Action switchPeriod = () => Draw( _first == 0 ? 30 : 90 );
-			_period = FilterChip.Add( _labels, "90 days", "", switchPeriod );
+			_period = SuperuserFilterChip.Add( _labels, "90 days", "", switchPeriod );
 		}
 		_chart = AddChild<Sandbox.UI.Panel>( "stat-plots" );
 		Draw( 30 );
@@ -54,10 +54,10 @@ public sealed class SBRegistryStats : Sandbox.UI.Panel
 		_first = Math.Max( 0, s.Dates.Count - count );
 		_day = -1;
 		_chart.DeleteChildren( true );
-		if ( _period is not null ) FilterChip.SetActive( _period, count == 90 );
+		if ( _period is not null ) SuperuserFilterChip.SetActive( _period, count == 90 );
 		_summary = SBRegistryRow.Plain( _chart, "stat-date", "" );
 		Plot( "Cumulative subscribers", "total", s.Cumulative );
-		SectionHeader.Add( _chart, "Views and ratings over time" );
+		SuperuserSectionHeader.Add( _chart, "Views and ratings over time" );
 		Plot( "New visitors", "visits", s.Visits );
 		Plot( "Total ratings", "ratings", s.Ratings );
 		Plot( "Positive ratings", "positive", s.Positive );

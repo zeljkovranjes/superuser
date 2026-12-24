@@ -22,7 +22,7 @@ public sealed class SBReaderPreview : Sandbox.UI.Panel
 		DeleteChildren( true );
 		_view = null;
 		try { style.Validate(); }
-		catch ( Exception error ) { EmptyState.Add( this, error.Message ); return; }
+		catch ( Exception error ) { SuperuserEmptyState.Add( this, error.Message ); return; }
 		if ( tabs.Count < 1 || tabs.Count > SBPageBundle.MaximumTabs ) return;
 		selected = Math.Clamp( selected, 0, tabs.Count - 1 );
 		var name = SBChatText.Clean( title, 64 ).Trim();

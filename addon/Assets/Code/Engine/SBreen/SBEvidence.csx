@@ -37,7 +37,7 @@ public sealed class SBEvidence
 	}
 
 	// Only a declared journal can join an existing protected log stream. No new access through the All filter.
-	public static bool Stream( SuperuserHostState state, string actor, string category, List<SuperuserMenuLogEntry> output )
+	public static bool Stream( SuperuserHostState state, string actor, string category, List<SuperuserLogLine> output )
 	{
 		if ( !state.Has( actor, SuperuserPermissions.AuditRead ) ) return false;
 		var allowed = false;
@@ -58,7 +58,7 @@ public sealed class SBEvidence
 		return allowed;
 	}
 
-	void Collect( string category, List<SuperuserMenuLogEntry> output, string actor )
+	void Collect( string category, List<SuperuserLogLine> output, string actor )
 	{
 		var book = Book;
 		var links = SBArchiveLinks.For( _state, _state.FindPlayer( actor ), _script.Program.Id );
@@ -66,7 +66,7 @@ public sealed class SBEvidence
 		{
 			var item = book.Entries[i] as JsonObject;
 			if ( Get( item, "category" ) != category ) continue;
-			var finding = new SuperuserMenuLogEntry();
+			var finding = new SuperuserLogLine();
 			finding.Id = Get( item, "id" );
 			finding.Kind = category;
 			finding.AtTicks = SuperuserMenuJson.Ticks( item["at"].GetValue<long>() );
@@ -109,7 +109,7 @@ public sealed class SBEvidence
 	public JsonArray Rows( string actor, string subject, string category )
 	{
 		var rows = new JsonArray();
-		var findings = new List<SuperuserMenuLogEntry>();
+		var findings = new List<SuperuserLogLine>();
 		Collect( category, findings, actor );
 		foreach ( var item in findings )
 		{

@@ -98,7 +98,7 @@ public sealed class SBReaderEditorInspector : Sandbox.UI.Panel
 	void Text( string name, string value, string hint, int max, System.Action<string> change, bool design )
 	{
 		var row = name == "" ? this : Line( name );
-		var field = SearchInput.Plain( row, hint, hint, max );
+		var field = SuperuserSearchInput.Plain( row, hint, hint, max );
 		field.HistoryStep = _history;
 		field.Text = value;
 		System.Action read = () =>
@@ -149,8 +149,8 @@ public sealed class SBReaderEditorInspector : Sandbox.UI.Panel
 
 	void Pages()
 	{
-		var header = SectionHeader.Add( this, "Pages" );
-		StatusBadge.Add( header, _draft.Count + " / " + _draft.Order.Length, "" );
+		var header = SuperuserSectionHeader.Add( this, "Pages" );
+		SuperuserStatusBadge.Add( header, _draft.Count + " / " + _draft.Order.Length, "" );
 		System.Action add = () => { Pull(); _draft.Add( false ); _owner.Rebuild( false ); };
 		var room = _draft.Count < _draft.Order.Length;
 		var button = header.AddChild( new SuperuserButton( "Add Page", "secondary", add ) );
@@ -228,7 +228,7 @@ public sealed class SBReaderEditorInspector : Sandbox.UI.Panel
 		if ( active )
 		{
 			var key = "label" + _draft.Slot( index );
-			var field = SearchInput.Plain( row, "Page name", "Edit the selected page name", 28 );
+			var field = SuperuserSearchInput.Plain( row, "Page name", "Edit the selected page name", 28 );
 			field.HistoryStep = _history;
 			var old = _draft.Get( key );
 			field.Text = old;
@@ -300,7 +300,7 @@ public sealed class SBReaderEditorInspector : Sandbox.UI.Panel
 		Number( "Shadow", style.Shadow, 0, 48, "px", shadow );
 		Number( "Padding", style.Padding, 8, 52, "px", padding );
 		Number( "Spacing", style.Spacing, 0, 24, "px", spacing );
-		SectionHeader.Add( this, "Palette" );
+		SuperuserSectionHeader.Add( this, "Palette" );
 		System.Action<bool> theme = on => { style.MatchTheme = on; _owner.Rebuild( false ); };
 		Toggle( "Match Superuser Theme", style.MatchTheme, theme, true );
 		System.Action<string> accent = value => { style.Accent = value; };
@@ -313,7 +313,7 @@ public sealed class SBReaderEditorInspector : Sandbox.UI.Panel
 		Tint( "Surface", style.Surface, surface );
 		Tint( "Text", style.Foreground, fg );
 		Tint( "Headings", style.Heading, heading );
-		SectionHeader.Add( this, "Typography" );
+		SuperuserSectionHeader.Add( this, "Typography" );
 		System.Action<string> font = value => { style.Font = value; };
 		System.Action<string> alignment = value => { style.Alignment = value; };
 		System.Action<int> size = value => { style.FontSize = value; };
@@ -322,7 +322,7 @@ public sealed class SBReaderEditorInspector : Sandbox.UI.Panel
 		Choice( "Alignment", style.Alignment, "left:Left,center:Center,right:Right", alignment, true );
 		Number( "Text size", style.FontSize, 12, 24, "px", size );
 		Number( "Heading size", style.TitleSize, 18, 46, "px", titleSize );
-		SectionHeader.Add( this, "Header & banner" );
+		SuperuserSectionHeader.Add( this, "Header & banner" );
 		System.Action<bool> show = on => { style.ShowTitle = on; };
 		System.Action<bool> lines = on => { style.ShowDividers = on; };
 		System.Action<string> banner = value => { style.Banner = value; };
@@ -338,7 +338,7 @@ public sealed class SBReaderEditorInspector : Sandbox.UI.Panel
 		Toggle( "Gradient", style.Gradient != "", gradient, true );
 		System.Action<string> stop = value => { style.Gradient = value; };
 		if ( style.Gradient != "" ) Tint( "Gradient start", style.Gradient, stop );
-		SectionHeader.Add( this, "Footer & actions" );
+		SuperuserSectionHeader.Add( this, "Footer & actions" );
 		System.Action<string> footer = value => { style.Footer = value; };
 		System.Action<string> accept = value => { style.Accept = value; };
 		System.Action<string> copy = value => { style.CopyLabel = value; };
@@ -378,7 +378,7 @@ public sealed class SBReaderEditorInspector : Sandbox.UI.Panel
 
 	void Behavior()
 	{
-		SectionHeader.Add( this, "Automatic display" );
+		SuperuserSectionHeader.Add( this, "Automatic display" );
 		System.Action<bool> join = on => { _draft.Set( "show_on_join", on ? "true" : "false" ); };
 		Toggle( "Show on Join", _draft.Get( "show_on_join" ) == "true", join, false );
 		System.Action<string> frequency = value => { _draft.Set( "frequency", value ); };
@@ -393,12 +393,12 @@ public sealed class SBReaderEditorInspector : Sandbox.UI.Panel
 		if ( _draft.AliasKey is not null )
 		{
 			var command = "!" + _draft.AliasKey.Substring( 6 );
-			SectionHeader.Add( this, "Chat command" );
+			SuperuserSectionHeader.Add( this, "Chat command" );
 			System.Action<string> alias = value => { _draft.Set( _draft.AliasKey, value.Trim() ); };
 			Text( "Extra alias", _draft.Get( _draft.AliasKey ), "Without ! or /", 24, alias, false );
 			Help( command + " always works, even with automatic display off. Leave the alias blank to use only " + command + "." );
 		}
-		SectionHeader.Add( this, "Updates" );
+		SuperuserSectionHeader.Add( this, "Updates" );
 		var row = Line( "" );
 		System.Action bump = () => { _owner.Save( true ); };
 		_notify = row.AddChild( new SuperuserButton( "", "secondary", bump ) );

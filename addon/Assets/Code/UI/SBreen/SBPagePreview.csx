@@ -98,7 +98,7 @@ public sealed class SBPagePreview : Sandbox.UI.Panel
 			else if ( view.Kind == "ui.scoreboard" ) SBScoreboard.Preview( _body, view.Spec );
 			else
 			{
-				if ( !view.Page ) SectionHeader.Add( _body, view.Kind );
+				if ( !view.Page ) SuperuserSectionHeader.Add( _body, view.Kind );
 				var preview = _body.AddChild( new SBPage( true ) );
 				preview.PreviewSettings = _settings;
 				preview.PreviewProgram = _program;
@@ -106,7 +106,7 @@ public sealed class SBPagePreview : Sandbox.UI.Panel
 			}
 			break;
 		}
-		if ( _body.ChildrenCount == 0 ) EmptyState.Add( _body, "Add a ui declaration or browse Components." );
+		if ( _body.ChildrenCount == 0 ) SuperuserEmptyState.Add( _body, "Add a ui declaration or browse Components." );
 		foreach ( var panel in _body.Descendants )
 			if ( panel.AcceptsFocus && panel is not SuperuserSegmented ) panel.AcceptsFocus = false;
 	}

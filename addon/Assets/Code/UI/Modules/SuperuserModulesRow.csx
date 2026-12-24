@@ -23,12 +23,12 @@ public sealed class SuperuserModulesRow : Sandbox.UI.Panel
 		_external = SuperuserAddonMark.Icon( name, "" );
 		_version = SuperuserText.Clip( name.AddChild( new Sandbox.UI.Label( "", "modules-version no-clip-tip" ) ) );
 		var origin = AddChild<Sandbox.UI.Panel>( "table-cell modules-origin" );
-		_source = TagPill.Add( origin, "", "", null );
+		_source = SuperuserTagPill.Add( origin, "", "", null );
 		_source.AcceptsFocus = false;
 		_author = SuperuserText.Clip( origin.AddChild( new Sandbox.UI.Label( "", "modules-author no-clip-tip" ) ) );
 		var footprint = AddChild<Sandbox.UI.Panel>( "table-cell modules-added" );
 		_added = SuperuserText.Clip( footprint.AddChild( new Sandbox.UI.Label( "", "modules-footprint no-clip-tip" ) ) );
-		_status = StatusBadge.Add( footprint, "", "" );
+		_status = SuperuserStatusBadge.Add( footprint, "", "" );
 		var actions = AddChild<Sandbox.UI.Panel>( "table-cell modules-settings" );
 		System.Action configure = () => _section.Configure( _module.Id );
 		_settings = actions.AddChild( new SuperuserIconButton( "settings", SuperuserLocale.Text( "Settings" ), "", configure ) );
@@ -56,7 +56,7 @@ public sealed class SuperuserModulesRow : Sandbox.UI.Panel
 		// An external addon's own ID is its claim: the Workshop ID stands in the source column instead
 		SuperuserAddonMark.Show( _external, module );
 		_version.SetClass( "hidden", _version.Text == "" || module.External );
-		TagPill.Set( _source, module.External ? SuperuserAddonMark.Package( module.Workshop ) : SuperuserModulesRules.SourceWords( module ),
+		SuperuserTagPill.Set( _source, module.External ? SuperuserAddonMark.Package( module.Workshop ) : SuperuserModulesRules.SourceWords( module ),
 			module.External ? "" : module.Source == "registry" ? "moderation" : "config" );
 		_author.Text = module.Author == "" ? SuperuserLocale.Text( "Unknown" ) : module.Author;
 		_added.Text = module.Added;

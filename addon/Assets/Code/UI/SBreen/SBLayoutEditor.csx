@@ -88,7 +88,7 @@ public sealed class SBLayoutEditor : Sandbox.UI.Panel
 	{
 		var preview = _workbench.AddChild<Sandbox.UI.Panel>( "layout-preview" );
 		var bar = preview.AddChild<Sandbox.UI.Panel>( "layout-sim-bar" );
-		var heading = SectionHeader.Add( bar, SuperuserLocale.Text( "Simulator" ) );
+		var heading = SuperuserSectionHeader.Add( bar, SuperuserLocale.Text( "Simulator" ) );
 		heading.SetChildIndex( SuperuserIcons.Add( heading, "eye" ), 0 );
 		var tools = bar.AddChild<Sandbox.UI.Panel>( "layout-tools" );
 		var players = tools.AddChild( new SuperuserDropdown() );
@@ -266,7 +266,7 @@ public sealed class SBLayoutEditor : Sandbox.UI.Panel
 		var hint = updating ? "Keep the name to update this preset or enter a new one." : "Does not apply the layout.";
 		var modal = SuperuserModal.Open( this, "sm", SuperuserLocale.Text( "Save as preset" ), SuperuserLocale.Text( hint ) );
 		_dialog = modal;
-		var field = SearchInput.Plain( modal.Body, SuperuserLocale.Text( "Preset name" ), "", 40 );
+		var field = SuperuserSearchInput.Plain( modal.Body, SuperuserLocale.Text( "Preset name" ), "", 40 );
 		if ( updating ) field.Text = _selected;
 		var error = modal.Body.AddChild( new Sandbox.UI.Label( "", "modal-text" ) );
 		System.Action cancel = modal.Close;
