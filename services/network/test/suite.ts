@@ -259,7 +259,7 @@ export function suite(name: string, open: () => Promise<Store>): void {
       const { cursor } = await b.sync();
       const changes = Array.from({ length: 200 }, (_, i) => ban(w, { reason: `Reason ${i} ${"✓".repeat(60)}` }));
       const lifted = changes[7];
-      const wrong = ban(w, { steam: "1" });
+      const wrong = ban(w, { steam: "Ralph" });
       const params = await a.syncParams({ changes: [...changes, revoke(lifted.id), wrong] });
       assert.ok(Number(params.find(([k]) => k === "c")![1]) > 1, "it takes several pieces");
       const query = `sync?${[...params, ["n", "0".repeat(32)], ["t", w.now]].map(([k, v]) => `${k}=${v}`).join("&")}`;
@@ -485,15 +485,16 @@ export function suite(name: string, open: () => Promise<Store>): void {
         assert.deepEqual((await look(2)).looks[0].mail, []);
         await a.sync({ closed: [view] });
         assert.deepEqual((await b.sync()).inbox.views, []);
+        assert.deepEqual((await b.sync({ shows: [[view, "three"]] })).gone, [view], "nobody looks any more");
       });
     }
 
     it("changes settings and ranks only as commands confirmed on a page that lists them", async () => {
       const { a, b, owner, session } = await pairWithSession();
-      const settings = { id: randomUUID(), session, action: "change_settings", payload: { changes: [["chat.slow", "5", "10"], ["server.motd", "", "<b>Hi</b>"]] } };
+      const settings = { id: randomUUID(), session, action: "change_settings", payload: { changes: [["chat.slow", "5", "10"], ["server.motd", "", "<b>Hi</b>"], ["chat.blocked", "a", "spam", "add"]] } };
       const { url } = await a.queue(settings);
       const page = await owner.open(url);
-      assert.ok(page.includes("chat.slow") && page.includes("5  →  10") && page.includes("&#60;b&#62;Hi") && !page.includes("<b>"), page);
+      assert.ok(page.includes("chat.slow") && page.includes("5  →  10") && page.includes("Add spam") && page.includes("&#60;b&#62;Hi") && !page.includes("<b>"), page);
       await owner.press();
       assert.deepEqual((await b.sync()).inbox.run[0].payload, settings.payload);
       await assert.rejects(a.queue({ ...settings, id: randomUUID(), action: "change_rank", payload: { command: "storage", arguments: ["disconnect"] } }), refused("bad"));

@@ -16,6 +16,24 @@ public class SuperuserGameAdapter : Component
 	public virtual SuperuserCommandResult ScriptAction( Connection caller, string module, string verb, Connection target, string value ) =>
 		SuperuserCommandResult.Refused( "unsupported", "This game does not support that action." );
 
+	/// <summary>Why this game can't change maps from Superuser, "" when it can.</summary>
+	public virtual string MapProblem() => "This game can't change maps from Superuser.";
+
+	/// <summary>
+	/// On the host: change to map <paramref name="ident"/> (org.map) after <paramref name="seconds"/>, for a staff member who may
+	/// be on another server or the console. Null when it started, else why not.
+	/// </summary>
+	public virtual string ChangeMap( string actor, string ident, int seconds ) => MapProblem();
+
+	/// <summary>Stops a map change started with <see cref="ChangeMap"/> before it loads. False when there is none.</summary>
+	public virtual bool CancelMap() => false;
+
+	/// <summary>Where a change started with <see cref="ChangeMap"/> stands: the map while it is pending, "!" and the reason once it failed, "" for none.</summary>
+	public virtual string MapChange() => "";
+
+	/// <summary>Maps to offer, as a JSON array of [ident, title]; may grow while a list is fetched. Any published map can be typed.</summary>
+	public virtual string Maps() => "[]";
+
 	/// <summary>Release only the holds and pending actions belonging to this script.</summary>
 	public virtual void ScriptStop( string module )
 	{

@@ -20,7 +20,7 @@ public sealed class SuperuserMenuSubscriber
 	public SuperuserMenuSubscriber( Connection connection, string steamId )
 	{
 		Connection = connection;
-		Key = connection.Id.ToString();
+		Key = connection is null ? "" : connection.Id.ToString();
 		SteamId = steamId;
 	}
 

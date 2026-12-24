@@ -31,6 +31,9 @@ public static class SuperuserMenuPermissionText
 			case "admin.settings.edit": return "Change every server setting.";
 			case "admin.prefixes.manage": return "Manage name prefixes.";
 			case "admin.ranks.manage": return "Give and take ranks below your own.";
+			case "admin.server.announce": return "Send everyone on the server a message.";
+			case "admin.server.restart": return "Restart the server, where its host starts it again.";
+			case "admin.world.map": return "Change the map.";
 			case "network.ban_global": return "Ban, gag and warn on every linked server, not only this one. The main server decides which ranks can.";
 			case "network.manage": return "Open the Network section and, on the main server, give network ranks.";
 			case "network.remote_view": return "Look at other linked servers. The main server decides which ranks can.";

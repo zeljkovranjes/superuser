@@ -217,6 +217,29 @@ public sealed class SBGameActions
 		return SuperuserCommandResult.Success( $"Checking {ident} before a {seconds} second countdown." );
 	}
 
+	string _mapProblem = "";
+
+	/// <summary>A map change by staff instead of a script. Null when it started.</summary>
+	public string ChangeMap( string actor, string ident, int seconds )
+	{
+		if ( !SBGameMapTarget.Valid( ident ) ) return "Choose a map package like facepunch.construct.";
+		if ( _map is not null || RealTime.Now < _nextMap ) return "A map change is pending or was just requested.";
+		_nextMap = RealTime.Now + 10f;
+		_mapProblem = "";
+		_map = SBGameMap.ForStaff( actor, ident, seconds );
+		return null;
+	}
+
+	public bool CancelStaffMap( SuperuserSandboxAdapter adapter )
+	{
+		if ( _map is null || !_map.IsStaff || _map.Loading ) return false;
+		_mapProblem = "Cancelled.";
+		CancelMap( adapter, "Cancelled by staff." );
+		return true;
+	}
+
+	public string StaffMap() => _map is not null && _map.IsStaff ? _map.Ident : _mapProblem == "" ? "" : "!" + _mapProblem;
+
 	SuperuserCommandResult Gate( SuperuserHostState state, Connection caller, string module, string verb, string value )
 	{
 		if ( verb == "unlock" )
@@ -269,7 +292,11 @@ public sealed class SBGameActions
 	{
 		if ( _map is null && _holds.Count == 0 && _lockModule is null ) return;
 		if ( !SuperuserHost.IsHostMachine() || host.State is null || !host.State.IsReady ) return;
-		if ( _map is not null && _map.Step( host ) ) _map = null;
+		if ( _map is not null && _map.Step( host ) )
+		{
+			if ( _map.IsStaff ) _mapProblem = _map.Problem;
+			_map = null;
+		}
 		if ( RealTime.Now < _checkHolds ) return;
 		_checkHolds = RealTime.Now + 0.25f;
 		if ( _lockModule is not null ) Locked( host.State );

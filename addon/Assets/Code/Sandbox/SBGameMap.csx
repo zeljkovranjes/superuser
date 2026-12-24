@@ -15,6 +15,18 @@ public sealed class SBGameMap
 	CancellationTokenSource _cancel;
 	bool _loaded;
 
+	// Without a script: who asked, by Steam ID or the console. They may be on another server
+	string _staff = "";
+	public string Problem { get; private set; } = "";
+	public bool IsStaff => _staff != "";
+
+	public static SBGameMap ForStaff( string actor, string ident, int seconds )
+	{
+		var map = new SBGameMap( "superuser", default, ident, seconds );
+		map._staff = actor;
+		return map;
+	}
+
 	public SBGameMap( string module, Guid caller, string ident, int seconds )
 	{
 		Module = module;
@@ -52,7 +64,7 @@ public sealed class SBGameMap
 		}
 		if ( host.Scene.IsLoading ) return Failed( host, "Another scene is loading." );
 		var caller = Connection.Find( _caller );
-		if ( caller is null ) return Failed( host, "The requesting player left." );
+		if ( caller is null && !IsStaff ) return Failed( host, "The requesting player left." );
 		if ( _deadline == 0f )
 		{
 			if ( RealTime.Now >= _timeout ) return Failed( host, "The package lookup timed out." );
@@ -62,7 +74,7 @@ public sealed class SBGameMap
 		else if ( RealTime.Now < _deadline ) return false;
 
 		// A script may still be running after its caller loses access.
-		var actor = SuperuserHostState.PlayerId( caller );
+		var actor = IsStaff ? _staff : SuperuserHostState.PlayerId( caller );
 		if ( actor is null || !host.State.Has( actor, SuperuserPermissions.ScriptMap ) ) return Failed( host, "Map permission revoked." );
 		if ( _deadline == 0f )
 		{
@@ -93,7 +105,8 @@ public sealed class SBGameMap
 	bool Failed( SuperuserHost host, string reason )
 	{
 		var text = $"Map change to {Ident} cancelled. " + reason;
-		Log.Warning( "[sBreen: " + Module + "] " + text );
+		Problem = reason;
+		Log.Warning( IsStaff ? "Superuser: " + text : "[sBreen: " + Module + "] " + text );
 		if ( _deadline > 0f ) host.Notice( text );
 		else host.SendNotice( Connection.Find( _caller ), text );
 		return true;

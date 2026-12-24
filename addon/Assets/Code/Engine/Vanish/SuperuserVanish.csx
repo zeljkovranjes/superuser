@@ -25,9 +25,9 @@ public sealed class SuperuserVanish
 		return false;
 	}
 
-	/// <summary>Whether <c>actor</c> may find vanished players by name: the console, and holders of admin.vanish (owners hold every key).</summary>
+	/// <summary>Whether <c>actor</c> may find vanished players by name: the console, and holders of admin.vanish (owners hold every key). Nobody from another server.</summary>
 	public bool MayFind( SuperuserHostState state, string actor )
-		=> actor == SuperuserRankResolver.Console || state.Has( actor, SuperuserPermissions.Vanish );
+		=> !state.Remote.ForOthers && (actor == SuperuserRankResolver.Console || state.Has( actor, SuperuserPermissions.Vanish ));
 
 	/// <summary>/vanish (<c>on</c>) or /unvanish for the caller; the console has no body to hide.</summary>
 	public SuperuserCommandResult Run( SuperuserHostState state, SuperuserHost host, Connection caller, string actor, bool on )

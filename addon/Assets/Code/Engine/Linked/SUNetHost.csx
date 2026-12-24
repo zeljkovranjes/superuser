@@ -106,6 +106,9 @@ public sealed class SUNetHost
 		if ( _sync.IsLinked ) Book.Sweep( SuperuserHostState.Now(), now );
 		Effects( state, host );
 		Replies( state, host );
+		foreach ( var view in _sync.Gone ) state.Remote.Gone( view );
+		_sync.Gone.Clear();
+		if ( IsLinked ) state.Remote.Update( state, host );
 		Save( state, now );
 		if ( _dropAt > 0.0 && now >= _dropAt ) Forget( state, host );
 		if ( _shown == _sync.Version ) return;
@@ -264,7 +267,13 @@ public sealed class SUNetHost
 		foreach ( var change in _sync.Outbox.Staff )
 			if ( change.Id == id ) staff = true;
 		_sync.Outbox.Remove( id );
-		if ( made is null && !staff && code == "missing" ) return;
+		if ( made is null && !staff ) _sync.Outbox.Refused.Add( id );
+		// A lift of something the network doesn't have any more
+		if ( made is null && !staff && code == "missing" )
+		{
+			if ( id.EndsWith( "-d" ) && Book.ById( id.Substring( 0, id.Length - 2 ) ) is SUNetPunishment gone ) Book.Drop( gone );
+			return;
+		}
 		state.NotifyStaff( host, $"The network didn't take {(staff ? "a network rank" : "change " + Short( id ))}: {why}" );
 		// What was shown before the answer isn't true: read it again
 		if ( staff ) _sync.Reload();
@@ -366,6 +375,25 @@ public sealed class SUNetHost
 		var refused = state.CommitWith( change, SUNetOutbox.FileName, _sync.Outbox.Text( made ) );
 		if ( refused is null ) _sync.Outbox.Made.Add( made );
 		return refused;
+	}
+
+	/// <summary>A player's name as the network last heard it, "" for none.</summary>
+	public string Name( string steamId )
+	{
+		if ( !_sync.IsLinked || steamId is null ) return "";
+		var rows = Book.Of( steamId );
+		return rows is not null ? rows[rows.Count - 1].Name : Book.Staff( steamId )?.Name ?? "";
+	}
+
+	/// <summary>The bans and gags of other servers in force here.</summary>
+	public List<SUNetPunishment> Restrictions( SuperuserHostState state )
+	{
+		var found = new List<SUNetPunishment>();
+		if ( !_sync.IsLinked ) return found;
+		var now = SuperuserHostState.Now();
+		foreach ( var row in Book.All() )
+			if ( row.Type != "warn" && Applies( state, row, now ) ) found.Add( row );
+		return found;
 	}
 
 	static string NameOf( SuperuserHostState state, string steamId )
@@ -500,6 +528,11 @@ public sealed class SUNetHost
 				Finish( "unlink", true, reply.Ok ? "This server left the network." : "This server left the network. The backend couldn't be told: remove it under Servers on another server." );
 				Forget( state, host );
 				return;
+			}
+			if ( reply.Tag.StartsWith( "remote:" ) )
+			{
+				state.Remote.Reply( state, reply );
+				continue;
 			}
 			if ( reply.Tag.StartsWith( "history:" ) )
 			{

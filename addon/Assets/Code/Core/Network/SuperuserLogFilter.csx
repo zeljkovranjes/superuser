@@ -28,6 +28,7 @@ public sealed class SuperuserLogFilter
 			case "chat": return chat;
 			case "anticheat": return audit && view;
 			case "connections":
+			case "network":
 			case "kills":
 			case "damage":
 			case "pickups":
@@ -88,9 +89,9 @@ public sealed class SuperuserLogFilter
 		if ( _request.List != "all" && _request.List != kind ) return false;
 		if ( _request.Stream != "" && _request.Stream != kind ) return false;
 		if ( _request.Category == "anticheat" ) return kind == "anticheat";
-		if ( _request.Category == "admin" || _request.Category == "punishments" ) return kind == "audit";
+		if ( _request.Category == "admin" || _request.Category == "punishments" ) return kind == "audit" || kind == "network";
 		if ( _request.Category == "failed" || (_request.Grouped && (_request.Command != "" || _request.Outcome != "")) )
-			return kind == "audit" || kind == "anticheat";
+			return kind == "audit" || kind == "anticheat" || kind == "network";
 		return true;
 	}
 
@@ -107,7 +108,7 @@ public sealed class SuperuserLogFilter
 			var group = OutcomeGroup( row.Outcome );
 			if ( group != "failed" && group != "refused" ) return null;
 		}
-		if ( row.Kind == "audit" || row.Kind == "anticheat" )
+		if ( row.Kind == "audit" || row.Kind == "anticheat" || row.Kind == "network" )
 		{
 			if ( _request.Command != "" && row.Command != _request.Command ) return null;
 			if ( _request.Outcome != "" && OutcomeGroup( row.Outcome ) != _request.Outcome ) return null;
@@ -133,7 +134,7 @@ public sealed class SuperuserLogFilter
 		if ( _target != "" && !row.TargetSteamId.Contains( _target ) && !TargetName( row ).ToLowerInvariant().Contains( _target ) ) return false;
 		return _search == "" || row.ActorSteamId.Contains( _search ) || row.TargetSteamId.Contains( _search ) || Found( row.ActorName )
 			|| Found( row.Kind ) || Found( row.Command ) || Found( row.Text ) || Found( row.Message ) || Found( row.Outcome )
-			|| Found( row.Id ) || Found( row.Note ) || Found( row.Reviewer ) || Found( row.Review ) || Found( row.ClipId ) || Found( TargetName( row ) );
+			|| Found( row.Id ) || Found( row.Note ) || Found( row.Reviewer ) || Found( row.Review ) || Found( row.ClipId ) || Found( row.Origin ) || Found( TargetName( row ) );
 	}
 
 	bool Found( string value ) => value != "" && value.ToLowerInvariant().Contains( _search );
@@ -141,7 +142,7 @@ public sealed class SuperuserLogFilter
 	public string TargetName( SuperuserMenuLogEntry row )
 	{
 		var id = row.TargetSteamId;
-		if ( row.Kind != "audit" || id == "" ) return row.TargetName;
+		if ( row.Kind != "audit" && row.Kind != "network" || id == "" ) return row.TargetName;
 		if ( !_names.ContainsKey( id ) ) _names[id] = _name( id ) ?? "";
 		return _names[id];
 	}

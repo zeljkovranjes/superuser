@@ -29,6 +29,17 @@ public static class SuperuserMenuCommandsJson
 		return commands;
 	}
 
+	/// <summary>
+	/// For a panel on another server: only the names. Its menu knows Superuser's own commands, and nothing else can be used from there.
+	/// </summary>
+	public static JsonArray ForPanel( SuperuserHostState state, string id )
+	{
+		var names = new List<string>();
+		foreach ( var command in state.Dispatcher.Catalog( state.Resolver, id ) )
+			if ( SUNetRemoteRules.Action( command.Name ) != "" && state.Dispatcher.OwnerOf( command.Name ) == SuperuserDispatcher.SuperuserOwner ) names.Add( command.Name );
+		return SuperuserMenuJson.Texts( names );
+	}
+
 	static JsonObject Argument( SuperuserArgumentDescriptor argument )
 	{
 		var json = new JsonObject();

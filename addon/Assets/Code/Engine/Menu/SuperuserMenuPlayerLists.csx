@@ -300,6 +300,13 @@ public static class SuperuserMenuPlayerLists
 		if ( ban is not null && SuperuserMenuLists.SeesBans( state, actor ) ) restrictions.Add( SuperuserMenuJson.Record( state, ban, now ) );
 		if ( gag is not null && SuperuserMenuLists.SeesGags( state, actor ) ) restrictions.Add( SuperuserMenuJson.Record( state, gag, now ) );
 		json["restrictions"] = restrictions;
+		if ( state.Remote.ForOthers )
+		{
+			// Notes, addresses and linked accounts stay on this server
+			foreach ( var field in new string[] { "notesCount", "addressCount", "linkedCount", "evasionScore" } ) json[field] = JsonValue.Create( -1 );
+			json["familyOwner"] = JsonValue.Create( "" );
+			json["familyOwnerName"] = JsonValue.Create( "" );
+		}
 		Actions( state, actor, steamId, connection is not null, ban, gag is not null, json );
 		ProfileControls( state, actor, steamId, connection is not null, json );
 		return SuperuserMenuJson.One( json );

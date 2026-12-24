@@ -30,8 +30,11 @@ public sealed class SUNetBatch
 			var record = ledger.ById( row.Id );
 			if ( record is null ) continue;
 			if ( batch.Changes.Count >= MostChanges ) return batch;
-			if ( record.IsRevoked ) batch.Revoke( record );
-			else if ( record.EditCount > 0 && (record.Reason != row.Reason || record.Expires != row.Expires) ) batch.Amend( record );
+			if ( record.IsRevoked )
+			{
+				if ( !outbox.Refused.Contains( record.Id + "-d" ) ) batch.Revoke( record );
+			}
+			else if ( record.EditCount > 0 && !outbox.Refused.Contains( LastEdit( record ).Id ) && (record.Reason != row.Reason || record.Expires != row.Expires) ) batch.Amend( record );
 		}
 		foreach ( var change in outbox.Staff )
 		{
@@ -72,8 +75,7 @@ public sealed class SUNetBatch
 
 	void Amend( SuperuserModerationRecord record )
 	{
-		var edits = record.Edits();
-		var last = edits[edits.Count - 1];
+		var last = LastEdit( record );
 		var row = Row( "a", last.Id );
 		row.Add( JsonValue.Create( record.Id ) );
 		row.Add( JsonValue.Create( record.Reason ) );
@@ -81,6 +83,12 @@ public sealed class SUNetBatch
 		row.Add( JsonValue.Create( last.Actor ) );
 		row.Add( JsonValue.Create( "" ) );
 		Changes.Add( row );
+	}
+
+	static SuperuserModerationEdit LastEdit( SuperuserModerationRecord record )
+	{
+		var edits = record.Edits();
+		return edits[edits.Count - 1];
 	}
 
 	void Staff( SUNetStaffChange change )

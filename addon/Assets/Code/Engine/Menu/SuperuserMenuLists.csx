@@ -103,6 +103,13 @@ public static class SuperuserMenuLists
 			}
 			matches.Add( record );
 		}
+		var elsewhere = Elsewhere( state, request, detail, bans, gags, view == "active" && source == "" ? kind : null, duration, matches );
+		foreach ( var row in elsewhere.Values )
+		{
+			active++;
+			if ( row.Expires > 0 && (next == 0 || row.Expires < next) ) next = row.Expires;
+		}
+		if ( elsewhere.Count > 0 ) matches.Sort( ( a, b ) => a.Created != b.Created ? (b.Created > a.Created ? 1 : -1) : string.CompareOrdinal( a.Id, b.Id ) );
 
 		var items = new JsonArray();
 		var first = SuperuserMenuJson.First( matches.Count, request.Page );
@@ -110,6 +117,15 @@ public static class SuperuserMenuLists
 		{
 			var record = matches[i];
 			var json = Restriction( state, actor, record, now, detail );
+			if ( elsewhere.ContainsKey( record.Id ) )
+			{
+				// Made on another server: this one can let the player in here, not change it
+				var row = elsewhere[record.Id];
+				json["name"] = JsonValue.Create( row.Name );
+				json["actorName"] = JsonValue.Create( row.ActorName );
+				json["origin"] = JsonValue.Create( SUNetMenu.Name( state.Network, row.Origin ) );
+				json["edit"] = JsonValue.Create( false );
+			}
 			if ( HasFlag( state, actor, record, flags ) )
 			{
 				json["anticheat"] = JsonValue.Create( true );
@@ -129,6 +145,25 @@ public static class SuperuserMenuLists
 		page["now"] = JsonValue.Create( SuperuserMenuJson.Ticks( now ) );
 		page["next"] = JsonValue.Create( SuperuserMenuJson.Ticks( next ) );
 		return page;
+	}
+
+	// The network's bans and gags that count here and match the same filters (kind null: none asked for), added to the matches
+	static Dictionary<string, SUNetPunishment> Elsewhere( SuperuserHostState state, SuperuserMenuRequest request, bool detail, bool bans, bool gags, string kind, string duration,
+		List<SuperuserModerationRecord> matches )
+	{
+		var found = new Dictionary<string, SUNetPunishment>();
+		if ( !state.Network.IsLinked || !detail && kind is null || detail && matches.Count > 0 ) return found;
+		foreach ( var row in state.Network.Restrictions( state ) )
+		{
+			var ban = row.Type == "ban";
+			if ( ban ? !bans : !gags ) continue;
+			var record = SUNetHost.AsRecord( row, ban ? SuperuserModerationKind.Ban : SuperuserModerationKind.VoiceGag );
+			if ( detail ? row.Id != request.Search : kind != "" && kind != row.Type || duration != "" && record.IsPermanent != (duration == "permanent")
+				|| request.Search != "" && !SuperuserModerationMenu.MatchesRestriction( request.Search, record, row.Name, row.ActorName ) ) continue;
+			found[row.Id] = row;
+			matches.Add( record );
+		}
+		return found;
 	}
 
 	static bool HasFlag( SuperuserHostState state, string actor, SuperuserModerationRecord record, Dictionary<string, SuperuserMenuLogEntry> flags )

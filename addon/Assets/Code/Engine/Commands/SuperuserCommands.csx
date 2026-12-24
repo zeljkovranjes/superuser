@@ -95,6 +95,9 @@ public static class SuperuserCommands
 			case "user": return SuperuserRankDefinitionActions.User( state, host, actor, arguments );
 			case "explain": return SuperuserRankDefinitionActions.Explain( state, arguments );
 			case "audit": return Audit( state, host, caller, actor, arguments );
+			case "announce": return state.Server.Announce( host, actor, arguments );
+			case "changemap": return state.Server.ChangeMap( host, actor, arguments );
+			case "restartserver": return state.Server.Restart( state, host, arguments );
 			case "network": return SUNetCommand.Run( state, host, actor, arguments );
 			case "storage":
 				return state.Storage.Run( state, actor, arguments.Text( "action" ), arguments.Has( "address" ) ? arguments.Text( "address" ) : "",
@@ -214,6 +217,13 @@ public static class SuperuserCommands
 					new List<string> { "status", "convert", "flush", "backup", "remote", "test", "connect", "upload", "restore", "disconnect", "retry" } ) )
 				.Argument( SuperuserArgumentDescriptor.Text( "address", "For connect: the storage service's address (https://…)." ).Optional() )
 				.Argument( SuperuserArgumentDescriptor.Text( "key", "For connect: the service's access key." ).Optional() ),
+			new SuperuserCommandDescriptor( "announce", SuperuserPermissions.ServerAnnounce, "Send everyone on the server a message.", SuperuserExecutionPolicy.ChangesState )
+				.Argument( SuperuserArgumentDescriptor.Remainder( "message", "What to say, up to 256 characters." ) ),
+			new SuperuserCommandDescriptor( "changemap", SuperuserPermissions.ScriptMap, "Change the map after a countdown, or cancel a change (in games that support it).", SuperuserExecutionPolicy.ChangesState )
+				.Argument( SuperuserArgumentDescriptor.Text( "map", "The map's package, like facepunch.flatgrass, or cancel." ) )
+				.Argument( SuperuserArgumentDescriptor.Integer( "seconds", "Seconds until it starts (default 10)." ).Between( 5, 300 ).Optional() ),
+			new SuperuserCommandDescriptor( "restartserver", SuperuserPermissions.ServerRestart, "Restart a dedicated server whose host starts it again, or cancel a restart.", SuperuserExecutionPolicy.ChangesState )
+				.Argument( SuperuserArgumentDescriptor.Text( "when", "Seconds until then (0 to 300, default 10), or cancel." ).Optional() ),
 			SUNetCommand.Describe(),
 			new SuperuserCommandDescriptor( "audit", SuperuserPermissions.AuditManage, "Export the audit log to the server's data folder (owners).", SuperuserExecutionPolicy.ChangesState )
 				.Argument( SuperuserArgumentDescriptor.Choice( "action", "export.", new List<string> { "export" } ) )

@@ -344,7 +344,7 @@ export class Api {
     const looks = new Map<Look, string>();
     if (request.looks.length > MOST_LOOKS) throw bad("too many looks");
     for (const look of request.looks) looks.set(look, await this.#look(server.server_id, look, config, started));
-    if (request.batch) await this.#carryMail(server.server_id, request.batch, started);
+    const gone = request.batch ? await this.#carryMail(server.server_id, request.batch, started) : [];
     const watch = request.looks[0]?.target ?? "";
     if (changed || request.looks.length > 0) {
       const pulse = await this.store.pulse(server.server_id, "");
@@ -371,6 +371,7 @@ export class Api {
     const answer: Json = { now, next_poll_ms: nextPollMs(config, caller.used, players), used: caller.used };
     if (request.cursor > seq) return { ...answer, cursor: request.cursor, more: false, reset: true };
     if (request.batch) answer.refused = refused;
+    if (gone.length > 0) answer.gone = gone;
     if (request.cursor < seq) {
       const changes = await this.store.changes(request.cursor, MOST_ROWS);
       answer.cursor = changes.cursor;
@@ -409,14 +410,18 @@ export class Api {
     return { view: look.view, live: liveServer(target, isOnline(target, config.host_mode, now), true), mail: mail.map((m) => [m.number, m.body]) };
   }
 
-  async #carryMail(here: string, batch: Batch, now: number): Promise<void> {
+  /** Answers the views nobody looks through any more, so their target stops sending. */
+  async #carryMail(here: string, batch: Batch, now: number): Promise<string[]> {
+    const gone: string[] = [];
     for (const view of batch.closed) await this.store.closeView(view, here);
     for (const [view, got] of batch.heard) await this.store.collect(view, "target", here, got);
     // One message per view and direction, however many the server packed into the batch
     for (const [to, list] of [["target", batch.asks], ["viewer", batch.shows]] as const) {
       const byView = Map.groupBy(list, ([view]) => view);
-      for (const [view, messages] of byView) await this.store.post(view, here, to, JSON.stringify(messages.map(([, body]) => body)), now);
+      for (const [view, messages] of byView)
+        if (!(await this.store.post(view, here, to, JSON.stringify(messages.map(([, body]) => body)), now)) && to === "viewer") gone.push(view);
     }
+    return gone;
   }
 
   async #inbox(server: Server, boot: number, now: number): Promise<Json> {
@@ -952,6 +957,8 @@ export class Api {
 }
 
 const MOST_SETTINGS = 50;
+/** How a setting changes: "" to the new value, reset to its default, one list item added or removed, or one rank's own value. */
+const HOW = /^(reset|add|remove|(rank|reset):[a-z0-9_.-]{1,64})?$/;
 const RANK_COMMANDS = ["rank", "group", "user"];
 
 const isLine = (value: unknown, most: number): value is string => text(value, most) !== null && (value as string).trim() !== "" && !/[\r\n]/.test(value as string);
@@ -975,7 +982,7 @@ function readPayload(action: CommandAction, payload: unknown): Json {
       const changes = from.changes;
       if (!Array.isArray(changes) || changes.length < 1 || changes.length > MOST_SETTINGS) throw bad("the settings");
       for (const change of changes as unknown[])
-        if (!Array.isArray(change) || change.length !== 3 || typeof change[0] !== "string" || !KEY.test(change[0]) || text(change[1], 8000) === null || text(change[2], 8000) === null) throw bad("the settings");
+        if (!Array.isArray(change) || change.length < 3 || change.length > 4 || typeof change[0] !== "string" || !KEY.test(change[0]) || text(change[1], 8000) === null || text(change[2], 8000) === null || (change.length === 4 && !HOW.test(change[3] as string))) throw bad("the settings");
       return { changes };
     }
     case "change_rank":
@@ -1029,8 +1036,12 @@ export function describe(command: Pick<Command, "action" | "payload_json">): str
 function detailsOf(command: Command): [string, string][] {
   if (command.action !== "change_settings") return [];
   const short = (value: string) => (value === "" ? "(empty)" : value.length > 200 ? `${value.slice(0, 200)}… (${value.length} characters)` : value);
-  const { changes } = JSON.parse(command.payload_json) as { changes: [string, string, string][] };
-  return changes.map(([key, from, to]) => [key, `${short(from)}  →  ${short(to)}`]);
+  const { changes } = JSON.parse(command.payload_json) as { changes: [string, string, string, string?][] };
+  return changes.map(([key, from, to, how = ""]) => {
+    const [what, rank] = how.split(":");
+    if (how === "add" || how === "remove") return [key, `${how === "add" ? "Add" : "Remove"} ${short(to)}`];
+    return [rank ? `${key} for ${rank}` : key, `${short(from)}  →  ${what === "reset" ? (rank ? "(the server's value)" : "(the default)") : short(to)}`];
+  });
 }
 
 /** Reads the state of `b`: [players, most, started at, remote management, tickrate, frame ms, map]. */

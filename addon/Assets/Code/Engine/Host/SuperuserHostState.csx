@@ -143,6 +143,9 @@ public sealed class SuperuserHostState
 	/// <summary>The network this server is linked to.</summary>
 	public SUNetHost Network { get; private set; } = new SUNetHost();
 
+	/// <summary>Announcements, map changes and restarts.</summary>
+	public SuperuserServerControl Server { get; private set; } = new SuperuserServerControl();
+
 	/// <summary>Looking at and managing the other linked servers, and being managed by them.</summary>
 	public SUNetRemote Remote { get; private set; } = new SUNetRemote();
 
@@ -288,6 +291,7 @@ public sealed class SuperuserHostState
 		}
 
 		if ( !_migrated ) Network.Update( this, host );
+		Server.Update( this, host );
 		Performance.Update( host );
 		Modules.Tick( this, host );
 		Save( host, now );

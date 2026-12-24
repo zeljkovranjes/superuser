@@ -97,6 +97,9 @@ public sealed class SUNetSync
 	public double InboxSent { get; private set; }
 	public JsonObject LiveAnswer { get; set; }
 
+	/// <summary>Panels the backend no longer has a viewer for.</summary>
+	public List<string> Gone { get; private set; } = new List<string>();
+
 	/// <summary>Punishments that just changed, for kicking and gags, and whether ranks did.</summary>
 	public List<SUNetPunishment> Touched { get; private set; } = new List<SUNetPunishment>();
 	public bool RanksChanged { get; set; }
@@ -189,6 +192,15 @@ public sealed class SUNetSync
 		var query = "w=" + Here + "&d=" + _text.Text64( what.ToJsonString() ) + "&k=" + Guid.NewGuid().ToString( "N" );
 		var proof = _text.Hex( _hash.Hmac( _text.Utf8( secret ), _text.Utf8( "owner/owner?" + query ) ) );
 		Send( "owner", query + "&p=" + proof, "ask:" + tag );
+	}
+
+	/// <summary>Asks for something that needs a body. False when it doesn't fit into one request.</summary>
+	public bool AskWith( string op, JsonObject body, string tag )
+	{
+		var text = _text.Text64( body.ToJsonString() );
+		if ( text.Length > PieceSize ) return false;
+		Send( op, "w=" + Here + "&u=1&i=0&c=1&d=" + text, "ask:" + tag );
+		return true;
 	}
 
 	public SUNetReply TakeReply()
@@ -391,6 +403,7 @@ public sealed class SUNetSync
 		else if ( request.Kind == "push" )
 		{
 			if ( ok ) HeardResults( json );
+			if ( ok ) foreach ( var view in SUNetJson.Texts( SuperuserRemoteReply.Field( json, "gone" ), 64 ) ) Gone.Add( view );
 			EndPush( ok );
 			if ( ok ) TakeAnswer( json, request.Started, now );
 		}

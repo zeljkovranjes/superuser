@@ -12,6 +12,7 @@ public sealed class SuperuserMenuHost
 	/// <summary>The largest message sent to a client, in characters (RPC strings of 256 KB went through, probe 9).</summary>
 	public const int MaximumMessage = 196608;
 
+	const int MaximumRemoteAsk = 32768;
 	const float PushSeconds = 0.25f;
 	const float PingSeconds = 2f;
 	const int PingStep = 25;
@@ -468,6 +469,12 @@ public sealed class SuperuserMenuHost
 		if ( !_limiter.Allow( key, RealTime.Now, 1 ) ) return;
 		var id = SuperuserHostState.PlayerId( caller );
 		if ( id is null ) return;
+		if ( json is not null && json.StartsWith( "{\"op\":\"remote\"" ) )
+		{
+			// About another server: a longer message, checked by its own rules
+			if ( json.Length <= MaximumRemoteAsk && SuperuserRemoteReply.Parse( json ) is JsonObject message && state.IsStaff( id ) ) state.Remote.Ask( state, host, caller, id, message );
+			return;
+		}
 		var request = SuperuserMenuRequest.Parse( json );
 		if ( request is null ) return;
 		if ( !state.IsStaff( id ) )

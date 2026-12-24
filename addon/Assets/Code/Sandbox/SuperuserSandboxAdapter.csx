@@ -43,6 +43,44 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 
 	public SBGameContacts Contacts => _contacts;
 	public SBGameActions Actions => _actions;
+
+	const int MostMaps = 60;
+	Task _mapSearch;
+	string _maps = "[]";
+
+	public override string MapProblem() => "";
+
+	public override string ChangeMap( string actor, string ident, int seconds )
+	{
+		_actions ??= new SBGameActions();
+		return _actions.ChangeMap( actor, ident, seconds );
+	}
+
+	public override bool CancelMap() => _actions is not null && _actions.CancelStaffMap( this );
+	public override string MapChange() => _actions is null ? "" : _actions.StaffMap();
+
+	// The most played published maps, looked up once when someone first opens a map list
+	public override string Maps()
+	{
+		_mapSearch ??= FindMaps();
+		return _maps;
+	}
+
+	async Task FindMaps()
+	{
+		var found = await Package.FindAsync( "type:map sort:popular", MostMaps, 0 );
+		if ( found is null || found.Packages is null ) return;
+		var maps = new JsonArray();
+		foreach ( var package in found.Packages )
+		{
+			if ( package is null || !SBGameMapTarget.Valid( package.FullIdent ) ) continue;
+			var row = new JsonArray();
+			row.Add( JsonValue.Create( package.FullIdent ) );
+			row.Add( JsonValue.Create( SuperuserAuditEntry.Brief( package.Title ?? "", 100 ) ) );
+			maps.Add( row );
+		}
+		_maps = maps.ToJsonString();
+	}
 	public SBGameProps Props => _props ??= new SBGameProps();
 	public override bool ProfilePlayerObject( GameObject root ) => root.Components.Get<Player>( FindMode.EverythingInSelf ) is not null || root.Components.Get<PlayerData>( FindMode.EverythingInSelf ) is not null;
 	public override bool ProfileTravel() => true;

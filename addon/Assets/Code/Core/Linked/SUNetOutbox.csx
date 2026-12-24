@@ -27,6 +27,9 @@ public sealed class SUNetOutbox
 		return null;
 	}
 
+	/// <summary>Lifts and edits the backend refused since this server started: never sent again.</summary>
+	public HashSet<string> Refused { get; private set; } = new HashSet<string>();
+
 	/// <summary>Whether this network punishment was lifted here, for this server only.</summary>
 	public bool Lifted( string id ) => _lifted.Contains( id );
 	public void Lift( string id ) => _lifted.Add( id );

@@ -289,6 +289,8 @@ public sealed class SuperuserMenuAudit
 				if ( row is not null ) matches.Add( row );
 			}
 		}
+		// The other servers' staff actions, tagged with their server. This one's are in its own audit log
+		if ( audit && filter.Includes( "network" ) ) AddNetwork( state, matches, filter, "", request.List == "network" );
 		state.Activity.Append( matches, filter, audit, chat );
 		if ( flags && filter.Includes( "anticheat" ) )
 		{
@@ -329,6 +331,39 @@ public sealed class SuperuserMenuAudit
 		answer["snapshot"] = JsonValue.Create( request.Through != 0 ? request.Through : _snapshot );
 		answer["loading"] = JsonValue.Create( IsLoading && filter.Includes( "audit" ) );
 		return answer;
+	}
+
+	/// <summary>What the network recorded of server <paramref name="server"/>, and what counts on all of them, for a panel on that server.</summary>
+	public JsonObject AnswerNetwork( SuperuserHostState state, SuperuserMenuRequest request, string server )
+	{
+		var filter = new SuperuserLogFilter( request, ( string id ) => SuperuserMenuJson.Name( state, id ) );
+		var matches = new List<SuperuserMenuLogEntry>();
+		if ( filter.Includes( "network" ) ) AddNetwork( state, matches, filter, server, true );
+		if ( request.Since != 0 )
+		{
+			var count = new JsonObject();
+			count["ok"] = JsonValue.Create( true );
+			count["snapshot"] = JsonValue.Create( _snapshot );
+			count["new"] = JsonValue.Create( 0 );
+			return count;
+		}
+		var window = new SuperuserLogWindow( matches, filter, request, request.Page, SuperuserMenuHost.PageSize );
+		var answer = SuperuserMenuJson.Page( window.Items, window.Count );
+		answer["snapshot"] = JsonValue.Create( request.Through != 0 ? request.Through : _snapshot );
+		return answer;
+	}
+
+	static void AddNetwork( SuperuserHostState state, List<SuperuserMenuLogEntry> matches, SuperuserLogFilter filter, string server, bool own )
+	{
+		var net = state.Network;
+		if ( !net.IsLinked ) return;
+		foreach ( var entry in net.Book.Entries() )
+		{
+			if ( !own && entry.Origin == net.Here ) continue;
+			if ( server != "" && entry.Origin != server && !entry.Summary.StartsWith( "Whole network" ) && entry.Action != "config" && entry.Action != "ranks" && entry.Action != "staff" && entry.Action != "unstaff" ) continue;
+			var row = filter.Match( SuperuserMenuLogEntry.Network( entry, entry.Origin == "" ? "Network" : SUNetMenu.Name( net, entry.Origin ) ) );
+			if ( row is not null ) matches.Add( row );
+		}
 	}
 
 	static void AddRank( SuperuserHostState state, string actor, JsonObject row, string idKey, string rankKey )

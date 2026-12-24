@@ -43,6 +43,17 @@ public static class SuperuserCommandRunner
 		return Finish( state, host, caller, actor, caller.DisplayName, dispatch, "[" + label + "] " + SuperuserTokenizer.Join( tokens, 1 ) );
 	}
 
+	/// <summary>
+	/// A command from another server of the network, as the staff member who gave it: they aren't here, but their rank,
+	/// immunity and limits on this server count, and the audit names them and the server they were on.
+	/// </summary>
+	public static SuperuserCommandResult RunRemote( SuperuserHostState state, SuperuserHost host, string actor, string name, string origin, List<string> tokens )
+	{
+		var dispatch = state.Dispatcher.PrepareTokens( actor, tokens, state.Resolver, state.Candidates( actor ) );
+		var from = origin == "" ? "" : "[" + origin + "] ";
+		return Finish( state, host, null, actor, name, dispatch, from + SuperuserTokenizer.Join( tokens, 1 ) );
+	}
+
 	public static string WorldPermission( string verb )
 	{
 		if ( verb == "mapcountdown" || verb == "mapcancel" ) return SuperuserPermissions.ScriptMap;
@@ -225,6 +236,8 @@ public static class SuperuserCommandRunner
 		if ( dispatch.Owner == SuperuserClaim.Owner ) arguments = "";
 		if ( state.Modules.Scripts.Projects.ContainsKey( dispatch.Owner ) ) arguments = "[sBreen: " + dispatch.Owner + "] " + arguments;
 		else if ( state.Modules.Entry( dispatch.Owner ) is SuperuserModuleEntry addon && addon.External ) arguments = "[" + SuperuserAddonRules.Label( addon.Title, addon.Id, addon.Package ) + "] " + arguments;
+		var asked = state.Remote.Gate( state, caller, actor, dispatch.Owner == SuperuserDispatcher.SuperuserOwner ? command.Name : "", dispatch.Arguments );
+		if ( asked is not null ) return asked;
 		var gated = SuperuserSettingActions.Gate( state, actor, dispatch );
 		if ( gated is not null )
 		{

@@ -10,7 +10,9 @@ export interface Secrets {
   tokenSecret: string;
 }
 
-const STEAM_ID = /^7656119\d{10}$/;
+// As the game writes them: a server without Steam (-nosteam) numbers its players differently, and one such player must not
+// make a whole batch invalid. Only a sign-in proves an ID.
+const STEAM_ID = /^[1-9]\d{0,19}$/;
 export const HEX32 = /^[0-9a-f]{32}$/;
 export const HEX64 = /^[0-9a-f]{64}$/;
 
@@ -33,7 +35,7 @@ export async function deriveToken(tokenSecret: string, serverId: string, salt: s
 
 /** Why the backend's settings can't be used, or null. */
 export function secretsProblem(secrets: Secrets): string | null {
-  if (!isSteamId(secrets.ownerSteamId)) return "OWNER_STEAM_ID is missing or isn't a 17-digit Steam ID.";
+  if (!/^\d{17}$/.test(secrets.ownerSteamId)) return "OWNER_STEAM_ID is missing or isn't a 17-digit Steam ID.";
   if (secrets.pairingSecret.length < 16 || secrets.pairingSecret.length > 128) return "PAIRING_SECRET is missing or isn't 16 to 128 characters.";
   if (secrets.tokenSecret.length < 32) return "TOKEN_SECRET is missing or shorter than 32 characters.";
   if (secrets.tokenSecret === secrets.pairingSecret) return "TOKEN_SECRET and PAIRING_SECRET must be different.";

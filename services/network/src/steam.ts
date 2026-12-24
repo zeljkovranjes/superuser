@@ -80,7 +80,7 @@ export class Pages {
   }
 
   async #login(request: Request, base: string): Promise<string> {
-    const match = /^(7656119\d{10})\.(\d{13})\.([0-9a-f]{64})$/.exec(this.#read(request, base, "SuperuserLogin"));
+    const match = /^(\d{17})\.(\d{13})\.([0-9a-f]{64})$/.exec(this.#read(request, base, "SuperuserLogin"));
     if (!match || Number(match[2]) <= this.#api.now()) return "";
     return (await verify(this.#api.secrets.tokenSecret, `superuser/network/login/v1\n${match[1]}\n${match[2]}`, match[3])) ? match[1] : "";
   }

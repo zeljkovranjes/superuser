@@ -58,10 +58,54 @@ public static class SuperuserMenuParts
 		}
 		if ( Add( message, subscriber, "network", SUNetMenu.Part( state, id ) ) ) any = true;
 		if ( Add( message, subscriber, "logs", Logs( state, menu, id ) ) ) any = true;
-		if ( Add( message, subscriber, "versions", Versions( menu ) ) ) any = true;
+		if ( Add( message, subscriber, "versions", Versions( menu, false ) ) ) any = true;
 		if ( !any ) return null;
 		message["op"] = JsonValue.Create( "state" );
 		return message.ToJsonString();
+	}
+
+	/// <summary>
+	/// The parts for a staff member of another server (<see cref="SUNetPanel"/>): what every section needs, and what the open
+	/// ones do. Left out: join alerts, reports, chat and everything else that stays on its server.
+	/// </summary>
+	public static string ForPanel( SuperuserHostState state, SuperuserHost host, SuperuserMenuHost menu, SuperuserMenuSubscriber subscriber, bool home, bool settings )
+	{
+		var id = subscriber.SteamId;
+		var message = new JsonObject();
+		var any = false;
+		if ( Add( message, subscriber, "access", Access( state, id ) ) ) any = true;
+		if ( Add( message, subscriber, "server", Server( state, menu, id ) ) ) any = true;
+		if ( Add( message, subscriber, "online", SuperuserMenuPlayerLists.Pushed( state, menu, id ) ) ) any = true;
+		if ( Add( message, subscriber, "modules", Modules( state, id ) ) ) any = true;
+		if ( Add( message, subscriber, "commands", SuperuserMenuCommandsJson.ForPanel( state, id ) ) ) any = true;
+		if ( home && Add( message, subscriber, "problems", ModuleProblems( state, id ) ) ) any = true;
+		if ( home && Add( message, subscriber, "activity", Activity( state, menu, id ) ) ) any = true;
+		if ( settings && Add( message, subscriber, "settings", SuperuserSettings.Visible( state, id, MostSettings ) ) ) any = true;
+		if ( Add( message, subscriber, "logs", NetworkLogs() ) ) any = true;
+		if ( Add( message, subscriber, "versions", Versions( menu, true ) ) ) any = true;
+		if ( !any ) return null;
+		message["op"] = JsonValue.Create( "state" );
+		return message.ToJsonString();
+	}
+
+	// Another server's log is what the network recorded of it
+	static JsonObject NetworkLogs()
+	{
+		var kinds = new JsonArray();
+		kinds.Add( JsonValue.Create( "network" ) );
+		var json = new JsonObject();
+		json["kinds"] = kinds;
+		return json;
+	}
+
+	static JsonArray ModuleProblems( SuperuserHostState state, string id )
+	{
+		var problems = new JsonArray();
+		if ( !state.Has( id, SuperuserPermissions.ModulesManage ) ) return problems;
+		foreach ( var entry in state.Modules.Entries() )
+			if ( problems.Count < MostProblems && (entry.State == "failed" || entry.State == "skipped") )
+				problems.Add( Problem( "module." + (entry.Id == "" ? entry.TypeName : entry.Id), entry.State == "failed" ? "red" : "amber", $"{entry.Title} isn't running", entry.Reason, "modules", entry.Id ) );
+		return problems;
 	}
 
 	static bool Add( JsonObject message, SuperuserMenuSubscriber subscriber, string part, JsonNode value )
@@ -94,7 +138,7 @@ public static class SuperuserMenuParts
 		var json = new JsonObject();
 		json["name"] = JsonValue.Create( Networking.ServerName ?? "" );
 		json["map"] = JsonValue.Create( Networking.MapName ?? "" );
-		json["players"] = JsonValue.Create( state.Players().Count );
+		json["players"] = JsonValue.Create( state.Remote.ForOthers ? SUNetHost.Visible( state ).Count : state.Players().Count );
 		json["maxPlayers"] = JsonValue.Create( Networking.MaxPlayers );
 		json["started"] = JsonValue.Create( SuperuserMenuJson.Ticks( menu.Started ) );
 		json["version"] = JsonValue.Create( SuperuserVersion );
@@ -187,6 +231,7 @@ public static class SuperuserMenuParts
 		foreach ( var entry in menu.Activity() )
 		{
 			if ( !SuperuserLogFilter.CanReadAudit( id, entry.Actor, entry.Command, all, view ) ) continue;
+			if ( state.Remote.ForOthers && (!SUNetRemoteRules.Activity( entry.Command ) || state.Vanish.IsVanished( entry.Actor )) ) continue;
 			if ( !reports.AuditVisible( entry.Command, entry.Actor, entry.TargetCount == 0 ? "" : entry.TargetAt( 0 ) ) ) continue;
 			var json = new JsonObject();
 			json["at"] = JsonValue.Create( SuperuserMenuJson.Ticks( entry.Time ) );
@@ -217,13 +262,14 @@ public static class SuperuserMenuParts
 	}
 
 	// [{"list","version"}], in a fixed order so an unchanged set compares equal
-	static JsonArray Versions( SuperuserMenuHost menu )
+	static JsonArray Versions( SuperuserMenuHost menu, bool forPanel )
 	{
 		var lists = menu.ListNames();
 		lists.Sort( ( a, b ) => string.CompareOrdinal( a, b ) );
 		var versions = new JsonArray();
 		foreach ( var list in lists )
 		{
+			if ( forPanel && !SUNetRemoteRules.List( list ) ) continue;
 			var json = new JsonObject();
 			json["list"] = JsonValue.Create( list );
 			json["version"] = JsonValue.Create( menu.Version( list ) );
@@ -247,6 +293,7 @@ public static class SuperuserMenuParts
 		if ( state.Has( id, SuperuserPermissions.ChatRead ) ) kinds.Add( JsonValue.Create( "chat" ) );
 		if ( all )
 		{
+			if ( state.Network.IsLinked ) kinds.Add( JsonValue.Create( "network" ) );
 			kinds.Add( JsonValue.Create( "spawns" ) );
 			kinds.Add( JsonValue.Create( "performance" ) );
 			kinds.Add( JsonValue.Create( "kills" ) );

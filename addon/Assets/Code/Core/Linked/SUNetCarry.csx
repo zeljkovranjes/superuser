@@ -24,6 +24,9 @@ public sealed class SUNetCarry
 		}
 	}
 
+	/// <summary>Something waits, or is on its way without an answer yet.</summary>
+	public bool Busy => Any || _flying.Count > 0;
+
 	void Add( string name, JsonNode node )
 	{
 		if ( !_waiting.ContainsKey( name ) ) _waiting[name] = new List<JsonNode>();

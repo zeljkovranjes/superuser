@@ -26,6 +26,9 @@ public sealed class SuperuserMenuLogEntry
 	public string ActorRank { get; set; } = "";
 	public string TargetRank { get; set; } = "";
 
+	/// <summary>The network's log: the name of the server it happened on; "" for this server's own logs.</summary>
+	public string Origin { get; set; } = "";
+
 	/// <summary>Audit: the command's key ("ban"); events: "".</summary>
 	public string Command { get; set; } = "";
 
@@ -57,6 +60,23 @@ public sealed class SuperuserMenuLogEntry
 
 	/// <summary>Host only. Keep the original for matching secondary targets, never sent to the client.</summary>
 	public SuperuserAuditEntry MultiTarget { get; private set; }
+
+	/// <summary>A line of the network's log.</summary>
+	public static SuperuserMenuLogEntry Network( SUNetEntry entry, string origin )
+	{
+		var row = new SuperuserMenuLogEntry();
+		row.Kind = "network";
+		row.Id = entry.Id;
+		row.AtTicks = SuperuserUtc.ToDateTime( entry.Created ).Ticks;
+		row.ActorSteamId = SuperuserSteamId.IsValid( entry.Actor ) ? entry.Actor : "";
+		row.ActorName = entry.ActorName;
+		row.TargetSteamId = entry.SteamId;
+		row.Command = entry.Action;
+		row.Text = entry.Summary;
+		row.Outcome = "success";
+		row.Origin = origin;
+		return row;
+	}
 
 	/// <summary>Project an audit once as it enters the retained index. Target names stay live.</summary>
 	public static SuperuserMenuLogEntry Audit( SuperuserAuditEntry entry, int target )

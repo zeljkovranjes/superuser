@@ -97,12 +97,14 @@ public static class SuperuserMenuJson
 		return "kick";
 	}
 
-	/// <summary>A Steam ID's name: online, else last seen, else ""; "Server" for the console.</summary>
+	/// <summary>A Steam ID's name: online, else last seen here, else as another linked server knew them, else ""; "Server" for the console.</summary>
 	public static string Name( SuperuserHostState state, string steamId )
 	{
 		if ( steamId == SuperuserRankResolver.Console ) return "Server";
 		var online = state.FindPlayer( steamId );
-		return online is not null ? online.DisplayName : state.Menu.Seen.Name( steamId );
+		if ( online is not null ) return online.DisplayName;
+		var seen = state.Menu.Seen.Name( steamId );
+		return seen != "" ? seen : state.Network.Name( steamId );
 	}
 
 	public static JsonArray Texts( List<string> values ) => SuperuserJson.TextArray( values );

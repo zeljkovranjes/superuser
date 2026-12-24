@@ -243,6 +243,7 @@ public sealed class SuperuserSettings
 		{
 			if ( !SBTrainingHost.Visible( definition.Key ) ) continue;
 			if ( SuperuserSettingActions.OwnersRefusal( state, actor, definition ) is not null ) continue;
+			if ( state.Remote.ForOthers && !SUNetRemoteRules.Setting( definition.Key, definition.OwnersOnly ) ) continue;
 			if ( !SBAssetService.Allowed( state, actor, definition ) ) continue;
 			if ( !Shows( state, actor, definition.Key, definition.Title, definition.Group, definition.Section, section, search ) ) continue;
 			var item = Item( settings._registry, definition );
