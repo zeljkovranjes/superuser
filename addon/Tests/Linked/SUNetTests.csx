@@ -55,6 +55,9 @@ public static class SUNetTests
 		Check( failures, "making an owner from another server is caught however it is written",
 			SUNetRemoteRules.NamesOwner( new List<string> { "rank", Admin, "owner" } ) && SUNetRemoteRules.NamesOwner( new List<string> { "rank", Admin, "Owner" } )
 			&& SUNetRemoteRules.NamesOwner( new List<string> { "group", "parent", "helper", "OWNER " } ) && !SUNetRemoteRules.NamesOwner( new List<string> { "rank", Admin, "helper" } ) );
+		Check( failures, "nothing with staff notes goes through the network's log",
+			SUNetRoute.Read( new SUNetOrder(), new List<string> { "note " + Admin + " private" }, new List<string>() ) != "" && !SUNetRemoteRules.Runs( "note" ) && !SUNetRemoteRules.Runs( "history" )
+			&& SUNetRoute.Read( new SUNetOrder(), new List<string> { "warn " + Admin + " spam" }, new List<string>() ) == "" );
 		return failures;
 	}
 

@@ -15,7 +15,8 @@ public static class SUNetRemoteRules
 
 	/// <summary>
 	/// The queue's action a command travels as: "run_command" for player moderation (covered by one Steam sign-in), the ones that
-	/// are confirmed one by one, or "" for a command that can't be used on another server.
+	/// are confirmed one by one, or "" for a command that can't be used on another server. The network's log keeps every line
+	/// and its result, so nothing that writes or shows staff notes (note, history) is here.
 	/// </summary>
 	public static string Action( string command )
 	{
@@ -27,9 +28,7 @@ public static class SUNetRemoteRules
 			case "ungag":
 			case "warn":
 			case "unwarn":
-			case "note":
-			case "punish":
-			case "history": return "run_command";
+			case "punish": return "run_command";
 			case "kick": return "kick_player";
 			case "announce": return "broadcast_message";
 			case "restartserver": return "restart_server";
@@ -109,7 +108,7 @@ public static class SUNetRemoteRules
 	}
 
 	/// <summary>Whether an outcome of this command may be read from another server (its message holds nothing private).</summary>
-	public static bool Activity( string command ) => Action( command ) != "" && command != "note" && command != "history" || command == "join";
+	public static bool Activity( string command ) => Action( command ) != "" || command == "join";
 
 	/// <summary>Whether a setting may be seen and changed from another server. Owners' own settings and anything that looks like a secret never leave.</summary>
 	public static bool Setting( string key, bool ownersOnly )

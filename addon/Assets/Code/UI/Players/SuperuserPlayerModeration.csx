@@ -102,7 +102,6 @@ public sealed class SuperuserPlayerModeration : Sandbox.UI.Panel
 		System.Action add = AddNote;
 		var button = _noteRow.AddChild( new SuperuserButton( SuperuserLocale.Text( "Add note" ), "secondary", add ) );
 		button.Tooltip = SuperuserPlayersText.ActionHint( "note" ) + "\n/note <steamid> <text>";
-		SUNetGate.Over( button, null, "note" );
 	}
 
 	/// <summary>Empties it for another player (the note typed goes).</summary>
@@ -150,7 +149,7 @@ public sealed class SuperuserPlayerModeration : Sandbox.UI.Panel
 		_name = head.Name != "" ? head.Name : head.SteamId;
 		var history = head.HistoryCount >= 0;
 		var notes = history && head.NotesCount >= 0;
-		var edit = head.Actions.Contains( "note" );
+		var edit = head.Actions.Contains( "note" ) && SuperuserMenuSections.WhyNot( this, "note" ) == "";
 		if ( _canReadHistory && !history ) ClearHistory();
 		if ( _canReadNotes && !notes ) ClearPreview();
 		// Rebind existing delete controls even if the cached page stamp didn't change.
