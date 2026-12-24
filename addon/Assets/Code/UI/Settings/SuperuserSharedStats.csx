@@ -6,7 +6,7 @@ public sealed class SuperuserSharedStats
 	SuperuserMenuData _data;
 	int _viewer;
 	public bool Current => _data.IsOwner() && _viewer == _data.ViewerVersion && Panel.IsValid();
-	SuperuserIconButton _refresh;
+	SuperuserButton _refresh;
 	SuperuserModal _warning;
 	Sandbox.UI.Label _status;
 	List<SuperuserSharedStat> _stats = new List<SuperuserSharedStat>();
@@ -25,7 +25,7 @@ public sealed class SuperuserSharedStats
 		var info = Panel.Content.AddChild<Sandbox.UI.Panel>( "sharing-info" );
 		_status = info.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Loading…" ), "settings-description" ) );
 		System.Action reload = () => { _stale = true; };
-		_refresh = info.AddChild( new SuperuserIconButton( "reset", SuperuserLocale.Text( "Refresh" ), "", reload ) );
+		_refresh = info.AddChild( new SuperuserButton( SuperuserLocale.Text( "Refresh" ), "secondary", reload ) );
 	}
 
 	public void Hide()
