@@ -5,7 +5,7 @@ which wins over the first brief. Work alone, only in this worktree, never touch 
 
 ## Done
 
-- Backend: adapter interface, API, both routes, D1 / SQLite / memory adapters, suite (112 tests), Docker files, host READMEs, deploy
+- Backend: adapter interface, API, both routes, D1 / SQLite / memory adapters, suite (115 tests), Docker files, host READMEs, deploy
   button folder (`cloudflare/` is complete on its own, `npm run bundle` / `npm run check`).
 - In game: linking, sync, outbox, network punishments and ranks, `/network` command, remote management on the host. An empty linked
   dedicated server starts Superuser in any game (`Engine/Host/SuperuserGameBoot.csx`).
@@ -17,9 +17,15 @@ which wins over the first brief. Work alone, only in this worktree, never touch 
 
 ## Next
 
-1. Whatever `PROOF.md` lists as not run
-2. Look at the shots of every tab at 1440p and 4K again after any change to the styles
-3. Delete this file
+What is still open, from `PROOF.md`:
+
+1. Load: 1,000 and 10,000 punishments with 50 staff, D1 writes per day, one hour of looking at a server.
+2. A network rank given in the menu (Network > Network Staff) and used on the other server, also a rank whose id exists there.
+3. Revoke with a rollback pressed in the window under Network > Servers.
+4. The label of Return to Local Server at 4K is 0.95 screen pixels low (`.net-remote-bar` in `UI/Network/SUNetChrome.scss`).
+5. `/changemap facepunch.flatgrass` was refused once right after a restart: "No matching published map was found".
+6. A real Steam sign-in, a Worker on Cloudflare and the live deploy button (after the merge, its address is the `main` branch).
+7. Then delete this file.
 
 ## File map
 
@@ -78,9 +84,15 @@ which wins over the first brief. Work alone, only in this worktree, never touch 
 - `run_command` runs through the normal dispatcher as that Steam ID without a connection, from a short allowed list.
 - Remote panel provider: `SuperuserMenuFeed` for the viewer, a `SuperuserMenuSubscriber` without a connection on the target.
 
-## Test rig on VM2 (rebuild it when needed)
+## Test rig
 
-Two dedicated servers with their own data and two clients, all from one install (hardlinks), `-nosteam`, linked to the backend in a
-container with `test/steam.ts` as the stand-in for Steam. `ssh vm2`; keep 4 GB of the disk free: the map `facepunch.construct` alone
-downloads 366 MB. `addon/dev/sbreen-vm2.sh` shows how a server and a client are started and called. For Signal Yard, open
-`addon/Tests/TestGame` with the output of `build-any-game.sh` in its `Assets` once in the editor so that `yard.scene_c` exists.
+Removed from VM2 after the last run. Its scripts, logs and all shots are on the workstation in `~/su-network-proof`:
+
+- `scripts/rig.sh` starts servers and clients in a session folder on VM2, `scripts/backend.sh` the backends and the stand-in for Steam
+- `scripts/proof.py <step> ...` runs `step-<step>.py` from `/tmp` (copy the scripts there): `relink`, `bleed`, `gates`, `map`,
+  `security`, `confirm`, `banner`, `yard`, `dropdown`, `bans`, `d1`, `revoke`. Steps stop when A and B aren't linked to each other.
+- `run-2-void.log` proves nothing: B was linked to another backend there, because the script linked it as a player who isn't an owner
+
+Two servers and two clients share one install through hardlinks. Keep 4 GB of VM2's disk free: `facepunch.construct` alone downloads
+366 MB. For Signal Yard, open `addon/Tests/TestGame` with the output of `build-any-game.sh` in its `Assets` once in the editor
+(`~/sbox-local/slot.sh`), so that `yard.scene_c` exists.
