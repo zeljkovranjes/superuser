@@ -1,7 +1,7 @@
 /// <summary>
 /// Admin-menu localization catalog: 8 languages (English default plus 7 lazily-loaded packs). When the active language
 /// is English (<see cref="DefaultCode"/>), <see cref="Text"/> returns the input immediately with zero dictionary lookups
-/// and zero allocations. Non-English packs are populated on first use from registered loaders and cached per language.
+/// and zero allocations. Non-English packs are filled on first use and cached per language.
 /// </summary>
 public static class SuperuserLocale
 {
@@ -18,7 +18,6 @@ public static class SuperuserLocale
 	static readonly int[] Counters = new int[1];
 	static readonly bool[] Flags = new bool[] { true };
 	static readonly Dictionary<string, string>[] ActiveTable = new Dictionary<string, string>[1];
-	static readonly Dictionary<string, System.Action<Dictionary<string, string>>> Loaders = new Dictionary<string, System.Action<Dictionary<string, string>>>();
 	static readonly Dictionary<string, Dictionary<string, string>> Cache = new Dictionary<string, Dictionary<string, string>>();
 
 	/// <summary>Canonical language codes in display order.</summary>
@@ -202,19 +201,13 @@ public static class SuperuserLocale
 		return true;
 	}
 
-	/// <summary>Registers a lazy loader for a non-English language pack; replaces any earlier loader for that code.</summary>
-	public static void Register( string code, System.Action<Dictionary<string, string>> loader )
+	/// <summary>Drops the filled packs: they outlive a script reload, which may bring other translations.</summary>
+	public static void Forget()
 	{
-		var normalized = Normalize( code );
-		if ( normalized == "" || normalized == DefaultCode || loader is null ) return;
-		Loaders[normalized] = loader;
-		if ( Cache.ContainsKey( normalized ) ) Cache.Remove( normalized );
-		if ( Slots[2] == normalized )
-		{
-			Slots[2] = "";
-			ActiveTable[0] = null;
-		}
-		if ( Code() == normalized ) Counters[0] = Counters[0] + 1;
+		Cache.Clear();
+		Slots[2] = "";
+		ActiveTable[0] = null;
+		if ( Code() != DefaultCode ) Counters[0] = Counters[0] + 1;
 	}
 
 	/// <summary>Translates an English UI string into the active language, or returns <paramref name="english"/> unchanged.</summary>
@@ -297,11 +290,10 @@ public static class SuperuserLocale
 		{
 			table = Cache[code];
 		}
-		else if ( Loaders.ContainsKey( code ) )
+		else
 		{
-			table = new Dictionary<string, string>();
-			Loaders[code]( table );
-			Cache[code] = table;
+			table = SuperuserLocalizationPacks.Filled( code );
+			if ( table is not null ) Cache[code] = table;
 		}
 		if ( table is not null && Code() == code )
 		{

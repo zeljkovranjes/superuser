@@ -189,6 +189,8 @@ public sealed class SUPerfServer
 		}
 		var elapsed = now - _start;
 		if ( elapsed < 1 ) return;
+		// Before anything can fail: a round that does is tried again in a second, not every frame
+		_start = now;
 		var target = host.Scene.FixedUpdateFrequency;
 		Budget = target > 0 ? 1000.0 / target : -1;
 		_frames.Flush( Distribution, now );
@@ -274,7 +276,6 @@ public sealed class SUPerfServer
 			_lastAlert = now;
 			host.State.TellHolders( host, SuperuserPermissions.PerformanceView, $"{AlertText}: {Health} · {Math.Round( Math.Max( _frames.Peak, _captured ), 1 )} ms peak. " + (_captured > 0 ? _lastReason : "See the timeline.") );
 		}
-		_start = now;
 		Ticks = 0;
 		_frames.Clear();
 		_captured = 0;
@@ -308,7 +309,9 @@ public sealed class SUPerfServer
 			spike["cause"] = JsonValue.Create( SUPerfReason.Describe( spike ) );
 			return spike;
 		}
-		spike["modules"] = _costs;
+		// Handed over, not shared: a list stays in its report, even one that an error cut short
+		spike["modules"] = _costs ?? new JsonArray();
+		_costs = null;
 		var game = Math.Max( 0, _captured - _spikeScript - _spikePhysics );
 		var window = History.Length( 20 );
 		var normalPhysics = Math.Max( 0, History.Bucket( 0, window, 21, false ) );

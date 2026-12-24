@@ -35,6 +35,7 @@ static class SuperuserLint
 		foreach ( var c in classes.Values )
 		{
 			StaticFields( c, problems );
+			StaticCallbacks( c, problems );
 			GetOnlyProperties( c, problems );
 			Overloads( c, classes, engine, problems );
 			EngineNames( c, classes, engine, problems );
@@ -159,6 +160,16 @@ static class SuperuserLint
 		foreach ( var field in c.Syntax.Members.OfType<FieldDeclarationSyntax>() )
 			if ( field.Modifiers.Any( SyntaxKind.StaticKeyword ) && !field.Modifiers.Any( SyntaxKind.ReadOnlyKeyword ) )
 				problems.Add( At( field, "SU_STATIC_FIELD", $"{c.Syntax.Identifier.ValueText}: a mutable static field; script fields are instance, const or static readonly." ) );
+	}
+
+	// Static fields outlive a script reload and the callbacks in them don't: calling one then throws "The script closure is
+	// no longer current". The game reloads scripts while it starts, so this isn't only about development.
+	static void StaticCallbacks( ScriptClass c, List<CompileProblem> problems )
+	{
+		foreach ( var field in c.Syntax.Members.OfType<FieldDeclarationSyntax>() )
+			if ( field.Modifiers.Any( SyntaxKind.StaticKeyword )
+				&& field.Declaration.Type.DescendantNodesAndSelf().OfType<SimpleNameSyntax>().Any( n => n.Identifier.ValueText is "Action" or "Func" ) )
+				problems.Add( At( field, "SU_STATIC_CALLBACK", $"{c.Syntax.Identifier.ValueText}: a callback in a static field stops working at the next script reload. Call the method directly, or keep the callback on an instance that is made again." ) );
 	}
 
 	// `{ get; }` auto-properties and static properties aren't supported in script classes

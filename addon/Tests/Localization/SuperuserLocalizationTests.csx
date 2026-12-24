@@ -110,35 +110,22 @@ public static class SuperuserLocalizationTests
 	static void CheckLazyLoadingAndFormat( List<string> failures )
 	{
 		ResetState();
-		var loads = new int[1];
-		System.Action<Dictionary<string, string>> spy = d =>
-		{
-			loads[0] = loads[0] + 1;
-			d["Players"] = "SpyPlayers";
-			d["Hello {0}"] = "Hi {0}!";
-			d["{0} -> {1}"] = "[{1}] from [{0}]";
-			d["{0}/{1}/{2}"] = "{2}-{1}-{0}";
-		};
-		SuperuserLocale.Register( "ru", spy );
-		Check( failures, "registering a pack does not eagerly invoke its loader", loads[0] == 0 );
-		Check( failures, "English lookup does not trigger non-English loader", SuperuserLocale.Text( "Players" ) == "Players" && loads[0] == 0 );
-		SuperuserLocale.SetOverride( "ru" );
-		Check( failures, "first lookup loads active pack once", SuperuserLocale.Text( "Players" ) == "SpyPlayers" && loads[0] == 1 );
-		Check( failures, "subsequent lookups reuse cache and fall back on unknown keys",
-			SuperuserLocale.Text( "Players" ) == "SpyPlayers" && SuperuserLocale.Text( "Untranslated key" ) == "Untranslated key" && loads[0] == 1 );
+		Check( failures, "English needs no pack", SuperuserLocale.Text( "Players" ) == "Players" );
+		SuperuserLocale.SetOverride( "ja" );
+		Check( failures, "the chosen language is there on its first text, without any setup", SuperuserLocale.Text( "Players" ) == "プレイヤー" );
+		Check( failures, "unknown keys fall back to English", SuperuserLocale.Text( "Untranslated key" ) == "Untranslated key" );
 		Check( failures, "Format supports 1, 2 and 3 placeholders without double substitution",
-			SuperuserLocale.Format( "Hello {0}", "Ada" ) == "Hi Ada!"
-			&& SuperuserLocale.Format( "{0} -> {1}", "{1}", "Bob" ) == "[Bob] from [{1}]"
-			&& SuperuserLocale.Format( "{0}/{1}/{2}", "A", "B", "C" ) == "C-B-A" );
-		// Restore real Russian pack before verifying all 7 bundled packs
-		System.Action<Dictionary<string, string>> realRu = d => { SuperuserLocaleRu.Fill( d ); };
-		SuperuserLocale.Register( "ru", realRu );
-		SuperuserLocalizationPacks.BindLoaders();
+			SuperuserLocale.Format( "Open reports ({0})", "{0}" ) == "未対応の通報 ({0})"
+			&& SuperuserLocale.Format( "{0} -> {1}", "{1}", "Bob" ) == "{1} -> Bob"
+			&& SuperuserLocale.Format( "{2}/{1}/{0}", "A", "B", "C" ) == "C/B/A" );
+		var version = SuperuserLocale.Version();
+		SuperuserLocale.Forget();
+		Check( failures, "after a script reload the language is still there and open menus are made again",
+			SuperuserLocale.Version() == version + 1 && SuperuserLocale.Text( "Players" ) == "プレイヤー" );
 	}
 
 	static void CheckAllPacks( List<string> failures )
 	{
-		SuperuserLocalizationPacks.BindLoaders();
 		var baseline = SuperuserLocale.Entries( "ru" );
 		Check( failures, "Russian baseline pack has at least " + MinimumKeys + " keys", baseline.Count >= MinimumKeys );
 		Check( failures, "English Entries returns empty", SuperuserLocale.Entries( "en" ).Count == 0 );
@@ -160,7 +147,6 @@ public static class SuperuserLocalizationTests
 	static void CheckEnabledGate( List<string> failures )
 	{
 		ResetState();
-		SuperuserLocalizationPacks.BindLoaders();
 		SuperuserLocale.SetOverride( "ja" );
 		Check( failures, "enabled gate starts enabled with chosen language", SuperuserLocale.IsEnabled() && SuperuserLocale.Code() == "ja" && SuperuserLocale.Text( "Players" ) == "プレイヤー" );
 		var v0 = SuperuserLocale.Version();

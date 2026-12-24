@@ -177,11 +177,10 @@ public sealed class SuperuserMenu : PanelComponent
 	/// <summary>Whether the menu is open.</summary>
 	public bool IsOpen => _root is not null && _root.IsValid() && _root.IsOpen;
 
-	// Before any text is built. Only the loaders are bound (0.2 ms); the chosen language alone is filled, on its first text
+	// Before any text is built
 	protected override void OnStart()
 	{
 		base.OnStart();
-		SuperuserLocalizationPacks.BindLoaders();
 		SuperuserLocaleMemory.Load();
 	}
 
@@ -213,7 +212,8 @@ public sealed class SuperuserMenu : PanelComponent
 		LeaveRemote();
 		root = _root;
 		root.Delete( true );
-		if ( SuperuserLocale.IsEnabled() ) SuperuserLocalizationPacks.BindLoaders();
+		_root = null;
+		SuperuserLocale.Forget();
 		MakeRoot();
 		_prewarmDone = false;
 		Log.Info( "Superuser menu: made again after a script reload" );
@@ -230,6 +230,7 @@ public sealed class SuperuserMenu : PanelComponent
 		// The language list just had the keyboard
 		SuperuserMenuSections.ReleaseKeys( root );
 		root.Delete( true );
+		_root = null;
 		MakeRoot();
 		_prewarmDone = false;
 		if ( open && Data.IsAdmin() )
