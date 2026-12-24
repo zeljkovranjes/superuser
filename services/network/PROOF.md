@@ -14,8 +14,8 @@ Before the runs the servers were made different: other players, a ban, a rank, a
 - Cloudflare Paid's intervals in game (the suite checks the rule).
 - An IP ban by a player's real public address: everybody on one machine joins from the same local one. `/banip` was compared with an
   address written into the player's record by hand.
-- The runs under "Looking at another server" and "Acting on it" were made before the last changes to who may confirm what. The suite was run
-  after them: 130 tests pass.
+- Map change, restart and rank change under "Acting on it" were made before the last changes to who may confirm what. The simple actions and
+  the network owner's list were run again after them, see "Once more on 0.1.25".
 
 ## Who may do what
 
@@ -153,6 +153,31 @@ The panel said "Server Offline - Read-Only Cache" 43 to 46 s after B stopped.
 | a confirmation page that was used | nothing to confirm |
 | somebody else's Steam account on the page | refused, the command still waits |
 | a server with another menu format | read-only, names the version |
+
+### Once more on 0.1.25
+
+Two Sandbox servers and a third one played by the test client, self-hosted. Everything from A's panel, read on B itself.
+
+| Check | Result |
+|---|---|
+| Announcement | on the screen of the player on B |
+| Kick a player who is there | gone, and can join again |
+| Ban them, then unban | in force and gone, then not in force and back on B |
+| Module off and on | disabled, running |
+| A setting from 10 to 7 and back, typed as a command | 7, then 10 |
+| The network owner's list with a setting change that waits for its page | "Change 1 setting." and the server. No value, neither in the menu nor in what a third server gets when it names the owner |
+| Cancel in that list | cancelled within a second, the setting stays, the page has nothing to confirm |
+| End in the list on A, for a session from A to B | ended within a second, without a page |
+| End in the list on A, for a session between B and the third server | ends only after the page, which names the person and both servers. Another Steam account can't confirm it |
+| The third server ends the session from A to B with the plain request | refused. Through the page it works |
+| Leaving the panel | the session has ended within a second |
+
+Two bugs came up. Both are fixed, and what they touch was run again:
+
+- A setting typed in another server's panel was refused as "changed meanwhile" unless Settings had been open. Its value is read first now. The
+  settings under Modules and Ranks were empty for the same reason: all 61 are there now.
+- Cancel was offered for commands between two other servers, where it did nothing. It is shown only where it works. Ending their session
+  cancels such a command too.
 
 ## Confirm local actions with Steam
 
