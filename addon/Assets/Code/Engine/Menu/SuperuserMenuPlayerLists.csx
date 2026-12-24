@@ -50,6 +50,7 @@ public static class SuperuserMenuPlayerLists
 	// Only for visible online players on a requested page: the first join-alert line the caller may see on Home.
 	static string VisibleFlag( SuperuserHostState state, string actor, string id )
 	{
+		if ( state.Remote.ForOthers ) return "";
 		var alert = state.JoinWatch.Find( id );
 		if ( alert is null ) return "";
 		for ( var i = 0; i < alert.Count; i++ )

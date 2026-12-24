@@ -1,6 +1,6 @@
 // The Worker with the stand-in Steam (test/steam.ts), for whole runs on this machine: npm run dev:cloudflare
 
-import { openD1 } from "../cloudflare/src/d1.ts";
+import { openD1 } from "../worker/d1.ts";
 import { createNetwork } from "../src/route.ts";
 import { STEAM } from "../src/steam.ts";
 

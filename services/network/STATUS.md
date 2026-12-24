@@ -6,20 +6,21 @@ which wins over the first brief. Work alone, only in this worktree, never touch 
 ## Done
 
 - Backend: adapter interface, API, both routes, D1 / SQLite / memory adapters, suite, Docker files, host READMEs.
+- In game: linking, sync, outbox, network punishments and ranks, `/network` command, host side of remote management.
+- UI: Network page (4 tabs, unlinked state), Server page, scope toggle, history on all servers, log origin, panel switcher with
+  banner, gates on everything that can't work on another server.
 
 ## Next
 
-1. In game: link, sync, outbox, punishments
-2. Network panel (4 tabs, unlinked state), scope toggles in ban/gag/warn modals, player history, log tags
-3. Network ranks (network staff applied to the resolver, ask before using a local rank of the same id)
-4. Remote management: commands, Confirm local actions with Steam, panel provider, Server section, Remote Control Mode
-5. Proofs on VM2 into `PROOF.md`, measurements, screenshots 1080/1440/4K, final docs, remove everything from VM2
+1. Live check of the panel switcher on VM2 with players on both servers, fix what shows
+2. `SuperuserGameBoot` outside Sandbox: start without a player
+3. Proofs on VM2 into `PROOF.md`, measurements, screenshots 1080/1440/4K, final docs, remove everything from VM2
 
 ## File map
 
 - `src/adapter.ts` contract, `api.ts` every operation, `route.ts` PNG and JSON routes, `steam.ts` + `page.ts` sign-in and confirm
   pages, `poll.ts` intervals and when state is written, `pack.ts` wire order of rows, `token.ts` secrets
-- `adapters/sql.ts` shared SQL; `cloudflare/src/d1.ts`, `selfhosted/sqlite.ts` drivers; `test/memory.ts` non-SQL adapter
+- `adapters/sql.ts` shared SQL; `worker/d1.ts`, `selfhosted/sqlite.ts` drivers; `test/memory.ts` non-SQL adapter
 - `test/suite.ts` the suite, `test/client.ts` test game server / tool / browser, `test/adapters.test.ts` runs all three
 - Local runs: `test/steam.ts` (stand-in Steam, port 8390), `test/selfhosted.ts`, `test/worker.ts` + `test/wrangler.toml`,
   `test/browse.ts <url> <steam id> [cookie file] [look]` presses a page's button. Test secrets are in `test/wrangler.toml`.
@@ -44,7 +45,7 @@ which wins over the first brief. Work alone, only in this worktree, never touch 
 - `audit_log.id` is the change id: that is what makes a repeated change do nothing, and an owner proof single-use.
 - Rollback goes by `received_at` (backend clock), so a hacked server can't date its bans out of the window.
 - Removed staff stay as a row with `rank_id` "" so that every server hears of it.
-- Held requests: `h` up to 15 s, looks every 2 s (Cloudflare) or 200 ms (self-hosted), not for empty servers. `next_poll_ms` is the
+- Held requests: `h` up to 15 s, looks every 2 s (Cloudflare) or 200 ms (self-hosted), not for empty servers nobody looks at. `next_poll_ms` is the
   spec's formula, counted from the send. Free plan: 45 s from 80%, 90 s from 90% of the budget.
 - `last_seen_at` written every 4 min on Cloudflare, 10 s self-hosted, at once on map change, restart, empty or not empty.
 - Commands: `waiting` (page, 2 min) `queued` `running` `succeeded` `failed` `expired` `cancelled`. Risky: restart_server, change_map,
@@ -54,7 +55,8 @@ which wins over the first brief. Work alone, only in this worktree, never touch 
   (`hello`, `page`, `log` one way; `state`, `page`, `log` the other). `looks` in `v` keep it open for 60 s. `heard` / `got`
   acknowledge. `sections` says which parts the target sends. `inspect` is the quick-look drawer.
 - `profile` carries `version` and `format`: another format opens the panel read-only.
-- No deploy button: it copies one folder, the API is shared. Vanished staff are never in remote lists.
+- The deploy button copies `cloudflare/` alone: `npm run bundle` writes `worker.js` and its migrations, `npm run check` fails when
+  they are old. Without TOKEN_SECRET the key is made from PAIRING_SECRET (`tokenSecretOr`). Vanished staff are never in remote lists.
 
 ## In-game decisions
 
@@ -73,5 +75,4 @@ which wins over the first brief. Work alone, only in this worktree, never touch 
 
 ## Open
 
-- Does `Texture.Load` hold a 15 s request without blocking other loads? Does `Game.Close()` end a dedicated server?
 - Why `SuperuserGameBoot` waits for a first player, and whether a linked server can start without one.

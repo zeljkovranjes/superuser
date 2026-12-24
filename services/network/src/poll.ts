@@ -24,13 +24,13 @@ const EMPTY_MS = 120_000;
 const EMPTY_SELF_HOSTED_MS = 60_000;
 
 /** The time until the next request, counted from the start of this one. */
-export function nextPollMs(config: Pick<Config, "host_mode" | "daily_budget" | "base_poll_ms" | "active_servers">, used: number, players: number): number {
+export function nextPollMs(config: Pick<Config, "host_mode" | "daily_budget" | "base_poll_ms" | "active_servers">, used: number, awake: boolean): number {
   let wait = config.base_poll_ms;
   if (config.host_mode !== "self_hosted") {
     wait = Math.max(wait, Math.ceil((config.active_servers * DAY_MS) / config.daily_budget));
     if (config.host_mode === "cf_free") for (const [share, least] of STEPS) if (used >= config.daily_budget * share) wait = Math.max(wait, least);
   }
-  if (players > 0) return wait;
+  if (awake) return wait;
   return Math.max(wait, config.host_mode === "self_hosted" ? EMPTY_SELF_HOSTED_MS : EMPTY_MS);
 }
 
@@ -61,6 +61,8 @@ export function worthWriting(server: Server, live: ServerLive, mode: HostMode, s
   if (server.viewed_until > now) return true;
   if (live.started_at !== server.started_at || live.current_map !== server.current_map) return true;
   if ((live.player_count === 0) !== (server.player_count === 0)) return true;
+  // It asks much less often from now on, and must not look offline until then
+  if (live.poll_ms > server.poll_ms + 25_000) return true;
   if (live.max_players !== server.max_players && age >= 60_000) return true;
   if (live.player_count === server.player_count) return false;
   return age >= (mode === "self_hosted" ? 5_000 : Math.max(60_000, servers * 4_320));

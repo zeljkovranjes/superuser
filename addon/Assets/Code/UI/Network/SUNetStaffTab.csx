@@ -34,7 +34,7 @@ public sealed class SUNetStaffTab : Sandbox.UI.Panel
 		_table.AddPlayerColumn( SuperuserLocale.Text( "Player" ), 0f, false );
 		_table.AddCustomColumn( SuperuserLocale.Text( "Rank" ), 130f, view => { SUNetBans.Badge( view, 1 ); } );
 		_table.AddCustomColumn( SuperuserLocale.Text( "Scope" ), 118f, view => { SUNetBans.Badge( view, 2 ); } );
-		_table.AddCustomColumn( SuperuserLocale.Text( "Global Ban Permission" ), 150f, view => { SUNetBans.Badge( view, 3 ); } );
+		_table.AddCustomColumn( SuperuserLocale.Text( "Global Bans" ), 130f, view => { SUNetBans.Badge( view, 3 ); } );
 		_table.AddColumn( SuperuserLocale.Text( "On this server" ), 170f, false, false );
 		_table.ActivateOnClick = true;
 		System.Action<string> open = id => { if ( _shown.ContainsKey( id ) ) Edit( _shown[id] ); };
@@ -97,7 +97,7 @@ public sealed class SUNetStaffTab : Sandbox.UI.Panel
 			var row = new SuperuserTableRow { Key = id };
 			row.Cells.AddRange( new string[] { name == "" ? id : name, SUNetJson.Text( json, "rankTitle" ),
 				!scoped ? SuperuserLocale.Text( "All Servers" ) : servers.Count + " " + SuperuserLocale.Text( servers.Count == 1 ? "Server" : "Servers" ),
-				SuperuserLocale.Text( everywhere ? "Global bans" : "Own server only" ), Here( SUNetJson.Text( json, "here" ), SUNetJson.Flag( json, "waiting" ) ) } );
+				SuperuserLocale.Text( everywhere ? "Allowed" : "Own server only" ), Here( SUNetJson.Text( json, "here" ), SUNetJson.Flag( json, "waiting" ) ) } );
 			row.SteamIds.Add( id );
 			row.Tones.AddRange( new string[] { "", "permissions", scoped ? "muted" : "info", everywhere ? "ok" : "muted", "" } );
 			var names = new List<string>();

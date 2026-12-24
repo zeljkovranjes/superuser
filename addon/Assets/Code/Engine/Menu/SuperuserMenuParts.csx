@@ -145,7 +145,7 @@ public static class SuperuserMenuParts
 		json["dedicated"] = JsonValue.Create( Networking.IsDedicatedServer );
 		json["gamemode"] = JsonValue.Create( Game.Ident ?? "" );
 		json["tickrate"] = JsonValue.Create( Math.Round( host.Scene.FixedUpdateFrequency, 0 ) );
-		json["frame"] = JsonValue.Create( Math.Round( state.Server.FrameMs, 0 ) );
+		json["frame"] = JsonValue.Create( state.Server.ShownFrameMs );
 		json["mapProblem"] = JsonValue.Create( SuperuserServerControl.MapProblem( host ) );
 		json["restartProblem"] = JsonValue.Create( SuperuserServerControl.RestartProblem( state ) );
 		// The same broad or per-setting grant checked again by set/reset. Other staff need audit access to read it.

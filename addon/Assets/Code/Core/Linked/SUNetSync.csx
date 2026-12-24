@@ -45,6 +45,9 @@ public sealed class SUNetSync
 	long _loadSeq;
 
 	bool _polling;
+	// Something new to say while the backend holds a request, and the request that says it
+	bool _urgent;
+	bool _asking;
 	double _pollAt;
 	double _pollSent;
 	double _intervalAt;
@@ -77,6 +80,8 @@ public sealed class SUNetSync
 	public double SyncedAt { get; private set; } = -1.0;
 	/// <summary>The interval the backend asks for.</summary>
 	public long PollMs { get; private set; } = 15000;
+	/// <summary>Someone on another server looks at this one now: it listens like a server with players.</summary>
+	public bool Watched { get; set; }
 	/// <summary>Requests the whole network made today.</summary>
 	public long Used { get; private set; }
 	/// <summary>Why it isn't working, in a sentence; "" when it is.</summary>
@@ -156,6 +161,8 @@ public sealed class SUNetSync
 		_next = null;
 		_loadingPages = 0;
 		_polling = false;
+		_asking = false;
+		_urgent = false;
 		_pollAt = 0.0;
 		_fails = 0;
 		_holdUntil = 0.0;
@@ -225,13 +232,15 @@ public sealed class SUNetSync
 	{
 		_pollAt = 0.0;
 		_holdUntil = 0.0;
+		// The request the backend holds knows nothing of what is new here: another one goes past it
+		_urgent = _polling;
 	}
 
 	/// <summary>Whether a request should go out now. <paramref name="owes"/>: this server has changes to send.</summary>
 	public bool Wants( double now, bool owes )
 	{
 		if ( State != Linked || now < _holdUntil || _pages.Count > 0 ) return false;
-		return owes && !_pushing || !_polling && now >= _pollAt;
+		return owes && !_pushing || _urgent && !_asking || !_polling && now >= _pollAt;
 	}
 
 	/// <summary>
@@ -240,7 +249,7 @@ public sealed class SUNetSync
 	/// </summary>
 	public void Sync( double now, long nowMs, SUNetBeat beat, SUNetBatch batch, string view )
 	{
-		var hold = beat.Players > 0 && SyncedAt >= 0.0 ? HoldMs : 0;
+		var hold = (beat.Players > 0 || Watched) && SyncedAt >= 0.0 ? HoldMs : 0;
 		if ( (batch.Changes.Count > 0 || batch.Ids.Count > 0 || Carry.Any) && !_pushing )
 		{
 			var json = new JsonObject();
@@ -250,6 +259,7 @@ public sealed class SUNetSync
 			_pieces = _text.Pieces( _text.Text64( json.ToJsonString() ), PieceSize );
 			_upload = Math.Max( _upload + 1, nowMs );
 			_pushing = true;
+			_urgent = false;
 			_lastPieceOut = false;
 			_pushQuery = SyncQuery( beat, 0, view );
 			_piecesOut = _pieces.Count - 1;
@@ -257,7 +267,15 @@ public sealed class SUNetSync
 			if ( _piecesOut == 0 ) SendLast( now );
 			return;
 		}
-		if ( _polling ) return;
+		if ( _polling )
+		{
+			if ( !_urgent || _asking ) return;
+			_urgent = false;
+			_asking = true;
+			Send( "sync", SyncQuery( beat, 0, view ) + "&u=0&i=0&c=0&d=", "now" ).Started = now;
+			return;
+		}
+		_urgent = false;
 		_polling = true;
 		_pollSent = now;
 		if ( now >= _intervalAt )
@@ -405,6 +423,11 @@ public sealed class SUNetSync
 			if ( ok ) HeardResults( json );
 			if ( ok ) foreach ( var view in SUNetJson.Texts( SuperuserRemoteReply.Field( json, "gone" ), 64 ) ) Gone.Add( view );
 			EndPush( ok );
+			if ( ok ) TakeAnswer( json, request.Started, now );
+		}
+		else if ( request.Kind == "now" )
+		{
+			_asking = false;
 			if ( ok ) TakeAnswer( json, request.Started, now );
 		}
 		else if ( request.Kind == "poll" )
@@ -585,6 +608,8 @@ public sealed class SUNetSync
 		Online = false;
 		Error = error;
 		_polling = false;
+		_asking = false;
+		_urgent = false;
 		_missing.Clear();
 		_pages.Clear();
 		EndPush( false );

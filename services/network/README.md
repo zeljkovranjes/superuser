@@ -6,8 +6,9 @@ the backend yourself. There is no website and no central service.
 
 | Folder | What it is |
 |---|---|
-| [`cloudflare/`](cloudflare/) | The backend on Cloudflare Workers with a D1 database. The free plan is enough. |
+| [`cloudflare/`](cloudflare/) | The backend on Cloudflare Workers with a D1 database, ready to deploy with one button. The free plan is enough. |
 | [`selfhosted/`](selfhosted/) | The same backend as a small server with a SQLite file, for Docker, Podman or plain Node.js. |
+| [`worker/`](worker/) | The source of `cloudflare/worker.js`. `npm run bundle` makes it. |
 | [`src/`](src/) | The API both run. It holds no database code: only [`src/adapter.ts`](src/adapter.ts) says what it needs. |
 | [`adapters/`](adapters/) | The SQL that D1 and SQLite share. |
 | [`migrations/`](migrations/) | The tables of both. |
@@ -24,9 +25,9 @@ actions never wait for the backend. While it can't be reached:
 
 ## Setting it up
 
-1. Start a backend: [on Cloudflare](cloudflare/README.md) or [on your own machine](selfhosted/README.md). It needs three
-   values: `OWNER_STEAM_ID` (your 17-digit Steam ID), `PAIRING_SECRET` (what you type to link a server) and
-   `TOKEN_SECRET` (never typed anywhere, it protects the servers' keys). Make each secret with `openssl rand -hex 32`.
+1. Start a backend: [on Cloudflare](cloudflare/README.md) or [on your own machine](selfhosted/README.md). It needs two
+   values: `OWNER_STEAM_ID` (your 17-digit Steam ID) and `PAIRING_SECRET` (a long random password you type to link a server).
+   Changing the pairing secret later unlinks every server, unless you set the optional `TOKEN_SECRET` before linking the first.
 2. Join your server as its owner. Open the Superuser menu, then **Network**. Enter the address and the pairing secret
    and press **Verify with Steam & Link Server**. A page opens in the Steam overlay: check that it shows the same code as
    the game and sign in. Nobody else's Steam account can link a server, even with the pairing secret.
@@ -90,7 +91,8 @@ The game route uses the signing, the picture format, the text rules and the answ
 
 A server token is `{server_id}.{64 hex digits}`. The digits are
 `HMAC(TOKEN_SECRET, "superuser/network/server/v1\n" + server_id + "\n" + salt)`. The database holds the salt and the
-SHA-256 of the token, so someone who copies the database can't sign as a server. Revoking a server takes effect with the
+SHA-256 of the token, so someone who copies the database can't sign as a server. Without `TOKEN_SECRET` the key is
+`"superuser/network/token-secret/v1\n" + PAIRING_SECRET`. Revoking a server takes effect with the
 same transaction that marks it.
 
 **Owner proof.** Revoking, rolling back, changing the settings and undoing another server's punishment also need the
@@ -162,7 +164,7 @@ The answer:
  "live":[...],"looks":[{"view":"...","live":{...},"mail":[[4,"message"]]}]}
 ```
 
-`config`, `inbox` and `live` are present only when they changed or were asked for. With `more`, ask again at once. With
+`gone` lists the views of `shows` that nobody looks through any more. `config`, `inbox` and `live` are present only when they changed or were asked for. With `more`, ask again at once. With
 `reset`, the cursor is from another database: load again. On the game route punishments, staff and log entries are lists of
 values in the order of [`src/pack.ts`](src/pack.ts), which halves the picture the game has to read.
 
@@ -175,6 +177,8 @@ Changes:
 | `revoke` | `id punishment reason actor actor_name` | the origin server's own |
 | `staff` | `id steam name rank scope servers actor actor_name` | main server only; `rank` `""` removes everywhere |
 | `ranks` | `id permissions actor actor_name` | main server only: which rank holds which network permission |
+
+A `steam` is any number of up to 20 digits, because servers without Steam number their players themselves. Only a sign-in proves one.
 
 **Order.** Every change of the network has a `seq`. Numbers become visible in order, so "everything after my cursor" never
 skips one. A backend may commit in parallel only if it keeps that promise (see the adapter rules).
@@ -189,8 +193,9 @@ followed by the next request at once, at most four times per interval.
 | `cf_paid` | 5 s | the same formula, budget 300,000 |
 | `self_hosted` | 3 s | no budget |
 
-`N` is the number of linked servers. A server with no players asks every 120 s (60 s when self-hosted), or less often if the
-formula says so, and is not held. The game server syncs at once when a player joins.
+`N` is the number of linked servers. A server with no players asks every 120 s (60 s when
+self-hosted) or less often if the formula says so, and is not held, unless someone looks at it from another server. The game
+server syncs at once when a player joins.
 
 **Writes.** A sync writes nothing unless it carries changes. The state in `b` is stored when the server was not heard of for
 four minutes (ten seconds when self-hosted), at once when it comes back, turns empty or not empty, changes map or restarts,
@@ -242,6 +247,10 @@ minutes, 10 minutes without use, 20 commands a minute. Over the limit it ends an
 request can name one. `kick_player`, `broadcast_message` and `run_command` are queued. `restart_server`, `change_map` and
 `toggle_module`, `change_settings` and `change_rank` become `waiting` until the same person confirms that one command on the backend's page
 (`{address}/confirm?c={id}`), within two minutes. The page is written from the stored command.
+
+`change_settings` carries `{"changes":[["key","value seen","new value","how"]]}`. `how` may be left out or be `reset`, `add` or `remove`
+(one entry of a list), `rank:<rank>` (one rank's own value) or `reset:<rank>`. The target refuses all of them when a value is no
+longer the one seen.
 
 `restart_server` needs `network.remote_restart`, everything else `network.remote_manage`. Only `OWNER_STEAM_ID` has them until the main server gives them to a rank.
 A scoped rank counts only for its servers.

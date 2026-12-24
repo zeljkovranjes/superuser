@@ -24,7 +24,7 @@
 	&.error { color: $red-text; }
 	&.warn { color: $amber; }
 }
-.net-actions { flex-direction: row; align-items: center; justify-content: flex-end; flex-shrink: 0; gap: $s-2; }
+.net-actions { flex-direction: row; align-items: center; justify-content: flex-end; flex-shrink: 0; gap: $s-2; .superuser-segmented { width: 220px; flex-shrink: 0; } .superuser-button { flex-shrink: 0; } }
 
 // ---- Not linked
 
@@ -92,8 +92,8 @@
 	background-color: $bg-raised;
 	border: 1px solid $hairline;
 	border-radius: $radius-popover;
-	.net-strip-name { flex-shrink: 1; min-width: 0; font-family: $font-body; font-size: $fs-body; font-weight: 600; color: $text-strong; }
-	.net-strip-why { flex-grow: 1; flex-basis: 0; min-width: 0; font-family: $font-body; font-size: $fs-label; color: $text-2; }
+	.net-strip-name { flex-shrink: 1; min-width: 0; padding-top: 4px; font-family: $font-body; font-size: $fs-body; font-weight: 600; color: $text-strong; }
+	.net-strip-why { flex-grow: 1; flex-basis: 0; min-width: 0; padding-top: 4px; font-family: $font-body; font-size: $fs-label; color: $text-2; }
 	.net-strip-poll { flex-shrink: 0; font-family: $font-ui; font-size: $fs-label; font-variant-numeric: tabular-nums; color: $text; }
 	.hidden { display: none; }
 }
@@ -166,7 +166,7 @@
 	.net-drawer-pills { flex-direction: row; flex-wrap: wrap; gap: $s-1; }
 }
 
-.net-metrics { flex-direction: row; flex-wrap: wrap; flex-shrink: 0; background-color: $bg-raised; border: 1px solid $hairline; border-radius: $radius-popover; }
+.net-metrics { flex-direction: row; flex-wrap: wrap; flex-shrink: 0; margin-bottom: $s-3; background-color: $bg-raised; border: 1px solid $hairline; border-radius: $radius-popover; }
 .net-metric
 {
 	flex-direction: column;
@@ -213,7 +213,8 @@
 	background-color: $bg-raised;
 	border: 1px solid $hairline;
 	border-radius: $radius-popover;
-	.net-service { flex-grow: 1; }
+	.superuser-dropdown, .superuser-field { background-color: $bg-well; }
+	.net-service { flex-grow: 1; flex-basis: 0; }
 	.net-estimate { color: $text; font-variant-numeric: tabular-nums; }
 }
 .net-fields { flex-direction: row; gap: $s-3; .net-field { flex-direction: column; flex-grow: 1; flex-basis: 0; gap: 2px; } }

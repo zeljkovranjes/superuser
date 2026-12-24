@@ -1,6 +1,6 @@
 // The adapter for Cloudflare D1. A D1 batch is one transaction.
 
-import { type Row, type Statement, SqlStore } from "../../adapters/sql.ts";
+import { type Row, type Statement, SqlStore } from "../adapters/sql.ts";
 
 /** What this uses of a D1 binding. */
 interface D1 {

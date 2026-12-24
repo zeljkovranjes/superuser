@@ -58,7 +58,8 @@ docker compose cp network:/data/backup.db .
 ```
 
 The file holds bans, names, reasons and staff, but nothing that can sign as a server. Keep `.env` separately: without the same
-`TOKEN_SECRET` every server has to be linked again.
+secrets every server has to be linked again. The servers' keys are made from `TOKEN_SECRET`, or from `PAIRING_SECRET` while
+that isn't set: changing the one they are made from unlinks every server.
 
 ## Another database
 

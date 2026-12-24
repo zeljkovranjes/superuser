@@ -1,0 +1,5 @@
+# Your 17-digit Steam ID. Only this Steam account can link servers.
+OWNER_STEAM_ID=
+# A password you make up, 16 to 128 characters: better a long random one from a password manager. You type it in the game to
+# link a server. For local runs, copy this file to .dev.vars.
+PAIRING_SECRET=

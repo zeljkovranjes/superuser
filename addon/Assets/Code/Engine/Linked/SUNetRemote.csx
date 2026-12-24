@@ -73,6 +73,7 @@ public sealed class SUNetRemote
 		foreach ( var id in _views.Keys.ToList() )
 			if ( state.FindPlayer( _views[id].SteamId ) is null ) Close( state, id );
 		_actions.Update( state, host );
+		sync.Watched = _panels.Count > 0;
 		if ( _panels.Count > 0 ) Feed( state, host, now );
 	}
 

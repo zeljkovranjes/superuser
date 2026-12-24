@@ -1,4 +1,4 @@
-// The Store in SQL, for databases that speak SQLite's dialect. D1 (cloudflare/src/d1.ts) and a local file
+// The Store in SQL, for databases that speak SQLite's dialect. D1 (worker/d1.ts) and a local file
 // (selfhosted/sqlite.ts) are each an adapter: they add only how statements reach their database. SQLite runs one write
 // at a time, so counting network_config.seq up inside the transaction makes the numbers visible in order.
 //

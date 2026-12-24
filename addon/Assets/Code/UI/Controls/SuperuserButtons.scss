@@ -1,5 +1,7 @@
 // Center the visible Gothic A1 ink in interactive rows, not the font's uneven ascent/descent box.
 .superuser-action > .button-label, .ui-action-row > .ui-action-status { padding-top: 2px; }
+// Roboto Mono already sits in the middle of its box: the buttons set in $font-ui take no offset
+.superuser-button.tag-pill, .superuser-button.logs-repeat, .superuser-button.roster-id { > .button-label { padding-top: 0; } }
 
 // One hit target and caption treatment for actions and tabs. The selection
 // plate and target stay put while only the caption moves on press.

@@ -8,7 +8,7 @@ import { after } from "node:test";
 import { pathToFileURL } from "node:url";
 import { getPlatformProxy } from "wrangler";
 import type { Store } from "../src/adapter.ts";
-import { openD1 } from "../cloudflare/src/d1.ts";
+import { openD1 } from "../worker/d1.ts";
 import { openSqlite } from "../selfhosted/sqlite.ts";
 import { open as openMemory } from "./memory.ts";
 import { suite } from "./suite.ts";

@@ -178,7 +178,7 @@ public sealed class SUNetServerRow : Sandbox.UI.Panel
 		else if ( server.Live && server.Map != "" ) note.Add( server.Map );
 		_note.Text = string.Join( "  ·  ", note );
 		_players.Text = !server.Live ? "…" : server.Online ? server.Players + "/" + server.MaxPlayers : SuperuserLocale.Text( "Offline" );
-		_sync.Text = !server.Live ? "…" : SUNetWords.Ago( server.SeenTicks );
+		_sync.Text = !server.Live ? "…" : SUNetWords.Ago( here ? network.SyncedTicks : server.SeenTicks );
 		_count.Text = !server.Live ? "…" : server.Punishments.ToString( "N0" );
 		var why = server.WhyNotView();
 		_look.SetClass( "hidden", here );

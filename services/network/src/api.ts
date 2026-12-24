@@ -325,7 +325,9 @@ export class Api {
     let seq = caller.seq;
     let refused: [string, string, string][] = [];
     const players = request.beat ? request.beat.live.player_count : server.player_count;
-    const live = request.beat ? { ...request.beat.live, poll_ms: nextPollMs(config, caller.used, players) } : null;
+    // While someone looks at an empty server it checks in like a full one
+    const awake = players > 0 || server.viewed_until > started;
+    const live = request.beat ? { ...request.beat.live, poll_ms: nextPollMs(config, caller.used, awake) } : null;
     // An older request that arrives late (or is sent again) must not bring an old state back
     const fresh = request.beat !== null && request.beat.sent_at > server.beat_at;
 
@@ -352,11 +354,15 @@ export class Api {
       inbox = pulse.inbox;
     }
 
-    // Held open until something changes for this server. Never with an empty server: it asks rarely on purpose
+    // Held open until something changes for this server. Never with an empty server nobody looks at: it asks rarely on purpose
     const quiet = () => request.cursor === seq && (request.inbox === null || request.inbox === inbox);
     const until = started + Math.min(request.hold, MOST_HOLD_MS);
+    // Another request may have taken the news that a message waits for this window, but not the message
+    let mail = false;
+    for (const [look, why] of looks)
+      if (why === "" && (await this.store.collect(look.view, "viewer", server.server_id, look.got)).length > 0) mail = true;
     let watched = -1;
-    while (players > 0 && quiet() && this.now() < until) {
+    while (awake && !mail && quiet() && this.now() < until) {
       await this.sleep(Math.min(lookEveryMs(config.host_mode), Math.max(1, until - this.now())));
       const pulse = await this.store.pulse(server.server_id, watch);
       if (!pulse.active) throw new Refusal("revoked", REMOVED);
@@ -368,7 +374,7 @@ export class Api {
 
     config = await this.config(seq);
     const now = this.now();
-    const answer: Json = { now, next_poll_ms: nextPollMs(config, caller.used, players), used: caller.used };
+    const answer: Json = { now, next_poll_ms: nextPollMs(config, caller.used, awake), used: caller.used };
     if (request.cursor > seq) return { ...answer, cursor: request.cursor, more: false, reset: true };
     if (request.batch) answer.refused = refused;
     if (gone.length > 0) answer.gone = gone;

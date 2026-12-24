@@ -13,6 +13,9 @@ public sealed class SuperuserServerControl
 
 	/// <summary>The average frame of the last seconds, in milliseconds.</summary>
 	public double FrameMs { get; private set; }
+	/// <summary>The same, taken twice a minute: menus aren't sent a new one every second.</summary>
+	public double ShownFrameMs { get; private set; }
+	double _shownAt;
 
 	public bool Restarting => _closeAt >= 0.0;
 
@@ -20,7 +23,7 @@ public sealed class SuperuserServerControl
 	public static string RestartProblem( SuperuserHostState state )
 	{
 		if ( !Networking.IsDedicatedServer ) return "Only a dedicated server can be restarted.";
-		return SUNetSettings.On( state, SUNetSettings.Restarts ) ? "" : "Superuser can only stop this server. An owner has to turn on My host starts this server again in its settings first.";
+		return SUNetSettings.On( state, SUNetSettings.Restarts ) ? "" : "Superuser can only stop this server. An owner has to turn on \"My host starts this server again\" in Settings first.";
 	}
 
 	public static string MapProblem( SuperuserHost host ) => host.Adapter is null ? "This game can't change maps from Superuser." : host.Adapter.MapProblem();
@@ -68,6 +71,11 @@ public sealed class SuperuserServerControl
 	public void Update( SuperuserHostState state, SuperuserHost host )
 	{
 		FrameMs = FrameMs <= 0.0 ? RealTime.Delta * 1000.0 : FrameMs * 0.98 + RealTime.Delta * 1000.0 * 0.02;
+		if ( RealTime.NowDouble >= _shownAt )
+		{
+			ShownFrameMs = Math.Round( FrameMs, 1 );
+			_shownAt = RealTime.NowDouble + 30.0;
+		}
 		if ( _closeAt < 0.0 ) return;
 		var left = (int)Math.Ceiling( _closeAt - RealTime.NowDouble );
 		foreach ( var mark in new int[] { 1, 5, 10, 30, 60, 120, 300 } )

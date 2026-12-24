@@ -33,6 +33,14 @@ export async function deriveToken(tokenSecret: string, serverId: string, salt: s
   return `${serverId}.${await hmacHex(tokenSecret, `superuser/network/server/v1\n${serverId}\n${salt}`)}`;
 }
 
+/**
+ * The secret the servers' keys are made with. Without one of its own it comes from the pairing secret, behind a fixed text so
+ * that the two never sign the same thing. Then changing the pairing secret unlinks every server.
+ */
+export function tokenSecretOr(given: string | undefined, pairingSecret: string): string {
+  return given || (pairingSecret && `superuser/network/token-secret/v1\n${pairingSecret}`);
+}
+
 /** Why the backend's settings can't be used, or null. */
 export function secretsProblem(secrets: Secrets): string | null {
   if (!/^\d{17}$/.test(secrets.ownerSteamId)) return "OWNER_STEAM_ID is missing or isn't a 17-digit Steam ID.";

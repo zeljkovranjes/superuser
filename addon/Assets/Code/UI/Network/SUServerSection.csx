@@ -13,6 +13,8 @@ public sealed class SUServerSection : SuperuserMenuSection
 	SuperuserTextField _map;
 	SuperuserButton _change;
 	Sandbox.UI.Label _mapWhy;
+	Sandbox.UI.Label _mapNote;
+	int _asked;
 	SuperuserSegmented _delay;
 	SuperuserButton _restart;
 	Sandbox.UI.Label _restartWhy;
@@ -23,7 +25,7 @@ public sealed class SUServerSection : SuperuserMenuSection
 
 	public override string Id() => "server";
 	public override string Title() => SuperuserLocale.Text( "Server" );
-	public override string Icon() => "settings";
+	public override string Icon() => "wireless";
 	public override int Order() => 42;
 	public override string Permission() => SuperuserPermissions.ScriptMap + "|" + SuperuserPermissions.ServerAnnounce + "|" + SuperuserPermissions.ServerRestart;
 	public override float PopWidth() => 720f;
@@ -52,7 +54,7 @@ public sealed class SUServerSection : SuperuserMenuSection
 		var maps = Group( "Change Map", "Everyone stays connected and loads the new map after a 10 second countdown." );
 		var choose = maps.AddChild<Sandbox.UI.Panel>( "net-actions" );
 		_maps = choose.AddChild( new SuperuserDropdown() );
-		_maps.Placeholder = SuperuserLocale.Text( "Popular maps" );
+		Hint( "Pick a map" );
 		_maps.SearchById = true;
 		System.Action<string> picked = map => { _map.Text = map; };
 		_maps.Changed = picked;
@@ -60,6 +62,7 @@ public sealed class SUServerSection : SuperuserMenuSection
 		System.Action change = ChangeMap;
 		_change = SUNetWords.Button( choose, "Change Map", "destructive", change );
 		_mapWhy = SUNetWords.Text( maps, "", "net-hint hidden" );
+		_mapNote = SUNetWords.Text( maps, "", "net-hint hidden" );
 
 		var restart = Group( "Restart Server", "Players are disconnected. The server stays off unless its host starts it again." );
 		var when = restart.AddChild<Sandbox.UI.Panel>( "net-actions" );
@@ -112,12 +115,27 @@ public sealed class SUServerSection : SuperuserMenuSection
 		if ( page.State != "ok" || page.Items.Count == 0 || page.Items[0] is not JsonObject json || SUNetJson.List( json, "maps" ) is not JsonArray maps ) return;
 		if ( maps.Count == 0 )
 		{
-			if ( RealTime.Now - page.AnsweredAt > 3f ) _data.ForgetPages( "maps" );
+			if ( RealTime.Now - page.AnsweredAt <= 3f ) return;
+			if ( ++_asked < 5 )
+			{
+				_data.ForgetPages( "maps" );
+				return;
+			}
+			_offered = true;
+			Hint( "No list" );
+			_mapNote.Text = SuperuserLocale.Text( "This server has no list of maps to offer. Type a map's name instead." );
+			_mapNote.RemoveClass( "hidden" );
 			return;
 		}
 		_offered = true;
 		for ( var i = 0; i < maps.Count && i < 256; i++ )
 			if ( maps[i] is JsonArray row && row.Count == 2 ) _maps.AddWithHint( SUNetJson.TextOf( row[0] ), SUNetJson.TextOf( row[1] ), SUNetJson.TextOf( row[0] ) );
+	}
+
+	void Hint( string text )
+	{
+		_maps.Placeholder = SuperuserLocale.Text( text );
+		_maps.Set( "", false );
 	}
 
 	// The game first ("this game can't"), then the rank, then what the other server says

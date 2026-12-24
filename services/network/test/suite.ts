@@ -248,7 +248,7 @@ export function suite(name: string, open: () => Promise<Store>): void {
       assert.equal(await interval(), 3_000);
       assert.equal(await interval(0), 60_000);
 
-      const free = (servers: number) => nextPollMs({ host_mode: "cf_free", daily_budget: 80_000, base_poll_ms: 15_000, active_servers: servers }, 0, 1);
+      const free = (servers: number) => nextPollMs({ host_mode: "cf_free", daily_budget: 80_000, base_poll_ms: 15_000, active_servers: servers }, 0, true);
       assert.deepEqual([13, 14, 50].map(free), [15_000, 15_120, 54_000]);
     });
 
@@ -451,6 +451,7 @@ export function suite(name: string, open: () => Promise<Store>): void {
       assert.equal((await b.sync({ inbox: quiet.inbox.number })).inbox, undefined);
       await look(OWNER);
       assert.equal((await b.sync({ inbox: quiet.inbox.number })).inbox.viewed, true);
+      assert.equal((await b.sync({ players: 0 })).next_poll_ms, 15_000, "it listens while someone looks, also when empty");
       w.now += 1000;
       await b.sync({ players: 18, details });
       const { live } = (await look(OWNER)).looks[0];
@@ -482,6 +483,10 @@ export function suite(name: string, open: () => Promise<Store>): void {
         const [first] = (await look(0)).looks;
         assert.deepEqual(first.mail, [[1, '["one"]'], [2, '["two"]']]);
         assert.deepEqual((await look(1)).looks[0].mail, [[2, '["two"]']], "one that was lost comes again");
+        const { number } = (await a.sync({ inbox: -1, list: OWNER })).inbox;
+        w.slept = 0;
+        assert.equal((await look(1, { inbox: number, hold: 15_000 })).looks[0].mail.length, 1);
+        assert.equal(w.slept, 0, "one that waits isn't held back, though its news was already heard");
         assert.deepEqual((await look(2)).looks[0].mail, []);
         await a.sync({ closed: [view] });
         assert.deepEqual((await b.sync()).inbox.views, []);
