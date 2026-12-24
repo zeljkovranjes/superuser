@@ -424,7 +424,7 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 	void FrameRemote()
 	{
 		var remote = Data.Remote;
-		remote.Sections = !IsOpen ? remote.Sections : _current == "" ? "home" : _current;
+		if ( IsOpen ) remote.Sections = _current == "" ? "home" : _current == "ranks" || _current == "modules" ? _current + ",settings" : _current;
 		var waiting = !Data.IsAdmin();
 		if ( waiting && _state is null ) _state = _area.AddChild( new SUNetRemoteState( this ) );
 		if ( _state is null ) return;

@@ -74,7 +74,7 @@ public sealed class SUNetServers : Sandbox.UI.Panel
 			var row = _owner.AddChild<Sandbox.UI.Panel>( "net-owner-row" );
 			StatusBadge.Add( row, SuperuserLocale.Text( SUNetWords.Order( state, SUNetJson.Text( command, "to" ) ) ), SUNetWords.OrderTone( state ) );
 			SUNetWords.Text( row, "", "net-owner-text" ).Text = $"{SUNetJson.Text( command, "text" )}  ·  {SUNetJson.Text( command, "to" )}  ·  {SUNetJson.Text( command, "name" )}";
-			if ( state == "running" ) continue;
+			if ( state == "running" || !SUNetJson.Flag( command, "here" ) ) continue;
 			System.Action cancel = () => { SUNetAsk.Stop( "cancel", id ); };
 			SUNetWords.Button( row, "Cancel", "secondary", cancel );
 		}

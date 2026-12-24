@@ -717,6 +717,8 @@ public sealed class SUNetRemote
 			row["to"] = JsonValue.Create( SUNetMenu.Name( state.Network, SUNetJson.Text( command, "target" ) ) );
 			row["state"] = JsonValue.Create( SUNetJson.Text( command, "status" ) );
 			row["text"] = JsonValue.Create( SUNetJson.Text( command, "text" ) );
+			// Only its own two servers can cancel it. The owner stops any other one by ending its session
+			row["here"] = JsonValue.Create( SUNetJson.Text( command, "origin" ) == state.Network.Here || SUNetJson.Text( command, "target" ) == state.Network.Here );
 			commands.Add( row );
 		}
 		json["commands"] = commands;

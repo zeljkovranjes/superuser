@@ -15,6 +15,7 @@ public sealed class SuperuserMenuHostFeed : SuperuserMenuFeed
 	// Another server answers with its next check-in; what is on its way is kept by the network, not lost
 	const float RemoteAnswerSeconds = 180f;
 	const float HereSeconds = 10f;
+	const float ReadSeconds = 20f;
 
 	/// <summary>The other server this feed fills a menu from; null for the host.</summary>
 	public SUNetContext Remote { get; set; }
@@ -24,6 +25,7 @@ public sealed class SuperuserMenuHostFeed : SuperuserMenuFeed
 	float _hereAt = -100f;
 	string _hereSections = "";
 	bool _wasOffline;
+	float _readAt = -1f;
 
 	Guid _hostId;
 	bool _hello;
@@ -84,22 +86,23 @@ public sealed class SuperuserMenuHostFeed : SuperuserMenuFeed
 		Incoming.Clear();
 		foreach ( var text in messages ) FromRemote( menu, text );
 		if ( Remote.Refused != "" ) return;
+		var sections = Remote.Sections + (_readAt >= 0f && !SettingsOpen() ? ",settings" : "");
 		if ( !_hello )
 		{
 			_hello = true;
 			_hereAt = RealTime.Now;
-			_hereSections = Remote.Sections;
+			_hereSections = sections;
 			var open = About( "open" );
 			open["server"] = JsonValue.Create( Remote.Server );
-			open["sections"] = JsonValue.Create( Remote.Sections );
+			open["sections"] = JsonValue.Create( sections );
 			Send( host, open.ToJsonString() );
 		}
-		else if ( _hereSections != Remote.Sections || RealTime.Now - _hereAt > HereSeconds )
+		else if ( _hereSections != sections || RealTime.Now - _hereAt > HereSeconds )
 		{
 			_hereAt = RealTime.Now;
-			_hereSections = Remote.Sections;
+			_hereSections = sections;
 			var here = About( "here" );
-			here["sections"] = JsonValue.Create( Remote.Sections );
+			here["sections"] = JsonValue.Create( sections );
 			Send( host, here.ToJsonString() );
 		}
 		// Back again: everything is read anew before anyone acts on it
@@ -198,6 +201,14 @@ public sealed class SuperuserMenuHostFeed : SuperuserMenuFeed
 			}
 			var setting = name == "set" || name == "reset";
 			if ( first != 0 && !setting ) break;
+			if ( setting && first == 0 && Reading( menu, host ) )
+			{
+				if ( RealTime.Now - _readAt < ReadSeconds ) break;
+				_readAt = -1f;
+				request.Sent = true;
+				menu.Answer( request.Request, false, SuperuserLocale.Text( "The setting's value now couldn't be read. Nothing was sent." ) );
+				continue;
+			}
 			request.Sent = true;
 			lines.Add( JsonValue.Create( request.Command ) );
 			seen.Add( JsonValue.Create( setting ? Seen( menu, request.Command ) : "" ) );
@@ -213,11 +224,29 @@ public sealed class SuperuserMenuHostFeed : SuperuserMenuFeed
 			_together.Remove( other );
 		}
 		if ( first == 0 ) return;
+		_readAt = -1f;
 		var json = About( "run" );
 		json["id"] = JsonValue.Create( first );
 		json["lines"] = lines;
 		json["seen"] = seen;
 		Send( host, json.ToJsonString() );
+	}
+
+	// Whether the other server keeps the settings up to date in this menu
+	bool SettingsOpen() => Remote.Sections == "server" || Remote.Sections.Contains( "settings" );
+
+	// A setting typed as a command while no open section shows the settings: their values now are fetched first
+	bool Reading( SuperuserMenuData menu, SuperuserHost host )
+	{
+		if ( _readAt < 0f )
+		{
+			if ( SettingsOpen() && menu.Settings().Count > 0 ) return false;
+			_readAt = RealTime.Now;
+			menu.ClearSettings();
+			Pass( host, "{\"op\":\"hello\"}" );
+			return true;
+		}
+		return menu.Settings().Count == 0;
 	}
 
 	Dictionary<int, int> _together = new Dictionary<int, int>();
