@@ -11,12 +11,41 @@ Before the runs the servers were made different: other players, a ban, a rank, a
 - A sign-in at the real steamcommunity.com, with a real account. Only the stand-in was used.
 - The live Deploy to Cloudflare button, and a Worker on Cloudflare itself. D1 was `wrangler dev` on the same machine. The folder
   copied out on its own was started with `wrangler dev`, set up its tables and answered a pairing with only the Steam ID and one secret.
-- The load of 1,000 and 10,000 punishments with 50 staff, the D1 writes per day, and one hour of somebody looking at a server.
 - Cloudflare Paid's intervals in game (the suite checks the rule).
-- Giving a network rank in the menu and using it on the other server. The suite covers the backend's side.
-- Revoking with a rollback from the menu's window. It was run through `/network revoke`, which that window sends.
-- The runs in this file were made before the last change of the backend (looking up actions only among their own names). The suite was
-  run after it: 115 tests pass.
+- An IP ban by a player's real public address: everybody on one machine joins from the same local one. `/banip` was compared with an
+  address written into the player's record by hand.
+- The runs under "Looking at another server" and "Acting on it" were made before the last changes to who may confirm what. The suite was run
+  after them: 130 tests pass.
+
+## Who may do what
+
+The pairing secret starts a link and does nothing else. The backend signs with its own random key.
+
+| Check | Result |
+|---|---|
+| Both servers linked to a backend without `TOKEN_SECRET`, and the backend started again | they go on without linking again |
+| Undo a punishment, change the main server (there and back), and revoke with "Last 1 Hour" pressed, each in its window in the menu | nothing changed before the page was confirmed, then done within a second |
+| The page for the undo | the player, what it was given for, on which server and by whom |
+| The page for the main server | the old and the new one by name |
+| The page for the revoke | the server, the last hour, and how many punishments it undoes: 2 |
+| After that revoke | the ban and the gag of the last hour are gone, a ban made two hours before stays, the server is out |
+| Another Steam account on that page | refused, the server stays linked |
+| The same page again | nothing to confirm |
+| Everything somebody with the pairing secret and a linked server's key can send for the owner | nothing changes. In the suite, on all three adapters and both routes |
+
+### Ranks from the main server
+
+| Check | Result |
+|---|---|
+| Rank given under Network Staff on A, a rank with the same id exists on B | B asks its owner. Until then the player can't use it there |
+| "Use It" pressed on B | the player can ban on B |
+| Without `network.ban_global` | their ban stays on B |
+| With it, granted on A only | counts everywhere, on A after 0.9 s |
+| Limited to B in the menu | gone on A after 0.5 s, still works on B |
+| "Remove Everywhere" while the player is on B | gone there after 0.6 s |
+| `/rank <id> Owner` from A, confirmed on the page | refused by B |
+| A rank change for B's owner, by nickname | refused by B |
+| "Add note" on another server's player | off, no note field. `/note` by hand is refused, and its text is nowhere in the log, the commands or the messages |
 
 ## The network
 
@@ -27,11 +56,38 @@ Before the runs the servers were made different: other players, a ban, a rank, a
 | Backend stopped: a ban on A and 200 gags | in force on A at once, "201 waiting to be sent" |
 | A restarted while the backend is down | still 201 waiting |
 | Backend started again | all 200 gags on B after 28.8 s, nothing left waiting (A asks less often while it can't reach it) |
-| B revoked with "last 1 hour" | its 5 punishments undone, its ban gone on A within 6 s, A's own ban kept |
-| Revoked with a wrong pairing secret | refused: "The pairing secret is wrong." |
 | B after it was revoked | keeps enforcing what it knew. An empty server hears of it at its next check-in, up to a minute later |
 
 The three adapters (memory, SQLite, D1) pass the same suite over both routes. `npm run boundary` finds no SQL and no driver in the API.
+
+### Many punishments
+
+10,021 punishments in force and 50 staff, self-hosted.
+
+| Check | Rows | Result |
+|---|---|---|
+| Linking a server, from opening the confirmation page to everything in force | 10,021 | 4.3 s, saved to disk 3.4 s later. Worst frame 42 ms |
+| Starting from the local copy | 10,021 | 65 steps, one a frame: 0.3 s in all, worst step 13.5 ms |
+| Ban on A until B refuses the player, 20 bans | 10,021 | all arrived, median 249 ms, slowest 322 |
+| 10,000 punishments arriving at once on a server in use | 10,021 | in force after 6 s, saved after 10 s, the server stays in play |
+| Frames over 50 ms meanwhile, 9 recordings | 10,021 | 0 to 11 of about 1,500. Most fall on saving the copy to a disk that was 99% full |
+| Network bans, one page, list open | 10,021 | 1 ms, 8 to 24 ms when it is worked out for the first time |
+| The server's own Bans page | 8,521 | 3 to 5 ms, 21 ms for the last page |
+
+Single frames of 288 to 635 ms showed up in 4 of 15 recordings, not in the last six, which were made to find them. In those
+the collector never paused, and the longest frame was 75 ms. The same long frames ("Mostly game code", 238 to 381 ms) were logged on
+servers without a network, with 0.1.24 too, so they aren't put down to the network. What causes them wasn't found.
+
+### Rows written in D1
+
+Free plan rules, two servers with one player each, counted for ten minutes by D1 itself:
+
+| | Rows written | A day at that rate | Requests a day |
+|---|---|---|---|
+| nobody looks at another server | 9 | 1,300 | 11,520 |
+| one staff member has the other server's full panel open | 88 | 12,700 | 11,520 |
+
+The free plan has 100,000 of each.
 
 ## Looking at another server
 
@@ -70,6 +126,8 @@ Every one of these went through the command queue. The confirmation page was ope
 
 With `facepunch.flatgrass` the change was refused once with "No matching published map was found", seconds after a restart. The
 package does exist, and why the lookup came back empty wasn't found out.
+
+Add note was closed to other servers after this count: with it 5 buttons are never remote.
 
 **Offline.** 59 covers and 13 buttons that change something were counted on Players with an open profile, Bans, Ranks, Modules,
 Server and Settings:
@@ -143,3 +201,51 @@ Distance of the middle of the capitals from the middle of the badge, in screen p
 
 Before: name -1.9, details -1.5, Return -1.5, `x15` and the pills about +1.5 at 1080p. The Return button at 4K is still about one
 screen pixel low: text moves in whole pixels, and no single offset was found that is right at all three sizes.
+
+## Superuser without a network
+
+0.1.24 on one server and this version on the other, neither linked, the same script against both and the answers compared.
+
+| Check | Result |
+|---|---|
+| 420 answers: 93 commands each as owner, admin, moderator and player, and 48 more in use on a player who is there | equal, but for `/help`, and for file names and seconds that differ from run to run |
+| Commands offered | the owner has four more: `/announce`, `/changemap`, `/restartserver` and `/network`. Admin, moderator and player: the same |
+| Temporary rank for a minute | runs out on both, back to player |
+| Ban a player who is there, let them try again, restart, try again, unban, kick | equal: out, kept out, kept out, back in, out |
+| `/banip` with a public address in the player's record | done, equal |
+| Prop Protection, Prefixes and a module with a setting, commands and saved data | equal, also what they saved after a restart |
+| Chat, chat while gagged, chat after `/ungag` | arrives, doesn't arrive, arrives. The same on both |
+| Remote storage: connect, upload, a ban, disconnect | equal, the ban is in the remote database |
+| The Registry's list and `/version` | equal |
+| Those three with a linked network on the same server | work, and a ban of the other server arrives meanwhile |
+| Signal Yard, not based on Sandbox: 15 commands, a kick, and a ban that keeps the player out | equal, no script errors |
+
+**Upgrade and back.** Bans, an IP ban, gags, warnings, notes, a custom rank with permissions, a temporary rank, changed settings and modules
+were made on 0.1.24, and this version started on a copy.
+
+| Check | Result |
+|---|---|
+| 38 punishments and notes, every rank with its permissions, who holds what, 96 settings, 7 answers about them | equal |
+| The audit log of 0.1.24, 263 lines | reads the same |
+| The saved files after a minute without a player | no document changed |
+| 0.1.24 started again on what this version wrote, with a new ban, a rank that holds the new permissions and a network setting | loads without a warning, all of it equal, and it goes on working |
+
+**The menu** at 1080p, every section, a player's drawer, the ban window, the command bar, the palette and a popped-out window side by
+side. What differs is meant to:
+
+- two more sections in the list on the left, Server and Network
+- Change map and Announce among the quick actions on Home
+- a Network category in Settings
+
+There is no dropdown, no frame, and no scope choice in the ban window.
+
+**Cost** of one player on an idle server, 30 seconds each, four times in turn:
+
+| | 0.1.24 | this version |
+|---|---|---|
+| average frame | 8.32 to 8.60 ms | 8.29 to 8.49 ms |
+| one update of Superuser on the server, median | 0.53 to 0.57 ms | 0.59 to 0.66 ms |
+| warnings in the log | performance notices only | performance notices only |
+
+**The package.** `addon/dev/check-publish.sh` with this version open in the s&box editor on the test machine: "Publish preview matches all
+1514 files (15711997 bytes)", none missing, twice or empty. No script changed its folder since 0.1.24.
