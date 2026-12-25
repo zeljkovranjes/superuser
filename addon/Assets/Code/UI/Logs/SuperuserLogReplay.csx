@@ -53,12 +53,13 @@ public sealed class SuperuserLogReplay : Sandbox.UI.Panel
 	public static bool Play( SuperuserMenuRoot root, string permission, JsonObject item )
 	{
 		if ( !Allowed( root, permission ) ) return false;
-		var map = SuperuserReplayMap.Key( Game.ActiveScene );
+		// The host only sends a clip of the map it is on. A client can know that map by another name.
+		var map = SuperuserMenuHostRows.Text( item, "map" );
 		var clip = SuperuserReplayClip.Read( item, map );
 		if ( clip is null || clip.Duration <= 0 || !clip.AddActors( item, map ) ) return false;
 		var viewer = Open( root, permission );
 		if ( viewer is null ) return false;
-		viewer._map = map;
+		viewer._map = SuperuserReplayMap.Key( Game.ActiveScene );
 		viewer._message.Loading( false );
 		viewer.Present( clip );
 		return true;
@@ -193,13 +194,13 @@ public sealed class SuperuserLogReplay : Sandbox.UI.Panel
 		_map = SuperuserReplayMap.Key( _scene );
 		_checkAt = RealTime.Now + 1f;
 		var key = SuperuserMenuHostRows.Text( item, "map" );
-		if ( key != "" && key != _map )
+		if ( key != "" && key != _map && item["here"]?.ToString() != "true" )
 		{
 			_message.Text = SuperuserLocale.Text( "This replay was recorded on another map." );
 			return;
 		}
-		if ( _part == 0 ) _loading = SuperuserReplayClip.Read( item, _map );
-		if ( _loading is null || !_loading.AddActors( item, _map ) )
+		if ( _part == 0 ) _loading = SuperuserReplayClip.Read( item, key );
+		if ( _loading is null || !_loading.AddActors( item, key ) )
 		{
 			_message.Text = SuperuserLocale.Text( "The replay data could not be read." );
 			return;

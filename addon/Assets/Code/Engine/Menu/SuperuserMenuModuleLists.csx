@@ -138,7 +138,8 @@ public static class SuperuserMenuModuleLists
 		var text = state.Modules.MenuPage( owner, caller, request.List, request.Key, request.Search, request.Page );
 		if ( text is null ) return SuperuserMenuJson.Failed( $"The module {owner} didn't answer '{request.List}'." );
 		// Multi-player replay pages are private and explicit; ordinary module lists keep their smaller cap.
-		var limit = owner == "canticheat" && request.List == "canticheat.clip" ? 131072 : MaximumModuleAnswer;
+		var clips = owner == "canticheat" && request.List == "canticheat.clip";
+		var limit = clips ? 131072 : MaximumModuleAnswer;
 		if ( text.Length > limit ) return SuperuserMenuJson.Failed( $"The module {owner} answered '{request.List}' with too much." );
 		try
 		{
@@ -150,6 +151,13 @@ public static class SuperuserMenuModuleLists
 			if ( count < items.Count || count > int.MaxValue ) throw new Exception( "'count' is out of range." );
 			// A copy: a node can't move to another parent
 			var copy = JsonNode.Parse( items.ToJsonString() ) as JsonArray;
+			if ( clips )
+			{
+				// A client can know this map by another name, so the host says whether a clip belongs to it.
+				var map = SuperuserReplayMap.Key( Game.ActiveScene );
+				foreach ( var item in copy )
+					if ( item is JsonObject clip ) clip["here"] = JsonValue.Create( map != "" && SuperuserMenuHostRows.Text( clip, "map" ) == map );
+			}
 			return SuperuserMenuJson.Page( copy, (int)count );
 		}
 		catch ( Exception e )
