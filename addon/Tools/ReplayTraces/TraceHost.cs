@@ -79,6 +79,13 @@ sealed class TraceHost : SBHost
 		return Viewer;
 	}
 
+	static string Pack( params string[] parts )
+	{
+		var row = Text( "" );
+		foreach ( var part in parts ) row = SBDataText.Call( "text.pack", [row, Text( part )] );
+		return row.Text;
+	}
+
 	SBValue Archive( List<SBValue> args )
 	{
 		var entry = Book.Rows.FirstOrDefault( e => e.Id == args[0].Text && Book.Current( e, Epoch ) );
@@ -133,16 +140,19 @@ sealed class TraceHost : SBHost
 				"rotation" => "0,45,0", "body" => "body", "appearance" => Model,
 				"scaleRaw" => "1.234567,1.234567,1.234567",
 				_ when Sparse => "",
-				"clothing" => "models/hat.vmdl;models/shirt.vmdl",
-				"weapon" => Weapon, "weaponModel" => "models/gun.vmdl", "weaponScaleRaw" => "1,1,1", "weaponPosition" => Point( 50 ),
-				"weaponRotation" => "0,179,0", "weaponHold" => "pistol", "weaponRelative" => "false",
+				"outfit" => "models/hat.vmdl;models/shirt.vmdl", "graph" => "animations/player.ag", "facing" => Now <= 30 ? "170" : "-170",
+				"animation" => Now > 30 ? "duck=1;holdtype:pistol" : "holdtype:pistol",
+				"weapon" => Weapon, "weaponHold" => "pistol", "weaponVisual" => Weapon == "" ? "" : Pack( "1,2,3", "0,90,0", "", "1,1,1", "models/gun.vmdl", "", "hold_R" ),
 				"beam" => Prop == "" ? "false" : "true", "held" => Prop, "beamStart" => Point( 51 ), "contact" => Point( 40, 30 ),
 				_ => throw new Exception( Key() ) } );
-			case "observe.near": return Int( Sparse ? 0 : 4 );
-			case "observe.at": return Text( "crate" + args[0].Text );
+			case "motion.path": return Text( "" );
+			case "sight.survey": return Int( 1 );
+			case "sight.outline": return Text( "0,0,0,48,2,0;0;0;0;0" );
+			case "observe.scan": return Int( Sparse || Prop == "" ? 0 : 1 );
+			case "observe.at": return Text( Prop );
 			case "observe.entity": return Text( Key() switch {
 				"position" or "modelPosition" => args[0].Text == "shell" ? Point( 100 - 50 * (Now - 30) ) : Point( 40, 30 ),
-				"model" => "models/box.vmdl", "modelRotation" => "0,90,0", "modelScaleRaw" => "2,2,2",
+				"visual" => Pack( Point( 40, 30 ), "0,90,0", "", "2,2,2", "models/box.vmdl", "", Format( Now ) ),
 				"prop" => Prop == "" ? "false" : "true", "mins" => "5,10,0", "maxs" => "25,28,60", _ => throw new Exception( Key() ) } );
 			case "combat.read": return Text( Weapon );
 			case "combat.tag": return Bool( DamageTag == args[0].Text );

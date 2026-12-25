@@ -12,6 +12,8 @@ public sealed class SBArchiveEntry
 	public int Bytes;
 	public string Group = "";
 	public string Events = "";
+	/// <summary>The host's own name for the map: a package, a Workshop ID or a file. Never shown to a script.</summary>
+	public string Map = "";
 	public List<string> Fields = new List<string>();
 
 	// Decode the author's packed values once at commit, not once per viewer or refresh.
@@ -46,6 +48,13 @@ public sealed class SBArchiveEntry
 		return Badge;
 	}
 
+	public static bool ValidMap( string map )
+	{
+		if ( map.Length > 200 || map.Contains( ".." ) || map.StartsWith( "/" ) ) return false;
+		foreach ( var c in map ) if ( c < ' ' || c > '~' || c == '\\' || c == '"' ) return false;
+		return true;
+	}
+
 	public static bool ValidId( string id )
 	{
 		if ( id.Length != 33 || id[0] != 'a' ) return false;
@@ -71,6 +80,7 @@ public sealed class SBArchiveEntry
 		row["start"] = JsonValue.Create( Start );
 		row["end"] = JsonValue.Create( End );
 		row["bytes"] = JsonValue.Create( Bytes );
+		if ( Map != "" ) row["map"] = JsonValue.Create( Map );
 		if ( includeIndex && (Group != "" || Fields.Count > 0 || Events != "") )
 		{
 			var fields = new JsonArray();
@@ -85,8 +95,11 @@ public sealed class SBArchiveEntry
 	public static SBArchiveEntry Read( JsonObject row )
 	{
 		var extended = row.ContainsKey( "fields" );
-		SuperuserJson.Fields( row, "id,title,event,badge,target,created,start,end,bytes" + (extended ? ",group,fields,events" : ""), "Archive" );
+		var mapped = row.ContainsKey( "map" );
+		SuperuserJson.Fields( row, "id,title,event,badge,target,created,start,end,bytes" + (mapped ? ",map" : "") + (extended ? ",group,fields,events" : ""), "Archive" );
 		var entry = new SBArchiveEntry();
+		if ( mapped ) entry.Map = SuperuserJson.Text( row, "map", 200, "Archive" );
+		if ( !ValidMap( entry.Map ) ) throw new Exception( "Invalid archive map." );
 		if ( extended )
 		{
 			entry.Group = SuperuserJson.Text( row, "group", 48, "Archive" );

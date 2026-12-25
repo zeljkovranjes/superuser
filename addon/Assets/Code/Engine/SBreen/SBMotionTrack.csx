@@ -85,6 +85,22 @@ public sealed class SBMotionTrack
 		return SBDataValue.Number( _yaw[a] + turn * f );
 	}
 
+	/// <summary>Everything seen after a time, oldest first. Too many poses are thinned evenly, never cut off at the end.</summary>
+	public string Path( double since )
+	{
+		var last = Before( since ) - 1;
+		if ( last < 0 ) return "";
+		var step = (last + SBMotionPath.Maximum) / SBMotionPath.Maximum;
+		var text = new StringBuilder( SuperuserArgumentParser.Format( since ) );
+		for ( int back = last - last % step; back >= 0; back -= step )
+		{
+			var i = Index( back );
+			if ( !Finite( i ) ) continue;
+			text.Append( ";" ).Append( SBMotionPath.Pose( since, _times[i], _feet[i].x, _feet[i].y, _feet[i].z, _pitch[i], _yaw[i] ) );
+		}
+		return text.ToString();
+	}
+
 	public double Distance( List<SBValue> args, bool contact )
 	{
 		var point = SBGeometry.Single( args[1].Text );

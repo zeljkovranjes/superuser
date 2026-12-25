@@ -56,12 +56,12 @@ public sealed class SBWorldSignal
 	{
 		if ( name == "observe.detail" ) return SBDataValue.Text( Detail( args[0].Text ) );
 		if ( name == "observe.read" && (args[1].Text == "appearance" || args[1].Text == "clothing" || args[1].Text == "scale" || args[1].Text == "scaleRaw"
-			|| args[1].Text == "position" || args[1].Text == "rotation" || args[1].Text == "body") )
+			|| args[1].Text == "position" || args[1].Text == "rotation" || args[1].Text == "body" || args[1].Text == "facing" || args[1].Text == "graph" || args[1].Text == "animation" || args[1].Text == "outfit") )
 			return SBDataValue.Text( SBObservation.Appearance( _script, args[0], args[1].Text ) );
 		var game = Current();
 		if ( game is null && SBWorldSignalCatalog.Optional( name ) )
 		{
-			if ( name == "observe.near" ) return SBDataValue.Int( 0 );
+			if ( name == "observe.near" || name == "observe.scan" ) return SBDataValue.Int( 0 );
 			return name == "combat.tag" ? SBDataValue.Bool( false ) : SBDataValue.Text( "" );
 		}
 		if ( game is null ) throw new Exception( "World queries require an active game host." );

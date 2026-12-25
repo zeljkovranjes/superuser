@@ -36,6 +36,7 @@ public static class SBSpaceValues
 			case "space.distance": return Number( SBGeometry.Distance( text, args[1].Text ) );
 			case "space.append": return Text( SBGeometry.Append( text, args[1].Text ) );
 			case "space.remove": return Text( SBGeometry.Remove( text, Index( args[1] ) ) );
+			case "space.turn": return Text( SBTurn.Mix( SBGeometry.Single( text ), SBGeometry.Single( args[1].Text ), Numeric( args[2] ) ) );
 			case "space.box": return Text( SBGeometry.Box( text, args[1].Text ) );
 			case "space.sphere": return Text( SBGeometry.Sphere( text, Numeric( args[1] ) ) );
 			case "space.prism": return Text( SBGeometry.Prism( text, Numeric( args[1] ), Numeric( args[2] ) ) );

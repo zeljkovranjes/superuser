@@ -5,7 +5,7 @@ public static class SBArchiveCatalog
 	public static bool Metadata( string name ) => name == "archive.title" || name == "archive.event" || name == "archive.target" || name == "archive.badge"
 		|| name == "archive.start" || name == "archive.end" || name == "archive.created" || name == "archive.bytes";
 	public static bool Preview( string name ) => Metadata( name ) || name == "archive.current" || name == "archive.cursor" || name == "archive.streams" || name == "archive.key"
-		|| name == "archive.count" || name == "archive.index" || name == "archive.at" || name == "archive.time";
+		|| name == "archive.count" || name == "archive.index" || name == "archive.at" || name == "archive.time" || name == "archive.motion" || name == "archive.map";
 
 	public static void Load()
 	{
@@ -34,6 +34,8 @@ public static class SBArchiveCatalog
 		SBCatalog.Add( "archive.count", "key:string", "int", "preview", "Sample count in the selected range." );
 		SBCatalog.Add( "archive.index", "key:string at:number", "int", "preview", "Last chronological sample at or before this time; -1 on miss." );
 		SBCatalog.Add( "archive.at", "key:string index:int", "string", "preview", "Sample text by chronological index, empty on miss. Ties retain insertion order." );
+		SBCatalog.Add( "archive.motion", "key:string field:int at:number", "string", "preview", "Interpolated feet and view angles from packed motion.path samples in this text.pack field, as a text.pack of two points. Empty outside the samples or across a gap." );
+		SBCatalog.Add( "archive.map", "", "string", "preview", "How the map this range was recorded on is shown: live, file, loading, survey for a saved outline, or none when it is not available here. Empty before preview.scenery." );
 		SBCatalog.Add( "archive.time", "key:string index:int", "number", "preview", "Sample time by chronological index, zero on miss." );
 	}
 }

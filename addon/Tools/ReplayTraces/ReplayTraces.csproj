@@ -9,6 +9,6 @@
 		<Using Include="System.Text.Json.Nodes" />
 		<Using Include="System.Text" />
 		<Compile Include="../../Tests/Storage/SuperuserMemoryStore.csx" />
-		<Compile Include="../../Assets/Code/Core/**/*.csx" Exclude="../../Assets/Code/Core/Logs/SuperuserReplay*.csx;../../Assets/Code/Core/Players/SuperuserCombat.csx;../../Assets/Code/Core/Players/SuperuserFight.csx;../../Assets/Code/Core/Props/SuperuserPropSafety.csx;../../Assets/Code/Core/SBreen/SBContact*.csx" />
+		<Compile Include="../../Assets/Code/Core/**/*.csx" Exclude="../../Assets/Code/Core/Logs/SuperuserReplay*.csx;../../Assets/Code/Core/Performance/SUPerfGrid.csx;../../Assets/Code/Core/Players/SuperuserCombat.csx;../../Assets/Code/Core/Players/SuperuserFight.csx;../../Assets/Code/Core/Props/SuperuserPropSafety.csx;../../Assets/Code/Core/SBreen/SBContact*.csx" />
 	</ItemGroup>
 </Project>

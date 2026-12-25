@@ -89,6 +89,7 @@ static class StudioTraces
 		host.Now = 36.01;
 		host.Flag( 300, "rapid" );
 		host.Tick( 36.1 );
+		host.Tick( 36.2 );
 		var clip = host.Saved.First();
 		Check( host.Saved.Count == 2 && clip.Entry.Fields[1] == "11", "Late signals polluted peak VL or a second trigger was dropped" );
 		Check( clip.Stream( "hud" + Nearby.Text ) is null && clip.Stream( subject + "shots" ).Count == 60, "Bystander metadata escaped or subject traces lost" );

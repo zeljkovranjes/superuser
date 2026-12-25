@@ -6,6 +6,11 @@ public sealed class SBArchiveSnapshot
 	public SBArchiveEntry Entry;
 	public double Cursor;
 	public List<SBArchiveStream> Streams = new List<SBArchiveStream>();
+	/// <summary>The host's fingerprint of the map being played now. A client can know the same map by another name.</summary>
+	public string Place = "";
+	/// <summary>Set by the surface that draws the scenery.</summary>
+	public string Scenery = "";
+	Dictionary<string, SBMotionPath> _paths = new Dictionary<string, SBMotionPath>();
 	Dictionary<string, SBArchiveStream> _keys = new Dictionary<string, SBArchiveStream>();
 	public SBArchiveStream Stream( string key ) => _keys.ContainsKey( key ) ? _keys[key] : null;
 
@@ -145,10 +150,30 @@ public sealed class SBArchiveSnapshot
 		events.Add( item );
 	}
 
+	SBMotionPath Path( SBArchiveStream stream, int index, SBValue field )
+	{
+		if ( index < 0 || index >= stream.Count ) return null;
+		var id = stream.Key + "\n" + index + "\n" + field.Text;
+		if ( _paths.ContainsKey( id ) ) return _paths[id];
+		if ( _paths.Count >= 1024 ) _paths.Clear();
+		return _paths[id] = SBMotionPath.Read( SBDataText.Call( "text.part", new List<SBValue> { SBDataValue.Text( stream.At( index ) ), field } ).Text );
+	}
+
+	// A row holds what happened since the row before it, so the next one is needed as well.
+	string Motion( SBArchiveStream stream, SBValue field, double at )
+	{
+		var index = stream.Index( at );
+		var pose = SBMotionPath.At( Path( stream, index, field ), Path( stream, index + 1, field ), at );
+		if ( pose is null ) return "";
+		var first = SBDataText.Call( "text.pack", new List<SBValue> { SBDataValue.Text( "" ), SBDataValue.Text( SBGeometry.Point( pose[0], pose[1], pose[2] ) ) } );
+		return SBDataText.Call( "text.pack", new List<SBValue> { first, SBDataValue.Text( SBGeometry.Point( pose[3], pose[4], 0 ) ) } ).Text;
+	}
+
 	public SBValue Call( string name, List<SBValue> args )
 	{
 		if ( name == "archive.current" ) return SBDataValue.Text( Entry.Id );
 		if ( name == "archive.cursor" ) return SBDataValue.Number( Cursor );
+		if ( name == "archive.map" ) return SBDataValue.Text( Scenery );
 		if ( name == "archive.streams" ) return SBDataValue.Int( Streams.Count );
 		var key = args[0].Text;
 		if ( SBArchiveCatalog.Metadata( name ) ) return SBArchiveEntry.Field( name, key == Entry.Id ? Entry : null );
@@ -158,6 +183,7 @@ public sealed class SBArchiveSnapshot
 			return SBDataValue.Text( offset >= 0 && offset < Streams.Count ? Streams[(int)offset].Key : "" );
 		}
 		var stream = Stream( key );
+		if ( name == "archive.motion" ) return SBDataValue.Text( stream is null ? "" : Motion( stream, args[1], SuperuserArgumentParser.ReadNumber( args[2].Text ) ) );
 		if ( name == "archive.count" ) return SBDataValue.Int( stream is null ? 0 : stream.Count );
 		if ( name == "archive.index" ) return SBDataValue.Int( stream is null ? -1 : stream.Index( SuperuserArgumentParser.ReadNumber( args[1].Text ) ) );
 		var index = SuperuserArgumentParser.ReadInteger( args[1].Text );

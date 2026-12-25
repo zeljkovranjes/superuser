@@ -15,6 +15,7 @@ public static class SBObservationSandbox
 		}
 		if ( gun is null || !gun.IsValid() || !view.Objects.Visible( gun.GameObject ) || view.Hidden( gun.Network.Owner ) ) return "";
 		if ( field == "weapon" ) return view.Objects.Observe( gun.GameObject );
+		if ( field == "weaponVisual" ) return SBWorldSignalCombat.Held( view, player, gun );
 		if ( field == "tool" ) return gun is Toolgun tool ? SBWorldSignalSandbox.Label( tool.GetCurrentMode()?.Name ) : "";
 		if ( field.StartsWith( "weapon" ) )
 		{

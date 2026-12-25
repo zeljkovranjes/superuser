@@ -101,7 +101,7 @@ public sealed class SBWorldSignalEngine : SBWorldSignalGame
 		if ( name == "combat.read" ) return SBDataValue.Text( ReadWeapon( args[0].Text, args[1].Text ) );
 		if ( SBWorldSignalCatalog.Optional( name ) )
 		{
-			if ( name == "observe.near" ) return SBDataValue.Int( 0 );
+			if ( name == "observe.near" || name == "observe.scan" ) return SBDataValue.Int( 0 );
 			return name == "combat.tag" ? SBDataValue.Bool( false ) : SBDataValue.Text( "" );
 		}
 		throw new Exception( "This game does not support world observations." );

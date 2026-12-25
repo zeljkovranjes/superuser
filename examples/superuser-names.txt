@@ -390,10 +390,12 @@ path code/core/sbreen/sbmenuentry.csx
 path code/core/sbreen/sbmenufield.csx
 path code/core/sbreen/sbmenuguard.csx
 path code/core/sbreen/sbmotioncatalog.csx
+path code/core/sbreen/sbmotionpath.csx
 path code/core/sbreen/sbnode.csx
 path code/core/sbreen/sbnoise.csx
 path code/core/sbreen/sbnoisecatalog.csx
 path code/core/sbreen/sbobservationcatalog.csx
+path code/core/sbreen/sboutfitpart.csx
 path code/core/sbreen/sbpagebundle.csx
 path code/core/sbreen/sbpalette.csx
 path code/core/sbreen/sbpalettecatalog.csx
@@ -407,9 +409,11 @@ path code/core/sbreen/sbpeerpulsesession.csx
 path code/core/sbreen/sbpickeritem.csx
 path code/core/sbreen/sbpickerrun.csx
 path code/core/sbreen/sbpickerspec.csx
+path code/core/sbreen/sbposestate.csx
 path code/core/sbreen/sbpreviewcatalog.csx
 path code/core/sbreen/sbpreviewdraw.csx
 path code/core/sbreen/sbpreviewrun.csx
+path code/core/sbreen/sbpreviewworld.csx
 path code/core/sbreen/sbprogram.csx
 path code/core/sbreen/sbpublicaccess.csx
 path code/core/sbreen/sbpubliccache.csx
@@ -486,6 +490,7 @@ path code/core/sbreen/sbstudiosnippet.csx
 path code/core/sbreen/sbstudiosource.csx
 path code/core/sbreen/sbstylebook.csx
 path code/core/sbreen/sbsurfacecatalog.csx
+path code/core/sbreen/sbsurvey.csx
 path code/core/sbreen/sbsynccache.csx
 path code/core/sbreen/sbsyncfeed.csx
 path code/core/sbreen/sbsyncview.csx
@@ -503,6 +508,7 @@ path code/core/sbreen/sbtoken.csx
 path code/core/sbreen/sbtrainingcatalog.csx
 path code/core/sbreen/sbtrainingwire.csx
 path code/core/sbreen/sbtrustedlist.csx
+path code/core/sbreen/sbturn.csx
 path code/core/sbreen/sbupdates.csx
 path code/core/sbreen/sbvalue.csx
 path code/core/sbreen/sbview.csx
@@ -800,6 +806,7 @@ path code/engine/sbreen/sbstudioinventoryclient.csx
 path code/engine/sbreen/sbstyles.csx
 path code/engine/sbreen/sbsubscription.csx
 path code/engine/sbreen/sbsubscriptions.csx
+path code/engine/sbreen/sbsurveyscan.csx
 path code/engine/sbreen/sbsyncclient.csx
 path code/engine/sbreen/sbsynchost.csx
 path code/engine/sbreen/sbtablequery.csx
@@ -878,6 +885,8 @@ path code/sandbox/sbgameweld.csx
 path code/sandbox/sbhudsandbox.csx
 path code/sandbox/sbhudvisibility.csx
 path code/sandbox/sbleasespace.csx
+path code/sandbox/sbloosebody.csx
+path code/sandbox/sbloosewatch.csx
 path code/sandbox/sbmenuinventorysandbox.csx
 path code/sandbox/sbmenuprops.csx
 path code/sandbox/sbmenusandbox.csx
@@ -1243,6 +1252,7 @@ path code/ui/sbreen/sbpreview.csx
 path code/ui/sbreen/sbpreviewcanvas.csx
 path code/ui/sbreen/sbpreviewcontrol.csx
 path code/ui/sbreen/sbpreviewink.csx
+path code/ui/sbreen/sbpreviewscenery.csx
 path code/ui/sbreen/sbreadercontent.csx
 path code/ui/sbreen/sbreaderdomain.csx
 path code/ui/sbreen/sbreadereditor.csx
@@ -1317,6 +1327,7 @@ path code/ui/sbreen/sbstyleinput.csx
 path code/ui/sbreen/sbstyleinputhints.csx
 path code/ui/sbreen/sbstyleinputmenu.csx
 path code/ui/sbreen/sbstyleinputtools.csx
+path code/ui/sbreen/sbsurveymesh.csx
 path code/ui/sbreen/sbtagmarker.csx
 path code/ui/sbreen/sbtagscreen.csx
 path code/ui/sbreen/sbtint.csx
@@ -1626,6 +1637,8 @@ class SBLeaseSpace
 class SBLedgerPage
 class SBLexer
 class SBLogLink
+class SBLooseBody
+class SBLooseWatch
 class SBMapKit
 class SBMapKitCatalog
 class SBMarkdown
@@ -1668,6 +1681,7 @@ class SBMotion
 class SBMotionCatalog
 class SBMotionChannel
 class SBMotionFeed
+class SBMotionPath
 class SBMotionPeer
 class SBMotionPeers
 class SBMotionSight
@@ -1678,6 +1692,7 @@ class SBNoiseCatalog
 class SBObservation
 class SBObservationCatalog
 class SBObservationSandbox
+class SBOutfitPart
 class SBOverrides
 class SBOwnershipGate
 class SBPacketSamples
@@ -1720,6 +1735,7 @@ class SBPickerRun
 class SBPickerSpec
 class SBPlayerLease
 class SBPlayerTags
+class SBPoseState
 class SBPreview
 class SBPreviewCanvas
 class SBPreviewCatalog
@@ -1729,7 +1745,9 @@ class SBPreviewInk
 class SBPreviewModel
 class SBPreviewModels
 class SBPreviewRun
+class SBPreviewScenery
 class SBPreviewTick
+class SBPreviewWorld
 class SBProgram
 class SBProject
 class SBPropContract
@@ -1912,6 +1930,9 @@ class SBStyles
 class SBSubscription
 class SBSubscriptions
 class SBSurfaceCatalog
+class SBSurvey
+class SBSurveyMesh
+class SBSurveyScan
 class SBSyncCache
 class SBSyncClient
 class SBSyncFeed
@@ -1939,6 +1960,7 @@ class SBTrainingHost
 class SBTrainingWire
 class SBTrustedDomains
 class SBTrustedList
+class SBTurn
 class SBUpdates
 class SBValue
 class SBView

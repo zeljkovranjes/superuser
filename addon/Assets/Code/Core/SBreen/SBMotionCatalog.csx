@@ -26,6 +26,7 @@ public static class SBMotionCatalog
 		SBCatalog.Add( "motion.samples", "target:player", "int", "any", "Retained host poses for this body (up to 512, sampled at most 100 Hz)." );
 		SBCatalog.Add( "motion.at", "target:player back:int", "number", "any", "Host timestamp for a pose, newest first, or -1." );
 		SBCatalog.Add( "motion.position", "target:player time:number", "string", "any", "Interpolated feet at host time, or empty outside retained poses." );
+		SBCatalog.Add( "motion.path", "target:player since:number", "string", "any", "Up to 16 retained poses after a host time as packed feet and view angles, for archive.motion. Empty for a new body or without newer poses." );
 		SBCatalog.Add( "motion.pitch", "target:player time?:number", "number", "any", "Pitch in degrees (down positive), live or interpolated. Zero if unavailable." );
 		SBCatalog.Add( "motion.yaw", "target:player time?:number", "number", "any", "Yaw in degrees (left positive), live or interpolated over the shortest arc. Zero if unavailable." );
 		SBCatalog.Add( "motion.finite", "target:player time?:number", "bool", "any", "Both pitch and yaw are finite, live or at the surrounding pose samples." );
@@ -50,6 +51,8 @@ public static class SBMotionCatalog
 		SBCatalog.Add( "sight.ray", "start:string end:string" + filter, "bool", "any", "Run a host ray up to 65536 units ignoring a player hierarchy and optionally the event subject. Modes: solid, world, visibility, tool, grip, floor, map, walls, ladder, water. True for a valid query, including a miss." );
 		SBCatalog.Add( "sight.box", "start:string end:string mins:string maxs:string" + filter, "bool", "any", "Sweep a box or test overlap at one point, with offsets up to 512. Same modes and result as sight.ray." );
 		SBCatalog.Add( "sight.sphere", "start:string end:string radius:number" + filter, "bool", "any", "Sweep a sphere or test overlap at one point, radius up to 512. Same modes and result as sight.ray." );
+		SBCatalog.Add( "sight.survey", "center:string radius:number", "int", "any", "Outline the fixed floors and walls around a point for preview.survey, a little per call. Call again with the same arguments: -1 while working, then the number of rows, kept until another place is asked for. At most 48 by 48 steps of 48 units." );
+		SBCatalog.Add( "sight.outline", "row:int", "string", "any", "One finished sight.survey row, or empty." );
 		SBCatalog.Add( "sight.hit", "", "bool", "any", "Last query in this handler hit something." );
 		SBCatalog.Add( "sight.solid", "", "bool", "any", "Last query started inside a solid." );
 		SBCatalog.Add( "sight.dynamic", "", "bool", "any", "Last hit component was a rigid body." );

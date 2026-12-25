@@ -11,6 +11,9 @@ public sealed class SBPreviewRun : SBHost
 	bool _inFrame;
 	double _start, _end;
 	public bool Closed => _data is null;
+	public SBArchiveSnapshot Data => _data;
+	/// <summary>Set by the surface that draws one.</summary>
+	public SBPreviewWorld World;
 	public HashSet<string> Keys = new HashSet<string>();
 	HashSet<string> _pressed = new HashSet<string>();
 	Dictionary<long, SBValue> _clocks = new Dictionary<long, SBValue>();
@@ -180,6 +183,12 @@ public sealed class SBPreviewRun : SBHost
 				break;
 			case "preview.dragX": return SBDataValue.Number( DragX );
 			case "preview.dragY": return SBDataValue.Number( DragY );
+			case "preview.clear":
+				var from = SBGeometry.Single( args[0].Text );
+				var to = SBGeometry.Single( args[1].Text );
+				if ( from is null || to is null || World is null ) return SBDataValue.Text( to is null ? "" : args[1].Text );
+				var part = Math.Clamp( World.Reach( from, to ), 0, 1 );
+				return SBDataValue.Text( SBGeometry.Point( from.X( 0 ) + (to.X( 0 ) - from.X( 0 )) * part, from.Y( 0 ) + (to.Y( 0 ) - from.Y( 0 )) * part, from.Z( 0 ) + (to.Z( 0 ) - from.Z( 0 )) * part ) );
 			case "preview.wheel": return SBDataValue.Number( Wheel );
 			case "preview.get": return SBDataValue.Text( _state.ContainsKey( args[0].Text ) ? _state[args[0].Text] : "" );
 			case "preview.set":

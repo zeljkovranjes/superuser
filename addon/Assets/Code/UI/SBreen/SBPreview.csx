@@ -240,7 +240,7 @@ public sealed class SBPreview : Sandbox.UI.Panel
 			_last = now;
 			_action = "";
 			_value = 0;
-			_canvas.Present( _run.Draws, _ink );
+			_canvas.Present( _run.Draws, _ink, _run.Data );
 			Controls();
 			Hint();
 		}

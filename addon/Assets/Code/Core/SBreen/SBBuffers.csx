@@ -2,7 +2,7 @@
 public sealed class SBBuffers
 {
 	public const int MaxKeys = 4096;
-	public const int MaxSlots = 65536;
+	public const int MaxSlots = 131072;
 	int _slotsLimit;
 	int _charactersLimit;
 	Dictionary<string, int> _spatial;
@@ -16,7 +16,7 @@ public sealed class SBBuffers
 	public SBBuffers( bool archive = false )
 	{
 		_slotsLimit = archive ? MaxSlots : 16384;
-		_charactersLimit = archive ? 10485760 : 1048576;
+		_charactersLimit = archive ? 20971520 : 1048576;
 	}
 
 	/// <summary>The same samples in a store of their own. Neither sees what is done to the other.</summary>

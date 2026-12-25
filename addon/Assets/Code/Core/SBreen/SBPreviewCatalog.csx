@@ -13,7 +13,7 @@ public static class SBPreviewCatalog
 		{
 			case "space.point": case "space.isPoint": case "space.x": case "space.y": case "space.z": case "space.distance":
 			case "space.append": case "space.remove": case "space.at": case "space.count": case "space.kind": case "space.points":
-			case "space.floor": case "space.ceiling": case "space.radius": case "space.box": case "space.sphere": case "space.prism":
+			case "space.floor": case "space.ceiling": case "space.radius": case "space.box": case "space.turn": case "space.sphere": case "space.prism":
 			case "space.valid": case "space.contains": return true;
 		}
 		return false;
@@ -34,6 +34,7 @@ public static class SBPreviewCatalog
 		SBCatalog.Add( "preview.clock", "seconds:number", "string", "preview", "Format elapsed seconds as mm:ss.s, rounded to tenths. Negative values show zero." );
 		SBCatalog.Add( "preview.dragX", "", "number", "preview", "Horizontal left drag in canvas pixels this frame." );
 		SBCatalog.Add( "preview.dragY", "", "number", "preview", "Vertical left drag in canvas pixels this frame." );
+		SBCatalog.Add( "preview.clear", "from:string to:string", "string", "preview", "The point closest to the second one that a camera can reach from the first without passing a wall of the live map. The second point itself on any other map." );
 		SBCatalog.Add( "preview.wheel", "", "number", "preview", "Wheel delta over this canvas this frame." );
 		SBCatalog.Add( "preview.alpha", "color:string amount:number", "string", "preview", "Replace the alpha of #rrggbb or #rrggbbaa with a fraction from 0 to 1." );
 		SBCatalog.Add( "preview.card", "key:string title:string avatar:string dot:string tag:string tone:string detail:string collapsed:bool", "void", "preview", "Show a compact identity card. Avatar is the current archive target or empty. Optional content uses empty text. Dot is hex; tag tone is success, warning, danger, info or muted. The disclosure sends key and the new collapsed state (1 or 0)." );
@@ -47,14 +48,17 @@ public static class SBPreviewCatalog
 		SBCatalog.Add( "preview.scrub", "key:string current:number min:number max:number", "void", "preview", "Show a scrubber between two ordered limits. Changed value is in original units." );
 		SBCatalog.Add( "preview.mark", "time:number color:string label:string", "void", "preview", "Place a marker on the scrubber with a literal tooltip. Color is hex, danger, warning, info, cyan, success or muted. Up to 128 visible markers." );
 		SBCatalog.Add( "preview.marks", "key:string", "void", "preview", "Bind an archive stream of packed label and color pairs to the scrubber. Reads up to 128 rows in timestamp order across bindings. Tooltips include the time from archive start." );
-		SBCatalog.Add( "preview.scenery", "mapKey?:string", "void", "preview", "Show the current static environment in the private scene, only on a matching map if a nonempty map key is specified." );
+		SBCatalog.Add( "preview.scenery", "mapKey?:string", "void", "preview", "Show the drawn parts of a map in the private scene. An empty key means the current map; a game.mapKey means the map with that fingerprint, opened from its file if it is on this computer. See archive.map." );
 		SBCatalog.Add( "preview.label", "text:string color?:string", "void", "preview", "Show a plain text label on the private HUD." );
 		SBCatalog.Add( "preview.camera", "point:string pitch:number yaw:number fov:number", "void", "preview", "Place the isolated camera. Angles in degrees; field of view 10 to 150. Points and angles use space.point; scale takes three comma-separated decimal numbers up to ±1024." );
-		SBCatalog.Add( "preview.avatar", "key:string model:string point:string angles:string scale:string clothes?:string", "void", "preview", "Show a local rig with exact scale and up to 16 semicolon-separated local clothing paths. Missing rig uses Citizen or Human. No package fetch." );
+		SBCatalog.Add( "preview.avatar", "key:string model:string point:string angles:string scale:string clothes?:string graph?:string", "void", "preview", "Show a local rig with exact scale. Clothes are up to 20 semicolon-separated local meshes, or an outfit from observe.read. Graph is a local animation graph; without one the players' current graph is used. Missing rig uses Citizen or Human. No package fetch." );
+		SBCatalog.Add( "preview.animate", "key:string state:string next?:string mix?:number", "void", "preview", "Apply an animation state from observe.read to an avatar, or a blend of two from 0 to 1. Values a state leaves out are zero." );
+		SBCatalog.Add( "preview.survey", "key:string", "void", "preview", "Show the sight.survey rows in this stream as plain floors and walls while preview.scenery has no map to show." );
+		SBCatalog.Add( "preview.paint", "key:string tint:string skin?:string", "void", "preview", "Give a preview.model a hex color and a material group for this frame, as in an observe.entity visual." );
 		SBCatalog.Add( "preview.model", "key:string model:string point:string angles:string scale:string actor?:string bone?:string", "void", "preview", "Show a mounted local model. Optional avatar key and bone make this a bone-relative transform. Missing assets are skipped." );
 		SBCatalog.Add( "preview.param", "key:string name:string value:number", "void", "preview", "Set an avatar animation float, integer holdtype_handedness or boolean b_* or hit (0/1)." );
 		SBCatalog.Add( "preview.pose", "key:string name:string value:string", "void", "preview", "Set an avatar animation vector (space.point) or enum name." );
-		SBCatalog.Add( "preview.advance", "key:string delta:number", "void", "preview", "Step the avatar graph by 0 to 0.25 seconds. Default frozen. Negative delta resets the pose." );
+		SBCatalog.Add( "preview.advance", "key:string delta:number", "void", "preview", "Step the avatar graph by 0 to 0.25 seconds. Default frozen. A negative delta means a jump in time: the pose settles in place." );
 		SBCatalog.Add( "preview.line", "start:string end:string color:string width?:number dash?:number", "void", "preview", "World line in #rrggbb or #rrggbbaa. Width and optional dash length in pixels." );
 		SBCatalog.Add( "preview.ring", "point:string radius:number color:string width?:number", "void", "preview", "Horizontal circle with a world radius." );
 		SBCatalog.Add( "preview.box", "point:string mins:string maxs:string angles:string color:string scale?:string", "void", "preview", "Oriented wire bounds with local corners and optional nonuniform scale." );

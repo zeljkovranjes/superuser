@@ -10,6 +10,8 @@ public sealed class SBWorldSignalScene
 	int _next;
 	List<GameObject> _results = new List<GameObject>();
 	List<GameObject> _near;
+	SBLooseWatch _loose;
+	bool _scanned;
 	HashSet<Guid> _visited = new HashSet<Guid>();
 	List<Component> _visuals = new List<Component>();
 	GameObject _visualRoot;
@@ -80,9 +82,14 @@ public sealed class SBWorldSignalScene
 		}
 		switch ( name )
 		{
+			case "observe.scan":
+				_loose ??= new SBLooseWatch( _view );
+				_scanned = true;
+				return SBDataValue.Int( _loose.Collect( SBMotion.Read( args[0] ), SBWorldSignalSandbox.Index( args[1] ) ) );
 			case "observe.near": return SBDataValue.Int( Nearby( args[0].Text, SBMotion.Read( args[1] ) ) );
 			case "observe.at":
 				var slot = SBWorldSignalSandbox.Index( args[0] );
+				if ( _scanned ) return SBDataValue.Text( slot < 0 || slot >= _loose.Keys.Count ? "" : _loose.Keys[slot] );
 				return SBDataValue.Text( _near is null || slot < 0 || slot >= _near.Count ? "" : Observe( _near[slot] ) );
 			case "scene.body": return SBDataValue.Text( Observe( _view.Pawn( args[0] )?.GameObject ) );
 			case "scene.hit":
@@ -195,12 +202,14 @@ public sealed class SBWorldSignalScene
 			case "modelPosition": return SBWorldSignalCombat.Model( _view, go, null, "position" );
 			case "modelRotation": return SBWorldSignalCombat.Model( _view, go, null, "rotation" );
 			case "modelScale": return SBWorldSignalCombat.Model( _view, go, null, "scale" );
+			case "visual": return SBWorldSignalCombat.Visual( _view, go, _loose?.Find( go ) );
 		}
 		return "";
 	}
 
 	int Nearby( string point, double radius )
 	{
+		_scanned = false;
 		_near?.Clear();
 		if ( radius <= 0 || radius > 2048 || !_view.Scan() ) return 0;
 		var center = SBGeometry.Single( point );

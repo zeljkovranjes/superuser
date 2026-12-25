@@ -472,6 +472,7 @@ public static class SBCatalog
 		Add( "space.floor", "value:string", "number", "any", "Lowest draft height or shape floor, or zero for invalid data." );
 		Add( "space.ceiling", "value:string", "number", "any", "Highest draft height or shape ceiling, or zero for invalid data." );
 		Add( "space.radius", "value:string", "number", "any", "Sphere radius, or zero for other values." );
+		Add( "space.turn", "from:string to:string mix:number", "string", "any", "Pitch,yaw,roll between two rotations, the short way round, for a mix from 0 to 1. Empty if either is invalid." );
 		Add( "space.box", "a:string b:string", "string", "any", "Make an axis-aligned box from opposite corners, or empty if invalid." );
 		Add( "space.sphere", "center:string radius:number", "string", "any", "Make a sphere with positive radius up to 99999.99, or empty if invalid." );
 		Add( "space.prism", "points:string floor:number ceiling:number", "string", "any", "Close 3 to 32 ordered XY corners between absolute Z bounds. Invalid or crossing outlines return empty." );
@@ -488,7 +489,7 @@ public static class SBCatalog
 		Add( "timers.every", "seconds:number key:string", "void", "any", "Repeat every 0.25 to 86400 real seconds without catch-up or caller authority. Share 16 slots with after." );
 		Add( "timers.cancel", "key:string", "int", "any", "Cancel all pending timers for this module and key. Returns how many were cancelled." );
 		Add( "timers.pending", "key:string", "int", "any", "Count pending one-shot and repeating timers for this module and key." );
-		Add( "buffer.push", "key:string capacity:int value:scalar at?:number", "bool", "any", "Append to a private volatile ring, evicting the oldest at capacity. Time defaults to server.clock. False on quota or capacity change. Up to 4096 keys of 128 characters, 1–256 slots each, 16384 slots and 1048576 text characters total. Modules using archive.save have 65536 slots and 10485760 characters. Opt-in training: keys are separate and cleared when collection stops." );
+		Add( "buffer.push", "key:string capacity:int value:scalar at?:number", "bool", "any", "Append to a private volatile ring, evicting the oldest at capacity. Time defaults to server.clock. False on quota or capacity change. Up to 4096 keys of 128 characters, 1–256 slots each, 16384 slots and 1048576 text characters total. Modules using archive.save have 131072 slots and 20971520 characters. Opt-in training: keys are separate and cleared when collection stops." );
 		Add( "buffer.count", "key:string since?:number until?:number", "int", "any", "Count retained entries between inclusive time bounds. Omitted bounds are open." );
 		Add( "buffer.at", "key:string index:int", "string", "any", "Read an entry as text. Zero is oldest. Missing entries return empty text." );
 		Add( "buffer.time", "key:string index:int", "number", "any", "Timestamp of an entry, or zero when missing." );

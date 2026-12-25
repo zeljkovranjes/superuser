@@ -5,7 +5,9 @@ public sealed class SBPreviewModels
 	Dictionary<string, Model> _assets = new Dictionary<string, Model>();
 	Dictionary<string, SBPreviewModel> _models = new Dictionary<string, SBPreviewModel>();
 	HashSet<string> _tokens = new HashSet<string>();
-	HashSet<string> _reset = new HashSet<string>();
+	Dictionary<string, Sandbox.Animation.Graph> _graphs = new Dictionary<string, Sandbox.Animation.Graph>();
+	Dictionary<string, SBPoseState> _states = new Dictionary<string, SBPoseState>();
+	string _usual;
 	List<string> _expired = new List<string>();
 	int _count, _layers;
 	Model _fallback;
@@ -33,27 +35,73 @@ public sealed class SBPreviewModels
 		return mesh;
 	}
 
-	void Dress( SBPreviewModel actor, string paths )
+	// The body itself comes first when the recording says how it looked. A plain list holds garments only.
+	void Dress( SBPreviewModel actor, string outfit )
 	{
-		if ( paths.Length > 1024 ) paths = "";
-		if ( paths != actor.Outfit || _layers + actor.Layers.Count > 128 )
+		if ( outfit.Length > SBVm.MaximumText ) outfit = "";
+		if ( outfit != actor.Outfit || _layers + actor.Layers.Count > 192 )
 		{
 			actor.Undress();
-			actor.Outfit = paths;
-			if ( paths != "" )
+			actor.Outfit = outfit;
+			var body = false;
+			foreach ( var part in SBOutfitPart.Read( outfit ) )
 			{
-				var parts = paths.Split( ';' );
-				for ( int i = 0; i < parts.Length && i < 16 && _layers + actor.Layers.Count < 128; i++ )
+				if ( _layers + actor.Layers.Count >= 192 ) break;
+				var mesh = Local( part.Path );
+				if ( mesh is null || mesh.BoneCount == 0 ) continue;
+				if ( mesh == actor.Mesh )
 				{
-					var mesh = Local( parts[i] );
-					if ( mesh is null || mesh.BoneCount == 0 || mesh == actor.Mesh ) continue;
-					var layer = new SceneModel( _scene.SceneWorld, mesh, actor.Object.Transform );
-					layer.UseAnimGraph = false;
-					actor.Layers.Add( layer );
+					if ( !body ) SBPreviewModel.Paint( actor.Rig, part );
+					body = true;
+					continue;
 				}
+				var layer = new SceneModel( _scene.SceneWorld, mesh, actor.Object.Transform );
+				layer.UseAnimGraph = false;
+				SBPreviewModel.Paint( layer, part );
+				actor.Layers.Add( layer );
 			}
 		}
 		_layers += actor.Layers.Count;
+	}
+
+	// Recordings name their graph. Older ones don't: use the one players have now, else the model's own.
+	string Usual()
+	{
+		if ( _usual is not null ) return _usual;
+		_usual = "";
+		foreach ( var body in Game.ActiveScene.GetAllComponents<PlayerController>() )
+		{
+			var graph = body.Renderer is null || !body.Renderer.IsValid() ? null : body.Renderer.Animation.Graph;
+			if ( graph is null ) continue;
+			_usual = graph.ResourcePath;
+			_graphs[_usual] = graph;
+			break;
+		}
+		return _usual;
+	}
+
+	Sandbox.Animation.Graph Graph( string path )
+	{
+		if ( path == "" || path.Length > 256 || path.Contains( ".." ) || path.Contains( ':' ) || path.StartsWith( "/" ) || !path.EndsWith( ".ag" ) ) return null;
+		if ( _graphs.ContainsKey( path ) ) return _graphs[path];
+		if ( _graphs.Count >= 16 ) return null;
+		var graph = FileSystem.Mounted.FileExists( path + "_c" ) || FileSystem.Mounted.FileExists( path ) ? Sandbox.Animation.Graph.Load( path ) : null;
+		if ( graph is not null && (!graph.IsValid || graph.IsError) ) graph = null;
+		return _graphs[path] = graph;
+	}
+
+	SBPoseState State( string text )
+	{
+		if ( _states.ContainsKey( text ) ) return _states[text];
+		if ( _states.Count >= 512 ) _states.Clear();
+		return _states[text] = SBPoseState.Read( text );
+	}
+
+	void Animate( SBPreviewModel model, SBPreviewDraw draw )
+	{
+		var from = State( draw.Text( 1 ) );
+		var to = draw.Text( 2 ) == "" ? from : State( draw.Text( 2 ) );
+		model.Apply( from, to, Math.Clamp( draw.Number( 3 ), 0, 1 ) );
 	}
 
 	bool Token( string value )
@@ -72,7 +120,7 @@ public sealed class SBPreviewModels
 	void Place( SBPreviewDraw draw, bool avatar )
 	{
 		var key = draw.Text( 0 );
-		if ( key.Length == 0 || key.Length > 96 || _count >= 64 ) return;
+		if ( key.Length == 0 || key.Length > 96 || _count >= 192 ) return;
 		var position = draw.Point( 2 );
 		var angles = draw.Point( 3 );
 		var scale = Scale( draw, 4 );
@@ -94,7 +142,7 @@ public sealed class SBPreviewModels
 		if ( mesh is null ) return;
 		var model = _models.ContainsKey( key ) ? _models[key] : null;
 		if ( model is not null && model.Used ) return;
-		if ( model is null || model.Mesh != mesh || avatar != (model.Rig is not null) || _reset.Contains( key ) )
+		if ( model is null || model.Mesh != mesh || avatar != (model.Rig is not null) )
 		{
 			if ( model is not null ) model.Release();
 			model = new SBPreviewModel( _scene, mesh, pose, avatar );
@@ -104,7 +152,12 @@ public sealed class SBPreviewModels
 		model.Used = true;
 		model.Step = 0f;
 		_count++;
-		if ( avatar ) Dress( model, draw.Text( 5 ) );
+		if ( !avatar ) return;
+		var path = draw.Text( 6 );
+		var graph = Graph( path );
+		if ( graph is null ) { path = Usual(); graph = path == "" ? null : _graphs[path]; }
+		model.Animate( graph, path );
+		Dress( model, draw.Text( 5 ) );
 	}
 
 	// Resolve dependencies, not recording semantics. The script supplies every pose, animation parameter and time step.
@@ -112,22 +165,26 @@ public sealed class SBPreviewModels
 	{
 		_count = 0;
 		_layers = 0;
-		_reset.Clear();
 		foreach ( var model in _models.Values ) model.Used = false;
-		foreach ( var draw in draws ) if ( draw.Name == "preview.advance" && draw.Float( 1 ) < 0f ) _reset.Add( draw.Text( 0 ) );
 		foreach ( var draw in draws ) if ( draw.Name == "preview.avatar" ) Place( draw, true );
 		foreach ( var draw in draws )
 		{
-			if ( draw.Name != "preview.advance" && draw.Name != "preview.pose" && draw.Name != "preview.param" ) continue;
+			if ( draw.Name != "preview.advance" && draw.Name != "preview.pose" && draw.Name != "preview.param" && draw.Name != "preview.animate" ) continue;
 			var key = draw.Text( 0 );
 			if ( !_models.ContainsKey( key ) ) continue;
 			var model = _models[key];
 			if ( !model.Used || model.Rig is null ) continue;
-			if ( draw.Name == "preview.advance" ) model.Step = Math.Clamp( draw.Float( 1 ), 0f, 0.25f );
+			if ( draw.Name == "preview.advance" )
+			{
+				if ( draw.Float( 1 ) < 0f ) model.Jump();
+				else model.Step = Math.Clamp( draw.Float( 1 ), 0f, 0.25f );
+			}
+			else if ( draw.Name == "preview.animate" ) Animate( model, draw );
 			else if ( Token( draw.Text( 1 ) ) && (draw.Name != "preview.pose" || draw.Text( 2 ).Contains( ',' ) || Token( draw.Text( 2 ) )) ) model.Parameter( draw );
 		}
 		foreach ( var model in _models.Values ) if ( model.Used && model.Rig is not null ) model.Update();
 		foreach ( var draw in draws ) if ( draw.Name == "preview.model" ) Place( draw, false );
+		foreach ( var draw in draws ) if ( draw.Name == "preview.paint" && _models.ContainsKey( draw.Text( 0 ) ) ) _models[draw.Text( 0 )].Tint( draw.Text( 1 ), draw.Text( 2 ) );
 		_expired.Clear();
 		foreach ( var pair in _models )
 		{
@@ -143,6 +200,8 @@ public sealed class SBPreviewModels
 		foreach ( var model in _models.Values ) model.Release();
 		_models.Clear();
 		_assets.Clear();
+		_graphs.Clear();
+		_states.Clear();
 		_fallback = null;
 		_scene = null;
 	}

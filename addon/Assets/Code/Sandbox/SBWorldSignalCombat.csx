@@ -151,4 +151,50 @@ public static class SBWorldSignalCombat
 		var box = mounted ? view.MountBounds( body ) : model is null || model.IsError ? go.GetLocalBounds() : gun is null ? model.Bounds : model.RenderBounds;
 		return SBWorldSignalSandbox.Point( field == "mins" ? box.Mins : box.Maxs );
 	}
+
+	static string Pack( string[] parts )
+	{
+		var text = "";
+		foreach ( var part in parts ) text = SBDataText.Call( "text.pack", new List<SBValue> { SBDataValue.Text( text ), SBDataValue.Text( part ) } ).Text;
+		return text;
+	}
+
+	static string Skin( ModelRenderer renderer ) => renderer is null || renderer.MaterialGroup is null || renderer.MaterialGroup == "default" || !SBPoseState.IsName( renderer.MaterialGroup ) ? "" : renderer.MaterialGroup;
+	static string Tint( ModelRenderer renderer ) => renderer is null || renderer.Tint == Color.White ? "" : renderer.Tint.Hex;
+
+	// Relative to the hand, so a replayed hand carries it exactly instead of it floating beside a slightly different pose.
+	public static string Held( SBWorldSignalSandbox view, Player player, BaseCombatWeapon gun )
+	{
+		var spawned = gun.WorldModel is not null && gun.WorldModel.IsValid();
+		var source = spawned ? gun.WorldModel : gun.WorldModelPrefab;
+		if ( source is null || !source.IsValid() ) return "";
+		var renderer = source.Components.Get<ModelRenderer>( FindMode.EverythingInSelfAndDescendants );
+		var path = renderer is null || renderer.Model is null || renderer.Model.IsError ? "" : SBWorldSignalSandbox.Asset( renderer.Model.ResourcePath ?? renderer.Model.Name );
+		if ( path == "" ) return "";
+		var bone = "hold_R";
+		var mesh = Transform.Zero;
+		var body = player.Components.Get<PlayerController>()?.Renderer;
+		// Walk up from the mesh to the bone. Measuring in the world instead would record the hand's own trembling.
+		var step = renderer.GameObject;
+		for ( int i = 0; i < 16 && step is not null; i++ )
+		{
+			var local = step == source && !spawned ? Transform.Zero : step.LocalTransform;
+			mesh = new Transform( local.Position + local.Rotation * (mesh.Position * local.Scale), local.Rotation * mesh.Rotation, local.Scale * mesh.Scale );
+			if ( step == source ) break;
+			step = step.Parent;
+		}
+		if ( spawned && source.Parent is not null && body?.Model is not null && body.Model.Bones.GetBone( source.Parent.Name ) is not null ) bone = source.Parent.Name;
+		return Pack( new string[] { SBWorldSignalSandbox.Point( mesh.Position ), SBWorldSignalScene.Angle( mesh.Rotation ), Skin( renderer ), SBObservation.Scale( mesh.Scale ), path, Tint( renderer ), bone } );
+	}
+
+	// Everything needed to draw a body once, in one read.
+	public static string Visual( SBWorldSignalSandbox view, GameObject go, SBLooseBody watched )
+	{
+		var path = Model( view, go, null, "path" );
+		var position = Model( view, go, null, "position" );
+		if ( path == "" || position == "" ) return "";
+		var renderer = go.Components.Get<ModelRenderer>( FindMode.EverythingInSelfAndDescendants );
+		return Pack( new string[] { position, Model( view, go, null, "rotation" ), Skin( renderer ), Model( view, go, null, "scaleRaw" ), path, Tint( renderer ),
+			SBWorldSignalSandbox.Number( Math.Round( watched is null ? RealTime.NowDouble : watched.Since, 3 ) ) } );
+	}
 }

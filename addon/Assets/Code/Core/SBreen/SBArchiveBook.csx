@@ -108,11 +108,11 @@ public sealed class SBArchiveBook
 	}
 
 	public string Save( long now, SBBuffers buffers, string title, string related, string target, double start, double end, string keys, string badge,
-		string group = "", string fields = "", string events = "" )
+		string group = "", string fields = "", string events = "", string map = "" )
 	{
 		if ( _limit == 0 || Pending ) return "";
 		var row = new SBArchiveEntry { Id = "a" + Guid.NewGuid().ToString().Replace( "-", "" ), Title = title, Event = related,
-			Target = target, Start = start, End = end, Created = now, Badge = badge };
+			Target = target, Start = start, End = end, Created = now, Badge = badge, Map = SBArchiveEntry.ValidMap( map ) ? map : "" };
 		if ( !row.Describe( group, fields, events ) ) return "";
 		var text = SBArchiveSnapshot.Encode( buffers, row, keys );
 		if ( text is null || text.Length > _megabytes * MiB ) return "";

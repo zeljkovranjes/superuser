@@ -168,6 +168,8 @@ public static class SBStudioChoices
 		if ( key == "format" && name.StartsWith( "ui." ) ) return name == "ui.html" ? "html markdown plain" : "html markdown";
 		if ( key == "tone" && name.StartsWith( "editor." ) ) return "normal primary muted mono active disabled";
 		if ( key == "tone" && name.StartsWith( "preview." ) ) return "primary danger";
+		if ( name == "preview.paint" && key == "tint" ) return "game.colours";
+		if ( name == "preview.animate" || name == "preview.paint" || name == "preview.avatar" && key == "graph" ) return Free;
 		if ( key == "scope" && name.StartsWith( "styles." ) ) return "rank player preset";
 		if ( key == "size" && name.StartsWith( "ui." ) ) return "sm md lg full";
 		if ( key == "stat" && name.EndsWith( ".movement" ) ) return "walk run crouch jump acceleration deceleration" + (name == "game.movement" ? " speed horizontal vx vy vz" : "");
@@ -308,8 +310,8 @@ public static class SBStudioChoices
 			case "scene.model": return "path source position rotation scale mins maxs";
 			case "scene.bounds": return "mins maxs";
 			case "scene.visual": return "kind class object prefab active";
-			case "observe.read": return "body maxHealth position rotation appearance scale scaleRaw clothing weapon weaponModel weaponPosition weaponRotation weaponScale weaponScaleRaw weaponRelative weaponHold tool held beam pulling beamStart contact";
-			case "observe.entity": return "name owner player prop model position rotation scale scaleRaw velocity mins maxs modelPosition modelRotation modelScale modelScaleRaw thrown";
+			case "observe.read": return "body maxHealth position rotation facing graph animation outfit appearance scale scaleRaw clothing weapon weaponModel weaponPosition weaponRotation weaponScale weaponScaleRaw weaponRelative weaponVisual weaponHold tool held beam pulling beamStart contact";
+			case "observe.entity": return "name owner player prop model position rotation scale scaleRaw velocity mins maxs modelPosition modelRotation modelScale modelScaleRaw thrown visual";
 			case "observe.detail": return "eye angles damage mins maxs shot weapon bone pelletIndex";
 			case "evidence.field": return "category target name at summary details actor status note reviewer clip screenshot banned";
 		}

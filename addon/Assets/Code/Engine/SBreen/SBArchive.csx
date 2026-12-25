@@ -103,7 +103,7 @@ public sealed class SBArchive
 		if ( _script.Program.PreviewSource == "" || !_views.Allow( "module", RealTime.NowDouble, 1 ) ) return false;
 		foreach ( var item in _outgoing ) if ( item.Viewer == viewer ) return false;
 		if ( _outgoing.Count >= 3 ) return false;
-		var text = SBArchiveWire.Encode( _script.Program.Id, _script.Permission, _script.Program.PreviewSource, entry, Book.Payload( entry, now ), offset, cue );
+		var text = SBArchiveWire.Encode( _script.Program.Id, _script.Permission, _script.Program.PreviewSource, entry, Book.Payload( entry, now ), offset, cue, SuperuserReplayMap.Fingerprint( host.Scene ) );
 		if ( text is null ) return false;
 		if ( Connection.Local is not null && viewer.Id == Connection.Local.Id ) return SBArchiveTransfer.Show( host.Scene, text );
 		_outgoing.Add( new SBArchiveTransfer { Viewer = viewer, Permission = _script.Permission, Gate = _script.Gate, Entry = entry, Payload = text } );
@@ -132,7 +132,7 @@ public sealed class SBArchive
 			if ( !allowed || target != "" && _state.Vanish.IsVanished( target ) ) return SBDataValue.Text( "" );
 			var id = Book.Save( now, buffers, args[0].Text, args[1].Text, target, SuperuserArgumentParser.ReadNumber( args[3].Text ),
 				SuperuserArgumentParser.ReadNumber( args[4].Text ), args[5].Text, args.Count > 6 ? args[6].Text : "", args.Count > 7 ? args[7].Text : "",
-				args.Count > 8 ? args[8].Text : "", args.Count > 9 ? args[9].Text : "" );
+				args.Count > 8 ? args[8].Text : "", args.Count > 9 ? args[9].Text : "", SuperuserReplayMap.Key( host.Scene ) );
 			if ( id != "" ) Changed();
 			return SBDataValue.Text( id );
 		}

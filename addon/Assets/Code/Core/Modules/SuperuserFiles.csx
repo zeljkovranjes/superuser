@@ -397,10 +397,12 @@ core/sbreen/sbmenuentry
 core/sbreen/sbmenufield
 core/sbreen/sbmenuguard
 core/sbreen/sbmotioncatalog
+core/sbreen/sbmotionpath
 core/sbreen/sbnode
 core/sbreen/sbnoise
 core/sbreen/sbnoisecatalog
 core/sbreen/sbobservationcatalog
+core/sbreen/sboutfitpart
 core/sbreen/sbpagebundle
 core/sbreen/sbpalette
 core/sbreen/sbpalettecatalog
@@ -414,9 +416,11 @@ core/sbreen/sbpeerpulsesession
 core/sbreen/sbpickeritem
 core/sbreen/sbpickerrun
 core/sbreen/sbpickerspec
+core/sbreen/sbposestate
 core/sbreen/sbpreviewcatalog
 core/sbreen/sbpreviewdraw
 core/sbreen/sbpreviewrun
+core/sbreen/sbpreviewworld
 core/sbreen/sbprogram
 core/sbreen/sbpublicaccess
 core/sbreen/sbpubliccache
@@ -493,6 +497,7 @@ core/sbreen/sbstudiosnippet
 core/sbreen/sbstudiosource
 core/sbreen/sbstylebook
 core/sbreen/sbsurfacecatalog
+core/sbreen/sbsurvey
 core/sbreen/sbsynccache
 core/sbreen/sbsyncfeed
 core/sbreen/sbsyncview
@@ -510,6 +515,7 @@ core/sbreen/sbtoken
 core/sbreen/sbtrainingcatalog
 core/sbreen/sbtrainingwire
 core/sbreen/sbtrustedlist
+core/sbreen/sbturn
 core/sbreen/sbupdates
 core/sbreen/sbvalue
 core/sbreen/sbview
@@ -807,6 +813,7 @@ engine/sbreen/sbstudioinventoryclient
 engine/sbreen/sbstyles
 engine/sbreen/sbsubscription
 engine/sbreen/sbsubscriptions
+engine/sbreen/sbsurveyscan
 engine/sbreen/sbsyncclient
 engine/sbreen/sbsynchost
 engine/sbreen/sbtablequery
@@ -885,6 +892,8 @@ sandbox/sbgameweld
 sandbox/sbhudsandbox
 sandbox/sbhudvisibility
 sandbox/sbleasespace
+sandbox/sbloosebody
+sandbox/sbloosewatch
 sandbox/sbmenuinventorysandbox
 sandbox/sbmenuprops
 sandbox/sbmenusandbox
@@ -1250,6 +1259,7 @@ ui/sbreen/sbpreview
 ui/sbreen/sbpreviewcanvas
 ui/sbreen/sbpreviewcontrol
 ui/sbreen/sbpreviewink
+ui/sbreen/sbpreviewscenery
 ui/sbreen/sbreadercontent
 ui/sbreen/sbreaderdomain
 ui/sbreen/sbreadereditor
@@ -1324,6 +1334,7 @@ ui/sbreen/sbstyleinput
 ui/sbreen/sbstyleinputhints
 ui/sbreen/sbstyleinputmenu
 ui/sbreen/sbstyleinputtools
+ui/sbreen/sbsurveymesh
 ui/sbreen/sbtagmarker
 ui/sbreen/sbtagscreen
 ui/sbreen/sbtint

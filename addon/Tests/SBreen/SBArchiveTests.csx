@@ -170,7 +170,7 @@ public static class SBArchiveTests
 		var broad = new SBBuffers( true );
 		broad.Call( "buffer.spatial", new List<SBValue> { pattern, Int( 1 ) }, 7 );
 		Push( broad, "a0:point", 7, Text( "1:x;5:3,4,0;" ), 256 );
-		for ( int i = 1; i < 256; i++ ) Push( broad, "padding" + i, 7, Int( 1 ), 256 );
+		for ( int i = 1; i < SBBuffers.MaxSlots / 256; i++ ) Push( broad, "padding" + i, 7, Int( 1 ), 256 );
 		for ( int i = 0; i < 4; i++ ) broad.Call( "buffer.near", query, 8 );
 		if ( broad.Call( "buffer.near", query, 8 ).Text != "" || broad.Call( "buffer.near", query, 9 ).Text != "a0:point" ) failed.Add( "A full spatial scan escaped its budget or failed to refill." );
 	}

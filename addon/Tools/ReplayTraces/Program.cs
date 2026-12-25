@@ -24,7 +24,7 @@ provider.Version = "1.0.0";
 Check( SBHooks.Problem( module, provider.Id, provider ) != "", "Obsolete provider accepted" );
 var host = new TraceHost( module ) { Prop = "held", Weapon = "pistol" };
 host.Settings["checks"] = Text( "rapid, speed" );
-for ( int i = 0; i <= 360; i++ )
+for ( int i = 0; i <= 361; i++ )
 {
 	double t = i / 10.0;
 	host.Pose( t, Subject );
@@ -84,8 +84,8 @@ Frame( "seek", 30.05 ); Frame( "aim", 1 ); Frame( "bounds", 1 );
 var actor = Draw( "avatar" );
 Check( actor.Point( 2 ).X( 0 ) == 5 && Math.Abs( actor.Point( 3 ).Y( 0 ) ) == 180, "Angle wrapped the long way or body jittered" );
 Check( actor.Scale( 4 ).All( axis => Math.Abs( axis - 1.234567 ) < 1e-8 ) && actor.Text( 5 ) == "models/hat.vmdl;models/shirt.vmdl", "Lost scale or clothing" );
-Check( run.Draws.Any( d => d.Name == "preview.param" && d.Text( 1 ) == "duck" && d.Number( 2 ) == 0.5 ), "Duck transition" );
-Check( run.Draws.Any( d => d.Name == "preview.model" && d.Text( 1 ) == "models/gun.vmdl" && d.Point( 2 ).X( 0 ) == 5 ), "Equipped weapon" );
+Check( Math.Abs( actor.Point( 3 ).Y( 0 ) ) == 180 && run.Draws.Any( d => d.Name == "preview.animate" && d.Text( 0 ) == actor.Text( 0 ) && d.Text( 1 ) == "holdtype:pistol" && d.Text( 2 ).Contains( "duck=1" ) && Math.Abs( d.Number( 3 ) - 0.5 ) < 0.01 ), "Animation blend" );
+Check( run.Draws.Any( d => d.Name == "preview.model" && d.Text( 1 ) == "models/gun.vmdl" && d.Text( 2 ) == "1,2,3" && d.Text( 6 ) == "hold_R" ), "Equipped weapon" );
 Check( run.Draws.Any( d => d.Name == "preview.model" && d.Text( 0 ) == "p:held" && d.Point( 2 ).X( 0 ) == 35 && d.Text( 4 ) == "2,2,2" ), "Held prop interpolation" );
 Check( run.Draws.Any( d => d.Name == "preview.beam" && d.Point( 0 ).X( 0 ) == 5 && d.Point( 1 ).X( 0 ) == 35 ), "Interpolated grip beam" );
 Check( run.Draws.Any( d => d.Name == "preview.beam" && d.Text( 0 ) == "0,0,60" && d.Text( 1 ) == "100,0,60" )
@@ -133,7 +133,7 @@ Check( sparse.Rejections.Count == 1 && sparse.Saved.Single().Entry.Badge == "Man
 var minimal = sparse.Open( sparse.Saved.Single().Entry );
 Check( minimal.Frame( 0, "", 0 ) && minimal.Draws.Any( d => d.Name == "preview.avatar" ) && !minimal.Draws.Any( d => d.Name == "preview.line" ), "Fabricated optional observations" );
 var fallback = minimal.Draws.Single( d => d.Name == "preview.avatar" );
-Check( fallback.Text( 1 ) == "models/citizen/citizen.vmdl" && fallback.Text( 4 ) == "1.234567,1.234567,1.234567" && fallback.Text( 5 ) == "", "Custom-body fallback" );
+Check( fallback.Text( 1 ) == "workshop/custom.vmdl" && fallback.Text( 4 ) == "1.234567,1.234567,1.234567" && fallback.Text( 5 ) == "", "Custom-body fallback" );
 Check( !minimal.Draws.Any( d => d.Name == "preview.pose" || d.Name == "preview.param" && d.Text( 1 ) is "move_x" or "duck" or "b_grounded" ), "Missing motion fields became observations" );
 Check( minimal.Frame( 0, "camera", 0 ) && minimal.Draws.Any( d => d.Name == "preview.label" && d.Text( 0 ).Contains( "Eye unavailable" ) ), "Invented eye position" );
 minimal.Close();
@@ -142,8 +142,8 @@ sparse.Command( "purgeall", Bool( false ) ); Check( Payloads( sparse ) == 1, "Sk
 sparse.Command( "purgeall", Bool( true ) ); Check( Payloads( sparse ) == 0, "Confirmed purge omitted" );
 host.Settings["quota"] = Int( 1 );
 host.Event( "setting.changed", Text( "replaysystem.quota" ) );
-for ( int i = 0; i < 14; i++ ) host.Command( "record", Subject );
-for ( int i = 0; i < 7; i++ ) host.Tick( 42 + i / 10.0 );
+for ( int i = 0; i < 40; i++ ) host.Command( "record", Subject );
+for ( int i = 0; i < 40; i++ ) host.Tick( 42 + i / 10.0 );
 Check( host.Book.Rows.Sum( e => e.Bytes ) <= 1048576 && host.Book.Rows.Count < host.Saved.Count
 	&& Payloads( host ) == host.Book.Rows.Count && host.Book.Rows.SequenceEqual( host.Saved.TakeLast( host.Book.Rows.Count ).Select( s => s.Entry ) ), "Byte quota did not evict FIFO" );
 host.Settings["days"] = Int( 3 ); host.Settings["count"] = Int( 1 );
@@ -171,7 +171,7 @@ signals.Event( "combat.died", Nearby, Text( Subject.Text ) );
 signals.Event( "observe.spawn", Subject, Int( 2 ) );
 signals.Event( "observe.spawn", Subject, Int( 1 ) );
 for ( int i = 0; i < 3; i++ ) signals.Event( "observe.tool", Subject, Text( "paint" ) );
-for ( int i = 0; i < 4; i++ ) signals.Tick( 36 + i / 10.0 );
+for ( int i = 0; i < 8; i++ ) signals.Tick( 36 + i / 10.0 );
 Check( signals.Saved.Select( s => s.Entry.Badge ).SequenceEqual( new[] { "Physgun", "Report", "Damage", "Kill", "Prop kill", "Spawn burst", "Tool burst" } ), "Wrong trigger classification or repeated grip" );
 signals.Command( "deleteclip", Text( signals.Saved[3].Entry.Id ) );
 Check( Payloads( signals ) == 6 && !signals.Book.Rows.Any( r => r.Id == signals.Saved[3].Entry.Id ), "Single delete removed wrong payload" );

@@ -5,6 +5,7 @@ public sealed class SBMotion
 	SuperuserHost _host;
 	SBMotionFeed _feed;
 	SBMotionSight _sight;
+	SBSurveyScan _survey;
 	SBMotionChannel _channel;
 	SBMotionPeers _peers;
 	bool _sampling;
@@ -27,7 +28,7 @@ public sealed class SBMotion
 			if ( name.StartsWith( "peers." ) || name == "events.peers.request" ) _peers ??= new SBMotionPeers( script );
 			if ( name == "clock.frame" || name == "clock.fixed" ) _sampling = true;
 			if ( name == "motion.read" || name == "motion.samples" || name == "motion.at" || name == "motion.position" || name == "motion.pitch" || name == "motion.yaw"
-				|| name == "motion.grounded" || name == "motion.finite" || name == "motion.contactAt" || name == "motion.nearest" ) _poses = true;
+				|| name == "motion.grounded" || name == "motion.finite" || name == "motion.contactAt" || name == "motion.nearest" || name == "motion.path" ) _poses = true;
 		}
 	}
 
@@ -199,6 +200,13 @@ public sealed class SBMotion
 			if ( name == "views.poll" ) return SBDataValue.Text( _channel.Poll( target ) );
 			return SBDataValue.Bool( _channel.Marker( target, args ) );
 		}
+		if ( name == "sight.survey" || name == "sight.outline" )
+		{
+			_survey ??= new SBSurveyScan();
+			if ( name == "sight.survey" ) return SBDataValue.Int( host is null ? 0 : !Scan() ? -1 : _survey.Collect( host.Scene, SBGeometry.Single( args[0].Text ), Read( args[1] ) ) );
+			var row = SuperuserArgumentParser.ReadInteger( args[0].Text );
+			return SBDataValue.Text( _survey.Rows is null || row < 0 || row >= _survey.Rows.Count ? "" : _survey.Rows[(int)row] );
+		}
 		if ( name.StartsWith( "sight." ) )
 		{
 			_sight ??= new SBMotionSight( _script );
@@ -231,6 +239,7 @@ public sealed class SBMotion
 			var track = _feed is null || !_feed.IsValid() ? null : _feed.Track( player, body );
 			if ( track is null ) return Missing( name );
 			if ( name == "motion.samples" ) return SBDataValue.Int( track.Count );
+			if ( name == "motion.path" ) return SBDataValue.Text( track.Path( Read( args[1] ) ) );
 			if ( name == "motion.at" ) return SBDataValue.Number( track.TimeAt( SuperuserArgumentParser.ReadInteger( args[1].Text ) ) );
 			if ( name == "motion.nearest" || name == "motion.contactAt" ) return SBDataValue.Number( Scan() ? track.Distance( args, name == "motion.contactAt" ) : -1 );
 			return track.Sample( name, Read( args[1] ) );

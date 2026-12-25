@@ -77,6 +77,54 @@ public sealed class SBObservation
 		return path.EndsWith( ".vmdl" ) ? path : "";
 	}
 
+	// The values the game itself gave the graph, not an estimate from movement. Zero and one-frame triggers are left out.
+	static string Animation( SkinnedModelRenderer skin )
+	{
+		var graph = skin.Animation.Graph;
+		if ( graph is null || !skin.Animation.IsValid ) return "";
+		var values = skin.Animation.Parameters;
+		var text = new StringBuilder();
+		var count = 0;
+		foreach ( var item in graph.Parameters )
+		{
+			var name = item.Name;
+			if ( ++count > SBPoseState.Maximum ) break;
+			if ( !SBPoseState.IsName( name ) || SBPoseState.IsPulse( name ) ) continue;
+			var part = "";
+			if ( item.Options.Any() ) { if ( values.TryGetString( name, out var word ) && word is not null && SBPoseState.IsName( word ) ) part = name + ":" + word; }
+			else if ( values.TryGetFloat( name, out var number ) ) part = SBPoseState.Number( name, number );
+			if ( part == "" || text.Length + part.Length + 1 > SBVm.MaximumText ) continue;
+			text.Append( text.Length == 0 ? "" : ";" ).Append( part );
+		}
+		return text.ToString();
+	}
+
+	static string Part( ModelRenderer mesh )
+	{
+		var path = ModelPath( mesh.Model );
+		return path == "" ? "" : SBOutfitPart.Write( path, mesh.BodyGroups.ToString(), mesh.MaterialGroup ?? "", mesh.Tint == Color.White ? "" : mesh.Tint.Hex );
+	}
+
+	// The body first, then every visible mesh that follows its skeleton: clothes, and a model an addon put over the body.
+	static string Outfit( SuperuserHost host, SkinnedModelRenderer skin )
+	{
+		var list = Part( skin );
+		if ( list == "" ) return "";
+		var seen = 0;
+		var count = 1;
+		foreach ( var child in skin.GameObject.Children )
+		{
+			if ( ++seen > 256 || count >= SBOutfitPart.Maximum ) break;
+			var mesh = child.Components.Get<SkinnedModelRenderer>();
+			if ( mesh is null || !mesh.Active || mesh.BoneMergeTarget != skin || !Visible( host, child ) ) continue;
+			var part = Part( mesh );
+			if ( part == "" || list.Length + part.Length + 1 > SBVm.MaximumText ) continue;
+			list += ";" + part;
+			count++;
+		}
+		return list;
+	}
+
 	// Read only the visible renderer and its directly attached, bone-merged garments. Never serialize account wardrobe data.
 	public static string Appearance( SBInstance script, SBValue target, string field )
 	{
@@ -104,6 +152,10 @@ public sealed class SBObservation
 		if ( !rendered ) return "";
 		if ( field == "appearance" ) return ModelPath( renderer.Model );
 		if ( renderer is not SkinnedModelRenderer skin ) return "";
+		if ( field == "facing" ) return skin.WorldRotation.Forward.IsFinite ? SuperuserArgumentParser.Format( Math.Round( skin.WorldRotation.Angles().yaw, 2 ) ) : "";
+		if ( field == "graph" ) return skin.Animation.Graph is null ? "" : skin.Animation.Graph.ResourcePath;
+		if ( field == "animation" ) return Animation( skin );
+		if ( field == "outfit" ) return Outfit( host, skin );
 		var list = "";
 		var seen = 0;
 		var count = 0;
