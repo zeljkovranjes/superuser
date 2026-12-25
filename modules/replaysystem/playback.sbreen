@@ -26,6 +26,7 @@ on("preview.frame")(delta,action,value) {
     preview.order(actor);
     let mapKey=preview.get("mapKey");
     preview.scenery(mapKey);
+    preview.survey("outline");
     let hidden=preview.get("hidden")=="true";
     if preview.pressed("h") { hidden=!hidden; preview.set("hidden",hidden); }
     if action=="collapse" { preview.set("collapsed",preview.get("collapsed")!="true"); }
@@ -92,7 +93,11 @@ on("preview.frame")(delta,action,value) {
         preview.icon("aim","eye","Aim Forensics",preview.get("aim")=="1");
         preview.icon("bounds","frame","Hitboxes · recorded target bounds",preview.get("bounds")=="1");
         preview.exit("Exit replay");
+        let place=archive.map();
         if mapKey=="" { preview.label("Current map"); }
+        if place=="loading" { preview.label("Loading the map…"); }
+        if place=="survey" { preview.label("This map isn't on your computer · showing its outline"); }
+        if place=="none" { preview.label("This map isn't on your computer"); }
     }
     if mode!=2 { return; }
     let point=preview.get("camera");

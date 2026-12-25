@@ -1,21 +1,69 @@
 on("preview.stream")(key) {
     let at=text.number(preview.get("time"));
-    if text.contains(key,":shots") {
-        if preview.get("legacy")=="true" && preview.get("hidden")!="true" {
-            let id=archive.current();
-            let end=archive.end(id);
-            if archive.count(key)>32 { end=math.max(archive.time(key,31),at); }
-            preview.each(key,archive.start(id),end);
-        } else { preview.each(key,at-text.number(preview.get("fade")),at); }
+    // Shots, weapons, props and beams.
+    if !text.contains(key,":pose") {
+        if text.contains(key,":shots") {
+            if preview.get("legacy")=="true" && preview.get("hidden")!="true" {
+                let id=archive.current();
+                let end=archive.end(id);
+                if archive.count(key)>32 { end=math.max(archive.time(key,31),at); }
+                preview.each(key,archive.start(id),end);
+            } else { preview.each(key,at-text.number(preview.get("fade")),at); }
+            return;
+        }
+        if text.contains(key,":arc") {
+            preview.each(key,at-text.number(preview.get("fade")),at); return;
+        }
+        let beam=text.contains(key,":beam");
+        let gun=text.contains(key,":gun");
+        if !beam && !gun && text.slice(key,0,2)!="p:" { return; }
+        let i=archive.index(key,at);
+        // A still thing is stored now and then, with the time it last moved. It can have been here before its first row.
+        let early=i<0;
+        if early { i=0; }
+        let a=archive.at(key,i); let b=archive.at(key,i+1);
+        if a=="" { return; }
+        let start=archive.time(key,i);
+        if gun && text.part(a,6)!="" {
+            let actor=text.replace(key,":gun",":pose");
+            if preview.get("cameraMode")=="0" && actor==preview.get("subject") { return; }
+            preview.model(key,text.part(a,4),text.part(a,0),text.part(a,1),text.part(a,3),actor,text.part(a,6));
+            preview.paint(key,text.part(a,5),text.part(a,2));
+            return;
+        }
+        let since=text.part(a,6);
+        if early && (since=="" || text.number(since)>at) { return; }
+        let span=archive.time(key,i+1)-start;
+        if beam && at-start>0.5 { return; }
+        // Clips from before 1.1.0 have no resting time. They stored each prop only now and then.
+        if !beam && since=="" && at-start>3 && (span<=0 || span>6) { return; }
+        let mix=0.0;
+        if b!="" && span>0 && text.part(a,2)==text.part(b,2) {
+            // It rested, then moved: the movement belongs to the last step only.
+            let rest=0.0;
+            if since!="" && start-text.number(since)>0.15 { rest=math.max(0,span-0.12); }
+            if span-rest<=1 { mix=math.saturate((at-start-rest)/(span-rest)); }
+        } else { b=a; }
+        let u=text.part(a,0); let v=text.part(b,0);
+        if u=="" { return; }
+        if v=="" { v=u; mix=0; }
+        let pos=space.point(math.lerp(space.x(u),space.x(v),mix),math.lerp(space.y(u),space.y(v),mix),math.lerp(space.z(u),space.z(v),mix));
+        u=text.part(a,1); v=text.part(b,1);
+        if u=="" { return; }
+        if v=="" { v=u; }
+        if beam {
+            let tip=space.point(math.lerp(space.x(u),space.x(v),mix),math.lerp(space.y(u),space.y(v),mix),math.lerp(space.z(u),space.z(v),mix));
+            preview.beam(pos,tip,"#68d6ff",2); preview.dot(tip,3,"#baf7ff"); return;
+        }
+        let scale=text.part(a,3);
+        if scale=="" { return; }
+        let turn=space.turn(u,v,mix);
+        if gun && text.part(a,5)=="true" { preview.model(key,text.part(a,4),pos,turn,scale,text.replace(key,":gun",":pose"),"hold_R"); return; }
+        preview.model(key,text.part(a,4),pos,turn,scale);
+        if since!="" { preview.paint(key,text.part(a,5),text.part(a,2)); }
         return;
     }
-    if text.contains(key,":arc") {
-        preview.each(key,at-text.number(preview.get("fade")),at); return;
-    }
-    let body=text.contains(key,":pose");
-    let beam=text.contains(key,":beam");
-    let gun=text.contains(key,":gun");
-    if !body && !beam && !gun && text.slice(key,0,2)!="p:" { return; }
+    // Players.
     let subject=key==preview.get("subject");
     let i=archive.index(key,at);
     if i<0 {
@@ -26,7 +74,13 @@ on("preview.stream")(key) {
     if a=="" { return; }
     let start=archive.time(key,i);
     let span=archive.time(key,i+1)-start;
-    if !subject && at-start>0.5 && (span<=0 || span>1) { return; }
+    // A dead player has no body on the server until the next life.
+    let down=text.replace(key,":pose",":down");
+    let died=archive.index(down,at);
+    let fallen=0.0;
+    if died>=0 && archive.time(down,died)>=start-0.15 { fallen=math.clamp(at-archive.time(down,died),0.001,99); }
+    let late=at-start>0.5 && (span<=0 || span>1);
+    if !subject && ((late && fallen==0) || fallen>8) { return; }
     let mix=0.0;
     if b!="" && span>0 && span<=1 && text.part(a,2)==text.part(b,2) {
         mix=math.saturate((at-start)/span);
@@ -34,19 +88,23 @@ on("preview.stream")(key) {
     let u=text.part(a,0); let v=text.part(b,0);
     if u=="" { return; }
     if v=="" { v=u; mix=0; }
-    let pos=space.point(math.lerp(space.x(u),space.x(v),mix),math.lerp(space.y(u),space.y(v),mix),math.lerp(space.z(u),space.z(v),mix));
+    let feet=space.point(math.lerp(space.x(u),space.x(v),mix),math.lerp(space.y(u),space.y(v),mix),math.lerp(space.z(u),space.z(v),mix));
+    let pos=feet;
     u=text.part(a,1); v=text.part(b,1);
     if u=="" { return; }
     if v=="" { v=u; }
-    if beam {
-        let tip=space.point(math.lerp(space.x(u),space.x(v),mix),math.lerp(space.y(u),space.y(v),mix),math.lerp(space.z(u),space.z(v),mix));
-        preview.beam(pos,tip,"#68d6ff",2); preview.dot(tip,3,"#baf7ff"); return;
-    }
     // The IEEE remainder gives the shortest signed arc even across ±180°.
-    let pitch=space.x(u); let yaw=space.y(u); let roll=space.z(u);
+    let pitch=space.x(u); let yaw=space.y(u);
     pitch=pitch+mix*math.remainder(space.x(v)-pitch,360);
     yaw=yaw+mix*math.remainder(space.y(v)-yaw,360);
-    roll=roll+mix*math.remainder(space.z(v)-roll,360);
+    // The steps between two samples, when the clip has them.
+    let fine="";
+    if fallen==0 && b!=a { fine=archive.motion(key,13,at); }
+    if fine!="" {
+        pos=text.part(fine,0);
+        let view=text.part(fine,1);
+        pitch=space.x(view); yaw=space.y(view);
+    }
     let scale=text.part(a,3);
     let hud=subject && preview.get("hidden")!="true";
     // Raw axis ratios can have more digits than a world point.
@@ -68,49 +126,98 @@ on("preview.stream")(key) {
         }
         let detail="Ping "+ping+"   Weapon "+weapon+"   Scale "+size;
         preview.card("collapse",archive.title(id),target,text.part(row,0),archive.badge(id),preview.get("tone"),detail,preview.get("collapsed")=="true");
+        if fallen>0 { preview.label("Dead"); }
     }
-    if scale=="" {
-        if !body { return; }
-        // Only the display rig needs a size. No scale was recorded.
-        scale="1,1,1";
-    }
-    if !body {
-        let rot=space.point(pitch,yaw,roll);
-        let model=text.part(a,4);
-        if gun && text.part(a,5)=="true" { preview.model(key,model,pos,rot,scale,text.replace(key,":gun",":pose"),"hold_R"); }
-        else { preview.model(key,model,pos,rot,scale); }
-        return;
-    }
+    // Only the display rig needs a size. No scale was recorded.
+    if scale=="" { scale="1,1,1"; }
     let r=math.rad(yaw); let tilt=math.rad(pitch);
     let dx=math.cos(r); let dy=math.sin(r);
-    let aim=space.point(math.cos(tilt)*dx,math.cos(tilt)*dy,-math.sin(tilt));
     let eye=text.part(a,8);
     let cam=preview.get("cameraMode");
     if subject && (cam!="2" || preview.get("camera")=="") {
         u=eye; v=text.part(b,8);
-        let point="";
-        if cam=="0" && u!="" && v!="" {
-            point=space.point(math.lerp(space.x(u),space.x(v),mix),math.lerp(space.y(u),space.y(v),mix),math.lerp(space.z(u),space.z(v),mix));
+        let point=""; let angle=pitch;
+        if cam=="0" && u!="" && v!="" && fallen==0 {
+            // The eyes sit at their sampled height, on top of where the feet are right now.
+            point=space.point(space.x(pos)-space.x(feet)+math.lerp(space.x(u),space.x(v),mix),space.y(pos)-space.y(feet)+math.lerp(space.y(u),space.y(v),mix),space.z(pos)-space.z(feet)+math.lerp(space.z(u),space.z(v),mix));
         } else {
-            if cam=="0" && hud { preview.label("Eye unavailable · showing third person"); }
+            if cam=="0" && hud && fallen==0 { preview.label("Eye unavailable · showing third person"); }
             cam="1";
             // Frame the whole rig above the dock, even when looking straight up or down.
             let height=math.max(0.1,math.abs(text.number(vertical,1)));
             point=space.point(space.x(pos)-dx*174*height,space.y(pos)-dy*174*height,space.z(pos)+65*height);
-            pitch=12;
+            point=preview.clear(space.point(space.x(pos),space.y(pos),space.z(pos)+60*height),point);
+            angle=12;
         }
-        preview.camera(point,pitch,yaw,78);
-        preview.set("camera",point); preview.set("pitch",pitch); preview.set("yaw",yaw);
-        if cam=="0" { return; }
+        preview.camera(point,angle,yaw,78);
+        preview.set("camera",point); preview.set("pitch",angle); preview.set("yaw",yaw);
+        if cam=="0" {
+            // What the player held, at the lower right of the view.
+            let hand=text.replace(key,":pose",":gun");
+            let h=archive.index(hand,at);
+            if h<0 { h=0; }
+            let item=archive.at(hand,h);
+            if text.part(item,6)!="" {
+                let flat=34*math.cos(tilt)-11*math.sin(tilt);
+                let place=space.point(space.x(point)+flat*dx+12*dy,space.y(point)+flat*dy-12*dx,space.z(point)-34*math.sin(tilt)-11*math.cos(tilt));
+                preview.model(hand,text.part(item,4),place,space.point(pitch,yaw,0),text.part(item,3));
+                preview.paint(hand,text.part(item,5),text.part(item,2));
+            }
+            return;
+        }
     }
     let look=text.replace(key,":pose",":look");
-    let appearance=archive.index(look,at);
-    if appearance<0 { appearance=0; }
-    let outfit=archive.at(look,appearance);
-    let rig=text.part(outfit,0);
-    if rig!="models/citizen/citizen.vmdl" && rig!="models/citizen_human/human.vmdl" { rig="models/citizen/citizen.vmdl"; }
-    preview.avatar(key,rig,pos,space.point(0,yaw,0),scale,text.part(outfit,1));
+    let worn=archive.index(look,at);
+    if worn<0 { worn=0; }
+    let outfit=archive.at(look,worn);
+    // The body turns after the eyes, not with them.
+    let facing=yaw;
+    u=text.part(a,14); v=text.part(b,14);
+    if u!="" && v!="" { facing=text.number(u); facing=facing+mix*math.remainder(text.number(v)-facing,360); }
+    let lean=0.0;
+    if fallen>0 {
+        let fall=math.saturate(fallen*2.2);
+        lean=-88*fall;
+        pos=space.point(space.x(pos),space.y(pos),space.z(pos)+6*fall);
+    }
+    preview.avatar(key,text.part(outfit,0),pos,space.point(lean,facing,0),scale,text.part(outfit,1),text.part(outfit,2));
+    let step=text.number(preview.get("step"));
+    if late || fallen>0.6 {
+        if hud && fallen==0 { preview.label("Last observed pose"); }
+        preview.advance(key,0);
+    } else { preview.advance(key,step); }
+    let fire=text.replace(key,":pose",":fire");
+    let shot=archive.index(fire,at);
+    let anim=text.replace(key,":pose",":anim");
+    if archive.count(anim)>0 {
+        let k=archive.index(anim,at);
+        if k<0 { k=0; }
+        let one=archive.at(anim,k); let two=archive.at(anim,k+1);
+        let blend=0.0;
+        if two!="" {
+            // A state holds until the step which changed it.
+            let ends=archive.time(anim,k+1);
+            let began=math.max(archive.time(anim,k),ends-0.12);
+            if ends>began { blend=math.saturate((at-began)/(ends-began)); }
+        }
+        preview.animate(key,text.part(one,0),text.part(two,0),blend);
+        if step<=0 { return; }
+        // One-frame triggers, on the frame they happened.
+        let from=at-step;
+        if shot>=0 && archive.time(fire,shot)>from { preview.param(key,"b_attack",1); }
+        let load=text.replace(key,":pose",":reload");
+        let filled=archive.index(load,at);
+        if filled>=0 && archive.time(load,filled)>from { preview.param(key,"b_reload",1); }
+        if i>0 && start>from {
+            let before=archive.at(key,i-1);
+            if text.part(before,6)=="true" && text.part(a,6)=="false" && space.z(text.part(a,4))>50 { preview.param(key,"b_jump",1); }
+            if text.part(before,11)!=text.part(a,11) && text.part(a,11)!="" { preview.param(key,"b_deploy",1); }
+        }
+        return;
+    }
+    // Clips from before 1.1.0 have no animation. Rebuild it from what was seen.
     if eye!="" {
+        let aim=space.point(math.cos(tilt)*dx,math.cos(tilt)*dy,-math.sin(tilt));
         preview.pose(key,"aim_head",aim); preview.pose(key,"aim_body",aim); preview.pose(key,"aim_eyes",aim);
     }
     let hold=text.lower(text.part(a,9));
@@ -147,12 +254,6 @@ on("preview.stream")(key) {
         preview.param(key,"b_swim",swim); preview.param(key,"b_climbing",ladder);
     }
     let attack=0;
-    let fire=text.replace(key,":pose",":fire");
-    let j=archive.index(fire,at);
-    if j>=0 && at-archive.time(fire,j)<0.12 { attack=1; }
+    if shot>=0 && at-archive.time(fire,shot)<0.12 { attack=1; }
     preview.param(key,"b_attack",attack);
-    if at-start>0.5 && (span<=0 || span>1) {
-        if hud { preview.label("Last observed pose"); }
-        preview.advance(key,0);
-    } else { preview.advance(key,text.number(preview.get("step"))); }
 }

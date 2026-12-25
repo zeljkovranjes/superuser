@@ -49,6 +49,8 @@ on("combat.died")(victim,killer) {
     let item="";
     if prop { badge="Prop kill"; item=combat.hit("weapon"); }
     buffer.push("a"+id+":events",128,text.pack(text.pack("",badge+": "+victim.name),"danger"));
+    // The body leaves the server at once. Playback lays it down where it fell.
+    buffer.push("a"+victim.id+":down",16,1);
     if (settings.kills && id!=victim.id) || (settings.prop_kills && prop) {
         let row=text.pack(text.pack(text.pack(text.pack("",id),badge),""),victim.id);
         buffer.push("jobs",256,text.pack(row,item));
@@ -83,3 +85,4 @@ on("observe.spawn")(p,count) {
         buffer.clear(k);
     }
 }
+on("weapon.reload")(p,weapon) { buffer.push("a"+p.id+":reload",32,1); }

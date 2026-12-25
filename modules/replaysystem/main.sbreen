@@ -1,5 +1,5 @@
 module "replaysystem" {
-    title:"Replay System", version:"1.0.3", author:"chomnr", requires:"basicanticheat@1.0.1+",
+    title:"Replay System", version:"1.1.0", author:"chomnr", requires:"basicanticheat@1.0.1+",
     description:"Review host observations around incidents. Coverage depends on the game's available signals. Use !replaysystem.record <player> or !recordme to save a clip."
 }
 settings {
@@ -21,7 +21,7 @@ settings {
     days:int=7 @range(1,365) @group("Retention & Storage") @label("Auto-purge after (days)");
     count:int=64 @range(1,128) @group("Retention & Storage") @label("Maximum clips");
     quota:int=32 @range(1,64) @group("Retention & Storage") @label("Storage quota (MiB)") @description("Oldest clips are removed first.");
-    radius:int=1024 @range(0,2048) @group("Scene Context") @label("Radius (units)") @description("Up to 10 players and 24 props. Zero disables nearby context.");
+    radius:int=1024 @range(0,2048) @group("Scene Context") @label("Radius (units)") @description("Up to 10 players and 72 props. Zero disables nearby context.");
     fade:number=2.5 @range(0.5,5) @group("Scene Context") @label("Shot trail lifetime (seconds)");
 }
 on("permissions")() {

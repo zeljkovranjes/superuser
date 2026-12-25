@@ -23,31 +23,51 @@ on("motion.sample")(p,now) {
         name=combat.read(gun,"name");
         if name=="" { name=combat.read(gun,"id"); }
     }
-    row=text.pack(row,name);
-    if !buffer.push(actor+"pose",256,row,now) {
+    // Ten samples a second miss most of a turn or a jump. Keep the steps in between too.
+    let pose=actor+"pose";
+    let since=buffer.time(pose,buffer.count(pose)-1);
+    if now-since>1 { since=now-0.2; }
+    row=text.pack(text.pack(text.pack(row,name),motion.path(p,since)),observe.read(p,"facing"));
+    if !buffer.push(pose,256,row,now) {
         evidence.problem("replaysystem.view","full","amber","Recording capacity reached","Some body samples could not be retained."); return;
     }
-    let look=actor+"look";
-    let last=buffer.count(look)-1;
-    if last<0 || now-buffer.time(look,last)>=1 {
-        let model=observe.read(p,"appearance");
-        let clothes="";
-        if model=="models/citizen/citizen.vmdl" || model=="models/citizen_human/human.vmdl" { clothes=observe.read(p,"clothing"); }
-        buffer.push(look,32,text.pack(text.pack("",model),clothes),now);
-        // Keep network and rank metadata out of bystanders' wildcard streams.
-        buffer.push("hud"+p.id,32,text.pack(text.pack("",ranks.color(p.rank)),metrics.ping(p)),now);
-    }
-    let weapon=actor+"gun";
-    let prev=text.part(buffer.at(weapon,buffer.count(weapon)-1),2);
+    let prev=buffer.at("gun"+p.id,0);
     if gun!=prev {
         let label="";
         if gun=="" { label="Holster"; }
         if name!="" { label="Equip: "+name; }
         if label!="" { buffer.push(actor+"events",128,text.pack(text.pack("",label),"muted"),now); }
+        buffer.push("gun"+p.id,1,gun,now);
     }
-    if gun!="" || prev!="" {
-        let item=text.pack(text.pack(text.pack("",observe.read(p,"weaponPosition")),observe.read(p,"weaponRotation")),gun);
-        buffer.push(weapon,256,text.pack(text.pack(text.pack(item,observe.read(p,"weaponScaleRaw")),observe.read(p,"weaponModel")),observe.read(p,"weaponRelative")),now);
+}
+
+// How the same body looked. Its own handler, so a busy sample stays inside the call budget.
+on("motion.sample")(p,now) {
+    if !space.isPoint(observe.read(p,"position")) { return; }
+    let actor="a"+p.id+":";
+    // The animation the game itself was playing. A value which stays the same is stored again only every 5 seconds,
+    // with the time it began, so playback never blends slowly across a pause.
+    let anim=actor+"anim";
+    let state=observe.read(p,"animation");
+    let prior=buffer.count(anim)-1;
+    let old=buffer.at(anim,prior);
+    if state!="" {
+        if text.part(old,0)!=state { buffer.push(anim,256,text.pack(text.pack("",state),now),now); }
+        else { if now-buffer.time(anim,prior)>=5 { buffer.push(anim,256,old,now); } }
+    }
+    let look=actor+"look";
+    let last=buffer.count(look)-1;
+    if last<0 || now-buffer.time(look,last)>=1 {
+        buffer.push(look,32,text.pack(text.pack(text.pack("",observe.read(p,"appearance")),observe.read(p,"outfit")),observe.read(p,"graph")),now);
+        // Keep network and rank metadata out of bystanders' wildcard streams.
+        buffer.push("hud"+p.id,32,text.pack(text.pack("",ranks.color(p.rank)),metrics.ping(p)),now);
+    }
+    // A weapon hangs on a hand, so its place there rarely changes.
+    let weapon=actor+"gun";
+    let recent=buffer.count(weapon)-1;
+    let carried=observe.read(p,"weaponVisual");
+    if carried!=buffer.at(weapon,recent) || (carried!="" && now-buffer.time(weapon,recent)>=5) {
+        buffer.push(weapon,64,carried,now);
     }
     let held=observe.read(p,"held");
     let beam=actor+"beam";
@@ -62,8 +82,7 @@ on("motion.sample")(p,now) {
     }
 }
 
-// Always sample held geometry. Rotate through nearby rigid bodies without
-// sampling the same prop once per spectator in a crowded room.
+// Remember what was held even when nearby props are turned off.
 on("motion.sample")(p,now) {
     let held=observe.read(p,"held");
     let history="held"+p.id;
@@ -71,30 +90,21 @@ on("motion.sample")(p,now) {
     if held!=buffer.at(history,previous) || (held!="" && now-buffer.time(history,previous)>=5) {
         buffer.push(history,64,held,now);
     }
-    let center=observe.read(p,"position");
-    let n=0;
-    if settings.radius>0 && space.isPoint(center) { n=observe.near(center,settings.radius); }
-    let start=math.floor(now*10)*4;
-    let push="push"+p.id;
-    let i=-1;
-    if buffer.count(push,now-settings.after)>0 { i=-2; }
-    while i<4 && i<n {
-        let item=held;
-        if i==-2 { item=buffer.at(push,0); }
-        if i>=0 { item=observe.at(text.integer(text.string((start+i)%n))); }
+    if settings.radius>0 || held=="" { return; }
+    let row=observe.entity(held,"visual");
+    if row!="" { buffer.push("p:"+held,256,row,now); }
+}
+
+// Every loose body near a player: each step of a moving one, a still one now and then, and an empty row once it is gone.
+on("motion.tick")(now) {
+    if settings.radius<=0 { return; }
+    let n=observe.scan(settings.radius,28);
+    let i=0;
+    while i<n {
+        let item=observe.at(i);
+        let row=observe.entity(item,"visual");
+        if row!="" || buffer.count("p:"+item)>0 { buffer.push("p:"+item,256,row,now); }
         i=i+1;
-        if item!="" {
-            let key="p:"+item;
-            let last=buffer.count(key)-1;
-            if last<0 || now-buffer.time(key,last)>=0.09 {
-                let point=observe.entity(item,"modelPosition");
-                let model=observe.entity(item,"model");
-                if space.isPoint(point) && model!="" {
-                    let row=text.pack(text.pack(text.pack("",point),observe.entity(item,"modelRotation")),item);
-                    buffer.push(key,256,text.pack(text.pack(row,observe.entity(item,"modelScaleRaw")),model),now);
-                }
-            }
-        }
     }
 }
 
@@ -104,12 +114,36 @@ on("motion.tick")(now) {
     let n=0;
     while n<8 && i<buffer.size() {
         let key=buffer.key(i);
-        if key!="window" && key!="jobs" && now-buffer.time(key,buffer.count(key)-1)>28 { buffer.clear(key); }
+        if key!="window" && key!="jobs" && key!="outline" && key!="outlined" && now-buffer.time(key,buffer.count(key)-1)>28 { buffer.clear(key); }
         else { i=i+1; }
         n=n+1;
     }
     if i>=buffer.size() { i=0; }
     buffer.push("sweep",1,i);
+}
+
+// The map can be missing where the clip is watched, so store a rough outline of the place: floors and walls only.
+// Rounded, so several clips of one fight share the work.
+on("motion.tick")(now) {
+    if buffer.count("jobs")==0 { return; }
+    let job=buffer.at("jobs",0); let at=buffer.time("jobs",0);
+    let key="a"+text.part(job,0)+":pose";
+    let i=buffer.index(key,at);
+    if i<0 { i=0; }
+    let feet=text.part(buffer.at(key,i),0);
+    if !space.isPoint(feet) { return; }
+    let center=space.point(math.round(space.x(feet)/256)*256,math.round(space.y(feet)/256)*256,math.round(space.z(feet)/128)*128);
+    let stamp=center+"@"+at;
+    if buffer.at("outlined",0)==stamp { return; }
+    let n=sight.survey(center,1128);
+    if n<0 { return; }
+    buffer.push("outlined",1,stamp,now);
+    buffer.clear("outline");
+    let row=0;
+    while row<n && row<24 {
+        buffer.push("outline",24,sight.outline(row),at);
+        row=row+1;
+    }
 }
 
 // A pending row is [subject, badge, evidence ID?, other participant?, prop?].
@@ -123,7 +157,7 @@ on("motion.tick")(now) {
     let fade=settings.fade;
     let map="";
     let mapKey="";
-    while n<2 && buffer.count("jobs")>0 {
+    while n<1 && buffer.count("jobs")>0 {
         let at=buffer.time("jobs",0);
         let window=buffer.at("window",buffer.index("window",at));
         let end=at+text.number(text.part(window,1),after);
@@ -148,7 +182,7 @@ on("motion.tick")(now) {
             evidence.alert("replaysystem.view","No body samples for "+badge+". Clip skipped.");
         } else {
             let hud="hud"+id;
-            let keys="cue,studio,"+hud+","+actor+"*";
+            let keys="cue,studio,outline,"+hud+","+actor+"*";
             let other=text.part(job,3);
             if other!="" { keys=keys+",a"+other+":*"; }
             let prop=text.part(job,4);
@@ -166,7 +200,7 @@ on("motion.tick")(now) {
             if radius>0 {
                 let near=buffer.near("a*:pose",0,center,radius,start,10,end);
                 if near!="" { keys=keys+","+text.replace(near,":pose",":*"); }
-                let bodies=buffer.near("p:*",0,center,radius,start,24,end);
+                let bodies=buffer.near("p:*",0,center,radius,start,72,end);
                 if bodies!="" { keys=keys+","+bodies; }
             }
             let group=badge;
