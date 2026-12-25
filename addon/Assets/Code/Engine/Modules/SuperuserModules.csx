@@ -120,9 +120,11 @@ public sealed class SuperuserModules
 		for ( int i = 0; i < _entries.Count; i++ )
 		{
 			var script = _instances[i] as SBModule;
-			if ( script is null || script.Instance is null || !script.Instance.Failed ) continue;
+			var fault = script?.Instance;
+			if ( fault is null || !fault.Failed ) continue;
+			// Stopping lets go of the instance, and with it the reason.
 			Stop( state, i );
-			MarkFault( _entries[i], script.Instance );
+			MarkFault( _entries[i], fault );
 		}
 		StopDependents( state );
 		Refresh( state, host );
