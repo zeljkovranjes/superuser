@@ -152,7 +152,7 @@ sealed class TraceHost : SBHost
 			case "observe.at": return Text( Prop );
 			case "observe.entity": return Text( Key() switch {
 				"position" or "modelPosition" => args[0].Text == "shell" ? Point( 100 - 50 * (Now - 30) ) : Point( 40, 30 ),
-				"visual" => Pack( Point( 40, 30 ), "0,90,0", "", "2,2,2", "models/box.vmdl", "", Format( Now ) ),
+				"visual" => Pack( Point( 40, 30 ), Now <= 30 ? "10,170,25" : "40,-160,-5", "", "2,2,2", "models/box.vmdl", "", Format( Now ) ),
 				"prop" => Prop == "" ? "false" : "true", "mins" => "5,10,0", "maxs" => "25,28,60", _ => throw new Exception( Key() ) } );
 			case "combat.read": return Text( Weapon );
 			case "combat.tag": return Bool( DamageTag == args[0].Text );

@@ -87,6 +87,10 @@ Check( actor.Scale( 4 ).All( axis => Math.Abs( axis - 1.234567 ) < 1e-8 ) && act
 Check( Math.Abs( actor.Point( 3 ).Y( 0 ) ) == 180 && run.Draws.Any( d => d.Name == "preview.animate" && d.Text( 0 ) == actor.Text( 0 ) && d.Text( 1 ) == "holdtype:pistol" && d.Text( 2 ).Contains( "duck=1" ) && Math.Abs( d.Number( 3 ) - 0.5 ) < 0.01 ), "Animation blend" );
 Check( run.Draws.Any( d => d.Name == "preview.model" && d.Text( 1 ) == "models/gun.vmdl" && d.Text( 2 ) == "1,2,3" && d.Text( 6 ) == "hold_R" ), "Equipped weapon" );
 Check( run.Draws.Any( d => d.Name == "preview.model" && d.Text( 0 ) == "p:held" && d.Point( 2 ).X( 0 ) == 35 && d.Text( 4 ) == "2,2,2" ), "Held prop interpolation" );
+var tumbling = run.Draws.First( d => d.Name == "preview.model" && d.Text( 0 ) == "p:held" ).Point( 3 );
+var expected = SBGeometry.Single( SBTurn.Mix( SBGeometry.Single( "10,170,25" ), SBGeometry.Single( "40,-160,-5" ), 0.5 ) );
+Check( Math.Abs( tumbling.X( 0 ) - expected.X( 0 ) ) < 0.05 && Math.Abs( Math.IEEERemainder( tumbling.Y( 0 ) - expected.Y( 0 ), 360 ) ) < 0.05 && Math.Abs( tumbling.Z( 0 ) - expected.Z( 0 ) ) < 0.05,
+	$"Tumbling prop turned the wrong way: {tumbling.X( 0 )},{tumbling.Y( 0 )},{tumbling.Z( 0 )} instead of {expected.X( 0 )},{expected.Y( 0 )},{expected.Z( 0 )}" );
 Check( run.Draws.Any( d => d.Name == "preview.beam" && d.Point( 0 ).X( 0 ) == 5 && d.Point( 1 ).X( 0 ) == 35 ), "Interpolated grip beam" );
 Check( run.Draws.Any( d => d.Name == "preview.beam" && d.Text( 0 ) == "0,0,60" && d.Text( 1 ) == "100,0,60" )
 	&& run.Draws.Any( d => d.Name == "preview.mark" && d.Text( 2 ).Contains( "paint" ) ), "Tool trace and marker" );

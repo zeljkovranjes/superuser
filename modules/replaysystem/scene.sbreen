@@ -57,7 +57,27 @@ on("preview.stream")(key) {
         }
         let scale=text.part(a,3);
         if scale=="" { return; }
-        let turn=space.turn(u,v,mix);
+        let turn=u;
+        if mix>0 && u!=v {
+            // Mixing pitch, yaw and roll one by one makes a tumbling prop wobble. Go through quaternions instead.
+            let sp=math.sin(math.rad(space.x(u))/2); let cp=math.cos(math.rad(space.x(u))/2);
+            let sy=math.sin(math.rad(space.y(u))/2); let cy=math.cos(math.rad(space.y(u))/2);
+            let sr=math.sin(math.rad(space.z(u))/2); let cr=math.cos(math.rad(space.z(u))/2);
+            let ax=cy*cp*sr-sy*sp*cr; let ay=cy*sp*cr+sy*cp*sr; let az=sy*cp*cr-cy*sp*sr; let aw=cy*cp*cr+sy*sp*sr;
+            sp=math.sin(math.rad(space.x(v))/2); cp=math.cos(math.rad(space.x(v))/2);
+            sy=math.sin(math.rad(space.y(v))/2); cy=math.cos(math.rad(space.y(v))/2);
+            sr=math.sin(math.rad(space.z(v))/2); cr=math.cos(math.rad(space.z(v))/2);
+            let bx=cy*cp*sr-sy*sp*cr; let by=cy*sp*cr+sy*cp*sr; let bz=sy*cp*cr-cy*sp*sr; let bw=cy*cp*cr+sy*sp*sr;
+            // The same rotation has two signs. Take the nearer one.
+            let near=mix;
+            if ax*bx+ay*by+az*bz+aw*bw<0 { near=-mix; }
+            let qx=ax*(1-mix)+bx*near; let qy=ay*(1-mix)+by*near; let qz=az*(1-mix)+bz*near; let qw=aw*(1-mix)+bw*near;
+            let size=qx*qx+qy*qy+qz*qz+qw*qw;
+            if size>0.000001 {
+                let up=math.clamp(2*(qw*qy-qz*qx)/size,-1,1);
+                turn=space.point(math.deg(math.asin(up)),math.deg(math.atan2(2*(qw*qz+qx*qy),size-2*(qy*qy+qz*qz))),math.deg(math.atan2(2*(qw*qx+qy*qz),size-2*(qx*qx+qy*qy))));
+            }
+        }
         if gun && text.part(a,5)=="true" { preview.model(key,text.part(a,4),pos,turn,scale,text.replace(key,":gun",":pose"),"hold_R"); return; }
         preview.model(key,text.part(a,4),pos,turn,scale);
         if since!="" { preview.paint(key,text.part(a,5),text.part(a,2)); }
