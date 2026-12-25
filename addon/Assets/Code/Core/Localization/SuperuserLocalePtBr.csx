@@ -135,7 +135,6 @@ public static class SuperuserLocalePtBr
 		d["Request"] = "Solicitação";
 		d["Resume"] = "Retomar";
 		d["Resume module"] = "Retomar módulo";
-		d["Sampling"] = "Amostrando";
 		d["Save on server and here · latest live window"] = "Salvar aqui e no servidor · janela atual";
 		d["Scan unavailable"] = "Varredura indisponível";
 		d["Scanned {0} s after the spike"] = "Verificado {0} s após o pico";
@@ -154,7 +153,6 @@ public static class SuperuserLocalePtBr
 		d["Teleport to cluster"] = "Ir ao grupo";
 		d["Tickrate"] = "Taxa de ticks";
 		d["Top models"] = "Principais modelos";
-		d["Waiting for the first host sample…"] = "Aguardando primeira amostra…";
 		d["Your game"] = "Seu jogo";
 		d["awake"] = "ativos";
 		d["entities"] = "entidades";

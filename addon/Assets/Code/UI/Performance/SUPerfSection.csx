@@ -11,6 +11,7 @@ public sealed class SUPerfSection : SuperuserMenuSection
 	public Sandbox.UI.Panel Body;
 	public SuperuserMenuData Data;
 	public JsonObject Snapshot;
+	SuperuserStatusMark _wait;
 	SuperuserChip _health;
 	Sandbox.UI.Label _map;
 	Sandbox.UI.Label _notice;
@@ -65,9 +66,10 @@ public sealed class SUPerfSection : SuperuserMenuSection
 	{
 		Body = body;
 		body.StyleSheet.Load( "/Code/UI/Performance/SUPerf.scss" );
-		body.AddClass( "perf-page" );
+		body.AddClass( "perf-page perf-waiting" );
+		_wait = SuperuserStatusMark.Waiting( body, "perf-wait" );
 		var header = body.AddChild<Sandbox.UI.Panel>( "perf-head" );
-		_health = SuperuserStatusBadge.Add( header, L( "Sampling" ), "pending" );
+		_health = SuperuserStatusBadge.Add( header, "", "" );
 		_map = SuperuserText.Clip( header.AddChild( new Sandbox.UI.Label( "", "perf-map" ) ) );
 		System.Action pause = Pause;
 		_pause = header.AddChild( new SuperuserButton( L( "Pause" ), "ghost", pause ) );
@@ -107,7 +109,7 @@ public sealed class SUPerfSection : SuperuserMenuSection
 		System.Action<string> choose = Choose;
 		_tabs.Changed = choose;
 		_canvas = body.AddChild<Sandbox.UI.Panel>( "perf-canvas" );
-		_notice = SuperuserText.Clip( body.AddChild( new Sandbox.UI.Label( L( "Waiting for the first host sample…" ), "perf-notice" ) ) );
+		_notice = SuperuserText.Clip( body.AddChild( new Sandbox.UI.Label( "", "perf-notice" ) ) );
 		Content();
 	}
 
@@ -207,6 +209,12 @@ public sealed class SUPerfSection : SuperuserMenuSection
 		if ( _revision == client.Revision || client.Snapshot is null || client.Snapshot["tab"].ToString() != _tab ) return;
 		_revision = client.Revision;
 		Snapshot = client.Snapshot;
+		if ( _wait is not null )
+		{
+			_wait.Delete( true );
+			_wait = null;
+			Body.RemoveClass( "perf-waiting" );
+		}
 		var row = Snapshot["now"];
 		var summary = Snapshot["summary"][0];
 		var health = summary["health"].ToString();

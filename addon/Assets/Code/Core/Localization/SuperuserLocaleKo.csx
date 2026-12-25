@@ -135,7 +135,6 @@ public static class SuperuserLocaleKo
 		d["Request"] = "요청";
 		d["Resume"] = "계속";
 		d["Resume module"] = "모듈 재개";
-		d["Sampling"] = "측정 중";
 		d["Save on server and here · latest live window"] = "여기와 서버에 저장 · 최신 구간";
 		d["Scan unavailable"] = "스캔 불가";
 		d["Scanned {0} s after the spike"] = "급증 {0}초 후 스캔";
@@ -154,7 +153,6 @@ public static class SuperuserLocaleKo
 		d["Teleport to cluster"] = "군집으로 이동";
 		d["Tickrate"] = "틱률";
 		d["Top models"] = "주요 모델";
-		d["Waiting for the first host sample…"] = "첫 측정 대기 중…";
 		d["Your game"] = "내 게임";
 		d["awake"] = "활성";
 		d["entities"] = "개체";

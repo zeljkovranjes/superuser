@@ -135,7 +135,6 @@ public static class SuperuserLocaleDe
 		d["Request"] = "Anfrage";
 		d["Resume"] = "Fortsetzen";
 		d["Resume module"] = "Modul fortsetzen";
-		d["Sampling"] = "Messung";
 		d["Save on server and here · latest live window"] = "Hier und auf Server speichern · aktueller Zeitraum";
 		d["Scan unavailable"] = "Scan nicht verfügbar";
 		d["Scanned {0} s after the spike"] = "Scan {0} s nach Spitze";
@@ -154,7 +153,6 @@ public static class SuperuserLocaleDe
 		d["Teleport to cluster"] = "Zur Gruppe teleportieren";
 		d["Tickrate"] = "Tickrate";
 		d["Top models"] = "Top-Modelle";
-		d["Waiting for the first host sample…"] = "Warte auf erste Messung…";
 		d["Your game"] = "Dein Spiel";
 		d["awake"] = "aktiv";
 		d["entities"] = "Objekte";

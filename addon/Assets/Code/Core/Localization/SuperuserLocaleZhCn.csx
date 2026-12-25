@@ -135,7 +135,6 @@ public static class SuperuserLocaleZhCn
 		d["Request"] = "请求";
 		d["Resume"] = "继续";
 		d["Resume module"] = "恢复模块";
-		d["Sampling"] = "采集中";
 		d["Save on server and here · latest live window"] = "保存到本地和服务器 · 最新窗口";
 		d["Scan unavailable"] = "无扫描数据";
 		d["Scanned {0} s after the spike"] = "峰值后 {0} 秒扫描";
@@ -154,7 +153,6 @@ public static class SuperuserLocaleZhCn
 		d["Teleport to cluster"] = "传送到集群";
 		d["Tickrate"] = "刻率";
 		d["Top models"] = "主要模型";
-		d["Waiting for the first host sample…"] = "等待首个服务器样本…";
 		d["Your game"] = "你的游戏";
 		d["awake"] = "活动";
 		d["entities"] = "实体";

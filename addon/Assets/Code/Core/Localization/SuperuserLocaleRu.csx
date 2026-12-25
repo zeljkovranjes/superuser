@@ -135,7 +135,6 @@ public static class SuperuserLocaleRu
 		d["Request"] = "Запрос";
 		d["Resume"] = "Продолжить";
 		d["Resume module"] = "Возобновить модуль";
-		d["Sampling"] = "Замеры";
 		d["Save on server and here · latest live window"] = "Сохранить здесь и на сервере · текущее окно";
 		d["Scan unavailable"] = "Нет данных сканирования";
 		d["Scanned {0} s after the spike"] = "Скан через {0} с после скачка";
@@ -154,7 +153,6 @@ public static class SuperuserLocaleRu
 		d["Teleport to cluster"] = "Телепорт к группе";
 		d["Tickrate"] = "Частота тиков";
 		d["Top models"] = "Частые модели";
-		d["Waiting for the first host sample…"] = "Ожидание первого замера…";
 		d["Your game"] = "Ваша игра";
 		d["awake"] = "активно";
 		d["entities"] = "объектов";

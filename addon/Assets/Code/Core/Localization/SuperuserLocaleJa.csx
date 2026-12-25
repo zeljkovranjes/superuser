@@ -135,7 +135,6 @@ public static class SuperuserLocaleJa
 		d["Request"] = "要求";
 		d["Resume"] = "再開";
 		d["Resume module"] = "モジュール再開";
-		d["Sampling"] = "計測中";
 		d["Save on server and here · latest live window"] = "ここおよびサーバーに保存 · 最新範囲";
 		d["Scan unavailable"] = "スキャンなし";
 		d["Scanned {0} s after the spike"] = "スパイクの{0}秒後に計測";
@@ -154,7 +153,6 @@ public static class SuperuserLocaleJa
 		d["Teleport to cluster"] = "クラスターへ移動";
 		d["Tickrate"] = "ティック率";
 		d["Top models"] = "主なモデル";
-		d["Waiting for the first host sample…"] = "最初の計測を待機中…";
 		d["Your game"] = "自分のゲーム";
 		d["awake"] = "活動中";
 		d["entities"] = "物体";
