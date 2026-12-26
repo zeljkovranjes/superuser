@@ -494,7 +494,9 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 			var size = slot.Body.Box.Rect.Size * slot.Body.ScaleFromScreen;
 			if ( size.x > 0f && size.y > 0f )
 			{
-				slot.Body.SetClass( "compact", size.x < 740f );
+				// Measure before padding, which itself changes in compact mode. Reserve room for fixed table actions.
+				var table = slot.Id == "logs" || slot.Id == "commands" || slot.Id == "bans" || slot.Id == "reports" || slot.Id == "players";
+				slot.Body.SetClass( "compact", size.x < (table ? 860f : 740f) );
 				if ( slot.Id == "modules" ) slot.Body.SetClass( "wide", size.x >= 1200f );
 				slot.Body.SetClass( "short", size.y < 480f );
 			}

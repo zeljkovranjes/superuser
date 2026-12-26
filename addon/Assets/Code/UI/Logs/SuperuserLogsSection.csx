@@ -576,6 +576,8 @@ public sealed class SuperuserLogsSection : SuperuserMenuSection
 		if ( key == "up" || key == "down" )
 		{
 			if ( !_table.Key( key ) ) return false;
+			// Enter now belongs to the selected row, not a button on the row we left.
+			if ( _table.HasFocus ) _list.Focus();
 			var row = _table.ViewAt( Index( _table.Selected ) ).Box.Rect;
 			var view = _table.ScrollBody.Box.Rect;
 			var offset = _table.ScrollBody.ScrollOffset;

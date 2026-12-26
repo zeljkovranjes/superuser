@@ -260,10 +260,12 @@
 			.grow:nth-child(2), .grow:nth-child(4) { flex-basis: 0; flex-grow: 1; min-width: 0; }
 			.grow:nth-child(5) { position: absolute; left: 60px; right: 0; bottom: $s-1; }
 			.table-cell.logs-description .description-plain { white-space: nowrap; }
-			.header-cell:nth-child(5), .logs-grip, .logs-rank { display: none; }
+			.header-cell:nth-child(5), .logs-grip { display: none; }
 			.grow:nth-child(7) { flex-basis: 90px; }
+			.logs-rank { left: 32px; }
 			.logs-pick { height: $row-log; }
-			.player-cell.ranked .player-name { margin-bottom: 0; }
+			.logs-branch .branch-stem { bottom: -24px; }
+			.logs-branch.last .branch-stem { bottom: 50%; }
 			.tag-pill, .status-badge { padding: 0 $s-1; }
 		}
 	}

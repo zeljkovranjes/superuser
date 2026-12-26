@@ -18,6 +18,14 @@ public sealed class SuperuserLogsList : Sandbox.UI.Panel
 
 	public override string GetClipboardValue( bool cut ) => _logs.Clipboard();
 
+	// A focused list otherwise consumes the first Escape just to lose focus.
+	protected override void OnEscape( Sandbox.UI.PanelEvent e )
+	{
+		e.StopPropagation();
+		SuperuserEscape.Take();
+		SuperuserMenuSections.Root( this ).Back();
+	}
+
 	public override void OnButtonTyped( Sandbox.UI.ButtonEvent e )
 	{
 		if ( HasFocus && _logs.Key( e.Button.ToLowerInvariant(), e.HasCtrl ) )
