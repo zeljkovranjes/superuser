@@ -121,8 +121,8 @@ public sealed class SuperuserPropProtectionProps
 	}
 
 	/// <summary>
-	/// Queue the props behind sustained lag, busiest first. Only when one player owns at least half of everything that is
-	/// moving, so lag from anything else never costs somebody their build. Returns how many.
+	/// Queue the props behind sustained physics lag, busiest first. Only when one player owns more than half of everything
+	/// that is moving. Returns how many.
 	/// </summary>
 	public int QueueBusiest( string relief, int limit )
 	{
@@ -141,7 +141,7 @@ public sealed class SuperuserPropProtectionProps
 			if ( source == "" || loads[id] > loads[source] ) source = id;
 			busy.Add( record );
 		}
-		if ( source == "" || loads[source] < BusyBodies || loads[source] * 2 < total ) return 0;
+		if ( source == "" || loads[source] < BusyBodies || loads[source] * 2 <= total ) return 0;
 
 		var freeze = relief == SBPropPolicy.ReliefFreeze;
 		busy.Sort( ( a, b ) => b.Load.CompareTo( a.Load ) );

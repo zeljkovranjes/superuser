@@ -68,6 +68,20 @@ public sealed class SUPerfWindow
 		return count == 0 ? -1 : maximum ? total : total / count;
 	}
 
+	/// <summary>One column's total as a share of another's, over the samples newer than a time; -1 when either is unknown.</summary>
+	public double Share( int part, int whole, double cutoff )
+	{
+		var some = 0.0;
+		var all = 0.0;
+		for ( int i = Since( cutoff ) - 1; i >= 0; i-- )
+		{
+			if ( At( i, part ) < 0 || At( i, whole ) <= 0 ) return -1;
+			some += At( i, part );
+			all += At( i, whole );
+		}
+		return all == 0 ? -1 : some / all;
+	}
+
 	public JsonObject Row( int back )
 	{
 		var row = new JsonObject();

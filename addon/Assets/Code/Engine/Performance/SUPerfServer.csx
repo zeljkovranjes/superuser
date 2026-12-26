@@ -119,6 +119,9 @@ public sealed class SUPerfServer
 		SUPerfActions.Run( host, caller, id, lease, verb, token, action );
 	}
 
+	/// <summary>How much of the time between updates went to the physics step lately, 0 to 1; -1 when not measured.</summary>
+	public double PhysicsShare( double cutoff ) => History.Share( 21, 24, cutoff );
+
 	public void BeginFrame()
 	{
 		Frame++;

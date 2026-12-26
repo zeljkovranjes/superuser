@@ -18,6 +18,9 @@ public sealed class SuperuserPropProtectionState
 	const float AimDistance = 8192f;
 	const float NoticeSeconds = 3f;
 	const double ReliefSeconds = 10;
+	// Recent enough to be this lag, long enough for a few one-second samples
+	const double PressureSeconds = 3;
+	const double PhysicsPressure = 0.5;
 	const int MaximumNoticed = 256;
 	const int MaximumSpawned = 1024;
 	const int MaximumPlayers = 128;
@@ -37,7 +40,8 @@ public sealed class SuperuserPropProtectionState
 	HashSet<Guid> _visited = new HashSet<Guid>();
 	float _departedAt = -100f;
 	float _aimedAt = -100f;
-	double _relievedAt = -100;
+	double _relieveAt;
+	bool _unexplained;
 	bool _shielding;
 	bool _saving;
 	bool _fullNoted;
@@ -101,13 +105,12 @@ public sealed class SuperuserPropProtectionState
 		var scene = net.Scene;
 		var slow = Settings.Lagging;
 		Settings.SampleLoad( RealTime.NowDouble );
-		if ( slow != Settings.Lagging ) Log.Info( Settings.Lagging ? "Superuser: server lag detected." : "Superuser: server performance recovered." );
-		if ( Settings.Lagging && Settings.ReliefLimit > 0 && RealTime.NowDouble - _relievedAt >= ReliefSeconds )
+		if ( slow != Settings.Lagging )
 		{
-			_relievedAt = RealTime.NowDouble;
-			if ( Props.QueueBusiest( Settings.Relief, Settings.ReliefLimit ) == 0 )
-				Log.Info( "Superuser: no one player's moving props explain this lag, so none were changed." );
+			Log.Info( Settings.Lagging ? "Superuser: server lag detected." : "Superuser: server performance recovered." );
+			_unexplained = false;
 		}
+		if ( Settings.Lagging && Settings.ReliefLimit > 0 ) Relieve( scene );
 		if ( _saving ) AfterSave( scene );
 		if ( _adoptAgain )
 		{
@@ -143,6 +146,26 @@ public sealed class SuperuserPropProtectionState
 
 		Props.StepCleanup( this );
 		_rules.Sweep( this, net );
+	}
+
+	// Moving props are only to blame when the physics step measurably takes most of the time. Anything else (a script, the
+	// network, the machine itself) must not cost a player their build.
+	void Relieve( Scene scene )
+	{
+		var now = RealTime.NowDouble;
+		if ( now < _relieveAt ) return;
+		var host = SuperuserHost.Find( scene );
+		var physics = host is null || host.State is null ? -1 : host.State.Performance.PhysicsShare( now - PressureSeconds );
+		if ( physics > PhysicsPressure && Props.QueueBusiest( Settings.Relief, Settings.ReliefLimit ) > 0 )
+		{
+			_relieveAt = now + ReliefSeconds;
+			return;
+		}
+		_relieveAt = now + 1;
+		if ( _unexplained ) return;
+		_unexplained = true;
+		var share = physics < 0 ? "wasn't measured" : $"took {Math.Round( physics * 100 )}% of the time";
+		Log.Info( $"Superuser: one player's moving props don't explain this lag (physics {share}), so none were changed." );
 	}
 
 	// ---- Who may touch what
