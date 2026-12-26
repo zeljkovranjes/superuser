@@ -148,8 +148,7 @@ public sealed class SuperuserPropProtectionProps
 		foreach ( var record in busy )
 		{
 			if ( _pending.Count == limit ) break;
-			if ( record.Owner != source || record.IsHeld( RealTime.Now ) ) continue;
-			if ( freeze ? !Freezable( record ) : !record.SpawnCounted || !Matches( record, "props", "" ) ) continue;
+			if ( record.Owner != source || !(freeze ? Freezable( record ) : Removable( record )) ) continue;
 			_pending.Add( record );
 			_pendingOwners.Add( source );
 		}
@@ -162,6 +161,16 @@ public sealed class SuperuserPropProtectionProps
 		_relieving = true;
 		_changed = 0;
 		return _pending.Count;
+	}
+
+	// Checked again when its turn comes: by then the owner may have picked it up, or it may have come to rest.
+	static bool Removable( SuperuserPropProtectionProp record )
+	{
+		if ( !record.SpawnCounted || record.IsHeld( RealTime.Now ) || !Matches( record, "props", "" ) ) return false;
+		var all = FindMode.EnabledInSelfAndDescendants;
+		foreach ( var body in record.Root.Components.GetAll<Rigidbody>( all ) ) if ( body.MotionEnabled && !body.Sleeping ) return true;
+		var physics = record.Root.Components.Get<ModelPhysics>( all );
+		return physics is not null && physics.MotionEnabled;
 	}
 
 	/// <summary>Attribute each awake body to its tracked root. Sample each root's path once, even on multi-body models.</summary>
@@ -473,6 +482,12 @@ public sealed class SuperuserPropProtectionProps
 	public void StepCleanup( SuperuserPropProtectionState state )
 	{
 		if ( !Cleaning || !SuperuserHost.IsHostMachine() ) return;
+		// New settings start with a fresh reading, so this also stops when the guard is changed or switched off
+		if ( _relieving && !state.Settings.Lagging )
+		{
+			FinishCleanup( true );
+			return;
+		}
 		var departed = _category == "departed";
 		var freeze = _category == "freeze";
 		var single = departed || _category == "owner" || freeze;
@@ -506,7 +521,7 @@ public sealed class SuperuserPropProtectionProps
 				if ( !_allowed.ContainsKey( owner ) ) _allowed[owner] = MayClean( _caller, owner, true );
 				if ( !_allowed[owner] || !Matches( record, _category, _source ) ) continue;
 			}
-			if ( !Safe( record ) ) continue;
+			if ( !Safe( record ) || _relieving && !freeze && !Removable( record ) ) continue;
 			if ( freeze )
 			{
 				if ( Freeze( record ) ) _changed++;
