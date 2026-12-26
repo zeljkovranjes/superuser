@@ -2,7 +2,7 @@
 module "propprotection" {
     title: "Prop Protection",
     sidebar: false,
-    version: "1.0.0",
+    version: "1.0.1",
     author: "chomnr",
     description: "Protect player builds, limit physics load and share specific actions with buddies."
 }
@@ -19,7 +19,7 @@ settings {
         @description("Only the owner, their buddies and higher ranks may move a prop with the physgun.");
     toolgun: bool = true
         @group("Protection") @label("Toolgun and inspector")
-        @description("Only the owner, their buddies and higher ranks may use tools (the remover too) or the inspector on a prop. Enable Sandbox's Prop Protection setting to enforce owner-only tool and inspector checks on the host.");
+        @description("Only the owner, their buddies and higher ranks may use tools (the remover too), the C menu, the inspector or pips on a prop. Sandbox's own Prop Protection setting stays on while this is on.");
     carry: bool = true
         @group("Protection") @label("Pick up")
         @description("Only the owner, their buddies and higher ranks may pick a prop up by hand.");

@@ -184,7 +184,13 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 	{
 		if ( target is null || !target.IsValid() ) return null;
 		var claim = target.Components.GetInAncestorsOrSelf<Ownable>();
-		if ( claim is not null ) return claim.Owner;
+		if ( claim is not null )
+		{
+			// Prop protection puts a claim of its own in front while an object is lent or its owner is away
+			var net = SuperuserPropProtectionNet.Find( Scene );
+			var record = net is not null && net.IsRunning ? net.State.Props.Get( target.Root ) : null;
+			return record is not null && record.IsOwned && claim.GameObject.Id == target.Root.Id ? SuperuserPropProtectionState.Online( record.Owner ) : claim.Owner;
+		}
 		var player = target.Components.GetInAncestorsOrSelf<Player>();
 		return player is null ? null : player.Network.Owner;
 	}
@@ -555,6 +561,13 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 			_nextTools = RealTime.Now + 15f;
 		}
 		return _registeredTools;
+	}
+
+	/// <summary>For prop protection: Sandbox's own ownership check, on while tools are protected.</summary>
+	public void HoldOwnershipChecks( bool on )
+	{
+		SuperuserSandboxSettings.Hold( _settings, SuperuserSandboxSettings.OwnershipChecks, on ? "true" : "false" );
+		State()?.Settings.Changed();
 	}
 
 	public override void RestoreGameSettings() => SuperuserSandboxSettings.Restore( _settings, State() );

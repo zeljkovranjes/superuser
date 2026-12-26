@@ -1,9 +1,11 @@
 /// <summary>
 /// Prop protection's networked object, spawned by the module on the host. On the host it holds the state and hears
-/// Sandbox's spawn, tool, damage and save events; on every machine it hooks props (see <see cref="SuperuserPropProtectionHook"/>).
+/// Sandbox's spawn, tool, drive, damage, cleanup and save events; on every machine it hooks props (see
+/// <see cref="SuperuserPropProtectionHook"/>). While tools are protected the host keeps Sandbox's own ownership check on, which
+/// covers what asks no addon: the C menu, the inspector and pips (see <see cref="SuperuserPropProtectionLoans"/>).
 /// A component, so it survives scripts republishing.
 /// </summary>
-public sealed class SuperuserPropProtectionNet : Component, Global.ISpawnEvents, IToolActionEvents, Component.IDamageable.IEvents, Global.ISaveEvents
+public sealed class SuperuserPropProtectionNet : Component, Global.ISpawnEvents, IToolActionEvents, Component.IDamageable.IEvents, Global.ISaveEvents, Global.IControlEvents, ICleanupEvents
 {
 	public const int GuardPhysgun = 1;
 	public const int GuardToolgun = 2;
@@ -20,6 +22,12 @@ public sealed class SuperuserPropProtectionNet : Component, Global.ISpawnEvents,
 
 	/// <summary>Which grabs every machine refuses itself (<see cref="GuardPhysgun"/>, …); 0 while the module is off.</summary>
 	[Sync( SyncFlags.FromHost )] public int Guards { get; set; }
+
+	/// <summary>We turned Sandbox's ownership check on, so we turn it off again. Synced for the next host.</summary>
+	[Sync( SyncFlags.FromHost )] public bool HoldsChecks { get; set; }
+
+	SuperuserPropProtectionReach _reach = new SuperuserPropProtectionReach();
+	float _checksAt = -100f;
 
 	SuperuserPropProtectionState _state;
 	SuperuserPropProtectionHooks _hooks = new SuperuserPropProtectionHooks();
@@ -88,6 +96,9 @@ public sealed class SuperuserPropProtectionNet : Component, Global.ISpawnEvents,
 	{
 		_hooks.Step( Scene, _state, IsRunning || Guards != 0 );
 		if ( IsRunning ) _state.Update( this );
+		if ( Networking.IsHost ) KeepChecks();
+		else if ( (Guards & GuardToolgun) != 0 && Ownable.OwnershipChecks ) _reach.Step( this );
+		else _reach.Clear();
 		// Sandbox rechecks a physgun grip, but asks CanCarry only on pickup. Drop lost hand access locally.
 		if ( _lastBuddies == Buddies && _lastAllowed == Allowed && _lastGuards == Guards && _lastAccess == Access ) return;
 		_lastAccess = Access;
@@ -102,6 +113,45 @@ public sealed class SuperuserPropProtectionNet : Component, Global.ISpawnEvents,
 		if ( !carry.IsValid() || !carry.Held.IsValid() ) return;
 		var hook = carry.Held.Root.Components.Get<SuperuserPropProtectionHook>();
 		if ( !MayTouch( local, carry.Held, GuardCarry, hook is null ? null : hook.Owner ) ) carry.Drop();
+	}
+
+	// ---- Sandbox's own ownership check
+
+	// Not in Begin or End: a restart runs both in one frame, and Sandbox tells the chat about every change
+	void KeepChecks()
+	{
+		var wanted = IsRunning && _state.Settings.GuardToolgun;
+		if ( wanted ? Ownable.OwnershipChecks : !HoldsChecks ) return;
+		if ( RealTime.Now - _checksAt < 1f ) return;
+		_checksAt = RealTime.Now;
+		SetChecks( wanted );
+	}
+
+	void SetChecks( bool on )
+	{
+		var host = SuperuserHost.Find( Scene );
+		if ( host is not null && host.Adapter is SuperuserSandboxAdapter adapter ) adapter.HoldOwnershipChecks( on );
+		else ServerSettings.Set( SuperuserSandboxSettings.OwnershipChecks, on );
+		HoldsChecks = on;
+	}
+
+	protected override void OnDestroy()
+	{
+		_reach.Clear();
+		if ( HoldsChecks && Networking.IsHost ) SetChecks( false );
+	}
+
+	/// <summary>Sandbox just let this player pick the object. On their own machine a click then asks the host for access.</summary>
+	public void Reaching( Connection user, GameObject root )
+	{
+		if ( Networking.IsHost || user is null || Connection.Local is null || user.Id != Connection.Local.Id ) return;
+		if ( (Guards & GuardToolgun) != 0 && Ownable.OwnershipChecks ) _reach.Asked( this, root );
+	}
+
+	[Rpc.Host( NetFlags.Reliable )]
+	public void RequestLoan( GameObject root )
+	{
+		if ( IsRunning && _state.Settings.GuardToolgun ) _state.Loans.Lend( _state, Rpc.Caller, root );
 	}
 
 	// ---- Decisions (any machine)
@@ -178,6 +228,24 @@ public sealed class SuperuserPropProtectionNet : Component, Global.ISpawnEvents,
 	public void OnPostToolAction( IToolActionEvents.PostActionData e )
 	{
 		if ( IsRunning ) _state.Tooled( e );
+	}
+
+	// Sandbox asks nobody before a drive, only tells: end it before it has moved anything
+	public void OnControlStarted( ControlEvent e )
+	{
+		if ( IsRunning && e.Target.IsValid() ) StopDrive( e.Target.Components.Get<DrivenProp>() );
+	}
+
+	public void StopDrive( DrivenProp driven )
+	{
+		if ( driven is null || !driven.IsValid() || !driven.Driver.IsValid() ) return;
+		var root = driven.GameObject.Root;
+		if ( !MayTouch( driven.Driver.Network.Owner, root, GuardPhysgun, null ) ) _state.StopDrive( driven, _state.Props.Get( root ) );
+	}
+
+	public void OnCleaningUp( CleanupEvent e )
+	{
+		if ( IsRunning && !e.Cancelled ) _state.Loans.Cleaning( e );
 	}
 
 	public void OnDamaging( Component.IDamageable.DamageEvent e )

@@ -848,9 +848,12 @@ path code/sandbox/props/superuserpipports.csx
 path code/sandbox/props/superuserpropprotectiondiagnostics.csx
 path code/sandbox/props/superuserpropprotectionhook.csx
 path code/sandbox/props/superuserpropprotectionhooks.csx
+path code/sandbox/props/superuserpropprotectionloan.csx
+path code/sandbox/props/superuserpropprotectionloans.csx
 path code/sandbox/props/superuserpropprotectionnet.csx
 path code/sandbox/props/superuserpropprotectionprop.csx
 path code/sandbox/props/superuserpropprotectionprops.csx
+path code/sandbox/props/superuserpropprotectionreach.csx
 path code/sandbox/props/superuserpropprotectionrules.csx
 path code/sandbox/props/superuserpropprotectionsettings.csx
 path code/sandbox/props/superuserpropprotectionstate.csx
@@ -2508,9 +2511,12 @@ class SuperuserPropProtectionDiagnostics
 class SuperuserPropProtectionFootprint
 class SuperuserPropProtectionHook
 class SuperuserPropProtectionHooks
+class SuperuserPropProtectionLoan
+class SuperuserPropProtectionLoans
 class SuperuserPropProtectionNet
 class SuperuserPropProtectionProp
 class SuperuserPropProtectionProps
+class SuperuserPropProtectionReach
 class SuperuserPropProtectionRules
 class SuperuserPropProtectionSettings
 class SuperuserPropProtectionState

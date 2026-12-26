@@ -60,10 +60,12 @@ public sealed class SuperuserPropProtectionState
 	public SuperuserPropProtectionProps Props { get; private set; } = new SuperuserPropProtectionProps();
 	public SuperuserPropProtectionBuddies Buddies { get; private set; } = new SuperuserPropProtectionBuddies();
 	public SuperuserPropProtectionDepartures Departures { get; private set; } = new SuperuserPropProtectionDepartures();
+	public SuperuserPropProtectionLoans Loans { get; private set; } = new SuperuserPropProtectionLoans();
 
 	public void Configure( SuperuserPropProtectionSettings policy )
 	{
 		Settings = policy;
+		if ( !policy.GuardToolgun ) Loans.EndAll();
 		_rules = new SuperuserPropProtectionRules();
 	}
 
@@ -89,6 +91,7 @@ public sealed class SuperuserPropProtectionState
 		Running = false;
 		_shielding = false;
 		_saving = false;
+		Loans.EndAll();
 		Props.FinishCleanup( true );
 		Props.ReleaseAll();
 		_rules = null;
@@ -130,6 +133,9 @@ public sealed class SuperuserPropProtectionState
 		{
 			_passedAt = RealTime.Now;
 			StepPassing( scene );
+			Loans.Step( this );
+			// A drive that was allowed when it started: the buddy grant or rank may be gone
+			foreach ( var driven in scene.GetAllComponents<DrivenProp>().ToList() ) net.StopDrive( driven );
 		}
 
 		if ( RealTime.Now - _aimedAt >= AimSeconds )
@@ -265,8 +271,22 @@ public sealed class SuperuserPropProtectionState
 			record.OwnerName = owner.DisplayName;
 		}
 		SuperuserPropProtectionHook.Claim( root, record.Owner );
+		// Sandbox lets anyone change an object without an owner of its own
+		var claim = root.Components.Get<Ownable>( FindMode.EverythingInSelf );
+		if ( id == record.Owner && (claim is null || claim.Owner is null) ) Ownable.Set( root, owner );
 		if ( Settings.GuardDamage ) Props.Shield( record );
 		return record;
+	}
+
+	/// <summary>Takes a driven object away from its driver and puts it back the way it was last seen standing.</summary>
+	public void StopDrive( DrivenProp driven, SuperuserPropProtectionProp record )
+	{
+		var go = driven.GameObject;
+		driven.Destroy();
+		go.Tags.Set( "noclip", record.WasNoclip );
+		var body = go.Components.Get<Rigidbody>();
+		if ( body is not null ) body.MotionEnabled = !record.WasFrozen;
+		if ( go.Network.Active ) go.Network.Refresh();
 	}
 
 	void NoteFull()
@@ -286,6 +306,7 @@ public sealed class SuperuserPropProtectionState
 		{
 			record.OwnerName = player.DisplayName;
 			if ( !SuperuserPropProtectionProps.Trackable( record.Root ) ) continue;
+			Loans.Release( record );
 			Ownable.Set( record.Root, player );
 			SuperuserPropProtectionHook.Claim( record.Root, id );
 			if ( Settings.GuardDamage ) Props.Shield( record );
@@ -297,6 +318,8 @@ public sealed class SuperuserPropProtectionState
 	{
 		var id = player.SteamId.ToString();
 		if ( Props.CountOwnedBy( id ) > 0 && !Departures.IsAway( id ) ) Departures.Left( id, Now() );
+		if ( !Settings.GuardToolgun ) return;
+		foreach ( var record in Props.OwnedBy( id ) ) Loans.Left( record );
 	}
 
 	// At start: owners who left while the module was off start their grace period now (joins and leaves come as
@@ -320,6 +343,7 @@ public sealed class SuperuserPropProtectionState
 		{
 			foreach ( var id in Departures.TakeDue( Now(), Settings.CleanupSeconds ) )
 			{
+				foreach ( var record in Props.OwnedBy( id ) ) Loans.Release( record );
 				var unlocked = Props.Disown( id );
 				if ( unlocked > 0 ) Log.Info( $"Superuser: unlocked {unlocked} props of {id}, who left {Settings.CleanupSeconds / 60} min ago." );
 			}
@@ -655,7 +679,8 @@ public sealed class SuperuserPropProtectionState
 	/// <summary>
 	/// Tools blocked for the player's rank are refused here, on the host. Which object a tool acts on isn't part of
 	/// Sandbox's tool event: others' props are refused when the tool selects them (the prop's hook, on the player's
-	/// machine, from the eyes or the inspector cursor alike, and on the host for its own player).
+	/// machine, from the eyes or the inspector cursor alike), and on the host by Sandbox's ownership check (see
+	/// <see cref="SuperuserPropProtectionLoans"/>).
 	/// </summary>
 	public void Tooling( IToolActionEvents.ActionData e )
 	{

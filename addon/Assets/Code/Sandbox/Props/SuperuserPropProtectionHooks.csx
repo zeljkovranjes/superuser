@@ -68,6 +68,7 @@ public sealed class SuperuserPropProtectionHooks
 					if ( returned is not null )
 					{
 						record.OwnerName = returned.DisplayName;
+						state.Loans.Release( record );
 						Ownable.Set( root, returned );
 					}
 				}
@@ -110,7 +111,9 @@ public sealed class SuperuserPropProtectionHooks
 		{
 			if ( _owned.Count >= SuperuserPropProtectionProps.MaximumProps ) return;
 			var root = ownable.GameObject.Root;
-			if ( root.IsDestroyed || _listed.Contains( root.Id ) ) continue;
+			if ( root.IsDestroyed ) continue;
+			if ( running ) Observe( state, ownable, root );
+			if ( _listed.Contains( root.Id ) ) continue;
 			if ( root.Id != ownable.GameObject.Id && (ownable.GameObject.Tags.Has( "constraint" ) || root.Components.Get<Ownable>() is not null) ) continue;
 			var record = running ? state.Props.Get( root ) : null;
 			if ( record is not null && record.IsOwned )
@@ -122,6 +125,18 @@ public sealed class SuperuserPropProtectionHooks
 			_listed.Add( root.Id );
 			_owned.Add( ownable );
 		}
+	}
+
+	// A leaver's part on somebody's object has no owner left, and Sandbox would let anyone change it
+	static void Observe( SuperuserPropProtectionState state, Ownable claim, GameObject root )
+	{
+		var record = state.Props.Get( root );
+		if ( record is null || !record.IsOwned ) return;
+		if ( state.Settings.GuardToolgun ) state.Loans.Settle( claim, record );
+		if ( claim.GameObject.Id != root.Id || root.Components.Get<DrivenProp>() is not null ) return;
+		var body = root.Components.Get<Rigidbody>();
+		record.WasFrozen = body is not null && !body.MotionEnabled;
+		record.WasNoclip = root.Tags.Has( "noclip" );
 	}
 
 	void ListProps( Scene scene )
