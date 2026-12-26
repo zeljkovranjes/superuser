@@ -325,16 +325,26 @@ public sealed class SBVersionTests
 			}
 			catch ( Exception e ) { if ( i < 2 ) failures.Add( "Older manifest did not round-trip: " + e.Message ); }
 		}
-		// A local row survives its file becoming the same-source release. A release row never trusts a local file.
-		for ( int i = 0; i < 2; i++ )
+		// A local 1.0.0 row survives its file becoming the same-source release, numbered 1.0.0 or 1.0.1 there.
+		// A release row never trusts a local file.
+		for ( int i = 0; i < 3; i++ )
 		{
+			var local = Module( "bank", "1.0.0", "" );
 			var row = SuperuserJson.Parse( file.ToJsonString() );
 			var text = SuperuserJson.Parse( file.ToJsonString() );
-			(i == 0 ? row : text)["registry"] = JsonValue.Create( false );
-			var loaded = false;
-			try { SBUpdates.Restore( row, text, project, A ); loaded = true; }
-			catch ( Exception ) { }
-			if ( loaded != (i == 0) ) failures.Add( i == 0 ? "A failed switch lost the local copy." : "A release loaded from a local file." );
+			row["version"] = JsonValue.Create( "1.0.0" );
+			row["registry"] = JsonValue.Create( i == 2 );
+			text["registry"] = JsonValue.Create( i != 2 );
+			if ( i != 1 ) text["version"] = JsonValue.Create( "1.0.0" );
+			var problem = "";
+			try
+			{
+				SBUpdates.Restore( row, text, local, A );
+				SBUpdates.Pin( local, "bank", row["version"].ToString(), A, A, local.MinSuperuser, "0.1.32", false );
+			}
+			catch ( Exception e ) { problem = e.Message; }
+			if ( i < 2 && (problem != "" || local.Version != "1.0.0") ) failures.Add( "A failed switch lost the local copy " + i + ": " + problem );
+			if ( i == 2 && problem != "Unexpected installed release." ) failures.Add( "A release loaded from a local file: " + problem );
 		}
 	}
 

@@ -33,7 +33,8 @@ public static class SBUpdates
 		// row must still load if that switch fails; the hash proves the source is the same.
 		if ( file["id"]?.ToString() != program.Id || row["id"]?.ToString() != program.Id || registry && !file["registry"].GetValue<bool>()
 			|| file["hash"]?.ToString() != digest || row["hash"]?.ToString() != digest || !SBRegistryWire.Digest( digest ) ) throw new Exception( "Unexpected installed release." );
-		var version = SuperuserJson.Text( file, "version", 20, "sBreen" );
+		// A release file can carry the registry's number. A local row keeps the one in its source.
+		var version = !registry && file["registry"].GetValue<bool>() ? program.Version : SuperuserJson.Text( file, "version", 20, "sBreen" );
 		var index = SuperuserJson.Text( row, "version", 20, "sBreen" );
 		if ( !SBRegistryWire.Version( version ) || index != "" && index != version ) throw new Exception( "Unexpected installed version." );
 		if ( registry )
