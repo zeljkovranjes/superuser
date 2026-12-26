@@ -11,6 +11,9 @@ public sealed class SuperuserPropProtectionHook : Component, IPhysgunEvent, ICar
 	/// <summary>The owner's Steam ID, set by the host; "" on a local hook or an object nobody owns (Sandbox's Ownable decides then).</summary>
 	[Sync( SyncFlags.FromHost )] public string Owner { get; set; } = "";
 
+	/// <summary>Somebody else has access in the owner's place right now, set by the host.</summary>
+	[Sync( SyncFlags.FromHost )] public bool Lent { get; set; }
+
 	/// <summary>Put on by this machine alone (not networked).</summary>
 	public bool Local { get; set; }
 
@@ -66,7 +69,9 @@ public sealed class SuperuserPropProtectionHook : Component, IPhysgunEvent, ICar
 	{
 		if ( e.Cancelled || Carried ) return;
 		var net = SuperuserPropProtectionNet.Find( Scene );
-		if ( net is not null && !net.MayTouch( e.User, GameObject, SuperuserPropProtectionNet.GuardToolgun, Owner ) ) e.Cancelled = true;
+		if ( net is null ) return;
+		if ( !net.MayTouch( e.User, GameObject, SuperuserPropProtectionNet.GuardToolgun, Owner ) ) e.Cancelled = true;
+		else net.Reaching( e.User, GameObject );
 	}
 
 	// Sandbox asks a player's whole hierarchy: a hook that ended up inside another object (an old one on a weapon
@@ -89,6 +94,14 @@ public sealed class SuperuserPropProtectionHook : Component, IPhysgunEvent, ICar
 		var hook = root.Components.Create<SuperuserPropProtectionHook>();
 		hook.Flags = hook.Flags | ComponentFlags.NotNetworked | ComponentFlags.NotSaved;
 		hook.Local = true;
+	}
+
+	/// <summary>The host's hook on a root, which can arrive after this machine put on a local one; null when it hasn't.</summary>
+	public static SuperuserPropProtectionHook Networked( GameObject root )
+	{
+		foreach ( var hook in root.Components.GetAll<SuperuserPropProtectionHook>( FindMode.EverythingInSelf ) )
+			if ( !hook.Local ) return hook;
+		return null;
 	}
 
 	/// <summary>On the host: the root's networked hook names this owner ("" for nobody) on every machine; made (replacing a local one) and sent now if missing.</summary>

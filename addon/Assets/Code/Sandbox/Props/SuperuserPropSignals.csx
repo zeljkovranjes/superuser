@@ -273,7 +273,10 @@ public sealed class SuperuserPropSignals
 				if ( node is null || !_policy.Node( node.Id, node.Position, node is DelayMidPip delay ? delay.Seconds : 0f ) ) return true;
 			}
 		}
-		return !_policy.Admit( actor ?? owner, key, route );
+		if ( !_policy.Admit( actor ?? owner, key, route ) ) return true;
+		if ( actor is not null && owner is not null && actor != owner && _state is not null && _state.Settings.GuardToolgun && wire is not null )
+			_state.Loans.Share( _state, source );
+		return false;
 	}
 
 	// Welded and same-root wires have no ManualLink. Keep the original list: delayed MidPip deliveries check

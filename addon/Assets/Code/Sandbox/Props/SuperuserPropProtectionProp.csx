@@ -66,6 +66,10 @@ public sealed class SuperuserPropProtectionProp
 	/// <summary>Held by a physgun or by hand on this machine's own events.</summary>
 	public bool Held { get; set; }
 
+	/// <summary>Frozen and passing through everything as last seen before anyone drove it: a refused drive goes back to this.</summary>
+	public bool WasFrozen { get; set; }
+	public bool WasNoclip { get; set; }
+
 	/// <summary>Moving bodies when lag was last traced to its source.</summary>
 	public int Load;
 

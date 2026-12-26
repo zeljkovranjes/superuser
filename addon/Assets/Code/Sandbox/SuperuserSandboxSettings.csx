@@ -8,6 +8,7 @@
 public static class SuperuserSandboxSettings
 {
 	public const int MaximumSettings = 256;
+	public const string OwnershipChecks = "sandbox.ownership.checks";
 	const float ListSeconds = 0.5f;
 	const double Tolerance = 0.0001;
 
@@ -165,6 +166,15 @@ public static class SuperuserSandboxSettings
 		if ( saved is not null && saved.Value( key ) == value ) return null;
 		var failed = state.Commit( SuperuserSettingsFiles.GameChange( key, value ) );
 		return failed is null ? null : $"{key} changed for this session but wasn't saved for restart: {failed.Message}";
+	}
+
+	/// <summary>Superuser needs this value for now: applied like any other, never saved as the server's own choice or audited.</summary>
+	public static void Hold( SuperuserSandboxSettingsCache cache, string key, string value )
+	{
+		var problem = Apply( cache, SuperuserSandboxSettingTable.Find( key ), key, value );
+		var now = SuperuserSandboxSettingTable.Read( key );
+		if ( now is not null && cache.Baseline is not null ) cache.Baseline[key] = now;
+		if ( problem is not null ) Log.Warning( $"Superuser: {key}: {problem}" );
 	}
 
 	/// <summary>Only remember a requested value once Sandbox accepted it. Restores call Apply directly.</summary>

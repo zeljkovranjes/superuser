@@ -855,9 +855,12 @@ sandbox/props/superuserpipports
 sandbox/props/superuserpropprotectiondiagnostics
 sandbox/props/superuserpropprotectionhook
 sandbox/props/superuserpropprotectionhooks
+sandbox/props/superuserpropprotectionloan
+sandbox/props/superuserpropprotectionloans
 sandbox/props/superuserpropprotectionnet
 sandbox/props/superuserpropprotectionprop
 sandbox/props/superuserpropprotectionprops
+sandbox/props/superuserpropprotectionreach
 sandbox/props/superuserpropprotectionrules
 sandbox/props/superuserpropprotectionsettings
 sandbox/props/superuserpropprotectionstate
