@@ -116,7 +116,8 @@ public sealed class SuperuserPropProtectionReach
 		return hook is not null && !Mine( root ) && net.MayTouch( Connection.Local, root, SuperuserPropProtectionNet.GuardToolgun, hook.Owner );
 	}
 
-	static bool ToolPressed() => Input.Down( "attack1" ) || Input.Down( "attack2" ) || Input.Down( "reload" )
+	// While Snap is held Sandbox asks once, when it goes down, and then acts on that object without asking again
+	static bool ToolPressed() => Input.Down( "attack1" ) || Input.Down( "attack2" ) || Input.Down( "reload" ) || Input.Down( "snap" )
 		|| Input.Released( "attack1" ) || Input.Released( "attack2" );
 
 	// Nobody's object needs no loan either: Sandbox lets anyone change it
