@@ -271,7 +271,9 @@ public sealed class SUPerfServer
 		Health = SUPerfFrames.Health( load, 100, now < _criticalUntil, Warning );
 		if ( _previous != Health ) _pending = true;
 		_badSeconds = Warning > 0 && load > Warning ? _badSeconds + 1 : 0;
-		if ( Alerts && (_badSeconds >= 5 || _captured > 100) && now - _lastAlert >= Cooldown )
+		// The first half minute is the map and players loading in
+		var felt = _hitches.Felt( _captured, now );
+		if ( Alerts && History.Rolls > 30 && (_badSeconds >= 5 || felt) && now - _lastAlert >= Cooldown )
 		{
 			_lastAlert = now;
 			host.State.TellHolders( host, SuperuserPermissions.PerformanceView, $"{AlertText}: {Health} · {Math.Round( Math.Max( _frames.Peak, _captured ), 1 )} ms peak. " + (_captured > 0 ? _lastReason : "See the timeline.") );
@@ -399,6 +401,7 @@ public sealed class SUPerfServer
 		return costs;
 	}
 
+	readonly SUPerfHitches _hitches = new SUPerfHitches();
 	readonly List<SUPerfDelivery> _pages = new List<SUPerfDelivery>();
 	SUPerfLease _publishing;
 	SUPerfDelivery _building;

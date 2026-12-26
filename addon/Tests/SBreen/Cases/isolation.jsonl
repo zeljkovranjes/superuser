@@ -131,6 +131,8 @@
 {"fn":"peers.canSpawn","ctx":"any","src":"module \"massprobe\" {}\non(\"preview.frame\")(){peers.canSpawn();}","script":"preview-denied","error":"Not available in a preview.","deny":true}
 {"fn":"people.mayAct","ctx":"command","src":"module \"massprobe\" {}\non(\"preview.frame\")(){people.mayAct();}","script":"preview-denied","error":"Not available in a preview.","deny":true}
 {"fn":"performance.sample","ctx":"props.configure","src":"module \"massprobe\" {}\non(\"preview.frame\")(){performance.sample();}","script":"preview-denied","error":"Not available in a preview.","deny":true}
+{"fn":"performance.lag","ctx":"props.configure","src":"module \"massprobe\" {}\non(\"preview.frame\")(){performance.lag();}","script":"preview-denied","error":"Not available in a preview.","deny":true}
+{"fn":"performance.relieve","ctx":"props.configure","src":"module \"massprobe\" {}\non(\"preview.frame\")(){performance.relieve();}","script":"preview-denied","error":"Not available in a preview.","deny":true}
 {"fn":"permission.declare","ctx":"props.presets","src":"module \"massprobe\" {}\non(\"preview.frame\")(){permission.declare();}","script":"preview-denied","error":"Not available in a preview.","deny":true}
 {"fn":"physics.ghost","ctx":"props.configure","src":"module \"massprobe\" {}\non(\"preview.frame\")(){physics.ghost();}","script":"preview-denied","error":"Not available in a preview.","deny":true}
 {"fn":"physics.limit","ctx":"props.configure","src":"module \"massprobe\" {}\non(\"preview.frame\")(){physics.limit();}","script":"preview-denied","error":"Not available in a preview.","deny":true}

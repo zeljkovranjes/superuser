@@ -17,6 +17,7 @@ public sealed class SuperuserPropProtectionState
 	const float AimSeconds = 0.1f;
 	const float AimDistance = 8192f;
 	const float NoticeSeconds = 3f;
+	const double ReliefSeconds = 10;
 	const int MaximumNoticed = 256;
 	const int MaximumSpawned = 1024;
 	const int MaximumPlayers = 128;
@@ -36,6 +37,7 @@ public sealed class SuperuserPropProtectionState
 	HashSet<Guid> _visited = new HashSet<Guid>();
 	float _departedAt = -100f;
 	float _aimedAt = -100f;
+	double _relievedAt = -100;
 	bool _shielding;
 	bool _saving;
 	bool _fullNoted;
@@ -98,8 +100,14 @@ public sealed class SuperuserPropProtectionState
 		if ( !Running ) return;
 		var scene = net.Scene;
 		var slow = Settings.Lagging;
-		Settings.SampleLoad( RealTime.Now );
+		Settings.SampleLoad( RealTime.NowDouble );
 		if ( slow != Settings.Lagging ) Log.Info( Settings.Lagging ? "Superuser: server lag detected." : "Superuser: server performance recovered." );
+		if ( Settings.Lagging && Settings.ReliefLimit > 0 && RealTime.NowDouble - _relievedAt >= ReliefSeconds )
+		{
+			_relievedAt = RealTime.NowDouble;
+			if ( Props.QueueBusiest( Settings.Relief, Settings.ReliefLimit ) == 0 )
+				Log.Info( "Superuser: no one player's moving props explain this lag, so none were changed." );
+		}
 		if ( _saving ) AfterSave( scene );
 		if ( _adoptAgain )
 		{
@@ -354,12 +362,7 @@ public sealed class SuperuserPropProtectionState
 		var spawner = e.Spawner;
 		var player = e.Player;
 		if ( spawner is null || player is null ) return;
-		var count = 1;
-		if ( spawner is DuplicatorSpawner )
-		{
-			var dupe = ((DuplicatorSpawner)spawner).Dupe;
-			if ( dupe is not null && dupe.Objects is not null ) count = Math.Max( 1, dupe.Objects.Count );
-		}
+		var count = Requested( spawner );
 		if ( !e.Transform.Position.IsFinite || !e.Transform.Rotation.IsFinite || !e.Transform.Scale.IsFinite )
 		{
 			e.Cancelled = true;
@@ -392,6 +395,12 @@ public sealed class SuperuserPropProtectionState
 		Notice( player, kind == "tool" ? decision.Reason : $"You can't spawn {spawner.DisplayName}: {decision.Reason}" );
 	}
 
+	static int Requested( ISpawner spawner )
+	{
+		var dupe = spawner is DuplicatorSpawner ? ((DuplicatorSpawner)spawner).Dupe : null;
+		return dupe is null || dupe.Objects is null ? 1 : Math.Max( 1, dupe.Objects.Count );
+	}
+
 	SBPropDecision Asset( string actor, string kind, string key ) =>
 		Settings.Decide( "props.asset", actor, "", new List<SBValue> { SBDataValue.Text( kind ), SBDataValue.Text( key ) } );
 
@@ -405,8 +414,9 @@ public sealed class SuperuserPropProtectionState
 			return false;
 		}
 		if ( !Settings.Listening( "props.batch" ) ) return true;
+		// Lag can refuse a request, never what already stands: placing it is often what made the server slow
 		var decision = Settings.Decide( "props.batch", player.SteamId.ToString(), phase,
-			new List<SBValue> { SBDataValue.Int( count ), SBDataValue.Bool( Settings.Lagging ) } );
+			new List<SBValue> { SBDataValue.Int( count ), SBDataValue.Bool( phase == "request" && Settings.Lagging ) } );
 		if ( !decision.Denied ) return true;
 		Notice( player, decision.Reason );
 		return false;
@@ -543,7 +553,9 @@ public sealed class SuperuserPropProtectionState
 		var blocked = 0;
 		var accepted = 0;
 		Collect( objects, player, false );
-		var allowed = Admit( player, _incoming.Count, "placed" );
+		// The request was already admitted for this many. Slow updates bunch arrivals up, and charging them again would
+		// remove a build that was allowed.
+		var allowed = _incoming.Count <= Requested( e.Spawner ) || Admit( player, _incoming.Count, "placed" );
 		BeginAssets();
 		if ( allowed && Settings.GhostSpawns && _incoming.Count > 0 ) Bodies( Game.ActiveScene );
 		foreach ( var spawned in objects )

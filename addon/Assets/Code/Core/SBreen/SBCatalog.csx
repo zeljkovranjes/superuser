@@ -74,7 +74,7 @@ public static class SBCatalog
 		Event( "props.presets", "", "Register local presets, permissions and diagnostics on startup." );
 		Event( "props.access", "action:string shared:bool bypass:bool", "Review non-owner physgun, tool, use or damage access. A rule can deny, never grant access." );
 		Event( "props.asset", "kind:string key:string", "Check a model, entity, weapon or tool identifier for this player or owner." );
-		Event( "props.batch", "count:int lagged:bool", "Review a spawn or paste. Requested and placed objects have separate rate windows." );
+		Event( "props.batch", "count:int lagged:bool", "Review a requested spawn or paste, or objects a tool placed. Each has its own rate window. lagged is only ever true for a request." );
 		Event( "props.tool", "tool:string label:string lagged:bool", "Check the exact tool type and display label before use." );
 		Event( "props.impact", "held:bool recent:bool blamed:bool created:bool transferred:bool", "Review damage to a player from a held, thrown or moving prop." );
 		Event( "wire.input", "device:string input:string player:bool authorized:bool", "Review a wire route by device type, lowercase input, player target and ownership access." );
@@ -92,6 +92,8 @@ public static class SBCatalog
 		Add( "physics.limit", "metric:string value:number", "void", "props.configure", "In props.configure, cap awake bodies per player or movement speed. Metrics: awake, speed." );
 		Add( "physics.watch", "signal:string", "void", "props.configure", "In props.configure, monitor impact, transfer or overlap." );
 		Add( "performance.sample", "percent:int frames:int", "void", "props.configure", "In props.configure, sample lag at this slowdown percentage over this many frames. Zero percent disables sampling." );
+		Add( "performance.lag", "milliseconds:int seconds:number", "void", "props.configure", "In props.configure, watch for lag that lasts: updates slower than 34-1000 milliseconds for 1-60 seconds. A single freeze doesn't count. Sets lagged in props.batch and props.tool." );
+		Add( "performance.relieve", "action:string limit:int", "void", "props.configure", "In props.configure, freeze or remove up to 256 moving props during lag, every 10 seconds, busiest first. Only when one player owns at least half of what is moving. Held props are left alone." );
 		Add( "presets.set", "name:string key:string value:string", "void", "props.presets", "In props.presets, set a preset value using a literal local setting key." );
 		Add( "permission.declare", "key:string title:string description:string rank:string", "void", "props.presets", "In props.presets, declare a literal module permission and default rank: player, moderator, admin or empty." );
 		Add( "ownership.diagnostics", "permission:string", "void", "props.presets", "In props.presets, gate ownership and performance lists with a literal permission in this module." );

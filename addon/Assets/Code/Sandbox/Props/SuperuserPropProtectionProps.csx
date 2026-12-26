@@ -12,6 +12,8 @@ public sealed class SuperuserPropProtectionProps
 	public const int MaximumProps = 8192;
 	const int InspectionsPerFrame = 64;
 	const int CleanupPerFrame = 12;
+	/// <summary>Fewer moving bodies than this can't be what slows a server down.</summary>
+	const int BusyBodies = 10;
 	const int MaximumOpen = 256;
 	const float OpenSeconds = 3f;
 
@@ -46,6 +48,7 @@ public sealed class SuperuserPropProtectionProps
 	string _description;
 	int _changed;
 	int[] _awakeBySlot;
+	bool _relieving;
 
 	Dictionary<string, int> _awake = new Dictionary<string, int>();
 	List<SuperuserPropProtectionProp> _sample = new List<SuperuserPropProtectionProp>();
@@ -100,21 +103,73 @@ public sealed class SuperuserPropProtectionProps
 
 	static bool Live( SuperuserPropProtectionProp record ) => record.IsOwned && record.Root.IsValid() && !record.Root.IsDestroyed;
 
-	/// <summary>Attribute each awake body to its tracked root. Sample each root's path once, even on multi-body models.</summary>
-	public void CountFootprints( Dictionary<string, SuperuserPropProtectionFootprint> owners )
+	// Attribute each awake body to its tracked root's slot; the caller reads the slots and clears them. Returns all awake bodies.
+	int CountAwake()
 	{
-		owners.Clear();
-		if ( _all.Count == 0 ) return;
 		_awakeBySlot ??= new int[MaximumProps];
+		var total = 0;
 		foreach ( var body in Game.ActiveScene.PhysicsWorld.Bodies )
 		{
 			if ( !body.Enabled || !body.MotionEnabled || body.Sleeping ) continue;
 			var go = body.GameObject;
 			if ( !go.IsValid() || go.IsDestroyed ) continue;
+			total++;
 			var record = Get( go.Root );
 			if ( record is not null ) _awakeBySlot[record.Slot]++;
 		}
+		return total;
+	}
 
+	/// <summary>
+	/// Queue the props behind sustained lag, busiest first. Only when one player owns at least half of everything that is
+	/// moving, so lag from anything else never costs somebody their build. Returns how many.
+	/// </summary>
+	public int QueueBusiest( string relief, int limit )
+	{
+		if ( Cleaning || _all.Count == 0 ) return 0;
+		var total = CountAwake();
+		var loads = new Dictionary<string, int>();
+		var busy = new List<SuperuserPropProtectionProp>();
+		var source = "";
+		foreach ( var record in _all )
+		{
+			record.Load = _awakeBySlot[record.Slot];
+			_awakeBySlot[record.Slot] = 0;
+			if ( record.Load == 0 || !Live( record ) || !Standalone( record.Root ) ) continue;
+			var id = record.Owner;
+			loads[id] = (loads.ContainsKey( id ) ? loads[id] : 0) + record.Load;
+			if ( source == "" || loads[id] > loads[source] ) source = id;
+			busy.Add( record );
+		}
+		if ( source == "" || loads[source] < BusyBodies || loads[source] * 2 < total ) return 0;
+
+		var freeze = relief == SBPropPolicy.ReliefFreeze;
+		busy.Sort( ( a, b ) => b.Load.CompareTo( a.Load ) );
+		foreach ( var record in busy )
+		{
+			if ( _pending.Count == limit ) break;
+			if ( record.Owner != source || record.IsHeld( RealTime.Now ) ) continue;
+			if ( freeze ? !Freezable( record ) : !record.SpawnCounted || !Matches( record, "props", "" ) ) continue;
+			_pending.Add( record );
+			_pendingOwners.Add( source );
+		}
+		if ( !Cleaning ) return 0;
+		_caller = null;
+		_freezeTarget = null;
+		_category = freeze ? "freeze" : "owner";
+		_source = source;
+		_description = "server lag, " + source;
+		_relieving = true;
+		_changed = 0;
+		return _pending.Count;
+	}
+
+	/// <summary>Attribute each awake body to its tracked root. Sample each root's path once, even on multi-body models.</summary>
+	public void CountFootprints( Dictionary<string, SuperuserPropProtectionFootprint> owners )
+	{
+		owners.Clear();
+		if ( _all.Count == 0 ) return;
+		CountAwake();
 		foreach ( var record in _all )
 		{
 			var awake = _awakeBySlot[record.Slot];
@@ -482,6 +537,8 @@ public sealed class SuperuserPropProtectionProps
 		var text = action + (cancelled ? " stopped" : " complete") + $" ({_description}): {result}.";
 		Log.Info( "Superuser: " + text );
 		if ( _caller is not null && Connection.Find( _caller.Id ) is not null ) Superuser.Notify( _caller, text );
+		if ( _relieving && _changed > 0 ) TellRelieved( freeze );
+		_relieving = false;
 		_pending.Clear();
 		_pendingOwners.Clear();
 		_caller = null;
@@ -490,6 +547,17 @@ public sealed class SuperuserPropProtectionProps
 		if ( _changed == 0 ) return;
 		if ( freeze ) FootprintsChanged();
 		else CleanupComplete();
+	}
+
+	// The owner always hears what happened to their props; so do staff who may see prop owners.
+	void TellRelieved( bool freeze )
+	{
+		var owner = SuperuserPropProtectionState.Online( _source );
+		var what = (freeze ? "froze " : "removed ") + _changed + (_changed == 1 ? " moving prop" : " moving props");
+		if ( owner is not null ) Superuser.Notify( owner, "The server was lagging, so it " + what + " of yours." );
+		var host = SuperuserHost.Find( Game.ActiveScene );
+		if ( host is not null && host.State is not null )
+			host.State.TellHoldersAbout( host, SBPropContract.Owner, _source, $"Server lag: {what} of {(owner is null ? _source : owner.DisplayName)}." );
 	}
 
 	// During a long cleanup keep the shared one-second sampling interval, then refresh all open pages once.

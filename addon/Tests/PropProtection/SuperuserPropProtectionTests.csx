@@ -196,16 +196,44 @@ public static class SuperuserPropProtectionTests
 		var budget = new SuperuserPropSafety();
 		Check( failures, "rolling windows isolate owners and recover on the boundary", budget.Admit( Owner, 1f, 2, 2, 2f )
 			&& !budget.Admit( Owner, 2.5f, 1, 2, 2f ) && budget.Admit( "76561198001230001", 2.5f, 1, 2, 2f ) && budget.Admit( Owner, 3f, 1, 2, 2f ) );
-		var guard = new SBFrameLoad( 75, 8 );
-		for ( var i = 0; i <= 12; i++ ) guard.SampleLoad( i * 0.02f );
-		for ( var i = 1; i < 8; i++ ) guard.SampleLoad( 0.24f + i * 0.04f );
-		Check( failures, "a short spike does not stop legitimate work", !guard.Lagging );
-		guard.SampleLoad( 0.56f );
-		Check( failures, "sustained frame pressure pauses work", guard.Lagging );
-		for ( var i = 1; i <= 8; i++ ) guard.SampleLoad( 0.56f + i * 0.02f );
-		Check( failures, "a full window of normal frames resumes work", !guard.Lagging );
-		guard.SampleLoad( 3f );
-		Check( failures, "a standalone two-second stall pauses immediately", guard.Lagging );
+		var guard = new SBFrameLoad( SBFrameLoad.Noticeable, 1, 75, 8 );
+		var now = Run( guard, 0, 240, 0.0042 );
+		now = Run( guard, now, 240, 0.0073 );
+		Check( failures, "a drop from 240 to 137 updates a second is not lag", !guard.Lagging );
+		now = Run( guard, now, 1, 10 );
+		Check( failures, "one long freeze is not lag", !guard.Lagging );
+		now = Run( guard, now, 600, 0.0042 );
+		now = Run( guard, now, 12, 0.1 );
+		Check( failures, "sustained slow updates are lag", guard.Lagging );
+		Run( guard, now, 260, 0.0042 );
+		Check( failures, "normal updates end it", !guard.Lagging );
+
+		guard = new SBFrameLoad( 100, 3, 0, 3 );
+		now = Run( guard, 0, 16, 0.12 );
+		Check( failures, "lag shorter than the chosen time does not count", !guard.Lagging );
+		now = Run( guard, now, 10, 0.12 );
+		Check( failures, "lag past the chosen time counts", guard.Lagging );
+		now = Run( guard, now, 200, 0.0167 );
+		Check( failures, "the chosen guard recovers", !guard.Lagging );
+		for ( var i = 0; i < 30; i++ )
+		{
+			now = Run( guard, now, 1, 0.15 );
+			now = Run( guard, now, 60, 0.0167 );
+			if ( guard.Lagging ) failures.Add( "PropProtection: a hitch every second was called lag" );
+		}
+
+		var policy = new SBPropPolicy();
+		policy.Apply( "performance.relieve", new List<SBValue> { SBDataValue.Text( "remove" ), SBDataValue.Int( 40 ) } );
+		Check( failures, "one subscriber may remove", policy.Relief == "remove" && policy.ReliefLimit == 40 );
+		policy.Apply( "performance.relieve", new List<SBValue> { SBDataValue.Text( "freeze" ), SBDataValue.Int( 90 ) } );
+		Check( failures, "the gentler action and lower limit win", policy.Relief == "freeze" && policy.ReliefLimit == 40 );
+	}
+
+	static double Run( SBFrameLoad guard, double now, int updates, double seconds )
+	{
+		if ( now == 0 ) guard.SampleLoad( 0 );
+		for ( var i = 0; i < updates; i++ ) guard.SampleLoad( now += seconds );
+		return now;
 	}
 
 	static bool Throws( string text )

@@ -1,11 +1,12 @@
 // This layer shares the host ownership table. Disabling it leaves the base policy in place.
 module "antipropgriefing" {
     title: "Anti Prop Griefing",
-    version: "1.0.1",
+    version: "1.1.0",
     sidebar: false,
     author: "chomnr",
     requires: "propprotection@1.0.0+",
-    description: "Guards held props, duplications, tool bursts, lights and wire inputs. Requires Prop Protection."
+    description: "Guards held props, duplications, tool bursts, lights and wire inputs. Requires Prop Protection.",
+    changelog: "The lag guard is now off by default. When on, choose the threshold, how long lag must last, whether to pause spawns, freeze or remove the main source, and how many props. Lag never removes something you just spawned."
 }
 
 settings {
@@ -18,10 +19,16 @@ settings {
     tool_rate: int = 5 @range(0, 128) @group("Tool spam") @label("Tool actions per player")
         @description("Across all tools, including Wirebox. 0 disables throttling.");
     tool_window: number = 1 @range(0.1, 10) @group("Tool spam") @label("Rolling window (seconds)");
-    lag_percent: int = 75 @range(0, 500) @group("Server load") @label("Slow frame threshold (%)")
-        @description("Pause new spawns after sustained slow frames or a stall over two seconds. 75 means 75% slower than normal. 0 disables this guard.");
-    lag_frames: int = 8 @range(1, 120) @group("Server load") @label("Consecutive frames")
-        @description("How many slow frames pause spawning and how many healthy frames resume it.");
+    lag_guard: bool = false @group("Server lag") @label("Lag guard")
+        @description("Act when the server really lags. Off: lag never pauses, freezes or removes anything.");
+    lag_action: enum("pause", "freeze", "remove") = "pause" @group("Server lag") @label("When it lags")
+        @description("pause: refuse new spawns and tools until it recovers. freeze: also freeze the moving props of the player causing most of the load. remove: also delete them. Nothing is touched unless one player owns at least half of everything that is moving.");
+    lag_limit: int = 20 @range(1, 256) @group("Server lag") @label("Props to freeze or remove")
+        @description("At most this many, busiest first. Repeats every 10 seconds while the lag lasts. Held props are left alone.");
+    lag_ms: int = 100 @range(34, 1000) @group("Server lag") @label("Lag threshold (ms)")
+        @description("An update slower than this counts as lag. 100 is under 10 updates a second, 50 is under 20.");
+    lag_seconds: number = 3 @range(1, 60) @group("Server lag") @label("How long it must last (seconds)")
+        @description("Short spikes and single freezes never count.");
     lights: int = 8 @range(0, 256) @group("Lighting") @label("Light limit per player")
         @description("Counts Sandbox lights and Wirebox lights and lamps. 0 disables the count limit.");
     radius: int = 2048 @range(0, 10000) @group("Lighting") @label("Maximum light radius")
@@ -55,7 +62,10 @@ on("props.configure")() {
         physics.watch("impact");
         physics.watch("transfer");
     }
-    if settings.lag_percent > 0 { performance.sample(settings.lag_percent, settings.lag_frames); }
+    if settings.lag_guard {
+        performance.lag(settings.lag_ms, settings.lag_seconds);
+        if settings.lag_action != "pause" { performance.relieve(settings.lag_action, settings.lag_limit); }
+    }
 }
 
 on("props.impact")(held, recent, blamed, created, transferred) {

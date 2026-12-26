@@ -66,6 +66,9 @@ public sealed class SuperuserPropProtectionProp
 	/// <summary>Held by a physgun or by hand on this machine's own events.</summary>
 	public bool Held { get; set; }
 
+	/// <summary>Moving bodies when lag was last traced to its source.</summary>
+	public int Load;
+
 	/// <summary>When Sandbox last asked to keep moving it for a joined player's physgun (RealTime): the host's only sign of such a hold.</summary>
 	public float GrabSeenAt { get; set; } = -1000f;
 

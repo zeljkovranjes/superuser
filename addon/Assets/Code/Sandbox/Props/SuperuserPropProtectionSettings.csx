@@ -26,7 +26,7 @@ public sealed class SuperuserPropProtectionSettings : SBPropPolicy
 		}
 	}
 
-	public void SampleLoad( float now )
+	public void SampleLoad( double now )
 	{
 		Lagging = false;
 		foreach ( var sample in _samplers )

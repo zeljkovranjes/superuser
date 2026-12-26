@@ -114,6 +114,7 @@ path code/core/network/superuserratelimiter.csx
 path code/core/network/superuserrequest.csx
 path code/core/performance/superfdistribution.csx
 path code/core/performance/superfgrid.csx
+path code/core/performance/superfhitches.csx
 path code/core/performance/superfpacket.csx
 path code/core/performance/superfpolicy.csx
 path code/core/performance/superfreason.csx
@@ -2078,6 +2079,7 @@ class SUPerfExport
 class SUPerfFrames
 class SUPerfGrid
 class SUPerfHistogram
+class SUPerfHitches
 class SUPerfHud
 class SUPerfInbox
 class SUPerfJob

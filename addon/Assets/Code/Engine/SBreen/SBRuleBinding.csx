@@ -98,7 +98,14 @@ public sealed class SBRuleBinding
 				var percent = Integer( args[0], 500 );
 				var frames = Integer( args[1], 120 );
 				if ( frames < 1 ) throw new Exception( "Specify 1 to 120 frames." );
-				if ( percent > 0 ) Load = new SBFrameLoad( percent, frames );
+				if ( percent > 0 ) Load = new SBFrameLoad( SBFrameLoad.Noticeable, 1, percent, frames );
+			}
+			else if ( name == "performance.lag" )
+			{
+				var slowest = Integer( args[0], 1000 );
+				var seconds = SuperuserArgumentParser.ReadNumber( args[1].Text );
+				if ( slowest < 34 || !(seconds >= 1 && seconds <= 60) ) throw new Exception( "Expected 34 to 1000 milliseconds for 1 to 60 seconds." );
+				Load = new SBFrameLoad( slowest, seconds, 0, 3 );
 			}
 			else
 			{

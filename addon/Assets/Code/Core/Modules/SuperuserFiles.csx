@@ -121,6 +121,7 @@ core/network/superuserratelimiter
 core/network/superuserrequest
 core/performance/superfdistribution
 core/performance/superfgrid
+core/performance/superfhitches
 core/performance/superfpacket
 core/performance/superfpolicy
 core/performance/superfreason

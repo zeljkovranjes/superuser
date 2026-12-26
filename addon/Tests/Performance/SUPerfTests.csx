@@ -19,6 +19,9 @@ public static class SUPerfTests
 		if ( frames.P99() != 2 || SUPerfFrames.Spike( 30, 20, -1 ) || !SUPerfFrames.Spike( 31, 20, -1 ) || SUPerfFrames.Spike( 100, 20, 0 ) || !SUPerfFrames.Spike( 10, 20, 9 ) ) failures.Add( "Spike threshold, equality or reset is incorrect." );
 		if ( SUPerfPolicy.Permission( "highlight" ) != SuperuserPermissions.PerformanceAct ) failures.Add( "Viewers may not mark locations." );
 		if ( !SUPerfFrames.Outside( 52, 10, -1 ) || SUPerfFrames.Outside( 20, 10, 1 ) || SUPerfFrames.Spike( 22, 10, -1 ) || SUPerfFrames.Load( 125, 1.25 ) != 10 ) failures.Add( "Load or idle time was confused with tick duration." );
+		var hitches = new SUPerfHitches();
+		if ( hitches.Felt( 137, 0 ) || hitches.Felt( 137, 20 ) || hitches.Felt( 60, 21 ) || hitches.Felt( 150, 22 ) || !hitches.Felt( 150, 24 ) || !hitches.Felt( 500, 90 ) )
+			failures.Add( "An alert needs one long freeze or three hitches within ten seconds." );
 		var hitch = new JsonObject();
 		hitch["ms"] = JsonValue.Create( 86.0 );
 		hitch["gameMs"] = JsonValue.Create( 84.0 );

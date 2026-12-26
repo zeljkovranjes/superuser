@@ -6,6 +6,8 @@ public class SBPropPolicy
 	public const string PropKillPassThrough = "pass_through";
 	public const string AfterLeaveRemove = "remove";
 	public const string AfterLeaveUnlock = "unlock";
+	public const string ReliefFreeze = "freeze";
+	public const string ReliefRemove = "remove";
 
 	public bool GuardPhysgun { get; private set; }
 	public bool GuardToolgun { get; private set; }
@@ -23,6 +25,9 @@ public class SBPropPolicy
 	public bool BuddiesOn { get; private set; }
 	public string BuddyShare { get; private set; } = "all";
 	public bool CheckOverlap { get; private set; }
+	/// <summary>What happens to the props behind sustained lag: freeze or remove. Only with a limit above zero.</summary>
+	public string Relief { get; private set; } = ReliefFreeze;
+	public int ReliefLimit { get; private set; }
 	bool _shared;
 
 	static double Bound( SBValue arg, int max )
@@ -61,6 +66,14 @@ public class SBPropPolicy
 					CleanupSeconds = seconds;
 					AfterLeave = action;
 				}
+				break;
+			case "performance.relieve":
+				if ( key != ReliefFreeze && key != ReliefRemove ) throw new Exception( "Use freeze or remove." );
+				var most = (int)Bound( args[1], 256 );
+				if ( most == 0 ) break;
+				// Two subscribers: the gentler action and the lower limit
+				if ( ReliefLimit == 0 || key == ReliefFreeze ) Relief = key;
+				ReliefLimit = ReliefLimit == 0 ? most : Math.Min( ReliefLimit, most );
 				break;
 			case "physics.watch":
 				if ( key == "overlap" ) CheckOverlap = true;

@@ -18,7 +18,7 @@ public static class SBRequirements
 		if ( capability.StartsWith( "events.weapon." ) || capability.StartsWith( "stats." ) || capability == "ui.statEditor" ) return "weapons";
 		if ( capability.StartsWith( "events.props." ) || capability.StartsWith( "events.wire." ) || capability.StartsWith( "events.world." )
 			|| capability.StartsWith( "rule." ) || capability.StartsWith( "ownership." ) || capability.StartsWith( "physics." )
-			|| capability == "performance.sample" || capability == "presets.set" ) return "props";
+			|| capability.StartsWith( "performance." ) || capability == "presets.set" ) return "props";
 		if ( capability.StartsWith( "props." ) || capability.EndsWith( "PropCount" ) || capability == "game.propCount" ) return "props";
 		if ( capability.StartsWith( "maps." ) || capability == "game.map" || capability == "game.mapKey" || capability == "game.mapSeconds" || capability == "game.pendingMap" ) return "maps";
 		if ( capability == "server.lock" || capability == "server.unlock" || capability == "game.lockSeconds" ) return "access";
