@@ -97,8 +97,6 @@ public sealed class SuperuserPropProtectionNet : Component, Global.ISpawnEvents,
 		_hooks.Step( Scene, _state, IsRunning || Guards != 0 );
 		if ( IsRunning ) _state.Update( this );
 		if ( Networking.IsHost ) KeepChecks();
-		else if ( (Guards & GuardToolgun) != 0 && Ownable.OwnershipChecks ) _reach.Step( this );
-		else _reach.Clear();
 		// Sandbox rechecks a physgun grip, but asks CanCarry only on pickup. Drop lost hand access locally.
 		if ( _lastBuddies == Buddies && _lastAllowed == Allowed && _lastGuards == Guards && _lastAccess == Access ) return;
 		_lastAccess = Access;
@@ -139,6 +137,16 @@ public sealed class SuperuserPropProtectionNet : Component, Global.ISpawnEvents,
 	{
 		_reach.Clear();
 		if ( HoldsChecks && Networking.IsHost ) SetChecks( false );
+	}
+
+	/// <summary>
+	/// Before any component of this frame (see <see cref="SBGameInput"/>): a weld or a rope names an object picked some
+	/// clicks ago, so the request for that one must be out before the tool acts on this click.
+	/// </summary>
+	public void BeforeTools()
+	{
+		if ( (Guards & GuardToolgun) != 0 && Ownable.OwnershipChecks ) _reach.Step( this );
+		else _reach.Clear();
 	}
 
 	/// <summary>Sandbox just let this player pick the object. On their own machine a click then asks the host for access.</summary>

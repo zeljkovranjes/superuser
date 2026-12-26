@@ -284,6 +284,7 @@ public sealed class SBGameInput : GameObjectSystem, Component.ISceneStage
 	public void Start()
 	{
 		if ( _contact is not null && !_contact.Start() ) ReleaseContact();
+		if ( !Networking.IsHost ) SuperuserPropProtectionNet.Find( Scene )?.BeforeTools();
 		Gestures();
 		_weaponInput = _input is not null && _input.IsValid() ? _input.Weapons : null;
 		if ( _weaponInput is not null ) _weaponInput.BeforeInput();
