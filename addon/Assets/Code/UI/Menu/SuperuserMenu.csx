@@ -152,7 +152,7 @@ public sealed class SuperuserMenu : PanelComponent
 	SuperuserMenuRoot NewRoot( SuperuserMenuData data )
 	{
 		var root = Panel.AddChild( new SuperuserMenuRoot() );
-		SuperuserTooltip.Suppress( Panel );
+		SuperuserTooltip.Attach( root );
 		root.Data = data;
 		root.Local = Data;
 		System.Action<string> change = Switch;

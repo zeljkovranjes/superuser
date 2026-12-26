@@ -18,7 +18,10 @@
 			.table-cell.right.warn { color: $amber; }
 			.table-cell.right.error { color: $red-text; }
 		}
-		.grow:nth-child(3) { flex-grow: 1.4; flex-basis: 240px; }
+		.grow:nth-child(1) { flex-basis: 148px; flex-grow: 0; min-width: 98px; }
+		.grow:nth-child(2) { flex-basis: 224px; }
+		.grow:nth-child(3) { flex-grow: 2; flex-basis: 286px; }
+		.grow:nth-child(4) { flex-basis: 74px; flex-grow: 0; flex-shrink: 0; }
 		.report-status, .report-names, .report-reason
 		{
 			align-items: center;
@@ -27,11 +30,12 @@
 			font-size: $fs-label;
 			color: $text-time;
 			> label { min-width: 0; flex-shrink: 1; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
-			.report-target { font-weight: 600; color: $text-strong; max-width: 61%; }
+			.report-target, .report-reporter, .report-staff { flex-grow: 1; flex-basis: 0; min-width: 0; }
+			.report-target { font-weight: 600; color: $text-strong; }
 			.report-by { flex-shrink: 0; }
 			.report-staff { font-size: $fs-kbd; }
 			.report-preview { flex-basis: 0; flex-grow: 1; color: $text-soft; }
-			.tag-pill { max-width: 54%; }
+			.tag-pill { max-width: 54%; flex-shrink: 0; }
 		}
 		.player-tools .superuser-button { height: 24px; font-size: $fs-kbd; padding: 0 $s-2; border-radius: $radius-compact; }
 	}
@@ -40,9 +44,8 @@
 .reports.compact .players-drawer > .player-profile { width: 100%; min-width: 0; padding: $s-3; }
 .reports.compact .reports-list .superuser-table.dense
 {
-	.table-header, .table-row { padding-right: 0; }
-	.player-tools { background-color: $row-hover; }
-	.table-row.selected .player-tools { background-color: $row-selected-hover; }
+	.grow:nth-child(1) { flex-basis: 100px; }
+	.grow:nth-child(4) { flex-basis: 62px; }
 }
 
 .report-inspector

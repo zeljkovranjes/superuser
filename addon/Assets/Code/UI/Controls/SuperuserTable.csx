@@ -14,6 +14,11 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 	public const int PageSize = 20;
 	int _pageSize = PageSize;
 
+	public int RowsPerPage => _pageSize;
+	float _viewport;
+	public bool ToggleSelection { get; set; }
+	public Sandbox.UI.Panel ExpandedRow { get; set; }
+
 	/// <summary>Opt into whole rows when two paged tables share a limited height.</summary>
 	public void FitRows( int count )
 	{
@@ -152,6 +157,27 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 	public override void Tick()
 	{
 		base.Tick();
+		if ( HasClass( "host-page" ) && _pool.Count > 0 && _pool[0].Key != "" )
+		{
+			// Keep scroll endpoints on whole rows. The host still owns all twenty entries in a page.
+			var row = _pool[0].Box.Rect.Height;
+			var available = Box.RectInner.Bottom - _body.Box.Rect.Top;
+			if ( row > 0 && available >= row )
+			{
+				var extra = 0f;
+				if ( ExpandedRow is not null && ExpandedRow.IsVisible )
+				{
+					var rect = ExpandedRow.Box.Rect;
+					if ( rect.Top < _body.Box.Rect.Bottom && rect.Bottom > _body.Box.Rect.Top ) extra = rect.Height % row;
+				}
+				var height = (MathF.Floor( (available - extra) / row ) * row + extra) * ScaleFromScreen;
+				if ( height != _viewport )
+				{
+					_viewport = height;
+					_body.Style.MaxHeight = Sandbox.UI.Length.Pixels( height );
+				}
+			}
+		}
 		if ( _names is null ) return;
 		var field = _names.HasFocus ? _names : _actor is not null && _actor.HasFocus ? _actor : _target is not null && _target.HasFocus ? _target : null;
 		var word = field is null ? "" : field.Text ?? "";
@@ -430,7 +456,7 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 	{
 		var activated = RowActivated;
 		if ( ActivateOnClick && activated is not null ) activated( key );
-		else Select( key );
+		else Select( ToggleSelection && Selected == key ? "" : key );
 	}
 
 	/// <summary>A row was right-clicked: it is selected, then the owner opens its menu.</summary>

@@ -34,10 +34,7 @@
 	.players-search-hint { flex-shrink: 0; font-size: $fs-label; color: $text-2; }
 	.superuser-table.dense
 	{
-		.table-header, .table-row { padding-right: 144px; }
 		.table-empty { padding: $s-5 $s-3 $s-3 $s-3; }
-		.grow { flex-basis: 170px; }
-		.grow:first-child { flex-basis: 188px; max-width: 218px; }
 		.roster-rank, .roster-states
 		{
 			align-items: center;
@@ -85,13 +82,22 @@
 			.superuser-icon-button { width: 27px; height: 26px; border-radius: $radius-compact; }
 		}
 	}
-	// On small screens the action strip temporarily covers the final columns instead of shifting the row.
-	&.condensed .superuser-table.dense
+}
+
+.players-list
+{
+	.superuser-table.dense
 	{
-		.table-header, .table-row { padding-right: 0; }
-		.player-tools { background-color: $row-hover; }
-		.table-row.selected .player-tools { background-color: $row-selected-hover; }
+		.table-header, .table-row { padding-right: 144px; }
+		.grow:nth-child(1) { flex-basis: 186px; flex-grow: 2; }
+		.grow:nth-child(2) { flex-basis: 124px; }
+		.grow:nth-child(3) { flex-basis: 156px; flex-shrink: 0; flex-grow: 0; }
+		.grow:nth-child(4) { flex-basis: 112px; }
+		.grow:nth-child(5) { flex-basis: 78px; flex-shrink: 0; flex-grow: 0; }
+		.grow:nth-child(6), .grow:nth-child(7) { flex-basis: 92px; flex-grow: 0; }
+		&.online .grow:nth-child(6) { flex-basis: 68px; }
 	}
+	&.condensed .superuser-table.dense .grow:nth-child(3) { display: none; }
 }
 
 .players.compact .players-list, .reports.compact .reports-list, .bans.compact .bans-list
@@ -102,12 +108,16 @@
 	{
 		.header-cell, .table-cell { padding: 0 $s-1; }
 		.player-cell { gap: $s-1; }
-		.table-cell.roster-id { display: none; }
 		.roster-states .status-badge { padding: 0 $s-1; }
 	}
 }
 
-.players.compact .players-list .superuser-table.dense .header-cell:nth-child(3) { display: none; }
+.players.compact .players-list .superuser-table.dense
+{
+	.table-header, .table-row { padding-right: 124px; }
+	.player-tools .superuser-icon-button { width: $s-5; }
+	.grow:nth-child(5) { flex-basis: 68px; }
+}
 
 .players-drawer
 {

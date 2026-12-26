@@ -45,6 +45,7 @@ public sealed class SuperuserScreenshotScreen : PanelComponent
 	{
 		base.OnTreeFirstBuilt();
 		SuperuserUiRoot.Prepare( Panel );
+		SuperuserTooltip.Attach( Panel );
 		Panel.Style.Position = Sandbox.UI.PositionMode.Absolute;
 		Panel.Style.Left = Length.Pixels( 0 );
 		Panel.Style.Top = Length.Pixels( 0 );
@@ -57,7 +58,6 @@ public sealed class SuperuserScreenshotScreen : PanelComponent
 	{
 		if ( Panel is null ) return;
 		if ( _steamId is null ) return;
-		SuperuserTooltip.Suppress( Panel );
 		var steamId = _steamId;
 		_steamId = null;
 		SuperuserScreenshotViewer.Open( Panel, steamId, _id );

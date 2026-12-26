@@ -1,4 +1,4 @@
-/// <summary>One inspector below the table. Only names resolved by the current staff menu can become destinations.</summary>
+/// <summary>One inspector follows the selected row. Only names resolved by this menu can become destinations.</summary>
 public sealed class SuperuserLogDetail : Sandbox.UI.Panel
 {
 	SuperuserButton _source;
@@ -27,6 +27,7 @@ public sealed class SuperuserLogDetail : Sandbox.UI.Panel
 	string _clipPlayer;
 	string _section;
 	string _key;
+	bool _reveal;
 
 	public SuperuserLogDetail()
 	{
@@ -95,11 +96,23 @@ public sealed class SuperuserLogDetail : Sandbox.UI.Panel
 		id.SetClass( "hidden", steamId == "" );
 	}
 
+	public override void Tick()
+	{
+		base.Tick();
+		if ( !_reveal || !IsVisible || Box.Rect.Height <= 0 ) return;
+		Parent.ScrollIntoView( Box.Rect );
+		_reveal = false;
+	}
+
 	public void Show( SuperuserLogLine entry )
 	{
 		SetClass( "hidden", entry is null );
 		if ( entry is null ) { _entry = null; return; }
-		if ( _entry is null || _entry.Kind != entry.Kind || _entry.Id != entry.Id ) ScrollOffset = Vector2.Zero;
+		if ( _entry is null || _entry.Kind != entry.Kind || _entry.Id != entry.Id )
+		{
+			ScrollOffset = Vector2.Zero;
+			_reveal = true;
+		}
 		_entry = entry;
 		var flag = entry.Kind == "anticheat";
 		var command = SuperuserLogsRows.HasCommand( entry.Kind );
@@ -132,14 +145,16 @@ public sealed class SuperuserLogDetail : Sandbox.UI.Panel
 
 		var actor = SuperuserLogsRows.Actor( entry );
 		Person( _actor, _actorRank, _actorId, actor == name && entry.ActorSteamId == "" ? "" : actor, entry.ActorRank, entry.ActorSteamId );
-		Person( _target, _targetRank, _targetId, SuperuserLogsRows.Target( entry ), entry.TargetRank, entry.TargetSteamId );
+		Person( _target, _targetRank, _targetId, entry.TargetSteamId == "" ? "" : SuperuserLogsRows.Target( entry ), entry.TargetRank, entry.TargetSteamId );
 		var details = SuperuserLogsRows.Details( entry );
 		if ( command && entry.Outcome == "" ) details += " " + SuperuserLogsOutcome.Tip( entry.Outcome );
 		var setting = SuperuserLogsRows.IsSetting( entry );
 		if ( setting ) _setting.Bind( details, true );
 		var formatted = setting && _setting.Structured;
 		_setting.SetClass( "hidden", !formatted );
-		_reason.Text = formatted ? "" : details;
+		if ( entry.TargetSteamId == "" && entry.TargetName != "" && !details.Contains( entry.TargetName ) ) details = entry.TargetName + (details == "" ? "" : ": " + details);
+		if ( entry.Origin != "" ) details = "[" + entry.Origin + "] " + details;
+		_reason.Text = details;
 		_reason.SetClass( "hidden", formatted || details == "" );
 		// CAnticheat embeds VL in the reason, not a separate numeric field.
 		_reason.SetClass( "event-evidence", flag );

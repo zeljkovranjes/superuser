@@ -167,5 +167,15 @@ $table-grow-share: 160px;
 		.player-cell { gap: 6px; }
 	}
 
+	// A shared track selector sizes headers and body cells alike. Only the text tracks give way.
+	&.responsive
+	{
+		flex-basis: 0;
+		min-width: 0;
+		.grow { min-width: 0; }
+		.table-body { flex-basis: 0; }
+		&.host-page { padding-bottom: $s-2; }
+	}
+
 	> .superuser-pager { margin-top: 4px; }
 }

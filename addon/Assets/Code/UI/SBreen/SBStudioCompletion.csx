@@ -195,7 +195,7 @@ public sealed class SBStudioCompletion : Sandbox.UI.Panel
 		{
 			if ( i >= _labels.Count )
 			{
-				var label = SuperuserText.Clip( _list.AddChild( new Sandbox.UI.Label( "", "studio-suggestion no-clip-tip" ) ) );
+				var label = SuperuserText.Clip( _list.AddChild( new Sandbox.UI.Label( "", "studio-suggestion" ) ) );
 				label.Tokenize = false;
 				var index = i;
 				System.Action click = () => Accept( index );

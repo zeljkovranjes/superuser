@@ -60,7 +60,7 @@ public sealed class SBStatWorkspace : Sandbox.UI.Panel
 		_discard = tools.AddChild( new SuperuserButton( SuperuserLocale.Text( "Discard edits" ), "ghost hidden", discard ) );
 		System.Action profiles = Profiles;
 		_profiles = tools.AddChild( new SuperuserButton( "", "secondary stat-profiles", profiles ) );
-		SuperuserText.Clip( _profiles.GetChild( 0, false ) as Sandbox.UI.Label ).AddClass( "no-clip-tip" );
+		SuperuserText.Clip( _profiles.GetChild( 0, false ) as Sandbox.UI.Label );
 		System.Action bulk = Bulk;
 		_bulk = tools.AddChild( new SuperuserButton( SuperuserLocale.Text( "Bulk edit" ), "secondary", bulk ) );
 		tools.AddChild( new SuperuserIconButton( "reset", SuperuserLocale.Text( "Refresh" ), "", reload ) );

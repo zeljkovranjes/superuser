@@ -1,32 +1,53 @@
 /// <summary>One set of columns keeps actors, targets and times aligned when switching between individual logs and All.</summary>
 public static class SuperuserLogsRows
 {
-	const int ActorRole = 2;
-	public const int ActionColumn = 3;
-	public const int TargetColumn = 4;
-	const int TargetRole = 5;
-	public const int DetailsColumn = 6;
-	public const int OutcomeColumn = 7;
+	public const int ActorColumn = 1;
+	public const int ActionColumn = 2;
+	public const int TargetColumn = 3;
+	public const int DetailsColumn = 4;
+	public const int ToolsColumn = 5;
+	public const int OutcomeColumn = 6;
 	const int Cells = OutcomeColumn + 1;
 
 	public static void Columns( SuperuserTable table )
 	{
 		table.AddColumn( SuperuserLocale.Text( "Time" ), 0f, false, false );
 		table.HeaderCell( 0 ).Tooltip = SuperuserLocale.Text( "Time (UTC)" );
-		table.AddPlayerColumn( SuperuserLocale.Text( "Actor" ), 132f, false );
-		table.AddColumn( SuperuserLocale.Text( "Role" ), 86f, false, false );
-		table.HeaderCell( ActorRole ).AddClass( "actor-role" );
+		table.AddPlayerColumn( SuperuserLocale.Text( "Actor" ), 0f, false );
 		System.Action<SuperuserTableRowView> action = view => { ActionCell( view ); };
-		table.AddCustomColumn( SuperuserLocale.Text( "Action" ), 116f, action );
-		table.AddPlayerColumn( SuperuserLocale.Text( "Target" ), 140f, false );
-		table.HeaderCell( TargetColumn ).AddClass( "logs-target" );
-		table.AddColumn( SuperuserLocale.Text( "Role" ), 86f, false, false );
-		table.HeaderCell( TargetRole ).AddClass( "target-role" );
+		table.AddCustomColumn( SuperuserLocale.Text( "Action" ), 0f, action );
+		table.AddPlayerColumn( SuperuserLocale.Text( "Target" ), 0f, false );
 		System.Action<SuperuserTableRowView> details = view => { DetailsCell( view ); };
 		table.AddCustomColumn( SuperuserLocale.Text( "Details" ), 0f, details );
-		table.AddOutcomeColumn( 136f );
-		for ( int i = 0; i < OutcomeColumn; i++ ) table.HeaderCell( i ).AddChild( new SuperuserLogsGrip( table, i ) );
+		System.Action<SuperuserTableRowView> slot = view => { view.AddCustomCell( new Sandbox.UI.Panel(), null ); };
+		table.AddCustomColumn( "", 0f, slot );
+		table.AddOutcomeColumn( 0f );
+		table.HeaderCell( ActorColumn ).AddChild( new SuperuserLogsGrip( table, ActorColumn ) );
+		table.HeaderCell( TargetColumn ).AddChild( new SuperuserLogsGrip( table, TargetColumn ) );
 		table.Loading( true );
+	}
+
+	public static void People( SuperuserTableRowView view, SuperuserLogLine entry )
+	{
+		Rank( view.GetChild( ActorColumn, false ), entry.ActorRank );
+		var target = view.GetChild( TargetColumn, false );
+		var player = entry.TargetSteamId != "";
+		target.SetClass( "no-player", !player );
+		Rank( target, player ? entry.TargetRank : "" );
+	}
+
+	static void Rank( Sandbox.UI.Panel cell, string text )
+	{
+		cell.SetClass( "ranked", text != "" );
+		var label = cell.GetChild( 2, false ) as Sandbox.UI.Label;
+		if ( label is null )
+		{
+			if ( text == "" ) return;
+			label = SuperuserText.Clip( cell.AddChild( new Sandbox.UI.Label( "", "logs-rank" ) ) );
+			label.Tokenize = false;
+		}
+		label.SetClass( "hidden", text == "" );
+		if ( label.Text != text ) label.Text = text;
 	}
 
 	static void ActionCell( SuperuserTableRowView view )
@@ -101,12 +122,10 @@ public static class SuperuserLogsRows
 		// Id is unique within a stream, not across streams.
 		row.Key = kind + ":" + entry.Id;
 		Set( row, 0, SuperuserLogsTime.Clock( entry.AtTicks ), "", Severity( entry, kind ), SuperuserLogsTime.Exact( entry.AtTicks ) );
-		Set( row, 1, Actor( entry ), entry.ActorSteamId, "", PlayerTip( entry.ActorSteamId, entry.ActorRank ) );
+		Set( row, ActorColumn, Actor( entry ), entry.ActorSteamId, "", "" );
 		var player = entry.TargetSteamId != "";
 		var command = HasCommand( kind );
-		Set( row, TargetColumn, command || player ? Target( entry ) : "", entry.TargetSteamId, "", PlayerTip( entry.TargetSteamId, entry.TargetRank ) );
-		Set( row, ActorRole, entry.ActorRank, "", "actor-role", "" );
-		Set( row, TargetRole, entry.TargetRank, "", "target-role", "" );
+		Set( row, TargetColumn, player ? Target( entry ) : "", entry.TargetSteamId, "", "" );
 		var screenshot = command && (entry.Command == "screenshot" || entry.Command == "screenshots");
 		Set( row, ActionColumn, ActionTitle( kind, entry.Command ), "", Category( kind, entry.Command ), screenshot ? SuperuserLocale.Text( "Double-click row to open screenshot" ) : "" );
 		if ( !command )
@@ -117,7 +136,10 @@ public static class SuperuserLogsRows
 			return;
 		}
 		var origin = entry.Origin == "" ? "" : "[" + entry.Origin + "] ";
-		Set( row, DetailsColumn, origin + Details( entry ), "", IsSetting( entry ) ? "setting" : "", entry.Origin == "" ? "" : SuperuserLocale.Text( "Made on" ) + " " + entry.Origin );
+		var details = Details( entry );
+		if ( !player && entry.TargetName != "" && !details.Contains( entry.TargetName ) )
+			details = entry.TargetName + (details == "" ? "" : ": " + details);
+		Set( row, DetailsColumn, origin + details, "", IsSetting( entry ) ? "setting" : "", "" );
 		var outcome = SuperuserLogsOutcome.Word( entry.Outcome );
 		if ( kind == "anticheat" )
 		{
@@ -161,13 +183,6 @@ public static class SuperuserLogsRows
 				return "config";
 		}
 		return command.StartsWith( "set " ) ? "config" : "";
-	}
-
-	static string PlayerTip( string id, string rank )
-	{
-		if ( id == "" ) return "";
-		var title = rank == "" ? "" : SuperuserLocale.Text( "Current rank" ) + ": " + rank + "\n";
-		return title + id + "\n" + SuperuserLocale.Text( "Click for player actions" );
 	}
 
 	static void Set( SuperuserTableRow row, int column, string text, string steamId, string tone, string tip )

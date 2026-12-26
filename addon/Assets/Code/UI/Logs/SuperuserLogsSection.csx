@@ -43,6 +43,8 @@ public sealed class SuperuserLogsSection : SuperuserMenuSection
 	bool _chatRead;
 	bool _canWatch;
 	bool _canManage;
+	bool _measureActions;
+	float _actionWidth;
 
 	public override string Id() => "logs";
 	public override string Title() => SuperuserLocale.Text( "Logs" );
@@ -63,7 +65,8 @@ public sealed class SuperuserLogsSection : SuperuserMenuSection
 		_filters = new SuperuserLogsFilters( body, _query, changed, live, keys );
 		_list = body.AddChild( new SuperuserLogsList( this ) );
 		_table = _list.AddChild( new SuperuserTable() );
-		_table.AddClass( "dense" );
+		_table.AddClass( "dense responsive host-page" );
+		_table.ToggleSelection = true;
 		SuperuserLogsRows.Columns( _table );
 		_filters.BindNames( _table );
 		System.Action clearFilters = _filters.Clear;
@@ -92,7 +95,8 @@ public sealed class SuperuserLogsSection : SuperuserMenuSection
 		_problem = body.AddChild( new SuperuserBansProblem() );
 		System.Action retry = Retry;
 		_problem.Retry = retry;
-		_detail = body.AddChild( new SuperuserLogDetail() );
+		_detail = _table.ScrollBody.AddChild( new SuperuserLogDetail() );
+		_table.ExpandedRow = _detail;
 	}
 
 	public override void Shown()
@@ -113,6 +117,7 @@ public sealed class SuperuserLogsSection : SuperuserMenuSection
 		if ( _body is null || _data is null ) return;
 		var open = SuperuserMenuSections.MenuOpen( _body );
 		if ( open != _menuOpen ) Compact( !open );
+		if ( _measureActions ) MeasureActions();
 		if ( _menuOpen )
 		{
 			_filters.Typing();
@@ -154,7 +159,6 @@ public sealed class SuperuserLogsSection : SuperuserMenuSection
 		{
 			// A confirmed review may update the entry while we're reading a frozen page.
 			if ( _tools[i].ReviewChanged() ) { Draw(); break; }
-			if ( _canManage ) _tools[i].ClipAccess( true );
 		}
 		if ( _canManage ) _detail.ClipAccess();
 	}
@@ -336,31 +340,26 @@ public sealed class SuperuserLogsSection : SuperuserMenuSection
 		_rows.Clear();
 		var entries = _page.Entries;
 		var count = _page.State == "ok" ? Math.Min( entries.Count, SuperuserMenuLogPage.PageSize ) : 0;
-		var repeats = false;
-		var flags = false;
-		var actorRoles = false;
-		var targetRoles = false;
+		var targets = false;
+		var outcomes = false;
 		for ( int i = 0; i < count; i++ )
 		{
 			var entry = entries[i];
-			if ( entry.GroupCount > 1 ) repeats = true;
-			if ( entry.Kind == "anticheat" ) flags = true;
-			if ( entry.ActorRank != "" ) actorRoles = true;
-			if ( entry.TargetRank != "" ) targetRoles = true;
+			if ( entry.TargetSteamId != "" ) targets = true;
 			var slot = _shown.Count;
 			if ( slot == _pool.Count ) _pool.Add( SuperuserLogsRows.NewRow() );
 			var row = _pool[slot];
 			SuperuserLogsRows.Fill( row, entry, entry.Kind == "" ? _query.Kind : entry.Kind );
+			if ( row.CellAt( SuperuserLogsRows.OutcomeColumn ) != "" ) outcomes = true;
 			_rows.Add( row );
 			_shown.Add( entry );
 			if ( !_menuOpen && _rows.Count == PinnedRows ) break;
 		}
-		_table.SetClass( "no-actor-role", !actorRoles );
-		_table.SetClass( "no-target-role", !targetRoles );
-		_table.SetClass( "logs-repeats", repeats );
-		_table.SetClass( "logs-flags", flags );
-		_table.SetClass( "logs-manage", _canManage );
+		_table.SetClass( "no-targets", !targets );
+		_table.SetClass( "no-outcomes", !outcomes );
 		_table.SetRows( _rows );
+		for ( int i = 0; i < _shown.Count; i++ ) SuperuserLogsRows.People( _table.ViewAt( i ), _shown[i] );
+		_measureActions = _shown.Count > 0;
 		if ( !_menuOpen ) return;
 		for ( int i = 0; i < _shown.Count; i++ )
 		{
@@ -375,6 +374,29 @@ public sealed class SuperuserLogsSection : SuperuserMenuSection
 		Marks();
 		if ( _table.Selected != "" && Index( _table.Selected ) < 0 ) _table.Select( "" );
 		else ShowDetail( _table.Selected );
+	}
+
+	// Measure outside the cell. A caption clipped once keeps its shortened intrinsic width on rebind.
+	void MeasureActions()
+	{
+		var width = 0f;
+		for ( int i = 0; i < _shown.Count; i++ )
+		{
+			var cell = _table.ViewAt( i ).GetChild( SuperuserLogsRows.ActionColumn, false );
+			var pill = cell.GetChild( 0, false );
+			var label = pill.GetChild( 0, false ) as Sandbox.UI.Label;
+			var style = label.ComputedStyle;
+			// Several feed updates can arrive before a new row has had its first layout.
+			if ( style is null || style.FontSize is null || pill.Box.Rect.Width == 0f ) return;
+			var scope = new Sandbox.TextRendering.Scope( label.Text, Color.White, style.FontSize.Value.GetPixels( 0f ), style.FontFamily, style.FontWeight ?? 500 );
+			var caption = MathF.Ceiling( (scope.Measure().x + pill.Box.Rect.Width - pill.Box.RectInner.Width) * _table.ScaleFromScreen ) + 4f;
+			pill.Style.Width = Sandbox.UI.Length.Pixels( caption );
+			width = MathF.Max( width, caption + (cell.Box.Rect.Width - cell.Box.RectInner.Width) * _table.ScaleFromScreen );
+		}
+		_measureActions = false;
+		if ( width == _actionWidth ) return;
+		_actionWidth = width;
+		SuperuserLogsGrip.Width( _table, SuperuserLogsRows.ActionColumn, width );
 	}
 
 	public void Expand( SuperuserLogLine entry )
@@ -476,13 +498,23 @@ public sealed class SuperuserLogsSection : SuperuserMenuSection
 
 	void Selected( string key )
 	{
-		if ( key != "" ) _anchor = key;
+		if ( key != "" )
+		{
+			_anchor = key;
+			Pause( true );
+		}
 		ShowDetail( key );
 	}
 
 	void ShowDetail( string key )
 	{
 		var index = Index( key );
+		if ( index >= 0 )
+		{
+			// The body's empty state and reset button precede the pooled rows.
+			var body = _table.ScrollBody;
+			body.SetChildIndex( _detail, body.ChildrenCount - SuperuserTable.PageSize + index );
+		}
 		_detail.Show( index < 0 ? null : _shown[index] );
 	}
 

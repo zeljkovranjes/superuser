@@ -4,7 +4,6 @@ public static class SuperuserModulesParts
 	public static SuperuserButton Link( Sandbox.UI.Panel parent, string text, string icon, System.Action click )
 	{
 		var link = parent.AddChild( new SuperuserButton( text, "ghost module-link", click ) );
-		link.GetChild( 0, false ).AddClass( "no-clip-tip" );
 		if ( icon != "" ) SuperuserIcons.Add( link, icon );
 		return link;
 	}
@@ -41,7 +40,7 @@ public static class SuperuserModulesParts
 		var facts = parent.AddChild<Sandbox.UI.Panel>( "module-facts" );
 		facts.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Author" ), "module-key" ) );
 		var author = module.Author == "" ? SuperuserLocale.Text( "Unknown" ) : module.Author;
-		SuperuserText.Clip( facts.AddChild( new Sandbox.UI.Label( author, "module-author no-clip-tip" ) ) );
+		SuperuserText.Clip( facts.AddChild( new Sandbox.UI.Label( author, "module-author" ) ) );
 		Package( facts, module );
 		Problems( parent, module, page );
 		Asks( parent, module );
@@ -90,7 +89,7 @@ public static class SuperuserModulesParts
 		foreach ( var power in SuperuserAddonRules.Powers( module.Id, module.Declared ) ) part.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( power ), "module-external" ) );
 		// While it runs, its own are listed as what it added
 		foreach ( var key in SuperuserAddonRules.List( module.Declared ) )
-			if ( !module.Running || !key.StartsWith( module.Id + "." ) ) SuperuserText.Clip( part.AddChild( new Sandbox.UI.Label( SuperuserAddonRules.Words( key ), "module-permission no-clip-tip" ) ) );
+			if ( !module.Running || !key.StartsWith( module.Id + "." ) ) SuperuserText.Clip( part.AddChild( new Sandbox.UI.Label( SuperuserAddonRules.Words( key ), "module-permission" ) ) );
 	}
 
 	static void Problems( Sandbox.UI.Panel parent, SuperuserMenuModule module, SuperuserMenuPage page )
@@ -130,7 +129,7 @@ public static class SuperuserModulesParts
 	{
 		var row = part.AddChild<Sandbox.UI.Panel>( "module-dependency" );
 		var name = module is null || module.Title == "" ? id : module.Title;
-		SuperuserText.Clip( row.AddChild( new Sandbox.UI.Label( name, "no-clip-tip" ) ) );
+		SuperuserText.Clip( row.AddChild( new Sandbox.UI.Label( name ) ) );
 		Status( row, module );
 	}
 
@@ -161,7 +160,7 @@ public static class SuperuserModulesParts
 				var row = part.AddChild<Sandbox.UI.Panel>( "module-signature" );
 				if ( !canOpen || !commands.ContainsKey( name ) )
 				{
-					SuperuserText.Clip( row.AddChild( new Sandbox.UI.Label( name, "module-command no-clip-tip" ) ) );
+					SuperuserText.Clip( row.AddChild( new Sandbox.UI.Label( name, "module-command" ) ) );
 					continue;
 				}
 				Command( row, module.Id, commands[name] );
@@ -170,7 +169,7 @@ public static class SuperuserModulesParts
 		if ( module.Permissions.Count == 0 ) return;
 		var permissions = Part( parent, "Added permissions" );
 		foreach ( var key in module.Permissions )
-			SuperuserText.Clip( permissions.AddChild( new Sandbox.UI.Label( key, "module-permission no-clip-tip" ) ) );
+			SuperuserText.Clip( permissions.AddChild( new Sandbox.UI.Label( key, "module-permission" ) ) );
 	}
 
 	static void Command( Sandbox.UI.Panel row, string id, SuperuserCommandDescriptor command )

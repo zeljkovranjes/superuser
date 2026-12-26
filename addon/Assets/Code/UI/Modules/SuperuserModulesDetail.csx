@@ -33,9 +33,9 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 		var head = AddChild<Sandbox.UI.Panel>( "player-header module-header" );
 		var identity = head.AddChild<Sandbox.UI.Panel>( "module-identity" );
 		var name = identity.AddChild<Sandbox.UI.Panel>( "player-line module-name" );
-		_title = SuperuserText.Clip( name.AddChild( new Sandbox.UI.Label( "", "profile-name no-clip-tip" ) ) );
+		_title = SuperuserText.Clip( name.AddChild( new Sandbox.UI.Label( "", "profile-name" ) ) );
 		_external = SuperuserAddonMark.Icon( name, "" );
-		_version = SuperuserText.Clip( name.AddChild( new Sandbox.UI.Label( "", "module-version no-clip-tip" ) ) );
+		_version = SuperuserText.Clip( name.AddChild( new Sandbox.UI.Label( "", "module-version" ) ) );
 		_source = SuperuserTagPill.Add( identity, "", "", null );
 		_source.AcceptsFocus = false;
 		_source.AddClass( "module-origin" );

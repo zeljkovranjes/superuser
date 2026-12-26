@@ -32,18 +32,19 @@
 	.superuser-table.dense
 	{
 		// Size headers and their cells together. Keep the actions reachable in narrow popouts.
-		.grow:nth-child(1) { flex-basis: 294px; flex-grow: 1.2; }
-		.grow:nth-child(2) { flex-basis: 176px; }
-		.grow:nth-child(3) { flex-basis: 156px; flex-grow: 0; min-width: 84px; }
+		// Percentage bases can keep the old window width on rows that were already visible.
+		.grow:nth-child(1) { flex-basis: 180px; flex-grow: 1; min-width: 0; }
+		.grow:nth-child(2) { flex-basis: 200px; flex-grow: 3; min-width: 0; }
+		.grow:nth-child(3) { flex-basis: 144px; flex-grow: 0; flex-shrink: 0; }
 		.grow:nth-child(4) { flex-basis: 96px; flex-grow: 0; flex-shrink: 0; }
 		.table-row .table-cell:nth-child(2)
 		{
 			font-family: $font-body;
 			font-size: $fs-label;
 			color: $text-time;
-			pointer-events: none;
 		}
 		.commands-syntax, .commands-category, .commands-actions { align-items: center; gap: $s-1; }
+		.commands-arguments { flex-grow: 1; flex-basis: 0; min-width: 0; color: $text-2; }
 		.commands-name
 		{
 			font-family: $font-ui;
@@ -52,9 +53,8 @@
 			color: $text-strong;
 			flex-shrink: 0;
 			max-width: 100%;
-			margin-right: $s-1;
 		}
-		.commands-category .tag-pill { max-width: 100%; }
+		.commands-category .tag-pill, .commands-actions .superuser-action { flex-shrink: 0; }
 		.commands-actions
 		{
 			justify-content: flex-end;
@@ -94,9 +94,8 @@
 		.commands-bar .commands-search { width: 188px; }
 		.superuser-table.dense
 		{
-			.grow:nth-child(3) { flex-basis: 112px; }
-			.grow:nth-child(4) { flex-basis: 84px; padding: 0 2px; }
-			.commands-name { margin-right: 0; }
+			.grow:nth-child(3) { flex-basis: 124px; }
+			.grow:nth-child(4) { flex-basis: 90px; padding: 0 2px; }
 			.commands-syntax { gap: 2px; }
 		}
 	}

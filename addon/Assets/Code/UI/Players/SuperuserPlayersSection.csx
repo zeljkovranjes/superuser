@@ -69,9 +69,9 @@ public sealed class SuperuserPlayersSection : SuperuserMenuSection
 		_searchHint = _list.AddChild( new Sandbox.UI.Label( "" ) );
 		_searchHint.AddClass( "players-search-hint" );
 		_searchHint.AddClass( "hidden" );
-		_online = Table( "Online", 96f, "Nobody is online" );
-		_recent = Table( "Left", 116f, "Nobody left lately" );
-		_seen = Table( "Last seen", 116f, "Nobody offline yet" );
+		_online = Table( "Online", "Nobody is online" );
+		_recent = Table( "Left", "Nobody left lately" );
+		_seen = Table( "Last seen", "Nobody offline yet" );
 		System.Action reset = Clear;
 		_emptyClear = SuperuserEmptyState.Action( _list, SuperuserLocale.Text( "Clear filters" ), reset );
 		_emptyClear.AddClass( "hidden" );
@@ -185,21 +185,22 @@ public sealed class SuperuserPlayersSection : SuperuserMenuSection
 
 	// The online and recent tables share their columns but the last; the host orders them (join order, newest left
 	// first), so headers don't sort; the table's own pager stays hidden (a page is at most 20)
-	SuperuserTable Table( string last, float lastWidth, string empty )
+	SuperuserTable Table( string last, string empty )
 	{
 		var table = new SuperuserTable();
-		table.AddClass( "dense" );
+		table.AddClass( "dense responsive host-page" );
+		table.SetClass( "online", last == "Online" );
 		table.SearchNames( _search, null, null );
 		table.AddPlayerColumn( SuperuserLocale.Text( "Player" ), 0f, false );
 		System.Action<SuperuserTableRowView> rank = view => { SuperuserPlayerTools.Rank( view ); };
 		System.Action<SuperuserTableRowView> copy = view => { SuperuserPlayerTools.Copy( view ); };
 		System.Action<SuperuserTableRowView> states = view => { SuperuserPlayerTools.States( view ); };
-		table.AddCustomColumn( SuperuserLocale.Text( "Rank" ), 150f, rank );
-		table.AddCustomColumn( SuperuserLocale.Text( "Steam ID" ), 156f, copy );
+		table.AddCustomColumn( SuperuserLocale.Text( "Rank" ), 0f, rank );
+		table.AddCustomColumn( SuperuserLocale.Text( "Steam ID" ), 0f, copy );
 		table.AddCustomColumn( SuperuserLocale.Text( "State" ), 0f, states );
-		table.AddColumn( SuperuserLocale.Text( "Warnings" ), 98f, false, true );
-		if ( last == "Online" ) table.AddColumn( SuperuserLocale.Text( "Ping" ), 84f, false, true );
-		table.AddColumn( SuperuserLocale.Text( last ), lastWidth, false, true );
+		table.AddColumn( SuperuserLocale.Text( "Warnings" ), 0f, false, true );
+		if ( last == "Online" ) table.AddColumn( SuperuserLocale.Text( "Ping" ), 0f, false, true );
+		table.AddColumn( SuperuserLocale.Text( last ), 0f, false, true );
 		table.SetQuiet( last == "Online" ? 6 : 5 );
 		table.Empty = SuperuserLocale.Text( empty );
 		System.Action<string> menu = key => { RowMenu( key ); };
@@ -257,7 +258,7 @@ public sealed class SuperuserPlayersSection : SuperuserMenuSection
 			return;
 		}
 		var width = _body.Box.Rect.Width * _body.ScaleFromScreen;
-		_list.SetClass( "condensed", width < 1030f );
+		_list.SetClass( "condensed", width < 830f );
 		if ( _data is null ) _data = SuperuserMenuSections.Data( _body );
 		Typing();
 		var version = _data.Version();

@@ -71,7 +71,7 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 		_clear.AddClass( "hidden" );
 
 		_table = body.AddChild( new SuperuserTable() );
-		_table.AddClass( "dense" );
+		_table.AddClass( "dense responsive" );
 		System.Action<SuperuserTableRowView> syntax = SyntaxCell;
 		System.Action<SuperuserTableRowView> category = CategoryCell;
 		System.Action<SuperuserTableRowView> actions = ActionsCell;
@@ -113,6 +113,16 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 		}
 		if ( _pending != "" && _catalog.Count > 0 ) Open( _pending );
 		if ( (_search.Text ?? "") != _typed ) Apply( true );
+		if ( _shown.Count == 0 ) return;
+		var height = _table.ScrollBody.Box.RectInner.Height;
+		var row = _table.ViewAt( 0 ).Box.Rect.Height;
+		if ( row <= 0 || height < row ) return;
+		var count = Math.Min( SuperuserTable.PageSize, (int)(height / row) );
+		if ( count == _table.RowsPerPage ) return;
+		var first = _table.Pager.Page * _table.RowsPerPage;
+		_table.FitRows( count );
+		_table.Pager.Turn( first / count );
+		if ( _table.Selected != "" ) Reveal( _table.Selected );
 	}
 
 	// Unrelated player/activity updates do not regenerate aliases, argument labels or filter controls.
@@ -275,46 +285,35 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 		return true;
 	}
 
-	/// <summary>The same argument syntax in the command directory and a module's contribution list.</summary>
+	/// <summary>An argument pill in a module's contribution list.</summary>
 	public static Sandbox.UI.Label Argument( Sandbox.UI.Panel parent, SuperuserArgumentDescriptor argument )
 	{
-		var label = parent.AddChild( new Sandbox.UI.Label( "", "commands-arg no-clip-tip" ) );
-		ShowArgument( label, argument, null );
+		var label = parent.AddChild( new Sandbox.UI.Label( "", "commands-arg" ) );
+		label.Text = "<" + argument.Name + (argument.IsOptional ? "?>" : ">");
+		label.SetClass( "optional", argument.IsOptional );
 		return label;
-	}
-
-	static void ShowArgument( Sandbox.UI.Label label, SuperuserArgumentDescriptor argument, string value )
-	{
-		label.Text = value is null ? "<" + argument.Name + (argument.IsOptional ? "?>" : ">") : SuperuserCommandLine.Quote( value );
-		label.SetClass( "optional", value is null && argument.IsOptional );
 	}
 
 	void SyntaxCell( SuperuserTableRowView view )
 	{
 		var cell = new Sandbox.UI.Panel();
-		cell.AddClass( "commands-syntax" );
+		cell.AddClass( "commands-syntax superuser-clip-joined" );
 		var title = SuperuserText.Clip( cell.AddChild( new Sandbox.UI.Label( "", "commands-name" ) ) );
-		title.AddClass( "no-clip-tip" );
-		var pills = new List<Sandbox.UI.Label>();
+		var args = SuperuserText.Clip( cell.AddChild( new Sandbox.UI.Label( "", "commands-arguments" ) ) );
+		args.Tokenize = false;
 		System.Action<SuperuserTableRow> bind = row =>
 		{
 			if ( row is null ) return;
 			var name = Name( row.Key );
 			title.Text = name;
-			var arguments = _commands[name].Arguments;
-			var values = _replay.ContainsKey( row.Key ) ? _replay[row.Key] : null;
-			var count = values is null ? arguments.Count : values.Count;
-			for ( int i = 0; i < count; i++ )
+			if ( !_replay.ContainsKey( row.Key ) )
 			{
-				if ( pills.Count <= i )
-				{
-					pills.Add( Argument( cell, arguments[i] ) );
-					if ( values is null ) continue;
-				}
-				ShowArgument( pills[i], arguments[i], values is null ? null : values[i] );
-				pills[i].RemoveClass( "hidden" );
+				args.Text = row.CellAt( 0 ).Substring( name.Length );
+				return;
 			}
-			for ( int i = count; i < pills.Count; i++ ) pills[i].AddClass( "hidden" );
+			var text = new StringBuilder();
+			foreach ( var value in _replay[row.Key] ) text.Append( " " + SuperuserCommandLine.Quote( value ) );
+			args.Text = text.ToString();
 		};
 		view.AddCustomCell( cell, bind );
 	}
@@ -380,9 +379,8 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 		for ( int i = 0; i < _shown.Count; i++ )
 		{
 			if ( _shown[i].Key != key ) continue;
-			_table.Pager.Turn( i / SuperuserTable.PageSize );
+			_table.Pager.Turn( i / _table.RowsPerPage );
 			_table.Select( key );
-			_table.ScrollBody.ScrollIntoView( _table.ViewAt( i % SuperuserTable.PageSize ).Box.Rect );
 			return;
 		}
 	}

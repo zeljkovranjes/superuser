@@ -12,7 +12,7 @@ public sealed class SBStatMetric
 	{
 		_unit = label.EndsWith( " (s)" ) ? "s" : "";
 		if ( _unit != "" ) label = label.Substring( 0, label.Length - 4 );
-		_value = new Sandbox.UI.Label( "—", "no-clip-tip" );
+		_value = new Sandbox.UI.Label( "—" );
 		var cell = strip.AddMetric( label, _value );
 		SBRegistryRow.SetPlain( cell.GetChild( 0, false ).GetChild( 0, false ) as Sandbox.UI.Label, label );
 		_tokens = expression.Split( ' ' );

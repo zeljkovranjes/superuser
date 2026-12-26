@@ -67,7 +67,7 @@ public sealed class SuperuserPlayerTools
 			if ( row is null ) return;
 			var text = row.CellAt( 1 );
 			badge.Set( text, row.ToneAt( 1 ) );
-			badge.Tooltip = row.TipAt( 1 ) == "" ? text : text + "\n" + row.TipAt( 1 );
+			badge.Tooltip = row.TipAt( 1 );
 		};
 		view.AddCustomCell( cell, bind );
 	}

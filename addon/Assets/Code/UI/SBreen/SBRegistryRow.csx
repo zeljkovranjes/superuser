@@ -25,7 +25,6 @@ public sealed class SBRegistryRow : Sandbox.UI.Panel
 	{
 		label.Tokenize = false;
 		label.IsRich = false;
-		label.AddClass( "no-clip-tip" );
 		label.Text = value;
 	}
 
@@ -51,8 +50,8 @@ public sealed class SBRegistryRow : Sandbox.UI.Panel
 		var identity = AddChild<Sandbox.UI.Panel>( "table-cell modules-named" );
 		_favorite = SuperuserIcons.Add( identity, "star-filled" );
 		_favorite.AddClass( "registry-saved" );
-		_title = SuperuserText.Clip( Plain( identity, "modules-name no-clip-tip", "" ) );
-		_version = SuperuserText.Clip( Plain( identity, "modules-version no-clip-tip", "" ) );
+		_title = SuperuserText.Clip( Plain( identity, "modules-name", "" ) );
+		_version = SuperuserText.Clip( Plain( identity, "modules-version", "" ) );
 		var publisher = AddChild<Sandbox.UI.Panel>( "table-cell modules-origin" );
 		_category = SuperuserTagPill.Add( publisher, "", "", null );
 		_category.AcceptsFocus = false;

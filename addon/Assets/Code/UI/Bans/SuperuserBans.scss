@@ -27,7 +27,13 @@
 				.table-cell:nth-child(6) { color: $text-soft; font-family: $font-body; font-size: $fs-label; }
 				.table-cell.right { color: $text-time; }
 			}
-			.grow:nth-child(5) { flex-grow: 1.5; flex-basis: 246px; }
+			.grow:nth-child(1) { flex-basis: 164px; }
+			.grow:nth-child(2) { flex-basis: 156px; flex-grow: 0; flex-shrink: 0; }
+			.grow:nth-child(3) { flex-basis: 80px; flex-grow: 0; flex-shrink: 0; }
+			.grow:nth-child(4) { flex-basis: 108px; flex-grow: 0; flex-shrink: 0; }
+			.grow:nth-child(5) { flex-basis: 212px; flex-grow: 3; }
+			.grow:nth-child(6) { flex-basis: 114px; }
+			.grow:nth-child(7) { flex-basis: 96px; flex-grow: 0; flex-shrink: 0; }
 			.ban-status, .ban-reason
 			{
 				align-items: center;
@@ -43,17 +49,14 @@
 	}
 	&.compact .bans-list .superuser-table.dense
 	{
-		.table-header, .table-row { padding-right: 0; }
-		.header-cell:nth-child(2), .header-cell:nth-child(6), .header-cell:nth-child(7),
-		.table-cell:nth-child(6), .table-cell:nth-child(7) { display: none; }
-		.player-tools { background-color: $row-hover; }
-		.table-row.selected .player-tools { background-color: $row-selected-hover; }
+		.grow:nth-child(2), .grow:nth-child(6), .grow:nth-child(7) { display: none; }
 		.ban-status .status-badge { padding: 0 $s-1; }
 	}
 	&.pinned
 	{
 		padding: $s-2;
 		.ui-nav, .players-bar, .bans-pager, .list-problem, .player-tools, .ui-empty-action { display: none; }
+		.bans-list .superuser-table.dense { .table-header, .table-row { padding-right: 0; } }
 	}
 }
 

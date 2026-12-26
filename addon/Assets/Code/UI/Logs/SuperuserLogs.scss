@@ -4,39 +4,21 @@
 {
 	gap: $s-2;
 
-	.logs-description
-	{
-		.description-plain.hidden, .setting-diff.hidden { display: none; }
-		.setting-diff { align-items: center; gap: 5px; max-width: 100%; }
-		.diff-key { background-color: rgba( #ffffff, 0.06 ); padding: 1px $s-1; border-radius: 3px; flex-shrink: 2; }
-		.diff-old { position: relative; min-width: 0; flex-shrink: 1; color: rgba( #f87171, 0.8 ); pointer-events: none; }
-		.diff-old > label { min-width: 0; flex-shrink: 1; pointer-events: none; }
-		.diff-strike { position: absolute; left: 0; right: 0; top: 52%; height: 1px; background-color: rgba( #ffc4c4, 0.38 ); pointer-events: none; }
-		.setting-diff .diff-arrow { flex-shrink: 0; color: $text-2; }
-		.diff-new { color: #4ade80; font-weight: 600; }
-	}
-
-	.superuser-table .table-row .table-cell.logs-description
+	.superuser-table .table-cell.logs-description
 	{
 		align-items: center;
-		pointer-events: all;
-		color: rgba( #ffffff, 0.70 );
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		&:hover { cursor: pointer; color: rgba( #ffffff, 0.92 ); }
-		.description-plain, .setting-diff, .setting-diff > label
+		color: $text-soft;
+		.description-plain
 		{
-			pointer-events: none;
+			flex-grow: 1;
+			flex-basis: 0;
 			min-width: 0;
-			flex-shrink: 1;
-			white-space: nowrap;
+			white-space: normal;
+			line-height: 95%;
+			max-height: $row-log;
 			overflow: hidden;
 			text-overflow: ellipsis;
-			font-family: $font-ui;
 		}
-		justify-content: flex-start;
-		.description-plain { flex-grow: 1; }
 	}
 
 	.logs-nav .ui-tabs .superuser-segmented.tabs.dense
@@ -141,65 +123,47 @@
 		&:hover .grip-line, &.dragging .grip-line { background-color: $text-2; }
 	}
 
-	// Reserve the same gutters for the header and every row. No text or action moves on hover.
-	.superuser-table
+	.superuser-table.dense
 	{
-		.table-header, .table-row { padding-left: 30px; padding-right: 78px; }
+		.table-header, .table-row { padding-left: 60px; }
 		.header-cell { position: relative; }
-		.table-cell.logs-description { height: 100%; }
-		.header-cell.grow:first-child, .table-cell.grow:first-child
-		{
-			flex-grow: 0;
-			flex-shrink: 0;
-			flex-basis: 84px;
-		}
+		.grow { flex-grow: 0; flex-shrink: 0; }
+		.grow:nth-child(1) { flex-basis: 84px; }
+		.grow:nth-child(2) { flex-basis: 180px; flex-shrink: 1; min-width: 150px; }
+		.grow:nth-child(3) { flex-basis: 108px; min-width: 108px; }
+		.grow:nth-child(4) { flex-basis: 160px; flex-shrink: 1; min-width: 112px; }
+		.grow:nth-child(5) { flex-basis: 300px; min-width: 0; flex-grow: 1; flex-shrink: 1; }
+		.grow:nth-child(6) { flex-basis: 56px; padding: 0; align-items: center; justify-content: flex-end; }
+		.grow:nth-child(7) { flex-basis: 98px; padding-right: $s-1; justify-content: flex-end; .header-title { text-align: right; } }
+		&.no-targets .grow:nth-child(4), &.no-outcomes .grow:nth-child(7) { display: none; }
 		.table-row
 		{
 			&.logs-critical { background-image: $row-danger; }
 			&.logs-flag { background-image: $row-warning; }
-			.table-cell:first-child { color: $text-time; }
+			.table-cell:first-child { color: $text-time; font-family: $font-ui; font-variant-numeric: tabular-nums; }
 		}
-		// The heading and the avatar share one fixed centre. Names consume only the space to its right.
-		.header-cell.logs-target .header-title { max-width: 56px; text-align: center; }
+		.logs-action-cell .tag-pill, .logs-action-cell .button-label { flex-shrink: 0; white-space: nowrap; }
+		.logs-action-cell .button-label { flex-grow: 1; flex-basis: 0; min-width: 0; }
+		.player-cell { position: relative; height: 100%; }
+		.player-cell .player-name { font-family: $font-body; }
+		.player-cell.ranked .player-name { margin-bottom: $s-3; }
 		.player-cell.identified, .player-cell.module-link { cursor: pointer; }
-		&.no-actor-role .actor-role, &.no-target-role .target-role { display: none; }
-		.table-row .actor-role, .table-row .target-role
+		.player-cell.module-link:hover .player-name { color: $accent; }
+		.player-cell.no-player > .superuser-avatar, .logs-rank.hidden { display: none; }
+		.logs-rank
 		{
+			position: absolute;
+			left: $row-log;
+			bottom: 1px;
+			max-width: 60%;
 			font-family: $font-body;
-			font-size: $fs-kbd;
-			font-weight: 500;
-			color: rgba( #d6deeb, 0.75 );
-		}
-		.player-cell .logs-identity
-		{
-			flex-grow: 1;
-			flex-shrink: 1;
-			flex-basis: 0;
-			min-width: 0;
+			font-size: $fs-badge;
+			color: $text-2;
+			background-color: $tone-hover;
+			padding: 0 $s-1;
+			border-radius: $radius-compact;
 			pointer-events: none;
-			.player-name { flex-basis: auto; pointer-events: all; }
 		}
-		.player-cell.module-link .logs-identity
-		{
-			flex-grow: 0;
-			flex-basis: auto;
-			padding-bottom: 2px;
-			margin-bottom: -3px;
-			border-bottom: 1px solid transparent;
-			transition: border-bottom-color $t-hover $ease-out;
-		}
-		.player-cell.module-link:hover .logs-identity { border-bottom-color: rgba( $accent, 0.35 ); }
-		.player-cell.logs-target, .player-cell:nth-child(5)
-		{
-			.superuser-avatar { margin-left: 16px; }
-			.avatar-glyph { text-align: center; }
-			&.icon-only .player-name { display: none; }
-		}
-		&.logs-repeats { .table-header, .table-row { padding-left: 78px; } }
-		&.logs-manage { .table-header, .table-row { padding-right: 118px; } }
-		&.logs-flags { .table-header, .table-row { padding-right: 150px; } }
-		&.logs-flags.logs-manage { .table-header, .table-row { padding-right: 216px; } }
-
 		.table-row.logs-marked { background-color: rgba( $accent, 0.10 ); }
 		.table-row.logs-marked:hover { background-color: $row-selected-hover; }
 		.table-row:hover .logs-tools, .table-row.selected .logs-tools, .table-row:focus-within .logs-tools
@@ -209,30 +173,17 @@
 		}
 	}
 
-	.logs-pick, .logs-tools
-	{
-		position: absolute;
-		flex-direction: row;
-		align-items: center;
-		height: 28px;
-		top: 4px;
-
-		.superuser-button, .superuser-icon-button
-		{
-			height: 26px;
-			border-radius: $radius-sm;
-			&.hidden { display: none; }
-		}
-		.superuser-icon-button { width: 26px; }
-		.superuser-button { font-size: $fs-kbd; padding: 0 6px; }
-	}
-
 	.logs-pick
 	{
+		position: absolute;
 		left: 2px;
+		top: 0;
+		height: 100%;
+		align-items: center;
 		.superuser-icon-button
 		{
-			border: 1px solid $bg-selected;
+			border: 1px solid rgba( $text-2, 0.55 );
+			border-radius: $radius-compact;
 			width: 18px;
 			height: 18px;
 			margin: 0 4px;
@@ -240,23 +191,33 @@
 			&:hover, &:focus { border-color: $text-2; .superuser-icon { opacity: 0.55; } }
 			&.active { border-color: $accent; background-color: rgba( $accent, 0.15 ); .superuser-icon { opacity: 1; } }
 		}
-		.logs-repeat
-		{
-			max-width: 48px;
-			height: 22px;
-			padding: 0 $s-1;
-			font-family: $font-ui;
-			color: $accent;
-			&.expanded { background-color: rgba( $accent, 0.16 ); }
-		}
+	}
+
+	.logs-group
+	{
+		width: 32px;
+		height: 100%;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.superuser-button.logs-repeat
+	{
+		height: 22px;
+		padding: 0 $s-1;
+		flex-shrink: 0;
+		font-family: $font-ui;
+		font-size: $fs-badge;
+		color: $accent;
+		border-radius: $radius-compact;
+		&.expanded { background-color: rgba( $accent, 0.16 ); }
+		&.hidden { display: none; }
 	}
 
 	.logs-branch
 	{
-		position: absolute;
-		left: 42px;
-		top: 0;
-		bottom: 0;
+		position: relative;
+		height: 100%;
 		width: 26px;
 		align-items: center;
 		pointer-events: none;
@@ -265,19 +226,16 @@
 		.branch-arm { top: 50%; height: 1px; width: 20px; }
 		.superuser-icon { position: absolute; right: 0; width: 14px; height: 14px; font-size: 14px; color: $accent; }
 		&.last .branch-stem { bottom: 50%; }
-		&.continuation { left: 62px; width: 14px; .branch-arm, .branch-stem { display: none; } }
 		&.hidden { display: none; }
 	}
 
 	.logs-tools
 	{
-		right: 2px;
 		opacity: 0;
 		pointer-events: none;
 		transition: opacity $t-hover $ease-out;
-		.superuser-button { max-width: 42px; }
-		.logs-watch { max-width: 74px; color: $accent; background-color: rgba( $accent, 0.11 ); }
-		.logs-watch:hover, .logs-watch:focus { background-color: rgba( $accent, 0.2 ); }
+		.superuser-icon-button { width: 26px; height: 26px; border-radius: $radius-sm; }
+		.hidden { display: none; }
 	}
 
 	&.compact
@@ -294,12 +252,18 @@
 			&.removable { padding-right: $s-1; }
 		}
 
-		// The selected row's inspector offers the same actions at narrow widths.
-		.logs-tables .superuser-table
+		// Give Details a second line in a popout rather than compressing every column into initials.
+		.logs-tables .superuser-table.dense
 		{
-			.table-header, .table-row { padding-right: 0; }
-			.logs-tools { display: none; }
-			.header-cell.grow:first-child, .table-cell.grow:first-child { flex-basis: 74px; }
+			.table-row { height: 60px; padding-bottom: $s-5; }
+			.grow:nth-child(1) { flex-basis: 70px; }
+			.grow:nth-child(2), .grow:nth-child(4) { flex-basis: 0; flex-grow: 1; min-width: 0; }
+			.grow:nth-child(5) { position: absolute; left: 60px; right: 0; bottom: $s-1; }
+			.table-cell.logs-description .description-plain { white-space: nowrap; }
+			.header-cell:nth-child(5), .logs-grip, .logs-rank { display: none; }
+			.grow:nth-child(7) { flex-basis: 90px; }
+			.logs-pick { height: $row-log; }
+			.player-cell.ranked .player-name { margin-bottom: 0; }
 			.tag-pill, .status-badge { padding: 0 $s-1; }
 		}
 	}
@@ -314,11 +278,12 @@
 	&.pinned
 	{
 		padding: $s-2;
-		> .logs-nav, > .logs-filters, > .logs-scopes, > .logs-footer, > .logs-detail, > .list-problem,
-		.logs-pick, .logs-tools, .logs-branch, .logs-grip { display: none; }
-		.logs-tables .superuser-table
+		> .logs-nav, > .logs-filters, > .logs-scopes, > .logs-footer, .logs-detail, > .list-problem,
+		.logs-pick, .logs-grip { display: none; }
+		.logs-tables .superuser-table.dense
 		{
-			.table-header, .table-row { padding: 0; }
+			.table-header, .table-row { padding-left: 0; }
+			.grow:nth-child(6) { display: none; }
 		}
 	}
 }
@@ -334,6 +299,7 @@
 	background-color: $bg-raised;
 	border-radius: $radius;
 	overflow-x: hidden;
+	animation: logs-expand $t-open $ease-out 1;
 
 	.event-head, .event-actions, .event-people, .event-person, .event-staff
 	{
@@ -412,14 +378,18 @@
 		font-family: $font-ui;
 		font-size: $fs-label;
 		color: rgba( #ffffff, 0.8 );
-		.setting-diff { flex-wrap: wrap; gap: $s-2; }
-		.diff-old, .setting-diff label { max-width: 100%; white-space: pre-line; word-break: break-all; }
+		.description-plain { min-width: 0; flex-shrink: 1; white-space: pre-line; word-break: break-all; }
 	}
 	.event-evidence { font-family: $font-ui; font-size: $fs-label; }
 	.event-note { color: $text; }
 	&.hidden, .hidden { display: none; }
 }
 
+@keyframes logs-expand
+{
+	0% { opacity: 0; transform: translateY( -6px ); }
+	100% { opacity: 1; transform: translateY( 0 ); }
+}
 .audit-settings .logs-store
 {
 	flex-direction: column;

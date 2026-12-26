@@ -64,6 +64,34 @@
 	text-overflow: ellipsis;
 }
 
+// Lives on the screen root, outside of scroll and clipping panels.
+.superuser-tip
+{
+	position: absolute;
+	left: 0;
+	top: 0;
+	max-width: 34%;
+	padding: $s-2 $s-3;
+	background-color: $bg-well;
+	border: 1px solid $control-edge;
+	border-radius: $radius-popover;
+	font-family: $font-body;
+	font-size: $fs-body;
+	line-height: 18px;
+	color: $text;
+	white-space: pre-line;
+	word-break: break-all;
+	pointer-events: none;
+	z-index: 10000;
+	display: none;
+	opacity: 0;
+	transition: opacity $t-pop $ease-out;
+
+	> label { min-width: 0; flex-shrink: 1; pointer-events: none; }
+	&.shown { display: flex; }
+	&.placed { opacity: 1; }
+}
+
 .superuser-sep
 {
 	width: 1px;

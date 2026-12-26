@@ -93,18 +93,18 @@ public sealed class SuperuserBansSection : SuperuserMenuSection
 		_clear = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Clear filters" ), "ghost hidden", reset ) );
 
 		_table = _list.AddChild( new SuperuserTable() );
-		_table.AddClass( "dense" );
+		_table.AddClass( "dense responsive host-page" );
 		_table.SearchNames( _search, null, null );
 		_table.AddPlayerColumn( SuperuserLocale.Text( "Player" ), 0f, false );
 		System.Action<SuperuserTableRowView> copy = view => { SuperuserBanTools.Steam( view ); };
 		System.Action<SuperuserTableRowView> status = view => { SuperuserBanTools.Status( view ); };
 		System.Action<SuperuserTableRowView> reason = view => { SuperuserBanTools.Reason( view ); };
-		_table.AddCustomColumn( SuperuserLocale.Text( "Steam ID" ), 156f, copy );
-		_table.AddCustomColumn( SuperuserLocale.Text( "Type" ), 82f, status );
-		_table.AddColumn( SuperuserLocale.Text( "Time left" ), 116f, false, false );
+		_table.AddCustomColumn( SuperuserLocale.Text( "Steam ID" ), 0f, copy );
+		_table.AddCustomColumn( SuperuserLocale.Text( "Type" ), 0f, status );
+		_table.AddColumn( SuperuserLocale.Text( "Time left" ), 0f, false, false );
 		_table.AddCustomColumn( SuperuserLocale.Text( "Reason" ), 0f, reason );
-		_table.AddColumn( SuperuserLocale.Text( "Issued by" ), 128f, false, false );
-		_table.AddColumn( SuperuserLocale.Text( "Date" ), 98f, false, true );
+		_table.AddColumn( SuperuserLocale.Text( "Issued by" ), 0f, false, false );
+		_table.AddColumn( SuperuserLocale.Text( "Date" ), 0f, false, true );
 		_table.SetQuiet( 3 );
 		_table.ActivateOnClick = true;
 		System.Action<string> select = id => { Inspect( id, false ); };

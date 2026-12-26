@@ -1,10 +1,9 @@
-/// <summary>A compact action button whose explicit tooltip takes precedence over clipped text.</summary>
+/// <summary>A compact action button.</summary>
 public static class SuperuserTagPill
 {
 	public static SuperuserButton Add( Sandbox.UI.Panel parent, string text, string tone, System.Action action )
 	{
 		var button = parent.AddChild( new SuperuserButton( text, "tag-pill", action ) );
-		button.GetChild( 0, false ).AddClass( "no-clip-tip" );
 		if ( !string.IsNullOrEmpty( tone ) ) Set( button, text, tone );
 		return button;
 	}

@@ -29,12 +29,11 @@ public sealed class SuperuserLogsList : Sandbox.UI.Panel
 	}
 }
 
-/// <summary>Each divider trades space between neighbours. Details takes spare width as the window resizes.</summary>
+/// <summary>Player columns can trade space with Details, never with the time, action or outcome.</summary>
 public sealed class SuperuserLogsGrip : Sandbox.UI.Panel
 {
 	SuperuserTable _table;
 	int _left;
-	int _right;
 	float _start;
 	float _a;
 	float _b;
@@ -59,9 +58,7 @@ public sealed class SuperuserLogsGrip : Sandbox.UI.Panel
 		Focus();
 		_start = Mouse.Position.x;
 		_a = _table.HeaderCell( _left ).Box.Rect.Width * ScaleFromScreen;
-		_right = _left + 1;
-		while ( _right < SuperuserLogsRows.OutcomeColumn && !_table.HeaderCell( _right ).IsVisible ) _right++;
-		_b = _table.HeaderCell( _right ).Box.Rect.Width * ScaleFromScreen;
+		_b = _table.HeaderCell( SuperuserLogsRows.DetailsColumn ).Box.Rect.Width * ScaleFromScreen;
 		_last = 0f;
 		_dragging = true;
 		AddClass( "dragging" );
@@ -75,24 +72,20 @@ public sealed class SuperuserLogsGrip : Sandbox.UI.Panel
 		Resize( (Mouse.Position.x - _start) * ScaleFromScreen );
 	}
 
-	static float Minimum( int column ) => column == 0 || column == SuperuserLogsRows.OutcomeColumn ? 74f : column == SuperuserLogsRows.TargetColumn ? 70f : 58f;
-
 	void Resize( float delta )
 	{
-		var left = MathF.Min( _a, Minimum( _left ) ) - _a;
-		var right = _b - MathF.Min( _b, Minimum( _right ) );
+		var left = MathF.Min( _a, _left == SuperuserLogsRows.ActorColumn ? 150f : 100f ) - _a;
+		var right = _b - MathF.Min( _b, 160f );
 		var shift = Math.Clamp( MathF.Round( delta ), left, right );
 		if ( _last == shift ) return;
 		_last = shift;
-		Width( _left, _a + shift );
-		Width( _right, _b - shift );
+		Width( _table, _left, _a + shift );
 	}
 
-	void Width( int index, float pixels )
+	public static void Width( SuperuserTable table, int index, float pixels )
 	{
-		if ( index == SuperuserLogsRows.DetailsColumn ) return;
-		Size( _table.HeaderCell( index ), pixels );
-		foreach ( var child in _table.ScrollBody.Children )
+		Size( table.HeaderCell( index ), pixels );
+		foreach ( var child in table.ScrollBody.Children )
 			if ( child is SuperuserTableRowView ) Size( child.GetChild( index, false ), pixels );
 	}
 
@@ -121,7 +114,8 @@ public sealed class SuperuserLogsGrip : Sandbox.UI.Panel
 	{
 		base.OnDoubleClick( e );
 		Stop();
-		for ( int i = 0; i <= SuperuserLogsRows.OutcomeColumn; i++ ) Width( i, 0f );
+		Width( _table, SuperuserLogsRows.ActorColumn, 0f );
+		Width( _table, SuperuserLogsRows.TargetColumn, 0f );
 		e.StopPropagation();
 	}
 }

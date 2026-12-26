@@ -55,7 +55,7 @@ public sealed class SuperuserActivityRow : Sandbox.UI.Panel
 		_outcome.Tooltip = _row.TipAt( SuperuserLogsRows.OutcomeColumn );
 		var details = _row.CellAt( SuperuserLogsRows.DetailsColumn );
 		if ( details == "" ) details = _row.CellAt( SuperuserLogsRows.TargetColumn );
-		ShowRow( _row.Key, _row.CellAt( 1 ), entry.ActorSteamId, details, _row.CellAt( SuperuserLogsRows.OutcomeColumn ), _row.ToneAt( SuperuserLogsRows.OutcomeColumn ) );
+		ShowRow( _row.Key, _row.CellAt( SuperuserLogsRows.ActorColumn ), entry.ActorSteamId, details, _row.CellAt( SuperuserLogsRows.OutcomeColumn ), _row.ToneAt( SuperuserLogsRows.OutcomeColumn ) );
 	}
 
 	public void Brief( SuperuserMenuActivity entry, bool canOpen )

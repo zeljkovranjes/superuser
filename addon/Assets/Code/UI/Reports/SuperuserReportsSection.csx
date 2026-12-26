@@ -67,14 +67,14 @@ public sealed class SuperuserReportsSection : SuperuserMenuSection
 		_clear.AddClass( "hidden" );
 
 		_table = list.AddChild( new SuperuserTable() );
-		_table.AddClass( "dense" );
+		_table.AddClass( "dense responsive host-page" );
 		System.Action<SuperuserTableRowView> status = view => { SuperuserReportTools.Status( view, this ); };
 		System.Action<SuperuserTableRowView> players = view => { SuperuserReportTools.Players( view, this ); };
 		System.Action<SuperuserTableRowView> reason = view => { SuperuserReportTools.Reason( view, this ); };
-		_table.AddCustomColumn( SuperuserLocale.Text( "Status" ), 174f, status );
+		_table.AddCustomColumn( SuperuserLocale.Text( "Status" ), 0f, status );
 		_table.AddCustomColumn( SuperuserLocale.Text( "Reported player" ), 0f, players );
 		_table.AddCustomColumn( SuperuserLocale.Text( "Category / Reason" ), 0f, reason );
-		_table.AddColumn( SuperuserLocale.Text( "Wait" ), 74f, false, true );
+		_table.AddColumn( SuperuserLocale.Text( "Wait" ), 0f, false, true );
 		_table.SetQuiet( 3 );
 		_table.ActivateOnClick = true;
 		System.Action<string> open = Open;

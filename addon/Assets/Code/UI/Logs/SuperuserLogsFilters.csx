@@ -203,8 +203,7 @@ public sealed class SuperuserLogsFilters
 			// The Anticheat quick scope already selects this stream.
 			if ( kind == "anticheat" && kinds.Contains( "all" ) ) continue;
 			var title = SuperuserLogsRows.KindTitle( kind );
-			var cell = _tabs.Add( kind, title, "", title );
-			foreach ( var child in cell.Children ) child.AddClass( "no-clip-tip" );
+			_tabs.Add( kind, title, "", "" );
 			count++;
 		}
 		System.Action<string> tab = Switch;

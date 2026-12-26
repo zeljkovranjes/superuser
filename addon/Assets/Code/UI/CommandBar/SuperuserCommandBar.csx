@@ -80,7 +80,7 @@ public sealed class SuperuserCommandBar : PanelComponent
 		base.OnTreeFirstBuilt();
 		Panel.AddClass( "superuser-command-bar-screen" );
 		SuperuserUiRoot.Prepare( Panel );
-		SuperuserTooltip.Suppress( Panel );
+		SuperuserTooltip.Attach( Panel );
 		_bar = new SuperuserCommandBarPanel();
 	}
 

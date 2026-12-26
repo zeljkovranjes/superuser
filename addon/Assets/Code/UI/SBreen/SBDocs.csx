@@ -41,7 +41,7 @@ public sealed class SBDocs : Sandbox.UI.Panel
 	void AddLink( int index )
 	{
 		var row = _nav.AddChild<Sandbox.UI.Panel>( "doc-link" );
-		SuperuserText.Clip( SBRegistryRow.Plain( row, "no-clip-tip", _pages[index].Title ) );
+		SuperuserText.Clip( SBRegistryRow.Plain( row, "", _pages[index].Title ) );
 		System.Action open = () => Select( index );
 		row.AddEventListener( "onclick", open );
 		_links.Add( row );

@@ -71,6 +71,7 @@ public sealed class SuperuserTableRowView : Sandbox.UI.Panel
 		_avatars.Add( null );
 		_tones.Add( "" );
 		_iconCells.Add( null );
+		if ( bind is null ) return;
 		if ( _bindings is null ) _bindings = new List<System.Action<SuperuserTableRow>>();
 		_bindings.Add( bind );
 	}
