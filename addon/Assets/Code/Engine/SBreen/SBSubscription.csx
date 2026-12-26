@@ -61,7 +61,7 @@ public sealed class SBSubscription
 			}
 			else
 			{
-				if ( _old is not null && !_old.Registry ) throw new Exception( "A local project uses this ID." );
+				if ( Automatic && _old is not null && !_old.Registry ) throw new Exception( "A local project uses this ID." );
 				if ( !Automatic ) _runtime.Previous( _id, input["previous"]?.ToString() ?? "" );
 				_follow = Automatic || Subscribe && input["enabled"].GetValue<bool>();
 			}
@@ -69,7 +69,7 @@ public sealed class SBSubscription
 			_public = SBRegistryHost.PublicCatalog();
 			if ( Subscribe && !_follow )
 			{
-				if ( _old is not null ) _changes.Add( _old.Consent( false, "" ) );
+				if ( _old is not null && _old.Registry ) _changes.Add( _old.Consent( false, "" ) );
 				Publish();
 				return;
 			}
@@ -108,7 +108,7 @@ public sealed class SBSubscription
 			var old = Previous( id );
 			if ( old is not null && old.Registry ) installed.Add( id + "@" + old.Hash );
 		}
-		if ( !Automatic && _draft is null && _old?.Hash != _input["hash"]?.ToString() ) installed.Add( _id + "@" + _input["hash"]?.ToString() );
+		if ( !Automatic && _draft is null && (_old is null || !_old.Registry || _old.Hash != _input["hash"]?.ToString()) ) installed.Add( _id + "@" + _input["hash"]?.ToString() );
 		var query = new JsonObject();
 		query["ids"] = SuperuserJson.TextArray( _requested );
 		query["installed"] = SuperuserJson.TextArray( installed );
@@ -304,7 +304,9 @@ public sealed class SBSubscription
 		var next = new SBProject { Id = reviewed.Id, Hash = SBRegistryHost.Hash( source ), Source = source, Registry = true,
 			Files = SBRegistryWire.Unpack( reply, source ), Program = SBCompiler.Compile( source ) };
 		next.Pin( reviewed.Version, reviewed.Hash, reviewed.MinSuperuser, reviewed.Legacy );
-		if ( old?.Program is not null && old.Hash == next.Hash )
+		// Only the module the owner opened can take over a local ID. Review always asks first.
+		next.Replacing = next.Id == _id && old is not null && !old.Registry;
+		if ( old?.Program is not null && old.Registry && old.Hash == next.Hash )
 		{
 			if ( old.Program.Version != next.Program.Version ) throw new Exception( "Release metadata changed." );
 			next = old.Consent( false, "" );
@@ -336,6 +338,12 @@ public sealed class SBSubscription
 			var owner = p.Registry ? _runtime.CheckPublisher( p.Id, p.Hash ) : "local";
 			pins.Append( p.Id + ":" + old?.Hash + ":" + p.Program.Version + ":" + p.Hash + ":" + owner + "\n" );
 			lines.Add( p.Id + " " + p.Program.Version );
+			if ( p.Replacing )
+			{
+				confirm = true;
+				lines.Add( "Replaces the local copy" + (old.Program is null ? "" : " " + old.Program.Version) + " and any edits made to it. Settings stay." );
+				lines.Add( "Data the local copy saved, such as areas, records or clips, stays on disk but isn't carried over." );
+			}
 			if ( p.Program.Capabilities.Count > 0 ) lines.Add( "Access: " + string.Join( ", ", p.Program.Capabilities ) );
 			if ( p.Program.Permissions.Count > 0 ) lines.Add( "Permissions: " + string.Join( ", ", p.Program.Permissions ) );
 			if ( p.Program.Grants.Count > 0 ) lines.Add( "Grants: " + string.Join( ", ", p.Program.Grants.ToList() ) );

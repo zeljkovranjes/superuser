@@ -6,6 +6,8 @@ public sealed class SBProject
 	public string Source;
 	public bool Registry;
 	public bool Localizing;
+	/// <summary>The owner approved this reviewed release over a local project with the same ID.</summary>
+	public bool Replacing;
 	public Dictionary<string, string> Files;
 	public SBProgram Program;
 	public string Error = "";

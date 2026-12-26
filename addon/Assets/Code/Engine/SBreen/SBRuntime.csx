@@ -143,12 +143,13 @@ public sealed class SBRuntime
 			if ( old is null || !old.Registry || project.Registry || old.Follow || old.Hash == project.Hash )
 				throw new Exception( "Unsubscribe first, then change the downloaded source before saving a local copy." );
 		}
-		else if ( old is not null && old.Registry != project.Registry ) throw new Exception( "A different project already uses this ID. Remove it or choose a new ID." );
-		if ( project.Registry && old is not null && old.Program is null && old.Hash == project.Hash && old.Recorded != "" && old.Recorded != project.Program.Version )
+		else if ( old is not null && old.Registry != project.Registry && !(project.Replacing && project.Registry) )
+			throw new Exception( "A different project already uses this ID. Remove it or choose a new ID." );
+		if ( project.Registry && old is not null && old.Registry && old.Program is null && old.Hash == project.Hash && old.Recorded != "" && old.Recorded != project.Program.Version )
 			throw new Exception( "Release metadata changed. Review a different version." );
 		if ( project.Registry && old?.Program is not null )
 		{
-			if ( project.Program.Version == old.Program.Version && project.Hash != old.Hash )
+			if ( old.Registry && project.Program.Version == old.Program.Version && project.Hash != old.Hash )
 				throw new Exception( "Registry content changed without a new version." );
 			var broken = SBHooks.Contract( old.Program, project.Program );
 			if ( broken != "" ) throw new Exception( broken );

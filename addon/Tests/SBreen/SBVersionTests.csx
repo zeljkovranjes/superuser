@@ -325,6 +325,17 @@ public sealed class SBVersionTests
 			}
 			catch ( Exception e ) { if ( i < 2 ) failures.Add( "Older manifest did not round-trip: " + e.Message ); }
 		}
+		// A local row survives its file becoming the same-source release. A release row never trusts a local file.
+		for ( int i = 0; i < 2; i++ )
+		{
+			var row = SuperuserJson.Parse( file.ToJsonString() );
+			var text = SuperuserJson.Parse( file.ToJsonString() );
+			(i == 0 ? row : text)["registry"] = JsonValue.Create( false );
+			var loaded = false;
+			try { SBUpdates.Restore( row, text, project, A ); loaded = true; }
+			catch ( Exception ) { }
+			if ( loaded != (i == 0) ) failures.Add( i == 0 ? "A failed switch lost the local copy." : "A release loaded from a local file." );
+		}
 	}
 
 	static void Storage( List<string> failures )

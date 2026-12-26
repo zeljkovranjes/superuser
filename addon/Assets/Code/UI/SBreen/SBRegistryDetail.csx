@@ -135,8 +135,10 @@ public sealed class SBRegistryDetail : Sandbox.UI.Panel
  		if ( _stack != (width < 680f) ) { _stack = width < 680f; SetClass( "registry-stack", _stack ); }
  	}
  
-	bool Repair() => SuperuserMenuHostRows.Text( _installed, "error" ) != "" && _state != "Local version" && _state != "Pin conflict";
-	bool Updating() => !Repair() && (_state == "Update available" || _state == "Older version");
+	bool Local() => _state == "Local version";
+	bool Repair() => SuperuserMenuHostRows.Text( _installed, "error" ) != "" && _state != "Pin conflict";
+	bool Updating() => !Repair() && (_state == "Update available" || _state == "Older version" || Local() && SuperuserMenuHostRows.Text( _installed, "hash" ) != _entry.Hash);
+	bool Installable() => Repair() || Updating() || Local() || _state == "Not installed";
  
  	bool Following() => SuperuserMenuHostRows.Bool( _installed, "follow" );
  
@@ -328,7 +330,7 @@ public sealed class SBRegistryDetail : Sandbox.UI.Panel
  		if ( entry.Published > 0 ) SBRegistryRow.Plain( row, "registry-date", SuperuserUtc.Day( entry.Published / 1000 ) );
  		var newer = SBRegistryWire.Newer( entry.MinSuperuser, SuperuserMenuParts.SuperuserVersion );
  		System.Action select = () => { if ( selected ) OpenSource(); else _owner.SelectRelease( entry, true ); };
- 		var sourceOnly = installed || _state == "Local version" || _state == "Pin conflict";
+ 		var sourceOnly = installed && !Local() || _state == "Pin conflict";
  		var action = SuperuserModulesParts.Link( row, newer ? "Needs v" + entry.MinSuperuser : sourceOnly ? "Source" : "Review & install", sourceOnly ? "code" : "download", select );
  		action.AddClass( "registry-install-release" );
  		action.SetEnabled( !newer, "Update Superuser before installing this release." );
@@ -432,12 +434,13 @@ public sealed class SBRegistryDetail : Sandbox.UI.Panel
 		if ( following ) return "Changes to access or sensitive behavior pause automatic updates for review. Unsubscribing keeps the installed version.";
 		if ( historical ) return "Open the latest release to subscribe on this server.";
 		if ( _problem != "" ) return _problem;
-		if ( !CanSubscribe() ) return "Automatic updates need a compatible registry release and cannot replace a local project.";
-		var warning = _installed is null ? "Subscribing installs v" + _entry.Version + " now and enables automatic updates." : "Subscribing enables automatic updates on this server.";
+		if ( !CanSubscribe() ) return "Automatic updates need a compatible registry release.";
+		var warning = _installed is null ? "Subscribing installs v" + _entry.Version + " now and enables automatic updates."
+			: Local() ? "Subscribing replaces your local copy with v" + _entry.Version + " and enables automatic updates. Settings stay." : "Subscribing enables automatic updates on this server.";
 		return warning + " Review the source and permissions in Trust & Stats first. Changes to access or sensitive behavior require manual approval.";
 	}
 
- 	bool CanSubscribe() => _compatible && _files is not null && _problem == "" && _state != "Local version" && _state != "Pin conflict";
+ 	bool CanSubscribe() => _compatible && _files is not null && _problem == "" && _state != "Pin conflict";
 
 	bool Reviewed()
 	{
@@ -603,7 +606,7 @@ public sealed class SBRegistryDetail : Sandbox.UI.Panel
 
 	void Footer()
 	{
-		var canInstall = Repair() || Updating() || _state == "Not installed";
+		var canInstall = Installable();
 		var waiting = _pending != "";
 		var failed = _error != "";
 		SuperuserLatticeLoader.SetBusy( _action, _pending == "registry.install" );
@@ -618,7 +621,7 @@ public sealed class SBRegistryDetail : Sandbox.UI.Panel
 			_action.SetEnabled( !waiting, "" );
 			return;
 		}
-		_notice.Text = failed ? _error : waiting ? "" : SuperuserLocale.Text( _state == "Installed" ? "Pinned to this version" : _state == "Local version" ? "Local versions cannot be overwritten" : Updating() ? "Review changes before replacing the installed version" : "Check permissions in Trust & Stats before installing" );
+		_notice.Text = failed ? _error : waiting ? "" : SuperuserLocale.Text( _state == "Installed" ? "Pinned to this version" : Local() ? "Replaces your local copy. Settings stay." : Updating() ? "Review changes before replacing the installed version" : "Check permissions in Trust & Stats before installing" );
 		if ( !failed && !waiting && Repair() ) _notice.Text = "The installed copy cannot load. Review the full source before reinstalling.";
 		if ( !failed && canInstall && Following() && _reviewed && (!Updating() || _compared) )
 		{
@@ -629,7 +632,7 @@ public sealed class SBRegistryDetail : Sandbox.UI.Panel
 			return;
 		}
 		_action.SetClass( "hidden", !failed && _reviewed && !canInstall );
-		var action = Repair() ? "Reinstall v" : _state == "Older version" ? "Roll back to v" : Updating() ? "Update to v" : "Install v";
+		var action = Local() ? "Replace with v" : Repair() ? "Reinstall v" : _state == "Older version" ? "Roll back to v" : Updating() ? "Update to v" : "Install v";
 		_action.Text = failed ? "Retry" : !_reviewed ? "Review source" : Updating() && !_compared ? "Review diff" : action + _entry.Version;
 		_action.SetEnabled( !waiting, "" );
 	}
@@ -641,7 +644,7 @@ public sealed class SBRegistryDetail : Sandbox.UI.Panel
  		if ( !_compatible || _problem != "" ) { _tabs.Set( "versions", true ); return; }
 		if ( !Reviewed() ) return;
 		if ( Following() ) { _tabs.Set( "overview", true ); return; }
-		if ( !Repair() && !Updating() && _state != "Not installed" ) return;
+		if ( !Installable() ) return;
 		var input = new JsonObject();
 		Identity( input );
  		Send( "registry.install", input );

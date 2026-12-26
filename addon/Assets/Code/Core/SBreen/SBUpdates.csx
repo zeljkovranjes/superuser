@@ -29,7 +29,9 @@ public static class SBUpdates
 	public static void Restore( JsonObject row, JsonObject file, SBProgram program, string digest )
 	{
 		var registry = row["registry"].GetValue<bool>();
-		if ( file["id"]?.ToString() != program.Id || row["id"]?.ToString() != program.Id || file["registry"].GetValue<bool>() != registry
+		// Replacing a local copy with the same source rewrites its file as a release. The older local
+		// row must still load if that switch fails; the hash proves the source is the same.
+		if ( file["id"]?.ToString() != program.Id || row["id"]?.ToString() != program.Id || registry && !file["registry"].GetValue<bool>()
 			|| file["hash"]?.ToString() != digest || row["hash"]?.ToString() != digest || !SBRegistryWire.Digest( digest ) ) throw new Exception( "Unexpected installed release." );
 		var version = SuperuserJson.Text( file, "version", 20, "sBreen" );
 		var index = SuperuserJson.Text( row, "version", 20, "sBreen" );
