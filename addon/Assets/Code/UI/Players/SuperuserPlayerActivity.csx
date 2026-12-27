@@ -51,7 +51,8 @@ public sealed class SuperuserPlayerActivity : Sandbox.UI.Panel
 		AddClass( "hidden" );
 	}
 
-	// Called on tab or data changes only. A newer push may invalidate the page while its replacement is in flight.
+	// Called on tab or data changes only. Every new log entry invalidates the page: what shows stays until the
+	// replacement is in, or the block blinks and moves everything under it.
 	public void Refresh( SuperuserMenuData data, string steamId )
 	{
 		var clips = _recordings is not null;
@@ -72,16 +73,19 @@ public sealed class SuperuserPlayerActivity : Sandbox.UI.Panel
 		if ( clips || checks ) _query.Target = steamId;
 		var page = data.Log( _query );
 		var pending = page.State == "pending";
+		var kept = pending && _stamp > 0;
 		var now = checks ? System.DateTime.UtcNow.Ticks : 0L;
-		if ( (_expires == 0 || now < _expires) && (page.Stamp == _stamp || (pending && _entries.Count > 0)) ) return;
+		if ( (_expires == 0 || now < _expires) && (kept || page.Stamp == _stamp) ) return;
 		_expires = 0;
-		_stamp = page.Stamp;
-		_entries.Clear();
-		if ( page.State == "ok" )
+		// Something ran out while waiting: only that goes
+		var source = kept ? _entries : page.Entries;
+		if ( !kept ) _stamp = page.Stamp;
+		_entries = new List<SuperuserLogLine>();
+		if ( kept || page.State == "ok" )
 		{
-			for ( int i = 0; i < page.Entries.Count && _entries.Count < Limit; i++ )
+			for ( int i = 0; i < source.Count && _entries.Count < Limit; i++ )
 			{
-				var entry = page.Entries[i];
+				var entry = source[i];
 				if ( entry.Kind == "anticheat" && (!canWatch || (_report && !checks)) ) continue;
 				if ( checks )
 				{
@@ -101,7 +105,7 @@ public sealed class SuperuserPlayerActivity : Sandbox.UI.Panel
 		for ( int i = _entries.Count; i < _rows.Count; i++ ) _rows[i].AddClass( "hidden" );
 		for ( int i = _entries.Count; i < _watch.Count; i++ ) if ( _watch[i] is not null ) _watch[i].AddClass( "hidden" );
 		var empty = _entries.Count == 0;
-		SetClass( "hidden", (clips || checks) && empty && page.State == "ok" );
+		SetClass( "hidden", (clips || checks) && empty && page.State != "failed" );
 		_empty.SetClass( "hidden", !empty );
 		_empty.Loading( pending );
 		if ( !empty ) return;
