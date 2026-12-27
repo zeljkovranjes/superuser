@@ -15,27 +15,20 @@ public sealed class SuperuserSandboxScoreboard : SBRosterGame
 	Sandbox.UI.Menu _quick;
 	ScoreboardRow _source;
 	Guid _connection;
-	SBBoardRows _lease;
+	SBBoardRows _tags;
+	bool _board;
+	HashSet<Guid> _vanished;
 	Dictionary<Guid, PlayerData> _data = new Dictionary<Guid, PlayerData>();
 	Dictionary<Guid, Player> _pawns = new Dictionary<Guid, Player>();
 	ScoreboardRow _relationship;
-	bool _decorated;
-	string _rankSheet;
-	double _nextTags;
 
 	// ScoreboardRow consumes right-click before listeners run. Extend its own popup instead: keep Steam profile,
 	// copy and the left-click player card, but send moderation through Superuser (including reasons and immunity).
 	public void QuickActions( SuperuserHost host )
 	{
 		var down = Input.Down( "Score" );
-		if ( _lease is not null && (!down || !Adapting || !_lease.Attached()) )
-		{
-			if ( _lease.IsValid() ) _lease.Delete( true );
-			_lease = null;
-		}
-		if ( down && Adapting ) Adapt( host );
-		else if ( down ) NativeTags( host );
-		else _nextTags = 0;
+		if ( down ) NativeTags( host );
+		else if ( _tags is not null && _tags.Attached() && _tags.Parent.IsVisible ) _tags.Pulse( host, _board );
 		if ( _quick is not null )
 		{
 			if ( _quick.IsValid() && _quick.IsOpen )
@@ -53,9 +46,9 @@ public sealed class SuperuserSandboxScoreboard : SBRosterGame
 		if ( rows is null ) return;
 		var root = rows.FindPopupPanel();
 		if ( root is null ) return;
-		foreach ( var child in root.Children )
+		for ( int i = 0; i < root.ChildrenCount; i++ )
 		{
-			var popup = child as Sandbox.UI.Popup;
+			var popup = root.GetChild( i ) as Sandbox.UI.Popup;
 			if ( popup is null || popup.IsDeleting ) continue;
 			var row = popup.PopupSource as ScoreboardRow;
 			if ( row is null || !Visible( host, row ) ) continue;
@@ -183,44 +176,26 @@ public sealed class SuperuserSandboxScoreboard : SBRosterGame
 		Team = Dead ? SuperuserLocale.Text( "Spectators" ) : SBRosterGame.TeamName( _pawns[key].GameObject );
 	}
 
-	void Adapt( SuperuserHost host )
-	{
-		try
-		{
-			if ( _lease is null )
-			{
-				var rows = Rows( host.Scene );
-				if ( rows is null || rows.Parent is null || rows.Style.Display == DisplayMode.None ) return;
-				_lease = rows.Parent.AddChild( new SBBoardRows( rows ) );
-			}
-			_lease.Pulse( host );
-		}
-		catch ( Exception e )
-		{
-			if ( _lease is not null && _lease.IsValid() ) _lease.Delete( true );
-			_lease = null;
-			Adapting = false;
-			Log.Warning( "Superuser: restored Sandbox rows: " + e.Message );
-		}
-	}
-
 	void NativeTags( SuperuserHost host )
 	{
-		if ( _rankSheet == host.Ranks && RealTime.NowDouble < _nextTags ) return;
-		_rankSheet = host.Ranks;
-		_nextTags = RealTime.NowDouble + 0.2;
-		var tags = host.PlayerTags;
-		tags.Read( host.Ranks );
-		if ( !tags.Any && !_decorated ) return;
-		var rows = Rows( host.Scene );
-		if ( rows is null ) return;
-		var seen = 0;
-		foreach ( var child in rows.Children )
+		// Keep the last preset through Sandbox's fade-out, even after the input owner releases it.
+		_board = Adapting;
+		if ( _tags is null || !_tags.Attached() )
 		{
-			if ( ++seen > MostRows ) break;
-			if ( child is ScoreboardRow row && row.ChildrenCount > 0 ) SBBoardRows.Decorate( row, tags, false );
+			var rows = Rows( host.Scene );
+			if ( rows is null || rows.Parent is null ) return;
+			// Razor restores the section's child order on every rebuild. Anchor inside
+			// the preceding title bar rather than inserting another sibling of the rows.
+			var title = Find( rows.Parent, "title-bar" );
+			if ( title is null ) return;
+			_tags = title.AddChild( new SBBoardRows( rows, this ) );
 		}
-		_decorated = tags.Any;
+		_tags.Pulse( host, _board );
+	}
+
+	public void Rebound( SuperuserHost host )
+	{
+		if ( _vanished is not null ) Show( host.Scene, _vanished, host.Vanish.CanSee );
 	}
 
 	static bool Visible( SuperuserHost host, ScoreboardRow row )
@@ -272,7 +247,7 @@ public sealed class SuperuserSandboxScoreboard : SBRosterGame
 		}
 
 		if ( Surface is not null && Surface.IsValid() ) Surface.Visibility( vanished, canSee );
-		if ( _lease is not null && _lease.IsValid() ) _lease.Visibility( vanished, canSee );
+		_vanished = vanished.Count == 0 ? null : vanished;
 		var rows = Rows( scene );
 		if ( rows is null ) return;
 		var seen = 0;
@@ -350,7 +325,7 @@ public sealed class SuperuserSandboxScoreboard : SBRosterGame
 			var next = new List<Sandbox.UI.Panel>();
 			foreach ( var panel in level )
 			{
-				if ( panel.HasClass( name ) && panel is not SBBoardRows ) return panel;
+				if ( panel.HasClass( name ) ) return panel;
 				foreach ( var child in panel.Children )
 					if ( next.Count < MostRows ) next.Add( child );
 			}

@@ -91,7 +91,8 @@ public sealed class SBRosterInput : GameObjectSystem, Component.ISceneStage
 				return;
 			}
 			if ( _screen is null || !_screen.IsValid() || _screen.GameObject.IsDestroyed ) _screen = SBRosterScreen.CreateIn( Scene );
-			if ( !_screen.Ready ) return;
+			// Don't start the native fade-in while the standalone screen builds its first tree.
+			if ( !_screen.Ready ) { Input.Clear( "Score" ); return; }
 			if ( _surface is null || !_surface.IsValid() || !_surface.Attached( _host ) )
 			{
 				if ( _surface is not null && _surface.IsValid() ) _surface.Delete( true );
