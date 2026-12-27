@@ -16,7 +16,7 @@ public sealed class SBSpec
 	public string Access()
 	{
 		if ( Context == "pure" ) return "Pure, no permissions";
-		if ( Name == "ui.web_view" || Name == "ui.webView" ) return "Manifest: ui.web_view, trusted domains and player consent";
+		if ( Name == "ui.web_view" || Name == "ui.webView" ) return "Manifest: ui.web_view and trusted domains";
 		if ( Name == "http.get" || Name == "http.head" ) return "Manifest: http.read, trusted public URL";
 		if ( Context == "page" ) return "Joining player or command caller only";
 		if ( Context == "command" ) return "Authorized command and host checks";

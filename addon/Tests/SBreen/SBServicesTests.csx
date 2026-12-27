@@ -33,6 +33,11 @@ public static class SBServicesTests
 			Deny( failures, header + web.Replace( "https://rules.example.com/news", address ) );
 			if ( SBPageBundle.Allowed( address, "rules.example.com" ) ) failures.Add( "Unsafe public address" );
 		}
+		foreach ( var address in new List<string> { "https://rules.example.com", "https://RULES.example.com/a?b=1#c", "https://www.rules.example.com/a", "https://rules.example.com?x" } )
+			if ( !SBWebPolicy.Stays( address, "rules.example.com" ) ) failures.Add( "A website closed on its own site: " + address );
+		foreach ( var address in new List<string> { "", "about:blank", "http://rules.example.com/", "https://example.com/", "https://rules.example.com.evil.org/", "https://rules.example.com@evil.org/",
+			"https://evil.org/rules.example.com", "https://more.rules.example.com/", "https://rules.example.com:444/" } )
+			if ( SBWebPolicy.Stays( address, "rules.example.com" ) ) failures.Add( "A website stayed open on another site: " + address );
 		Deny( failures, header + "on(\"start\")(){hasPerm(\"other.secret\");}" );
 		Deny( failures, header + get.Replace( "rules.example.com", new string( 'a', 60 ) + "." + new string( 'b', 60 ) + "." + new string( 'c', 60 ) + ".org" ) );
 		var configured = SBCompiler.Compile( header + "settings {url:string=\"https://rules.example.com/\"} on(\"join\")(p){ui.web_view(settings.url);}" );
@@ -46,6 +51,17 @@ public static class SBServicesTests
 		if ( packet.Contains( "unrelated.example.com" ) ) failures.Add( "Unrelated trusted domain sent to client" );
 		var read = SBPageBundle.Decode( packet );
 		if ( read.Delay != 5 || read.Contents[0] != "# Hello\nthere" || read.Urls[0] != "" || read.Urls[1] != "https://rules.example.com/news" || read.Urls[2] != "-" || read.Contents[2] != "fallback" ) failures.Add( "Reader did not enforce trust or retain fallback" );
+		if ( packet.Contains( "websites" ) ) failures.Add( "Pages without a website button changed on the wire." );
+		page.Website( "https://unrelated.example.com/?from=motd" );
+		read = SBPageBundle.Decode( page.Encode() );
+		if ( read.Websites.Count != 3 || read.Websites[0] != "" || read.Websites[2] != "https://unrelated.example.com/?from=motd" || read.Urls[2] != "-" ) failures.Add( "The website button lost its address or its page." );
+		page.Website( "https://private.example.com/" );
+		if ( page.Websites[2] != "" ) failures.Add( "A website button opens an untrusted site." );
+		var forged = SuperuserJson.Parse( packet );
+		forged["websites"] = SuperuserJson.TextArray( new List<string> { "", "javascript:alert(1)", "" } );
+		if ( SBPageBundle.Decode( forged.ToJsonString() ) is not null ) failures.Add( "Unsafe website address admitted." );
+		Deny( failures, "module \"reader\" {} on(\"join\")(p){ui.html_view(\"<p>Hi</p>\"); pages.website(\"https://rules.example.com/\"); pages.show();}" );
+		Deny( failures, header + "on(\"join\")(p){ui.html_view(\"<p>Hi</p>\"); pages.website(\"https://rules.example.com/\"+p.name); pages.show();}" );
 		var poster = new SBPageBundle();
 		poster.Start( "Media", 0, "i.imgur.com" );
 		poster.Add( null, "![first][a]\n\n[a]: https://i.imgur.com/a.png\n\n"

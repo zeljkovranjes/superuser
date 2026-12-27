@@ -2,7 +2,7 @@
 public sealed class SBReaderEditor : Sandbox.UI.Panel
 {
 	public SBReaderEditorDraft Draft;
-	public SBReaderDomain Domain;
+	public SBReaderDomain Domain, Site;
 	public bool PreviewOnly;
 	public string NotifyText;
 	SBViewWire _page, _node;
@@ -24,8 +24,8 @@ public sealed class SBReaderEditor : Sandbox.UI.Panel
 	SuperuserLayer _expanded, _screen;
 	SuperuserModal _dialog;
 	string _error = "", _message = "", _problem = "";
-	string _url;
-	bool _trusted, _pending, _stylePending, _busy, _notifying, _manageAfterSave;
+	string _url, _site;
+	bool _trusted, _siteTrusted, _pending, _stylePending, _busy, _notifying, _manageAfterSave;
 	int _version = -1;
 	float _due;
 	List<string> _queue = new List<string>();
@@ -112,6 +112,8 @@ public sealed class SBReaderEditor : Sandbox.UI.Panel
 		Domain = _parking.AddChild( new SBReaderDomain( PreviewOnly ) );
 		System.Action manage = ManageDomains;
 		Domain.ManageRequested = manage;
+		Site = _parking.AddChild( new SBReaderDomain( PreviewOnly ) );
+		Site.ManageRequested = manage;
 		var foot = _workspace.AddChild<Sandbox.UI.Panel>( "reader-foot ui-action-row" );
 		_badge = SuperuserStatusBadge.Add( foot, "", "" );
 		_status = SuperuserText.Clip( foot.AddChild( new Sandbox.UI.Label( "", "ui-action-status" ) ) );
@@ -124,7 +126,11 @@ public sealed class SBReaderEditor : Sandbox.UI.Panel
 		_save = foot.AddChild( new SuperuserButton( "Save design", "primary", save ) );
 	}
 
-	public void ParkDomain() => Domain.Parent = _parking;
+	public void ParkDomain()
+	{
+		Domain.Parent = _parking;
+		Site.Parent = _parking;
+	}
 
 	void ManageDomains()
 	{
@@ -289,6 +295,15 @@ public sealed class SBReaderEditor : Sandbox.UI.Panel
 		}
 		var url = Draft.Url;
 		if ( url != _url ) { _url = url; Domain.Show( url ); }
+		var site = Draft.Website( Draft.Selected );
+		if ( site != _site )
+		{
+			_site = site;
+			// Only its domain matters here; unlike a page in the MOTD it may have a query
+			var host = SBWebPolicy.Host( site );
+			Site.Show( host == "" ? site : "https://" + host );
+			Site.Style.Display = site == "" ? Sandbox.UI.DisplayMode.None : Sandbox.UI.DisplayMode.Flex;
+		}
 		Simulate();
 		Status();
 	}
@@ -296,6 +311,7 @@ public sealed class SBReaderEditor : Sandbox.UI.Panel
 	void Simulate()
 	{
 		_trusted = Domain.Trusted;
+		_siteTrusted = Site.Trusted;
 		if ( _sample is null )
 		{
 			_hint.Text = "Shorten the pages to resume preview.";
@@ -308,19 +324,8 @@ public sealed class SBReaderEditor : Sandbox.UI.Panel
 			_live.RemoveClass( "reader-hidden" );
 			_stage.GetChild( 1, false ).Delete( true );
 		}
-		var external = false;
-		for ( int i = 0; i < _sample.Contents.Count; i++ )
-		{
-			if ( Draft.External( i ) || _sample.Formats[i] == "markdown" && SBPageBundle.HasImageMarkup( _sample.Contents[i] ) )
-			{
-				external = true;
-				break;
-			}
-		}
-		_live.HasExternal = external;
-		if ( _full is not null ) _full.HasExternal = external;
 		var canvas = Draft.Design.Navigation == "canvas" && Draft.Count > 1;
-		_hint.Text = canvas ? "Full-Bleed shows only page 1 to players." : Draft.External( Draft.Selected ) ? "Local fallback preview · no site loaded" : Draft.Design.Width + " × " + Draft.Design.Height + " px  ·  Scaled to fit";
+		_hint.Text = canvas ? "Full-Bleed shows only page 1 to players." : Draft.External( Draft.Selected ) ? _trusted ? "Live page · what players see" : "Local fallback preview · domain not whitelisted" : Draft.Design.Width + " × " + Draft.Design.Height + " px  ·  Scaled to fit";
 		_hint.Tooltip = _hint.Text;
 		_hint.SetClass( "reader-caution", canvas );
 		Draw( _live );
@@ -331,6 +336,7 @@ public sealed class SBReaderEditor : Sandbox.UI.Panel
 	{
 		var index = Draft.Selected;
 		view.Url = !Draft.External( index ) ? "" : _trusted && SBWebPolicy.DocumentHost( _url ) != "" ? _url : "-";
+		view.Site = _siteTrusted && SBWebPolicy.Host( _site ) != "" ? _site : "";
 		view.Delay = _sample.Delay;
 		view.Show( Draft.Design, _sample.Title, _sample.Contents[index], _sample.Formats[index], _sample.Tabs, index );
 	}
@@ -529,7 +535,7 @@ public sealed class SBReaderEditor : Sandbox.UI.Panel
 		{
 			_version = _root.Data.SettingsVersion;
 			if ( Draft is null ) { Load(); return; }
-			if ( !_busy ) Domain.PolicyChanged();
+			if ( !_busy ) { Domain.PolicyChanged(); Site.PolicyChanged(); }
 			if ( _awaiting.Count > 0 )
 				foreach ( var key in Draft.Fields.Keys )
 					if ( _awaiting.ContainsKey( key ) && Snapshot( key )?.Value != _awaiting[key] ) _awaiting.Remove( key );
@@ -544,7 +550,7 @@ public sealed class SBReaderEditor : Sandbox.UI.Panel
 		if ( !_busy ) _inspector.Pull();
 		HistoryShortcuts();
 		if ( _pending && RealTime.Now >= _due ) Flush();
-		else if ( _trusted != Domain.Trusted ) Simulate();
+		else if ( _trusted != Domain.Trusted || _siteTrusted != Site.Trusted ) Simulate();
 	}
 
 	public override void OnDeleted()

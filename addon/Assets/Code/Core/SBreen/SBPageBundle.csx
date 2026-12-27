@@ -15,6 +15,9 @@ public sealed class SBPageBundle
 	public List<string> Urls = new List<string>();
 	public List<string> Formats = new List<string>();
 	public List<string> Contents = new List<string>();
+
+	/// <summary>Per tab, the site its button opens in the player's browser; "" for no button.</summary>
+	public List<string> Websites = new List<string>();
 	int _size;
 
 	public static bool Allowed( string url, string domains )
@@ -53,6 +56,14 @@ public sealed class SBPageBundle
 		Urls.Add( url );
 		Formats.Add( format );
 		Contents.Add( text );
+		Websites.Add( "" );
+	}
+
+	/// <summary>Gives the page added last a button that opens this site. Not trusted or empty: no button.</summary>
+	public void Website( string url )
+	{
+		if ( Contents.Count == 0 || Tabs.Count != Contents.Count ) throw new Exception( "Add the page before its website." );
+		Websites[Websites.Count - 1] = url.Length <= 512 && SBTrustedList.Trusted( url, _domains ) ? url : "";
 	}
 
 	public bool Ready() => Tabs.Count >= 1 && Tabs.Count <= MaximumTabs && Tabs.Count == Contents.Count && Tabs.Count == Formats.Count && Tabs.Count == Urls.Count;
@@ -108,6 +119,8 @@ public sealed class SBPageBundle
 		if ( !string.IsNullOrEmpty( DismissKey ) && SBChatText.Clean( DismissKey, 128 ) == DismissKey ) obj["dismiss"] = JsonValue.Create( DismissKey );
 		if ( Automatic ) obj["automatic"] = JsonValue.Create( true );
 		if ( Images.Count != 0 ) obj["images"] = SuperuserJson.TextArray( Images );
+		foreach ( var site in Websites )
+			if ( site != "" ) { obj["websites"] = SuperuserJson.TextArray( Websites ); break; }
 		return obj.ToJsonString();
 	}
 
@@ -143,6 +156,13 @@ public sealed class SBPageBundle
 			page.Tab( tabs[i] );
 			if ( urls[i] != "" && urls[i] != "-" && SBWebPolicy.DocumentHost( urls[i] ) == "" ) return null;
 			page.Append( urls[i], contents[i], formats[i] );
+		}
+		if ( obj.ContainsKey( "websites" ) )
+		{
+			var sites = SuperuserJson.Texts( obj, "websites", MaximumTabs, 512, "page" );
+			if ( sites.Count != tabs.Count ) return null;
+			foreach ( var site in sites ) if ( site != "" && SBWebPolicy.Host( site ) == "" ) return null;
+			page.Websites = sites;
 		}
 		return page;
 	}

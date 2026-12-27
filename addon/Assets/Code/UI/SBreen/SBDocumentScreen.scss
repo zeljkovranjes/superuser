@@ -37,7 +37,7 @@
 			max-height: 950px;
 			// A second scissor inside a scaled panel clips text at its unscaled coordinates.
 			// Let the labels elide and keep the actual player's security bar untransformed.
-			.ui-tabs .superuser-segmented.tabs .cell, .document-location, .document-consent .status-badge { overflow: visible; }
+			.ui-tabs .superuser-segmented.tabs .cell, .document-location { overflow: visible; }
 			.document-source { min-width: 0; flex-shrink: 1; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 		}
 	}
@@ -113,6 +113,23 @@
 		}
 
 		.modal-body { padding: 0; gap: 0; flex-basis: 0; overflow: hidden; }
+		.document-web
+		{
+			flex-grow: 1;
+			flex-shrink: 1;
+			flex-basis: 0;
+			min-height: 0;
+			min-width: 0;
+			align-items: center;
+			justify-content: center;
+			background-size: 100% 100%;
+			background-repeat: no-repeat;
+			pointer-events: all;
+			// Until the page is drawn, and while another site it went to is still on it
+			background-image-tint: transparent;
+			// White like in any browser: a page without a background of its own expects it
+			&.ready { background-image-tint: white; background-color: white; }
+		}
 		.document-heading { height: $bar-h; padding: 0 $s-4; align-items: center; flex-shrink: 0; font-size: $fs-title; font-weight: 600; }
 		.ui-nav { min-width: 0; }
 		.ui-tabs .superuser-segmented.tabs
@@ -181,7 +198,7 @@
 			background-color: $bg-dialog;
 			.superuser-button { border-radius: $radius; }
 		}
-		.document-actions, .document-consent, .document-prompt, .document-end
+		.document-actions, .document-prompt, .document-end
 		{
 			align-items: center;
 			gap: $s-2;
@@ -190,20 +207,7 @@
 		}
 		.document-prompt { justify-content: flex-end; }
 		.document-destination { min-width: 0; flex-shrink: 1; white-space: normal; word-break: break-all; font-size: $fs-label; }
-		.document-consent
-		{
-			height: $hit;
-			.status-badge { max-width: 42%; flex-shrink: 1; overflow: hidden; }
-			.tag-pill { margin-left: auto; }
-		}
-		.document-option
-		{
-			font-size: $fs-label;
-			color: $text-soft;
-			white-space: nowrap;
-			cursor: pointer;
-			&:hover { color: $text; }
-		}
+		.document-visit { flex-shrink: 1; min-width: 0; }
 		.document-footnote { font-size: $fs-kbd; color: $text-2; }
 		.document-end
 		{
@@ -227,14 +231,14 @@
 			.modal-header { height: $footer-h; padding: 0 $s-2; gap: $s-1; }
 			.modal-header .modal-tools { max-width: 48%; }
 			.modal-header .modal-close { gap: $s-1; padding: 0 $s-1; }
-			.modal-header .modal-close > .superuser-icon, .document-avatar, .document-consent .status-badge { display: none; }
+			.modal-header .modal-close > .superuser-icon, .document-avatar { display: none; }
 			.document-meta { padding: 0; background-color: transparent; }
 			.document-rail { width: 120px; padding: $s-2 $s-1; gap: 0; }
 			.document-rail .superuser-button { height: $row-nav; font-size: $fs-kbd; gap: $s-1; padding: 0 $s-1; }
 			.ui-nav { padding: 0 $s-2; }
 			.modal-footer { padding: $s-1 $s-2; gap: $s-1; }
-			.document-actions, .document-end, .document-consent { gap: $s-1; }
-			.document-option, .modal-footer .superuser-button { font-size: $fs-kbd; }
+			.document-actions, .document-end { gap: $s-1; }
+			.modal-footer .superuser-button { font-size: $fs-kbd; }
 			.document-end .superuser-button { padding: 0 $s-2; }
 		}
 	}

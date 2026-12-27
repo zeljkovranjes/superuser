@@ -5,12 +5,14 @@ public sealed class SBWebAccess
 	Sandbox.UI.Panel _source;
 	string _address;
 	double _until;
-	SBReaderDomain _draft;
+	List<SBReaderDomain> _drafts = new List<SBReaderDomain>();
 
 	// Authoring checks cannot open a URL, consume link consent or broadcast the domain list.
 	public void Inspect( SBHub hub, SBReaderDomain draft, Guid ticket, string domain )
 	{
-		_draft = draft;
+		for ( int i = _drafts.Count - 1; i >= 0; i-- )
+			if ( !_drafts[i].IsValid() ) _drafts.RemoveAt( i );
+		if ( !_drafts.Contains( draft ) ) _drafts.Add( draft );
 		if ( SuperuserHost.IsHostMachine() ) CheckDraft( hub, Connection.Local, ticket, domain );
 		else hub.InspectSite( ticket, domain );
 	}
@@ -31,7 +33,9 @@ public sealed class SBWebAccess
 
 	public void DraftResult( Guid ticket, bool allowed, bool manage )
 	{
-		if ( _draft is not null && _draft.IsValid() ) _draft.Reply( ticket, allowed, manage );
+		// Each one only takes the answer to its own question
+		foreach ( var draft in _drafts )
+			if ( draft.IsValid() ) draft.Reply( ticket, allowed, manage );
 	}
 
 	public static void Prompt( Sandbox.UI.Panel source, string address )

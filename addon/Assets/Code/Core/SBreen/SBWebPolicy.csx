@@ -45,6 +45,17 @@ public static class SBWebPolicy
 		return host;
 	}
 
+	/// <summary>Whether a browser showing this address is still on the site it was opened for. With or without "www." is the same site.</summary>
+	public static bool Stays( string url, string host )
+	{
+		if ( string.IsNullOrEmpty( url ) || !url.StartsWith( "https://", System.StringComparison.OrdinalIgnoreCase ) ) return false;
+		var end = 8;
+		while ( end < url.Length && url[end] != '/' && url[end] != '?' && url[end] != '#' ) end++;
+		return Bare( url.Substring( 8, end - 8 ).ToLowerInvariant() ) == Bare( host );
+	}
+
+	static string Bare( string host ) => host.StartsWith( "www.", System.StringComparison.Ordinal ) ? host.Substring( 4 ) : host;
+
 	static bool Within( string host, string domain ) => host == domain || (host.Length > domain.Length && host[host.Length - domain.Length - 1] == '.' && host.EndsWith( domain, System.StringComparison.Ordinal ));
 
 	// Server reads are stricter than user-confirmed browser links. Keep this in sync with the relay.

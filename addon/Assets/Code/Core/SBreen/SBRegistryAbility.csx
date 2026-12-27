@@ -137,7 +137,8 @@ public sealed class SBRegistryAbility
 		if ( name == "chat.read" ) return "Reads chat messages and their senders.";
 		if ( name == "console.print" ) return "Writes messages to the module console.";
 		if ( name == "http.read" ) { Risky = true; return "Lets the server fetch trusted HTTPS pages without asking players."; }
-		if ( name == "ui.web_view" || name == "ui.webView" || name == "ui.webview" ) { Group = Shows; Risky = true; return "Asks players for consent before loading a trusted external page."; }
+		if ( name == "ui.web_view" ) { Group = Shows; Risky = true; return "Opens pages from trusted sites for players. The site sees their IP address."; }
+		if ( name == "ui.webView" || name == "ui.webview" ) { Group = Shows; Risky = true; return "Asks players before opening a link to a trusted site."; }
 		if ( name == "commands.register" ) { Group = Staff; return "Adds server commands with their own permission checks."; }
 		if ( name == "commands.bulk" ) { Group = Staff; return "Lets authorized staff act on several selected players at once."; }
 		if ( name == "bans.create" ) { Group = Staff; return "Can ban players from this server."; }

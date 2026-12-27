@@ -51,6 +51,8 @@ public sealed class SBReaderEditorDraft
 			Require( "url" + slot, "text", group, false );
 			Require( "source" + slot, "choice", group, false );
 			Require( "format" + slot, "choice", group, false );
+			// Reader modules made before Superuser 0.1.38 don't have it
+			if ( Fields.ContainsKey( "website" + slot ) ) Require( "website" + slot, "text", group, false );
 		}
 		var natural = "12345".Substring( 0, groups.Length );
 		Order = Get( "reader_order" );
@@ -144,6 +146,8 @@ public sealed class SBReaderEditorDraft
 	}
 	public bool External( int index ) => Get( Count == 1 ? "mode" : "source" + Slot( index ) ) == "Website";
 	public string Url => External( Selected ) ? Get( "url" + Slot( Selected ) ).Trim() : "";
+	public bool HasWebsite( int index ) => Fields.ContainsKey( "website" + Slot( index ) );
+	public string Website( int index ) => HasWebsite( index ) ? Get( "website" + Slot( index ) ).Trim() : "";
 
 	public void Source( string source )
 	{
@@ -174,6 +178,7 @@ public sealed class SBReaderEditorDraft
 			Set( "source" + to, Get( "source" + from ) );
 			Set( "format" + to, Get( "format" + from ) );
 			Set( "url" + to, Get( "url" + from ) );
+			if ( HasWebsite( Selected ) && HasWebsite( Count ) ) Set( "website" + to, Get( "website" + from ) );
 		}
 		Selected = Count;
 		Count++;
@@ -185,7 +190,7 @@ public sealed class SBReaderEditorDraft
 	{
 		var next = Math.Min( Selected, Count - 2 );
 		var slot = Slot( Selected );
-		foreach ( var name in new string[] { "label", "body", "source", "format", "url" } ) Changes.Remove( name + slot );
+		foreach ( var name in new string[] { "label", "body", "source", "format", "url", "website" } ) Changes.Remove( name + slot );
 		Move( Selected, Count - 1 );
 		Selected = next;
 		Count--;
@@ -214,7 +219,9 @@ public sealed class SBReaderEditorDraft
 		{
 			var slot = Slot( i );
 			if ( External( i ) && SBWebPolicy.DocumentHost( Get( "url" + slot ).Trim() ) == "" )
-				return "Page " + (i + 1) + ": enter a public HTTPS URL.";
+				return "Page " + (i + 1) + ": enter a public HTTPS address for the HTML page, without ? or #.";
+			var site = Website( i );
+			if ( site != "" && SBWebPolicy.Host( site ) == "" ) return "Page " + (i + 1) + ": enter a public HTTPS website URL, or leave it empty.";
 			var body = Get( "body" + slot );
 			if ( body.Contains( '\t' ) ) return "Page " + (i + 1) + ": replace tabs with spaces.";
 			if ( Get( "format" + slot ) == "html" && !string.IsNullOrWhiteSpace( body ) )

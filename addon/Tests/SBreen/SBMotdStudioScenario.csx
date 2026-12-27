@@ -49,6 +49,7 @@ public sealed class SBMotdStudioScenario : SBHost
             _pages.Add( _tab + "|" + url + "|" + format + "|" + body );
             _tab = "";
         }
+        else if ( name == "pages.website" ) { if ( args[0].Text != "" ) _pages[_pages.Count - 1] += "|visit " + args[0].Text; }
         else if ( name == "pages.show" )
         {
             if ( _shown || _title == "" || _pages.Count < 1 || _pages.Count > SBPageBundle.MaximumTabs ) throw new Exception( "Invalid document request." );
@@ -131,6 +132,13 @@ public sealed class SBMotdStudioScenario : SBHost
         Set( "reader_order", "12345" );
         Set( "source", "Website" );
         Expect( Open( _command, "42" ) && _pages[0] == "News|https://news.example.com/read|html|<h1>Offline news</h1>", "The first tab could not switch to a website." );
+        Set( "website", "https://example.com/" );
+        Set( "website3", "https://discord.gg/abc" );
+        foreach ( var handler in new List<SBHandler> { _command, _join } )
+            Expect( Open( handler, "42" ) && _pages[0] == "News|https://news.example.com/read|html|<h1>Offline news</h1>|visit https://example.com/"
+                && _pages[1] == expected[1] && _pages[2] == expected[2] + "|visit https://discord.gg/abc", handler.Name + " put a website button on the wrong page." );
+        Set( "website", "" );
+        Set( "website3", "" );
         _available = false;
         Expect( !Open( _command, "42" ) && _refusal != "", "Failed command did not explain that the page could not open." );
         _available = true;

@@ -9,7 +9,7 @@ public static class SBTrustedList
 	public static SuperuserSettingDefinition Definition()
 	{
 		var setting = new SuperuserSettingDefinition( "moderation", Key, "list", "", 0, 0, "", "Web access", SuperuserSettingDefinition.SharedSection,
-			"Trusted Web Domains", $"External pages require player consent. Modules with http.read can also request server data automatically. Enter exact HTTPS domains without paths, ports or wildcards. Up to {MaximumDomains} domains and {MaximumBytes} characters. Empty blocks all requests.", false, "", "rule_list" ).ForOwners();
+			"Trusted Web Domains", $"Pages from these sites open for players by themselves, and the site sees their IP address. Modules with http.read can also request server data automatically. Enter exact HTTPS domains without paths, ports or wildcards. Up to {MaximumDomains} domains and {MaximumBytes} characters. Empty blocks all requests.", false, "", "rule_list" ).ForOwners();
 		setting.Placeholder = "rules.example.com";
 		return setting;
 	}

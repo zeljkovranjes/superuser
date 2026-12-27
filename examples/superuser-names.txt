@@ -1336,6 +1336,7 @@ path code/ui/sbreen/sbtagmarker.csx
 path code/ui/sbreen/sbtagscreen.csx
 path code/ui/sbreen/sbtint.csx
 path code/ui/sbreen/sbwebaccess.csx
+path code/ui/sbreen/sbwebpage.csx
 path code/ui/sbreen/sbworkbenchcontrol.csx
 path code/ui/sbreen/sbworkbenchfield.csx
 path code/ui/sbreen/sbworkbenchicon.csx
@@ -1983,6 +1984,7 @@ class SBWeaponPlan
 class SBWeaponScan
 class SBWeaponSchema
 class SBWebAccess
+class SBWebPage
 class SBWebPolicy
 class SBWindowLimit
 class SBWiring

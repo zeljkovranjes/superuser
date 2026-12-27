@@ -1343,6 +1343,7 @@ ui/sbreen/sbtagmarker
 ui/sbreen/sbtagscreen
 ui/sbreen/sbtint
 ui/sbreen/sbwebaccess
+ui/sbreen/sbwebpage
 ui/sbreen/sbworkbenchcontrol
 ui/sbreen/sbworkbenchfield
 ui/sbreen/sbworkbenchicon

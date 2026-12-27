@@ -1,4 +1,4 @@
-/// <summary>Only a foreground, visibly identified page may ask the host for text. No browser surface or script input.</summary>
+/// <summary>Only a foreground, visibly identified page may ask the host for text or open its website.</summary>
 public sealed class SBDocumentScreen : PanelComponent
 {
 	SBHub _hub;
@@ -37,7 +37,7 @@ public sealed class SBDocumentScreen : PanelComponent
 		screen._input = input;
 		if ( input is not null ) input.Reader = screen;
 		for ( int i = 0; i < data.Tabs.Count; i++ )
-			screen._tabs.Add( new SBDocumentTab( data.Tabs[i], data.Urls[i], data.Contents[i], data.Formats[i] ) );
+			screen._tabs.Add( new SBDocumentTab( data.Tabs[i], data.Urls[i], data.Contents[i], data.Formats[i] ) { Site = data.Websites[i] } );
 		holder.Enabled = true;
 		return screen;
 	}
@@ -51,11 +51,8 @@ public sealed class SBDocumentScreen : PanelComponent
 		SBHudScreen.Show( Panel, false );
 		System.Action escape = Escape;
 		Panel.AddEventListener( "onescape", escape );
-		var external = false;
-		foreach ( var tab in _tabs ) if ( tab.Address != "" ) external = true;
 		_view = new SBReaderView { DismissKey = _data.DismissKey, Images = _data.Images };
 		System.Action close = Close;
-		System.Action<bool> change = Allow;
 		System.Action<string> link = Link;
 		System.Action<int> select = index =>
 		{
@@ -66,10 +63,14 @@ public sealed class SBDocumentScreen : PanelComponent
 			ShowPage();
 		};
 		_view.Closed = close;
-		_view.Permission = change;
 		_view.Link = link;
+		// Its address is on the button, so a press needs no second question
+		System.Action<string> open = url => { if ( _shown && Foreground() ) _hub.Web.Request( _hub, _view.Frame, url ); };
+		_view.Visit = open;
 		_view.Selected = select;
-		_view.Build( Panel, _data.Style, _data.Title, _data.Tabs, _index, _seconds, external );
+		System.Action refresh = () => { _refresh = true; };
+		_view.Refresh = refresh;
+		_view.Build( Panel, _data.Style, _data.Title, _data.Tabs, _index, _seconds );
 		_linkDomain = SBRegistryRow.Plain( _view.Prompt, "document-destination", "" );
 		System.Action dismiss = DismissLink;
 		System.Action visit = () =>
@@ -77,20 +78,10 @@ public sealed class SBDocumentScreen : PanelComponent
 			if ( !_shown || !Foreground() || string.IsNullOrEmpty( _destination ) ) return;
 			var address = _destination;
 			DismissLink();
-			_hub.Web.Request( _hub, _view.Content.Body, address );
+			_hub.Web.Request( _hub, _view.Frame, address );
 		};
 		_view.Prompt.AddChild( new SuperuserButton( "Cancel", "ghost", dismiss ) );
 		_view.Prompt.AddChild( new SuperuserButton( "Open link", "secondary", visit ) );
-		ShowPage();
-	}
-
-	void Allow( bool allow )
-	{
-		if ( !allow )
-			foreach ( var tab in _tabs )
-				if ( tab.Deadline != 0f ) { tab.Remote = ""; tab.RemoteFormat = ""; }
-		SuperuserUiMemory.SetFlag( SBReaderView.ExternalPreference, allow );
-		SuperuserUiMemory.Flush( true );
 		ShowPage();
 	}
 
@@ -128,13 +119,15 @@ public sealed class SBDocumentScreen : PanelComponent
 		var source = _view.Source.Box.Rect;
 		var pill = _view.Source.Parent.Box.Rect;
 		var close = _view.Frame.CloseButton;
+		Sandbox.UI.Panel page = _view.Content.Scroll;
+		if ( _view.Web is not null ) page = _view.Web;
 		// The optional path can elide; the HTTPS hostname and the exit must both be shown in full.
 		return rect.Width >= 480f && rect.Height >= 360f && rect.Left >= bounds.Left && rect.Right <= bounds.Right
 			&& rect.Top >= bounds.Top && rect.Bottom <= bounds.Bottom
 			&& rect.Width * Panel.ScaleFromScreen >= 480f && rect.Height * Panel.ScaleFromScreen >= 360f
 			&& _view.Source.IsVisible && source.Width > 0f && source.Left >= pill.Left && source.Right <= pill.Right
 			&& pill.Left >= rect.Left && pill.Right <= close.Box.Rect.Left && close.IsVisible && close.Box.Rect.Right <= rect.Right
-			&& _view.Content.Body.IsVisible && _view.Content.Scroll.Box.Rect.Height > 0f;
+			&& page.IsVisible && page.Box.Rect.Height > 0f;
 	}
 
 	protected override void OnUpdate()
@@ -150,7 +143,11 @@ public sealed class SBDocumentScreen : PanelComponent
 			SBHudScreen.Show( Panel, show );
 			Panel.SetClass( "reader-open", show );
 			if ( show ) _view.Frame.CloseButton.Focus();
-			else SuperuserMenuSections.ReleaseKeys( Panel );
+			else
+			{
+				SuperuserMenuSections.ReleaseKeys( Panel );
+				if ( _view.CloseWeb() ) _refresh = true;
+			}
 		}
 		if ( !show ) return;
 		if ( _refresh ) ShowPage();
@@ -166,12 +163,12 @@ public sealed class SBDocumentScreen : PanelComponent
 			_view.Countdown( _seconds );
 		}
 		var tab = _tabs[_index];
-		if ( !_view.Allowed || tab.Host is null ) return;
+		if ( tab.Host is null ) return;
 		// A tab switch or a newly visible screen must first lay out its own trusted chrome.
 		if ( _layoutPending ) { _layoutPending = false; return; }
 		var fits = Fits();
 		if ( fits != _fits ) { _fits = fits; ShowPage(); }
-		if ( !_fits || tab.Remote is not null ) return;
+		if ( !_fits || tab.Website || tab.Remote is not null ) return;
 		if ( tab.Deadline != 0f )
 		{
 			if ( RealTime.Now >= tab.Deadline ) Deliver( _token, _index, "", "" );
@@ -185,7 +182,7 @@ public sealed class SBDocumentScreen : PanelComponent
 	{
 		if ( _closed || token != _token || index < 0 || index >= _tabs.Count ) return;
 		var tab = _tabs[index];
-		if ( tab.Deadline == 0f || tab.Remote is not null || !_view.Allowed ) return;
+		if ( tab.Deadline == 0f || tab.Remote is not null ) return;
 		tab.Remote = content is not null && content.Length <= SBVm.MaximumText && RealTime.Now < tab.Deadline ? content : "";
 		tab.RemoteFormat = format;
 		if ( _index == index ) _refresh = true;

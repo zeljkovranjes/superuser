@@ -599,6 +599,7 @@ public sealed class SBInstance : SBHost
 			if ( name == "pages.tab" ) _reader.Tab( args[0].Text );
 			else if ( name == "ui.web_view" && Program.Grants.Contains( "ui.web_view" ) )
 				_reader.Add( args[0].Text, args.Count > 1 ? args[1].Text : "", args.Count > 2 ? args[2].Text : "markdown" );
+			else if ( name == "pages.website" && Program.Grants.Contains( "ui.web_view" ) ) _reader.Website( args[0].Text );
 			else if ( name == "ui.html_view" ) _reader.Add( null, args[0].Text, args.Count > 1 ? args[1].Text : "html" );
 			else throw new Exception( "Document capability denied." );
 		}

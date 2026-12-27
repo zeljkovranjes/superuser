@@ -1,35 +1,39 @@
 /// <summary>Shared document shell. Only a live owner supplies network, preference, browser and dismissal callbacks.</summary>
 public sealed class SBReaderView
 {
-	public const string ExternalPreference = "pages/external";
 	public SuperuserModalShell Frame;
 	public SBReaderContent Content = new SBReaderContent();
 	public System.Action Closed;
 	public System.Action<int> Selected;
-	public System.Action<bool> Permission;
 	public System.Action<string> Link;
+
+	/// <summary>The page's website button was pressed.</summary>
+	public System.Action<string> Visit;
 	public List<string> Images;
 	public string DismissKey = "";
 	public bool Preview;
-	public bool Allowed => _allow is not null && _allow.Value;
+
+	/// <summary>The website showing now, or null.</summary>
+	public SBWebPage Web { get; private set; }
+
+	/// <summary>The website failed, so the page must be shown again. Comes from inside its own Tick: do it next frame.</summary>
+	public System.Action Refresh;
 	public Sandbox.UI.Panel Prompt;
 	public Sandbox.UI.Label Source;
 	Sandbox.UI.Panel _location;
 	Sandbox.UI.Label _path;
 	Sandbox.UI.Label _lock;
-	SuperuserChip _status;
-	SuperuserButton _website;
+	SuperuserButton _visit;
 	SuperuserButton _accept;
-	SuperuserToggle _allow;
 	SuperuserStatusMark _timer;
 	List<SuperuserButton> _side;
-	string _url;
+	string _site = "";
 	int _duration;
 	int _seconds = -1;
 	bool _dismiss;
 	bool _customAccent;
 
-	public void Build( Sandbox.UI.Panel parent, SBReaderStyle style, string title, List<string> labels, int selected, int delay, bool external )
+	public void Build( Sandbox.UI.Panel parent, SBReaderStyle style, string title, List<string> labels, int selected, int delay )
 	{
 		if ( !parent.HasClass( "sb-document" ) )
 		{
@@ -70,7 +74,6 @@ public sealed class SBReaderView
 		Content.Build( pane, style, title );
 		Prompt = Frame.Footer.AddChild<Sandbox.UI.Panel>( "document-prompt" );
 		Prompt.Style.Display = Sandbox.UI.DisplayMode.None;
-		if ( legacy || external || Images is not null && Images.Count > 0 ) Consent();
 		Actions( style, delay );
 	}
 
@@ -162,25 +165,14 @@ public sealed class SBReaderView
 		}
 	}
 
-	void Consent()
-	{
-		var row = Frame.Footer.AddChild<Sandbox.UI.Panel>( "document-consent" );
-		_allow = row.AddChild( new SuperuserToggle() );
-		_allow.Set( !Preview && SuperuserUiMemory.GetFlag( ExternalPreference, false ), false );
-		_allow.Changed = Permission;
-		var label = SBRegistryRow.Plain( row, "document-option", "Allow external pages" );
-		System.Action flip = _allow.Flip;
-		label.AddEventListener( "onclick", flip );
-		_status = SuperuserStatusBadge.Add( row, "", "muted" );
-		System.Action copy = () => { if ( !Preview && _url != "" ) SuperuserPlayerMenu.CopyBeside( _website, "Website URL", _url ); };
-		_website = SuperuserTagPill.Add( row, "Copy Website URL", "config", copy );
-		SuperuserIcons.Add( _website, "copy" );
-	}
-
 	void Actions( SBReaderStyle style, int delay )
 	{
 		if ( style is not null && style.Footer != "" ) SBRegistryRow.Plain( Frame.Footer, "document-footnote superuser-clip", style.Footer );
 		var row = Frame.Footer.AddChild<Sandbox.UI.Panel>( "document-actions" );
+		System.Action visit = () => { if ( Visit is not null ) Visit( _site ); };
+		_visit = row.AddChild( new SuperuserButton( "", "secondary document-visit", visit ) );
+		_visit.LeadingIcon( "pop-out" );
+		_visit.Caption.AddClass( "superuser-clip" );
 		if ( style is not null && style.HideToday && (Preview || DismissKey != "") )
 		{
 			_dismiss = !Preview && SBReaderDismiss.Skips( DismissKey );
@@ -225,27 +217,61 @@ public sealed class SBReaderView
 		_timer.Show( "running", (float)seconds / _duration, false );
 	}
 
+	/// <summary>Hands over the open website, so a rebuilt view can go on showing it instead of loading it again.</summary>
+	public SBWebPage TakeWeb()
+	{
+		var web = Web;
+		Web = null;
+		if ( web is not null ) web.Parent = null;
+		return web;
+	}
+
+	public void KeepWeb( SBWebPage web ) => Web = web;
+
+	/// <summary>A hidden website would go on playing its sound. True when there was one, to show again later.</summary>
+	public bool CloseWeb()
+	{
+		if ( Web is null ) return false;
+		Web.Delete( true );
+		Web = null;
+		return true;
+	}
+
+	void ShowWeb( SBDocumentTab tab )
+	{
+		if ( tab is null || Web is not null && Web.Address != tab.Address ) CloseWeb();
+		Content.Scroll.Style.Display = tab is null ? Sandbox.UI.DisplayMode.Flex : Sandbox.UI.DisplayMode.None;
+		if ( tab is null ) return;
+		// While its author still types the address, wait for them to finish
+		Web ??= new SBWebPage( tab.Address, tab.Host, Preview ? 0.6f : 0f );
+		if ( Web.Parent is null ) Content.Scroll.Parent.AddChild( Web );
+		System.Action failed = () =>
+		{
+			tab.Failed = true;
+			if ( Refresh is not null ) Refresh();
+		};
+		Web.Failed = failed;
+		Web.Left = Link;
+	}
+
 	public void ShowPage( SBDocumentTab tab, bool fits )
 	{
 		Content.Reset();
 		var trusted = tab.Host is not null;
-		Content.Images = !Preview && Allowed ? Images : null;
+		var web = trusted && fits && tab.Website && !tab.Failed;
+		ShowWeb( web ? tab : null );
+		Content.Images = Preview ? null : Images;
 		Content.Origin = trusted ? tab.Host : "";
-		var remote = !Preview && trusted && Allowed && fits && Content.Render( tab.Remote, tab.RemoteFormat, Link, false );
-		_url = trusted ? tab.Address : "";
+		var remote = !Preview && trusted && fits && Content.Render( tab.Remote, tab.RemoteFormat, Link, false );
+		_site = tab.Site;
+		_visit.Style.Display = _site == "" ? Sandbox.UI.DisplayMode.None : Sandbox.UI.DisplayMode.Flex;
+		SBRegistryRow.SetPlain( _visit.Caption, "Visit " + SBWebPolicy.Host( _site ) );
+		_visit.Tooltip = _site;
 		_location.Style.Display = trusted ? Sandbox.UI.DisplayMode.Flex : Sandbox.UI.DisplayMode.None;
-		SuperuserIcons.Set( _lock, remote ? "lock" : "globe" );
+		SuperuserIcons.Set( _lock, remote || web ? "lock" : "globe" );
 		Source.Text = trusted ? tab.Host : "";
-		_path.Text = trusted ? tab.Path : "";
-		if ( _status is not null )
-		{
-			var status = tab.Address == "" ? "Local page" : !trusted ? "Not on whitelist" : remote ? "HTTPS · Via server"
-				: Preview ? "Local preview" : !Allowed ? "Local view" : !fits ? "Local view · Small window"
-				: tab.Remote is null ? "Local view · Loading" : "Local fallback";
-			_status.Set( status, remote ? "ok" : "muted" );
-			_website.Style.Display = trusted ? Sandbox.UI.DisplayMode.Flex : Sandbox.UI.DisplayMode.None;
-		}
-		if ( remote || Content.Render( tab.Content, tab.Format, Link, true ) ) return;
-		SuperuserEmptyState.Add( Content.Body, trusted ? "No local copy available. You can copy the website URL below." : "There is no readable content on this page." );
+		_path.Text = !trusted ? "" : tab.Failed || tab.Remote == "" ? " · didn't load" : tab.Path;
+		if ( web || remote || Content.Render( tab.Content, tab.Format, Link, true ) ) return;
+		SuperuserEmptyState.Add( Content.Body, trusted ? "This page can't be shown right now." : "There is no readable content on this page." );
 	}
 }

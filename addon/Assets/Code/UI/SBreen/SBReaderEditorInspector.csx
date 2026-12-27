@@ -166,17 +166,25 @@ public sealed class SBReaderEditorInspector : Sandbox.UI.Panel
 		sources.AddClass( "reader-sources" );
 		sources.Add( "markdown", "Markdown / Rich Text", "", "Format text with Markdown" ).AddClass( "reader-markdown" );
 		sources.Add( "html", "Raw HTML/CSS", "", "Safe local markup" );
-		sources.Add( "website", "External URL", "", "Trusted HTTPS site with an optional fallback" );
+		sources.Add( "website", "HTML URL", "", "Load an HTML page from a trusted HTTPS address" );
 		sources.Set( website ? "website" : format, false );
 		System.Action<string> change = value => { Pull(); _draft.Source( value ); _owner.Rebuild( false ); };
 		sources.Changed = change;
 		if ( website )
 		{
 			System.Action<string> url = value => { _draft.Set( "url" + slot, value.Trim() ); };
-			Text( "", _draft.Get( "url" + slot ), "https://example.com/guide", 256, url, false );
+			Text( "HTML page URL", _draft.Get( "url" + slot ), "https://example.com/motd.html", 256, url, false );
 			_owner.Domain.Parent = this;
+			Help( "Loads inside the MOTD, with its own styles, images and scripts." );
 			System.Action<string> fallback = value => { Pull(); _draft.Set( "format" + slot, value ); _owner.Rebuild( false ); };
 			Choice( "Local fallback", format, "markdown:Markdown,html:HTML/CSS", fallback, false );
+		}
+		if ( _draft.HasWebsite( _draft.Selected ) )
+		{
+			System.Action<string> site = value => { _draft.Set( "website" + slot, value.Trim() ); };
+			Text( "Website URL", _draft.Get( "website" + slot ), "https://example.com", 256, site, false );
+			_owner.Site.Parent = this;
+			Help( "Optional. Adds a button that opens this site in the player's browser." );
 		}
 		_bodyKey = "body" + slot;
 		var row = Line( "" );
@@ -201,7 +209,7 @@ public sealed class SBReaderEditorInspector : Sandbox.UI.Panel
 		_length.Text = _body.Source.Length + " / " + _body.MostLength;
 		if ( html ) Help( "Local HTML only. Put CSS in a <style> block. Scripts and remote assets are not supported." );
 		else Help( "Markdown supports tables, tasks, code, links and images. Use trusted HTTPS domains. Up to 4 images, 2 MiB each. Preview shows alt text only." );
-		if ( website ) Help( "Players see this fallback until they allow external content. The preview never contacts the site." );
+		if ( website ) Help( "Players see this fallback if the HTML page can't load." );
 	}
 
 	void Tool( Sandbox.UI.Panel row, string label, string before, string after )

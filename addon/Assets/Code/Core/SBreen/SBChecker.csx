@@ -847,14 +847,14 @@ public sealed class SBChecker
 		if ( name == "gui.edit" && _event != "gui.click" && _event != "gui.change" && _event != "gui.drag" && _event != "gui.submit" )
 			throw new Exception( node.Site.At + "Only edit a document in response to a workbench gesture." );
 		if ( _command is not null && _command.Bulk ) SBBulkPolicy.Check( _command, spec, node.Site );
-		if ( spec.Context == "http" || name == "ui.web_view" )
+		if ( spec.Context == "http" || name == "ui.web_view" || name == "pages.website" )
 		{
-			var grant = name == "ui.web_view" ? "ui.web_view" : "http.read";
+			var grant = spec.Context == "http" ? "http.read" : "ui.web_view";
 			if ( !Program.Grants.Contains( grant ) ) throw new Exception( node.Site.At + "Missing manifest permission: " + grant );
 			var url = node.Children[0];
 			var domain = url.Op == "literal" ? SBWebPolicy.DocumentHost( url.Name ) : "";
 			if ( domain != "" ) Capability( "domain:" + domain );
-			else if ( name == "ui.web_view" && url.Op == "host" && url.Name.StartsWith( "settings." ) ) Capability( "domain:configured" );
+			else if ( spec.Context != "http" && url.Op == "host" && url.Name.StartsWith( "settings." ) ) Capability( "domain:configured" );
 			else throw new Exception( url.Site.At + "Use a literal public HTTPS URL of at most 512 bytes without a query or fragment, or a direct page URL setting." );
 			Capability( grant );
 		}
