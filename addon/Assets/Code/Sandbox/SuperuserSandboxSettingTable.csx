@@ -12,7 +12,7 @@ public static class SuperuserSandboxSettingTable
 	const string World = "Sandbox: Gameplay / World";
 	const string Props = "Sandbox: Gameplay / Props";
 	const string Driving = "Sandbox: Gameplay / Prop Driving";
-	const string Limits = "Sandbox: Limits / Per-player ceilings for all ranks";
+	const string Limits = "Sandbox: Limits / Per player";
 	const string Other = "Sandbox: Other";
 	const int ReadPlaces = 5;
 

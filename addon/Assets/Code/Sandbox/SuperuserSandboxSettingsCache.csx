@@ -10,6 +10,12 @@ public sealed class SuperuserSandboxSettingsCache
 	/// </summary>
 	public Dictionary<string, string> Seen { get; private set; } = new Dictionary<string, string>();
 
+	/// <summary>Limits Superuser raised in Sandbox for a rank that may have more (<see cref="SBRankLimits"/>), with what they were raised to. <see cref="Seen"/> keeps the server's own.</summary>
+	public Dictionary<string, string> Held { get; private set; } = new Dictionary<string, string>();
+
+	/// <summary>The change in <see cref="Applying"/> is such a raise, or takes one back.</summary>
+	public bool Raising { get; set; }
+
 	/// <summary>Readable values after startup. Null outside a dedicated host or while restoring its settings.</summary>
 	public Dictionary<string, string> Baseline { get; set; }
 

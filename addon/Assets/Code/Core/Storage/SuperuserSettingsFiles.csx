@@ -10,6 +10,9 @@ public sealed class SuperuserSettingsFiles
 	// The game's own settings and their rank exceptions, separate from module settings and presets.
 	public const string GameModule = "superuser.game";
 	public const string AllowNoclip = "sandbox.allow.noclip";
+
+	/// <summary>Sandbox's spawn limits. Each is one number for everyone, unless ranks may have their own.</summary>
+	public const string LimitPrefix = "sandbox.limit.";
 	const string FileName = "settings";
 	const int MaximumRejects = 40;
 
@@ -99,6 +102,25 @@ public sealed class SuperuserSettingsFiles
 		var value = saved.Value( definition.Key );
 		if ( value is null || definition.Refusal( value ) is not null ) return null;
 		return definition.Canonical( value );
+	}
+
+	/// <summary>A rank's own value of a game setting; null when it has none, or one the setting no longer accepts.</summary>
+	public string GameOverride( SuperuserSettingDefinition definition, string rank )
+	{
+		var value = definition is null ? null : Find( GameModule )?.Override( definition.Key, rank );
+		return value is null || definition.Refusal( value ) is not null ? null : definition.Canonical( value );
+	}
+
+	/// <summary>What applies to these ranks, the winner first; null leaves it to the game's own value.</summary>
+	public string GameFor( SuperuserSettingDefinition definition, List<string> ranks )
+	{
+		if ( ranks is null ) return null;
+		foreach ( var rank in ranks )
+		{
+			var value = GameOverride( definition, rank );
+			if ( value is not null ) return value;
+		}
+		return null;
 	}
 
 	public string NoclipOverride( string rank )

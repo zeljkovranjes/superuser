@@ -40,7 +40,8 @@ public sealed class SuperuserRanksGameplay : Sandbox.UI.Panel
 		var key = setting.Key;
 		if ( key == SBTrustedList.Key || SuperuserDupePolicy.ForEveryone( key ) ) return false;
 		if ( key == SuperuserDupePolicy.Rule ) return true;
-		if ( key == SuperuserSettingsFiles.AllowNoclip ) return setting.RankRule && setting.Kind == "bool";
+		// Noclip and the spawn limits, while Sandbox Extra lets ranks have their own
+		if ( setting.RankRule ) return true;
 		if ( key.StartsWith( "gameplay." ) ) return key != "gameplay.game_speed" && key != "gameplay.equal_rank_may_act" && key != "gameplay.defaults_revision";
 		return setting.Kind == "list" && SuperuserSettingDefinition.RuleList( setting.ListUI );
 	}
@@ -120,6 +121,7 @@ public sealed class SuperuserRanksGameplay : Sandbox.UI.Panel
 				foreach ( var module in _context.Data.Modules() )
 					if ( module.Id == setting.Module ) { title = SuperuserAddonMark.Named( module, module.Title ); break; }
 			}
+			if ( setting.Key.StartsWith( SuperuserSettingsFiles.LimitPrefix ) ) title = "Limits";
 			if ( title == "" ) title = "Gameplay";
 			if ( !_groups.ContainsKey( title ) )
 			{

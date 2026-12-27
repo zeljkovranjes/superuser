@@ -903,6 +903,7 @@ sandbox/sbmenuprops
 sandbox/sbmenusandbox
 sandbox/sbobservationsandbox
 sandbox/sbplayerlease
+sandbox/sbranklimits
 sandbox/sbsandboxcontacts
 sandbox/sbweaponcatalog
 sandbox/sbweapondiscovery

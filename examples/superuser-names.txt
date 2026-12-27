@@ -896,6 +896,7 @@ path code/sandbox/sbmenuprops.csx
 path code/sandbox/sbmenusandbox.csx
 path code/sandbox/sbobservationsandbox.csx
 path code/sandbox/sbplayerlease.csx
+path code/sandbox/sbranklimits.csx
 path code/sandbox/sbsandboxcontacts.csx
 path code/sandbox/sbweaponcatalog.csx
 path code/sandbox/sbweapondiscovery.csx
@@ -1786,6 +1787,7 @@ class SBPublicViewer
 class SBQueryPace
 class SBQueueKit
 class SBQueueKitCatalog
+class SBRankLimits
 class SBReader
 class SBReaderContent
 class SBReaderDismiss

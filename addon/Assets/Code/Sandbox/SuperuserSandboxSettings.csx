@@ -177,6 +177,18 @@ public static class SuperuserSandboxSettings
 		if ( problem is not null ) Log.Warning( $"Superuser: {key}: {problem}" );
 	}
 
+	/// <summary>Sandbox's number for a limit, for as long as a rank may have more. The server's own number stays the one shown and saved.</summary>
+	public static void HoldLimit( SuperuserSandboxSettingsCache cache, string key, string value )
+	{
+		cache.Raising = true;
+		try
+		{
+			var problem = Apply( cache, SuperuserSandboxSettingTable.Find( key ), key, value );
+			if ( problem is not null ) Log.Warning( $"Superuser: {key}: {problem}" );
+		}
+		finally { cache.Raising = false; }
+	}
+
 	/// <summary>Only remember a requested value once Sandbox accepted it. Restores call Apply directly.</summary>
 	public static string Change( SuperuserSandboxSettingsCache cache, SuperuserHostState state, string key, string value )
 	{
@@ -190,7 +202,15 @@ public static class SuperuserSandboxSettings
 			if ( refused is not null ) return refused;
 		}
 		var text = (value ?? "").Trim();
-		var problem = Apply( cache, known, key, text );
+		string problem = null;
+		if ( cache.Held.ContainsKey( key ) )
+		{
+			// Sandbox's number belongs to a rank for now (SBRankLimits), and follows by itself
+			cache.Seen[key] = text;
+			cache.Text = null;
+			cache.Applied = true;
+		}
+		else problem = Apply( cache, known, key, text );
 		if ( problem is not null || !persist || !cache.Applied ) return problem;
 		var now = SuperuserSandboxSettingTable.Read( key );
 		if ( now is not null && cache.Baseline is not null ) cache.Baseline[key] = now;
@@ -226,8 +246,10 @@ public static class SuperuserSandboxSettings
 	/// </summary>
 	public static void Saw( SuperuserSandboxSettingsCache cache, string key, string value )
 	{
+		if ( cache.Raising ) return;
 		var known = key is null ? null : SuperuserSandboxSettingTable.Find( key );
 		if ( known is null || SuperuserSandboxSettingTable.Read( key ) is not null ) return;
+		cache.Held.Remove( key );
 		var text = (value ?? "").Trim();
 		var definition = known.Definition();
 		if ( definition.Refusal( text ) is null ) cache.Seen[key] = definition.Canonical( text );

@@ -14,6 +14,7 @@ public static class SuperuserModuleStateTests
 		Settings( failures );
 		GameSettings( failures );
 		Noclip( failures );
+		Limits( failures );
 		Files( failures );
 		Grants( failures );
 		return failures;
@@ -91,6 +92,26 @@ public static class SuperuserModuleStateTests
 		var clear = SuperuserSettingsFiles.GameChange( key, null, "player" ).Apply( data, Noon );
 		Check( failures, "with no override the live game decides, not a saved global value", global is null && clear is null
 			&& files.NoclipFor( ranks ) is null && files.NoclipFor( null ) is null );
+	}
+
+	static void Limits( List<string> failures )
+	{
+		var store = new SuperuserMemoryStore();
+		var journal = Opened( store );
+		var props = new SuperuserSettingDefinition( "sandbox", SuperuserSettingsFiles.LimitPrefix + "props", "integer", "200", -1, 400, "", "", "", "Props", "", false );
+		var ranks = new List<string> { "vip", "player" };
+		var saved = journal.Commit( store, SuperuserSettingsFiles.GameChange( props.Key, "100" ) ) is null
+			&& journal.Commit( store, SuperuserSettingsFiles.GameChange( props.Key, "0", "player" ) ) is null
+			&& journal.Commit( store, SuperuserSettingsFiles.GameChange( props.Key, "-1", "vip" ) ) is null;
+		var data = Replayed( store );
+		var files = data.Settings;
+		Check( failures, "a rank's own limit wins over the one it inherits, zero and unlimited included", saved && files.GameFor( props, ranks ) == "-1"
+			&& files.GameFor( props, new List<string> { "player" } ) == "0" && files.GameValue( props ) == "100" );
+		var reset = SuperuserSettingsFiles.GameChange( props.Key, null, "vip" ).Apply( data, Noon );
+		Check( failures, "a removed limit reveals the inherited one, and no limit leaves the server's", reset is null && files.GameFor( props, ranks ) == "0"
+			&& files.GameFor( props, new List<string> { "admin" } ) is null && files.GameFor( props, null ) is null );
+		files.Module( SuperuserSettingsFiles.GameModule ).Set( props.Key, "vip", "401" );
+		Check( failures, "a limit the setting no longer accepts is skipped", files.GameOverride( props, "vip" ) is null && files.GameFor( props, ranks ) == "0" );
 	}
 
 	static void Files( List<string> failures )

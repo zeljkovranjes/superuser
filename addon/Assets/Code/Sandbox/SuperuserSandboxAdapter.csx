@@ -16,6 +16,7 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 	SuperuserHostState _policyHost;
 	SuperuserDupeGuard _dupes = new SuperuserDupeGuard();
 	SBGameNoclip _noclip = new SBGameNoclip();
+	SBRankLimits _limits = new SBRankLimits();
 	SBGameWeld _weld;
 	string _registeredTools;
 	float _nextTools;
@@ -30,6 +31,9 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 	[Sync( SyncFlags.FromHost )] public bool PlayerGestures { get; set; }
 	[Sync( SyncFlags.FromHost )] public string VoiceGroups { get; set; } = "";
 	[Sync( SyncFlags.FromHost )] public string NoNoclip { get; set; } = "";
+
+	/// <summary>The server's own numbers of the limits Sandbox has raised for a rank ("props:200,npcs:10"), for the next host.</summary>
+	[Sync( SyncFlags.FromHost )] public string RaisedLimits { get; set; } = "";
 	string _heard = "";
 	List<SBContactCollision> _ghosts = new List<SBContactCollision>();
 	SBContactMessage _messages;
@@ -408,6 +412,7 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 		_spectate?.View( Scene, null );
 		_spectate = null;
 		_noclip.Clear( this );
+		_limits.Clear( this, _settings );
 		if ( _actions is not null ) _actions.CancelMap( this, "The host changed." );
 		_actions = null;
 		_props = null;
@@ -464,6 +469,7 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 	{
 		_spectate?.View( Scene, null );
 		_noclip.Clear( this );
+		_limits.Clear( this, _settings );
 		ResetContacts();
 		if ( _silenced.Count == 0 ) return;
 		Silence( "" );
@@ -620,6 +626,7 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 				host.State.Rebuild( host );
 			}
 			_noclip.Update( this, host.State, RealTime.Now - _watchedAt >= WatchSeconds );
+			_limits.Update( this, _settings, host.State );
 			_spectate?.Update( this, host.State );
 			_signals ??= new SuperuserPropSignals();
 			_signals.Step( Scene, host.State );
@@ -628,7 +635,11 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 		else
 		{
 			_signals = null;
-			if ( _policyHost is not null ) _noclip.Clear( this );
+			if ( _policyHost is not null )
+			{
+				_noclip.Clear( this );
+				_limits.Clear( this, _settings );
+			}
 			_policyHost = null;
 		}
 		if ( Weapons is null && !string.IsNullOrEmpty( WeaponStats ) && host.Adapter == this && !SuperuserHost.IsHostMachine() )
@@ -716,6 +727,7 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 		var state = State();
 		if ( state is null || e.Cancelled || e.Player is null ) return;
 		if ( state.Vanish.Quiets( e.Player ) || Interactions is not null && Interactions.Busy( e.Player ) ) { e.Cancelled = true; return; }
+		if ( state.IsReady && _limits.Refuses( state, e.Player, e.Spawner ) ) { e.Cancelled = true; return; }
 		if ( e.Spawner is DuplicatorSpawner dupe )
 		{
 			var refused = _dupes.Refusal( state, e.Player, dupe );
@@ -773,6 +785,7 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 		if ( state is null || e.Cancelled || e.Player is null ) return;
 		if ( state.Vanish.Quiets( e.Player ) || Interactions is not null && Interactions.Busy( e.Player ) ) { e.Cancelled = true; return; }
 		if ( e.Tool is null ) return;
+		if ( state.IsReady && _limits.RefusesTool( state, e ) ) { e.Cancelled = true; return; }
 		if ( state.Modules.AnyRunning() )
 		{
 			var tool = e.Tool.TypeDescription.ToString().ToLowerInvariant();
@@ -816,6 +829,7 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 	public void OnPlayerLeft( PlayerData data )
 	{
 		_noclip.Left( data );
+		_limits.Left( data.Network.Owner );
 		if ( _activity is not null && data.Network.Owner is not null ) _activity.Leave( data.Network.Owner );
 	}
 
@@ -874,6 +888,7 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 		var state = State();
 		if ( state is null || !state.IsReady || e.Objects is null || e.Objects.Count == 0 ) return;
 		if ( _contacts is not null && RejectedPlacement( state, e.Player, SpawnTool( e ), e.Objects, false ) ) return;
+		_limits.Placed( state, e.Player, e.Objects );
 		if ( Weapons is not null )
 		{
 			foreach ( var root in e.Objects )
@@ -915,6 +930,7 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 		}
 		else if ( _contacts is not null && e.CreatedObjects is not null && e.CreatedObjects.Count > 0
 			&& RejectedPlacement( state, e.Player, e.Tool.TypeDescription.ToString(), e.CreatedObjects, e.Tool is BaseConstraintToolMode ) ) return;
+		_limits.Placed( state, e.Player, e.CreatedObjects );
 		hub?.Applied( e );
 		state.Activity.Write( state, "tools", e.Player, "used", null, e.Tool.Name );
 	}

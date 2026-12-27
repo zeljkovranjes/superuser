@@ -230,9 +230,9 @@ public static class SuperuserSettingActions
 		if ( !decision.IsAllowed ) return Refused( "denied", decision.Reason );
 		if ( rank != "" )
 		{
-			if ( key != SuperuserSettingsFiles.AllowNoclip || SuperuserSettings.Text( item, "kind" ) != "bool" || !SuperuserSettings.RankNoclip( state ) )
+			if ( !SuperuserSettings.RankRule( state, key ) )
 				return Refused( "invalid", $"{key} is the game's own setting: it has one value for everyone, so ranks can't have their own." );
-			return RankRefusal( state, actor, rank ) ?? Noclip( state, rank, value, SuperuserSettings.GameDefinition( item ) );
+			return RankRefusal( state, actor, rank ) ?? RankValue( state, rank, value, SuperuserSettings.GameDefinition( item ) );
 		}
 		var known = item["value"] is not null;
 		var old = SuperuserSettings.Text( item, known ? "value" : "last" );
@@ -255,22 +255,24 @@ public static class SuperuserSettingActions
 		return SuperuserCommandResult.Undoable( $"{key} is now {Show( wanted )} (was {was}).", $"set {key} {Quote( old )}" );
 	}
 
-	static SuperuserCommandResult Noclip( SuperuserHostState state, string rank, string value, SuperuserSettingDefinition definition )
+	static SuperuserCommandResult RankValue( SuperuserHostState state, string rank, string value, SuperuserSettingDefinition definition )
 	{
-		if ( definition is null ) return Refused( "invalid", "The game's noclip setting is unavailable." );
+		if ( definition is null ) return Refused( "invalid", "The game's setting is unavailable." );
 		if ( value is not null )
 		{
 			var problem = definition.Refusal( value );
 			if ( problem is not null ) return Refused( "invalid", problem );
 			value = definition.Canonical( value );
 		}
-		var old = state.Data.Settings.NoclipOverride( rank );
-		if ( old == value ) return Refused( "nochange", $"Noclip is already {Show( value ?? "inherited" )} for {rank}." );
+		var noclip = definition.Key == SuperuserSettingsFiles.AllowNoclip;
+		var name = noclip ? "Noclip" : definition.Key;
+		var old = state.Data.Settings.GameOverride( definition, rank );
+		if ( old == value ) return Refused( "nochange", $"{name} is already {Show( value ?? "inherited" )} for {rank}." );
 		var failed = state.Commit( SuperuserSettingsFiles.GameChange( definition.Key, value, rank ) );
 		if ( failed is not null ) return failed;
 		state.Settings.Changed();
-		var rule = value is null ? "inherited" : value == "true" ? "allowed" : "denied";
-		return SuperuserCommandResult.Undoable( $"Noclip is now {rule} for {rank}.", Restore( definition, rank, old ) );
+		var rule = value is null ? "inherited" : !noclip ? value == "-1" ? "unlimited" : value : value == "true" ? "allowed" : "denied";
+		return SuperuserCommandResult.Undoable( $"{name} is now {rule} for {rank}.", Restore( definition, rank, old ) );
 	}
 
 	// ---- Presets

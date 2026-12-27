@@ -24,16 +24,23 @@ public sealed class SuperuserSettings
 	/// <summary>Something changed the settings (here, a module starting or stopping, or the game's own settings page).</summary>
 	public void Changed() => Version++;
 
-	public const string NoclipProvider = "sandboxextra";
+	public const string RankProvider = "sandboxextra";
+
+	public static bool RankNoclip( SuperuserHostState state ) => Provides( state, "rank_noclip" );
+	public static bool RankLimits( SuperuserHostState state ) => Provides( state, "rank_limits" );
+
+	/// <summary>Whether ranks can have their own value of this game setting right now.</summary>
+	public static bool RankRule( SuperuserHostState state, string key ) => key == SuperuserSettingsFiles.AllowNoclip ? RankNoclip( state )
+		: key.StartsWith( SuperuserSettingsFiles.LimitPrefix ) && RankLimits( state );
 
 	// A stored override is inert unless the optional, game-pinned provider is running.
-	public static bool RankNoclip( SuperuserHostState state )
+	static bool Provides( SuperuserHostState state, string setting )
 	{
-		const string key = NoclipProvider + ".rank_noclip";
+		var key = RankProvider + "." + setting;
 		if ( Game.Ident != "facepunch.sandbox" || state.Settings.Registry.Definition( key )?.Kind != "bool"
 			|| state.Settings.Registry.Value( key ) != "true" ) return false;
 		foreach ( var instance in state.Modules.Scripts.Active )
-			if ( instance.Program.Id == NoclipProvider && instance.Program.Game == Game.Ident && instance.Enabled( "" ) ) return true;
+			if ( instance.Program.Id == RankProvider && instance.Program.Game == Game.Ident && instance.Enabled( "" ) ) return true;
 		return false;
 	}
 
@@ -254,6 +261,7 @@ public sealed class SuperuserSettings
 			matches.Add( item );
 		}
 
+		var limits = RankLimits( state );
 		foreach ( var game in settings.GameSettings( host ) )
 		{
 			var place = Text( game, "section" ) == "" ? SuperuserSettingDefinition.SharedSection : Text( game, "section" );
@@ -262,16 +270,19 @@ public sealed class SuperuserSettings
 			item["section"] = JsonValue.Create( place );
 			item["advanced"] = JsonValue.Create( false );
 			var overrides = new JsonArray();
-			if ( Text( game, "key" ) == SuperuserSettingsFiles.AllowNoclip && Text( game, "kind" ) == "bool" && RankNoclip( state ) )
+			var key = Text( game, "key" );
+			var noclip = key == SuperuserSettingsFiles.AllowNoclip && Text( game, "kind" ) == "bool" && RankNoclip( state );
+			if ( noclip || limits && key.StartsWith( SuperuserSettingsFiles.LimitPrefix ) )
 			{
 				item["rankRule"] = JsonValue.Create( true );
-				item["description"] = JsonValue.Create( "Server default for noclip. Ranks > Gameplay can allow it when off or deny it when on. Inherit keeps Sandbox permissions." );
+				if ( noclip ) item["description"] = JsonValue.Create( "Server default for noclip. Ranks > Gameplay can allow it when off or deny it when on. Inherit keeps Sandbox permissions." );
 				var files = state.Data.Settings;
 				var saved = files.Find( SuperuserSettingsFiles.GameModule );
-				if ( saved is not null && saved.HasOverrides( SuperuserSettingsFiles.AllowNoclip ) )
-					foreach ( var rank in saved.OverrideRanks( SuperuserSettingsFiles.AllowNoclip ) )
+				var definition = GameDefinition( game );
+				if ( saved is not null && saved.HasOverrides( key ) )
+					foreach ( var rank in saved.OverrideRanks( key ) )
 					{
-						var value = files.NoclipOverride( rank );
+						var value = files.GameOverride( definition, rank );
 						if ( value is not null ) AddOverride( overrides, rank, value );
 					}
 			}
