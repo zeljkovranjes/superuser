@@ -72,6 +72,7 @@ public sealed class SuperuserHostState
 	SuperuserInvocation _invocation;
 	bool _cancelled;
 	bool _ready;
+	bool _gameRestored;
 	bool _catalogsDirty = true;
 	public bool LabelsChanged;
 	public string BoardLabel = "";
@@ -271,6 +272,7 @@ public sealed class SuperuserHostState
 			return;
 		}
 
+		RestoreGame( host );
 		var now = RealTime.Now;
 		if ( now - _trackedAt >= TrackSeconds )
 		{
@@ -326,6 +328,22 @@ public sealed class SuperuserHostState
 			foreach ( var warning in _journal.TakeWarnings() ) NotifyStaff( host, warning );
 	}
 
+	// Superuser is often ready before the game's network is up, and only then is the server known to be a dedicated one
+	void RestoreGame( SuperuserHost host )
+	{
+		if ( _gameRestored || _migrated || host.Adapter is null || !Networking.IsHost || !Networking.IsDedicatedServer ) return;
+		_gameRestored = true;
+		try
+		{
+			host.Adapter.RestoreGameSettings();
+		}
+		catch ( Exception e )
+		{
+			Log.Warning( "Superuser: couldn't restore the game's settings: " + e.Message );
+		}
+		Settings.Changed();
+	}
+
 	// One loading step a frame: every frame stays inside the instruction budget, startup takes a few dozen frames.
 	// Then the journal: what the last run changed but hadn't saved yet is replayed before anything else happens.
 	void Load( SuperuserHost host )
@@ -348,17 +366,7 @@ public sealed class SuperuserHostState
 		SuperuserCoreSettings.Declare( this );
 		host.Adapter?.DeclareGamePolicy( this );
 		_ready = true;
-		if ( !_migrated && Networking.IsHost && Networking.IsDedicatedServer )
-		{
-			try
-			{
-				host.Adapter?.RestoreGameSettings();
-			}
-			catch ( Exception e )
-			{
-				Log.Warning( "Superuser: couldn't restore the game's settings: " + e.Message );
-			}
-		}
+		RestoreGame( host );
 		Rebuild( host );
 		Activity.Open( this, host );
 		if ( _migrated ) TookOver( host );

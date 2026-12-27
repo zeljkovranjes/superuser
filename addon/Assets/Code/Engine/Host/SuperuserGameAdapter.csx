@@ -108,7 +108,7 @@ public class SuperuserGameAdapter : Component
 	/// Read only for staff with access to a registered_tools list. Cache the snapshot across subscribers.</summary>
 	public virtual string RegisteredTools() => "[]";
 
-	/// <summary>On the original dedicated host, after journal recovery and before modules start.</summary>
+	/// <summary>Once on the original dedicated host, after journal recovery and as soon as its network is up.</summary>
 	public virtual void RestoreGameSettings()
 	{
 	}

@@ -40,8 +40,8 @@ public sealed class SBRankLimits
 	{
 		if ( _placed.Count > 0 ) Settle( state );
 		if ( _resolver == state.Resolver && _version == state.Settings.Version ) return;
-		// The server's own numbers come first: a dedicated server puts its saved ones back once it's ready
-		if ( Networking.IsDedicatedServer && cache.Baseline is null ) return;
+		// Limits only count in multiplayer, and a dedicated server puts its own saved numbers back first
+		if ( !Networking.IsActive || Networking.IsDedicatedServer && cache.Baseline is null ) return;
 		_resolver = state.Resolver;
 		_version = state.Settings.Version;
 		_players.Clear();
