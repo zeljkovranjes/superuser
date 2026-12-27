@@ -1,7 +1,7 @@
 /// <summary>
 /// One website page from a domain the owner trusts, drawn by Steam's browser. s&box refuses private networks, files, bare
-/// addresses and Steam's own sites on every navigation, but not another public site. So the page closes when it leaves its
-/// site, and it never gets the keyboard: nobody can type a password into a copied login form.
+/// addresses and Steam's own sites on every navigation, but not another public site, and we only hear of it afterwards. So the page closes once it has
+/// left its site, and it never gets the keyboard: nobody can type a password into a copied login form.
 /// </summary>
 public sealed class SBWebPage : Sandbox.UI.WebPanel
 {

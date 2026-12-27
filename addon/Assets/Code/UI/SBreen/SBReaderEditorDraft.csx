@@ -51,7 +51,7 @@ public sealed class SBReaderEditorDraft
 			Require( "url" + slot, "text", group, false );
 			Require( "source" + slot, "choice", group, false );
 			Require( "format" + slot, "choice", group, false );
-			// Reader modules made before Superuser 0.1.38 don't have it
+			// Reader modules made before Superuser 0.1.39 don't have it
 			if ( Fields.ContainsKey( "website" + slot ) ) Require( "website" + slot, "text", group, false );
 		}
 		var natural = "12345".Substring( 0, groups.Length );
