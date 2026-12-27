@@ -24,6 +24,7 @@ public sealed class SBRankLimits
 	SuperuserRankResolver _resolver;
 	int _version = -1;
 	bool _any;
+	bool _adopted;
 
 	public SBRankLimits()
 	{
@@ -95,10 +96,13 @@ public sealed class SBRankLimits
 		if ( adapter.RaisedLimits != text ) adapter.RaisedLimits = text;
 	}
 
-	// Another machine raised them before this one became the host
-	static void Adopt( SuperuserSandboxAdapter adapter, SuperuserSandboxSettingsCache cache )
+	// Another machine raised them before this one became the host. Only then: later the note can be older than what
+	// this host has seen, when a saved or changed number just replaced a raised one.
+	void Adopt( SuperuserSandboxAdapter adapter, SuperuserSandboxSettingsCache cache )
 	{
-		if ( string.IsNullOrEmpty( adapter.RaisedLimits ) || cache.Held.Count > 0 ) return;
+		if ( _adopted ) return;
+		_adopted = true;
+		if ( string.IsNullOrEmpty( adapter.RaisedLimits ) ) return;
 		foreach ( var item in adapter.RaisedLimits.Split( ',' ) )
 		{
 			var colon = item.IndexOf( ':' );
@@ -118,7 +122,12 @@ public sealed class SBRankLimits
 		_players.Clear();
 		_owners.Clear();
 		_placed.Clear();
-		if ( !SuperuserHost.IsHostMachine() ) { cache.Held.Clear(); return; }
+		if ( !SuperuserHost.IsHostMachine() )
+		{
+			cache.Held.Clear();
+			_adopted = false;
+			return;
+		}
 		Adopt( adapter, cache );
 		foreach ( var key in cache.Held.Keys.ToList() ) Raise( cache, key, null, cache.Seen[key] );
 		if ( adapter.RaisedLimits != "" ) adapter.RaisedLimits = "";
