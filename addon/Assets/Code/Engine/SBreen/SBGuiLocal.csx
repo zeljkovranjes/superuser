@@ -260,8 +260,8 @@ public sealed class SBGuiLocal : SBHost
 		var now = _hub.Gui.FrameStart;
 		if ( name == "local.time" ) return SBDataValue.Number( now );
 		if ( name == "local.fps" ) return SBDataValue.Number( RealTime.Delta > 0f ? 1.0 / RealTime.Delta : 0 );
-		if ( name == "local.screenWidth" ) return SBDataValue.Int( (int)Screen.Width );
-		if ( name == "local.screenHeight" ) return SBDataValue.Int( (int)Screen.Height );
+		if ( name == "local.screenWidth" ) return SBDataValue.Int( _hub.Gui.Width );
+		if ( name == "local.screenHeight" ) return SBDataValue.Int( _hub.Gui.Height );
 		if ( name == "local.ping" && args.Count == 0 ) return SBDataValue.Int( Connection.Local is null ? 0 : (int)MathF.Ceiling( Connection.Local.Ping ) );
 		if ( name == "local.id" ) return _data.Call( name, args, named );
 		if ( name == "local.value" ) return SBDataValue.Text( Value( SBDataValue.Handle( args[0] ), args[1].Text ) );

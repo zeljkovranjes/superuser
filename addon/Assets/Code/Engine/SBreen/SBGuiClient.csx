@@ -14,6 +14,8 @@ public sealed class SBGuiClient
 	public SBGuiFrame Frame = new SBGuiFrame();
 	public SBWindowLimit Audio = new SBWindowLimit( 4, 1 );
 	public double FrameStart;
+	/// <summary>The screen in the units module panels are placed in, never its own pixels: 1920 × 1080 at 1080p and at 4K.</summary>
+	public int Width, Height;
 	int _first;
 	double _held = -1;
 	SBWorkbenchSession _session;
@@ -35,6 +37,22 @@ public sealed class SBGuiClient
 		}
 		if ( hidden ) Suspended = true;
 	}
+
+	void Measure()
+	{
+		var panel = _screen is not null && _screen.IsValid() ? _screen.Panel : null;
+		// A panel's own scale is 1 until it is laid out
+		var units = panel is not null && panel.Box.Rect.Height > 0f ? panel.ScaleFromScreen : 1080f / MathF.Max( 1f, Screen.Height );
+		var width = (int)MathF.Round( Screen.Width * units );
+		var height = (int)MathF.Round( Screen.Height * units );
+		if ( width == Width && height == Height ) return;
+		Width = width;
+		Height = height;
+		// Whatever a panel worked out from the old size is wrong now
+		foreach ( var app in _apps ) foreach ( var mount in app.Mounts ) mount.Run.Dirty = true;
+		if ( _workbench is not null ) foreach ( var mount in _workbench.Mounts ) mount.Run.Dirty = true;
+	}
+
 	SBGuiPeers _peers = new SBGuiPeers();
 	public Dictionary<Guid, SBGuiPending> Reviews = new Dictionary<Guid, SBGuiPending>();
 	List<Guid> _stale = new List<Guid>();
@@ -308,6 +326,7 @@ public sealed class SBGuiClient
 		_drafts.Tick();
 		Frame.Begin();
 		FrameStart = now;
+		Measure();
 		Hidden = SBGuiPreferences.Hidden();
 		_obstructed = Hidden || Busy( hub.Scene, true );
 		Suspended = _obstructed || hub.Scene.Get<SuperuserMenu>()?.IsOpen == true;

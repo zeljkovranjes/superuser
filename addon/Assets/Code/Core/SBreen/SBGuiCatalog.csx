@@ -102,7 +102,7 @@ public static class SBGuiCatalog
 		SBCatalog.Add( "local.time", "", "number", "gui", "Real elapsed seconds on the local client." );
 		SBCatalog.Add( "local.fps", "", "number", "gui", "Client frames per second, zero if unavailable." );
 		SBCatalog.Add( "local.ping", "player?:player", "int", "gui", "Round trip time in milliseconds, local by default, zero if unavailable." );
-		SBCatalog.Add( "local.screenWidth", "", "int", "gui", "Viewport width in pixels." );
-		SBCatalog.Add( "local.screenHeight", "", "int", "gui", "Viewport height in pixels." );
+		SBCatalog.Add( "local.screenWidth", "", "int", "gui", "Screen width in the units panels are placed in: 1920 on a 16:9 screen, at 1080p and at 4K." );
+		SBCatalog.Add( "local.screenHeight", "", "int", "gui", "Screen height in the units panels are placed in: 1080, at 1080p and at 4K." );
 	}
 }
