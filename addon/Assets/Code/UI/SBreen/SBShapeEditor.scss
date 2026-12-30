@@ -1,5 +1,8 @@
 @import "/Code/UI/Controls/_tokens.scss";
 
+// The game's own HUD keeps this far from the screen's edge, where a TV or an oversized window can cut it off
+$deadzone: 2vw;
+
 .sb-shape-editor
 {
 	position: absolute;
@@ -111,8 +114,8 @@
 		justify-content: center;
 		flex-wrap: wrap;
 		pointer-events: none;
-		&.top { top: $s-4; }
-		&.bottom { bottom: $s-4; }
+		&.top { top: $deadzone; }
+		&.bottom { bottom: $deadzone; }
 		.editor-item { flex-shrink: 0; height: 20px; align-items: center; gap: 6px; }
 		.editor-item.primary { flex-shrink: 1; min-width: 0; max-width: 280px; }
 		.editor-item.rule { width: 1px; height: 16px; background-color: $control-edge; }

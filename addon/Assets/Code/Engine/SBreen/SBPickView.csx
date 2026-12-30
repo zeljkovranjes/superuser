@@ -7,6 +7,7 @@ public sealed class SBPickView : GameObjectSystem, Component.ISceneStage
 	int _count;
 	float _height;
 	List<Vector3> _vertices = new List<Vector3>();
+	SBWorldPen _pen = new SBWorldPen();
 
 	public SBPickView( Scene scene ) : base( scene ) { }
 
@@ -63,20 +64,22 @@ public sealed class SBPickView : GameObjectSystem, Component.ISceneStage
 		var color = Color.Green;
 		var n = _vertices.Count;
 		var floor = n > 0 ? _vertices[0].z : aim.z;
+		_pen.Begin( Scene, camera );
 		for ( int i = 0; i < n; i++ )
 		{
 			var a = _vertices[i];
 			var b = i + 1 < n ? _vertices[i + 1] : aim;
 			var ink = i == n - 1 ? Color.White : color;
-			Scene.DebugOverlay.Line( a, b, ink, overlay: true );
+			_pen.Line( a, b, ink );
 			if ( _height > 0 && _count >= 3 )
 			{
-				Scene.DebugOverlay.Line( a.WithZ( floor ), a.WithZ( floor + _height ), color, overlay: true );
-				Scene.DebugOverlay.Line( a.WithZ( floor + _height ), b.WithZ( floor + _height ), ink, overlay: true );
+				_pen.Line( a.WithZ( floor ), a.WithZ( floor + _height ), color );
+				_pen.Line( a.WithZ( floor + _height ), b.WithZ( floor + _height ), ink );
 			}
 		}
-		if ( n > 1 ) Scene.DebugOverlay.Line( aim, _vertices[0], color, overlay: true );
-		if ( hit.Hit && !hit.StartedSolid ) Scene.DebugOverlay.Sphere( new Sphere( aim, 3f ), color, overlay: true );
-		Scene.DebugOverlay.ScreenText( new Vector2( Screen.Width * 0.5f - 160f, Screen.Height * 0.7f ), $"Point {n + 1}/{_count}   Left: place   Right: undo   Esc: cancel", 16f );
+		if ( n > 1 ) _pen.Line( aim, _vertices[0], color );
+		if ( hit.Hit && !hit.StartedSolid ) _pen.Sphere( aim, 3f, color );
+		var units = Screen.Height / 1080f;
+		Scene.DebugOverlay.ScreenText( new Vector2( Screen.Width * 0.5f - 160f * units, Screen.Height * 0.7f ), $"Point {n + 1}/{_count}   Left: place   Right: undo   Esc: cancel", 16f * units );
 	}
 }

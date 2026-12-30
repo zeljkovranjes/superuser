@@ -52,21 +52,20 @@ public sealed class SBShapeDraft
 	}
 
 	// One frame, local to this viewer. The caller owns the duration and permission boundary.
-	public void Outline( Scene scene )
+	public void Outline( SBWorldPen pen )
 	{
-		var draw = scene.DebugOverlay;
 		if ( Kind == "sphere" )
 		{
-			draw.Sphere( new Sphere( Center, (Ceiling - Floor) * 0.5f ), Tint, overlay: true );
+			pen.Sphere( Center, (Ceiling - Floor) * 0.5f, Tint );
 			return;
 		}
 		for ( int i = 0; i < Count; i++ )
 		{
 			var a = Points[i];
 			var b = Points[(i + 1) % Count];
-			draw.Line( a.WithZ( Floor ), b.WithZ( Floor ), Tint, overlay: true );
-			draw.Line( a.WithZ( Ceiling ), b.WithZ( Ceiling ), Tint, overlay: true );
-			draw.Line( a.WithZ( Floor ), a.WithZ( Ceiling ), Tint.WithAlpha( 0.85f ), overlay: true );
+			pen.Line( a.WithZ( Floor ), b.WithZ( Floor ), Tint );
+			pen.Line( a.WithZ( Ceiling ), b.WithZ( Ceiling ), Tint );
+			pen.Line( a.WithZ( Floor ), a.WithZ( Ceiling ), Tint.WithAlpha( 0.85f ) );
 		}
 	}
 

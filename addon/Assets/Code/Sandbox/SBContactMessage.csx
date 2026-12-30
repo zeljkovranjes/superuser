@@ -12,6 +12,7 @@ public sealed class SBContactMessage
 	float _position;
 	string _style;
 	SBShapeDraft _outline;
+	SBWorldPen _pen;
 	string _outlineSource;
 	float _hideOutline;
 
@@ -36,7 +37,10 @@ public sealed class SBContactMessage
 
 	public void Draw( Scene scene )
 	{
-		if ( _outline is not null && RealTime.Now < _hideOutline ) _outline.Outline( scene );
+		if ( _outline is null || RealTime.Now >= _hideOutline || scene.Camera is null ) return;
+		_pen ??= new SBWorldPen();
+		_pen.Begin( scene, scene.Camera );
+		_outline.Outline( _pen );
 	}
 
 	public static bool Valid( string title, string text, string color, float seconds ) => seconds >= 0.5f && seconds <= 15f

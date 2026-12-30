@@ -1350,6 +1350,7 @@ ui/sbreen/sbworkbenchfield
 ui/sbreen/sbworkbenchicon
 ui/sbreen/sbworkbenchlayer
 ui/sbreen/sbworkbenchsession
+ui/sbreen/sbworldpen
 ui/sbreen/sbzonemap
 ui/screenshots/superuserscreenshotscreen
 ui/settings/superusersettingsbar

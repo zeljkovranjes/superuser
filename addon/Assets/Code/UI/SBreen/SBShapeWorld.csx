@@ -7,6 +7,7 @@ public sealed class SBShapeWorld
 	Scene _scene;
 	CameraComponent _camera;
 	SBShapeSurface _surface;
+	SBWorldPen _pen = new SBWorldPen();
 	Vector3 _eye, _dir, _aim, _grab, _plane, _hitPoint;
 	bool _hit, _close, _down, _right;
 	int _hot = SBShapeDraft.None;
@@ -157,6 +158,7 @@ public sealed class SBShapeWorld
 			if ( !passive ) HideWeapons();
 			_eye = _camera.WorldPosition;
 			_dir = _camera.WorldRotation.Forward;
+			_pen.Begin( _scene, _camera );
 			if ( !passive && !paused )
 			{
 				if ( _tools.Dragging ) { _hot = _tools.Handle; UpdateGrab(); }
@@ -165,7 +167,7 @@ public sealed class SBShapeWorld
 			}
 			_surface.Paint( _camera, _tools, _hot );
 			if ( !passive && _tools.Grid > 0 && (Draft.Count > 0 || _hit) ) Grid();
-			if ( passive ) Draft.Outline( _scene );
+			if ( passive ) Draft.Outline( _pen );
 			else Wire();
 		}
 		else _surface.SetClass( "hidden", true );
@@ -274,7 +276,7 @@ public sealed class SBShapeWorld
 		}
 	}
 
-	void Line( Vector3 a, Vector3 b, Color color ) => _scene.DebugOverlay.Line( a, b, color, overlay: true );
+	void Line( Vector3 a, Vector3 b, Color color ) => _pen.Line( a, b, color );
 
 	void Grid()
 	{
@@ -294,7 +296,7 @@ public sealed class SBShapeWorld
 	void Pin( Vector3 p, bool active )
 	{
 		var radius = Math.Clamp( (p - _eye).Length * 0.006f, 1f, 48f );
-		_scene.DebugOverlay.Sphere( new Sphere( p, active ? radius * 1.6f : radius ), active ? Color.White : Draft.Tint, overlay: true );
+		_pen.Sphere( p, active ? radius * 1.6f : radius, active ? Color.White : Draft.Tint );
 	}
 
 	void Length( Vector3 a, Vector3 b )
@@ -327,7 +329,7 @@ public sealed class SBShapeWorld
 		var n = Draft.Count;
 		if ( Draft.Kind == "sphere" )
 		{
-			_scene.DebugOverlay.Sphere( new Sphere( Draft.Center, (Draft.Ceiling - Draft.Floor) * 0.5f ), _hot == SBShapeDraft.Move ? Color.White : Draft.Tint, overlay: true );
+			_pen.Sphere( Draft.Center, (Draft.Ceiling - Draft.Floor) * 0.5f, _hot == SBShapeDraft.Move ? Color.White : Draft.Tint );
 			return;
 		}
 		for ( int i = 0; i < n; i++ )

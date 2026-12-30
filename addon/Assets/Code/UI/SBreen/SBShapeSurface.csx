@@ -71,6 +71,9 @@ public sealed class SBShapeSurface : Sandbox.UI.Panel
 		else _texture.Update( _bitmap );
 	}
 
+	// The shorter overload holds a corner outside the view to the screen's edge, which bends every side that leads to it
+	Vector2 Project( Vector3 p ) => _eye.PointToScreenPixels( p, out var behind ) * _scale;
+
 	void Polygon( int count, Color tint, bool active )
 	{
 		var n = 0;
@@ -80,8 +83,8 @@ public sealed class SBShapeSurface : Sandbox.UI.Panel
 		{
 			var b = _face[i];
 			var depth = Vector3.Dot( b - _from, _forward ) - 1f;
-			if ( (z >= 0f) != (depth >= 0f) ) _clipped[n++] = _eye.PointToScreenPixels( a + (b - a) * (z / (z - depth)) ) * _scale;
-			if ( depth >= 0f ) _clipped[n++] = _eye.PointToScreenPixels( b ) * _scale;
+			if ( (z >= 0f) != (depth >= 0f) ) _clipped[n++] = Project( a + (b - a) * (z / (z - depth)) );
+			if ( depth >= 0f ) _clipped[n++] = Project( b );
 			a = b;
 			z = depth;
 		}
