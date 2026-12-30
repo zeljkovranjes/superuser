@@ -12,14 +12,14 @@ public sealed class SBHudStrip : Sandbox.UI.Panel
 
 	public SBHudStrip( bool banner )
 	{
-		AddClass( "superuser-toast" );
+		AddClass( "superuser-hud-card" );
 		Style.PointerEvents = PointerEvents.None;
 		Style.MarginBottom = Length.Pixels( 8 );
 		if ( !banner )
 		{
 			_source = Source( this );
 			_body = SuperuserText.Clamp( SBHudScreen.Words( this, "" ), 3, 20f );
-			_body.AddClass( "toast-text" );
+			_body.AddClass( "hud-card-text" );
 			return;
 		}
 		Style.Width = Length.Percent( 100 );

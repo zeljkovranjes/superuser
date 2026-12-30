@@ -12,7 +12,7 @@ public sealed class SBHudMeter : Sandbox.UI.Panel
 
 	public SBHudMeter( string caption )
 	{
-		AddClass( "superuser-toast" );
+		AddClass( "superuser-hud-card" );
 		Style.PointerEvents = PointerEvents.None;
 		Style.FlexDirection = FlexDirection.Column;
 		Style.Width = Length.Pixels( caption == "AMMO" ? 192 : 128 );

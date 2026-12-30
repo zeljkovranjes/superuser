@@ -91,7 +91,7 @@ public sealed class SBHudLabels
 
 	void Build( int i )
 	{
-		var tag = _root.AddChild<Sandbox.UI.Panel>( "superuser-toast" );
+		var tag = _root.AddChild<Sandbox.UI.Panel>( "superuser-hud-card" );
 		tag.Style.PointerEvents = PointerEvents.None;
 		tag.Style.Position = PositionMode.Absolute;
 		tag.Style.Width = Length.Pixels( 224 );

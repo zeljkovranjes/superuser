@@ -97,7 +97,7 @@ public sealed class SBContactMessage
 		_panel.Style.Width = Length.Percent( 100 );
 		_panel.Style.PointerEvents = PointerEvents.None;
 		_panel.Style.JustifyContent = Justify.Center;
-		var card = _panel.AddChild<Sandbox.UI.Panel>( "superuser-toast" );
+		var card = _panel.AddChild<Sandbox.UI.Panel>( "superuser-hud-card" );
 		card.Style.PointerEvents = PointerEvents.None;
 		card.Style.MaxWidth = Length.Percent( 75 );
 		card.Style.FlexDirection = FlexDirection.Column;
@@ -113,7 +113,7 @@ public sealed class SBContactMessage
 		if ( text != "" )
 		{
 			var subtitle = SuperuserText.Clamp( SBHudScreen.Words( card, text ), 4, 22f );
-			subtitle.AddClass( "toast-text" );
+			subtitle.AddClass( "hud-card-text" );
 			subtitle.Style.FontColor = SuperuserColours.Parse( fields[0] ) ?? Color.White;
 		}
 		Tick();

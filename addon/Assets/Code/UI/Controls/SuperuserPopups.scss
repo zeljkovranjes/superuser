@@ -351,6 +351,28 @@
 	}
 }
 
+// Text or a readout over the game: a banner, a meter, a name tag. Whoever makes it places it, so it never takes a corner
+// by itself: that is what a toast does
+.superuser-hud-card
+{
+	position: relative;
+	flex-shrink: 0;
+	min-width: 0;
+	align-items: center;
+	gap: $s-2;
+	padding: $s-2 $s-3;
+	background-color: $bg-raised;
+	border: 1px solid $control-edge;
+	border-radius: $radius-popover;
+	box-shadow: 0px 4px 16px 0px rgba( #000000, 0.42 );
+	font-family: $font-body;
+	font-size: $fs-body;
+	color: $text;
+	pointer-events: none;
+
+	.hud-card-text { flex-shrink: 1; min-width: 0; white-space: normal; text-align: center; }
+}
+
 .superuser-toast
 {
 	position: absolute;
