@@ -18,9 +18,10 @@ $fs-kbd: 12px;
 $fs-label: 13px;      // secondary labels, table headers, numeric values
 $fs-body: 14px;
 $fs-title: 15px;
-$track: 0.035em;
-$track-title: 0.07em;
-$track-brand: 0.22em;
+// Pixels, never em: the engine multiplies an em by the screen's scale twice, so at 4K it is double what it is at 1080p
+$track: 0.4px;
+$track-title: 0.7px;
+$track-brand: 3px;
 
 // Spacing scale
 $s-1: 4px;

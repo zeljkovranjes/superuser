@@ -221,7 +221,7 @@
 	}
 }
 
-.dropdown-popover.mono .dropdown-list .option-text { font-family: $font-ui; font-size: $fs-label; letter-spacing: 0.04em; }
+.dropdown-popover.mono .dropdown-list .option-text { font-family: $font-ui; font-size: $fs-label; letter-spacing: 0.5px; }
 
 // Descriptions (e.g. prefix animations) get their own line. Shortcuts stay in the trailing column above.
 .dropdown-popover.described .dropdown-list .option.hinted

@@ -71,7 +71,7 @@
 	border-bottom: 1px solid $hairline;
 	.net-order-text { flex-shrink: 1; min-width: 0; font-family: $font-body; font-size: $fs-label; font-weight: 600; color: $text; }
 	.net-order-message { flex-grow: 1; flex-basis: 0; min-width: 0; font-family: $font-body; font-size: $fs-label; color: $text-2; }
-	.net-order-code { flex-shrink: 0; font-family: $font-ui; font-size: $fs-body; font-weight: 600; letter-spacing: $track-title; color: $text-strong; }
+	.net-order-code { flex-shrink: 0; font-family: $font-ui; font-size: $fs-body; font-weight: 600; letter-spacing: 1px; color: $text-strong; }
 	.superuser-button { height: 26px; font-size: $fs-label; }
 	.hidden { display: none; }
 }

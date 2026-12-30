@@ -75,7 +75,7 @@ textentry { position: relative; }
 	font-family: $font-body;
 	font-size: $fs-label;
 	font-weight: 500;
-	letter-spacing: 0.01em;
+	letter-spacing: 0.13px;
 	color: #fafafa;
 	caret-color: $accent;
 
@@ -133,7 +133,7 @@ textentry { position: relative; }
 		&.superuser-cjk { font-family: $font-cjk; }
 	}
 
-	&.mono .text { font-family: $font-ui; font-size: $fs-label; letter-spacing: 0.04em; }
+	&.mono .text { font-family: $font-ui; font-size: $fs-label; letter-spacing: 0.5px; }
 	.chevron
 	{
 		width: 14px;

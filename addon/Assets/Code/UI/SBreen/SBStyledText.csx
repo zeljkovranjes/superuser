@@ -46,7 +46,6 @@ public sealed class SBStyledText : Sandbox.UI.Panel
 			if ( slide )
 			{
 				var field = AddChild<Sandbox.UI.Panel>( "sb-style-field" );
-				field.Style.Set( "width", SuperuserArgumentParser.Format( glyph.Field * 0.6 ) + "em" );
 				host = field.AddChild<Sandbox.UI.Panel>( "sb-style-track" );
 				end = i + glyph.Columns;
 			}

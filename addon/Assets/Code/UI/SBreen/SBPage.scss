@@ -8,7 +8,7 @@
 	gap: $s-2;
 	.sb-paragraph { flex-wrap: wrap; align-items: center; min-height: $s-2; flex-shrink: 0; }
 	.sb-copy, .sb-code { flex-shrink: 1; max-width: 100%; white-space: pre-wrap; word-break: break-word; font-size: $fs-body; color: $text-soft; }
-	.sb-word-gap { margin-left: 0.25em; }
+	.sb-word-gap { margin-left: 4px; }
 	.sb-copy.sb-bold, .sb-h1 .sb-copy, .sb-h2 .sb-copy, .sb-h3 .sb-copy { font-weight: 700; color: $text-strong; }
 	.sb-italic { font-style: italic; }
 	.sb-h4 .sb-copy, .sb-h5 .sb-copy, .sb-h6 .sb-copy, .md-head .sb-copy { font-weight: 700; }
@@ -39,6 +39,7 @@
 	.sb-ordered { padding-left: $s-2; }
 	.sb-code { font-family: $font-ui; font-size: $fs-kbd; border-radius: $radius-compact; background-color: $bg-recessed; color: $tag-config; padding: $s-1 $s-2; }
 	.sb-h1 .sb-copy { font-size: 22px; }
+	.sb-h1 .sb-word-gap { margin-left: 6px; }
 	.sb-h2 .sb-copy { font-size: 18px; }
 	.sb-h3 .sb-copy { font-size: $fs-title; }
 	.sb-note, .sb-site, .sb-tools { background-color: $tone-subtle; border: 1px solid $hairline; border-radius: $radius-popover; padding: $s-2; gap: $s-1; }

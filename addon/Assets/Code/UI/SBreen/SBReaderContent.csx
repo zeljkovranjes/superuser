@@ -81,6 +81,9 @@ public sealed class SBReaderContent
 			if ( label.HasClass( "md-sup" ) || label.HasClass( "md-sub" ) ) size = Math.Max( 10, size * 3 / 4 );
 			label.Style.FontSize = Sandbox.UI.Length.Pixels( size );
 		}
+		// A quarter of the text's size, in pixels: the engine scales an em margin twice
+		if ( label.HasClass( "sb-word-gap" ) && label.Style.MarginLeft is null )
+			label.Style.MarginLeft = Sandbox.UI.Length.Pixels( label.Style.FontSize.Value.GetPixels( 0f ) * 0.25f );
 		if ( !label.HasClass( "sb-code" ) && string.IsNullOrEmpty( label.Style.FontFamily ) )
 			label.Style.FontFamily = SuperuserLocale.HasCjkCharacters( label.Text ) ? "Superuser CJK" : _style.Font;
 		if ( label.Style.TextAlign is null ) label.Style.Set( "text-align", _style.Alignment );

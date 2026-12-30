@@ -10,6 +10,7 @@ public sealed class SBStyledTextRun
 	float _x;
 	float _y;
 	float _left;
+	float _width;
 
 	public SBStyledTextRun( Sandbox.UI.Panel parent, SBTextGlyph glyph, string text )
 	{
@@ -30,7 +31,17 @@ public sealed class SBStyledTextRun
 	public void PlaceTrack( bool calm )
 	{
 		var track = _label.Parent;
-		var room = MathF.Max( 0f, track.Parent.Box.Rect.Width - track.Box.Rect.Width ) * track.ScaleFromScreen;
+		var field = track.Parent;
+		var font = field.ComputedStyle?.FontSize;
+		if ( font is null ) return;
+		// 0.6 of the text's size per column. The computed size is in screen pixels, and an em width would be scaled twice
+		var width = _glyph.Field * 0.6f * font.Value.GetPixels( 0f ) * field.ScaleFromScreen;
+		if ( width != _width )
+		{
+			field.Style.Width = Length.Pixels( width );
+			_width = width;
+		}
+		var room = MathF.Max( 0f, field.Box.Rect.Width - track.Box.Rect.Width ) * track.ScaleFromScreen;
 		var left = calm ? 0f : room * _glyph.Offset / (_glyph.Field - _glyph.Columns);
 		if ( left == _left ) return;
 		track.Style.Left = Length.Pixels( left );

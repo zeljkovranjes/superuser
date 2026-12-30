@@ -51,7 +51,7 @@
 .key-reveal { flex-direction: row; align-items: center; flex-shrink: 0; gap: $s-1; .superuser-field { flex-grow: 1; min-width: 0; } }
 .superuser-button.net-wide { width: 100%; justify-content: center; margin-top: $s-2; }
 .superuser-button.net-fold { align-self: center; color: $text-2; }
-.net-code { align-self: center; font-family: $font-ui; font-size: 28px; font-weight: 600; letter-spacing: 0.2em; color: $text-strong; }
+.net-code { align-self: center; font-family: $font-ui; font-size: 28px; font-weight: 600; letter-spacing: 5.6px; color: $text-strong; }
 .net-guide { flex-direction: column; gap: $s-2; > .superuser-button { align-self: flex-start; } }
 .net-way { flex-direction: row; align-items: center; justify-content: space-between; }
 .net-commands

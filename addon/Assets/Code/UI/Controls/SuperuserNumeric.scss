@@ -48,18 +48,18 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
-	.dial-figure { font-size: 26px; letter-spacing: -0.04em; color: $text; }
+	.dial-figure { font-size: 26px; letter-spacing: -1px; color: $text; }
 	.dial-unit { font-size: $fs-kbd; color: $text-2; margin-top: 10px; }
 	.dial-unit.empty { display: none; }
 	&.compact
 	{
-		.dial-figure { font-size: 18px; }
+		.dial-figure { font-size: 18px; letter-spacing: -0.7px; }
 		.dial-unit { margin-top: 4px; }
 	}
 	&.small
 	{
 		.dial-readout { flex-direction: column; }
-		.dial-figure { font-size: $fs-label; }
+		.dial-figure { font-size: $fs-label; letter-spacing: -0.5px; }
 		.dial-unit { margin-top: 0; font-size: $fs-badge; }
 	}
 }
