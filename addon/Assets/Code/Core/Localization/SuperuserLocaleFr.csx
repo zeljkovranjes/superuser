@@ -232,6 +232,7 @@ public static class SuperuserLocaleFr
 		d["Copy"] = "Copier";
 		d["Clear"] = "Effacer";
 		d["All categories"] = "Toutes les catégories";
+		d["All sources"] = "Toutes les sources";
 		d["Clear filters"] = "Effacer les filtres";
 		d["Export"] = "Exporter";
 		d["Import"] = "Importer";

@@ -10,8 +10,7 @@ public sealed class SuperuserReportsSection : SuperuserMenuSection
 	SuperuserButton _unclaimed;
 	SuperuserButton _clear;
 	SuperuserButton _emptyClear;
-	List<string> _categories = new List<string> { "Cheating", "RDM", "Harassment", "Prop Abuse", "Other" };
-	List<SuperuserButton> _chips = new List<SuperuserButton>();
+	SuperuserDropdown _picker;
 	SuperuserTable _table;
 	SuperuserPager _pager;
 	List<SuperuserTableRow> _rows = new List<SuperuserTableRow>();
@@ -59,7 +58,12 @@ public sealed class SuperuserReportsSection : SuperuserMenuSection
 		_search.AddClass( "ui-page-search" );
 		System.Func<string, bool> keys = Key;
 		_search.Keys = keys;
-		foreach ( var category in _categories ) AddChip( bar, category );
+		_picker = bar.AddChild( new SuperuserDropdown() );
+		_picker.AddClass( "ui-page-filter" );
+		_picker.Add( "", SuperuserLocale.Text( "All categories" ) );
+		foreach ( var category in "Cheating,RDM,Harassment,Prop Abuse,Other".Split( ',' ) ) _picker.Add( category, SuperuserLocale.Text( category ) );
+		System.Action<string> narrow = category => { _category = category; Apply(); };
+		_picker.Changed = narrow;
 		System.Action toggle = () => { _waiting = !_waiting; Apply(); };
 		_unclaimed = SuperuserFilterChip.Add( bar, SuperuserLocale.Text( "Unclaimed" ), "", toggle );
 		System.Action reset = Clear;
@@ -92,12 +96,6 @@ public sealed class SuperuserReportsSection : SuperuserMenuSection
 		_pager.Changed = turn;
 	}
 
-	void AddChip( Sandbox.UI.Panel bar, string category )
-	{
-		System.Action choose = () => { Choose( category ); };
-		_chips.Add( SuperuserFilterChip.Add( bar, SuperuserLocale.Text( category ), "", choose ) );
-	}
-
 	public void Choose( string category )
 	{
 		_category = _category == category ? "" : category;
@@ -123,7 +121,7 @@ public sealed class SuperuserReportsSection : SuperuserMenuSection
 		_query.Key = _category == "" ? (view == "open" ? "" : view) : view + ":" + _category;
 		_unclaimed.SetClass( "hidden", _tabs.Value != "open" );
 		SuperuserFilterChip.SetActive( _unclaimed, _waiting );
-		for ( int i = 0; i < _chips.Count; i++ ) SuperuserFilterChip.SetActive( _chips[i], _categories[i] == _category );
+		if ( _picker.Value != _category ) _picker.Set( _category, false );
 		Turn( 0 );
 	}
 

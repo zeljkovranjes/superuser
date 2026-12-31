@@ -232,6 +232,7 @@ public static class SuperuserLocaleKo
 		d["Copy"] = "복사";
 		d["Clear"] = "지우기";
 		d["All categories"] = "모든 카테고리";
+		d["All sources"] = "모든 소스";
 		d["Clear filters"] = "필터 초기화";
 		d["Export"] = "내보내기";
 		d["Import"] = "가져오기";

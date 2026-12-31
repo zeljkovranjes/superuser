@@ -1011,6 +1011,7 @@ path code/ui/controls/superuserpropertyrow.csx
 path code/ui/controls/superuserpropertysection.csx
 path code/ui/controls/superuserreaction.csx
 path code/ui/controls/superuserrevealbutton.csx
+path code/ui/controls/superuserrowfill.csx
 path code/ui/controls/superuserscreenshotviewer.csx
 path code/ui/controls/superuserscrubfield.csx
 path code/ui/controls/superusersecretfield.csx
@@ -2645,6 +2646,7 @@ class SuperuserRevealButton
 class SuperuserRollbackActions
 class SuperuserRollbackPlan
 class SuperuserRollbackPreviews
+class SuperuserRowFill
 class SuperuserRows
 class SuperuserRuleListEditor
 class SuperuserRuleListTab

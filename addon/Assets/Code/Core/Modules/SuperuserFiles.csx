@@ -1018,6 +1018,7 @@ ui/controls/superuserpropertyrow
 ui/controls/superuserpropertysection
 ui/controls/superuserreaction
 ui/controls/superuserrevealbutton
+ui/controls/superuserrowfill
 ui/controls/superuserscreenshotviewer
 ui/controls/superuserscrubfield
 ui/controls/superusersecretfield

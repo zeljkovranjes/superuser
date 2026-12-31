@@ -31,7 +31,8 @@ public sealed class SBRegistry : Sandbox.UI.Panel
 	int _accountRevision;
 	Sandbox.UI.Label _favoriteIcon;
 	SuperuserButton _clear;
-	Dictionary<string, SuperuserButton> _categories = new Dictionary<string, SuperuserButton>();
+	SuperuserDropdown _categories;
+	SuperuserRowFill _fill = new SuperuserRowFill();
 	Sandbox.UI.Panel _body;
 	SuperuserStatusMark _empty;
 	SuperuserButton _retry;
@@ -94,6 +95,15 @@ public sealed class SBRegistry : Sandbox.UI.Panel
 			return true;
 		};
 		_search.Keys = enter;
+		_categories = bar.AddChild( new SuperuserDropdown() );
+		_categories.AddClass( "ui-page-filter" );
+		_categories.Add( "", SuperuserLocale.Text( "All categories" ) );
+		_categories.Add( "moderation", SuperuserLocale.Text( "Moderation" ) );
+		_categories.Add( "gameplay", SuperuserLocale.Text( "Gameplay" ) );
+		_categories.Add( "utility", SuperuserLocale.Text( "Utility" ) );
+		_categories.Add( "ui", SuperuserLocale.Text( "UI" ) );
+		System.Action<string> narrow = category => { _category = category; Ask( 0 ); };
+		_categories.Changed = narrow;
 		System.Action verify = () => { _onlyVerified = !_onlyVerified; Ask( 0 ); };
 		_verified = SuperuserFilterChip.Add( bar, SuperuserLocale.Text( "Verified" ), "", verify );
 		System.Action favorites = () => { _onlyFavorites = !_onlyFavorites; SuperuserMotion.Pulse( _favorites, _onlyFavorites ); Ask( 0 ); };
@@ -101,10 +111,6 @@ public sealed class SBRegistry : Sandbox.UI.Panel
 		_favorites.AddClass( "registry-favorites" );
 		_favoriteIcon = _favorites.LeadingIcon( "star" );
 		_signIn = SBSteamAccount.Button( bar );
-		Category( bar, "moderation", "Moderation" );
-		Category( bar, "gameplay", "Gameplay" );
-		Category( bar, "utility", "Utility" );
-		Category( bar, "ui", "UI" );
 		System.Action clear = Clear;
 		_clear = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Clear filters" ), "ghost hidden", clear ) );
 		System.Action refresh = () =>
@@ -136,12 +142,6 @@ public sealed class SBRegistry : Sandbox.UI.Panel
 	static void Header( Sandbox.UI.Panel parent, string name, string kind )
 	{
 		parent.AddChild<Sandbox.UI.Panel>( "header-cell " + kind ).AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( name ), "header-title" ) );
-	}
-
-	void Category( Sandbox.UI.Panel bar, string name, string label )
-	{
-		System.Action choose = () => { _category = _category == name ? "" : name; Ask( 0 ); };
-		_categories[name] = SuperuserFilterChip.Add( bar, SuperuserLocale.Text( label ), "", choose );
 	}
 
 	void Account( SBSteamAccount steam )
@@ -279,7 +279,7 @@ public sealed class SBRegistry : Sandbox.UI.Panel
 		SuperuserFilterChip.SetActive( _verified, _onlyVerified );
 		SuperuserFilterChip.SetActive( _favorites, _onlyFavorites );
 		SuperuserIcons.Set( _favoriteIcon, _onlyFavorites ? "star-filled" : "star" );
-		foreach ( var name in _categories.Keys ) SuperuserFilterChip.SetActive( _categories[name], name == _category );
+		if ( _categories.Value != _category ) _categories.Set( _category, false );
 		_clear.SetClass( "hidden", !Filtered() );
 		if ( !_indexed || !_open ) return;
 		var query = new JsonObject();
@@ -693,6 +693,7 @@ public sealed class SBRegistry : Sandbox.UI.Panel
 			_retryAt = 0;
 			_checkAccess.SetEnabled( true, "" );
 		}
+		_fill.Tick( _body, _body.Box.Rect.Height, SBRegistryWire.PageSize );
 		if ( _form is not null ) _form.Update();
 		if ( _drawer is null && _moderation is null && _ban is null )
 		{

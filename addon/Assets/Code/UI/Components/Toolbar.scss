@@ -88,6 +88,8 @@
 	.placeholder { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 }
 
+.superuser-dropdown.ui-page-filter { width: 200px; flex-shrink: 0; }
+
 .superuser-search-field.superuser-compact-search
 {
 	padding: 0 $s-2;

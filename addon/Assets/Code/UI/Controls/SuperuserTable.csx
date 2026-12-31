@@ -16,6 +16,10 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 
 	public int RowsPerPage => _pageSize;
 	float _viewport;
+	SuperuserRowFill _fill = new SuperuserRowFill();
+
+	/// <summary>How many whole rows fit now (0 before the first layout), with the class host-page or fit-page.</summary>
+	public int Fits => _fill.Fits;
 	public bool ToggleSelection { get; set; }
 	public Sandbox.UI.Panel ExpandedRow { get; set; }
 
@@ -156,32 +160,25 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 	public override void Tick()
 	{
 		base.Tick();
-		if ( HasClass( "host-page" ) && _pool.Count > 0 && _pool[0].Key != "" )
+		var hosted = HasClass( "host-page" );
+		if ( hosted || HasClass( "fit-page" ) )
 		{
-			// Keep scroll endpoints on whole rows. The host still owns all twenty entries in a page.
-			var row = _pool[0].Box.Rect.Height;
-			var available = Box.RectInner.Bottom - _body.Box.Rect.Top;
-			if ( row > 0 && available >= row )
+			var available = hosted ? Box.RectInner.Bottom - _body.Box.Rect.Top : _body.Box.Rect.Height;
+			_fill.Tick( _body, available, hosted ? PageSize : int.MaxValue );
+			// An open row scrolls with the others. Keep the end of the view on a whole row then.
+			var height = 0f;
+			if ( ExpandedRow is not null && ExpandedRow.IsVisible && _pool.Count > 0 )
 			{
-				var extra = 0f;
-				if ( ExpandedRow is not null && ExpandedRow.IsVisible )
-				{
-					var rect = ExpandedRow.Box.Rect;
-					if ( rect.Top < _body.Box.Rect.Bottom && rect.Bottom > _body.Box.Rect.Top ) extra = rect.Height % row;
-				}
-				var height = (MathF.Floor( (available - extra) / row ) * row + extra) * ScaleFromScreen;
-				if ( height != _viewport )
-				{
-					_viewport = height;
-					_body.Style.MaxHeight = Sandbox.UI.Length.Pixels( height );
-				}
+				var row = _pool[0].Box.Rect.Height;
+				var rect = ExpandedRow.Box.Rect;
+				var extra = rect.Top < _body.Box.Rect.Bottom && rect.Bottom > _body.Box.Rect.Top && row > 0f ? rect.Height % row : 0f;
+				if ( row > 0f && available >= row ) height = (MathF.Floor( (available - extra) / row ) * row + extra) * ScaleFromScreen;
 			}
-		}
-		else if ( _viewport != 0f )
-		{
-			// The empty message uses the whole page, also after the window grew.
-			_viewport = 0f;
-			_body.Style.MaxHeight = null;
+			if ( height != _viewport )
+			{
+				_viewport = height;
+				_body.Style.MaxHeight = height == 0f ? null : Sandbox.UI.Length.Pixels( height );
+			}
 		}
 		if ( _names is null ) return;
 		var field = _names.HasFocus ? _names : _actor is not null && _actor.HasFocus ? _actor : _target is not null && _target.HasFocus ? _target : null;

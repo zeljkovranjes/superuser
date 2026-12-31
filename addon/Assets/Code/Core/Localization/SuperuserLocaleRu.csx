@@ -232,6 +232,7 @@ public static class SuperuserLocaleRu
 		d["Copy"] = "Копировать";
 		d["Clear"] = "Очистить";
 		d["All categories"] = "Все категории";
+		d["All sources"] = "Все источники";
 		d["Clear filters"] = "Сбросить фильтры";
 		d["Export"] = "Экспорт";
 		d["Import"] = "Импорт";

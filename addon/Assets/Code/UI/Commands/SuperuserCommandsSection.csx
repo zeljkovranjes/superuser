@@ -65,7 +65,7 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 		System.Func<string, bool> keys = SearchKey;
 		_search.Keys = keys;
 		_category = bar.AddChild( new SuperuserDropdown() );
-		_category.AddClass( "commands-picker" );
+		_category.AddClass( "ui-page-filter" );
 		System.Action<string> narrow = group => { Apply( true ); };
 		_category.Changed = narrow;
 		System.Action clear = Clear;
@@ -73,7 +73,7 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 		_clear.AddClass( "hidden" );
 
 		_table = body.AddChild( new SuperuserTable() );
-		_table.AddClass( "dense responsive" );
+		_table.AddClass( "dense responsive fit-page" );
 		System.Action<SuperuserTableRowView> syntax = SyntaxCell;
 		System.Action<SuperuserTableRowView> category = CategoryCell;
 		System.Action<SuperuserTableRowView> actions = ActionsCell;
@@ -116,10 +116,8 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 		if ( _pending != "" && _catalog.Count > 0 ) Open( _pending );
 		if ( (_search.Text ?? "") != _typed ) Apply( true );
 		if ( _shown.Count == 0 ) return;
-		var height = _table.ScrollBody.Box.RectInner.Height;
-		var row = _table.ViewAt( 0 ).Box.Rect.Height;
-		if ( row <= 0 || height < row ) return;
-		var count = (int)(height / row);
+		var count = _table.Fits;
+		if ( count == 0 ) return;
 		if ( count == _table.RowsPerPage ) return;
 		var first = _table.Pager.Page * _table.RowsPerPage;
 		_table.FitRows( count );

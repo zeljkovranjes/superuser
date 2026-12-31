@@ -14,6 +14,7 @@ public sealed class SBRecordInspector : Sandbox.UI.Panel
 	SuperuserButton _add;
 	SuperuserButton _save;
 	SuperuserButton _reload;
+	Sandbox.UI.Panel _footer;
 	SuperuserStatusMark _empty;
 	SuperuserTextField _name;
 	SuperuserTextField _priority;
@@ -56,11 +57,11 @@ public sealed class SBRecordInspector : Sandbox.UI.Panel
 		_add.LeadingIcon( "add" );
 		LoadParts();
 		_settings = AddChild<Sandbox.UI.Panel>( "sb-stack record-settings ui-scroll-column" );
+		_footer = AddChild<Sandbox.UI.Panel>( "ui-footer" );
 		Settings( color );
-		var footer = AddChild<Sandbox.UI.Panel>( "ui-footer" );
-		footer.AddChild( new SuperuserButton( SuperuserLocale.Text( "Cancel" ), "secondary", cancel ) );
+		_footer.AddChild( new SuperuserButton( SuperuserLocale.Text( "Cancel" ), "secondary", cancel ) );
 		System.Action save = Save;
-		_save = footer.AddChild( new SuperuserButton( SuperuserLocale.Text( "Save" ), "primary", save ) );
+		_save = _footer.AddChild( new SuperuserButton( SuperuserLocale.Text( "Save" ), "primary", save ) );
 		System.Action<string> change = tab => { _settings.SetClass( "hidden", tab != "settings" ); _body.SetClass( "hidden", tab == "settings" ); };
 		_tabs.Changed = change;
 		_tabs.Set( settings ? "settings" : "parts", true );
@@ -182,7 +183,7 @@ public sealed class SBRecordInspector : Sandbox.UI.Panel
 		_priority.Text = _draft["priority"].GetValue<int>().ToString();
 		if ( Owner.Schema.Spatial )
 		{
-			var bounds = Property( "Bounds" );
+			var bounds = Property( "Bounds" ).AddChild<Sandbox.UI.Panel>( "record-line" );
 			SuperuserStatusBadge.Add( bounds, SBRecordCollection.Shape( _draft ), "muted" );
 			System.Action map = () => { if ( ReadSettings() ) Owner.Bounds( _draft, false ); };
 			System.Action world = () => { if ( ReadSettings() ) Owner.Bounds( _draft, true ); };
@@ -220,7 +221,7 @@ public sealed class SBRecordInspector : Sandbox.UI.Panel
 			_draft["name"] = JsonValue.Create( name + suffix );
 			Owner.Edit( _draft, true );
 		};
-		_settings.AddChild( new SuperuserButton( SuperuserLocale.Text( "Duplicate" ), "secondary", duplicate ) ).SetEnabled( rows.Count < SBRecordBook.MaxRows, SuperuserLocale.Text( "Collection is full." ) );
+		_footer.AddChild( new SuperuserButton( SuperuserLocale.Text( "Duplicate" ), "secondary footer-start", duplicate ) ).SetEnabled( rows.Count < SBRecordBook.MaxRows, SuperuserLocale.Text( "Collection is full." ) );
 	}
 
 	void CopyFrom( JsonObject row )

@@ -130,7 +130,9 @@
 		min-height: $row;
 		flex-wrap: wrap;
 		.record-key { font-size: $fs-label; color: $text-2; flex-basis: 34%; flex-grow: 1; flex-shrink: 1; min-width: 100px; }
-		> .superuser-field, > .superuser-dropdown { flex-basis: 60%; flex-grow: 1; flex-shrink: 1; min-width: 120px; }
+		// Every value starts in the same column.
+		> .superuser-field, > .superuser-dropdown, > .record-line { flex-basis: 60%; flex-grow: 1; flex-shrink: 1; min-width: 120px; }
+		> .record-line { gap: $s-2; }
 	}
 	.record-rule-actions { justify-content: flex-end; flex-shrink: 0; }
 	.record-field .superuser-list-editor.rule-lists { padding: 0; }

@@ -51,6 +51,7 @@
 	justify-content: flex-end;
 	min-width: 0;
 	gap: $s-2;
+	> .footer-start { margin-right: auto; }
 }
 
 .ui-heading
@@ -106,6 +107,7 @@
 	padding: 0 $s-3 $s-3 $s-3;
 	.ui-nav { min-width: 0; padding: 0; }
 	.ui-tabs { min-width: 0; flex-shrink: 1; }
+	.ui-tabs .superuser-segmented.tabs .cell:first-child { padding-left: 0; }
 	.rule-hint
 	{
 		font-size: $fs-kbd;

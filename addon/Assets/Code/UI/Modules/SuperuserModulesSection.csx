@@ -9,10 +9,7 @@ public sealed class SuperuserModulesSection : SuperuserMenuSection
 	Sandbox.UI.Label _total;
 	Sandbox.UI.Label _failed;
 	SuperuserTextField _search;
-	SuperuserButton _local;
-	SuperuserButton _registryChip;
-	SuperuserButton _sBreen;
-	SuperuserButton _external;
+	SuperuserDropdown _sources;
 	SuperuserSegmented _modes;
 	SBDocs _docs;
 	Sandbox.UI.Panel _installed;
@@ -28,6 +25,7 @@ public sealed class SuperuserModulesSection : SuperuserMenuSection
 	SuperuserStatusMark _empty;
 	SuperuserButton _reset;
 	SuperuserPager _pager;
+	SuperuserRowFill _fill = new SuperuserRowFill();
 	Sandbox.UI.Panel _drawer;
 	SuperuserModulesDetail _detail;
 	List<SuperuserModulesRow> _rows = new List<SuperuserModulesRow>();
@@ -100,15 +98,16 @@ public sealed class SuperuserModulesSection : SuperuserMenuSection
 			return true;
 		};
 		_search.Keys = enter;
-		System.Action local = () => Source( "local" );
-		System.Action registry = () => Source( "registry" );
+		_sources = bar.AddChild( new SuperuserDropdown() );
+		_sources.AddClass( "ui-page-filter" );
+		_sources.Add( "", SuperuserLocale.Text( "All sources" ) );
+		_sources.Add( "local", SuperuserLocale.Text( "Local" ) );
+		_sources.Add( "registry", SuperuserLocale.Text( "Registry" ) );
+		_sources.Add( "modules", "sBreen" );
+		_sources.Add( SuperuserAddonMark.Source, SuperuserLocale.Text( "Steam Workshop" ) );
+		System.Action<string> narrow = source => { _source = source; Ask( 0 ); };
+		_sources.Changed = narrow;
 		System.Action configured = () => { _hasSettings = !_hasSettings; Ask( 0 ); };
-		_local = SuperuserFilterChip.Add( bar, SuperuserLocale.Text( "Local" ), "", local );
-		_registryChip = SuperuserFilterChip.Add( bar, SuperuserLocale.Text( "Registry" ), "", registry );
-		System.Action sBreen = () => Source( "modules" );
-		System.Action external = () => Source( SuperuserAddonMark.Source );
-		_sBreen = SuperuserFilterChip.Add( bar, "sBreen", "", sBreen );
-		_external = SuperuserFilterChip.Add( bar, SuperuserLocale.Text( "Steam Workshop" ), SuperuserLocale.Text( SuperuserAddonMark.Explained ), external );
 		_configured = SuperuserFilterChip.Add( bar, SuperuserLocale.Text( "Has Settings" ), "", configured );
 		System.Action clear = Clear;
 		_clear = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Clear filters" ), "ghost hidden", clear ) );
@@ -138,12 +137,6 @@ public sealed class SuperuserModulesSection : SuperuserMenuSection
 
 	bool Filtered() => _tabs.Value != "all" || _source != "" || _hasSettings || !string.IsNullOrWhiteSpace( _search.Text );
 
-	void Source( string source )
-	{
-		_source = _source == source ? "" : source;
-		Ask( 0 );
-	}
-
 	void Clear()
 	{
 		_tabs.Set( "all", false );
@@ -160,10 +153,7 @@ public sealed class SuperuserModulesSection : SuperuserMenuSection
 		_query.Search = _typed.Trim();
 		_query.Key = _tabs.Value + ":" + _source + (_hasSettings ? ":settings" : "");
 		_query.Page = number;
-		SuperuserFilterChip.SetActive( _local, _source == "local" );
-		SuperuserFilterChip.SetActive( _registryChip, _source == "registry" );
-		SuperuserFilterChip.SetActive( _sBreen, _source == "modules" );
-		SuperuserFilterChip.SetActive( _external, _source == SuperuserAddonMark.Source );
+		if ( _sources.Value != _source ) _sources.Set( _source, false );
 		SuperuserFilterChip.SetActive( _configured, _hasSettings );
 		_clear.SetClass( "hidden", !Filtered() );
 		_rowsPanel.ScrollOffset = Vector2.Zero;
@@ -233,6 +223,7 @@ public sealed class SuperuserModulesSection : SuperuserMenuSection
 		var owner = SBClient.Allowed( _body );
 		if ( _owner != owner ) Access( owner );
 		if ( _modes.Value != "installed" ) return;
+		_fill.Tick( _rowsPanel, _rowsPanel.Box.Rect.Height, SuperuserMenuPage.PageSize );
 		if ( _drawer is null )
 		{
 			var text = _search.Text ?? "";

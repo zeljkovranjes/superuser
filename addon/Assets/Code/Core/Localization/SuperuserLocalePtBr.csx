@@ -232,6 +232,7 @@ public static class SuperuserLocalePtBr
 		d["Copy"] = "Copiar";
 		d["Clear"] = "Limpar";
 		d["All categories"] = "Todas as categorias";
+		d["All sources"] = "Todas as fontes";
 		d["Clear filters"] = "Limpar filtros";
 		d["Export"] = "Exportar";
 		d["Import"] = "Importar";
