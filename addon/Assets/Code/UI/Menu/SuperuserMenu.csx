@@ -48,6 +48,8 @@ public sealed class SuperuserMenu : PanelComponent
 		holder.Name = ObjectName;
 		holder.Flags = holder.Flags | GameObjectFlags.NotSaved | GameObjectFlags.NotNetworked;
 		holder.NetworkMode = NetworkMode.Never;
+		// Sandbox's map cleanup would remove it otherwise, open or not
+		Superuser.Own( holder );
 		var screen = holder.Components.Create<ScreenPanel>();
 		screen.ZIndex = 200;
 		holder.Components.Create<SuperuserMenu>();

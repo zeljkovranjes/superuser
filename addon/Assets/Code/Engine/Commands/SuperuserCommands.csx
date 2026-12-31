@@ -60,7 +60,7 @@ public static class SuperuserCommands
 				if ( observed is null ) return SuperuserCommandResult.Refused( "offline", "The player has left." );
 				return host.Adapter.Spectate( caller, observed );
 			case "unspectate": return host.Adapter.Spectate( caller, null );
-			case "kick": return SuperuserModerationActions.Kick( state, actor, arguments );
+			case "kick": return SuperuserModerationActions.Kick( state, host, actor, arguments );
 			case "ban": return SuperuserModerationActions.Restrict( state, host, actor, arguments, SuperuserModerationKind.Ban );
 			case "gag": return SuperuserModerationActions.Restrict( state, host, actor, arguments, SuperuserModerationKind.VoiceGag );
 			case "unban": return SuperuserModerationActions.Lift( state, host, actor, arguments, SuperuserModerationKind.Ban );

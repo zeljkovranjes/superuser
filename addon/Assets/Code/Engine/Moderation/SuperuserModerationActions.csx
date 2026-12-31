@@ -7,7 +7,7 @@ public static class SuperuserModerationActions
 {
 	const string NoReason = "No reason given.";
 
-	public static SuperuserCommandResult Kick( SuperuserHostState state, string actor, SuperuserArguments arguments )
+	public static SuperuserCommandResult Kick( SuperuserHostState state, SuperuserHost host, string actor, SuperuserArguments arguments )
 	{
 		var target = arguments.Player( "target" );
 		var connection = state.FindPlayer( target );
@@ -16,7 +16,7 @@ public static class SuperuserModerationActions
 		var refused = Record( state, SuperuserModerationKind.Kick, target, actor, reason, "", 0 );
 		if ( refused is not null ) return refused;
 		var who = state.Who( target );
-		connection.Kick( reason );
+		state.Kick( host, connection, reason );
 		return SuperuserCommandResult.Success( $"Kicked {who}: {reason}" );
 	}
 
@@ -179,7 +179,7 @@ public static class SuperuserModerationActions
 			if ( connection is null ) return SuperuserCommandResult.Refused( "notfound", $"{who} isn't online to kick." );
 			var refused = Record( state, SuperuserModerationKind.Kick, target, actor, reason, template, 0 );
 			if ( refused is not null ) return refused;
-			connection.Kick( reason );
+			state.Kick( host, connection, reason );
 			return SuperuserCommandResult.Success( $"Kicked {who}." );
 		}
 
@@ -200,7 +200,8 @@ public static class SuperuserModerationActions
 		var record = ledger.Active( target, step.Kind, now );
 		if ( step.Kind == SuperuserModerationKind.Ban )
 		{
-			if ( connection is not null && !connection.IsHost ) connection.Kick( state.BanText( record, false ) );
+			if ( connection is null ) state.ClearProps( host, target );
+			else if ( !connection.IsHost ) state.Kick( host, connection, state.BanText( record, false ) );
 			return SuperuserCommandResult.Success( $"Banned {who}{state.Network.Where( record.Id )} {SuperuserHostState.Until( record )}: {reason} (ID {record.ShortId})" );
 		}
 

@@ -14,6 +14,7 @@ public sealed class SuperuserPropProtectionState
 	const int ConnectedBodies = 128;
 	const int ConnectedJoints = 256;
 	const float DepartureSeconds = 1f;
+	const float AbsentSeconds = 10f;
 	const float AimSeconds = 0.1f;
 	const float AimDistance = 8192f;
 	const float NoticeSeconds = 3f;
@@ -39,6 +40,7 @@ public sealed class SuperuserPropProtectionState
 	List<GameObject> _connected = new List<GameObject>();
 	HashSet<Guid> _visited = new HashSet<Guid>();
 	float _departedAt = -100f;
+	float _absentAt;
 	float _aimedAt = -100f;
 	double _relieveAt;
 	bool _unexplained;
@@ -322,10 +324,11 @@ public sealed class SuperuserPropProtectionState
 		foreach ( var record in Props.OwnedBy( id ) ) Loans.Left( record );
 	}
 
-	// At start: owners who left while the module was off start their grace period now (joins and leaves come as
-	// events from then on)
+	// Owners who aren't here and whose leaving we never heard of (the module was off, or a prop of theirs turned up
+	// after they left) start their grace period now
 	void NoteAbsentOwners()
 	{
+		_absentAt = RealTime.Now;
 		Props.Owners( _owners );
 		foreach ( var id in _owners )
 		{
@@ -339,6 +342,7 @@ public sealed class SuperuserPropProtectionState
 	void CleanDeparted()
 	{
 		if ( Props.Cleaning ) return;
+		if ( RealTime.Now - _absentAt >= AbsentSeconds ) NoteAbsentOwners();
 		if ( Settings.AfterLeave == SBPropPolicy.AfterLeaveUnlock )
 		{
 			foreach ( var id in Departures.TakeDue( Now(), Settings.CleanupSeconds ) )

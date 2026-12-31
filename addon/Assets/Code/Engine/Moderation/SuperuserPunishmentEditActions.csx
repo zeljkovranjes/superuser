@@ -190,7 +190,7 @@ public static class SuperuserPunishmentEditActions
 			var id = SuperuserHostState.PlayerId( connection );
 			var ban = connection.IsHost ? null : state.BanFor( adapter, connection, id );
 			if ( ban is null ) continue;
-			connection.Kick( state.BanText( ban, ban.Target != id ) );
+			state.Kick( host, connection, state.BanText( ban, ban.Target != id ) );
 			kicked++;
 		}
 

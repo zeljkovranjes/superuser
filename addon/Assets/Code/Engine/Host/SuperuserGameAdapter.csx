@@ -39,6 +39,14 @@ public class SuperuserGameAdapter : Component
 	{
 	}
 
+	/// <summary>
+	/// On the host: removes everything the player with this Steam ID spawned, as far as the game still knows it is theirs
+	/// once they have left. <paramref name="occupied"/>: also what somebody else sits in, after putting them out of it.
+	/// </summary>
+	public virtual void ClearPlayer( string steamId, bool occupied )
+	{
+	}
+
 	/// <summary>Whether this game can stop a player's voice reaching everyone.</summary>
 	public virtual bool CanGag() => false;
 

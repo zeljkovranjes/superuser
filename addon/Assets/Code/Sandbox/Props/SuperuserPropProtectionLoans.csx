@@ -180,6 +180,17 @@ public sealed class SuperuserPropProtectionLoans
 		return front;
 	}
 
+	/// <summary>One of ours (see <see cref="InFront"/>), which says who has access and not whose object it is.</summary>
+	public static bool IsFront( Ownable claim ) => (claim.Flags & ComponentFlags.NotCloned) != (ComponentFlags)0;
+
+	/// <summary>The object's own claim, never one of ours in front of it; null when it has none.</summary>
+	public static Ownable Own( GameObject target )
+	{
+		foreach ( var claim in target.Components.GetAll<Ownable>( FindMode.EverythingInSelf ) )
+			if ( !IsFront( claim ) ) return claim;
+		return null;
+	}
+
 	void End( SuperuserPropProtectionLoan loan )
 	{
 		_loans.Remove( loan.Target.Id );

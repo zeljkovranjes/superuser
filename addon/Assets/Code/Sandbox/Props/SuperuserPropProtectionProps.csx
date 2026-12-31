@@ -40,6 +40,7 @@ public sealed class SuperuserPropProtectionProps
 	// Keep the original record and owner, not just a GUID that a save could reuse.
 	List<SuperuserPropProtectionProp> _pending = new List<SuperuserPropProtectionProp>();
 	List<string> _pendingOwners = new List<string>();
+	List<string> _removals = new List<string>();
 	Dictionary<string, bool> _allowed = new Dictionary<string, bool>();
 	Connection _caller;
 	Connection _freezeTarget;
@@ -387,7 +388,7 @@ public sealed class SuperuserPropProtectionProps
 
 	void Stop( SuperuserPropProtectionProp record, bool invalid )
 	{
-		if ( !Safe( record ) ) return;
+		if ( !Safe( record, false ) ) return;
 		foreach ( var body in record.Root.Components.GetAll<Rigidbody>( FindMode.EnabledInSelfAndDescendants ) )
 		{
 			if ( !body.MotionEnabled || body.GameObject.Tags.Has( "physgun_unfreezable" ) ) continue;
@@ -461,27 +462,43 @@ public sealed class SuperuserPropProtectionProps
 		return true;
 	}
 
-	// A seated player or another tracked object may have become a child since the command.
-	bool Safe( SuperuserPropProtectionProp record )
+	// A seated player or another tracked object may have become a child since the command. With occupied, players in it
+	// (who get out first) and what they carry don't count.
+	bool Safe( SuperuserPropProtectionProp record, bool occupied )
 	{
 		var root = record.Root;
 		if ( (root.Flags & (GameObjectFlags.Hidden | GameObjectFlags.DontDestroyOnLoad)) != (GameObjectFlags)0 ) return false;
-		if ( root.Components.Get<Player>( FindMode.EverythingInSelfAndDescendants ) is not null
-			|| root.Components.Get<PlayerData>( FindMode.EverythingInSelfAndDescendants ) is not null
+		var seated = root.Components.Get<Player>( FindMode.EverythingInSelfAndDescendants ) is not null;
+		if ( (seated && !occupied) || root.Components.Get<PlayerData>( FindMode.EverythingInSelfAndDescendants ) is not null
 			|| root.Components.Get<MapInstance>( FindMode.EverythingInSelfAndDescendants ) is not null ) return false;
 		foreach ( var go in root.GetAllObjects( false ) )
 		{
+			if ( seated && go.Components.GetInAncestorsOrSelf<Player>( true ) is not null ) continue;
 			if ( go.Id != record.Id && _byId.ContainsKey( go.Id ) ) return false;
-			var ownable = go.Components.Get<Ownable>( FindMode.EverythingInSelf );
+			// While its owner is away, or it is lent, the first claim on it is the host's or the borrower's
+			var ownable = SuperuserPropProtectionLoans.Own( go );
 			var current = ownable is null ? null : ownable.Owner;
 			if ( current is not null && current.SteamId.ToString() != record.Owner ) return false;
 		}
 		return true;
 	}
 
+	/// <summary>Removes everything this player owns, after the cleanup that is running now if there is one.</summary>
+	public void RemoveSoon( string owner )
+	{
+		if ( CountOwnedBy( owner ) > 0 && !_removals.Contains( owner ) ) _removals.Add( owner );
+	}
+
 	public void StepCleanup( SuperuserPropProtectionState state )
 	{
-		if ( !Cleaning || !SuperuserHost.IsHostMachine() ) return;
+		if ( !SuperuserHost.IsHostMachine() ) return;
+		if ( !Cleaning && _removals.Count > 0 )
+		{
+			var owner = _removals[0];
+			_removals.RemoveAt( 0 );
+			QueueCleanup( null, "owner", owner, $"player {owner} was kicked or banned" );
+		}
+		if ( !Cleaning ) return;
 		// New settings start with a fresh reading, so this also stops when the guard is changed or switched off
 		if ( _relieving && !state.Settings.Lagging )
 		{
@@ -508,6 +525,9 @@ public sealed class SuperuserPropProtectionProps
 
 		_allowed.Clear();
 		var removed = 0;
+		// Only for owners who are gone: nobody is put out of a car because staff clean up by hand or the server lags
+		var host = _caller is null && !_relieving ? SuperuserHost.Find( Game.ActiveScene ) : null;
+		var eject = host is not null && host.State is not null && host.State.Settings.Registry.Value( SuperuserCoreSettings.RemoveOccupied ) == "true";
 		for ( var i = 0; i < CleanupPerFrame && Cleaning; i++ )
 		{
 			var index = _pending.Count - 1;
@@ -521,7 +541,8 @@ public sealed class SuperuserPropProtectionProps
 				if ( !_allowed.ContainsKey( owner ) ) _allowed[owner] = MayClean( _caller, owner, true );
 				if ( !_allowed[owner] || !Matches( record, _category, _source ) ) continue;
 			}
-			if ( !Safe( record ) || _relieving && !freeze && !Removable( record ) ) continue;
+			if ( !Safe( record, eject ) || _relieving && !freeze && !Removable( record ) ) continue;
+			if ( eject && !SBGameProps.Vacant( record.Root, null, true ) ) continue;
 			if ( freeze )
 			{
 				if ( Freeze( record ) ) _changed++;
@@ -539,7 +560,12 @@ public sealed class SuperuserPropProtectionProps
 			Activity.Removed( SuperuserPropProtectionState.Now(), removed );
 		}
 		if ( Cleaning ) return;
-		if ( departed ) state.Departures.Returned( _source );
+		if ( departed )
+		{
+			// Something that couldn't go now (somebody sits in it) gets another grace period
+			if ( CountOwnedBy( _source ) > 0 ) state.Departures.Left( _source, SuperuserPropProtectionState.Now() );
+			else state.Departures.Returned( _source );
+		}
 		FinishCleanup( false );
 	}
 
@@ -649,6 +675,7 @@ public sealed class SuperuserPropProtectionProps
 	/// <summary>Gives every shield back its health and takes off our tags (the module stopping).</summary>
 	public void ReleaseAll()
 	{
+		_removals.Clear();
 		foreach ( var record in _all )
 		{
 			Unshield( record );

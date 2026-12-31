@@ -4,7 +4,7 @@
 /// modules, and vanished staff are hidden from Sandbox's scoreboard and kept from shooting, using, dropping, spraying
 /// or dying on their own machine. Lives on Superuser's object, so it exists on every machine.
 /// </summary>
-public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConnectionEvents, Global.ISpawnEvents, IToolActionEvents, Global.IAdminEvents, Global.IPlayerEvents, Global.IExplosionEvents, Component.IDamageable.IEvents, Component.INetworkListener, IHudEvents, IMenuBarEvent
+public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConnectionEvents, Global.ISpawnEvents, IToolActionEvents, Global.IAdminEvents, Global.IPlayerEvents, Global.IExplosionEvents, Component.IDamageable.IEvents, Component.INetworkListener, IHudEvents, IMenuBarEvent, ICleanupEvents
 {
 	const float WatchSeconds = 1f;
 	const int MaximumGagged = 256;
@@ -18,6 +18,7 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 	SBGameNoclip _noclip = new SBGameNoclip();
 	SBRankLimits _limits = new SBRankLimits();
 	SBGameWeld _weld;
+	SuperuserSandboxRestored _restored = new SuperuserSandboxRestored();
 	string _registeredTools;
 	float _nextTools;
 	SuperuserSandboxScoreboard _scoreboard = new SuperuserSandboxScoreboard();
@@ -92,7 +93,46 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 	public override bool ProfileNpc( GameObject root ) => root.Components.Get<Sandbox.Npcs.BaseNpc>() is not null;
 	public override bool ProfileProp( GameObject root ) => root.Components.Get<Prop>() is not null || root.Components.Get<BuilderProp>() is not null;
 	public override Connection ProfileOwner( GameObject root ) => Props.RecordedOwner( root );
-	public override SuperuserCommandResult ProfileChange( SuperuserHostState state, SUPerfJob job ) => Props.ProfileChange( Scene, state, job );
+	public override SuperuserCommandResult ProfileChange( SuperuserHostState state, SUPerfJob job )
+	{
+		var result = Props.ProfileChange( Scene, state, job );
+		if ( result is null || (job.Verb != "ragdolls" && job.Verb != "clearEffects") || (result.Outcome != "success" && result.Outcome != "nochange") ) return result;
+		ClearCorpses( job.Target.Kind == "player" ? job.Target.Player.Id : Guid.Empty );
+		return SuperuserCommandResult.Success( "Dead players' ragdolls were cleared too. Protected objects were skipped." );
+	}
+
+	/// <summary>Every machine makes a dead player's ragdoll for itself, so each one has to take its own away. An empty id takes everyone's.</summary>
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void ClearCorpses( Guid player )
+	{
+		if ( !FromHost() ) return;
+		foreach ( var corpse in Scene.GetAllComponents<DeathCameraTarget>().ToList() )
+			if ( player == Guid.Empty || (corpse.Connection is not null && corpse.Connection.Id == player) ) corpse.GameObject.Destroy();
+	}
+
+	// Sandbox knows an owner only while they are connected. Prop protection also remembers those who left.
+	public override void ClearPlayer( string steamId, bool occupied )
+	{
+		var player = SuperuserPropProtectionState.Online( steamId );
+		if ( player is not null )
+		{
+			SBGameProps.ClearAll( Scene, player, occupied );
+			ClearCorpses( player.Id );
+			return;
+		}
+		var net = SuperuserPropProtectionNet.Find( Scene );
+		if ( net is not null && net.IsRunning ) net.State.Props.RemoveSoon( steamId );
+	}
+
+	public void OnCleaningUp( CleanupEvent e )
+	{
+		if ( e.Client is null && SuperuserHost.IsHostMachine() ) _restored.Before( Scene );
+	}
+
+	public void OnCleanup( int removedObjects, int restoredObjects )
+	{
+		if ( SuperuserHost.IsHostMachine() ) _restored.After( Scene );
+	}
 
 	public override SBRosterGame ScriptRoster() => _scoreboard;
 	public override SBHudReadout ScriptHud() => new SBHudSandbox();
@@ -586,7 +626,15 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 	// Superuser's own change only marks that Sandbox took it (set audits it).
 	public void OnAdminActionDone( AdminActionEvent e )
 	{
+		if ( e.Action == AdminAction.Kick || e.Action == AdminAction.Ban )
+		{
+			var host = SuperuserHost.Find( Scene );
+			if ( host is not null && host.State is not null && host.State.IsReady ) host.State.ClearProps( host, e.SteamId.ToString() );
+			return;
+		}
 		if ( e.Action != AdminAction.ChangeSetting ) return;
+		// Sandbox only stops keeping the next ones: those already kept would stay until a cleanup
+		if ( e.Setting == "sandbox.keepcorpses.players" && !ServerSettings.KeepPlayerCorpses ) ClearCorpses( Guid.Empty );
 		_settings.Text = null;
 		SuperuserSandboxSettings.Saw( _settings, e.Setting, e.Value );
 		if ( _settings.Applying is not null && _settings.Applying == e.Setting )

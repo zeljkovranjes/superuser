@@ -203,7 +203,7 @@ public sealed class SuperuserEvasionHost
 		var connection = state.FindPlayer( join.SteamId );
 		var kick = result.Tier == SuperuserEvasionTier.Action && result.Action == SuperuserEvasionAction.Kick && connection is not null && !connection.IsHost;
 		var held = kick && KickedLately( join.SteamId );
-		var kicked = held ? " Not kicked again: kicked less than an hour ago." : kick ? Kick( state, connection, join ) : "";
+		var kicked = held ? " Not kicked again: kicked less than an hour ago." : kick ? Kick( state, host, connection, join ) : "";
 		if ( kick && !held ) Kicked( join.SteamId );
 		Alert( state, host, join, result, kicked, kick && !held );
 	}
@@ -231,7 +231,7 @@ public sealed class SuperuserEvasionHost
 	}
 
 	// Journaled as the server's kick, then the player goes; a kick that couldn't be recorded still happens
-	static string Kick( SuperuserHostState state, Connection connection, SuperuserEvasionJoin join )
+	static string Kick( SuperuserHostState state, SuperuserHost host, Connection connection, SuperuserEvasionJoin join )
 	{
 		SuperuserCommandResult refused;
 		try
@@ -245,7 +245,7 @@ public sealed class SuperuserEvasionHost
 			refused = SuperuserCommandResult.Refused( "failed", e.Message );
 		}
 
-		connection.Kick( KickReason );
+		state.Kick( host, connection, KickReason );
 		return refused is null ? " Kicked." : $" Kicked (not recorded in their history: {refused.Message}).";
 	}
 

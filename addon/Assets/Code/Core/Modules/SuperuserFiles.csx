@@ -930,6 +930,7 @@ sandbox/superusersandboxadapter
 sandbox/superusersandboxboot
 sandbox/superusersandboxgrabhook
 sandbox/superusersandboxgrabs
+sandbox/superusersandboxrestored
 sandbox/superusersandboxscoreboard
 sandbox/superusersandboxsetting
 sandbox/superusersandboxsettings

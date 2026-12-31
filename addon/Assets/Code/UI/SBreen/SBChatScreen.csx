@@ -9,6 +9,8 @@ public sealed class SBChatScreen : PanelComponent
 		holder.Name = "Superuser Chat";
 		holder.Flags = holder.Flags | GameObjectFlags.NotSaved | GameObjectFlags.NotNetworked;
 		holder.NetworkMode = NetworkMode.Never;
+		// Sandbox's map cleanup would remove it otherwise, with every message in it
+		Superuser.Own( holder );
 		holder.Components.Create<ScreenPanel>().ZIndex = SBChatLayout.Layer;
 		return holder.Components.Create<SBChatScreen>();
 	}

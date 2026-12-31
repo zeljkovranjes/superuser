@@ -448,7 +448,7 @@ public sealed class SuperuserHostState
 			var text = BanText( ban, ban.Target != id );
 			AuditRefusal( "join|" + id, id, connection.DisplayName, "join", ban.Target != id ? ban.Id : "", new List<string> { id }, text );
 			Evasion.Refused( this, connection, id );
-			connection.Kick( text );
+			Kick( host, connection, text );
 			return;
 		}
 
@@ -1201,6 +1201,23 @@ public sealed class SuperuserHostState
 		var id = PlayerId( caller );
 		if ( id is null ) return;
 		AuditThrottled( "malformed|" + id, id, caller.DisplayName, "request", "", null, "invalid", "Malformed request: " + problem + "." );
+	}
+
+	/// <summary>Every kick goes through here. Their props go first: a game may forget whose they are once the player is gone.</summary>
+	public void Kick( SuperuserHost host, Connection connection, string reason )
+	{
+		try { ClearProps( host, PlayerId( connection ) ); }
+		finally { connection.Kick( reason ); }
+	}
+
+	/// <summary>For a player who is kicked or banned, here or not: removes what they spawned when <see cref="SuperuserCoreSettings.RemoveProps"/> is on.</summary>
+	public void ClearProps( SuperuserHost host, string steamId )
+	{
+		if ( steamId is null || host is null || host.Adapter is null || Settings.Registry.Value( SuperuserCoreSettings.RemoveProps ) != "true" ) return;
+		// The player whose machine this is can't be kicked, so they stay and keep their things
+		var online = FindPlayer( steamId );
+		if ( online is not null && online.IsHost ) return;
+		host.Adapter.ClearPlayer( steamId, Settings.Registry.Value( SuperuserCoreSettings.RemoveOccupied ) == "true" );
 	}
 
 	/// <summary>Someone is joining (the game's adapter asks before they load in): why they are turned away, or null.</summary>

@@ -33,7 +33,7 @@ public sealed class SBGameProps
 	public Connection RecordedOwner( GameObject root )
 	{
 		if ( !_spawned.ContainsKey( root.Id ) ) return null;
-		var claim = root.Components.Get<Ownable>( FindMode.EverythingInSelf );
+		var claim = SuperuserPropProtectionLoans.Own( root );
 		return claim is not null && claim.Owner is not null && claim.Owner.Id == _spawned[root.Id] ? claim.Owner : null;
 	}
 
@@ -124,6 +124,7 @@ public sealed class SBGameProps
 			foreach ( var claim in scene.GetAllComponents<Ownable>() )
 			{
 				if ( ++scanned > ScanLimit ) break;
+				if ( SuperuserPropProtectionLoans.IsFront( claim ) ) continue;
 				var owner = claim.Owner;
 				if ( owner is null || !Eligible( claim.GameObject, owner.Id ) ) continue;
 				var id = owner.Id;
@@ -165,6 +166,7 @@ public sealed class SBGameProps
 		foreach ( var claim in scene.GetAllComponents<Ownable>() )
 		{
 			if ( ++scanned > ScanLimit ) break;
+			if ( SuperuserPropProtectionLoans.IsFront( claim ) ) continue;
 			var item = claim.GameObject;
 			if ( !_spawned.ContainsKey( item.Id ) || _spawned[item.Id] != player.Id || held.Contains( item.Id ) ) continue;
 			if ( !Eligible( item, player.Id ) || item.Tags.Has( "physgun_unfreezable" ) ) continue;
@@ -207,13 +209,48 @@ public sealed class SBGameProps
 		if ( item.Children.Count != 0 && (!effects || !BoneTree( item )) ) return false;
 		if ( !item.Tags.Has( "removable" ) || item.Tags.Has( "world" ) || (Networking.IsActive && !item.Network.Active) ) return false;
 		if ( (item.Flags & (GameObjectFlags.Hidden | GameObjectFlags.DontDestroyOnLoad)) != (GameObjectFlags)0 ) return false;
-		var claim = item.Components.Get<Ownable>( FindMode.EverythingInSelf );
+		var claim = SuperuserPropProtectionLoans.Own( item );
 		if ( claim is null || claim.Owner is null || claim.Owner.Id != player ) return false;
 		if ( !effects && item.Components.Get<Prop>() is null && item.Components.Get<BuilderProp>() is null ) return false;
 		return !item.Tags.Has( "npc" ) && item.Components.Get<Player>( FindMode.EverythingInSelf ) is null
 			&& item.Components.Get<PlayerData>( FindMode.EverythingInSelf ) is null && item.Components.Get<MapInstance>( FindMode.EverythingInSelf ) is null
 			&& item.Components.Get<DrivenProp>( FindMode.EverythingInSelf ) is null && item.Components.Get<FourWheelVehicle>( FindMode.EverythingInSelf ) is null
 			&& item.Components.Get<Sandbox.Npcs.BaseNpc>( FindMode.EverythingInSelf ) is null && item.Components.Get<BaseCombatWeapon>( FindMode.EverythingInSelf ) is null;
+	}
+
+	/// <summary>
+	/// Everything under this player's name, as in Sandbox's own cleanup of one player. What somebody else sits in stays,
+	/// or with <paramref name="occupied"/> they are put out of it first.
+	/// </summary>
+	public static void ClearAll( Scene scene, Connection player, bool occupied )
+	{
+		var owned = new List<GameObject>();
+		foreach ( var claim in scene.Components.GetAll<Ownable>( FindMode.EverythingInSelfAndDescendants ) )
+		{
+			if ( SuperuserPropProtectionLoans.IsFront( claim ) || claim.Owner is null || claim.Owner.Id != player.Id ) continue;
+			var up = FindMode.Enabled | FindMode.Disabled | FindMode.InSelf | FindMode.InAncestors;
+			if ( claim.GameObject.Components.Get<Player>( up ) is null && claim.GameObject.Components.Get<PlayerData>( up ) is null ) owned.Add( claim.GameObject );
+		}
+		var review = new CleanupEvent { Client = player, Objects = owned };
+		scene.RunEvent<ICleanupEvents>( listener => listener.OnCleaningUp( review ) );
+		if ( review.Cancelled ) return;
+		// A part of something already gone went with it
+		foreach ( var item in review.Objects )
+			if ( item.IsValid() && !item.IsDestroyed && Vacant( item, player, occupied ) ) item.Destroy();
+	}
+
+	/// <summary>Whether nobody but <paramref name="besides"/> (null for no exception) is in this object, after putting them out of their seats when <paramref name="eject"/> is set.</summary>
+	public static bool Vacant( GameObject item, Connection besides, bool eject )
+	{
+		foreach ( var player in item.Components.GetAll<Player>( FindMode.EverythingInSelfAndDescendants ).ToList() )
+		{
+			if ( besides is not null && player.Network.Owner is not null && player.Network.Owner.Id == besides.Id ) continue;
+			var seat = eject ? player.Components.GetInAncestorsOrSelf<BaseChair>() : null;
+			if ( seat is null ) return false;
+			seat.Eject( player.Controller );
+			if ( player.GameObject.Root.Id == item.Root.Id ) return false;
+		}
+		return true;
 	}
 
 	public static SuperuserCommandResult Clear( Scene scene, Connection player )
@@ -223,7 +260,7 @@ public sealed class SBGameProps
 		foreach ( var claim in scene.GetAllComponents<Ownable>() )
 		{
 			if ( ++scanned > ScanLimit ) break;
-			if ( claim.Owner is null || claim.Owner.Id != player.Id || !Eligible( claim.GameObject, player.Id ) ) continue;
+			if ( SuperuserPropProtectionLoans.IsFront( claim ) || claim.Owner is null || claim.Owner.Id != player.Id || !Eligible( claim.GameObject, player.Id ) ) continue;
 			candidates.Add( claim.GameObject );
 			if ( candidates.Count == Batch ) break;
 		}

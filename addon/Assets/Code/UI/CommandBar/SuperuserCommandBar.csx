@@ -41,6 +41,8 @@ public sealed class SuperuserCommandBar : PanelComponent
 		holder.Name = ObjectName;
 		holder.Flags = holder.Flags | GameObjectFlags.NotSaved | GameObjectFlags.NotNetworked;
 		holder.NetworkMode = NetworkMode.Never;
+		// Sandbox's map cleanup would remove it otherwise
+		Superuser.Own( holder );
 		var screen = holder.Components.Create<ScreenPanel>();
 		screen.ZIndex = 210;
 		holder.Components.Create<SuperuserCommandBar>();

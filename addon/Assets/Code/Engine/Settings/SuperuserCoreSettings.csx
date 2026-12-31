@@ -25,6 +25,12 @@ public static class SuperuserCoreSettings
 	public const string CommandBar = "moderation.command_bar";
 	public const string InstantBulk = "moderation.instant_bulk";
 
+	/// <summary>Whether a kick or ban also removes what the player spawned.</summary>
+	public const string RemoveProps = "moderation.remove_props";
+
+	/// <summary>Whether removing the props of someone kicked, banned or gone includes cars and seats other players are in.</summary>
+	public const string RemoveOccupied = "moderation.remove_occupied";
+
 	/// <summary>Days of audit and activity history kept, including public chat.</summary>
 	public const string AuditRetention = "audit.retention_days";
 
@@ -95,6 +101,12 @@ public static class SuperuserCoreSettings
 		var instant = new SuperuserSettingDefinition( ModerationModule, InstantBulk, "bool", "false", 0, 0, "", "Moderation", SuperuserSettingDefinition.SharedSection,
 			"Run bulk commands immediately", "Skip the preview and code for authorized staff, including for kicks and prop cleanup. Use a rank override to limit this to trusted ranks. Permissions and immunity still apply.", false ).ForOwners();
 		state.Settings.Registry.Declare( instant, state.Data.Settings );
+		var props = new SuperuserSettingDefinition( ModerationModule, RemoveProps, "bool", "false", 0, 0, "", "Moderation", SuperuserSettingDefinition.SharedSection,
+			"Remove props on kick or ban", "Remove everything a player spawned as soon as they are kicked or banned. When off, their props stay until the usual cleanup for players who left.", false ).ForOwners();
+		state.Settings.Registry.Declare( props, state.Data.Settings );
+		var occupied = new SuperuserSettingDefinition( ModerationModule, RemoveOccupied, "bool", "false", 0, 0, "", "Moderation", SuperuserSettingDefinition.SharedSection,
+			"Also remove cars with people inside", "Applies when the props of a kicked, banned or departed player are removed. Anyone inside is put out first. When off, a car stays while somebody else is in it.", false ).ForOwners();
+		state.Settings.Registry.Declare( occupied, state.Data.Settings );
 		state.Settings.Registry.Declare( SBTrustedList.Definition(), state.Data.Settings );
 		SBOverrides.Declare( state );
 		var chat = new SuperuserSettingDefinition( AlertsModule, AlertsChat, "bool", "true", 0, 0, "", "Alerts", SuperuserSettingDefinition.SharedSection,
