@@ -6,25 +6,15 @@
 	.commands-bar-name { font-family: $font-body; font-size: $fs-kbd; color: $text-2; white-space: nowrap; }
 	.ui-nav .menu-key-field { width: 108px; height: 26px; font-size: $fs-kbd; }
 
-	// Only the chips wrap. A long registry remains wheel-accessible without displacing the table.
 	.commands-bar
 	{
 		flex-shrink: 0;
-		align-items: flex-start;
+		align-items: center;
 		min-width: 0;
 		gap: $s-2;
 		.hidden { display: none; }
 	}
-	.commands-filters
-	{
-		flex-grow: 1;
-		flex-basis: 0;
-		min-width: 0;
-		max-height: 112px;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: $s-2;
-	}
+	.commands-picker { width: 200px; flex-shrink: 0; }
 
 	.superuser-table.dense
 	{
@@ -95,5 +85,4 @@
 			.commands-syntax { gap: 2px; }
 		}
 	}
-	&.short .commands-filters { max-height: 72px; }
 }

@@ -231,6 +231,7 @@ public static class SuperuserLocaleDe
 		d["Open"] = "Öffnen";
 		d["Copy"] = "Kopieren";
 		d["Clear"] = "Leeren";
+		d["All categories"] = "Alle Kategorien";
 		d["Clear filters"] = "Filter zurücksetzen";
 		d["Export"] = "Exportieren";
 		d["Import"] = "Importieren";

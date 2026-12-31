@@ -231,6 +231,7 @@ public static class SuperuserLocaleZhCn
 		d["Open"] = "打开";
 		d["Copy"] = "复制";
 		d["Clear"] = "清空";
+		d["All categories"] = "所有分类";
 		d["Clear filters"] = "清除筛选";
 		d["Export"] = "导出";
 		d["Import"] = "导入";

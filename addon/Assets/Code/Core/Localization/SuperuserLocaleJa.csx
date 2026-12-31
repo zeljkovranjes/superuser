@@ -231,6 +231,7 @@ public static class SuperuserLocaleJa
 		d["Open"] = "開く";
 		d["Copy"] = "コピー";
 		d["Clear"] = "クリア";
+		d["All categories"] = "すべてのカテゴリ";
 		d["Clear filters"] = "フィルターをクリア";
 		d["Export"] = "エクスポート";
 		d["Import"] = "インポート";

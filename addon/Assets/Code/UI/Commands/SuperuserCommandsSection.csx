@@ -10,7 +10,7 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 	SuperuserMenuData _data;
 	SuperuserSegmented _tabs;
 	SuperuserTextField _search;
-	Sandbox.UI.Panel _filters;
+	SuperuserDropdown _category;
 	SuperuserButton _clear;
 	SuperuserButton _reset;
 	SuperuserTable _table;
@@ -22,8 +22,7 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 	Dictionary<string, SuperuserCommandDescriptor> _commands = new Dictionary<string, SuperuserCommandDescriptor>();
 	Dictionary<string, string> _searchText = new Dictionary<string, string>();
 	Dictionary<string, string> _modules = new Dictionary<string, string>();
-	Dictionary<string, SuperuserButton> _chips = new Dictionary<string, SuperuserButton>();
-	HashSet<string> _categories = new HashSet<string>();
+	Dictionary<string, string> _groups = new Dictionary<string, string>();
 	HashSet<string> _pinned = new HashSet<string>();
 	List<SuperuserTableRow> _catalog = new List<SuperuserTableRow>();
 	List<SuperuserTableRow> _shown = new List<SuperuserTableRow>();
@@ -65,7 +64,10 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 		_search.AddClass( "ui-page-search" );
 		System.Func<string, bool> keys = SearchKey;
 		_search.Keys = keys;
-		_filters = bar.AddChild<Sandbox.UI.Panel>( "commands-filters superuser-scroll" );
+		_category = bar.AddChild( new SuperuserDropdown() );
+		_category.AddClass( "commands-picker" );
+		System.Action<string> narrow = group => { Apply( true ); };
+		_category.Changed = narrow;
 		System.Action clear = Clear;
 		_clear = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Clear filters" ), "ghost", clear ) );
 		_clear.AddClass( "hidden" );
@@ -138,7 +140,7 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 			if ( _commands.ContainsKey( name ) != SuperuserMenuCommandPages.Allowed( _data, command ) ) return true;
 			if ( !_commands.ContainsKey( name ) ) continue;
 			var module = _data.CommandInfo( name ).Module;
-			if ( _modules[name] != module || (module != "" && _chips[module].Text != SuperuserMenuCommandPages.GroupTitle( _data, name )) ) return true;
+			if ( _modules[name] != module || (module != "" && _groups[module] != SuperuserMenuCommandPages.GroupTitle( _data, name )) ) return true;
 		}
 		return false;
 	}
@@ -153,8 +155,9 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 		_catalog.Clear();
 		_searchText.Clear();
 		_pinned.Clear();
-		_filters.DeleteChildren( true );
-		_chips.Clear();
+		_groups.Clear();
+		_category.ClearChoices();
+		_category.Add( "", SuperuserLocale.Text( "All categories" ) );
 		foreach ( var command in SuperuserMenuCommandPages.Ordered( _data, "" ) )
 		{
 			var name = command.Name;
@@ -165,7 +168,7 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 			if ( old.ContainsKey( name ) && _modules[name] == module && SameCommand( old[name], command ) ) old.Remove( name );
 			_modules[name] = module;
 			var group = Group( name );
-			if ( !_chips.ContainsKey( group ) ) AddChip( group, name );
+			if ( !_groups.ContainsKey( group ) ) AddGroup( group, name );
 			_catalog.Add( Row( command, name ) );
 		}
 		// Never re-interpret a saved target or an old draft as arguments for a replacement command.
@@ -180,7 +183,7 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 			if ( old.ContainsKey( name ) ) ForgetRecent( i );
 			else _recent[i] = Row( _commands[name], _recent[i].Key );
 		}
-		_categories.IntersectWith( _chips.Keys );
+		if ( !_groups.ContainsKey( _category.Value ) ) _category.Set( "", false );
 		Apply( false );
 		if ( _catalog.Count == 0 ) return;
 		if ( _pending == "" && _last != "" ) Reveal( _last );
@@ -201,18 +204,12 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 	// Module ids come from the registry. Core commands use the same categories as their audit rows.
 	string Group( string name ) => _modules[name] == "" ? ":" + SuperuserLogsRows.Category( "audit", name ) : _modules[name];
 
-	void AddChip( string group, string name )
+	void AddGroup( string group, string name )
 	{
 		var label = group == ":moderation" ? SuperuserLocale.Text( "Moderation" ) : group == ":permissions" ? SuperuserLocale.Text( "Permissions" )
 			: group == ":config" ? SuperuserLocale.Text( "Configuration" ) : SuperuserMenuCommandPages.GroupTitle( _data, name );
-		System.Action click = () => { Toggle( group ); };
-		_chips[group] = SuperuserFilterChip.Add( _filters, label, "", click );
-	}
-
-	void Toggle( string group )
-	{
-		if ( !_categories.Add( group ) ) _categories.Remove( group );
-		Apply( true );
+		_groups[group] = label;
+		_category.Add( group, label );
 	}
 
 	SuperuserTableRow Row( SuperuserCommandDescriptor command, string key )
@@ -221,7 +218,7 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 		row.Key = key;
 		row.Cells.Add( command.Syntax() );
 		row.Cells.Add( command.Description );
-		row.Cells.Add( _chips[Group( command.Name )].Text );
+		row.Cells.Add( _groups[Group( command.Name )] );
 		row.Cells.Add( "" );
 		return row;
 	}
@@ -237,9 +234,8 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 	{
 		_typed = _search.Text ?? "";
 		var query = Unprefix( _typed ).ToLowerInvariant();
-		var filtered = query != "" || _categories.Count > 0;
+		var filtered = query != "" || _category.Value != "";
 		_clear.SetClass( "hidden", !filtered );
-		foreach ( var id in _chips.Keys ) SuperuserFilterChip.SetActive( _chips[id], _categories.Contains( id ) );
 		_shown.Clear();
 		var source = _tabs.Value == "recent" ? _recent : _catalog;
 		foreach ( var row in source )
@@ -247,7 +243,7 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 			var name = Name( row.Key );
 			var pinned = _pinned.Contains( name );
 			if ( _tabs.Value == "pinned" && !pinned ) continue;
-			if ( _categories.Count > 0 && !_categories.Contains( Group( name ) ) ) continue;
+			if ( _category.Value != "" && _category.Value != Group( name ) ) continue;
 			if ( query != "" && !_searchText[name].Contains( query ) ) continue;
 			row.Cells[3] = pinned ? "pin" : "";
 			_shown.Add( row );
@@ -267,7 +263,7 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 	void Clear()
 	{
 		_search.Text = "";
-		_categories.Clear();
+		_category.Set( "", false );
 		Apply( true );
 	}
 
@@ -280,7 +276,7 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 	public override bool Back()
 	{
 		if ( _form is not null && _form.IsOpen ) { CloseRunner(); return true; }
-		if ( string.IsNullOrEmpty( _search.Text ) && _categories.Count == 0 ) return false;
+		if ( string.IsNullOrEmpty( _search.Text ) && _category.Value == "" ) return false;
 		Clear();
 		return true;
 	}
@@ -322,7 +318,12 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 	{
 		var cell = new Sandbox.UI.Panel();
 		cell.AddClass( "commands-category" );
-		System.Action choose = () => { if ( view.Key != "" ) Toggle( Group( Name( view.Key ) ) ); };
+		System.Action choose = () =>
+		{
+			if ( view.Key == "" ) return;
+			var group = Group( Name( view.Key ) );
+			_category.Set( _category.Value == group ? "" : group, true );
+		};
 		var external = SuperuserAddonMark.Icon( cell, "" );
 		var tag = SuperuserTagPill.Add( cell, "", "", choose );
 		System.Action<SuperuserTableRow> bind = row =>
