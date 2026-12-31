@@ -40,7 +40,9 @@ public sealed class SuperuserCodeEditor : Sandbox.UI.Panel
 	bool _highlightOwed;
 	bool _restyle;
 	int[] _classes = new int[0];
-	int _lines = -1;
+	int _first = -1;
+	int _end = -1;
+	string _window;
 	int _lastCaret = -1;
 	int _bracketA = -1;
 	int _bracketB = -1;
@@ -51,10 +53,14 @@ public sealed class SuperuserCodeEditor : Sandbox.UI.Panel
 	bool _canUndo;
 	bool _canRedo;
 	float _numbersTop = float.NaN;
+	float _measuredScale;
 	int _sizeShown = -1;
 
 	/// <summary>The language's colours: a class per character of a text (0 plain, up to <see cref="SuperuserCodeEntry.ClassCount"/> less one). Null: plain text.</summary>
 	public System.Func<string, int[]> Highlight { get; set; }
+
+	/// <summary>For languages that can resume at a line boundary: document, start, length.</summary>
+	public System.Func<string, int, int, int[]> HighlightWindow { get; set; }
 
 	/// <summary>The first mistake in a text, or null: underlined and shown in the footer. Null: nothing is checked.</summary>
 	public System.Func<string, SuperuserCodeProblem> Check { get; set; }
@@ -84,6 +90,7 @@ public sealed class SuperuserCodeEditor : Sandbox.UI.Panel
 		_code = body.AddChild( new SuperuserCodeEntry() );
 		_code.AddClass( "code" );
 		_code.MakeCode();
+		_code.WindowLines();
 		_code.MostLength = mostLength;
 		System.Func<string, bool> keys = CodeKey;
 		_code.Keys = keys;
@@ -135,11 +142,10 @@ public sealed class SuperuserCodeEditor : Sandbox.UI.Panel
 		_code.ScrollOffset = Vector2.Zero;
 		_source = _code.Source;
 		_savedSource = _source;
-		_lines = -1;
+		_pending = false;
 		_lastCaret = -1;
 		_errorOffset = -1;
 		_find.Close();
-		Numbers();
 		Recolour();
 		RunCheck();
 		_code.FocusEditor();
@@ -168,6 +174,15 @@ public sealed class SuperuserCodeEditor : Sandbox.UI.Panel
 		if ( _pending && RealTime.Now - _changedAt > CheckDelaySeconds ) Settle();
 		TickCaret();
 		TickTools();
+		// Native IME preview has different length and offsets. Restore spans after it ends.
+		if ( _code.Previewing ) { _restyle = true; return; }
+		if ( _measuredScale != ScaleFromScreen ) MeasureRows();
+		if ( _code.UpdateWindow( false ) || _window != _code.Text || _first != _code.FirstRow || _end != _code.EndRow )
+		{
+			_window = _code.Text;
+			Numbers();
+			_restyle = true;
+		}
 		if ( _restyle ) Restyle();
 		FollowScroll();
 	}
@@ -184,11 +199,11 @@ public sealed class SuperuserCodeEditor : Sandbox.UI.Panel
 	{
 		_source = text;
 		_pending = true;
-		_highlightOwed = true;
+		_highlightOwed = Highlight is not null;
+		_lastCaret = -1;
 		_changedAt = RealTime.Now;
 		_errorOffset = -1;
 		_restyle = true;
-		Numbers();
 		_find.TextChanged();
 	}
 
@@ -246,7 +261,7 @@ public sealed class SuperuserCodeEditor : Sandbox.UI.Panel
 	// The mistake at line:column, underlined over its word (column 0: the whole line without its indent)
 	void MarkError( int line, int column, string message )
 	{
-		var start = SuperuserCodeText.OffsetOfLine( _source, Math.Max( 1, line ) );
+		var start = line > _code.Lines.Count ? _source.Length : _code.Lines.Start( Math.Max( 0, line - 1 ) );
 		var at = Math.Clamp( start + Math.Max( 0, column - 1 ), 0, _source.Length );
 		var end = SuperuserCodeText.WordEnd( _source, at );
 		if ( column <= 0 )
@@ -298,26 +313,36 @@ public sealed class SuperuserCodeEditor : Sandbox.UI.Panel
 		return (tenths / 10) + "." + (tenths % 10);
 	}
 
-	// One number per line in the gutter, rebuilt only when the line count changes
+	// The gutter and the label use the same window and the same origin.
 	void Numbers()
 	{
-		var count = Math.Min( SuperuserCodeText.LineCount( _source ), SuperuserUiLimits.MostCodeLength );
-		if ( count == _lines ) return;
-		_lines = count;
+		if ( _first == _code.FirstRow && _end == _code.EndRow ) return;
+		_first = _code.FirstRow;
+		_end = _code.EndRow;
 		var text = new System.Text.StringBuilder();
-		for ( int i = 1; i <= count; i++ )
+		for ( int i = _first; i < _end; i++ )
 		{
-			if ( i > 1 ) text.Append( '\n' );
-			text.Append( i.ToString() );
+			if ( i > _first ) text.Append( '\n' );
+			text.Append( (i + 1).ToString() );
 		}
 		_numbers.Text = text.ToString();
 	}
 
-	// The numbers follow the code's scroll (set only when it moved; the gutter has no transitions)
+	// The engine applies line-height as a multiplier on the font's own metrics. Measure
+	// the gutter after layout rather than assuming a 20px style means a 20px row.
+	void MeasureRows()
+	{
+		if ( _numbers.Box.Rect.Height <= 0f || _end <= _first + 1 ) return;
+		var last = _numbers.Text.LastIndexOf( '\n' ) + 1;
+		var span = _numbers.GetCaretRect( last ).Top - _numbers.GetCaretRect( 0 ).Top;
+		if ( span <= 0f ) return;
+		_measuredScale = ScaleFromScreen;
+		_code.SetRowHeight( span * ScaleFromScreen / (_end - _first - 1) );
+	}
+
 	void FollowScroll()
 	{
-		var scale = MathF.Max( ScaleToScreen, 0.01f );
-		var top = -_code.ScrollOffset.y / scale;
+		var top = _code.RowTop - _code.ScrollOffset.y * ScaleFromScreen;
 		if ( top == _numbersTop ) return;
 		_numbersTop = top;
 		_numbers.Style.Top = Sandbox.UI.Length.Pixels( top );
@@ -328,7 +353,7 @@ public sealed class SuperuserCodeEditor : Sandbox.UI.Panel
 		var caret = _code.CaretAt;
 		if ( caret == _lastCaret ) return;
 		_lastCaret = caret;
-		_position.Text = "Ln " + SuperuserCodeText.LineOf( _source, caret ) + ", Col " + SuperuserCodeText.ColumnOf( _source, caret );
+		_position.Text = "Ln " + (_code.Lines.Row( caret ) + 1) + ", Col " + SuperuserCodeText.ColumnOf( _source, caret );
 		var bracket = SuperuserCodeText.MatchingBracket( _source, caret );
 		var at = bracket < 0 ? -1 : caret < _source.Length && "(){}[]".IndexOf( _source[caret] ) >= 0 ? caret : caret - 1;
 		if ( bracket == _bracketB && at == _bracketA ) return;
@@ -337,19 +362,24 @@ public sealed class SuperuserCodeEditor : Sandbox.UI.Panel
 		_restyle = true;
 	}
 
-	// Colours, the mistake, find matches and the matching brackets over the whole text (on a change only)
+	// Native label style spans are relative to the visible slice and cleared on any text change.
 	void Restyle()
 	{
 		_restyle = false;
-		var length = _source.Length;
-		var keys = new int[length];
-		var classes = Math.Min( _classes.Length, length );
-		for ( int i = 0; i < classes; i++ ) keys[i] = _classes[i] & 15;
-		if ( _errorOffset >= 0 ) Mark( keys, _errorOffset, _errorOffset + _errorLength, SuperuserCodeEntry.ErrorBit );
-		_find.MarkMatches( keys );
-		if ( _bracketA >= 0 ) Mark( keys, _bracketA, _bracketA + 1, SuperuserCodeEntry.CurrentBit );
-		if ( _bracketB >= 0 ) Mark( keys, _bracketB, _bracketB + 1, SuperuserCodeEntry.CurrentBit );
-		_code.Paint( keys, 0 );
+		var from = _code.WindowStart;
+		var length = _code.Text.Length;
+		var highlight = HighlightWindow;
+		var keys = highlight is null ? new int[length] : highlight( _source, from, length );
+		if ( highlight is null )
+		{
+			var classes = Math.Min( _classes.Length - from, length );
+			for ( int i = 0; i < classes; i++ ) keys[i] = _classes[from + i] & 15;
+		}
+		if ( _errorOffset >= 0 ) Mark( keys, _errorOffset - from, _errorOffset - from + _errorLength, SuperuserCodeEntry.ErrorBit );
+		_find.MarkMatches( keys, from );
+		if ( _bracketA >= 0 ) Mark( keys, _bracketA - from, _bracketA - from + 1, SuperuserCodeEntry.CurrentBit );
+		if ( _bracketB >= 0 ) Mark( keys, _bracketB - from, _bracketB - from + 1, SuperuserCodeEntry.CurrentBit );
+		_code.Paint( keys, from );
 	}
 
 	/// <summary>Places <paramref name="start"/> to <paramref name="end"/> take <paramref name="bit"/> in <paramref name="keys"/>.</summary>
@@ -430,6 +460,7 @@ public sealed class SuperuserCodeEditor : Sandbox.UI.Panel
 		_code.SetTextSize( size, line );
 		_numbers.Style.FontSize = Sandbox.UI.Length.Pixels( size );
 		_numbers.Style.LineHeight = Sandbox.UI.Length.Pixels( line );
+		_measuredScale = 0f;
 	}
 
 	void UndoEdit()

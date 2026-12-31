@@ -126,7 +126,7 @@ public sealed class SuperuserCodeEntry : SuperuserEntry
 	int ElementOffset( int offset )
 	{
 		if ( offset <= 0 ) return 0;
-		var text = Source;
+		var text = Text;
 		var length = TextLength;
 		if ( offset >= text.Length ) return length;
 		if ( length == text.Length ) return offset;
@@ -135,15 +135,134 @@ public sealed class SuperuserCodeEntry : SuperuserEntry
 		return Measure( text.Substring( 0, offset ) ).TextLength;
 	}
 
-	public int CaretAt => SourceOffset( Source, CaretPosition );
+	// TextEntry owns graphemes, IME, hit testing and selection within the visible slice. History,
+	// the caret and the selection anchor stay in document coordinates, even after scrolling away.
+	Sandbox.UI.Panel _canvas;
+	int _caret;
+	int _anchor;
+	int _shownCaret;
+	int _shownStart;
+	int _shownEnd;
+	int _dragAnchor;
+	int _dragWordEnd;
+	bool _dragText;
+	int _reveal;
+	char _highSurrogate;
+	float _widest;
+	public bool Previewing { get; private set; }
+	string _slice = "";
+	float _line = 20f;
+	float _height;
+	float _scroll = float.NaN;
+	const int Margin = 8;
+	public SuperuserCodeTextLines Lines { get; private set; }
+	public int WindowStart { get; private set; }
+	public int FirstRow { get; private set; }
+	public int EndRow { get; private set; }
+	public float RowTop => FirstRow * _line;
 
-	// Label.HasSelection also checks whether the last paint drew the highlight.
-	// An editor selection must be readable immediately, including before focus.
+	public void WindowLines()
+	{
+		Lines = new SuperuserCodeTextLines();
+		// A non-scrolling parent keeps Label's local caret scroll from pulling the viewport
+		// back to the selection when the user scrolls away. The canvas sets the scroll range.
+		_canvas = AddChild<Sandbox.UI.Panel>();
+		_canvas.Style.FlexShrink = 0;
+		_canvas.Style.AlignItems = Sandbox.UI.Align.FlexStart;
+		_label.Parent = _canvas;
+		_label.Style.FlexShrink = 0;
+	}
+
+	public int CaretAt => Lines is null ? SourceOffset( Source, CaretPosition ) : _caret;
 	bool RangeSelected => _label is not null && _label.SelectionStart != _label.SelectionEnd;
-	public int SelectionFrom => RangeSelected ? SourceOffset( Source, Math.Min( _label.SelectionStart, _label.SelectionEnd ) ) : CaretAt;
-	public int SelectionTo => RangeSelected ? SourceOffset( Source, Math.Max( _label.SelectionStart, _label.SelectionEnd ) ) : CaretAt;
+	public int SelectionFrom => Lines is not null ? Math.Min( _anchor, _caret ) : RangeSelected ? SourceOffset( Source, Math.Min( _label.SelectionStart, _label.SelectionEnd ) ) : CaretAt;
+	public int SelectionTo => Lines is not null ? Math.Max( _anchor, _caret ) : RangeSelected ? SourceOffset( Source, Math.Max( _label.SelectionStart, _label.SelectionEnd ) ) : CaretAt;
 
-	int Most => MostLength > 0 ? Math.Min( MostLength, SuperuserUiLimits.MostCodeLength ) : SuperuserUiLimits.MostCodeLength;
+	int Most => MostLength > 0 ? MostLength : SuperuserUiLimits.MostCodeLength;
+
+	void RememberSelection()
+	{
+		_shownStart = _label.SelectionStart;
+		_shownEnd = _label.SelectionEnd;
+		_shownCaret = CaretPosition;
+	}
+
+	void ShowSelection()
+	{
+		var end = ElementOffset( _caret - WindowStart );
+		_label.SetSelection( _anchor == _caret ? end : ElementOffset( _anchor - WindowStart ), end );
+		CaretPosition = end;
+		RememberSelection();
+	}
+
+	void ReadSelection( bool fresh = false )
+	{
+		if ( Lines is null || Previewing || (!fresh && _shownCaret == CaretPosition && _shownStart == _label.SelectionStart && _shownEnd == _label.SelectionEnd) ) return;
+		_caret = WindowStart + SourceOffset( Text, CaretPosition );
+		if ( !RangeSelected ) _anchor = _caret;
+		else if ( fresh || _label.SelectionStart != _shownStart || _shownStart == _shownEnd )
+			_anchor = WindowStart + SourceOffset( Text, _label.SelectionStart );
+		RememberSelection();
+		Reveal();
+	}
+
+	void Reveal()
+	{
+		var top = Lines.Row( _caret ) * _line;
+		var y = ScrollOffset.y * ScaleFromScreen;
+		var height = MathF.Max( _line, Box.RectInner.Height * ScaleFromScreen );
+		if ( top < y || top + _line > y + height )
+			ScrollOffset = new Vector2( ScrollOffset.x, (top < y ? top : top + _line - height) * ScaleToScreen );
+		// ScrollIntoView compensates for pending scroll changes. Wait until the new
+		// slice has actually been laid out before using its screen-space caret.
+		_reveal = 2;
+	}
+
+	// Leave several lines on either side for native arrow movement and smooth wheel scrolling.
+	// Rebase only when the margin is nearly exhausted, not on every scroll event.
+	public bool UpdateWindow( bool changed )
+	{
+		if ( Previewing ) return false;
+		ReadSelection();
+		var scroll = ScrollOffset.y * ScaleFromScreen;
+		var height = Box.Rect.Height * ScaleFromScreen;
+		if ( !changed && scroll == _scroll && height == _height ) return false;
+		_scroll = scroll;
+		_height = height;
+		var top = Math.Clamp( (int)(scroll / _line), 0, Lines.Count - 1 );
+		var bottom = top + (int)MathF.Ceiling( height / _line ) + 1;
+		if ( !changed && (FirstRow == 0 || FirstRow + 2 <= top) && (EndRow == Lines.Count || EndRow >= bottom + 2) ) return false;
+		// A narrow slice must not pull the horizontal scrollbar back to the left.
+		var width = TextWidth * ScaleFromScreen;
+		if ( width > _widest )
+		{
+			_widest = width;
+			_canvas.Style.MinWidth = Sandbox.UI.Length.Pixels( width );
+		}
+		FirstRow = Math.Max( 0, top - Margin );
+		EndRow = Math.Min( Lines.Count, bottom + Margin );
+		WindowStart = Lines.Start( FirstRow );
+		var end = EndRow == Lines.Count ? Source.Length : Lines.Start( EndRow ) - 1;
+		_slice = Source.Substring( WindowStart, end - WindowStart );
+		if ( _offsets is not null ) _offsets.Clear();
+		_canvas.Style.Height = Sandbox.UI.Length.Pixels( Lines.Count * _line );
+		_label.Style.MarginTop = Sandbox.UI.Length.Pixels( RowTop );
+		if ( Text != _slice ) Text = _slice;
+		ShowSelection();
+		ClearUndoHistory();
+		return true;
+	}
+
+	void UpdateLines( int start, int end, int caret, int anchor = -1 )
+	{
+		EndPreview();
+		Lines.Change( Source, start, end );
+		_caret = Math.Clamp( caret, 0, Source.Length );
+		_anchor = anchor < 0 ? _caret : anchor;
+		RememberSelection();
+		Reveal();
+		UpdateWindow( true );
+	}
 
 	/// <summary>Sets the whole text (cut at the most it may hold), the undo starting over.</summary>
 	public void LoadText( string text )
@@ -151,7 +270,19 @@ public sealed class SuperuserCodeEntry : SuperuserEntry
 		text = Clean( text );
 		if ( text.Length > Most ) text = text.Substring( 0, char.IsHighSurrogate( text[Most - 1] ) ? Most - 1 : Most );
 		_history.Load( text );
-		ShowText();
+		if ( Lines is null ) ShowText();
+		else
+		{
+			EndPreview();
+			_highSurrogate = (char)0;
+			ScrollOffset = Vector2.Zero;
+			Lines.Load( text );
+			_caret = _anchor = 0;
+			RememberSelection();
+			UpdateWindow( true );
+			_widest = 0;
+			_canvas.Style.MinWidth = Sandbox.UI.Length.Pixels( 0 );
+		}
 		PutCaret( 0 );
 		KeepLines();
 	}
@@ -168,6 +299,16 @@ public sealed class SuperuserCodeEntry : SuperuserEntry
 	public void SelectRange( int start, int end )
 	{
 		if ( _label is null ) return;
+		if ( Lines is not null )
+		{
+			EndPreview();
+			_anchor = Math.Clamp( start, 0, Source.Length );
+			_caret = Math.Clamp( end, 0, Source.Length );
+			RememberSelection();
+			Reveal();
+			if ( !UpdateWindow( false ) ) ShowSelection();
+			return;
+		}
 		start = ElementOffset( start );
 		end = ElementOffset( end );
 		_label.SetSelection( start, end );
@@ -177,6 +318,7 @@ public sealed class SuperuserCodeEntry : SuperuserEntry
 	/// <summary>Puts the caret at <paramref name="at"/>, nothing selected.</summary>
 	public void PutCaret( int at )
 	{
+		if ( Lines is not null ) { SelectRange( at, at ); return; }
 		if ( _label is not null ) _label.SetSelection( 0, 0 );
 		CaretPosition = ElementOffset( at );
 	}
@@ -189,21 +331,25 @@ public sealed class SuperuserCodeEntry : SuperuserEntry
 		end = Math.Clamp( end, start, Source.Length );
 		if ( Source.Length - (end - start) + text.Length > Most ) return false;
 		_history.Edit( start, end, text, SuperuserCodeHistory.EditSingle, RealTime.Now );
-		ShowText();
-		PutCaret( start + text.Length );
+		if ( Lines is not null ) UpdateLines( start, end, start + text.Length );
+		else { ShowText(); PutCaret( start + text.Length ); }
 		base.OnValueChanged();
 		return true;
 	}
 
-	public void UndoStep() => Arrive( _history.Undo() );
+	public void UndoStep() => Arrive( Source, _history.Undo() );
 
-	public void RedoStep() => Arrive( _history.Redo() );
+	public void RedoStep() => Arrive( Source, _history.Redo() );
 
-	void Arrive( int caret )
+	void Arrive( string old, int caret )
 	{
 		if ( caret < 0 ) return;
-		ShowText();
-		PutCaret( caret );
+		if ( Lines is null ) { ShowText(); PutCaret( caret ); }
+		else
+		{
+			var end = caret + old.Length - Source.Length;
+			UpdateLines( SuperuserCodeHistory.CommonPrefix( old, Source, Math.Min( caret, end ) ), end, caret );
+		}
 		base.OnValueChanged();
 	}
 
@@ -212,7 +358,25 @@ public sealed class SuperuserCodeEntry : SuperuserEntry
 	{
 		if ( _offsets is not null ) _offsets.Clear();
 		var text = Text ?? "";
-		if ( text != Source ) _history.Become( text, SourceOffset( text, CaretPosition ), RealTime.Now );
+		if ( Lines is null )
+		{
+			if ( text != Source ) _history.Become( text, SourceOffset( text, CaretPosition ), RealTime.Now );
+		}
+		else if ( text != _slice )
+		{
+			var caret = SourceOffset( text, CaretPosition );
+			var suffix = SuperuserCodeHistory.CommonSuffix( _slice, text, text.Length - caret );
+			var start = SuperuserCodeHistory.CommonPrefix( _slice, text, Math.Min( _slice.Length, text.Length ) - suffix );
+			var end = _slice.Length - suffix;
+			var insert = text.Substring( start, text.Length - suffix - start );
+			var kind = SuperuserCodeHistory.EditSingle;
+			if ( end == start && insert.Length == 1 && insert != " " && insert != "\n" && insert != "\t" ) kind = SuperuserCodeHistory.EditTyping;
+			else if ( end == start + 1 && insert.Length == 0 ) kind = SuperuserCodeHistory.EditDeleting;
+			_history.Edit( WindowStart + start, WindowStart + end, insert, kind, RealTime.Now );
+			// Native move and copy drags leave the inserted text selected.
+			var anchor = RangeSelected ? WindowStart + SourceOffset( text, _label.SelectionStart ) : -1;
+			UpdateLines( WindowStart + start, WindowStart + end, WindowStart + caret, anchor );
+		}
 		base.OnValueChanged();
 	}
 
@@ -222,10 +386,11 @@ public sealed class SuperuserCodeEntry : SuperuserEntry
 	public override void InsertText( string text )
 	{
 		if ( Disabled || ReadOnly || string.IsNullOrEmpty( text ) ) return;
+		// Drops move the native caret before calling InsertText, even if the document had a selection.
+		BeginInput();
 		text = Clean( text );
 		// The engine indexes selections by text element, but the limit counts UTF-16 units.
-		var available = Most - Source.Length;
-		if ( text.Length > available && RangeSelected ) available += SelectionTo - SelectionFrom;
+		var available = Most - Source.Length + SelectionTo - SelectionFrom;
 		if ( text.Length > available )
 		{
 			var refused = Refused;
@@ -241,6 +406,7 @@ public sealed class SuperuserCodeEntry : SuperuserEntry
 			return;
 		}
 
+		if ( ClippedSelection ) { ReplaceRange( SelectionFrom, SelectionTo, text ); return; }
 		base.InsertText( text );
 	}
 
@@ -262,7 +428,8 @@ public sealed class SuperuserCodeEntry : SuperuserEntry
 	public Rect RectAt( int at )
 	{
 		if ( _label is null || _label.Box.Rect.Width <= 0f ) return new Rect( 0, 0, 0, 0 );
-		return _label.GetCaretRect( ElementOffset( at ) );
+		if ( Lines is not null && (at < WindowStart || at > WindowStart + _slice.Length) ) return new Rect( 0, 0, 0, 0 );
+		return _label.GetCaretRect( ElementOffset( at - WindowStart ) );
 	}
 
 	/// <summary>The place under <paramref name="screen"/> (screen pixels; the nearest on that line), or -1.</summary>
@@ -270,7 +437,7 @@ public sealed class SuperuserCodeEntry : SuperuserEntry
 	{
 		if ( _label is null ) return -1;
 		var element = _label.GetCharacterAtScreenPosition( screen );
-		return element < 0 ? -1 : SourceOffset( Source, element );
+		return element < 0 ? -1 : WindowStart + SourceOffset( Text, element );
 	}
 
 	/// <summary>
@@ -282,6 +449,7 @@ public sealed class SuperuserCodeEntry : SuperuserEntry
 	{
 		if ( _label is null ) return;
 		_label.ClearStyleSpans();
+		from -= WindowStart;
 		var length = Math.Min( keys.Length, Source.Length - from );
 		var run = 0;
 		for ( int i = 1; i <= length; i++ )
@@ -342,6 +510,11 @@ public sealed class SuperuserCodeEntry : SuperuserEntry
 	{
 		base.Tick();
 		_requestedFocus = false;
+		if ( _reveal > 0 && --_reveal == 0 )
+		{
+			var rect = RectAt( _caret );
+			if ( rect.Height > 0f ) ScrollIntoView( rect );
+		}
 		if ( !_refocus ) return;
 		_refocus = false;
 		FocusEditor();
@@ -370,9 +543,96 @@ public sealed class SuperuserCodeEntry : SuperuserEntry
 		base.OnDeleted();
 	}
 
+	bool ClippedSelection => Lines is not null && _anchor != _caret && (SelectionFrom < WindowStart || SelectionTo > WindowStart + _slice.Length);
+
+	// TextEntry keeps a temporary copy of this slice during composition. Never interpret
+	// its preview as a change to the source, or replace the slice until it is restored.
+	protected override void OnEvent( Sandbox.UI.PanelEvent e )
+	{
+		if ( Lines is null || (e.Name != "onimestart" && e.Name != "onime" && e.Name != "onimeend") )
+		{
+			base.OnEvent( e );
+			return;
+		}
+		if ( !Previewing && e.Name != "onimeend" ) BeginInput();
+		base.OnEvent( e );
+		Previewing = e.Name == "onime" && !Disabled && !ReadOnly && !string.IsNullOrEmpty( (string)e.Value );
+		if ( _offsets is not null ) _offsets.Clear();
+		if ( !Previewing ) RememberSelection();
+	}
+
+	void EndPreview()
+	{
+		if ( Previewing ) OnEvent( new Sandbox.UI.PanelEvent( "onimeend", this ) );
+	}
+
+	void BeginInput()
+	{
+		if ( Lines is null ) return;
+		EndPreview();
+		ReadSelection();
+		if ( _caret < WindowStart || _caret > WindowStart + _slice.Length ) SelectRange( _anchor, _caret );
+	}
+
+	protected override void OnBlur( Sandbox.UI.PanelEvent e )
+	{
+		EndPreview();
+		base.OnBlur( e );
+	}
+
+	protected override void OnMouseDown( Sandbox.UI.MousePanelEvent e )
+	{
+		if ( Lines is null || e.Button != "mouseleft" || e.Target is Sandbox.UI.ScrollBar || e.Target.Parent is Sandbox.UI.ScrollBar )
+		{
+			base.OnMouseDown( e );
+			return;
+		}
+		EndPreview();
+		ReadSelection();
+		var anchor = _anchor;
+		var single = e.ClickCount == 1;
+		// A drag from a clipped range would hand only part of the selection to the OS.
+		// Treat the press as the start of a fresh selection instead.
+		if ( single && !e.HasShift && ClippedSelection ) _label.SetSelection( 0, 0 );
+		base.OnMouseDown( e );
+		ReadSelection( true );
+		if ( single && e.HasShift ) { _anchor = anchor; ShowSelection(); }
+		_dragText = single && !e.HasShift && RangeSelected;
+		_dragAnchor = _anchor;
+		_dragWordEnd = e.ClickCount == 2 ? _caret : -1;
+	}
+
+	protected override void OnMouseUp( Sandbox.UI.MousePanelEvent e )
+	{
+		base.OnMouseUp( e );
+		ReadSelection();
+	}
+
+	protected override void OnDragSelect( Sandbox.UI.SelectionEvent e )
+	{
+		if ( Lines is null || _dragText ) { base.OnDragSelect( e ); return; }
+		// A rebase moves the label beneath the original mouse position. Both ends
+		// of the initial word (or the single press) stay in document coordinates.
+		if ( _dragWordEnd >= 0 )
+		{
+			var at = _label.GetLetterAtScreenPosition( e.EndPoint );
+			var left = WindowStart + SourceOffset( Text, at ) < _dragAnchor;
+			_label.SelectWord( left ? at : at - 1 );
+			var edge = WindowStart + SourceOffset( Text, left ? _label.SelectionStart : _label.SelectionEnd );
+			SelectRange( left ? _dragWordEnd : _dragAnchor, left ? edge : Math.Max( _dragWordEnd, edge ) );
+			return;
+		}
+		base.OnDragSelect( e );
+		ReadSelection();
+		_anchor = _dragAnchor;
+		ShowSelection();
+	}
+
 	public override void OnButtonTyped( Sandbox.UI.ButtonEvent e )
 	{
 		_swallowNewLine = false;
+		if ( Previewing && (e.Button == "backspace" || e.Button == "delete" || e.Button == "escape") ) EndPreview();
+		ReadSelection();
 		var name = (e.HasCtrl ? "ctrl+" : "") + (e.HasAlt ? "alt+" : "") + (e.HasShift ? "shift+" : "") + e.Button;
 		var keys = Keys;
 		if ( keys is not null && keys.Invoke( name ) )
@@ -383,12 +643,37 @@ public sealed class SuperuserCodeEntry : SuperuserEntry
 			e.StopPropagation = true;
 			return;
 		}
+		if ( Lines is not null )
+		{
+			if ( name == "ctrl+a" || name == "ctrl+home" || name == "ctrl+end" || name == "ctrl+shift+home" || name == "ctrl+shift+end" )
+			{
+				if ( name == "ctrl+a" ) SelectRange( 0, Source.Length );
+				else if ( e.HasShift ) Extend( e.Button == "home" ? 0 : Source.Length );
+				else PutCaret( e.Button == "home" ? 0 : Source.Length );
+				e.StopPropagation = true;
+				return;
+			}
+			if ( ClippedSelection && (name == "left" || name == "right") )
+			{
+				PutCaret( name == "left" ? SelectionFrom : SelectionTo );
+				e.StopPropagation = true;
+				return;
+			}
+			if ( ClippedSelection && !ReadOnly && !Disabled && (e.Button == "delete" || e.Button == "backspace") )
+			{
+				ReplaceRange( SelectionFrom, SelectionTo, "" );
+				e.StopPropagation = true;
+				return;
+			}
+			if ( !Previewing ) BeginInput();
+		}
 		if ( IsCode && !Disabled && !ReadOnly && CodeKey( e, name ) )
 		{
 			e.StopPropagation = true;
 			return;
 		}
 		base.OnButtonTyped( e );
+		ReadSelection();
 	}
 
 	// Tab, Backspace between a pair, the line keys and the moves; true when it took the key
@@ -512,6 +797,16 @@ public sealed class SuperuserCodeEntry : SuperuserEntry
 		if ( _label is null ) return;
 		_label.Style.FontSize = Sandbox.UI.Length.Pixels( size );
 		_label.Style.LineHeight = Sandbox.UI.Length.Pixels( line );
+		if ( Lines is null ) _line = line;
+		else SetRowHeight( line );
+	}
+
+	public void SetRowHeight( float line )
+	{
+		if ( _line == line ) return;
+		ScrollOffset = new Vector2( ScrollOffset.x, ScrollOffset.y * line / _line );
+		_line = line;
+		UpdateWindow( true );
 	}
 
 	public override void OnKeyTyped( char k )
@@ -527,6 +822,20 @@ public sealed class SuperuserCodeEntry : SuperuserEntry
 
 		// Characters a held Ctrl types (Ctrl+Backspace's DEL, Ctrl+D's 0x04, …) are not text
 		if ( k == (char)127 || (k < ' ' && k != '\n' && k != '\r' && k != '\t') ) return;
+		BeginInput();
+		if ( Lines is not null )
+		{
+			// A non-BMP character arrives in two callbacks. Commit one replacement,
+			// including when only part of the selected text is in the native label.
+			var high = _highSurrogate;
+			_highSurrogate = (char)0;
+			if ( char.IsHighSurrogate( k ) ) { _highSurrogate = k; return; }
+			if ( char.IsLowSurrogate( k ) )
+			{
+				if ( high != (char)0 && !Disabled && !ReadOnly ) ReplaceRange( SelectionFrom, SelectionTo, high.ToString() + k );
+				return;
+			}
+		}
 		if ( Source.Length >= Most && SelectionFrom == SelectionTo ) return;
 		if ( !IsCode || Disabled || ReadOnly )
 		{
@@ -541,6 +850,7 @@ public sealed class SuperuserCodeEntry : SuperuserEntry
 			return;
 		}
 		if ( TypePaired( k ) ) return;
+		if ( ClippedSelection ) { ReplaceRange( SelectionFrom, SelectionTo, k.ToString() ); return; }
 		base.OnKeyTyped( k );
 	}
 

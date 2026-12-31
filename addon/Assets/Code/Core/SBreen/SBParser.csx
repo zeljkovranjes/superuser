@@ -13,11 +13,11 @@ public sealed class SBParser : SBReader
 	int _guiLine = 1;
 	int _guiLineStart;
 
-	public SBParser( string source, SBResult result )
+	public SBParser( string source, SBResult result, Dictionary<string, string> files = null, List<string> paths = null, Dictionary<string, SBStudioTokens> cache = null )
 	{
 		_source = source;
 		var lexer = new SBLexer( source );
-		Tokens = lexer.Scan();
+		Tokens = cache is null ? lexer.Scan() : lexer.ScanProject( files, paths, cache );
 		Extended = lexer.Extended;
 		_result = result;
 	}

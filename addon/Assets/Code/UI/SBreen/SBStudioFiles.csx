@@ -139,9 +139,8 @@ public sealed class SBStudioFiles : Sandbox.UI.Panel
 			_project.Files[name] = old == "" ? "" : _project.Files[old];
 			if ( old != "" )
 			{
-				_project.Files.Remove( old );
 				if ( _project.Carets.ContainsKey( old ) ) _project.Carets[name] = _project.Carets[old];
-				_project.Carets.Remove( old );
+				_project.RemoveFile( old );
 			}
 			modal.Close();
 			Changed( name );
@@ -164,8 +163,7 @@ public sealed class SBStudioFiles : Sandbox.UI.Panel
 		{
 			if ( IsDeleting || Parent is null || generation != _generation || !SBClient.Allowed( this ) || _project.Registry ) return;
 			_sync();
-			_project.Files.Remove( name );
-			_project.Carets.Remove( name );
+			_project.RemoveFile( name );
 			Changed( name == _project.Active ? SBStudioProject.Main : _project.Active );
 		};
 		SuperuserModal.Confirm( this, SuperuserLocale.Text( "Delete file?" ), name, SuperuserLocale.Text( "Delete" ), remove );

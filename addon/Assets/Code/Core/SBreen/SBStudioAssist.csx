@@ -31,8 +31,10 @@ public sealed class SBStudioAssist
 
 	SBStudioDraft Sources( Dictionary<string, string> files, string active, string text, int caret )
 	{
-		if ( _files.Count != files.Count || !_files.ContainsKey( active ) ) _files.Clear();
-		else foreach ( var path in files.Keys ) if ( !_files.ContainsKey( path ) ) { _files.Clear(); break; }
+		// Adding, removing or renaming one file shouldn't discard every other file's index.
+		var removed = _files.Count > files.Count;
+		if ( !removed ) foreach ( var old in _files.Keys ) if ( !files.ContainsKey( old ) ) { removed = true; break; }
+		if ( removed ) foreach ( var old in _files.Keys.ToList() ) if ( !files.ContainsKey( old ) ) _files.Remove( old );
 		Module = "";
 		foreach ( var path in files.Keys )
 		{

@@ -22,6 +22,68 @@ public sealed class SBStudioSource
 		return token.Substring( 1, token.Length - 2 );
 	}
 
+	public static int Measure( string old, string text, int bytes )
+	{
+		var common = Math.Min( old.Length, text.Length );
+		var start = SuperuserCodeHistory.CommonPrefix( old, text, common );
+		var suffix = SuperuserCodeHistory.CommonSuffix( old, text, common - start );
+		// Measure complete scalar values even when a replacement shares one surrogate.
+		if ( start > 0 && char.IsHighSurrogate( old[start - 1] ) ) start--;
+		if ( suffix > 0 && char.IsLowSurrogate( old[old.Length - suffix] ) ) suffix--;
+		return bytes - SBCompiler.Bytes( old.Substring( start, old.Length - start - suffix ) )
+			+ SBCompiler.Bytes( text.Substring( start, text.Length - start - suffix ) );
+	}
+
+	// Only block comments and escaped newlines can carry a token across a line boundary.
+	// Scan those candidate lines with the same lexer, so delimiters in quoted text don't count.
+	static int Resume( string text, int from )
+	{
+		var start = 0;
+		while ( start < from )
+		{
+			var block = text.IndexOf( "/*", start, from - start, System.StringComparison.Ordinal );
+			var escape = text.IndexOf( "\\\n", start, from - start, System.StringComparison.Ordinal );
+			var at = block < 0 ? escape : escape < 0 ? block : Math.Min( block, escape );
+			if ( at < 0 ) break;
+			var i = Math.Max( start, SuperuserCodeText.LineStart( text, at ) );
+			while ( i <= at )
+			{
+				var end = TokenEnd( text, i, text.Length );
+				if ( end > from ) return i;
+				i = end;
+			}
+			start = i;
+		}
+		return from;
+	}
+
+	public static int[] HighlightWindow( string text, int from, int length )
+	{
+		var paint = new int[length];
+		var end = from + length;
+		for ( int i = Resume( text, from ); i < end; )
+		{
+			var next = Math.Min( end, TokenEnd( text, i, end ) );
+			var c = text[i];
+			var kind = 0;
+			if ( c == '"' ) kind = 4;
+			else if ( c == '/' && next > i + 1 ) kind = 5;
+			else if ( c >= '0' && c <= '9' ) kind = 3;
+			else if ( SuperuserCodeText.IsWordCharacter( c ) )
+			{
+				var word = text.Substring( i, next - i );
+				if ( word == "module" || word == "command" || word == "settings" || word == "on" || word == "let" || word == "true" || word == "false" || word == "fn" || word == "data" || word == "table" ) kind = 1;
+				else if ( word == "while" || word == "return" || word == "if" || word == "else" || word == "for" || word == "in" || word == "break" || word == "continue" ) kind = 2;
+				else if ( next < text.Length && text[next] == '(' ) kind = 6;
+				else if ( next < text.Length && text[next] == '.' ) kind = 7;
+				else kind = 8;
+			}
+			if ( kind != 0 ) for ( int p = Math.Max( from, i ); p < next; p++ ) paint[p - from] = kind;
+			i = next;
+		}
+		return paint;
+	}
+
 	public static int TokenEnd( string text, int i, int end )
 	{
 		var c = text[i];

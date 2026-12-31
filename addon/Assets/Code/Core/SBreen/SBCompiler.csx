@@ -141,7 +141,7 @@ public static class SBCompiler
 		return "";
 	}
 
-	public static SBResult Project( Dictionary<string, string> files )
+	public static SBResult Project( Dictionary<string, string> files, Dictionary<string, SBStudioTokens> cache = null )
 	{
 		var result = new SBResult();
 		List<string> paths = null;
@@ -149,7 +149,7 @@ public static class SBCompiler
 		{
 			paths = Paths( files );
 			var source = Combine( files, paths );
-			result.Program = new SBParser( source, result ).Parse();
+			result.Program = new SBParser( source, result, files, paths, cache ).Parse();
 		}
 		catch ( Exception error )
 		{

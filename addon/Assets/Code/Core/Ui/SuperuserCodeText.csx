@@ -124,7 +124,7 @@ public static class SuperuserCodeText
 		var stops = new char[] { mine, other };
 		var depth = 0;
 		var i = at;
-		for ( int step = 0; i >= 0 && step < SuperuserUiLimits.MostCodeLength; step++ )
+		for ( int step = 0; i >= 0 && step < text.Length; step++ )
 		{
 			if ( text[i] == mine ) depth++;
 			else

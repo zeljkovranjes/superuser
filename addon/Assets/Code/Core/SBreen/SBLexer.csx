@@ -69,7 +69,53 @@ public sealed class SBLexer
 	public List<SBToken> Scan()
 	{
 		var tokens = new List<SBToken>();
-		while ( _index < _source.Length )
+		ScanUntil( tokens, _source.Length );
+		tokens.Add( new SBToken( "eof", "", _line, _index - _lineStart + 1 ) );
+		return tokens;
+	}
+
+	// Combine has already rejected open block comments across file boundaries. Scan the joined
+	// source, including each separator, so even unfinished strings and token-limit errors report
+	// the same site as a cold compile. Only complete, error-free scans enter the draft cache.
+	public List<SBToken> ScanProject( Dictionary<string, string> files, List<string> paths, Dictionary<string, SBStudioTokens> cache )
+	{
+		var tokens = new List<SBToken>();
+		var extended = false;
+		foreach ( var path in paths )
+		{
+			var text = files[path];
+			var start = _index;
+			var line = _line;
+			var final = path == paths[paths.Count - 1];
+			var end = start + text.Length + (final ? 0 : 1);
+			var saved = cache.ContainsKey( path ) ? cache[path] : null;
+			if ( saved is not null && saved.Text == text && saved.Final == final && tokens.Count + saved.Tokens.Count <= 36864 )
+			{
+				saved.Append( tokens, start, line );
+				_index = end;
+				_line += saved.Breaks;
+				_lineStart = start + saved.LastStart;
+				extended = extended || saved.Extended;
+				continue;
+			}
+			var first = tokens.Count;
+			Extended = false;
+			ScanUntil( tokens, end );
+			cache[path] = new SBStudioTokens
+			{
+				Text = text, Start = start, Line = line, Breaks = _line - line, LastStart = _lineStart - start,
+				Final = final, Extended = Extended, Tokens = tokens.GetRange( first, tokens.Count - first )
+			};
+			extended = extended || Extended;
+		}
+		Extended = extended;
+		tokens.Add( new SBToken( "eof", "", _line, _index - _lineStart + 1 ) );
+		return tokens;
+	}
+
+	void ScanUntil( List<SBToken> tokens, int limit )
+	{
+		while ( _index < limit )
 		{
 			var start = _index;
 			var line = _line;
@@ -140,10 +186,8 @@ public sealed class SBLexer
 			if ( HasIdentity( text ) ) throw new Exception( line + ":" + column + ": Hardcoded Steam IDs are not permitted." );
 			if ( kind == "number" && (!SuperuserArgumentParser.IsNumber( text ) || SuperuserArgumentParser.ReadNumber( text ) > SuperuserArgumentParser.MaximumMagnitude) )
 				throw new Exception( line + ":" + column + ": Number outside the supported range." );
-			tokens.Add( new SBToken( kind, text, line, column ) { Offset = start } );
+			tokens.Add( new SBToken( kind, text, line, column ) { Offset = start, DocumentOffset = !_hole } );
 		}
-		tokens.Add( new SBToken( "eof", "", _line, _index - _lineStart + 1 ) );
-		return tokens;
 	}
 
 	// Preserve the original lowering for simple names. A computed hole is delimited by

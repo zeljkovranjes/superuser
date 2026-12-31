@@ -496,6 +496,7 @@ core/sbreen/sbstudioinventorypage
 core/sbreen/sbstudioscope
 core/sbreen/sbstudiosnippet
 core/sbreen/sbstudiosource
+core/sbreen/sbstudiotokens
 core/sbreen/sbstylebook
 core/sbreen/sbsurfacecatalog
 core/sbreen/sbsurvey
@@ -613,6 +614,7 @@ core/ui/superusercodelineedit
 core/ui/superusercodelineedits
 core/ui/superusercodeproblem
 core/ui/superusercodetext
+core/ui/superusercodetextlines
 core/ui/superusercounttween
 core/ui/superuserease
 core/ui/superuserlogcopy

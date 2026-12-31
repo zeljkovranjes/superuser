@@ -489,6 +489,7 @@ path code/core/sbreen/sbstudioinventorypage.csx
 path code/core/sbreen/sbstudioscope.csx
 path code/core/sbreen/sbstudiosnippet.csx
 path code/core/sbreen/sbstudiosource.csx
+path code/core/sbreen/sbstudiotokens.csx
 path code/core/sbreen/sbstylebook.csx
 path code/core/sbreen/sbsurfacecatalog.csx
 path code/core/sbreen/sbsurvey.csx
@@ -606,6 +607,7 @@ path code/core/ui/superusercodelineedit.csx
 path code/core/ui/superusercodelineedits.csx
 path code/core/ui/superusercodeproblem.csx
 path code/core/ui/superusercodetext.csx
+path code/core/ui/superusercodetextlines.csx
 path code/core/ui/superusercounttween.csx
 path code/core/ui/superuserease.csx
 path code/core/ui/superuserlogcopy.csx
@@ -1926,6 +1928,7 @@ class SBStudioScope
 class SBStudioSnippet
 class SBStudioSource
 class SBStudioTemplates
+class SBStudioTokens
 class SBStyleBook
 class SBStyleInput
 class SBStyleInputHints
@@ -2182,6 +2185,7 @@ class SuperuserCodeLineEdits
 class SuperuserCodeProblem
 class SuperuserCodeSlots
 class SuperuserCodeText
+class SuperuserCodeTextLines
 class SuperuserColourPanel
 class SuperuserColourSwatch
 class SuperuserColours

@@ -88,8 +88,8 @@ public sealed class SBStudio : Sandbox.UI.Panel
 		_editorKey = _editor.Code.Keys;
 		System.Func<string, bool> keys = Key;
 		_editor.Code.Keys = keys;
-		System.Func<string, int[]> highlight = text => SBStudioHints.Highlight( text );
-		_editor.Highlight = highlight;
+		System.Func<string, int, int, int[]> highlight = (text, from, length) => SBStudioSource.HighlightWindow( text, from, length );
+		_editor.HighlightWindow = highlight;
 		System.Func<string, SuperuserCodeProblem> check = CheckFile;
 		_editor.Check = check;
 		System.Action<SBDiagnostic> jump = Jump;
@@ -339,7 +339,8 @@ public sealed class SBStudio : Sandbox.UI.Panel
 		if ( _compact ) Preview( false );
 		SelectFile( issue.File );
 		var text = _editor.Text;
-		var line = SuperuserCodeText.OffsetOfLine( text, issue.Line );
+		var lines = _editor.Code.Lines;
+		var line = issue.Line > lines.Count ? text.Length : lines.Start( Math.Max( 0, issue.Line - 1 ) );
 		var at = line + Math.Clamp( issue.Column - 1, 0, SuperuserCodeText.LineEnd( text, line ) - line );
 		_editor.JumpTo( at, Math.Max( at + 1, SuperuserCodeText.WordEnd( text, at ) ) );
 		_reveal = at;

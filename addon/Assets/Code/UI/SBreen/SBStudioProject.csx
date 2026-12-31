@@ -14,6 +14,9 @@ public sealed class SBStudioProject
 	public SBResult Result;
 	public SBProgram LastGood;
 	Dictionary<string, string> _saved = new Dictionary<string, string>();
+	Dictionary<string, string> _measured = new Dictionary<string, string>();
+	Dictionary<string, int> _bytes = new Dictionary<string, int>();
+	Dictionary<string, SBStudioTokens> _tokens = new Dictionary<string, SBStudioTokens>();
 
 	public static SBStudioProject Draft( string template )
 	{
@@ -67,6 +70,15 @@ public sealed class SBStudioProject
 		Changed();
 	}
 
+	public void RemoveFile( string name )
+	{
+		Files.Remove( name );
+		Carets.Remove( name );
+		_tokens.Remove( name );
+		_measured.Remove( name );
+		_bytes.Remove( name );
+	}
+
 	public void Changed()
 	{
 		Revision++;
@@ -78,14 +90,30 @@ public sealed class SBStudioProject
 	{
 		var size = active ? 0 : Files.Count - 1;
 		foreach ( var name in Files.Keys )
-			if ( (name == Active) == active ) size += SBCompiler.Bytes( Files[name] );
+			if ( (name == Active) == active ) size += Measure( name );
 		return size;
+	}
+
+	int Measure( string name )
+	{
+		var text = Files[name];
+		var bytes = 0;
+		if ( !_measured.ContainsKey( name ) ) bytes = SBCompiler.Bytes( text );
+		else
+		{
+			var old = _measured[name];
+			if ( old == text ) return _bytes[name];
+			bytes = SBStudioSource.Measure( old, text, _bytes[name] );
+		}
+		_measured[name] = text;
+		_bytes[name] = bytes;
+		return bytes;
 	}
 
 	public void Check()
 	{
 		if ( Result is not null ) return;
-		Result = SBCompiler.Project( Files );
+		Result = SBCompiler.Project( Files, _tokens );
 		if ( Result.Program is not null ) LastGood = Result.Program;
 	}
 

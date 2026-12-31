@@ -118,11 +118,12 @@ public sealed class SuperuserCodeFind : Sandbox.UI.Panel
 	}
 
 	/// <summary>Marks every match in <paramref name="keys"/>, the current one stronger.</summary>
-	public void MarkMatches( int[] keys )
+	public void MarkMatches( int[] keys, int from )
 	{
 		if ( _query.Length == 0 ) return;
-		for ( int m = 0; m < _matches.Count; m++ )
-			SuperuserCodeEditor.Mark( keys, _matches[m], _matches[m] + _query.Length, m == _match ? SuperuserCodeEntry.CurrentBit : SuperuserCodeEntry.MatchBit );
+		var first = _matches.BinarySearch( from - _query.Length + 1 );
+		for ( int m = first < 0 ? ~first : first; m < _matches.Count && _matches[m] < from + keys.Length; m++ )
+			SuperuserCodeEditor.Mark( keys, _matches[m] - from, _matches[m] - from + _query.Length, m == _match ? SuperuserCodeEntry.CurrentBit : SuperuserCodeEntry.MatchBit );
 	}
 
 	bool FindKey( string key )
@@ -176,7 +177,7 @@ public sealed class SuperuserCodeFind : Sandbox.UI.Panel
 		var source = _editor.Code.Source;
 		if ( _mode == "line" || _mode == "" )
 		{
-			_count.Text = _mode == "line" ? SuperuserLocale.Format( "1 to {0}", SuperuserCodeText.LineCount( source ).ToString(), null, null ) : "";
+			_count.Text = _mode == "line" ? SuperuserLocale.Format( "1 to {0}", _editor.Code.Lines.Count.ToString(), null, null ) : "";
 			return;
 		}
 		_query = _findEntry.Source;
@@ -247,8 +248,8 @@ public sealed class SuperuserCodeFind : Sandbox.UI.Panel
 		}
 		if ( line <= 0 ) return;
 		Close();
-		var source = _editor.Code.Source;
-		var at = SuperuserCodeText.OffsetOfLine( source, Math.Min( line, SuperuserCodeText.LineCount( source ) ) );
+		var lines = _editor.Code.Lines;
+		var at = lines.Start( Math.Min( line, lines.Count ) - 1 );
 		_editor.JumpTo( at, at );
 	}
 }
