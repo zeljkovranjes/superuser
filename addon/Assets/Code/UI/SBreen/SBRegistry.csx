@@ -381,6 +381,7 @@ public sealed class SBRegistry : Sandbox.UI.Panel
 
 	void ClosePopups()
 	{
+		_categories.Close();
 		if ( _menu is not null && _menu.IsValid() ) _menu.Close();
 		_menu = null;
 		if ( _form is not null ) _form.Close();
@@ -693,7 +694,7 @@ public sealed class SBRegistry : Sandbox.UI.Panel
 			_retryAt = 0;
 			_checkAccess.SetEnabled( true, "" );
 		}
-		_fill.Tick( _body, _body.Box.Rect.Height, SBRegistryWire.PageSize );
+		_fill.Tick( _body, _body.Box.Rect.Height, SBRegistryWire.PageSize, false );
 		if ( _form is not null ) _form.Update();
 		if ( _drawer is null && _moderation is null && _ban is null )
 		{

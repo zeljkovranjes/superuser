@@ -154,6 +154,7 @@ public sealed class SuperuserModulesSection : SuperuserMenuSection
 		_query.Key = _tabs.Value + ":" + _source + (_hasSettings ? ":settings" : "");
 		_query.Page = number;
 		if ( _sources.Value != _source ) _sources.Set( _source, false );
+		_sources.Tooltip = _source == SuperuserAddonMark.Source ? SuperuserLocale.Text( SuperuserAddonMark.Explained ) : "";
 		SuperuserFilterChip.SetActive( _configured, _hasSettings );
 		_clear.SetClass( "hidden", !Filtered() );
 		_rowsPanel.ScrollOffset = Vector2.Zero;
@@ -223,7 +224,7 @@ public sealed class SuperuserModulesSection : SuperuserMenuSection
 		var owner = SBClient.Allowed( _body );
 		if ( _owner != owner ) Access( owner );
 		if ( _modes.Value != "installed" ) return;
-		_fill.Tick( _rowsPanel, _rowsPanel.Box.Rect.Height, SuperuserMenuPage.PageSize );
+		_fill.Tick( _rowsPanel, _rowsPanel.Box.Rect.Height, SuperuserMenuPage.PageSize, false );
 		if ( _drawer is null )
 		{
 			var text = _search.Text ?? "";

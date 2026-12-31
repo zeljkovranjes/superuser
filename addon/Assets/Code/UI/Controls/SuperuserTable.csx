@@ -164,14 +164,15 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 		if ( hosted || HasClass( "fit-page" ) )
 		{
 			var available = hosted ? Box.RectInner.Bottom - _body.Box.Rect.Top : _body.Box.Rect.Height;
-			_fill.Tick( _body, available, hosted ? PageSize : int.MaxValue );
+			var opened = ExpandedRow is not null && ExpandedRow.IsVisible && _pool.Count > 0;
+			_fill.Tick( _body, available, hosted ? PageSize : int.MaxValue, opened );
 			// An open row scrolls with the others. Keep the end of the view on a whole row then.
 			var height = 0f;
-			if ( ExpandedRow is not null && ExpandedRow.IsVisible && _pool.Count > 0 )
+			if ( opened )
 			{
 				var row = _pool[0].Box.Rect.Height;
 				var rect = ExpandedRow.Box.Rect;
-				var extra = rect.Top < _body.Box.Rect.Bottom && rect.Bottom > _body.Box.Rect.Top && row > 0f ? rect.Height % row : 0f;
+				var extra = rect.Top < _body.Box.Rect.Top + available && rect.Bottom > _body.Box.Rect.Top && row > 0f ? rect.Height % row : 0f;
 				if ( row > 0f && available >= row ) height = (MathF.Floor( (available - extra) / row ) * row + extra) * ScaleFromScreen;
 			}
 			if ( height != _viewport )
