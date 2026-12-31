@@ -22,22 +22,20 @@ public sealed class SBChatTrayPicker : Sandbox.UI.Panel
 		_view = view;
 		_tray = tray;
 		_prefs = SBChatTrayPrefs.Read();
-		AddClass( "sb-tray" );
+		AddClass( "superuser-popover sb-tray" );
 		var surface = view.Layout.Surface;
 		SBChatPaint.Apply( this, surface, SBChatSurface.Tray );
 		if ( surface.Get( "traySide" ) == "Left" ) { Style.Right = null; Style.Left = Sandbox.UI.Length.Pixels( 8 ); AddClass( "tray-left" ); }
 		var nav = AddChild<Sandbox.UI.Panel>( "ui-nav sb-tray-nav" );
 		_tabs = nav.AddChild<Sandbox.UI.Panel>( "ui-tabs" ).AddChild( new SuperuserSegmented() );
-		_tabs.AddClass( "tabs" );
+		_tabs.AddClass( "tabs rubber" );
 		_tabs.Add( "", SuperuserLocale.Text( "Emoji" ), "", "" );
 		if ( view.Layout.Picker ) _tabs.Add( "gifs", SuperuserLocale.Text( "GIFs" ), "", "" );
 		System.Action<string> tab = ChangeTab;
 		_tabs.Changed = tab;
 		System.Action close = () => { _tray.Cancel(); };
 		SuperuserIconButton.Close( nav, close );
-		var tools = AddChild<Sandbox.UI.Panel>( "sb-tray-search" );
-		SuperuserIcons.Add( tools, "search" );
-		_search = SuperuserSearchInput.Plain( tools, "", "", SBMediaPolicy.QueryLimit );
+		_search = SuperuserSearchInput.Plain( this, "", "", SBMediaPolicy.QueryLimit );
 		_search.AllowEmojiReplace = false;
 		System.Func<string, bool> key = Key;
 		_search.Keys = key;
@@ -45,6 +43,7 @@ public sealed class SBChatTrayPicker : Sandbox.UI.Panel
 		_search.AddEventListener( "oncancel", escape );
 		_compact = AddChild<Sandbox.UI.Panel>( "sb-tray-compact" );
 		_collections = _compact.AddChild( new SuperuserSegmented() );
+		_collections.AddClass( "rubber" );
 		_collections.Add( "", SuperuserLocale.Text( "All" ), "", "" );
 		_collections.Add( "stars", SuperuserLocale.Text( "Favorites" ), "star", "" );
 		_collections.Add( "recent", SuperuserLocale.Text( "Recent" ), "", "" );
@@ -96,15 +95,16 @@ public sealed class SBChatTrayPicker : Sandbox.UI.Panel
 		var flip = above < 186f && below > above;
 		var height = MathF.Min( Gifs ? 456f : 316f, MathF.Max( 0f, flip ? below : above ) );
 		var width = MathF.Min( 432f, _view.Box.Rect.Width * scale - 16f );
-		var top = ((flip ? bar.Bottom : bar.Top) - _view.Box.Rect.Top) * scale + (flip ? 6f : -height - 6f);
+		var top = ((flip ? bar.Bottom : bar.Top) - _view.Box.Rect.Top) * scale + (flip ? 8f : -height - 8f);
 		if ( top == _top && width == _width && height == _height ) return;
 		_top = top;
 		_width = width;
 		_height = height;
 		Style.Top = Sandbox.UI.Length.Pixels( top );
-		Style.Width = Sandbox.UI.Length.Pixels( width );
-		Style.Height = Sandbox.UI.Length.Pixels( height );
-		SetClass( "below", flip );
+		// A docked chat can be just one line tall. Bound the popover by the screen, not the chat.
+		Style.Width = Style.MaxWidth = Sandbox.UI.Length.Pixels( width );
+		Style.Height = Style.MaxHeight = Sandbox.UI.Length.Pixels( height );
+		SetClass( "above", !flip );
 		SetClass( "narrow", width < 384f );
 	}
 
@@ -148,13 +148,6 @@ public sealed class SBChatTrayPicker : Sandbox.UI.Panel
 		_index = 0;
 	}
 
-	void Line( string text )
-	{
-		var label = _content.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( text ), "sb-tray-section" ) );
-		label.IsRich = false;
-		label.Tokenize = false;
-	}
-
 	void Refresh()
 	{
 		_revision = _prefs.Revision;
@@ -188,12 +181,12 @@ public sealed class SBChatTrayPicker : Sandbox.UI.Panel
 			if ( group != section )
 			{
 				section = group;
-				Line( group );
+				SuperuserSectionHeader.Add( _content, SuperuserLocale.Text( group ) );
 				grid = _content.AddChild<Sandbox.UI.Panel>( "sb-tray-grid" );
 			}
 			AddTile( grid, name, false, ":" + name + ":" );
 		}
-		if ( _tiles.Count == 0 ) Line( "No matching emoji" );
+		if ( _tiles.Count == 0 ) SuperuserEmptyState.Add( _content, SuperuserLocale.Text( "No matching emoji" ) );
 	}
 
 	void Gallery()
@@ -202,7 +195,7 @@ public sealed class SBChatTrayPicker : Sandbox.UI.Panel
 		if ( _query.StartsWith( "https://", System.StringComparison.OrdinalIgnoreCase ) )
 		{
 			if ( SBMediaPolicy.Allowed( _query, _view.Layout ) ) AddTile( grid, _query, true, "" );
-			else Line( "Paste a complete link from an allowed media host." );
+			else SuperuserEmptyState.Add( _content, SuperuserLocale.Text( "Paste a complete link from an allowed media host." ) );
 			return;
 		}
 		var filter = _collections.Value;
@@ -230,7 +223,7 @@ public sealed class SBChatTrayPicker : Sandbox.UI.Panel
 		base.Tick();
 		if ( !_view.Typing || _view.Muted || IsDeleting ) return;
 		Place();
-		if ( _list.Box.Rect.Height > 0f && !HasClass( "shown" ) ) AddClass( "shown" );
+		if ( _list.Box.Rect.Height > 0f && !HasClass( "placed" ) ) AddClass( "placed" );
 		if ( _text != _search.Text || Gifs && _revision != _prefs.Revision ) Refresh();
 	}
 

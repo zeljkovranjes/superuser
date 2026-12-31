@@ -9,7 +9,7 @@ public sealed class SBEditorStrip : Sandbox.UI.Panel
 
 	public SBEditorStrip( string anchor )
 	{
-		AddClass( "editor-strip" );
+		AddClass( "superuser-hud-card editor-strip" );
 		AddClass( anchor );
 		AddClass( "hidden" );
 	}
@@ -29,8 +29,7 @@ public sealed class SBEditorStrip : Sandbox.UI.Panel
 		{
 			var slot = AddChild<Sandbox.UI.Panel>( "editor-item" );
 			_slots.Add( slot );
-			var cap = slot.AddChild<Sandbox.UI.Panel>( "editor-cap" );
-			_caps.Add( cap.AddChild( new Sandbox.UI.Label( "", "editor-binding" ) ) );
+			_caps.Add( slot.AddChild( new Sandbox.UI.Label( "", "superuser-kbd" ) ) );
 			_labels.Add( SuperuserText.Clip( slot.AddChild( new Sandbox.UI.Label( "", "editor-label" ) ) ) );
 		}
 		var item = _slots[_used];
@@ -47,9 +46,11 @@ public sealed class SBEditorStrip : Sandbox.UI.Panel
 		item.SetClass( "disabled", tone == "disabled" );
 		if ( kind == "swatch" ) item.Style.BackgroundColor = tint;
 		else item.Style.BackgroundColor = null;
-		shortcut.Parent.SetClass( "hidden", key == "" );
+		shortcut.SetClass( "hidden", key == "" );
 		label.SetClass( "hidden", text == "" );
 		if ( shortcut.Text != key ) shortcut.Text = key;
+		// Translate action hints, never the area's name or the script's own status.
+		if ( kind == "key" ) text = SuperuserLocale.Text( text );
 		if ( label.Text != text ) label.Text = SBChatText.Clean( text, 96 );
 	}
 

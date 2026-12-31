@@ -93,7 +93,7 @@
 			{
 				height: 32px;
 				min-height: 32px;
-				padding: 5px 0 0 0;
+				padding: $s-1 0;
 				.content-label { min-height: 24px; }
 			}
 		}
@@ -220,16 +220,16 @@
 			cursor: pointer;
 			border-radius: $radius-compact;
 			transition: background-color $t-open $ease-out;
-			.sb-styled-text { max-width: 50%; overflow: hidden; padding: 0; font-family: $font-body; font-weight: 700; }
-			.sb-style-glyph, .sb-chat-author { line-height: 135%; font-family: $font-body; }
+			.sb-styled-text { max-width: 50%; overflow: hidden; padding: 0; font-family: "Gothic A1"; font-weight: 700; }
+			.sb-style-glyph, .sb-chat-author { line-height: 135%; font-family: "Gothic A1"; }
 			.superuser-avatar { width: 20px; height: 20px; }
 			&:hover { background-color: $tone-active; }
 			&:hover .sb-chat-author { text-decoration: underline; }
 		}
 		.sb-chat-author { font-weight: 700; color: $text-strong; pointer-events: none; }
-		.sb-chat-time { font-family: $font-ui; font-size: $fs-kbd; color: $text-time; }
+		.sb-chat-time { font-family: "Roboto Mono"; font-size: $fs-kbd; color: $text-time; }
 		.sb-chat-span { white-space: pre-wrap; word-break: break-word; line-height: 135%; max-width: 100%; min-width: 0; }
-		.inline-code { font-family: $font-ui; color: $text-2; }
+		.inline-code { font-family: "Roboto Mono"; color: $text-2; }
 		.quoted { color: $text-2; font-style: italic; }
 		.underlined { text-decoration: underline; }
 		.strike { text-decoration: line-through; }
@@ -303,8 +303,9 @@
 			min-height: 38px;
 			height: 38px;
 			max-height: 100px;
-			// The native text line and caret occupy the top 22px of the 28px line box.
-			padding: 8px 0 2px 0;
+			// Only the first 22px of a single 28px line carry ink. Wrapped labels use their full height.
+			padding: 8px 0 2px;
+			&.wrapped { padding: 5px 0; }
 			align-items: flex-start;
 			overflow-y: scroll;
 			scrollbar-width: 0px;
@@ -379,7 +380,7 @@
 	&.from-top .sb-chat-frame { justify-content: flex-start; }
 	&.designed.platform.open .sb-chat-frame { padding: 14px; gap: 10px; }
 	&.designed .sb-chat-actions { flex-shrink: 0; gap: $s-1; align-items: center; }
-	&.designed .sb-chat-send { min-width: 0; padding: 0 $s-2; align-self: center; }
+	&.designed .sb-chat-send { min-width: 0; padding: 0 $s-2; align-self: center; border-radius: $radius; }
 	.sb-chat-row.slide-away { transform: translateX( 14px ); }
 	.sb-chat-row.columns .chat-protected { align-self: flex-start; flex-shrink: 0; }
 	.sb-chat-row.columns .align-centre .chat-protected { align-self: center; }

@@ -6,7 +6,7 @@ public sealed class SBStatBulk : Sandbox.UI.Panel
 	SuperuserDropdown _category;
 	SuperuserDropdown _field;
 	SuperuserTextField _percent;
-	SuperuserIconButton _apply;
+	SuperuserButton _apply;
 	SuperuserButton _preview;
 	Sandbox.UI.Label _summary;
 	Sandbox.UI.Panel _rows;
@@ -45,7 +45,7 @@ public sealed class SBStatBulk : Sandbox.UI.Panel
 		System.Action preview = Preview;
 		_preview = modal.AddAction( SuperuserLocale.Text( "Preview" ), "secondary", preview );
 		System.Action apply = Apply;
-		_apply = SuperuserIconButton.Confirm( modal.Footer, "Apply", apply );
+		_apply = modal.AddAction( SuperuserLocale.Text( "Apply" ), "primary", apply );
 		InvalidatePreview();
 	}
 

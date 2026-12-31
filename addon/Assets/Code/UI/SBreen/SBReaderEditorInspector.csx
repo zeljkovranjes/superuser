@@ -16,7 +16,7 @@ public sealed class SBReaderEditorInspector : Sandbox.UI.Panel
 	{
 		_owner = owner;
 		_history = owner.HistoryStep;
-		AddClass( "reader-properties superuser-scroll" );
+		AddClass( "ui-card studio-panel reader-properties superuser-scroll" );
 		CanDragScroll = false;
 	}
 
@@ -163,9 +163,9 @@ public sealed class SBReaderEditorInspector : Sandbox.UI.Panel
 		var website = _draft.External( _draft.Selected );
 		var format = _draft.Get( "format" + slot );
 		var sources = AddChild( new SuperuserSegmented() );
-		sources.AddClass( "reader-sources" );
-		sources.Add( "markdown", "Markdown / Rich Text", "", "Format text with Markdown" ).AddClass( "reader-markdown" );
-		sources.Add( "html", "Raw HTML/CSS", "", "Safe local markup" );
+		sources.AddClass( "rubber" );
+		sources.Add( "markdown", "Markdown", "", "Format rich text with Markdown" );
+		sources.Add( "html", "HTML/CSS", "", "Safe local markup" );
 		sources.Add( "website", "HTML URL", "", "Load an HTML page from a trusted HTTPS address" );
 		sources.Set( website ? "website" : format, false );
 		System.Action<string> change = value => { Pull(); _draft.Source( value ); _owner.Rebuild( false ); };
@@ -195,7 +195,7 @@ public sealed class SBReaderEditorInspector : Sandbox.UI.Panel
 		if ( !html ) Tool( row, "Image", "![", "](https://example.com/image.png)" );
 		_length = row.AddChild( new Sandbox.UI.Label( "", "reader-number" ) );
 		_body = AddChild( new SuperuserCodeEntry() );
-		_body.AddClass( "superuser-field reader-body" );
+		_body.AddClass( "superuser-field studio-multiline" );
 		_body.Multiline = true;
 		_body.IsCode = false;
 		_body.HistoryStep = _history;
@@ -224,7 +224,7 @@ public sealed class SBReaderEditorInspector : Sandbox.UI.Panel
 			_body.SelectRange( start + before.Length, start + before.Length + word.Length );
 			Pull();
 		};
-		row.AddChild( new SuperuserButton( label, "ghost", insert ) );
+		row.AddChild( new SuperuserButton( label, "ghost ui-compact", insert ) );
 	}
 
 	void PageRow( Sandbox.UI.Panel pages, int index, bool room )
@@ -271,6 +271,7 @@ public sealed class SBReaderEditorInspector : Sandbox.UI.Panel
 	{
 		var style = _draft.Design;
 		var tools = Line( "" );
+		tools.AddClass( "studio-toolbar" );
 		var presets = tools.AddChild( new SuperuserDropdown() );
 		presets.Add( "", "Choose a preset…" );
 		foreach ( var preset in new string[] { "Superuser Dark", "Frosted Glass", "Minimalist", "Hero Banner" } ) presets.Add( preset, preset );
@@ -281,8 +282,7 @@ public sealed class SBReaderEditorInspector : Sandbox.UI.Panel
 		System.Action import = () => { _owner.Transfer( false ); };
 		System.Action export = () => { _owner.Transfer( true ); };
 		tools.AddChild( new SuperuserIconButton( "reset", "Reset appearance", "", reset ) );
-		tools.AddChild( new SuperuserIconButton( "upload", "Import layout", "", import ) );
-		tools.AddChild( new SuperuserIconButton( "download", "Export layout", "", export ) );
+		new SBWorkbenchTransfer( tools, export, import );
 		var layout = AddChild( new SuperuserSegmented() );
 		layout.Add( "sidebar", "Sidebar", "", "" );
 		layout.Add( "tabs", "Top Tabs", "", "" );
@@ -308,7 +308,7 @@ public sealed class SBReaderEditorInspector : Sandbox.UI.Panel
 		Number( "Shadow", style.Shadow, 0, 48, "px", shadow );
 		Number( "Padding", style.Padding, 8, 52, "px", padding );
 		Number( "Spacing", style.Spacing, 0, 24, "px", spacing );
-		SuperuserSectionHeader.Add( this, "Palette" );
+		SuperuserSectionHeader.Add( this, SuperuserLocale.Text( "Palette" ) );
 		System.Action<bool> theme = on => { style.MatchTheme = on; _owner.Rebuild( false ); };
 		Toggle( "Match Superuser Theme", style.MatchTheme, theme, true );
 		System.Action<string> accent = value => { style.Accent = value; };

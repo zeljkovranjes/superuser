@@ -53,6 +53,8 @@
 		border-radius: $radius-lg;
 		box-shadow: 0 16px 48px $bg-recessed;
 
+		// Keep published pages independent of changes to the menu's compact controls.
+		.modal-close, .document-rail .superuser-button { border-radius: $radius; }
 		.modal-header, .modal-footer, .ui-nav { padding: 0 $s-4; }
 		.modal-header
 		{
@@ -69,7 +71,7 @@
 				gap: $s-2;
 				background-color: $bg-well;
 				.document-close { font-size: $fs-label; color: $text; font-weight: 600; white-space: nowrap; }
-				.superuser-kbd { background-color: $bg-recessed; }
+				.superuser-kbd { background-color: $bg-recessed; border-radius: $radius-sm; }
 				&:hover { background-color: $bg-selected; }
 			}
 		}
@@ -86,12 +88,12 @@
 			.superuser-icon { width: 22px; height: 22px; font-size: 22px; }
 		}
 		.document-identity { min-width: 0; flex-direction: column; align-items: flex-start; flex-grow: 1; flex-basis: 0; gap: $s-1; }
-		.modal-title { max-width: 100%; font-size: $fs-title; }
+		.modal-title { max-width: 100%; font-family: "Gothic A1"; font-size: $fs-title; }
 		.document-meta, .document-location
 		{
 			max-width: 100%;
 			padding: 1px $s-2;
-			font-family: $font-ui;
+			font-family: "Roboto Mono";
 			font-size: $fs-badge;
 			color: $text-2;
 			background-color: $bg-recessed;
@@ -134,7 +136,7 @@
 		.ui-nav { min-width: 0; }
 		.ui-tabs .superuser-segmented.tabs
 		{
-			.cell { min-width: 0; }
+			.cell { min-width: 0; padding: 0 10px; }
 			.cell .cell-label, .cell.active .cell-label { font-weight: 600; }
 			.cell .cell-label { opacity: 0.74; }
 			.cell.active .cell-label, .cell:hover .cell-label { opacity: 1; }
@@ -183,6 +185,8 @@
 			.document-eyebrow { letter-spacing: $track-title; font-weight: 700; text-transform: uppercase; }
 			.document-title { font-weight: 700; }
 			.document-subtitle { opacity: 0.78; }
+			.md-fence, .md-picture-crop { border-radius: $radius-popover; }
+			.md-language, .sb-code { font-family: "Roboto Mono"; }
 			.sb-divider { flex-shrink: 0; width: 100%; height: 1px; background-color: $hairline; }
 			.ui-empty { color: $text-2; white-space: normal; }
 		}
@@ -196,7 +200,8 @@
 			min-width: 0;
 			padding: $s-2 $s-4;
 			background-color: $bg-dialog;
-			.superuser-button { border-radius: $radius; }
+			.superuser-button { border-radius: $radius; font-size: $fs-label; }
+			.superuser-button.secondary { border: 1px solid rgba( #ffffff, 0.12 ); }
 		}
 		.document-actions, .document-prompt, .document-end
 		{

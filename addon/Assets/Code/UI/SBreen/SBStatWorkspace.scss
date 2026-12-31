@@ -1,4 +1,5 @@
 @import "/Code/UI/Controls/_tokens.scss";
+@import "/Code/UI/SBreen/SBWorkbenchChrome.scss";
 
 .sb-stat-workspace, .stat-dialog
 {
@@ -30,11 +31,11 @@
 	flex-direction: column;
 	width: 100%;
 	min-width: 0;
-	min-height: 416px;
+	min-height: 0;
 	flex-grow: 1;
 	flex-shrink: 0;
 	flex-basis: 0;
-	gap: $s-2;
+	gap: $s-3;
 	.stat-status
 	{
 		flex-grow: 1;
@@ -53,8 +54,14 @@
 		z-index: 1;
 		pointer-events: none;
 	}
-	&.stat-busy .stat-columns, &.stat-busy .stat-columns * { pointer-events: none; }
-	&.stat-busy .stat-columns { opacity: 0.55; }
+	&.stat-busy
+	{
+		.stat-columns, .studio-footer
+		{
+			opacity: 0.55;
+			&, * { pointer-events: none; }
+		}
+	}
 	.stat-columns, .stat-work, .stat-list, .stat-editor, .stat-fields
 	{
 		flex-direction: column;
@@ -64,7 +71,7 @@
 		min-height: 0;
 		min-width: 0;
 	}
-	.stat-columns { flex-direction: row; gap: $s-4; }
+	.stat-columns { flex-direction: row; gap: $s-3; }
 	.stat-empty .stat-header, .stat-empty .metric-strip, .stat-empty .stat-navigation { display: none; }
 	.stat-browser
 	{
@@ -73,23 +80,11 @@
 		width: 30%;
 		min-width: 228px;
 		max-width: 316px;
-		gap: $s-2;
-		padding-right: $s-3;
-		border-right: 1px solid $hairline;
 		> .superuser-field { min-width: 0; }
 		.stat-filters > .superuser-dropdown { min-width: 0; flex-grow: 1; flex-basis: 0; }
 	}
 	.stat-list, .stat-fields { overflow-x: hidden; }
 	.stat-spacer { flex-shrink: 0; }
-	.superuser-button.stat-item
-	{
-		justify-content: flex-start;
-		min-width: 0;
-		> .button-label { display: none; }
-		> * { pointer-events: none; }
-		&.active { background-color: $bg-selected; }
-		&.active:hover, &.active:focus { background-color: $row-selected-hover; }
-	}
 	.stat-identity
 	{
 		flex-direction: row;
@@ -112,23 +107,20 @@
 		}
 		.stat-modified { font-size: $fs-label; color: $accent; }
 	}
-	.stat-work { gap: $s-2; }
 	.stat-header
 	{
 		flex-wrap: wrap;
 		min-height: $footer-h;
-		.stat-identity { flex-basis: 175px; gap: $s-3; }
+		.stat-identity { flex-basis: 175px; }
 		.stat-name { font-size: $fs-title; }
 		.stat-id { white-space: normal; word-break: break-all; max-height: $row; }
 		.stat-thumb { width: $footer-h; height: $footer-h; }
-		.stat-quick { flex-wrap: wrap; margin-left: auto; justify-content: flex-end; }
 	}
 	.metric-strip
 	{
 		flex-wrap: wrap;
-		.metric-cell { flex-basis: 74px; padding: $s-2; }
+		.metric-cell { flex-basis: 74px; }
 		.metric-cell .ui-caption { white-space: normal; }
-		.metric-value { font-size: $fs-title; }
 	}
 	.stat-tools
 	{
@@ -142,21 +134,16 @@
 		flex-direction: column;
 		flex-shrink: 0;
 		min-width: 0;
-		.ui-nav { height: $row; }
 		.superuser-segmented.tabs { width: 100%; }
-		.ui-tabs .superuser-segmented.tabs .cell { min-width: 0; flex-grow: 1; padding: 0 $s-1; }
+		.ui-tabs .superuser-segmented.tabs .cell { min-width: 0; flex-grow: 1; }
 	}
 	.stat-fields
 	{
 		min-height: $footer-h;
+		gap: $s-2;
 		> .superuser-row
 		{
-			position: relative;
 			min-width: 0;
-			column-gap: $s-2;
-			row-gap: $s-1;
-			padding: $s-2 $footer-h $s-2 $s-2;
-			border-bottom: 1px solid $hairline;
 			.row-label
 			{
 				flex-direction: column;
@@ -167,13 +154,13 @@
 				flex-basis: 132px;
 				width: auto;
 				min-width: 0;
-				gap: 2px;
+				gap: $s-1;
 			}
 			.row-name, .stat-id, .stat-default { white-space: normal; word-break: break-all; }
 			.stat-id { color: $text-time; }
 			&.is-modified .row-name { color: $accent; }
 			&.is-modified .row-reset .superuser-icon { color: $amber; opacity: 1; }
-			.row-reset { position: absolute; right: $s-3; top: 50%; margin-top: -16px; }
+			.row-reset { order: 1; }
 			> .superuser-dropdown, > .superuser-slider, > .superuser-field
 			{
 				flex-grow: 1;
@@ -189,9 +176,9 @@
 	&.stat-narrow
 	{
 		.stat-back { display: flex; }
-		.stat-browser { display: none; width: 100%; max-width: 100%; border-right: 0; padding-right: 0; }
+		.stat-browser { display: none; width: 100%; max-width: 100%; }
 		&.browsing .stat-browser { display: flex; }
-		&.browsing .stat-work { display: none; }
+		&.browsing .stat-work, &.browsing .studio-footer { display: none; }
 	}
 }
 
@@ -202,12 +189,12 @@
 	flex-shrink: 0;
 	gap: $s-2;
 	> .ui-action-row > .superuser-dropdown { flex-basis: 0; flex-grow: 1; min-width: 0; }
-	.stat-json
+	// The modal measures the field's explicit height to leave space for validation below it.
+	.stat-json.studio-multiline
 	{
+		min-height: 0;
 		height: 124px;
-		padding: $s-2;
-		align-items: flex-start;
-		.content-label { white-space: normal; word-break: break-all; font-family: $font-ui; font-size: $fs-kbd; }
+		.content-label { word-break: break-all; }
 	}
 	.stat-feedback { font-size: $fs-label; color: $text-2; white-space: normal; }
 	.stat-preview { flex-direction: column; flex-shrink: 0; gap: $s-1; }

@@ -17,8 +17,8 @@ public sealed class SBShapeEditor : Sandbox.UI.Panel
 	};
 	SBShapeInspector _inspector, _micro;
 	SuperuserSegmented _modes, _grid;
-	SuperuserButton _undo, _redo;
-	SuperuserIconButton _saveButton;
+	SuperuserIconButton _undo, _redo;
+	SuperuserButton _saveButton;
 	Sandbox.UI.Label _hint, _title, _mode, _action, _secondary, _step, _status;
 	System.Action<JsonObject> _save;
 	System.Action _cancel;
@@ -119,13 +119,13 @@ public sealed class SBShapeEditor : Sandbox.UI.Panel
 
 	void BuildDesk()
 	{
-		_desk = AddChild<Sandbox.UI.Panel>( "shape-desk" );
+		_desk = AddChild<Sandbox.UI.Panel>( "studio-expanded shape-desk" );
 		var body = _desk.AddChild<Sandbox.UI.Panel>( "shape-body" );
 		var viewport = body.AddChild<Sandbox.UI.Panel>( "shape-viewport" );
 		_map = viewport.AddChild( new SBShapeMap( _tools ) );
 		System.Action<string> failed = Fail;
 		_map.Failed = failed;
-		var bar = viewport.AddChild<Sandbox.UI.Panel>( "shape-toolbar" );
+		var bar = viewport.AddChild<Sandbox.UI.Panel>( "superuser-hud-card shape-toolbar" );
 		var first = bar.AddChild<Sandbox.UI.Panel>( "ui-action-row" );
 		var view = first.AddChild( new SuperuserSegmented() );
 		view.AddClass( "shape-camera" );
@@ -145,16 +145,16 @@ public sealed class SBShapeEditor : Sandbox.UI.Panel
 		others.Changed = show;
 		second.AddChild( new Sandbox.UI.Label( "Show others", "shape-caption" ) );
 		_inspector = body.AddChild( new SBShapeInspector( _tools, false ) );
-		var nav = viewport.AddChild<Sandbox.UI.Panel>( "ui-action-row shape-navigation" );
+		var nav = viewport.AddChild<Sandbox.UI.Panel>( "superuser-hud-card ui-action-row shape-navigation" );
 		System.Action frame = () => { _map.Fit( false ); };
 		System.Action focus = () => { _map.Fit( true ); };
 		System.Action undo = _tools.Undo;
 		nav.AddChild( new SuperuserButton( "Fit map", "secondary", frame ) );
 		nav.AddChild( new SuperuserButton( "Focus", "secondary", focus ) );
-		_undo = nav.AddChild( new SuperuserButton( "Undo", "secondary", undo ) );
+		_undo = nav.AddChild( new SuperuserIconButton( "undo", SuperuserLocale.Text( "Undo" ), "Ctrl+Z", undo ) );
 		System.Action redo = _tools.Redo;
-		_redo = nav.AddChild( new SuperuserButton( "Redo", "secondary", redo ) );
-		var footer = _desk.AddChild<Sandbox.UI.Panel>( "ui-action-row shape-footer" );
+		_redo = nav.AddChild( new SuperuserIconButton( "redo", SuperuserLocale.Text( "Redo" ), "Ctrl+R", redo ) );
+		var footer = _desk.AddChild<Sandbox.UI.Panel>( "ui-footer shape-footer" );
 		System.Action play = () => { if ( _inspector.Commit() ) ShowWorld( true ); };
 		System.Action cancel = Cancel;
 		System.Action save = Save;
@@ -162,33 +162,33 @@ public sealed class SBShapeEditor : Sandbox.UI.Panel
 		left.AddChild( new SuperuserButton( "Switch to In-World Editor", "secondary", play ) );
 		_hint = footer.AddChild( new Sandbox.UI.Label( "", "shape-help" ) );
 		var right = footer.AddChild<Sandbox.UI.Panel>( "ui-action-row shape-actions shape-submit" );
-		_saveButton = SuperuserIconButton.SaveCancel( right, save, cancel );
+		right.AddChild( new SuperuserButton( SuperuserLocale.Text( "Cancel" ), "secondary", cancel ) );
+		_saveButton = right.AddChild( new SuperuserButton( SuperuserLocale.Text( "Save" ), "primary", save ) );
 	}
 
 	static Sandbox.UI.Label Key( Sandbox.UI.Panel bar, string key, string action )
 	{
-		var pair = bar.AddChild<Sandbox.UI.Panel>( "shape-key" );
-		var cap = pair.AddChild<Sandbox.UI.Panel>( "keycap" );
-		cap.AddChild( new Sandbox.UI.Label( key, "key-label" ) );
-		return pair.AddChild( new Sandbox.UI.Label( action, "key-action" ) );
+		var pair = bar.AddChild<Sandbox.UI.Panel>( "editor-item" );
+		pair.AddChild( new Sandbox.UI.Label( key, "superuser-kbd" ) );
+		return pair.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( action ), "editor-label" ) );
 	}
 
 	void BuildHud()
 	{
 		_hud = AddChild<Sandbox.UI.Panel>( "shape-hud" );
 		_world = new SBShapeWorld( _hud, _tools, _scene );
-		var pill = _hud.AddChild<Sandbox.UI.Panel>( "shape-pill" );
+		var pill = _hud.AddChild<Sandbox.UI.Panel>( "superuser-hud-card editor-strip top" );
 		_defaultTop = pill;
 		_dot = pill.AddChild<Sandbox.UI.Panel>( "shape-dot" );
 		_title = SuperuserText.Clip( pill.AddChild( new Sandbox.UI.Label( "", "shape-title" ) ) );
 		_mode = pill.AddChild( new Sandbox.UI.Label( "", "shape-mode" ) );
-		_status = _hud.AddChild( new Sandbox.UI.Label( "", "shape-status" ) );
+		_status = _hud.AddChild( new Sandbox.UI.Label( "", "superuser-hud-card shape-status" ) );
 		var sight = _hud.AddChild<Sandbox.UI.Panel>( "shape-reticle" );
 		sight.AddChild<Sandbox.UI.Panel>( "tick north" );
 		sight.AddChild<Sandbox.UI.Panel>( "tick south" );
 		sight.AddChild<Sandbox.UI.Panel>( "tick west" );
 		sight.AddChild<Sandbox.UI.Panel>( "tick east" );
-		var bar = _hud.AddChild<Sandbox.UI.Panel>( "shape-keys" );
+		var bar = _hud.AddChild<Sandbox.UI.Panel>( "superuser-hud-card editor-strip bottom" );
 		_defaultBottom = bar;
 		_action = Key( bar, "LMB", "Place" );
 		_secondary = Key( bar, "RMB", "Undo" );
@@ -203,12 +203,15 @@ public sealed class SBShapeEditor : Sandbox.UI.Panel
 		Key( bar, "Esc", "Cancel" );
 		if ( _owner is SBRecordCollection records && records.Schema.EditorSource != "" )
 			_session = new SBEditorSession( _hud, _tools, _world, records.Schema.EditorSource );
-		_quick = _hud.AddChild<Sandbox.UI.Panel>( "shape-quick" );
+		_quick = _hud.AddChild<Sandbox.UI.Panel>( "superuser-hud-card shape-quick" );
 		_micro = _quick.AddChild( new SBShapeInspector( _tools, true ) );
 		System.Action map = ToMap;
 		System.Action resume = ToggleDetails;
-		_quick.AddChild( new SuperuserIconButton( "map", SuperuserLocale.Text( "Switch to Map Editor" ), "M", map ) );
-		_quick.AddChild( new SuperuserButton( "Resume", "secondary", resume ) );
+		var actions = _quick.AddChild<Sandbox.UI.Panel>( "ui-footer shape-resume" );
+		var switcher = actions.AddChild( new SuperuserButton( SuperuserLocale.Text( "Map" ), "secondary", map ) );
+		switcher.LeadingIcon( "map" );
+		switcher.Tooltip = SuperuserLocale.Text( "Switch to Map Editor" ) + " (M)";
+		actions.AddChild( new SuperuserButton( SuperuserLocale.Text( "Resume" ), "primary", resume ) );
 	}
 
 	bool Noclip()
@@ -373,8 +376,10 @@ public sealed class SBShapeEditor : Sandbox.UI.Panel
 				if ( _session.Custom ) return;
 			}
 			if ( _mode.Text != _world.Mode ) _mode.Text = _world.Mode;
-			if ( _action.Text != _world.Action ) _action.Text = _world.Action;
-			if ( _secondary.Text != _world.Secondary ) _secondary.Text = _world.Secondary;
+			var action = SuperuserLocale.Text( _world.Action );
+			var secondary = SuperuserLocale.Text( _world.Secondary );
+			if ( _action.Text != action ) _action.Text = action;
+			if ( _secondary.Text != secondary ) _secondary.Text = secondary;
 		}
 		catch ( System.Exception e ) { Fail( e.Message ); }
 	}

@@ -88,8 +88,8 @@ public sealed class SBPreview : Sandbox.UI.Panel
 		_ink = AddChild<SBPreviewInk>( "preview-ink" );
 		_header = AddChild<Sandbox.UI.Panel>( "preview-header hidden" );
 		_card = _header.AddChild( new SBPreviewControl( this ) );
-		_notes = _header.AddChild<Sandbox.UI.Panel>( "preview-notes" );
-		_bar = AddChild<Sandbox.UI.Panel>( "preview-bar hidden" );
+		_notes = _header.AddChild<Sandbox.UI.Panel>( "superuser-hud-card preview-notes" );
+		_bar = AddChild<Sandbox.UI.Panel>( "superuser-hud-card preview-bar hidden" );
 		_scrub = _bar.AddChild( new SuperuserSlider() );
 		System.Action<float> seek = Seek;
 		_scrub.Changed = seek;

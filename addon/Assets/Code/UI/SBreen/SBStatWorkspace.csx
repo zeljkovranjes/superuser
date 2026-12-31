@@ -15,7 +15,8 @@ public sealed class SBStatWorkspace : Sandbox.UI.Panel
 	SuperuserButton _bulk;
 	SuperuserButton _give;
 	SuperuserButton _reset;
-	SuperuserIconButton _save;
+	SBWorkbenchFooter _foot;
+	SuperuserButton _save;
 	SuperuserButton _discard;
 	SuperuserModal _dialog;
 	SBStatIdentity _identity;
@@ -38,26 +39,19 @@ public sealed class SBStatWorkspace : Sandbox.UI.Panel
 		_reload = _message.AddChild( new SuperuserButton( SuperuserLocale.Text( "Refresh" ), "secondary hidden", reload ) );
 		_columns = AddChild<Sandbox.UI.Panel>( "stat-columns hidden" );
 		_browser = _columns.AddChild( new SBStatBrowser( this ) );
-		var work = _columns.AddChild<Sandbox.UI.Panel>( "stat-work" );
+		var work = _columns.AddChild<Sandbox.UI.Panel>( "ui-card studio-panel stat-work" );
 		var header = work.AddChild<Sandbox.UI.Panel>( "ui-action-row stat-header" );
 		System.Action browse = () => AddClass( "browsing" );
 		header.AddChild( new SuperuserIconButton( "arrow-left", SuperuserLocale.Text( "Browse" ), "", browse ) ).AddClass( "stat-back" );
 		_identity = header.AddChild( new SBStatIdentity() );
-		var actions = header.AddChild<Sandbox.UI.Panel>( "ui-action-row stat-quick" );
 		System.Action give = () => Submit( "give", Selected.Id, "" );
-		_give = actions.AddChild( new SuperuserButton( config.Give, "secondary", give ) );
-		SBRegistryRow.SetPlain( _give.GetChild( 0, false ) as Sandbox.UI.Label, config.Give );
-		System.Action reset = ResetItem;
-		_reset = actions.AddChild( new SuperuserButton( SuperuserLocale.Text( "Reset" ) + " " + config.Noun, "ghost", reset ) );
-		SBRegistryRow.SetPlain( _reset.GetChild( 0, false ) as Sandbox.UI.Label, _reset.Text );
-		System.Action save = Save;
-		_save = SuperuserIconButton.Confirm( actions, "Save", save );
+		_give = header.AddChild( new SuperuserButton( config.Give, "secondary", give ) );
+		SBRegistryRow.SetPlain( _give.Caption, config.Give );
 		var metrics = work.AddChild( new SuperuserMetricStrip() );
 		metrics.SetClass( "hidden", config.Metrics.Count == 0 );
 		var tools = work.AddChild<Sandbox.UI.Panel>( "ui-action-row stat-tools" );
 		var filter = SuperuserSearchInput.Plain( tools, SuperuserLocale.Text( "Filter stats..." ), "", 128 );
-		System.Action discard = () => _editor.Open( Selected );
-		_discard = tools.AddChild( new SuperuserButton( SuperuserLocale.Text( "Discard edits" ), "ghost hidden", discard ) );
+		filter.AddClass( "ui-page-search" );
 		System.Action profiles = Profiles;
 		_profiles = tools.AddChild( new SuperuserButton( "", "secondary stat-profiles", profiles ) );
 		SuperuserText.Clip( _profiles.GetChild( 0, false ) as Sandbox.UI.Label );
@@ -65,6 +59,15 @@ public sealed class SBStatWorkspace : Sandbox.UI.Panel
 		_bulk = tools.AddChild( new SuperuserButton( SuperuserLocale.Text( "Bulk edit" ), "secondary", bulk ) );
 		tools.AddChild( new SuperuserIconButton( "reset", SuperuserLocale.Text( "Refresh" ), "", reload ) );
 		_editor = work.AddChild( new SBStatEditor( this, metrics, filter ) );
+		_foot = AddChild( new SBWorkbenchFooter() );
+		_foot.AddClass( "hidden" );
+		System.Action discard = () => _editor.Open( Selected );
+		_discard = _foot.Button( "Discard edits", false, discard );
+		System.Action reset = ResetItem;
+		_reset = _foot.Button( SuperuserLocale.Text( "Reset" ) + " " + config.Noun, false, reset );
+		SBRegistryRow.SetPlain( _reset.Caption, _reset.Text );
+		System.Action save = Save;
+		_save = _foot.Button( "Save", true, save );
 		if ( submit is null )
 		{
 			AddClass( "sb-passive" );
@@ -139,6 +142,7 @@ public sealed class SBStatWorkspace : Sandbox.UI.Panel
 		_identity.SetClass( "hidden", item is null );
 		_identity.Show( this, item );
 		_columns.SetClass( "stat-empty", item is null );
+		_foot.SetClass( "hidden", item is null );
 		_editor.Open( item );
 	}
 
@@ -162,6 +166,8 @@ public sealed class SBStatWorkspace : Sandbox.UI.Panel
 
 	public void DraftChanged( bool dirty, bool valid )
 	{
+		_foot.ShowStatus( !valid ? "Check draft" : dirty ? "Unsaved" : "Saved",
+			!valid ? "error" : dirty ? "warn" : "ok", Selected?.Name ?? "" );
 		_save.SetEnabled( dirty && valid, "" );
 		_discard.SetClass( "hidden", !dirty );
 		_give.SetEnabled( Selected is not null && !dirty, "" );
@@ -187,7 +193,7 @@ public sealed class SBStatWorkspace : Sandbox.UI.Panel
 
 	void Profiles()
 	{
-		var modal = SuperuserModal.Open( this, "md", SuperuserLocale.Text( "Profiles" ), SuperuserLocale.Text( "Active" ) + ": " + Snapshot.Active );
+		var modal = SuperuserModal.Open( this, "md", SuperuserLocale.Text( "Profiles" ), "" );
 		Watch( modal );
 		modal.Body.AddChild( new SBStatProfiles( this, modal ) );
 	}

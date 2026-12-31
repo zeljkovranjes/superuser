@@ -1349,9 +1349,11 @@ ui/sbreen/sbwebaccess
 ui/sbreen/sbwebpage
 ui/sbreen/sbworkbenchcontrol
 ui/sbreen/sbworkbenchfield
+ui/sbreen/sbworkbenchfooter
 ui/sbreen/sbworkbenchicon
 ui/sbreen/sbworkbenchlayer
 ui/sbreen/sbworkbenchsession
+ui/sbreen/sbworkbenchtransfer
 ui/sbreen/sbworldpen
 ui/sbreen/sbzonemap
 ui/screenshots/superuserscreenshotscreen

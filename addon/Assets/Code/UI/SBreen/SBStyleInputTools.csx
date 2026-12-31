@@ -29,7 +29,7 @@ public sealed class SBStyleInputTools : Sandbox.UI.Panel
 
 	SuperuserButton Tool( string title, string help, System.Action click )
 	{
-		var tool = AddChild( new SuperuserButton( SuperuserLocale.Text( title ), "secondary", click ) );
+		var tool = AddChild( new SuperuserButton( SuperuserLocale.Text( title ), "secondary ui-compact", click ) );
 		tool.Tooltip = SuperuserLocale.Text( help );
 		return tool;
 	}
@@ -62,12 +62,12 @@ public sealed class SBStyleInputTools : Sandbox.UI.Panel
 	{
 		var popup = OpenTool( _solid, "colour-popover sb-style-color" );
 		var picker = popup.AddChild( new SuperuserColourPanel( _color ) );
-		var buttons = popup.AddChild<Sandbox.UI.Panel>( "style-actions" );
+		var buttons = popup.AddChild<Sandbox.UI.Panel>( "ui-footer" );
 		var rank = false;
 		System.Action useRank = () => { rank = true; popup.Close(); };
 		System.Action apply = () => popup.Close();
 		buttons.AddChild( new SuperuserButton( SuperuserLocale.Text( "Rank Color" ), "secondary", useRank ) );
-		SuperuserIconButton.Confirm( buttons, "Insert", apply );
+		buttons.AddChild( new SuperuserButton( SuperuserLocale.Text( "Insert" ), "primary", apply ) );
 		System.Action cancel = () => { popup.Layer.Closed = null; };
 		popup.Layer.Escaped = cancel;
 		System.Action commit = () =>
@@ -90,6 +90,7 @@ public sealed class SBStyleInputTools : Sandbox.UI.Panel
 		Stop( popup, 0, "From" );
 		Stop( popup, 1, "To" );
 		var direction = popup.AddChild( new SuperuserSegmented() );
+		direction.AddClass( "rubber" );
 		direction.Add( "left", SuperuserLocale.Text( "Left" ), "", "" );
 		direction.Add( "right", SuperuserLocale.Text( "Right" ), "", "" );
 		direction.Add( "top", SuperuserLocale.Text( "Top" ), "", "" );
@@ -101,7 +102,7 @@ public sealed class SBStyleInputTools : Sandbox.UI.Panel
 			popup.Close();
 			_owner.Insert( "[gradient:" + _stops[0] + ":" + _stops[1] + " dir=" + _direction + " speed=0][/]" );
 		};
-		SuperuserIconButton.Confirm( popup, "Insert gradient", apply );
+		popup.AddChild( new SuperuserButton( SuperuserLocale.Text( "Insert gradient" ), "primary", apply ) );
 		direction.Focus();
 	}
 

@@ -1,0 +1,74 @@
+@import "/Code/UI/Controls/_tokens.scss";
+
+.superuser-ui .studio-expanded
+{
+	width: 94%;
+	height: 92%;
+	max-width: 1680px;
+	min-height: 0;
+	flex-basis: auto;
+	flex-grow: 0;
+	padding: $s-3;
+	background-color: $bg-window;
+	border: 1px solid $control-edge;
+	border-radius: $radius;
+	box-shadow: 0 16px 48px $bg-recessed;
+}
+
+.studio-footer, .studio-toolbar
+{
+	flex-wrap: wrap;
+	min-height: $row;
+}
+
+.studio-toolbar > .superuser-dropdown, .studio-toolbar > .wb-picker
+{
+	min-width: 0;
+	flex-basis: 228px;
+	flex-grow: 1;
+	flex-shrink: 1;
+	max-width: 380px;
+}
+
+
+.layout-narrow, .wb-narrow
+{
+	.studio-toolbar > .superuser-dropdown, .studio-toolbar > .wb-picker { max-width: 100%; }
+}
+
+.studio-panel .ui-heading
+{
+	min-height: $row;
+	> .ui-caption { flex-basis: 0; min-width: 0; }
+}
+
+.superuser-button.studio-entry
+{
+	justify-content: flex-start;
+	min-width: 0;
+	> * { pointer-events: none; }
+	> .button-label { display: none; }
+	> .superuser-icon { color: $text-2; }
+	&.selected { background-color: $bg-selected; }
+	&.selected:hover, &.selected:focus { background-color: $row-selected-hover; }
+}
+
+.superuser-field.studio-multiline
+{
+	min-height: 196px;
+	padding: $s-2;
+	align-items: flex-start;
+	overflow: scroll;
+	.content-label { font-family: $font-ui; font-size: $fs-kbd; white-space: normal; }
+}
+
+.studio-stage
+{
+	position: relative;
+	width: 100%;
+	justify-content: center;
+	align-items: center;
+	border-radius: $radius;
+	background-color: $bg-window;
+	background-image: linear-gradient( 145deg, rgba( $status-info, 0.19 ), rgba( #000000, 0.38 ) 54%, rgba( $accent, 0.16 ) );
+}

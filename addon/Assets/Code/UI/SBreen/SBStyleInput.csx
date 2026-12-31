@@ -22,9 +22,9 @@ public sealed class SBStyleInput : Sandbox.UI.Panel
 	{
 		AddClass( "sb-style-input" );
 		StyleSheet.Load( Sheet );
-		var bar = AddChild<Sandbox.UI.Panel>( "style-bar" );
+		var bar = AddChild<Sandbox.UI.Panel>( "superuser-search-field" );
 		_entry = bar.AddChild( new SuperuserCodeEntry() );
-		_entry.AddClass( "style-field" );
+		_entry.AddClass( "superuser-search style-field" );
 		_entry.Placeholder = SuperuserLocale.Text( "Type text or [ for effects" );
 		_entry.IsCode = false;
 		_entry.AllowEmojiReplace = false;

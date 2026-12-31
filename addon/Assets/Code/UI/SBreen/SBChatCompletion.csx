@@ -209,10 +209,10 @@ public sealed class SBChatCompletion
 	void Show()
 	{
 		_selected = 0;
-		_popup = _view.AddChild<Sandbox.UI.Panel>( "sb-chat-completion suggest-popover" );
+		_popup = _view.AddChild<Sandbox.UI.Panel>( "superuser-popover sb-chat-completion suggest-popover" );
 		System.Action focus = () => _view.Entry.Focus();
 		_popup.AddEventListener( "onmousedown", focus );
-		var header = _popup.AddChild<Sandbox.UI.Panel>( "completion-header" );
+		var header = _popup.AddChild<Sandbox.UI.Panel>( "ui-action-row completion-header" );
 		Label( header, _plan.Usage, "completion-usage" );
 		Label( header, SuperuserLocale.Text( "Tab or Enter to pick" ), "completion-keys" );
 		_list = _popup.AddChild<Sandbox.UI.Panel>( "suggest-list superuser-scroll" );
@@ -277,13 +277,14 @@ public sealed class SBChatCompletion
 		var above = (bar.Top - screen.Top) * scale - 12f;
 		var below = (screen.Bottom - bar.Bottom) * scale - 12f;
 		var flip = above < 80f && below > above;
-		var height = MathF.Min( 34f + 44f * Math.Min( _rows.Count, 5 ), MathF.Max( 0f, flip ? below : above ) );
+		// The 24px usage row, an 8px gap and the popover's two 12px insets.
+		var height = MathF.Min( 56f + 44f * Math.Min( _rows.Count, 5 ), MathF.Max( 0f, flip ? below : above ) );
 		var top = (flip ? bar.Bottom : bar.Top) - _view.Box.Rect.Top;
 		top = top * scale + (flip ? 4f : -height - 4f);
 		if ( top == _top && height == _height ) return;
 		_top = top;
 		_height = height;
-		_popup.Style.Height = Sandbox.UI.Length.Pixels( height );
+		_popup.Style.Height = _popup.Style.MaxHeight = Sandbox.UI.Length.Pixels( height );
 		_popup.Style.Top = Sandbox.UI.Length.Pixels( top );
 	}
 

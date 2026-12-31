@@ -140,17 +140,17 @@
 		flex-shrink: 0;
 		font-size: $fs-label;
 		font-weight: 600;
+		&.sb-score-empty { text-align: center; }
+		&:not(.sb-score-empty)
+		{
+			border-radius: $radius-sm;
+			background-color: $tone-subtle;
+			cursor: pointer;
+			&:hover { background-color: $tone-active; }
+			.sb-score-group-name { flex-grow: 1; }
+			.sb-score-group-count { font-family: "Roboto Mono"; }
+		}
 	}
-	.sb-score-group
-	{
-		border-radius: $radius-sm;
-		background-color: $tone-subtle;
-		cursor: pointer;
-		&:hover { background-color: $tone-active; }
-		.sb-score-group-name { flex-grow: 1; }
-		.sb-score-group-count { font-family: $font-ui; }
-	}
-	.sb-score-empty { text-align: center; }
 }
 
 // The game's native board remains untouched for the stock preset. These match its dark/light themes

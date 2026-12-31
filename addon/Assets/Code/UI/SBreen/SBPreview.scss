@@ -38,8 +38,8 @@
 		font-weight: 600;
 		max-width: 240px;
 		padding: $s-1 $s-2;
-		border-radius: $radius-sm;
-		background-color: rgba( $bg-window, 0.92 );
+		border-radius: $radius-compact;
+		background-color: $bg-raised;
 		pointer-events: none;
 	}
 
@@ -54,7 +54,7 @@
 		font-size: $fs-kbd;
 		color: $text;
 		padding: $s-1 $s-2;
-		border-radius: $radius-sm;
+		border-radius: $radius-popover;
 		border: 1px solid $control-edge;
 		background-color: $bg-raised;
 		box-shadow: 0 $s-1 $s-3 $bg-recessed;
@@ -65,18 +65,13 @@
 
 	.preview-card, .preview-bar, .preview-notes
 	{
-		border-radius: $radius;
-		border: 1px solid $hairline;
-		background-color: rgba( $bg-dialog, 0.82 );
-		backdrop-filter: blur( $s-2 );
-		box-shadow: 0 $s-2 $s-5 $bg-recessed;
 		animation: superuser-fade $t-section $ease-out 1;
 	}
 	.preview-header
 	{
 		position: absolute;
-		top: $s-5;
-		left: $s-5;
+		top: 2vw;
+		left: 2vw;
 		max-width: 90%;
 		max-height: 42%;
 		flex-direction: column;
@@ -91,14 +86,12 @@
 		flex-shrink: 0;
 		align-items: center;
 		gap: $s-1;
-		border-radius: $radius;
 		&:focus { outline: 1px solid $accent; }
 	}
 	.preview-card
 	{
 		max-width: 460px;
-		gap: $s-3;
-		padding: $s-2 $s-2 $s-2 $s-3;
+		gap: $s-2;
 		pointer-events: all;
 		.superuser-avatar { width: $bar-h; height: $bar-h; }
 		&.collapsed .superuser-avatar { width: $row-nav; height: $row-nav; }
@@ -113,8 +106,7 @@
 	{
 		flex-direction: column;
 		max-width: 100%;
-		gap: $s-1;
-		padding: $s-2 $s-3;
+		align-items: flex-start;
 		overflow: hidden;
 		pointer-events: none;
 	}
@@ -123,16 +115,13 @@
 	.preview-bar
 	{
 		position: absolute;
-		bottom: $s-5;
+		bottom: 2vw;
 		width: 780px;
 		max-width: 96%;
 		max-height: 48%;
 		overflow-y: scroll;
 		flex-direction: column;
-		gap: $s-1;
-		padding: $s-2 $s-4 $s-3;
-		border-radius: 10px;
-		border-top-color: $control-edge;
+		align-items: stretch;
 		pointer-events: all;
 	}
 	.preview-tools, .preview-zone
@@ -146,8 +135,6 @@
 		gap: $s-2;
 	}
 	.preview-tools { justify-content: space-between; }
-	.preview-zone.left, .preview-zone.right { gap: 2px; }
-	.preview-control .superuser-sep { height: $icon; background-color: $control-edge; margin: 0 $s-1; }
 	.preview-caption, .preview-control .superuser-button { max-width: 192px; }
 	.preview-readout
 	{
@@ -162,9 +149,6 @@
 	}
 	.preview-control .superuser-icon-button
 	{
-		width: $row-nav;
-		height: $row-nav;
-		transition: background-color $t-section $ease-out, box-shadow $t-section $ease-out;
 		.preview-symbol
 		{
 			display: none;
@@ -178,39 +162,17 @@
 			.superuser-icon { display: none; }
 			.preview-symbol { display: flex; }
 		}
-		&:hover { background-color: $tone-active; .preview-symbol { color: $text; } }
-		&.active
-		{
-			background-color: rgba( $accent, $status-fill );
-			box-shadow: 0 0 $s-2 rgba( $accent, $tag-fill );
-			.superuser-icon, .preview-symbol { color: $accent; opacity: 1; }
-			&:hover { background-color: rgba( $accent, $tag-edge ); }
-		}
-		&.preview-primary
-		{
-			width: $row;
-			height: $row;
-			.superuser-icon, .preview-symbol { color: $text; opacity: 1; }
-			&:hover { background-color: $tone-active; }
-		}
-		&.preview-danger
-		{
-			background-color: rgba( $red, $tag-fill );
-			.superuser-icon, .preview-symbol { color: $red-text; opacity: 1; }
-			&:hover { background-color: rgba( $red, $tag-edge ); }
-		}
-		&:active { opacity: 0.78; }
+		&:hover .preview-symbol { color: $text; }
+		&.active .preview-symbol { color: $accent; }
+		&.preview-primary .superuser-icon, &.preview-primary .preview-symbol { color: $text; opacity: 1; }
+		&.ui-close:hover .preview-symbol { color: $red-text; }
 	}
 	.preview-zone .superuser-segmented
 	{
 		width: auto;
 		max-width: 100%;
-		height: $row-nav;
-		background-color: $bg-recessed;
-		.cell { flex-basis: auto; flex-shrink: 1; padding: 0 6px; }
-		.cell-label { font-size: $fs-kbd; font-variant-numeric: tabular-nums; }
-		.cell.active .cell-label { color: $accent; }
-		.selection { background-color: $bg-selected; }
+		.cell { flex-basis: auto; flex-shrink: 1; }
+		.cell-label { font-variant-numeric: tabular-nums; }
 	}
 
 	// The slider's full hit target stays fixed; only the painted rail grows.

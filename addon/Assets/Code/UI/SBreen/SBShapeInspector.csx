@@ -16,8 +16,8 @@ public sealed class SBShapeInspector : Sandbox.UI.Panel
 		_tools = tools;
 		AddClass( "shape-inspector" );
 		SetClass( "compact", compact );
-		Heading( "Name" );
-		_name = SuperuserSearchInput.Plain( this, "Name", "", 64 );
+		Heading( SuperuserLocale.Text( "Name" ) );
+		_name = SuperuserSearchInput.Plain( this, SuperuserLocale.Text( "Name" ), "", 64 );
 		_name.Text = tools.Name;
 		var colors = AddChild<Sandbox.UI.Panel>( "ui-action-row" );
 		colors.AddChild( new Sandbox.UI.Label( "Color", "shape-caption" ) );
@@ -58,7 +58,7 @@ public sealed class SBShapeInspector : Sandbox.UI.Panel
 
 	void Heading( string label )
 	{
-		AddChild( new Sandbox.UI.Label( label, "shape-heading" ) );
+		SuperuserSectionHeader.Add( this, label );
 	}
 
 	SuperuserTextField Field( Sandbox.UI.Panel parent, string label )
@@ -149,7 +149,7 @@ public sealed class SBShapeInspector : Sandbox.UI.Panel
 	public static SuperuserSegmented Snaps( Sandbox.UI.Panel parent, SBShapeTools tools )
 	{
 		var grid = parent.AddChild( new SuperuserSegmented() );
-		grid.Add( "0", "Off", "", "No snap" );
+		grid.Add( "0", SuperuserLocale.Text( "Off" ), "", "No snap" );
 		grid.Add( "16", "16u", "", "Snap to 16 units" );
 		grid.Add( "32", "32u", "", "Snap to 32 units" );
 		grid.Add( "64", "64u", "", "Snap to 64 units" );

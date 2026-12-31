@@ -315,7 +315,7 @@ public sealed class SBLayoutEditorInspector : Sandbox.UI.Panel
 			_owner.Edited( true );
 			modal.Close();
 		};
-		SuperuserIconButton.Confirm( modal.Footer, "Rename", rename );
+		modal.AddAction( SuperuserLocale.Text( "Rename" ), "primary", rename );
 		field.Focus();
 	}
 

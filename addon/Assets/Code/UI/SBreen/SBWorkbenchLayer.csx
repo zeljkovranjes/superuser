@@ -14,7 +14,8 @@ public sealed class SBWorkbenchLayer : Sandbox.UI.Panel
 		_view = view;
 		_node = node;
 		AcceptsFocus = true;
-		AddClass( "wb-layer" );
+		// Capture and drag use the panel itself, but it is painted like every other selectable studio row.
+		AddClass( "superuser-action superuser-button ghost studio-entry wb-layer" );
 		SuperuserIcons.Add( this, "sort" );
 		var caption = SBWorkbenchControl.Literal( SuperuserText.Clip( AddChild( new Sandbox.UI.Label( "", "wb-key" ) ) ) );
 		caption.Text = node.Caption;

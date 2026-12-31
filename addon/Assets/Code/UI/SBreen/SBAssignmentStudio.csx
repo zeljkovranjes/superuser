@@ -20,7 +20,8 @@ public sealed class SBAssignmentStudio : Sandbox.UI.Panel
 	SBStyledText _chat;
 	SBStyledText _board;
 	SBStyleInput _input;
-	SuperuserIconButton _save;
+	SBWorkbenchFooter _foot;
+	SuperuserButton _save;
 	SuperuserButton _reset;
 	SuperuserButton _preset;
 	Dictionary<string, SBAssignmentItem> _items = new Dictionary<string, SBAssignmentItem>();
@@ -43,7 +44,8 @@ public sealed class SBAssignmentStudio : Sandbox.UI.Panel
 		_preview = preview;
 		StyleSheet.Load( "/Code/UI/SBreen/SBAssignmentStudio.scss" );
 		AddClass( "sb-assignment-studio" );
-		var list = AddChild<Sandbox.UI.Panel>( "assignment-library superuser-scroll" );
+		var columns = AddChild<Sandbox.UI.Panel>( "assignment-columns" );
+		var list = columns.AddChild<Sandbox.UI.Panel>( "ui-card studio-panel assignment-library superuser-scroll" );
 		list.CanDragScroll = false;
 		var heading = SuperuserSectionHeader.Add( list, SuperuserLocale.Text( "Roles" ) );
 		System.Action reload = () => { _seen = -1; _failed = false; };
@@ -57,7 +59,7 @@ public sealed class SBAssignmentStudio : Sandbox.UI.Panel
 		_overrides = list.AddChild<Sandbox.UI.Panel>( "assignment-group" );
 		SuperuserSectionHeader.Add( list, SuperuserLocale.Text( "Presets" ) );
 		_presets = list.AddChild<Sandbox.UI.Panel>( "assignment-group" );
-		_workspace = AddChild<Sandbox.UI.Panel>( "assignment-workspace" );
+		_workspace = columns.AddChild<Sandbox.UI.Panel>( "assignment-workspace ui-scroll-column" );
 		_notice = SBAssignmentItem.Caption( _workspace, "", "assignment-notice hidden" );
 		var headingBar = _workspace.AddChild<Sandbox.UI.Panel>( "assignment-heading" );
 		var identity = headingBar.AddChild<Sandbox.UI.Panel>( "assignment-identity" );
@@ -77,7 +79,7 @@ public sealed class SBAssignmentStudio : Sandbox.UI.Panel
 		var board = Tile( previews, "grid", "Scoreboard / Tag" );
 		_board = board.AddChild( new SBStyledText() );
 		_boardName = SBAssignmentItem.Caption( board, "", "assignment-author" );
-		var editor = _workspace.AddChild<Sandbox.UI.Panel>( "assignment-editor" );
+		var editor = _workspace.AddChild<Sandbox.UI.Panel>( "ui-card studio-panel assignment-editor" );
 		var caption = SuperuserSectionHeader.Add( editor, SuperuserLocale.Text( "Styled text" ) );
 		_count = SBAssignmentItem.Caption( caption, "", "assignment-count" );
 		System.Action search = SearchEffects;
@@ -91,14 +93,14 @@ public sealed class SBAssignmentStudio : Sandbox.UI.Panel
 			Preview();
 		};
 		_input.Changed = changed;
-		var actions = _workspace.AddChild<Sandbox.UI.Panel>( "assignment-actions" );
+		_foot = AddChild( new SBWorkbenchFooter() );
 		System.Action preset = SavePreset;
-		_preset = actions.AddChild( new SuperuserButton( SuperuserLocale.Text( "Save as Preset" ), "secondary", preset ) );
+		_preset = _foot.Button( "Save as Preset", false, preset );
 		_preset.LeadingIcon( "star" );
 		System.Action reset = Reset;
-		_reset = actions.AddChild( new SuperuserButton( SuperuserLocale.Text( "Reset" ), "ghost", reset ) );
+		_reset = _foot.Button( "Reset", false, reset );
 		System.Action save = () => { if ( _current is not null ) Send( _current.Scope, _current.Key, Value() ); };
-		_save = SuperuserIconButton.Confirm( actions, "Save", save );
+		_save = _foot.Button( "Save", true, save );
 		Busy();
 		if ( !preview )
 		{
@@ -115,7 +117,7 @@ public sealed class SBAssignmentStudio : Sandbox.UI.Panel
 
 	static Sandbox.UI.Panel Tile( Sandbox.UI.Panel parent, string icon, string title )
 	{
-		var tile = parent.AddChild<Sandbox.UI.Panel>( "assignment-tile" );
+		var tile = parent.AddChild<Sandbox.UI.Panel>( "ui-card studio-panel assignment-tile" );
 		var bar = SuperuserSectionHeader.Add( tile, SuperuserLocale.Text( title ) );
 		bar.SetChildIndex( SuperuserIcons.Add( bar, icon ), 0 );
 		return tile.AddChild<Sandbox.UI.Panel>( "assignment-sample" );
@@ -300,7 +302,12 @@ public sealed class SBAssignmentStudio : Sandbox.UI.Panel
 	{
 		var available = !_preview && !_loading && !_failed && _request == 0 && _current is not null;
 		var valid = !string.IsNullOrWhiteSpace( _input.Value );
-		_save.SetEnabled( available && valid && Value() != _current.Source, SuperuserLocale.Text( "Change the source or choose rank default." ) );
+		var dirty = _current is not null && Value() != _current.Source;
+		var waiting = _request != 0 || _loading || _current is null;
+		_foot.ShowStatus( _failed ? "Error" : _preview ? "Preview only" : _request != 0 ? "Saving" : waiting ? "Loading" : dirty ? "Unsaved" : "Saved",
+			_failed ? "error" : waiting ? "pending" : dirty || _preview ? "warn" : "ok",
+			_current is null ? "" : _current.Title );
+		_save.SetEnabled( available && valid && dirty, SuperuserLocale.Text( "Change the source or choose rank default." ) );
 		_reset.SetEnabled( available && (_current.Source != "" || _mode.Value == "custom"), SuperuserLocale.Text( "Already using the rank default." ) );
 		_preset.SetEnabled( available && valid, SuperuserLocale.Text( "Enter styled text first." ) );
 	}
@@ -336,10 +343,7 @@ public sealed class SBAssignmentStudio : Sandbox.UI.Panel
 		var source = _input.Value;
 		var modal = SuperuserModal.Open( this, "sm", SuperuserLocale.Text( "Save as Preset" ), _current.Title );
 		modal.Body.AddChild( new SBStyledText() ).Show( source, _current.Color );
-		var field = modal.Body.AddChild( new SuperuserTextField() );
-		field.AddClass( "superuser-field" );
-		field.Placeholder = SuperuserLocale.Text( "Preset name" );
-		field.MaxLength = 40;
+		var field = SuperuserSearchInput.Plain( modal.Body, SuperuserLocale.Text( "Preset name" ), "", 40 );
 		var error = modal.Body.AddChild( new Sandbox.UI.Label( "", "modal-text" ) );
 		System.Action cancel = modal.Close;
 		modal.AddAction( SuperuserLocale.Text( "Cancel" ), "secondary", cancel );
@@ -350,7 +354,7 @@ public sealed class SBAssignmentStudio : Sandbox.UI.Panel
 			else if ( _items.ContainsKey( "preset:" + key ) || _items.ContainsKey( "example:" + key ) ) error.Text = SuperuserLocale.Text( "That preset name is already in use." );
 			else if ( Send( "preset", key, source ) ) modal.Close();
 		};
-		SuperuserIconButton.Confirm( modal.Footer, "Save", save );
+		modal.AddAction( SuperuserLocale.Text( "Save" ), "primary", save );
 		System.Func<string,bool> keys = key => { if ( key != "enter" ) return false; save(); return true; };
 		field.Keys = keys;
 		field.Focus();

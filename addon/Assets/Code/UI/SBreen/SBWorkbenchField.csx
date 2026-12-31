@@ -91,7 +91,12 @@ public sealed class SBWorkbenchField : Sandbox.UI.Panel
 				SBWorkbenchControl.Literal( button.Caption ).Text = _caption;
 				return;
 			}
-			var icon = _kind == "import" ? "upload" : _kind == "export" ? "download" : _kind == "prompt" ? _choices[0] : _node.Text;
+			if ( _kind == "import" || _kind == "export" )
+			{
+				SBWorkbenchTransfer.Add( this, _kind == "export", press, _caption );
+				return;
+			}
+			var icon = _kind == "prompt" ? _choices[0] : _node.Text;
 			SBWorkbenchIcon.Add( this, icon, _caption, press );
 			return;
 		}
@@ -553,7 +558,7 @@ public sealed class SBWorkbenchField : Sandbox.UI.Panel
 		}
 		_entry.Multiline = multi;
 		_entry.AllowEmojiReplace = false;
-		if ( multi ) _entry.AddClass( "wb-multiline" );
+		if ( multi ) _entry.AddClass( "studio-multiline" );
 		foreach ( var child in _entry.Children ) if ( child is Sandbox.UI.Label label ) SBWorkbenchControl.Literal( label );
 		System.Func<string, bool> keys = EntryKey;
 		_entry.Keys = keys;

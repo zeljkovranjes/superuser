@@ -76,7 +76,6 @@ public sealed class SBChatLayout
 		result.Args["background"] = "glass";
 		result.Args["compact"] = "true";
 		result.Args["fontSize"] = "13";
-		result.Args["radius"] = "10";
 		result.Args["lineSpacing"] = "2";
 		result.Args["tabs"] = "false";
 		result.Args["counter"] = "false";

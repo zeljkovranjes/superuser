@@ -54,7 +54,7 @@ public sealed class SBStatEditor : Sandbox.UI.Panel
 			{
 				var nav = _navigation.AddChild<Sandbox.UI.Panel>( "ui-nav" );
 				row = nav.AddChild<Sandbox.UI.Panel>( "ui-tabs" ).AddChild( new SuperuserSegmented() );
-				row.AddClass( "tabs" );
+				row.AddClass( "tabs rubber" );
 				System.Action<string> pick = Tab;
 				row.Changed = pick;
 			}

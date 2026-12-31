@@ -31,12 +31,14 @@ public sealed class SBStyleInputMenu
 		_popup.StyleSheet.Load( SBStyleInput.Sheet );
 		System.Action focus = entry.FocusEditor;
 		_popup.AddEventListener( "onmousedown", focus );
-		_list = _popup.AddChild<Sandbox.UI.Panel>( "style-list superuser-scroll" );
+		_list = _popup.AddChild<Sandbox.UI.Panel>( "style-list ui-scroll-column" );
 		_before = _list.AddChild<Sandbox.UI.Panel>( "style-space" );
 		for ( int i = 0; i < Window; i++ )
 		{
 			var slot = i;
-			var row = _list.AddChild<Sandbox.UI.Panel>( "style-option" );
+			System.Action click = () => { if ( Open ) pick( _top + slot ); };
+			var row = _list.AddChild( new SuperuserButton( "", "ghost style-option", click ) );
+			row.AcceptsFocus = false;
 			row.Style.Height = Sandbox.UI.Length.Pixels( Height );
 			_rows.Add( row );
 			_colors.Add( row.AddChild<Sandbox.UI.Panel>( "style-color" ) );
@@ -46,8 +48,6 @@ public sealed class SBStyleInputMenu
 			_args.Add( Label( title, "style-args" ) );
 			_help.Add( Label( words, "style-help" ) );
 			_badges.Add( SuperuserStatusBadge.Add( row, "", "muted" ) );
-			System.Action click = () => { if ( Open ) pick( _top + slot ); };
-			row.AddEventListener( "onclick", click );
 		}
 		_after = _list.AddChild<Sandbox.UI.Panel>( "style-space" );
 	}

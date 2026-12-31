@@ -1,7 +1,8 @@
 /// <summary>One timed literal banner and one short, mounted sound on the recipient only.</summary>
 public sealed class SBContactMessage
 {
-	Sandbox.UI.Panel _panel;
+	GameObject _screen;
+	Sandbox.UI.Panel _hud, _panel;
 	string _banner;
 	float _until;
 	SoundHandle _sound;
@@ -89,11 +90,21 @@ public sealed class SBContactMessage
 		_banner = module;
 		_start = RealTime.Now;
 		_until = _start + seconds;
-		_panel = layer.Canvas.Parent.AddChild<Sandbox.UI.Panel>();
+		// The game HUD follows desktop DPI. Keep its visibility, but lay out the card
+		// at the same consistent screen height as the rest of Superuser.
+		_hud = layer.Canvas.Parent;
+		_screen = scene.CreateObject( true );
+		_screen.Name = "Superuser area message";
+		_screen.Flags = _screen.Flags | GameObjectFlags.NotSaved | GameObjectFlags.NotNetworked | GameObjectFlags.Hidden;
+		_screen.NetworkMode = NetworkMode.Never;
+		var screen = _screen.Components.Create<ScreenPanel>();
+		// The game HUD (100) must still draw its scoreboard and popups over the banner.
+		screen.ZIndex = 99;
+		_panel = screen.GetPanel().AddChild<Sandbox.UI.Panel>();
 		SuperuserUiRoot.Prepare( _panel );
 		SuperuserTooltip.Suppress( _panel );
 		_panel.Style.Position = PositionMode.Absolute;
-		_panel.Style.Top = Length.Percent( _position * 85f );
+		_panel.Style.Opacity = 0f;
 		_panel.Style.Width = Length.Percent( 100 );
 		_panel.Style.PointerEvents = PointerEvents.None;
 		_panel.Style.JustifyContent = Justify.Center;
@@ -106,7 +117,9 @@ public sealed class SBContactMessage
 		card.Style.BackgroundColor = fill.WithAlpha( _style == "Minimal" ? 0.35f : 0.78f );
 		var source = SBHudScreen.Words( card, module );
 		source.AddClass( "superuser-kbd" );
-		var heading = SuperuserText.Clip( SBHudScreen.Words( card, title ) );
+		var heading = SBHudScreen.Words( card, title );
+		heading.AddClass( "hud-card-text" );
+		heading.Style.Set( "word-break", "break-word" );
 		heading.Style.FontColor = SuperuserColours.Parse( color ) ?? SuperuserUiSystem.Current().Aurora.Accent;
 		heading.Style.FontSize = Length.Pixels( _style == "Classic" ? 42 : _style == "Minimal" ? 24 : 32 );
 		heading.Style.FontWeight = 700;
@@ -114,6 +127,7 @@ public sealed class SBContactMessage
 		{
 			var subtitle = SuperuserText.Clamp( SBHudScreen.Words( card, text ), 4, 22f );
 			subtitle.AddClass( "hud-card-text" );
+			subtitle.Style.Set( "word-break", "break-word" );
 			subtitle.Style.FontColor = SuperuserColours.Parse( fields[0] ) ?? Color.White;
 		}
 		Tick();
@@ -121,7 +135,9 @@ public sealed class SBContactMessage
 
 	void Hide()
 	{
-		if ( _panel is not null && _panel.IsValid ) _panel.Delete( true );
+		if ( _screen is not null && !_screen.IsDestroyed ) _screen.Destroy();
+		_screen = null;
+		_hud = null;
 		_panel = null;
 		_banner = null;
 	}
@@ -137,15 +153,30 @@ public sealed class SBContactMessage
 		if ( _outline is not null && RealTime.Now >= _hideOutline ) _outline = null;
 		if ( _banner is not null )
 		{
-			if ( RealTime.Now >= _until || _panel is null || !_panel.IsValid ) Hide();
-			else if ( _style != "Static" )
-			{
-				var fade = Math.Clamp( MathF.Min( RealTime.Now - _start, _until - RealTime.Now ) * 5f, 0f, 1f );
-				_panel.Style.Opacity = fade;
-				if ( _style == "Modern" ) _panel.Style.MarginTop = Length.Pixels( (fade - 1f) * 16f );
-			}
+			if ( RealTime.Now >= _until || !_hud.IsValid || !_panel.IsValid ) Hide();
+			else Place();
 		}
 		if ( _source is not null && RealTime.Now >= _silence ) Silence();
+	}
+
+	void Place()
+	{
+		// Wait for the actual height, including wrapped lines. A resize can change both
+		// the available space and the line breaks while the message is on screen.
+		var height = _panel.Box.Rect.Height;
+		var bounds = _panel.Parent.Box.Rect;
+		if ( !_hud.IsVisible || height <= 0f || bounds.Height <= 0f )
+		{
+			_panel.Style.Opacity = 0f;
+			return;
+		}
+		var remaining = MathF.Max( 0f, bounds.Height - height );
+		var inset = MathF.Min( bounds.Width * 0.02f, remaining * 0.5f );
+		var top = (inset + _position * (remaining - 2f * inset)) * _panel.ScaleFromScreen;
+		var fade = _style == "Static" ? 1f : Math.Clamp( MathF.Min( RealTime.Now - _start, _until - RealTime.Now ) * 5f, 0f, 1f );
+		if ( _style == "Modern" ) top += (fade - 1f) * 16f;
+		_panel.Style.Top = Length.Pixels( top );
+		_panel.Style.Opacity = fade * _hud.Opacity;
 	}
 
 	public void Reset()

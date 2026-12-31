@@ -85,7 +85,7 @@ public sealed class SBChatTrayTile : Sandbox.UI.Panel
 			};
 			_star = AddChild( new SuperuserIconButton( "star", "", "", toggle ) );
 			_star.AcceptsFocus = false;
-			_star.AddClass( "sb-media-star" );
+			_star.AddClass( "ui-compact sb-media-star" );
 		}
 		if ( _revision == _prefs.Revision ) return;
 		_revision = _prefs.Revision;

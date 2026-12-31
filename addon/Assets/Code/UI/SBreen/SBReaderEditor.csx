@@ -13,8 +13,9 @@ public sealed class SBReaderEditor : Sandbox.UI.Panel
 	SuperuserSegmented _tabs;
 	SuperuserButton _save, _discard, _fullscreen;
 	SuperuserIconButton _expand;
-	Sandbox.UI.Label _status, _hint;
-	SuperuserChip _badge;
+	Sandbox.UI.Label _hint;
+	SBWorkbenchFooter _foot;
+	SuperuserIconButton _undo, _redo;
 	SBReaderPreview _live, _full;
 	SBPageBundle _sample;
 	bool _contentPending;
@@ -86,7 +87,7 @@ public sealed class SBReaderEditor : Sandbox.UI.Panel
 		_workspace = AddChild<Sandbox.UI.Panel>( "reader-workspace" );
 		var bar = _workspace.AddChild<Sandbox.UI.Panel>( "ui-nav" );
 		_tabs = bar.AddChild<Sandbox.UI.Panel>( "ui-tabs" ).AddChild( new SuperuserSegmented() );
-		_tabs.AddClass( "tabs" );
+		_tabs.AddClass( "tabs rubber" );
 		_tabs.Add( "pages", "Pages & Content", "", "Pages & Content" );
 		_tabs.Add( "design", "Appearance & Layout", "", "Appearance & Layout" );
 		_tabs.Add( "behavior", "Triggers & Behavior", "", "Triggers & Behavior" );
@@ -97,11 +98,11 @@ public sealed class SBReaderEditor : Sandbox.UI.Panel
 		_expand = bar.AddChild( new SuperuserIconButton( "window-maximize", "Expand studio", "", expand ) );
 		var split = _workspace.AddChild<Sandbox.UI.Panel>( "reader-split" );
 		_inspector = split.AddChild( new SBReaderEditorInspector( this ) );
-		var pane = split.AddChild<Sandbox.UI.Panel>( "reader-simulator" );
+		var pane = split.AddChild<Sandbox.UI.Panel>( "ui-card studio-panel reader-simulator" );
 		var head = SuperuserSectionHeader.Add( pane, "Live preview" );
 		System.Action full = Fullscreen;
 		_fullscreen = head.AddChild( new SuperuserButton( "Preview Fullscreen", "secondary", full ) );
-		_stage = pane.AddChild<Sandbox.UI.Panel>( "reader-stage" );
+		_stage = pane.AddChild<Sandbox.UI.Panel>( "studio-stage reader-stage" );
 		_live = _stage.AddChild( new SBReaderPreview() );
 		System.Action<int> pick = Pick;
 		_live.Selected = pick;
@@ -114,16 +115,15 @@ public sealed class SBReaderEditor : Sandbox.UI.Panel
 		Domain.ManageRequested = manage;
 		Site = _parking.AddChild( new SBReaderDomain( PreviewOnly ) );
 		Site.ManageRequested = manage;
-		var foot = _workspace.AddChild<Sandbox.UI.Panel>( "reader-foot ui-action-row" );
-		_badge = SuperuserStatusBadge.Add( foot, "", "" );
-		_status = SuperuserText.Clip( foot.AddChild( new Sandbox.UI.Label( "", "ui-action-status" ) ) );
-		_status.IsRich = false;
-		_status.Tokenize = false;
-		_status.TooltipClass = "superuser-tooltip";
+		_foot = _workspace.AddChild( new SBWorkbenchFooter() );
+		System.Action undo = () => { HistoryStep( false ); };
+		System.Action redo = () => { HistoryStep( true ); };
+		_undo = _foot.AddChild( new SuperuserIconButton( "undo", SuperuserLocale.Text( "Undo" ), "Ctrl+Z", undo ) );
+		_redo = _foot.AddChild( new SuperuserIconButton( "redo", SuperuserLocale.Text( "Redo" ), "Ctrl+R", redo ) );
 		System.Action discard = Discard;
-		_discard = foot.AddChild( new SuperuserButton( "Reload", "ghost", discard ) );
+		_discard = _foot.Button( "Reload", false, discard );
 		System.Action save = () => { Save( false ); };
-		_save = foot.AddChild( new SuperuserButton( "Save design", "primary", save ) );
+		_save = _foot.Button( "Save design", true, save );
 	}
 
 	public void ParkDomain()
@@ -145,7 +145,7 @@ public sealed class SBReaderEditor : Sandbox.UI.Panel
 		System.Action cancel = modal.Close;
 		System.Action save = () => { modal.Close(); Save( false ); _manageAfterSave = _busy; };
 		modal.AddAction( "Discard & leave", "destructive", discard );
-		modal.AddAction( "Cancel", "secondary", cancel );
+		modal.AddAction( SuperuserLocale.Text( "Cancel" ), "secondary", cancel );
 		modal.AddAction( "Save & leave", "primary", save ).SetEnabled( _problem == "", _problem );
 	}
 
@@ -157,15 +157,15 @@ public sealed class SBReaderEditor : Sandbox.UI.Panel
 		_expanded.RememberFocus();
 		_expanded.ScrimCloses = false;
 		_workspace.Parent = _expanded;
-		_workspace.AddClass( "reader-expanded" );
+		_workspace.AddClass( "studio-expanded" );
 		_expand.SetIcon( "window-restore" );
-		_expand.Rename( "Return to page" );
+		_expand.Rename( SuperuserLocale.Text( "Return to page" ) );
 		System.Action restore = () =>
 		{
 			_expanded = null;
 			if ( !IsValid || IsDeleting ) return;
 			_workspace.Parent = this;
-			_workspace.RemoveClass( "reader-expanded" );
+			_workspace.RemoveClass( "studio-expanded" );
 			_expand.SetIcon( "window-maximize" );
 			_expand.Rename( "Expand studio" );
 		};
@@ -220,7 +220,7 @@ public sealed class SBReaderEditor : Sandbox.UI.Panel
 	public void PageAction( int index, bool duplicate )
 	{
 		_inspector.Pull();
-		var action = duplicate ? "Duplicate" : "Delete";
+		var action = SuperuserLocale.Text( duplicate ? "Duplicate" : "Delete" );
 		var hint = duplicate ? "A copy will replace the next hidden page (" + Draft.PageName( Draft.Count ) + ") when you save."
 			: "This removes the page from navigation and discards its unsaved edits. Add Page restores its last saved content.";
 		var modal = SuperuserModal.Open( this, "sm", action + " page " + (index + 1) + "?", "" );
@@ -235,7 +235,7 @@ public sealed class SBReaderEditor : Sandbox.UI.Panel
 			else Draft.Remove();
 			Rebuild( false );
 		};
-		modal.AddAction( "Cancel", "secondary", cancel );
+		modal.AddAction( SuperuserLocale.Text( "Cancel" ), "secondary", cancel );
 		modal.AddAction( action, duplicate ? "primary" : "destructive danger", apply );
 	}
 
@@ -347,13 +347,13 @@ public sealed class SBReaderEditor : Sandbox.UI.Panel
 	{
 		var error = _error != "" ? _error : _problem;
 		var dirty = Draft.Changes.Count > 0 || Draft.StyleProblem != "";
-		_badge.Set( _busy ? "Saving " + (_step + 1) + " / " + _queue.Count : error != "" ? "Check draft" : PreviewOnly ? "Preview only" : dirty ? "Unsaved" : "Saved",
-			_busy ? "pending" : error != "" ? "error" : dirty || PreviewOnly ? "warn" : "ok" );
-		_status.Text = _busy ? "Keep this page open." : error != "" ? error : _message != "" ? _message : PreviewOnly ? "Studio cannot change the server." : dirty ? "Changes are local to this page." : "Showing server settings.";
-		_status.Tooltip = _status.Text + "\nCtrl+Z · Undo    Ctrl+R · Redo";
-		_status.SetClass( "error", error != "" );
+		_foot.ShowStatus( _busy ? SuperuserLocale.Text( "Saving" ) + " " + (_step + 1) + " / " + _queue.Count : error != "" ? "Check draft" : PreviewOnly ? "Preview only" : dirty ? "Unsaved" : "Saved",
+			_busy ? "pending" : error != "" ? "error" : dirty || PreviewOnly ? "warn" : "ok",
+			_busy ? "Keep this page open." : error != "" ? error : _message != "" ? _message : PreviewOnly ? "Studio cannot change the server." : dirty ? "Changes are local to this page." : "Showing server settings." );
+		_undo.SetEnabled( !_busy && Draft.CanUndo, "" );
+		_redo.SetEnabled( !_busy && Draft.CanRedo, "" );
 		_save.SetEnabled( !PreviewOnly && !_busy && dirty && _problem == "", PreviewOnly ? "Preview only" : _problem );
-		_discard.SetEnabled( !_busy, "Saving…" );
+		_discard.SetEnabled( !_busy, SuperuserLocale.Text( "Saving…" ) );
 		_fullscreen.SetEnabled( _sample is not null && Draft.StyleProblem == "", _problem );
 		_workspace.SetClass( "reader-saving", _busy );
 		_inspector.Status( _busy, dirty );
@@ -374,14 +374,14 @@ public sealed class SBReaderEditor : Sandbox.UI.Panel
 		_inspector.Pull();
 		Flush();
 		if ( export && Draft.StyleProblem != "" ) { Warn( Draft.StyleProblem ); return; }
-		var modal = SuperuserModal.Open( this, "l", export ? "Export layout" : "Import layout", export ? "Press Ctrl+C to copy the selected layout JSON." : "Paste layout JSON. Import changes only the draft appearance." );
+		var modal = SuperuserModal.Open( this, "l", SuperuserLocale.Text( export ? "Export layout" : "Import layout" ), export ? "Press Ctrl+C to copy the selected layout JSON." : "Paste layout JSON. Import changes only the draft appearance." );
 		_dialog = modal;
 		var editor = modal.Body.AddChild( new SuperuserCodeEditor( SBReaderStyle.Limit ) );
 		editor.SetComments( false );
 		editor.Code.ReadOnly = export;
 		editor.Load( export ? Draft.Design.Encode() : "" );
 		System.Action close = modal.Close;
-		modal.AddAction( export ? "Done" : "Cancel", "secondary", close );
+		modal.AddAction( SuperuserLocale.Text( export ? "Done" : "Cancel" ), "secondary", close );
 		editor.Code.FocusEditor();
 		if ( export ) { editor.Code.SelectRange( 0, editor.Text.Length ); return; }
 		var message = modal.Body.AddChild( new Sandbox.UI.Label( "", "modal-text" ) );
@@ -397,7 +397,7 @@ public sealed class SBReaderEditor : Sandbox.UI.Panel
 			modal.Close();
 			StyleChanged( design );
 		};
-		modal.AddAction( "Import layout", "primary", import );
+		modal.AddAction( SuperuserLocale.Text( "Import layout" ), "primary", import );
 	}
 
 	bool Current() => !PreviewOnly && IsValid && !IsDeleting && _root is not null && _root.IsOpen && SBPageActions.Current( _root.Data, _page );
@@ -545,7 +545,6 @@ public sealed class SBReaderEditor : Sandbox.UI.Panel
 		if ( !IsValid || IsDeleting || !IsVisible ) return;
 		var width = _workspace.Box.Rect.Width * _workspace.ScaleFromScreen;
 		var stacked = width > 0 && width < 720;
-		SetClass( "reader-host-stack", stacked );
 		_workspace.SetClass( "reader-stack", stacked );
 		if ( !_busy ) _inspector.Pull();
 		HistoryShortcuts();

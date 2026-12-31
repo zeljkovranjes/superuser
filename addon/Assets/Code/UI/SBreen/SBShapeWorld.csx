@@ -22,6 +22,7 @@ public sealed class SBShapeWorld
 	List<Sandbox.UI.Label> _labels = new List<Sandbox.UI.Label>();
 	Sandbox.UI.Panel _hud;
 	int _used;
+	Rect _topBar, _bottomBar, _details;
 	public bool AdjustingHeight => _hot == SBShapeDraft.Lower || _hot == SBShapeDraft.Upper || _tools.Handle == SBShapeDraft.Lower || _tools.Handle == SBShapeDraft.Upper || RealTime.Now < _heightAt;
 	public string Mode => !Draft.Closed ? "Placing Points" : AdjustingHeight ? "Adjusting Height" : "Editing Bounds";
 	public string Action => _close ? "Close" : !Draft.Closed ? "Place" : _tools.Dragging ? "Release" : _hot == SBShapeDraft.Move ? "Move" : "Grab";
@@ -168,7 +169,22 @@ public sealed class SBShapeWorld
 			_surface.Paint( _camera, _tools, _hot );
 			if ( !passive && _tools.Grid > 0 && (Draft.Count > 0 || _hit) ) Grid();
 			if ( passive ) Draft.Outline( _pen );
-			else Wire();
+			else
+			{
+				// A script may supply its own key strips. Use the visible bounds, including wrapped hints.
+				_topBar = _bottomBar = _details = default;
+				foreach ( var panel in _hud.Children )
+				{
+					if ( !panel.IsVisible ) continue;
+					if ( panel.HasClass( "shape-quick" ) ) _details = panel.Box.Rect;
+					else if ( panel.HasClass( "editor-strip" ) )
+					{
+						if ( panel.HasClass( "top" ) ) _topBar = panel.Box.Rect;
+						else _bottomBar = panel.Box.Rect;
+					}
+				}
+				Wire();
+			}
 		}
 		else _surface.SetClass( "hidden", true );
 		for ( int i = _used; i < _labels.Count; i++ ) _labels[i].SetClass( "hidden", true );
@@ -203,7 +219,7 @@ public sealed class SBShapeWorld
 	{
 		if ( Vector3.Dot( p - _eye, _dir ) <= 0f ) return false;
 		var delta = _camera.PointToScreenPixels( p ) - new Vector2( Screen.Width * 0.5f, Screen.Height * 0.5f );
-		return delta.Length <= pixels * Screen.Height / 1080f;
+		return delta.Length * _hud.ScaleFromScreen <= pixels;
 	}
 
 	void Consider( Vector3 point, int handle )
@@ -304,14 +320,19 @@ public sealed class SBShapeWorld
 		var p = (a + b) * 0.5f;
 		if ( Vector3.Dot( p - _eye, _dir ) < 1f ) return;
 		var at = _camera.PointToScreenPixels( p );
-		if ( at.x < 38f * _hud.ScaleToScreen || at.x > Screen.Width - 38f * _hud.ScaleToScreen
-			|| at.y < 24f * _hud.ScaleToScreen || at.y > Screen.Height - 24f * _hud.ScaleToScreen ) return;
-		if ( _used == _labels.Count ) _labels.Add( _hud.AddChild( new Sandbox.UI.Label( "", "shape-length" ) ) );
+		var half = 48f * _hud.ScaleToScreen;
+		var height = 28f * _hud.ScaleToScreen;
+		if ( at.x < half || at.x > Screen.Width - half || at.y < height || at.y > Screen.Height ) return;
+		if ( at.x + half > _details.Left && at.x - half < _details.Right && at.y > _details.Top && at.y - height < _details.Bottom ) return;
+		if ( at.x + half > _bottomBar.Left && at.x - half < _bottomBar.Right ) at.y = MathF.Min( at.y, _bottomBar.Top - 4f * _hud.ScaleToScreen );
+		if ( at.x + half > _topBar.Left && at.x - half < _topBar.Right ) at.y = MathF.Max( at.y, _topBar.Bottom + height + 4f * _hud.ScaleToScreen );
+		at *= _hud.ScaleFromScreen;
+		if ( _used == _labels.Count ) _labels.Add( _hud.AddChild( new Sandbox.UI.Label( "", "superuser-hud-card shape-length" ) ) );
 		var label = _labels[_used++];
 		label.SetClass( "hidden", false );
 		label.Text = (a - b).Length.ToString( "0.#" ) + " u";
-		label.Style.Left = Sandbox.UI.Length.Pixels( at.x * _hud.ScaleFromScreen - 38f );
-		label.Style.Top = Sandbox.UI.Length.Pixels( at.y * _hud.ScaleFromScreen - 24f );
+		label.Style.Left = Sandbox.UI.Length.Pixels( at.x - 48f );
+		label.Style.Top = Sandbox.UI.Length.Pixels( at.y - 28f );
 	}
 
 	void Dash( Vector3 a, Vector3 b )

@@ -763,6 +763,7 @@ public sealed class SBChatView : Sandbox.UI.Panel
 		if ( MathF.Abs( height - _entryHeight ) < 0.5f ) return;
 		var follow = AtBottom();
 		_entryHeight = height;
+		if ( !Layout.PlatformAnchor ) Entry.SetClass( "wrapped", height > single );
 		Entry.Style.Height = Sandbox.UI.Length.Pixels( height );
 		_jump.Style.Bottom = Sandbox.UI.Length.Pixels( height + 20f );
 		if ( follow ) _jumpFrames = FollowFrames;

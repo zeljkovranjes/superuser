@@ -7,11 +7,13 @@ public sealed class SBLayoutEditor : Sandbox.UI.Panel
 	SBLayoutEditorSource _source;
 	SBScoreboard _simulation;
 	Sandbox.UI.Panel _stage, _workbench, _editors;
-	Sandbox.UI.Label _notice, _state;
+	Sandbox.UI.Label _notice;
+	SBWorkbenchFooter _foot;
 	SuperuserDropdown _presets;
 	SuperuserSegmented _tabs;
-	SuperuserIconButton _save, _delete, _export, _expand;
-	SuperuserIconButton _apply;
+	SuperuserIconButton _save, _delete, _expand;
+	SBWorkbenchTransfer _transfer;
+	SuperuserButton _apply;
 	SuperuserModal _dialog;
 	string _initial, _origin, _wire;
 	string _selected = "";
@@ -35,9 +37,9 @@ public sealed class SBLayoutEditor : Sandbox.UI.Panel
 		StyleSheet.Load( "/Code/UI/SBreen/SBLayoutEditor.scss" );
 		BuildToolbar();
 		_workbench = AddChild<Sandbox.UI.Panel>( "layout-workbench" );
-		_editors = _workbench.AddChild<Sandbox.UI.Panel>( "layout-editors" );
+		_editors = _workbench.AddChild<Sandbox.UI.Panel>( "ui-card studio-panel layout-editors" );
 		_tabs = _editors.AddChild<Sandbox.UI.Panel>( "ui-nav" ).AddChild<Sandbox.UI.Panel>( "ui-tabs" ).AddChild( new SuperuserSegmented() );
-		_tabs.AddClass( "tabs" );
+		_tabs.AddClass( "tabs rubber" );
 		_tabs.Add( "visual", SuperuserLocale.Text( "Visual" ), "", "" );
 		_tabs.Add( "HTML", "HTML", "", SuperuserLocale.Text( "Template" ) );
 		_tabs.Add( "CSS", "CSS", "", SuperuserLocale.Text( "Styles" ) );
@@ -49,12 +51,11 @@ public sealed class SBLayoutEditor : Sandbox.UI.Panel
 		_notice = AddChild( new Sandbox.UI.Label( "", "layout-notice" ) );
 		_notice.Tokenize = false;
 		_notice.IsRich = false;
-		var foot = AddChild<Sandbox.UI.Panel>( "layout-footer" );
-		_state = SuperuserText.Clip( foot.AddChild( new Sandbox.UI.Label( "", "layout-state" ) ) );
+		_foot = AddChild( new SBWorkbenchFooter() );
 		System.Action reset = () => { Replace( _session.Initial, "" ); };
-		foot.AddChild( new SuperuserButton( SuperuserLocale.Text( "Reset" ), "ghost", reset ) );
+		_foot.Button( "Reset", false, reset );
 		System.Action apply = ApplyDraft;
-		_apply = SuperuserIconButton.Confirm( foot, "Apply", apply );
+		_apply = _foot.Button( "Publish", true, apply );
 		System.Action changed = HostChanged;
 		session.Changed = changed;
 		_initial = session.Initial.Encode();
@@ -64,7 +65,7 @@ public sealed class SBLayoutEditor : Sandbox.UI.Panel
 
 	void BuildToolbar()
 	{
-		var tools = AddChild<Sandbox.UI.Panel>( "layout-toolbar" );
+		var tools = AddChild<Sandbox.UI.Panel>( "ui-action-row studio-toolbar" );
 		_presets = tools.AddChild( new SuperuserDropdown() );
 		System.Action<string> load = name =>
 		{
@@ -76,20 +77,18 @@ public sealed class SBLayoutEditor : Sandbox.UI.Panel
 		var actions = tools.AddChild<Sandbox.UI.Panel>( "layout-tools" );
 		System.Action save = SavePreset;
 		_save = actions.AddChild( new SuperuserIconButton( "star", SuperuserLocale.Text( "Save as preset" ), "", save ) );
+		System.Action export = () => { Transfer( true ); };
+		System.Action import = () => { Transfer( false ); };
+		_transfer = new SBWorkbenchTransfer( actions, export, import );
 		System.Action remove = DeletePreset;
 		_delete = actions.AddChild( new SuperuserIconButton( "delete", SuperuserLocale.Text( "Delete preset" ), "", remove ) );
-		System.Action import = () => { Transfer( false ); };
-		actions.AddChild( new SuperuserIconButton( "upload", SuperuserLocale.Text( "Import layout" ), "", import ) );
-		System.Action export = () => { Transfer( true ); };
-		_export = actions.AddChild( new SuperuserIconButton( "download", SuperuserLocale.Text( "Export layout" ), "", export ) );
 	}
 
 	void BuildStage()
 	{
-		var preview = _workbench.AddChild<Sandbox.UI.Panel>( "layout-preview" );
+		var preview = _workbench.AddChild<Sandbox.UI.Panel>( "ui-card studio-panel layout-preview" );
 		var bar = preview.AddChild<Sandbox.UI.Panel>( "layout-sim-bar" );
-		var heading = SuperuserSectionHeader.Add( bar, SuperuserLocale.Text( "Simulator" ) );
-		heading.SetChildIndex( SuperuserIcons.Add( heading, "eye" ), 0 );
+		SuperuserSectionHeader.Add( bar, SuperuserLocale.Text( "Simulator" ) );
 		var tools = bar.AddChild<Sandbox.UI.Panel>( "layout-tools" );
 		var players = tools.AddChild( new SuperuserDropdown() );
 		foreach ( var n in new int[] { 0, 12, 64, 128 } ) players.Add( n.ToString(), n + " " + SuperuserLocale.Text( "players" ) );
@@ -113,7 +112,7 @@ public sealed class SBLayoutEditor : Sandbox.UI.Panel
 			_expand.Rename( SuperuserLocale.Text( _expanded ? "Show inspector" : "Expand simulator" ) );
 		};
 		_expand = tools.AddChild( new SuperuserIconButton( "window-maximize", SuperuserLocale.Text( "Expand simulator" ), "", expand ) );
-		var canvas = preview.AddChild<Sandbox.UI.Panel>( "layout-canvas" );
+		var canvas = preview.AddChild<Sandbox.UI.Panel>( "studio-stage layout-canvas" );
 		_stage = canvas.AddChild<Sandbox.UI.Panel>( "layout-stage" );
 		preview.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Sample players only. Row actions are disabled." ), "layout-help" ) );
 	}
@@ -222,13 +221,13 @@ public sealed class SBLayoutEditor : Sandbox.UI.Panel
 		_notice.Text = problem == "" ? SuperuserLocale.Text( tip ) : problem;
 		_notice.SetClass( "error", problem != "" );
 		var dirty = !valid || _wire != _initial;
-		_state.Text = SuperuserLocale.Text( busy ? "Waiting for host" : !valid ? "Showing last valid draft" : dirty ? "Unapplied changes" : "Current layout" );
-		_state.Tooltip = _state.Text;
-		_state.SetClass( "changed", dirty );
+		_foot.ShowStatus( busy ? "Saving" : problem != "" ? "Check draft" : dirty ? "Unsaved" : "Saved",
+			busy ? "pending" : problem != "" ? "error" : dirty ? "warn" : "ok",
+			SuperuserLocale.Text( busy ? "Waiting for host" : !valid ? "Showing last valid draft" : dirty ? "Unapplied changes" : "Current layout" ) );
 		var reason = busy ? SuperuserLocale.Text( "Waiting for the host" ) : Error;
 		_apply.SetEnabled( !busy && valid && dirty, reason == "" ? SuperuserLocale.Text( "No changes to apply" ) : reason );
 		_save.SetEnabled( !busy && valid, reason );
-		_export.SetEnabled( valid, Error );
+		_transfer.Export.SetEnabled( valid, Error );
 		_delete.SetEnabled( !busy && _selected != "" && !_session.Builtins.Contains( _selected ), SuperuserLocale.Text( "Select a saved preset." ) );
 	}
 
@@ -284,7 +283,7 @@ public sealed class SBLayoutEditor : Sandbox.UI.Panel
 			modal.Close();
 			Status();
 		};
-		SuperuserIconButton.Confirm( modal.Footer, "Save", save );
+		modal.AddAction( SuperuserLocale.Text( "Save" ), "primary", save );
 		System.Func<string, bool> key = button => { if ( button != "enter" ) return false; save(); return true; };
 		field.Keys = key;
 		field.Focus();
@@ -329,7 +328,7 @@ public sealed class SBLayoutEditor : Sandbox.UI.Panel
 			modal.Close();
 			Replace( layout, "" );
 		};
-		SuperuserIconButton.Confirm( modal.Footer, "Import", import );
+		modal.AddAction( SuperuserLocale.Text( "Import" ), "primary", import );
 	}
 
 	public override void Tick()

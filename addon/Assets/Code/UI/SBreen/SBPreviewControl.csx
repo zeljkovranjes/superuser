@@ -89,6 +89,7 @@ public sealed class SBPreviewControl : Sandbox.UI.Panel
 		AcceptsFocus = draw.Name != "preview.readout";
 		SetClass( "preview-readout", draw.Name == "preview.readout" );
 		SetClass( "preview-card", draw.Name == "preview.card" );
+		SetClass( "superuser-hud-card", draw.Name == "preview.card" );
 		switch ( draw.Name )
 		{
 			case "preview.card":
@@ -108,7 +109,7 @@ public sealed class SBPreviewControl : Sandbox.UI.Panel
 			case "preview.exit":
 				SuperuserText.Separator( this );
 				_icon = IconButton( "close", "", "Esc" );
-				_icon.AddClass( "preview-danger" );
+				_icon.AddClass( "ui-close" );
 				break;
 			case "preview.button":
 				System.Action click = Click;
@@ -188,7 +189,7 @@ public sealed class SBPreviewControl : Sandbox.UI.Panel
 		_icon.Rename( draw.Label( 2 ) );
 		_icon.Active = draw.Text( 3 ) == "true";
 		_icon.SetClass( "preview-primary", draw.Text( 4 ) == "primary" );
-		_icon.SetClass( "preview-danger", draw.Text( 4 ) == "danger" );
+		_icon.SetClass( "ui-close", draw.Text( 4 ) == "danger" );
 	}
 
 	public void Bind( SBPreviewDraw draw )

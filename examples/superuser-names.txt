@@ -1342,9 +1342,11 @@ path code/ui/sbreen/sbwebaccess.csx
 path code/ui/sbreen/sbwebpage.csx
 path code/ui/sbreen/sbworkbenchcontrol.csx
 path code/ui/sbreen/sbworkbenchfield.csx
+path code/ui/sbreen/sbworkbenchfooter.csx
 path code/ui/sbreen/sbworkbenchicon.csx
 path code/ui/sbreen/sbworkbenchlayer.csx
 path code/ui/sbreen/sbworkbenchsession.csx
+path code/ui/sbreen/sbworkbenchtransfer.csx
 path code/ui/sbreen/sbworldpen.csx
 path code/ui/sbreen/sbzonemap.csx
 path code/ui/screenshots/superuserscreenshotscreen.csx
@@ -1998,11 +2000,13 @@ class SBWordsCatalog
 class SBWorkbenchChoices
 class SBWorkbenchControl
 class SBWorkbenchField
+class SBWorkbenchFooter
 class SBWorkbenchIcon
 class SBWorkbenchLayer
 class SBWorkbenchRules
 class SBWorkbenchSession
 class SBWorkbenchStage
+class SBWorkbenchTransfer
 class SBWorldPen
 class SBWorldSignal
 class SBWorldSignalActions

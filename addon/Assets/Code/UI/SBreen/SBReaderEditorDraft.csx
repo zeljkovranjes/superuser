@@ -15,6 +15,8 @@ public sealed class SBReaderEditorDraft
 	string _prefix;
 	List<SBReaderEditorStep> _steps = new List<SBReaderEditorStep>();
 	int _cursor = -1;
+	public bool CanUndo => _cursor > 0;
+	public bool CanRedo => _cursor + 1 < _steps.Count;
 
 	public SBReaderEditorDraft( SBViewWire node, List<SuperuserMenuSetting> settings )
 	{

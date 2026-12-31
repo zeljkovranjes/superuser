@@ -24,14 +24,12 @@ public sealed class SBHudStrip : Sandbox.UI.Panel
 		}
 		Style.Width = Length.Percent( 100 );
 		Style.FlexDirection = FlexDirection.Column;
-		var row = AddChild<Sandbox.UI.Panel>();
+		var row = AddChild<Sandbox.UI.Panel>( "ui-action-row" );
 		row.Style.Width = Length.Percent( 100 );
-		row.Style.AlignItems = Align.Center;
 		row.Style.PointerEvents = PointerEvents.None;
 		_source = Source( row );
-		_source.Style.MarginRight = Length.Pixels( 8 );
 		_title = SuperuserText.Clip( SBHudScreen.Words( row, "" ) );
-		_title.Style.FontSize = Length.Pixels( 17 );
+		_title.Style.FontSize = Length.Pixels( 15 );
 		_title.Style.FontWeight = 700;
 		_title.Style.FlexGrow = 1;
 		_timer = SBHudScreen.Words( row, "" );

@@ -21,8 +21,9 @@ public sealed class SBStatBrowser : Sandbox.UI.Panel
 	public SBStatBrowser( SBStatWorkspace owner )
 	{
 		_owner = owner;
-		AddClass( "stat-browser" );
+		AddClass( "ui-card studio-panel stat-browser" );
 		_search = SuperuserSearchInput.Plain( this, SuperuserLocale.Text( "Search by name or class..." ), "", 128 );
+		_search.AddClass( "ui-page-search" );
 		var tools = AddChild<Sandbox.UI.Panel>( "ui-action-row stat-filters" );
 		_category = tools.AddChild( new SuperuserDropdown() );
 		System.Action<string> category = value => Filter( true );
@@ -33,7 +34,7 @@ public sealed class SBStatBrowser : Sandbox.UI.Panel
 			SuperuserFilterChip.SetActive( _modified, _only );
 			Filter( true );
 		};
-		_modified = SuperuserFilterChip.Add( tools, SuperuserLocale.Text( "Modified Only" ), "", only );
+		_modified = SuperuserFilterChip.Add( tools, SuperuserLocale.Text( "Modified" ), "", only );
 		_empty = SuperuserEmptyState.Add( this, SuperuserLocale.Text( "No matching entries" ) );
 		_empty.AddClass( "hidden" );
 		_list = AddChild<Sandbox.UI.Panel>( "stat-list superuser-scroll" );
@@ -45,7 +46,7 @@ public sealed class SBStatBrowser : Sandbox.UI.Panel
 	public static void Categories( SuperuserDropdown picker, List<SBStatItem> items, string selection )
 	{
 		picker.ClearChoices();
-		picker.Add( "", SuperuserLocale.Text( "All categories" ) );
+		picker.Add( "", SuperuserLocale.Text( "All types" ) );
 		var seen = new HashSet<string>();
 		foreach ( var item in items )
 			if ( item.Category != "" && seen.Add( item.Category ) ) picker.Add( item.Category, item.Category );
@@ -99,14 +100,14 @@ public sealed class SBStatBrowser : Sandbox.UI.Panel
 
 	public void Highlight()
 	{
-		foreach ( var slot in _slots ) slot.Parent.SetClass( "active", slot.Item == _owner.Selected );
+		foreach ( var slot in _slots ) slot.Parent.SetClass( "selected", slot.Item == _owner.Selected );
 	}
 
 	void AddSlot()
 	{
 		SBStatIdentity slot = null;
 		System.Action select = () => _owner.SelectItem( slot.Item );
-		var button = _list.AddChild( new SuperuserButton( "", "ghost stat-item", select ) );
+		var button = _list.AddChild( new SuperuserButton( "", "ghost studio-entry", select ) );
 		button.Style.Height = Sandbox.UI.Length.Pixels( Stride );
 		slot = button.AddChild( new SBStatIdentity() );
 		_slots.Add( slot );

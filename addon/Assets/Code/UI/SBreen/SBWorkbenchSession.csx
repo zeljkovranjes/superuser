@@ -90,7 +90,7 @@ public sealed class SBWorkbenchSession : Sandbox.UI.Panel
 		_expanded.RememberFocus();
 		_expanded.ScrimCloses = false;
 		Workspace.Parent = _expanded;
-		Workspace.AddClass( "wb-expanded" );
+		Workspace.AddClass( "studio-expanded" );
 		_expand = button;
 		button.SetIcon( "window-restore" );
 		button.Rename( SuperuserLocale.Text( "Return to page" ) );
@@ -99,7 +99,7 @@ public sealed class SBWorkbenchSession : Sandbox.UI.Panel
 			_expanded = null;
 			if ( !IsValid || IsDeleting ) return;
 			Workspace.Parent = this;
-			Workspace.RemoveClass( "wb-expanded" );
+			Workspace.RemoveClass( "studio-expanded" );
 			if ( !_expand.IsValid() ) return;
 			_expand.SetIcon( "window-maximize" );
 			_expand.Rename( SuperuserLocale.Text( "Expand simulator" ) );

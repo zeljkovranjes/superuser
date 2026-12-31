@@ -6,6 +6,7 @@ public sealed class SBWorkbenchControl
 	SBWorkbenchField _field;
 	Sandbox.UI.Panel _chrome, _content, _heading, _split, _toolbar, _tools, _layers, _inspector, _preview, _footer;
 	SBWorkbenchStage _stage;
+	SBWorkbenchFooter _bar;
 	Sandbox.UI.Label _title;
 	SuperuserIconButton _expand;
 
@@ -17,6 +18,22 @@ public sealed class SBWorkbenchControl
 			widget.Studio = new SBWorkbenchControl();
 			widget.Studio.Build( widget, view );
 		}
+		if ( widget.Parent.HasClass( "studio-toolbar" ) )
+		{
+			var node = widget.Node;
+			var order = node.Order;
+			// Keep unrelated script actions in place, even on a retained toolbar.
+			if ( node.Field == "import" || node.Field == "export" )
+			{
+				var step = node.Field == "import" ? 1 : -1;
+				var nodes = view.Mount.Run.Tree.Ordered;
+				var index = nodes.IndexOf( node ) + step;
+				if ( index >= 0 && index < nodes.Count && nodes[index].Parent == node.Parent
+					&& nodes[index].Field == (step == 1 ? "export" : "import") ) order += step;
+			}
+			widget.Style.Order = order;
+		}
+		else if ( widget.Style.Order is not null ) widget.Style.Order = null;
 		widget.Studio.Refresh();
 	}
 
@@ -68,12 +85,12 @@ public sealed class SBWorkbenchControl
 			_toolbar = _chrome.AddChild<Sandbox.UI.Panel>( "wb-slot" );
 			_tools = _chrome.AddChild<Sandbox.UI.Panel>( "wb-slot" );
 			_split = _chrome.AddChild<Sandbox.UI.Panel>( "wb-split" );
-			_layers = _split.AddChild<Sandbox.UI.Panel>( "wb-side wb-left" );
-			_preview = _split.AddChild<Sandbox.UI.Panel>( "wb-preview" );
-			_inspector = _split.AddChild<Sandbox.UI.Panel>( "wb-side wb-right" );
-			var bar = _chrome.AddChild<Sandbox.UI.Panel>( "wb-foot" );
-			_title = Literal( SuperuserText.Clip( bar.AddChild( new Sandbox.UI.Label( "", "wb-state" ) ) ) );
-			_footer = bar.AddChild<Sandbox.UI.Panel>( "wb-actions" );
+			_layers = _split.AddChild<Sandbox.UI.Panel>( "ui-card studio-panel wb-side wb-left" );
+			_preview = _split.AddChild<Sandbox.UI.Panel>( "ui-card studio-panel wb-preview" );
+			_inspector = _split.AddChild<Sandbox.UI.Panel>( "ui-card studio-panel wb-side wb-right" );
+			_bar = _chrome.AddChild( new SBWorkbenchFooter() );
+			_title = _bar.Status;
+			_footer = _bar.AddChild<Sandbox.UI.Panel>( "wb-actions" );
 			return;
 		}
 		if ( node.Text == "canvas" || node.Text == "screen" )
@@ -92,10 +109,10 @@ public sealed class SBWorkbenchControl
 		if ( node.Text == "inspector" || node.Text == "layers" )
 		{
 			widget.AddClass( "wb-fill" );
-			_content = _chrome.AddChild<Sandbox.UI.Panel>( "wb-properties superuser-scroll" );
+			_content = _chrome.AddChild<Sandbox.UI.Panel>( "wb-properties ui-scroll-column" );
 			_content.CanDragScroll = false;
 		}
-		else _content = _chrome.AddChild<Sandbox.UI.Panel>( node.Text == "section" ? "wb-stack" : "wb-row" );
+		else _content = _chrome.AddChild<Sandbox.UI.Panel>( node.Text == "section" ? "wb-stack" : node.Text == "toolbar" ? "wb-row studio-toolbar" : "wb-row" );
 	}
 
 	void Expand()
@@ -122,11 +139,16 @@ public sealed class SBWorkbenchControl
 		if ( _title.Text != node.Hint )
 		{
 			_title.Text = node.Hint;
-			_title.Tooltip = node.Hint;
+			if ( _stage is not null ) _title.Tooltip = node.Hint;
 		}
 		if ( _stage is not null ) _title.SetClass( "wb-hidden", node.Hint == "" );
 		else if ( _heading is not null ) _heading.SetClass( "wb-hidden", node.Hint == "" );
 		if ( _split is null ) return;
+		var designs = _view.Mount.Run.Designs;
+		var dirty = designs?.Info( "dirty" ) == "true";
+		var draft = designs?.Info( "unpublished" ) == "true";
+		_bar.Badge.Set( SuperuserLocale.Text( dirty ? "Unsaved" : draft ? "Draft" : "Saved" ), dirty || draft ? "warn" : "ok" );
+		_bar.Badge.SetClass( "wb-hidden", designs is null );
 		var toolbar = false;
 		var tools = false;
 		var layers = false;
@@ -164,7 +186,7 @@ public sealed class SBWorkbenchStage : Sandbox.UI.Panel
 	public SBWorkbenchStage( bool screen )
 	{
 		_screen = screen;
-		AddClass( "wb-stage" );
+		AddClass( "studio-stage wb-stage" );
 		Origin = AddChild<Sandbox.UI.Panel>( screen ? "wb-viewport" : "wb-origin" );
 	}
 

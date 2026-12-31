@@ -7,7 +7,7 @@ public sealed class SBStatProfiles : Sandbox.UI.Panel
 	SuperuserButton _load;
 	SuperuserButton _delete;
 	SuperuserButton _create;
-	SuperuserIconButton _import;
+	SBWorkbenchTransfer _transfer;
 	SuperuserTextField _name;
 	SuperuserTextField _json;
 	Sandbox.UI.Label _feedback;
@@ -19,7 +19,7 @@ public sealed class SBStatProfiles : Sandbox.UI.Panel
 	{
 		_owner = owner;
 		_modal = modal;
-		StyleSheet.Load( SBStatWorkspace.Sheet );
+		modal.StyleSheet.Load( SBStatWorkspace.Sheet );
 		AddClass( "stat-dialog" );
 		var snapshot = owner.Snapshot;
 		SuperuserSectionHeader.Add( this, SuperuserLocale.Text( "Saved profiles" ) );
@@ -37,16 +37,17 @@ public sealed class SBStatProfiles : Sandbox.UI.Panel
 		SuperuserSectionHeader.Add( this, SuperuserLocale.Text( "New profile" ) );
 		_name = SuperuserSearchInput.Plain( this, SuperuserLocale.Text( "Profile name" ), "", 32 );
 		_json = SuperuserSearchInput.Plain( this, SuperuserLocale.Text( "Paste exported JSON to import, or leave blank to copy the active profile." ), "", SBStatWire.MaxImport + 1 );
-		_json.AddClass( "stat-json superuser-scroll" );
+		_json.AddClass( "studio-multiline stat-json superuser-scroll" );
 		_json.Multiline = true;
 		_feedback = SBRegistryRow.Plain( this, "stat-feedback", "" );
-		SuperuserButton export = null;
-		System.Action copy = () => SuperuserPlayerMenu.CopyBeside( export, snapshot.Active, SBStatWire.Export( snapshot.Overrides ) );
-		export = modal.AddAction( SuperuserLocale.Text( "Export active" ), "ghost", copy );
-		System.Action create = () => SaveProfile( false );
-		_create = modal.AddAction( SuperuserLocale.Text( "Save as" ), "secondary", create );
+		var foot = modal.Footer.AddChild( new SBWorkbenchFooter() );
+		foot.Style.FlexGrow = 1;
+		foot.ShowStatus( "Active", "ok", snapshot.Active );
+		System.Action copy = () => SuperuserPlayerMenu.CopyBeside( _transfer.Export, snapshot.Active, SBStatWire.Export( snapshot.Overrides ) );
 		System.Action import = () => SaveProfile( true );
-		_import = modal.Footer.AddChild( new SuperuserIconButton( "download", SuperuserLocale.Text( "Import" ), "", import ) );
+		_transfer = new SBWorkbenchTransfer( foot, copy, import );
+		System.Action create = () => SaveProfile( false );
+		_create = foot.Button( "Save as", true, create );
 		ValidateName();
 	}
 
@@ -87,8 +88,10 @@ public sealed class SBStatProfiles : Sandbox.UI.Panel
 		_pasted = pasted;
 		_oversize = oversize;
 		var problem = Problem( name );
+		_create.Style.Display = pasted ? DisplayMode.None : DisplayMode.Flex;
+		_transfer.Import.Style.Display = pasted ? DisplayMode.Flex : DisplayMode.None;
 		_create.SetEnabled( problem == "" && !pasted, "" );
-		_import.SetEnabled( problem == "" && pasted, "" );
+		_transfer.Import.SetEnabled( problem == "" && pasted, "" );
 		_feedback.Text = SuperuserLocale.Text( problem == "" ? "The new profile will become active." : problem );
 		_feedback.SetClass( "error", problem != "" && name != "" );
 	}

@@ -5,7 +5,8 @@
 	min-width: 0;
 	max-width: 100%;
 	align-items: center;
-	font-family: $font-ui;
+	// A published prefix is part of the server's design, not a menu control.
+	font-family: "Roboto Mono";
 	font-weight: 600;
 	padding: $s-1 2px;
 	overflow: hidden;

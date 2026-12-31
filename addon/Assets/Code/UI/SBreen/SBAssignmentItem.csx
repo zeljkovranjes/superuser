@@ -40,7 +40,7 @@ public sealed class SBAssignmentItem
 	{
 		var line = parent.AddChild<Sandbox.UI.Panel>( "assignment-line" );
 		System.Action pick = () => studio.Pick( this );
-		Button = line.AddChild( new SuperuserButton( "", "ghost assignment-row", pick ) );
+		Button = line.AddChild( new SuperuserButton( "", "ghost studio-entry assignment-row", pick ) );
 		Button.Tooltip = Preset ? SuperuserLocale.Text( "Apply preset" ) + ": " + Title : Title + " / " + Key;
 		if ( Scope == "rank" ) Button.AddChild<Sandbox.UI.Panel>( "assignment-swatch" ).Style.BackgroundColor = SuperuserColours.Parse( Color );
 		else SuperuserIcons.Add( Button, Preset ? "star" : "person" );
