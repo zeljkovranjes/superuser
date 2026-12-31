@@ -233,8 +233,8 @@ public sealed class SuperuserCodeEntry : SuperuserEntry
 		var bottom = top + (int)MathF.Ceiling( height / _line ) + 1;
 		if ( !changed && (FirstRow == 0 || FirstRow + 2 <= top) && (EndRow == Lines.Count || EndRow >= bottom + 2) ) return false;
 		// A narrow slice must not pull the horizontal scrollbar back to the left.
-		var width = TextWidth * ScaleFromScreen;
-		if ( width > _widest )
+		var width = _widest < 0f ? 0f : TextWidth * ScaleFromScreen;
+		if ( width > 0f && width > _widest )
 		{
 			_widest = width;
 			_canvas.Style.MinWidth = Sandbox.UI.Length.Pixels( width );
@@ -279,9 +279,11 @@ public sealed class SuperuserCodeEntry : SuperuserEntry
 			Lines.Load( text );
 			_caret = _anchor = 0;
 			RememberSelection();
-			UpdateWindow( true );
-			_widest = 0;
+			// Restoring a file's saved caret can rebase again before its first layout.
+			// Ignore the previous label's width until the new caret has been laid out.
+			_widest = -1f;
 			_canvas.Style.MinWidth = Sandbox.UI.Length.Pixels( 0 );
+			UpdateWindow( true );
 		}
 		PutCaret( 0 );
 		KeepLines();
@@ -512,7 +514,8 @@ public sealed class SuperuserCodeEntry : SuperuserEntry
 		_requestedFocus = false;
 		if ( _reveal > 0 && --_reveal == 0 )
 		{
-			var rect = RectAt( _caret );
+			if ( _widest < 0f ) _widest = 0f;
+			var rect = Previewing ? _label.GetCaretRect( CaretPosition ) : RectAt( _caret );
 			if ( rect.Height > 0f ) ScrollIntoView( rect );
 		}
 		if ( !_refocus ) return;
@@ -554,11 +557,16 @@ public sealed class SuperuserCodeEntry : SuperuserEntry
 			base.OnEvent( e );
 			return;
 		}
-		if ( !Previewing && e.Name != "onimeend" ) BeginInput();
+		if ( !Previewing && e.Name != "onimeend" )
+		{
+			BeginInput();
+			Reveal();
+		}
 		base.OnEvent( e );
 		Previewing = e.Name == "onime" && !Disabled && !ReadOnly && !string.IsNullOrEmpty( (string)e.Value );
 		if ( _offsets is not null ) _offsets.Clear();
-		if ( !Previewing ) RememberSelection();
+		if ( Previewing ) _reveal = 2;
+		else RememberSelection();
 	}
 
 	void EndPreview()
@@ -580,9 +588,11 @@ public sealed class SuperuserCodeEntry : SuperuserEntry
 		base.OnBlur( e );
 	}
 
+	static bool OnScrollbar( Sandbox.UI.Panel target ) => target is Sandbox.UI.ScrollBar || target.Parent is Sandbox.UI.ScrollBar;
+
 	protected override void OnMouseDown( Sandbox.UI.MousePanelEvent e )
 	{
-		if ( Lines is null || e.Button != "mouseleft" || e.Target is Sandbox.UI.ScrollBar || e.Target.Parent is Sandbox.UI.ScrollBar )
+		if ( Lines is null || e.Button != "mouseleft" || OnScrollbar( e.Target ) )
 		{
 			base.OnMouseDown( e );
 			return;
@@ -610,7 +620,7 @@ public sealed class SuperuserCodeEntry : SuperuserEntry
 
 	protected override void OnDragSelect( Sandbox.UI.SelectionEvent e )
 	{
-		if ( Lines is null || _dragText ) { base.OnDragSelect( e ); return; }
+		if ( Lines is null || _dragText || OnScrollbar( e.Target ) ) { base.OnDragSelect( e ); return; }
 		// A rebase moves the label beneath the original mouse position. Both ends
 		// of the initial word (or the single press) stay in document coordinates.
 		if ( _dragWordEnd >= 0 )
@@ -665,13 +675,17 @@ public sealed class SuperuserCodeEntry : SuperuserEntry
 				e.StopPropagation = true;
 				return;
 			}
-			if ( !Previewing ) BeginInput();
 		}
 		if ( IsCode && !Disabled && !ReadOnly && CodeKey( e, name ) )
 		{
 			e.StopPropagation = true;
 			return;
 		}
+		// Mouse presses and bare modifiers arrive here before the click. They must
+		// not scroll the old caret into view underneath the pointer.
+		var button = e.Button;
+		if ( !Previewing && (button == "left" || button == "right" || button == "up" || button == "down"
+			|| button == "home" || button == "end" || button == "backspace" || button == "delete") ) BeginInput();
 		base.OnButtonTyped( e );
 		ReadSelection();
 	}

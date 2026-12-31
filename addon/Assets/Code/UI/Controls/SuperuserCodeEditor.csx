@@ -174,16 +174,23 @@ public sealed class SuperuserCodeEditor : Sandbox.UI.Panel
 		if ( _pending && RealTime.Now - _changedAt > CheckDelaySeconds ) Settle();
 		TickCaret();
 		TickTools();
-		// Native IME preview has different length and offsets. Restore spans after it ends.
-		if ( _code.Previewing ) { _restyle = true; return; }
-		if ( _measuredScale != ScaleFromScreen ) MeasureRows();
-		if ( _code.UpdateWindow( false ) || _window != _code.Text || _first != _code.FirstRow || _end != _code.EndRow )
+		// An IME preview has its own text offsets, but the gutter still follows the slice.
+		if ( _code.Previewing ) _restyle = true;
+		else
 		{
-			_window = _code.Text;
+			if ( _measuredScale != ScaleFromScreen ) MeasureRows();
+			if ( _code.UpdateWindow( false ) || _window != _code.Text )
+			{
+				_window = _code.Text;
+				_restyle = true;
+			}
+		}
+		if ( _first != _code.FirstRow || _end != _code.EndRow )
+		{
 			Numbers();
 			_restyle = true;
 		}
-		if ( _restyle ) Restyle();
+		if ( _restyle && !_code.Previewing ) Restyle();
 		FollowScroll();
 	}
 
@@ -316,7 +323,6 @@ public sealed class SuperuserCodeEditor : Sandbox.UI.Panel
 	// The gutter and the label use the same window and the same origin.
 	void Numbers()
 	{
-		if ( _first == _code.FirstRow && _end == _code.EndRow ) return;
 		_first = _code.FirstRow;
 		_end = _code.EndRow;
 		var text = new System.Text.StringBuilder();
