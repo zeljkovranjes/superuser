@@ -20,7 +20,7 @@
 		flex-grow: 1;
 		flex-basis: 0;
 		min-width: 0;
-		max-height: 94px;
+		max-height: 112px;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: $s-2;
@@ -95,5 +95,5 @@
 			.commands-syntax { gap: 2px; }
 		}
 	}
-	&.short .commands-filters { max-height: 60px; }
+	&.short .commands-filters { max-height: 72px; }
 }

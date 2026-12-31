@@ -12,7 +12,7 @@ public sealed class SBRecordInspector : Sandbox.UI.Panel
 	Sandbox.UI.Label _title;
 	SuperuserSegmented _tabs;
 	SuperuserButton _add;
-	SuperuserIconButton _save;
+	SuperuserButton _save;
 	SuperuserButton _reload;
 	SuperuserStatusMark _empty;
 	SuperuserTextField _name;
@@ -42,8 +42,6 @@ public sealed class SBRecordInspector : Sandbox.UI.Panel
 			owner.Dialog( SuperuserModal.Confirm( this, SuperuserLocale.Text( "Reload?" ), SuperuserLocale.Text( "Discard these edits and load the latest list?" ), SuperuserLocale.Text( "Reload" ), cancel ) );
 		};
 		_reload = _header.AddChild( new SuperuserButton( SuperuserLocale.Text( "Reload" ), "secondary hidden", reload ) );
-		System.Action save = Save;
-		_save = SuperuserIconButton.SaveCancel( _header, save, cancel );
 		_tabs = AddChild<Sandbox.UI.Panel>( "ui-nav" ).AddChild<Sandbox.UI.Panel>( "ui-tabs" ).AddChild( new SuperuserSegmented() );
 		_tabs.AddClass( "tabs" );
 		_caption = _tabs.Add( "parts", schema.Parts, "", "" ).GetChild( 0, false ) as Sandbox.UI.Label;
@@ -59,6 +57,10 @@ public sealed class SBRecordInspector : Sandbox.UI.Panel
 		LoadParts();
 		_settings = AddChild<Sandbox.UI.Panel>( "sb-stack record-settings ui-scroll-column" );
 		Settings( color );
+		var footer = AddChild<Sandbox.UI.Panel>( "ui-footer" );
+		footer.AddChild( new SuperuserButton( SuperuserLocale.Text( "Cancel" ), "secondary", cancel ) );
+		System.Action save = Save;
+		_save = footer.AddChild( new SuperuserButton( SuperuserLocale.Text( "Save" ), "primary", save ) );
 		System.Action<string> change = tab => { _settings.SetClass( "hidden", tab != "settings" ); _body.SetClass( "hidden", tab == "settings" ); };
 		_tabs.Changed = change;
 		_tabs.Set( settings ? "settings" : "parts", true );

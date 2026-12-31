@@ -111,7 +111,7 @@ public sealed class SuperuserModulesSection : SuperuserMenuSection
 		_external = SuperuserFilterChip.Add( bar, SuperuserLocale.Text( "Steam Workshop" ), SuperuserLocale.Text( SuperuserAddonMark.Explained ), external );
 		_configured = SuperuserFilterChip.Add( bar, SuperuserLocale.Text( "Has Settings" ), "", configured );
 		System.Action clear = Clear;
-		_clear = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Clear filters" ), "ghost ui-compact hidden", clear ) );
+		_clear = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Clear filters" ), "ghost hidden", clear ) );
 
 		var table = list.AddChild<Sandbox.UI.Panel>( "superuser-table dense modules-table" );
 		var header = table.AddChild<Sandbox.UI.Panel>( "table-header" );

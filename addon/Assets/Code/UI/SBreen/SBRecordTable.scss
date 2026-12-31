@@ -117,7 +117,7 @@
 	&.live-feed
 	{
 		.live-tools { gap: $s-1; }
-		.superuser-filter-chip { padding: 0 $s-2; gap: $s-2; }
+		.superuser-filter-chip { gap: $s-2; }
 		.live-count { font-size: $fs-kbd; flex-shrink: 0; pointer-events: none; }
 		.live-rows { border-top: 1px solid $log-divider; }
 	}

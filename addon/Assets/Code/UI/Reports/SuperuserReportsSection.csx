@@ -63,7 +63,7 @@ public sealed class SuperuserReportsSection : SuperuserMenuSection
 		System.Action toggle = () => { _waiting = !_waiting; Apply(); };
 		_unclaimed = SuperuserFilterChip.Add( bar, SuperuserLocale.Text( "Unclaimed" ), "", toggle );
 		System.Action reset = Clear;
-		_clear = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Clear filters" ), "ghost ui-compact", reset ) );
+		_clear = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Clear filters" ), "ghost", reset ) );
 		_clear.AddClass( "hidden" );
 
 		_table = list.AddChild( new SuperuserTable() );

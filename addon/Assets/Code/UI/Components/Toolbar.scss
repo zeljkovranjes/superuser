@@ -107,8 +107,12 @@
 	.superuser-kbd { border-radius: $radius-compact; background-color: $hairline; }
 }
 
+// As tall as the search box it stands beside.
 .superuser-button.superuser-filter-chip
 {
+	height: $row;
+	padding: 0 $s-2;
+	font-size: $fs-kbd;
 	background-color: $tone-subtle;
 	border: 1px solid $chip-edge;
 	color: $text-2;

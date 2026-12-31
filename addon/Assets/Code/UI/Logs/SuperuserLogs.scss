@@ -1,11 +1,11 @@
 @import "/Code/UI/Controls/_tokens.scss";
 
+$outcome-width: 98px;
+
 .menu-section.logs { gap: $s-2; }
 
 .logs
 {
-	$outcome-width: 98px;
-
 	.superuser-table .table-cell.logs-description
 	{
 		align-items: center;
@@ -243,7 +243,7 @@
 			.grow:nth-child(5) { position: absolute; left: 60px; right: 0; bottom: $s-1; }
 			.table-cell.logs-description .description-plain { white-space: nowrap; }
 			.header-cell:nth-child(5), .logs-grip { display: none; }
-			.table-cell:nth-child(6) { right: 90px; }
+			.table-cell:nth-child(6) { right: 90px; height: $row-log; }
 			&.no-outcomes .table-cell:nth-child(6) { right: 0; }
 			.grow:nth-child(7) { flex-basis: 90px; }
 			.logs-rank { left: 32px; }

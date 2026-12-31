@@ -124,7 +124,7 @@ public sealed class SuperuserPlayersSection : SuperuserMenuSection
 		_gagged = Chip( bar, "gagged", "Gagged", "" );
 		_flagged = Chip( bar, "flagged", "Flagged", SuperuserLocale.Text( "Players with an active join alert" ) );
 		System.Action clear = Clear;
-		_clear = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Clear filters" ), "ghost ui-compact", clear ) );
+		_clear = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Clear filters" ), "ghost", clear ) );
 		_clear.AddClass( "hidden" );
 	}
 

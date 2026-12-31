@@ -106,14 +106,14 @@ public sealed class SBRegistry : Sandbox.UI.Panel
 		Category( bar, "utility", "Utility" );
 		Category( bar, "ui", "UI" );
 		System.Action clear = Clear;
-		_clear = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Clear filters" ), "ghost ui-compact hidden", clear ) );
+		_clear = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Clear filters" ), "ghost hidden", clear ) );
 		System.Action refresh = () =>
 		{
 			if ( _op != "" || _drawer is not null ) return;
 			_indexed = false;
 			Retry();
 		};
-		SuperuserModulesParts.Link( bar, SuperuserLocale.Text( "Refresh" ), "reset", refresh );
+		SuperuserModulesParts.Link( bar, SuperuserLocale.Text( "Refresh" ), "reset", refresh ).RemoveClass( "ui-compact" );
 		_warnings = list.AddChild<Sandbox.UI.Panel>( "registry-warnings superuser-scroll hidden" );
 		_warnings.CanDragScroll = false;
 		var table = list.AddChild<Sandbox.UI.Panel>( "superuser-table dense modules-table registry-table" );
@@ -373,7 +373,7 @@ public sealed class SBRegistry : Sandbox.UI.Panel
 		if ( Staff && _shield is null )
 		{
 			System.Action open = Moderate;
-			_shield = _bar.AddChild( new SuperuserButton( "Moderation", "secondary registry-shield ui-compact", open ) );
+			_shield = _bar.AddChild( new SuperuserButton( "Moderation", "secondary registry-shield", open ) );
 			_shield.LeadingIcon( "moderation" );
 		}
 		if ( !Staff && _shield is not null ) { _shield.Delete( true ); _shield = null; }

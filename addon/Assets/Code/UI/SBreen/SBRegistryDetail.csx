@@ -534,6 +534,7 @@ public sealed class SBRegistryDetail : Sandbox.UI.Panel
  		_reader = files.AddChild( new SuperuserCodeEntry() );
  		_reader.AddClass( "registry-reader superuser-scroll" );
  		_reader.MakeCode();
+ 		_reader.MostLength = SBCompiler.MaximumBytes;
  		_reader.ReadOnly = true;
  		LoadFile();
  		_reviewed = true;

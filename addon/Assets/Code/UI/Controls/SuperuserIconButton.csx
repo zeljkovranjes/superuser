@@ -37,20 +37,6 @@ public sealed class SuperuserIconButton : SuperuserAction
 		return button;
 	}
 
-	/// <summary>Paired editor actions. The caller enables the checkmark when the draft is safe to save.</summary>
-	public static SuperuserIconButton SaveCancel( Sandbox.UI.Panel toolbar, System.Action save, System.Action cancel )
-	{
-		toolbar.AddChild( new SuperuserIconButton( "close", SuperuserLocale.Text( "Cancel" ), "", cancel ) ).AddClass( "inline-remove" );
-		return Confirm( toolbar, "Save", save );
-	}
-
-	public static SuperuserIconButton Confirm( Sandbox.UI.Panel toolbar, string label, System.Action action )
-	{
-		var button = toolbar.AddChild( new SuperuserIconButton( "check", SuperuserLocale.Text( label ), "", action ) );
-		button.AddClass( "inline-remove confirm-check" );
-		return button;
-	}
-
 	public void SetIcon( string icon )
 	{
 		SuperuserIcons.Set( _icon, icon );

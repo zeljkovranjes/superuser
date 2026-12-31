@@ -400,6 +400,7 @@ textentry { position: relative; }
 		opacity: 0;
 		&.placed { opacity: 1; }
 	}
+	&:focus .selection { background-color: $row-selected-hover; }
 
 	.cell
 	{

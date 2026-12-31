@@ -49,6 +49,7 @@
 	border-radius: $radius-compact;
 	font-family: $font-ui;
 	font-size: $fs-badge;
+	line-height: 14px; // even, like the badge, so the text can sit exactly in the middle
 	font-weight: 600;
 	text-transform: uppercase;
 	letter-spacing: $track;

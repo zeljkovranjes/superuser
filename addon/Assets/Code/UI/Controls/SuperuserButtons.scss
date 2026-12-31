@@ -148,7 +148,7 @@
 }
 
 .ui-compact-actions > .superuser-button, .ui-compact-actions > .superuser-icon-button,
-.superuser-button.ui-compact, .superuser-icon-button.ui-compact, .superuser-button.superuser-filter-chip
+.superuser-button.ui-compact, .superuser-icon-button.ui-compact
 {
 	height: 26px;
 	padding: 0 $s-2;
@@ -178,12 +178,6 @@
 		.button-label { color: $text-strong; }
 		.superuser-icon { opacity: 1; }
 	}
-}
-
-.superuser-ui .superuser-icon-button.inline-remove.confirm-check
-{
-	.superuser-icon { color: $amber; opacity: 1; }
-	&.disabled .superuser-icon { color: $text; opacity: 0.3; }
 }
 
 .reduce-motion

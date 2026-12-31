@@ -177,6 +177,12 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 				}
 			}
 		}
+		else if ( _viewport != 0f )
+		{
+			// The empty message uses the whole page, also after the window grew.
+			_viewport = 0f;
+			_body.Style.MaxHeight = null;
+		}
 		if ( _names is null ) return;
 		var field = _names.HasFocus ? _names : _actor is not null && _actor.HasFocus ? _actor : _target is not null && _target.HasFocus ? _target : null;
 		var word = field is null ? "" : field.Text ?? "";

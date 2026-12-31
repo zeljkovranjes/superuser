@@ -67,7 +67,7 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 		_search.Keys = keys;
 		_filters = bar.AddChild<Sandbox.UI.Panel>( "commands-filters superuser-scroll" );
 		System.Action clear = Clear;
-		_clear = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Clear filters" ), "ghost ui-compact", clear ) );
+		_clear = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Clear filters" ), "ghost", clear ) );
 		_clear.AddClass( "hidden" );
 
 		_table = body.AddChild( new SuperuserTable() );

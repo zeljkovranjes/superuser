@@ -89,7 +89,7 @@ public sealed class SuperuserBansSection : SuperuserMenuSection
 		_anticheat = Chip( bar, "Anticheat", "anticheat", false );
 		_evasion = Chip( bar, "Evasion", "evasion", false );
 		System.Action reset = Clear;
-		_clear = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Clear filters" ), "ghost ui-compact hidden", reset ) );
+		_clear = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Clear filters" ), "ghost hidden", reset ) );
 
 		_table = _list.AddChild( new SuperuserTable() );
 		_table.AddClass( "dense responsive host-page" );
