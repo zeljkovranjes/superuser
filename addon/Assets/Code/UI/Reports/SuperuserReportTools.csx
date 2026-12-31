@@ -16,7 +16,7 @@ public sealed class SuperuserReportTools
 		_view = view;
 		_queue = queue;
 		_wait = view.GetChild( 3, false ) as Sandbox.UI.Label;
-		var bar = view.AddChild<Sandbox.UI.Panel>( "player-tools" );
+		var bar = view.AddChild<Sandbox.UI.Panel>( "player-tools ui-compact-actions" );
 		System.Action take = Claim;
 		_claim = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Claim" ), "secondary", take ) );
 		_spectate = Utility( bar, "spectate" );

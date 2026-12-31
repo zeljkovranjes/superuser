@@ -12,8 +12,8 @@
 	{
 		flex-direction: column;
 		flex-shrink: 0;
-		padding: $s-2 $s-2 6px $s-2;
-		gap: 6px;
+		padding: $s-2;
+		gap: $s-2;
 		border-bottom: 1px solid $hairline;
 	}
 
@@ -48,7 +48,7 @@
 		flex-shrink: 0;
 		gap: $s-2;
 		padding: 0 $s-2;
-		border-radius: $radius-sm;
+		border-radius: $radius-compact;
 		cursor: pointer;
 		transition: background-color $t-hover $ease-out, color $t-hover $ease-out;
 		&:hover, &:focus { background-color: rgba( #ffffff, 0.04 ); color: $text; }
@@ -62,7 +62,6 @@
 		height: 100%;
 		align-items: center;
 	}
-	.ui-caption { padding-top: 1px; }
 	.rail-chevron
 	{
 		width: 12px;
@@ -79,7 +78,7 @@
 		color: $text-soft;
 		.rail-icon { color: $text-2; transition: color $t-hover $ease-out; }
 		&:hover .rail-icon, &:focus .rail-icon { color: $text; }
-		.rail-name { height: $row-nav; padding-top: 1px; font-size: 12px; }
+		.rail-name { height: $row-nav; font-size: 12px; }
 		&.current
 		{
 			background-image: linear-gradient( to right, rgba( $accent, 0.20 ), rgba( $accent, 0 ) );
@@ -127,8 +126,7 @@
 {
 	height: 552px;
 	.modal-body { min-height: 0; flex-basis: 0; overflow: hidden; }
-	.modal-footer { min-height: 40px; padding: 0 18px; flex-wrap: nowrap; align-items: center; }
-	.tool-help, .tool-count { height: 40px; align-items: center; padding-top: 1px; }
+	.tool-help, .tool-count { height: 40px; align-items: center; }
 	.tool-help { flex-grow: 1; min-width: 0; color: $text-2; font-size: $fs-label; }
 	.tool-count { flex-shrink: 0; font-family: $font-ui; font-size: $fs-label; color: $text-2; }
 
@@ -153,7 +151,7 @@
 		&:hover { background-color: $row-hover; }
 		&.highlight { background-color: $bg-selected; }
 		&.highlight:hover { background-color: $row-selected-hover; }
-		.tool-icon { margin-right: $s-1; color: $text-2; }
+		.tool-icon { color: $text-2; }
 		.tool-title { flex-grow: 1; font-size: $fs-body; }
 		&.current .tool-icon { color: $accent; }
 		&.current .tool-title { font-weight: 600; color: $accent; }

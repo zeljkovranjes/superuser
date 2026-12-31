@@ -36,15 +36,16 @@ public sealed class SUServerSection : SuperuserMenuSection
 		_body = body;
 		body.StyleSheet.Load( "/Code/UI/Network/SUNet.scss" );
 		body.AddClass( "superuser-scroll" );
-		var strip = body.AddChild<Sandbox.UI.Panel>( "net-metrics" );
+		var strip = body.AddChild( new SuperuserMetricStrip() );
+		strip.AddClass( "metric-wrap" );
 		foreach ( var name in new string[] { "Players", "Gamemode", "Map", "Tickrate / Frame", "Uptime" } )
 		{
-			var cell = strip.AddChild<Sandbox.UI.Panel>( "net-metric" );
-			SUNetWords.Text( cell, name, "net-metric-name" );
-			_metrics[name] = SuperuserText.Clip( cell.AddChild( new Sandbox.UI.Label( "…", "net-metric-value" ) ) );
+			var value = new Sandbox.UI.Label( "…" );
+			strip.AddMetric( SuperuserLocale.Text( name ), value );
+			_metrics[name] = value;
 		}
 		var say = Group( "Broadcast Announcement", "Everyone on the server reads it in chat." );
-		var line = say.AddChild<Sandbox.UI.Panel>( "net-actions" );
+		var line = say.AddChild<Sandbox.UI.Panel>( "net-actions ui-footer" );
 		_announce = SuperuserSearchInput.Plain( line, SuperuserLocale.Text( "What to say" ), "", 256 );
 		System.Action send = Announce;
 		_send = SUNetWords.Button( line, "Send", "primary", send );
@@ -52,7 +53,7 @@ public sealed class SUServerSection : SuperuserMenuSection
 		_announce.Keys = keys;
 
 		var maps = Group( "Change Map", "Everyone stays connected and loads the new map after a 10 second countdown." );
-		var choose = maps.AddChild<Sandbox.UI.Panel>( "net-actions" );
+		var choose = maps.AddChild<Sandbox.UI.Panel>( "net-actions ui-footer" );
 		_maps = choose.AddChild( new SuperuserDropdown() );
 		Hint( "Pick a map" );
 		_maps.SearchById = true;
@@ -65,7 +66,7 @@ public sealed class SUServerSection : SuperuserMenuSection
 		_mapNote = SUNetWords.Text( maps, "", "net-hint hidden" );
 
 		var restart = Group( "Restart Server", "Players are disconnected. The server stays off unless its host starts it again." );
-		var when = restart.AddChild<Sandbox.UI.Panel>( "net-actions" );
+		var when = restart.AddChild<Sandbox.UI.Panel>( "net-actions ui-footer" );
 		_delay = when.AddChild( new SuperuserSegmented() );
 		_delay.Add( "0", SuperuserLocale.Text( "Now" ), "", "" );
 		_delay.Add( "10", "10s", "", "" );
@@ -79,7 +80,7 @@ public sealed class SUServerSection : SuperuserMenuSection
 	Sandbox.UI.Panel Group( string title, string about )
 	{
 		SuperuserSectionHeader.Add( _body, SuperuserLocale.Text( title ) );
-		var group = _body.AddChild<Sandbox.UI.Panel>( "net-group" );
+		var group = _body.AddChild<Sandbox.UI.Panel>( "net-group ui-card" );
 		SUNetWords.Text( group, about, "net-hint" );
 		return group;
 	}

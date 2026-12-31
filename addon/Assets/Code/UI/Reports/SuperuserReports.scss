@@ -4,7 +4,6 @@
 .reports { position: relative; }
 .reports-list
 {
-	.players-bar .players-search { width: 250px; }
 	.superuser-table.dense
 	{
 		.table-header, .table-row { padding-left: 2px; padding-right: 128px; }
@@ -25,7 +24,7 @@
 		.report-status, .report-names, .report-reason
 		{
 			align-items: center;
-			gap: 6px;
+			gap: $s-2;
 			font-family: $font-body;
 			font-size: $fs-label;
 			color: $text-time;
@@ -37,11 +36,10 @@
 			.report-preview { flex-basis: 0; flex-grow: 1; color: $text-soft; }
 			.tag-pill { max-width: 54%; flex-shrink: 0; }
 		}
-		.player-tools .superuser-button { height: 24px; font-size: $fs-kbd; padding: 0 $s-2; border-radius: $radius-compact; }
 	}
 }
 
-.reports.compact .players-drawer > .player-profile { width: 100%; min-width: 0; padding: $s-3; }
+.reports.compact .players-drawer > .player-profile { width: 100%; min-width: 0; }
 .reports.compact .reports-list .superuser-table.dense
 {
 	.grow:nth-child(1) { flex-basis: 100px; }
@@ -64,10 +62,6 @@
 		border-bottom: 1px solid $hairline;
 		.ticket-id { color: $text-strong; font-family: $font-ui; font-weight: 600; font-size: $fs-body; }
 	}
-	.report-header, .report-footer, .report-person
-	{
-		.superuser-button { padding: 0 $s-2; height: 28px; font-size: $fs-kbd; border-radius: $radius-compact; }
-	}
 	.report-body { min-height: 0; flex-grow: 1; flex-shrink: 1; flex-direction: column; gap: $s-3; }
 	.report-people, .report-message, .report-footer { flex-shrink: 0; flex-direction: column; }
 	.report-person
@@ -79,15 +73,9 @@
 		.report-name { min-width: 0; flex-shrink: 1; max-width: 38%; font-size: $fs-label; font-weight: 600; color: $text-strong; }
 		.status-badge { flex-shrink: 1; min-width: 0; max-width: 21%; overflow: hidden; text-transform: none; }
 		.status-mark, .status-mark > label { min-width: 0; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; }
-		.superuser-button { flex-shrink: 0; padding: 0 $s-1; color: $text-soft; &:hover { color: $text-strong; } }
 	}
 	.report-message
 	{
-		padding: $s-3;
-		gap: $s-2;
-		border-radius: $radius-sm;
-		background-color: $bg-recessed;
-		border: 1px solid $hairline;
 		.report-time { font-family: $font-ui; font-size: $fs-badge; color: $text-time; }
 		.report-text { font-size: $fs-body; color: $text-strong; white-space: normal; word-break: break-all; }
 		.report-note { color: $text-soft; padding-top: $s-2; border-top: 1px solid $hairline; }
@@ -98,7 +86,6 @@
 		border-top: 1px solid $hairline;
 		padding-top: $s-3;
 		gap: $s-2;
-		.superuser-field { height: $row-nav; font-size: $fs-kbd; }
 		.caution { color: $amber; &:hover { background-color: rgba( $amber, $status-fill ); } }
 		.destructive { color: $red-text; &:hover { background-color: rgba( $red-text, $status-fill ); } }
 		.report-auto { margin-left: auto; color: $text-soft; font-size: $fs-kbd; }

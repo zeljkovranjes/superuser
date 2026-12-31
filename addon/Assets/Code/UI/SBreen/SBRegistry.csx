@@ -78,7 +78,7 @@ public sealed class SBRegistry : Sandbox.UI.Panel
 		_list = list;
 		_profile = list.AddChild<Sandbox.UI.Panel>( "registry-profile hidden" );
 		System.Action back = BackToRegistry;
-		var previous = _profile.AddChild( new SuperuserButton( SuperuserLocale.Text( "Back" ), "ghost module-link", back ) );
+		var previous = _profile.AddChild( new SuperuserButton( SuperuserLocale.Text( "Back" ), "ghost module-link ui-compact", back ) );
 		previous.LeadingIcon( "arrow-left" );
 		SuperuserIcons.Add( _profile, "person" );
 		_author = SuperuserText.Clip( SBRegistryRow.Plain( _profile, "registry-profile-title", "" ) );
@@ -86,7 +86,7 @@ public sealed class SBRegistry : Sandbox.UI.Panel
 		var bar = list.AddChild<Sandbox.UI.Panel>( "players-bar" );
 		_bar = bar;
 		_search = SuperuserSearchInput.Plain( bar, SuperuserLocale.Text( "Search modules or authors" ), "", 64 );
-		_search.AddClass( "players-search" );
+		_search.AddClass( "ui-page-search" );
 		System.Func<string, bool> enter = key =>
 		{
 			if ( key != "enter" && key != "pad_enter" ) return false;
@@ -106,7 +106,7 @@ public sealed class SBRegistry : Sandbox.UI.Panel
 		Category( bar, "utility", "Utility" );
 		Category( bar, "ui", "UI" );
 		System.Action clear = Clear;
-		_clear = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Clear filters" ), "ghost module-link hidden", clear ) );
+		_clear = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Clear filters" ), "ghost ui-compact hidden", clear ) );
 		System.Action refresh = () =>
 		{
 			if ( _op != "" || _drawer is not null ) return;
@@ -127,7 +127,7 @@ public sealed class SBRegistry : Sandbox.UI.Panel
 		_empty = SuperuserEmptyState.Add( _body, "" );
 		SBRegistryRow.SetPlain( _empty.GetChild( 0, false ) as Sandbox.UI.Label, "" );
 		System.Action again = Retry;
-		_retry = SuperuserEmptyState.Action( _body, SuperuserLocale.Text( "Retry" ), again );
+		_retry = SuperuserEmptyState.Action( _empty, SuperuserLocale.Text( "Retry" ), again );
 		_pager = table.AddChild( new SuperuserPager() );
 		System.Action<int> turn = Ask;
 		_pager.Changed = turn;
@@ -373,7 +373,7 @@ public sealed class SBRegistry : Sandbox.UI.Panel
 		if ( Staff && _shield is null )
 		{
 			System.Action open = Moderate;
-			_shield = _bar.AddChild( new SuperuserButton( "Moderation", "secondary registry-shield", open ) );
+			_shield = _bar.AddChild( new SuperuserButton( "Moderation", "secondary registry-shield ui-compact", open ) );
 			_shield.LeadingIcon( "moderation" );
 		}
 		if ( !Staff && _shield is not null ) { _shield.Delete( true ); _shield = null; }
@@ -569,7 +569,7 @@ public sealed class SBRegistry : Sandbox.UI.Panel
 			System.Action ban = () => Change( "ban", listing.Publisher, listing.Author );
 			_menu.Add( "ban", "Ban Author…", "", listing.Publisher != "", "No publisher on record.", ban );
 		};
-		button = parent.AddChild( new SuperuserButton( "Mod Actions", "registry-mod-actions", show ) );
+		button = parent.AddChild( new SuperuserButton( "Mod Actions", "registry-mod-actions destructive ui-compact", show ) );
 		SuperuserIcons.Add( button, "chevron-down" );
 	}
 

@@ -77,6 +77,7 @@ public static class SuperuserIconGlyphs
 			case "height": return "\uE040";
 			case "map": return "\uE041";
 			case "steam": return "\uE042";
+			case "play": return "\uE043";
 			default: return "";
 		}
 	}

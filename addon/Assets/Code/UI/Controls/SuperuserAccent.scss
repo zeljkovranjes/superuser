@@ -16,9 +16,6 @@
 	.superuser-popover.suggest-popover .suggest-row.highlight .suggest-icon, .command-bar .command-bar-field:focus-within .suggest-search-icon,
 	.command-bar-part.current, .directory .directory-command.selected .superuser-icon,
 	.superuser-code-editor .find-tool.on, .superuser-slider.fine .number, .superuser-section.open .section-chevron,
-	.settings-groups .superuser-section.open .section-chevron,
-	.settings-groups .superuser-section .section-header:hover .section-chevron,
-	.settings-groups .superuser-section.open .section-title, .settings-groups .superuser-section .section-header:hover .section-title,
 	.home-banner .home-location .superuser-icon, .home-report-link:hover,
 	.areas-row.current .areas-name, .server-performance .perf-range.scrubbing,
 	.prefixes-row.picked .prefixes-row-id,
@@ -57,7 +54,7 @@
 		background-image: linear-gradient( to right, rgba( $seed, 0.10 ), rgba( $seed, 0 ) 55% );
 	}
 
-	.superuser-jelly-radio .jelly-chip.selected .jelly-skin, .lattice-loader .lattice-cell, .status-mark .status-tick.filled,
+	.lattice-loader .lattice-cell, .status-mark .status-tick.filled,
 	.ui-tabs .superuser-segmented.tabs .selection, .ui-tabs .superuser-segmented.tabs:focus .selection,
 	.player-profile .profile-nav .ui-tabs .player-tabs.tabs .cell .tab-hover,
 	.home-population .home-fill, .metric-trend .trend-sample, .superuser-toggle.on .track, .superuser-slider.dragging .fill, .superuser-slider:focus .fill,
@@ -75,8 +72,6 @@
 	.call-chip .call-fill, .superuser-scrub-field .scrub-fill { background-color: rgba( $seed, $status-fill ); }
 	.code-slots .code-cell.cursor { border-color: $seed; }
 	.areas-tick.on .areas-box { background-color: $seed; border-color: $seed; }
-	.settings-groups .superuser-section.open .section-header { background-color: rgba( $seed, 0.08 ); }
-	.settings-groups .superuser-section.open .section-header:hover { background-color: rgba( $seed, 0.14 ); }
 	.logs .superuser-table .table-row.logs-marked { background-color: rgba( $seed, 0.1 ); }
 	.logs .logs-pick .superuser-icon-button.active { border-color: transparent; background-color: rgba( $seed, 0.15 ); }
 	.logs .logs-repeat.expanded { background-color: rgba( $seed, 0.16 ); }

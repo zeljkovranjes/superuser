@@ -153,7 +153,7 @@ public sealed class SBRegistryReview : Sandbox.UI.Panel
 		SBRegistryRow.Plain( row, "table-cell mod-version", Text( item, "version" ) );
 		Status( row.AddChild<Sandbox.UI.Panel>( "table-cell mod-status" ), item );
 		SBRegistryRow.Plain( row, "table-cell mod-date", SuperuserUtc.Day( SuperuserMenuHostRows.Long( item, "published" ) ) );
-		var actions = row.AddChild<Sandbox.UI.Panel>( "table-cell mod-quick" );
+		var actions = row.AddChild<Sandbox.UI.Panel>( "table-cell mod-quick ui-compact-actions" );
 		actions.AddChild( new SuperuserIconButton( "search", "Inspect", "", inspect ) );
 		if ( status == "deleted" ) return;
 		var active = status == "active";

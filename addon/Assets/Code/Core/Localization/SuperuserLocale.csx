@@ -57,7 +57,7 @@ public static class SuperuserLocale
 		return "EN";
 	}
 
-	/// <summary>Whether the active language requires the bundled CJK font for glyphs missing from Gothic A1 / Roboto Mono.</summary>
+	/// <summary>Whether the active language requires the bundled CJK font for glyphs missing from Superuser Sans / Superuser Mono.</summary>
 	public static bool NeedsCjkFont() => IsCjkLanguage( Code() );
 
 	/// <summary>Whether <paramref name="code"/> requires the bundled CJK font.</summary>

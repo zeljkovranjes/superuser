@@ -21,6 +21,7 @@ public sealed class SUNetBans : Sandbox.UI.Panel
 		AddClass( "net-tab net-table hidden" );
 		var bar = AddChild<Sandbox.UI.Panel>( "net-bar" );
 		_search = SuperuserSearchInput.Plain( bar, SuperuserLocale.Text( "Name, Steam ID, reason, staff or server" ), "", SuperuserMenuQuery.MostSearch );
+		_search.AddClass( "ui-page-search" );
 		_kind = bar.AddChild( new SuperuserSegmented() );
 		_kind.Add( "", SuperuserLocale.Text( "All" ), "", "" );
 		_kind.Add( "bans", SuperuserLocale.Text( "Bans" ), "", "" );

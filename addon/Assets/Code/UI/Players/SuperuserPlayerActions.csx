@@ -60,7 +60,6 @@ public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
 		if ( _canViewNotes )
 		{
 			_notesButton.Text = SuperuserLocale.Text( "Notes" ) + (notesCount > 0 ? " (" + notesCount + ")" : "");
-			_notesButton.Tooltip = SuperuserLocale.Text( "Staff notes" );
 		}
 
 		if ( list.Count == 0 && (refused ?? "") != "" )
@@ -136,7 +135,7 @@ public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
 		var hint = SuperuserPlayersText.ActionHint( action );
 		System.Action click = () => { Arm( action ); };
 		var button = into.AddChild( new SuperuserButton( name, kind, click ) );
-		button.Tooltip = name + (hint != "" ? "\n" + hint : "");
+		button.Tooltip = hint;
 		var icon = SuperuserPlayersText.ActionIcon( action );
 		var glyph = SuperuserIcons.Add( button, icon != "" ? icon : "more" );
 		button.SetChildIndex( glyph, 0 );
@@ -160,7 +159,7 @@ public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
 		_watchButton.SetClass( "active", stop );
 		SuperuserIcons.Set( _watchIcon, stop ? "eye-off" : "eye" );
 		_watchButton.Text = stop ? SuperuserLocale.Text( "Stop spectating" ) : SuperuserPlayersText.ActionName( "spectate" );
-		_watchButton.Tooltip = _watchButton.Text + (stop ? "" : "\n" + SuperuserPlayersText.ActionHint( "spectate" ));
+		_watchButton.Tooltip = stop ? "" : SuperuserPlayersText.ActionHint( "spectate" );
 	}
 
 	void Trigger( string action )
@@ -304,14 +303,13 @@ public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
 	{
 		form.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Length" ) ) ).AddClass( "player-modal-label" );
 		var seg = form.AddChild( new SuperuserSegmented() );
-		seg.AddClass( "player-length" );
 		var presets = SuperuserPlayersText.Presets.Split( ',' );
 		for ( int i = 0; i < presets.Length; i++ )
 			seg.Add( presets[i], SuperuserPlayersText.PresetName( presets[i] ), "", "" );
 		seg.Add( "custom", SuperuserLocale.Text( "Custom" ), "", SuperuserLocale.Text( "Enter a custom duration like 45m, 3d, 2w" ) );
 
 		var custom = form.AddChild( new SuperuserTextField() );
-		custom.AddClass( "superuser-field player-custom-length hidden" );
+		custom.AddClass( "superuser-field hidden" );
 		custom.Placeholder = SuperuserLocale.Text( "Custom length (e.g. 45m, 6h, 3d, 2w, perm)" );
 		custom.MaxLength = 32;
 

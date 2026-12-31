@@ -1,10 +1,3 @@
-// Center the visible Gothic A1 ink in interactive rows, not the font's uneven ascent/descent box.
-.superuser-action > .button-label, .ui-action-row > .ui-action-status { padding-top: 2px; }
-// Roboto Mono already sits in the middle of its box: the buttons set in $font-ui take no offset
-.superuser-button.tag-pill, .superuser-button.logs-repeat, .superuser-button.roster-id { > .button-label { padding-top: 0; } }
-
-// One hit target and caption treatment for actions and tabs. The selection
-// plate and target stay put while only the caption moves on press.
 .superuser-action
 {
 	justify-content: center;
@@ -17,7 +10,6 @@
 	{
 		min-width: 0;
 		flex-shrink: 1;
-		text-align: center;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		pointer-events: none;
@@ -25,7 +17,7 @@
 	}
 
 	&:hover, &:focus { background-color: $tone-hover; }
-	&:active > .button-label { transform: translateY( 1px ) scale( 0.97 ); transition: transform $t-press linear; }
+	&:active > .button-label { transform: scale( 0.97 ); transition: transform $t-press linear; }
 	&.disabled
 	{
 		cursor: default;
@@ -40,7 +32,7 @@
 	padding: 0 $s-3;
 	flex-shrink: 0;
 	max-width: 100%;
-	border-radius: $radius;
+	border-radius: $radius-compact;
 	background-color: $bg-well;
 	font-family: $font-body;
 	font-size: $fs-body;
@@ -57,7 +49,7 @@
 		color: $on-light;
 		.superuser-icon { color: $on-light; }
 		&:hover, &:focus { background-color: #ffffff; }
-		&:active { background-color: #c9cacf; .button-label { transform: translateY( 1px ) scale( 0.94 ); } }
+		&:active { background-color: #c9cacf; .button-label { transform: scale( 0.94 ); } }
 	}
 
 	&.ghost
@@ -121,7 +113,7 @@
 	flex-shrink: 0;
 	justify-content: center;
 	align-items: center;
-	border-radius: $radius;
+	border-radius: $radius-compact;
 	cursor: pointer;
 	transition: background-color $t-hover $ease-out;
 
@@ -138,9 +130,6 @@
 
 	&.toolbar-add
 	{
-		width: $row-nav;
-		height: $row-nav;
-		border-radius: $radius-compact;
 		.superuser-icon { width: 20px; height: 20px; font-size: 20px; color: $text-strong; }
 	}
 
@@ -156,6 +145,39 @@
 	}
 
 	&.hidden { display: none; }
+}
+
+.ui-compact-actions > .superuser-button, .ui-compact-actions > .superuser-icon-button,
+.superuser-button.ui-compact, .superuser-icon-button.ui-compact, .superuser-button.superuser-filter-chip
+{
+	height: 26px;
+	padding: 0 $s-2;
+	font-size: $fs-kbd;
+}
+.ui-compact-actions > .superuser-icon-button, .superuser-icon-button.ui-compact { width: 26px; padding: 0; }
+
+.superuser-button.ui-content-row
+{
+	height: auto;
+	min-height: $row;
+	min-width: 0;
+	padding: $s-2;
+	gap: $s-2;
+	justify-content: flex-start;
+	> .button-label { display: none; }
+}
+
+.superuser-button.roster-id
+{
+	font-family: $font-ui;
+	font-weight: 500;
+	.button-label { color: $text-time; }
+	.superuser-icon { width: $fs-label; height: $fs-label; font-size: $fs-label; opacity: 0; pointer-events: none; }
+	&:hover, &:focus
+	{
+		.button-label { color: $text-strong; }
+		.superuser-icon { opacity: 1; }
+	}
 }
 
 .superuser-ui .superuser-icon-button.inline-remove.confirm-check

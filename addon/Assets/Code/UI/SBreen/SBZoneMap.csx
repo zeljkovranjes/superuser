@@ -39,7 +39,7 @@ public sealed class SBZoneMap : Sandbox.UI.Panel
 		_shape = node.Arg( "shape", 1, "figure" );
 		_bind = node.Arg( "bind", -1, "" );
 		StyleSheet.Load( "/Code/UI/SBreen/SBZoneMap.scss" );
-		AddClass( "sb-zone-map sb-stack" );
+		AddClass( "sb-zone-map sb-stack ui-card" );
 
 		_filterBar = AddChild<Sandbox.UI.Panel>( "zm-filter hidden" );
 		_filterLabel = SuperuserText.Clip( _filterBar.AddChild( new Sandbox.UI.Label( "", "zm-filter-pill" ) ) );
@@ -48,38 +48,38 @@ public sealed class SBZoneMap : Sandbox.UI.Panel
 		_clearBtn = _filterBar.AddChild( new SuperuserButton( "Show All", "ghost", clear ) );
 		_numbers = AddChild<Sandbox.UI.Panel>( "zm-numbers hidden" );
 		_status = AddChild<Sandbox.UI.Panel>( "zm-status hidden" );
-		_header = AddChild<Sandbox.UI.Panel>( "zm-head hidden" );
-		_header.AddChild( new Sandbox.UI.Label( node.Arg( "title", -1, "" ), "zm-title" ) ).Tokenize = false;
+		_header = SuperuserSectionHeader.Add( this, node.Arg( "title", -1, "" ) );
+		_header.AddClass( "hidden" );
 
-		_body = AddChild<Sandbox.UI.Panel>( "zm-body hidden" );
+		_body = AddChild<Sandbox.UI.Panel>( "zm-body superuser-scroll hidden" );
 		_canvas = _body.AddChild<Sandbox.UI.Panel>( "zm-canvas zm-" + _shape );
 		BuildShape();
 		_list = _body.AddChild<Sandbox.UI.Panel>( "zm-list" );
-		_strip = AddChild<Sandbox.UI.Panel>( "zm-numbers zm-strip hidden" );
+		_strip = AddChild<Sandbox.UI.Panel>( "zm-numbers hidden" );
 
 		_empty = SuperuserEmptyState.Add( this, preview ? "Host data is available on the installed page." : node.Arg( "empty", -1, "No data available yet." ) );
 		var icon = node.Arg( "emptyIcon", -1, "" );
 		if ( SuperuserIcons.Glyph( icon ) != "" )
 		{
 			var glyph = SuperuserIcons.Add( _empty, icon );
-			glyph.AddClass( "zm-empty-icon" );
+			glyph.AddClass( "ui-empty-icon" );
 			_empty.SetChildIndex( glyph, 0 );
 		}
 		else if ( icon != "" && SBParser.IsId( icon ) )
 		{
-			var glyph = _empty.AddChild( new Sandbox.UI.Label( icon, "zm-empty-icon zm-material-icon" ) );
+			var glyph = _empty.AddChild( new Sandbox.UI.Label( icon, "ui-empty-icon zm-material-icon" ) );
 			glyph.Tokenize = false;
 			_empty.SetChildIndex( glyph, 0 );
 		}
 		var hint = node.Arg( "emptyHint", -1, "" );
-		if ( hint != "" ) _empty.AddChild( new Sandbox.UI.Label( hint, "zm-empty-hint" ) ).Tokenize = false;
+		if ( hint != "" ) _empty.AddChild( new Sandbox.UI.Label( hint, "ui-empty-hint" ) ).Tokenize = false;
 		_empty.Loading( !preview );
 		var tab = node.Arg( "emptyTab", -1, "" ).Split( ':' );
 		if ( !preview && tab.Length == 2 )
 		{
 			_emptyTab = tab[1];
 			System.Action other = OpenTab;
-			_emptyAction = SuperuserEmptyState.Action( this, tab[0], other );
+			_emptyAction = SuperuserEmptyState.Action( _empty, tab[0], other );
 			_emptyAction.AddClass( "hidden" );
 		}
 
@@ -117,7 +117,7 @@ public sealed class SBZoneMap : Sandbox.UI.Panel
 		var value = new Sandbox.UI.Label( text );
 		value.Tokenize = false;
 		var cell = strip.AddMetric( title, value );
-		cell.Tooltip = tip == "" ? title + ": " + text : tip;
+		cell.Tooltip = tip;
 		cell.TooltipClass = "superuser-tooltip";
 	}
 
@@ -146,7 +146,11 @@ public sealed class SBZoneMap : Sandbox.UI.Panel
 		SuperuserMetricStrip below = null;
 		foreach ( var pair in Json.Deserialize<Dictionary<string, string>>( reply["metrics"].ToJsonString() ) )
 		{
-			below ??= _strip.AddChild( new SuperuserMetricStrip() );
+			if ( below is null )
+			{
+				below = _strip.AddChild( new SuperuserMetricStrip() );
+				below.AddClass( "metric-wrap" );
+			}
 			Metric( below, pair.Key, pair.Value, "" );
 		}
 		_numbers.SetClass( "hidden", strip is null );
@@ -282,7 +286,7 @@ public sealed class SBZoneMap : Sandbox.UI.Panel
 			if ( _regions.TryGetValue( id, out var region ) )
 			{
 				region.Style.BackgroundColor = color;
-				region.Tooltip = (detail == "" ? label : label + " — " + detail) + (tip == "" ? "" : ". " + tip);
+				region.Tooltip = (detail == "" ? label : label + ": " + detail) + (tip == "" ? "" : ". " + tip);
 				region.TooltipClass = "superuser-tooltip";
 				if ( id == "other" && intensity > 0f ) region.RemoveClass( "hidden" );
 			}

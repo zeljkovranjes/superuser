@@ -135,7 +135,7 @@ public sealed class SuperuserPlayerActivity : Sandbox.UI.Panel
 			else
 			{
 				_watch[slot] = _rows[slot].AddChild( new SuperuserButton( SuperuserLocale.Text( "Watch Clip" ), "secondary", watch ) );
-				_watch[slot].AddClass( "player-watch" );
+				_watch[slot].AddClass( "ui-compact" );
 			}
 		}
 		var button = _watch[slot];

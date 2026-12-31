@@ -14,7 +14,7 @@ $window-grip: 6px;
 	min-width: 0;
 	min-height: 0;
 	background-color: $bg-window;
-	border-radius: $radius-lg;
+	border-radius: $radius;
 	box-shadow: 0px 16px 48px 0px rgba( #000000, 0.48 );
 	overflow: hidden;
 	color: $text;
@@ -24,7 +24,6 @@ $window-grip: 6px;
 	animation: superuser-rise $t-open $ease-out 1;
 
 	&.dragging { box-shadow: 0px 20px 56px 0px rgba( #000000, 0.58 ); }
-	&.menu-main { border-radius: 10px; }
 	&.maximised { border-radius: 0; box-shadow: none; }
 	&.maximised .window-grip.title-grip { cursor: default; }
 	&.placing { opacity: 0; pointer-events: none; }
@@ -49,7 +48,7 @@ $window-grip: 6px;
 		flex-shrink: 0;
 		gap: $s-1;
 
-		.superuser-icon-button { border-radius: $radius-sm; }
+		.superuser-icon-button { border-radius: $radius-compact; }
 		.window-pin-button.active
 		{
 			background-color: $bg-selected;
@@ -100,7 +99,7 @@ $window-grip: 6px;
 		height: 24px;
 		padding: 0 $s-2;
 		align-items: center;
-		border-radius: $radius-sm;
+		border-radius: $radius-compact;
 		background-color: $tone-hover;
 		font-family: $font-body;
 		font-size: $fs-label;
@@ -152,7 +151,7 @@ $window-grip: 6px;
 		flex-shrink: 0;
 		gap: $s-2;
 		min-height: $footer-h;
-		padding: $s-2 $s-4;
+		padding: $s-2 $s-3;
 		background-color: $bg-raised;
 
 		&.empty { display: none; }

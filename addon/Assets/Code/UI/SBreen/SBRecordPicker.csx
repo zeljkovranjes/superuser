@@ -39,7 +39,7 @@ public sealed class SBRecordPicker : Sandbox.UI.Panel
 			modal.Close();
 			editor.Append( variant );
 		};
-		var button = _groups[variant.Category].AddChild( new SuperuserButton( "", "ghost record-open record-option", choose ) );
+		var button = _groups[variant.Category].AddChild( new SuperuserButton( "", "ghost ui-content-row record-open record-option", choose ) );
 		SuperuserIcons.Add( button, SBRecordPart.Icon( variant ) ).AddClass( "record-icon" );
 		var text = button.AddChild<Sandbox.UI.Panel>( "record-caption" );
 		SuperuserText.Clip( text.AddChild( new Sandbox.UI.Label( variant.Title, "record-name" ) ) );

@@ -32,7 +32,7 @@
 		align-items: center;
 		gap: $s-3;
 		height: 44px;
-		border-radius: $radius-sm;
+		border-radius: $radius-compact;
 		flex-shrink: 0;
 		padding: 0 8px;
 		cursor: pointer;
@@ -52,7 +52,7 @@
 		background-color: $bg-well;
 		background-size: cover;
 		background-position: center;
-		border-radius: $radius-sm;
+		border-radius: $radius-compact;
 
 		&.round { border-radius: 12px; }
 	}

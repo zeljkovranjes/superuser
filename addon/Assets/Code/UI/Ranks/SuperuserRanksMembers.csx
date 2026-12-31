@@ -25,7 +25,7 @@ public sealed class SuperuserRanksMembers : Sandbox.UI.Panel
 		AddClass( "ranks-members" );
 		_toolbar = AddChild<Sandbox.UI.Panel>( "ranks-toolbar" );
 		_search = SuperuserSearchInput.Plain( _toolbar, SuperuserLocale.Text( "Search by name or Steam ID" ), "", 64 );
-		_search.AddClass( "ranks-member-search" );
+		_search.AddClass( "ui-page-search" );
 		System.Action direct = () => { SuperuserRanksPlayers.Open( this, _context, "" ); };
 		_direct = _toolbar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Direct permissions" ), "secondary", direct ) );
 		System.Action assign = () => { SuperuserRanksGrant.Open( this, _context, _rank, null ); };
@@ -150,7 +150,7 @@ public sealed class SuperuserRanksMembers : Sandbox.UI.Panel
 	void Tools( SuperuserTableRowView view )
 	{
 		view.AddClass( "with-tools" );
-		var tools = view.AddChild<Sandbox.UI.Panel>( "ranks-member-tools" );
+		var tools = view.AddChild<Sandbox.UI.Panel>( "ranks-member-tools ui-compact-actions" );
 		System.Action profile = () => { Profile( view.Key ); };
 		tools.AddChild( new SuperuserIconButton( "person", SuperuserLocale.Text( "Open profile" ), "", profile ) ).AddClass( "member-profile" );
 		System.Action direct = () => { Direct( view.Key ); };

@@ -1,3 +1,58 @@
+.ui-card, .superuser-hud-card, .superuser-toast
+{
+	padding: $s-3;
+	gap: $s-2;
+}
+
+// In a group, headers and rows own the inset so their dividers reach the edges.
+.ui-card, .superuser-hud-card, .superuser-toast, .ui-row-group, .settings-workspace .superuser-section
+{
+	background-color: $bg-raised;
+	border: 1px solid $hairline;
+	border-radius: $radius;
+}
+
+.ui-row-group, .settings-workspace .superuser-section
+{
+	overflow: hidden;
+	> .ui-heading { min-height: $row; padding: 0 $s-3; }
+}
+.ui-row-group > .superuser-row, .settings-workspace .superuser-section .section-rows > .superuser-row
+{
+	padding: $s-2 $s-3;
+	gap: $s-2;
+	border-top: 1px solid $hairline;
+	border-radius: 0;
+	&:hover { background-color: $tone-subtle; }
+}
+
+.ui-rail-list > .ui-heading
+{
+	min-height: $s-5;
+	margin-top: $s-3;
+	padding: 0 $s-2;
+	&:first-child { margin-top: 0; }
+}
+
+.ui-scroll-column
+{
+	flex-direction: column;
+	flex-grow: 1;
+	flex-shrink: 1;
+	min-height: 0;
+	min-width: 0;
+}
+
+.ui-footer
+{
+	flex-direction: row;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: flex-end;
+	min-width: 0;
+	gap: $s-2;
+}
+
 .ui-heading
 {
 	flex-direction: row;
@@ -8,37 +63,37 @@
 	color: $text-3;
 }
 
-.ui-heading .ui-caption, .audit-settings .ui-heading .section-title
+.ui-heading .ui-caption, .superuser-section .section-title
 {
 	flex-grow: 1;
 	font-size: $fs-section;
 	font-weight: 700;
-	letter-spacing: 0.8px;
+	letter-spacing: $track-title;
 	text-transform: uppercase;
 }
 
-.ui-empty
+.status-mark.ui-empty
 {
+	flex-direction: column;
+	flex-grow: 1;
 	flex-shrink: 0;
+	align-self: stretch;
+	align-items: center;
 	justify-content: center;
 	text-align: center;
-	padding: $s-5 $s-3;
+	gap: $s-2;
+	padding: $s-3;
 	font-size: $fs-body;
 	color: $text-2;
+	> label { max-width: 100%; white-space: normal; word-break: break-word; }
+	> .ui-empty-icon, > .superuser-icon { width: $row; height: $row; font-size: $row; color: $text-quiet; }
+	.ui-empty-hint { font-size: $fs-label; font-weight: 400; color: $text-2; }
 }
 .superuser-button.ui-empty-action { align-self: center; font-size: $fs-label; }
 
 .rule-section
 {
 	.section-count { display: none; }
-	.superuser-button.ghost.rule-reset
-	{
-		height: $row-nav;
-		color: $text-2;
-		font-size: $fs-kbd;
-		padding: 0;
-		&:hover, &:focus { background-color: transparent; color: $text-strong; }
-	}
 	.rule-reset { display: none; }
 	&.open .rule-reset, &.searching .rule-reset { display: flex; }
 	.settings-crumb { padding: 0 $s-3; }
@@ -78,6 +133,5 @@
 		.superuser-icon { width: 12px; height: 12px; font-size: 12px; color: $text-time; }
 		.superuser-icon-button:hover .superuser-icon { color: $text-strong; }
 	}
-	.ui-empty { padding: $s-2; font-size: $fs-label; color: $text-time; }
 }
 .ui-empty.hidden, .superuser-button.ui-empty-action.hidden { display: none; }

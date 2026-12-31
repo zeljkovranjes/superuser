@@ -96,10 +96,10 @@
 		right: 3px;
 		top: 3px;
 		bottom: 3px;
-		border-radius: $radius-sm;
+		border-radius: $radius-compact;
 		overflow: hidden;
 	}
-	.scrub-fill { height: 100%; border-radius: $radius-sm; background-color: rgba( $accent, 0.16 ); }
+	.scrub-fill { height: 100%; border-radius: $radius-compact; background-color: rgba( $accent, 0.16 ); }
 	.scrub-grip
 	{
 		flex-shrink: 0;
@@ -145,7 +145,7 @@
 	{
 		flex-shrink: 0;
 		padding: $s-1 $s-2;
-		border-radius: $radius-lg;
+		border-radius: $radius-compact;
 		background-color: $accent;
 		color: $on-light;
 		box-shadow: 0 2px 6px $tone-press;

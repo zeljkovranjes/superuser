@@ -22,7 +22,7 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 	/// <summary>Opt into whole rows when two paged tables share a limited height.</summary>
 	public void FitRows( int count )
 	{
-		count = Math.Clamp( count, 1, PageSize );
+		count = Math.Max( 1, count );
 		if ( count == _pageSize ) return;
 		_pageSize = count;
 		Pager.Set( Pager.Page, SuperuserTableView.PageCount( _order.Count, _pageSize ) );
@@ -31,7 +31,7 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 
 	Sandbox.UI.Panel _header;
 	Sandbox.UI.Panel _body;
-	SuperuserStatusMark _empty;
+	public SuperuserStatusMark EmptyState { get; private set; }
 	List<Sandbox.UI.Panel> _headerCells = new List<Sandbox.UI.Panel>();
 	List<float> _widths = new List<float>();
 	List<bool> _rightAligned = new List<bool>();
@@ -93,8 +93,7 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 		AddClass( "superuser-table" );
 		_header = AddChild<Sandbox.UI.Panel>( "table-header" );
 		_body = AddChild<Sandbox.UI.Panel>( "table-body" );
-		_empty = SuperuserEmptyState.Add( _body, "" );
-		_empty.AddClass( "table-empty" );
+		EmptyState = SuperuserEmptyState.Add( _body, "" );
 		Pager = AddChild( new SuperuserPager() );
 		System.Action<int> turned = TurnedTo;
 		Pager.Changed = turned;
@@ -104,25 +103,25 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 	public void Loading( bool pending )
 	{
 		SetClass( "loading", pending );
-		_empty.Loading( pending );
+		EmptyState.Loading( pending );
 	}
 
 	public void SetEmptyExtra( string icon, string hint )
 	{
 		if ( SuperuserIcons.Glyph( icon ) != "" )
 		{
-			var glyph = SuperuserIcons.Add( _empty, icon );
-			glyph.AddClass( "table-empty-icon" );
-			_empty.SetChildIndex( glyph, 0 );
+			var glyph = SuperuserIcons.Add( EmptyState, icon );
+			glyph.AddClass( "ui-empty-icon" );
+			EmptyState.SetChildIndex( glyph, 0 );
 		}
 		else if ( !string.IsNullOrEmpty( icon ) && SBParser.IsId( icon ) )
 		{
-			var glyph = _empty.AddChild( new Sandbox.UI.Label( icon, "table-empty-icon" ) );
+			var glyph = EmptyState.AddChild( new Sandbox.UI.Label( icon, "ui-empty-icon" ) );
 			glyph.Tokenize = false;
-			_empty.SetChildIndex( glyph, 0 );
+			EmptyState.SetChildIndex( glyph, 0 );
 		}
 		if ( !string.IsNullOrEmpty( hint ) )
-			_empty.AddChild( new Sandbox.UI.Label( hint, "table-empty-hint" ) ).Tokenize = false;
+			EmptyState.AddChild( new Sandbox.UI.Label( hint, "ui-empty-hint" ) ).Tokenize = false;
 	}
 
 	/// <summary>
@@ -272,7 +271,7 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 		if ( wasFilled && !moved && !_touched && _changed.Count == 0 )
 		{
 			// The answer can replace a loading message without changing the empty row set.
-			if ( _rows.Count == 0 && _query == "" && _empty.Text != Empty ) _empty.Text = Empty;
+			if ( _rows.Count == 0 && _query == "" && EmptyState.Text != Empty ) EmptyState.Text = Empty;
 			return;
 		}
 		Rearrange();
@@ -415,14 +414,15 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 		}
 		_changed.Clear();
 		var none = _order.Count == 0;
-		_empty.SetClass( "hidden", !none );
-		if ( none ) _empty.Text = _query != "" ? SuperuserLocale.Format( "No matches for \"{0}\"", _query, null, null ) : Empty;
+		EmptyState.SetClass( "hidden", !none );
+		if ( none ) EmptyState.Text = _query != "" ? SuperuserLocale.Format( "No matches for \"{0}\"", _query, null, null ) : Empty;
 	}
 
-	// The row panels, made once (after the columns are known)
+	// Keep the standard pool for host pages. A fitted page can grow beyond it in a tall window.
 	void EnsurePool()
 	{
-		for ( int i = _pool.Count; i < PageSize; i++ )
+		var count = Math.Max( PageSize, Math.Min( _pageSize, _order.Count ) );
+		for ( int i = _pool.Count; i < count; i++ )
 		{
 			var view = _body.AddChild( new SuperuserTableRowView( this ) );
 			for ( int c = 0; c < _widths.Count; c++ )

@@ -5,15 +5,6 @@
 	position: relative;
 	.bans-list
 	{
-		.bans-kind
-		{
-			height: 26px;
-			width: auto;
-			border-radius: $radius-compact;
-			margin-right: $s-1;
-			.cell { flex-basis: auto; flex-grow: 0; padding: 0 $s-2; }
-			.cell-label { font-size: $fs-kbd; }
-		}
 		.superuser-table.dense
 		{
 			&.loading .table-body { opacity: 0.6; }
@@ -37,7 +28,7 @@
 			.ban-status, .ban-reason
 			{
 				align-items: center;
-				gap: 6px;
+				gap: $s-2;
 				min-width: 0;
 				.status-badge { min-width: 0; flex-shrink: 1; overflow: hidden; }
 				.status-mark, .status-mark > label { min-width: 0; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; }
@@ -50,7 +41,6 @@
 	&.compact .bans-list .superuser-table.dense
 	{
 		.grow:nth-child(2), .grow:nth-child(6), .grow:nth-child(7) { display: none; }
-		.ban-status .status-badge { padding: 0 $s-1; }
 	}
 	&.pinned
 	{
@@ -65,7 +55,6 @@
 	.player-header { padding-bottom: $s-3; border-bottom: 1px solid $hairline; }
 	.player-header > .superuser-avatar { width: 40px; height: 40px; }
 	.ban-remaining { font-size: $fs-body; font-family: $font-ui; color: $text-strong; flex-shrink: 0; }
-	.superuser-button { height: 28px; border-radius: $radius-compact; padding: 0 $s-2; font-size: $fs-kbd; }
 	.roster-id
 	{
 		align-self: flex-start;
@@ -84,14 +73,6 @@
 		flex-shrink: 0;
 		gap: $s-2;
 	}
-	.ban-card
-	{
-		padding: $s-3;
-		border: 1px solid $hairline;
-		border-radius: $radius-sm;
-		background-color: $bg-recessed;
-		&.ban-revoked { background-color: $tone-subtle; }
-	}
 	.ban-mono { min-width: 0; font-family: $font-ui; font-size: $fs-kbd; color: $text-soft; word-break: break-all; }
 	.ban-fact
 	{
@@ -107,10 +88,8 @@
 		align-items: center;
 		gap: $s-2;
 		flex-wrap: wrap;
-		.superuser-segmented { width: auto; height: 28px; .cell { flex-basis: auto; flex-grow: 0; padding: 0 $s-2; } }
-		.superuser-field { flex-grow: 1; flex-basis: 0; min-width: 172px; height: $row-nav; font-size: $fs-kbd; }
+		.superuser-field { flex-grow: 1; flex-basis: 0; min-width: 172px; }
 	}
 	.ban-error { font-size: $fs-kbd; color: $red-text; }
 	.ban-history-row { gap: $s-1; .ban-text { font-size: $fs-label; color: $text-soft; } }
-	.ban-footer { flex-shrink: 0; justify-content: flex-end; }
 }

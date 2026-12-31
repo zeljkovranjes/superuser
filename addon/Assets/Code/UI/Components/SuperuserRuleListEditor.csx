@@ -59,7 +59,7 @@ public sealed class SuperuserRuleListEditor : Sandbox.UI.Panel
 	{
 		AddClass( "rule-lists superuser-list-editor" );
 		System.Action reset = () => { Reset( _active.Id ); };
-		_reset = header.AddChild( new SuperuserButton( SuperuserLocale.Text( "Reset to Defaults" ), "ghost rule-reset", reset ) );
+		_reset = header.AddChild( new SuperuserButton( SuperuserLocale.Text( "Reset to Defaults" ), "ghost rule-reset ui-compact", reset ) );
 		_nav = AddChild<Sandbox.UI.Panel>( "ui-nav" ).AddChild<Sandbox.UI.Panel>( "ui-tabs" );
 		_help = AddChild( new Sandbox.UI.Label( "", "rule-hint" ) );
 		var controls = AddChild<Sandbox.UI.Panel>( "rule-controls" );

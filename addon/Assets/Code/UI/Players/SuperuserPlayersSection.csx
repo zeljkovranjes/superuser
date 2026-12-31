@@ -116,7 +116,7 @@ public sealed class SuperuserPlayersSection : SuperuserMenuSection
 
 		var bar = parent.AddChild<Sandbox.UI.Panel>( "players-bar" );
 		_search = SuperuserSearchInput.Plain( bar, SuperuserLocale.Text( "Name or Steam ID" ), SuperuserLocale.Text( "Search by name or Steam ID (Ctrl+F). A full Steam ID opens that player, online or not." ), SuperuserMenuQuery.MostSearch );
-		_search.AddClass( "players-search" );
+		_search.AddClass( "ui-page-search" );
 		System.Func<string, bool> keys = SearchKey;
 		_search.Keys = keys;
 		_staff = Chip( bar, "staff", "Staff", "" );
@@ -124,7 +124,7 @@ public sealed class SuperuserPlayersSection : SuperuserMenuSection
 		_gagged = Chip( bar, "gagged", "Gagged", "" );
 		_flagged = Chip( bar, "flagged", "Flagged", SuperuserLocale.Text( "Players with an active join alert" ) );
 		System.Action clear = Clear;
-		_clear = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Clear filters" ), "ghost", clear ) );
+		_clear = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Clear filters" ), "ghost ui-compact", clear ) );
 		_clear.AddClass( "hidden" );
 	}
 
@@ -221,7 +221,7 @@ public sealed class SuperuserPlayersSection : SuperuserMenuSection
 		_seen.Parent = null;
 		_query.List = list;
 		Current().Parent = _list;
-		_emptyClear.Parent = Current().ScrollBody;
+		_emptyClear.Parent = Current().EmptyState;
 		_list.SetChildIndex( _pager, _list.ChildrenCount - 1 );
 		_query.Page = 0;
 		_shownStamp = -1;

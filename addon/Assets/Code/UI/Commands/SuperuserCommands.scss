@@ -13,8 +13,6 @@
 		align-items: flex-start;
 		min-width: 0;
 		gap: $s-2;
-		.commands-search { width: 266px; min-width: 152px; flex-shrink: 1; font-size: $fs-kbd; }
-		.superuser-button.ghost { height: 26px; padding: 0 $s-1; font-size: $fs-kbd; color: $text-2; }
 		.hidden { display: none; }
 	}
 	.commands-filters
@@ -22,11 +20,10 @@
 		flex-grow: 1;
 		flex-basis: 0;
 		min-width: 0;
-		max-height: 92px;
+		max-height: 94px;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 6px;
-		padding-top: 2px;
+		gap: $s-2;
 	}
 
 	.superuser-table.dense

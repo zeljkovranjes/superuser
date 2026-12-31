@@ -6,7 +6,7 @@
 	font-size: $fs-label;
 	text-transform: uppercase;
 	padding: 0 8px;
-	border-radius: 6px;
+	border-radius: $radius-compact;
 	&.swatch-hex { width: 84px; flex-shrink: 0; }
 }
 
@@ -20,7 +20,7 @@
 .superuser-popover.colour-popover
 {
 	padding: 8px;
-	border-radius: $radius-lg;
+	border-radius: $radius-popover;
 	&.placed > .superuser-colour-panel { animation: superuser-colour-zoom $t-pop $ease-out 1; }
 }
 
@@ -56,7 +56,7 @@
 	{
 		position: relative;
 		height: 12px;
-		border-radius: 6px;
+		border-radius: $radius-compact;
 		flex-shrink: 0;
 		background-image: linear-gradient( to right, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000 );
 		cursor: pointer;
@@ -64,7 +64,7 @@
 
 	.hue-mark { top: 50%; }
 
-	.colour-fields { flex-direction: row; align-items: flex-start; gap: 6px; }
+	.colour-fields { flex-direction: row; align-items: flex-start; gap: $s-2; }
 	.colour-channel, .colour-hex-field
 	{
 		flex-direction: column;
@@ -107,9 +107,9 @@
 		&.invalid { outline: 1px solid $red; }
 	}
 
-	.colour-group { flex-direction: column; gap: 5px; }
+	.colour-group { flex-direction: column; gap: $s-1; }
 	// Share fractional pixels across the row rather than wrapping the last chip.
-	.colour-swatches { flex-direction: row; gap: 5px; min-height: 24px; align-items: center; }
+	.colour-swatches { flex-direction: row; gap: $s-1; min-height: 24px; align-items: center; }
 	.colour-swatches.full .colour-swatch { flex-basis: 0; flex-grow: 1; min-width: 0; }
 	.colour-empty { font-size: $fs-label; color: $text-2; }
 }

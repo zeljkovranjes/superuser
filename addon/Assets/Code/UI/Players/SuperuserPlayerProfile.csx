@@ -146,14 +146,14 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 		_id.AddClass( "player-id" );
 		System.Action copy = () => { if ( _query.Key != "" ) SuperuserPlayerMenu.Copy( this, SuperuserLocale.Text( "Steam ID" ), _query.Key ); };
 		_id.AddEventListener( "onclick", copy );
-		idRow.AddChild( new SuperuserIconButton( "copy", "", "", copy ) ).AddClass( "player-copy" );
+		idRow.AddChild( new SuperuserIconButton( "copy", "", "", copy ) ).AddClass( "player-copy ui-compact" );
 		System.Action logs = ViewLogs;
 		_viewLogs = idRow.AddChild( new SuperuserButton( SuperuserLocale.Text( "View in Logs" ), "ghost", logs ) );
 		_viewLogs.AddClass( "profile-logs hidden" );
 		SuperuserIcons.Add( _viewLogs, "chevron-right" );
 		_statesStrip = words.AddChild( new SuperuserPlayerStates( false ) );
 		_badges = words.AddChild<Sandbox.UI.Panel>( "player-badges superuser-scroll hidden" );
-		var tools = header.AddChild<Sandbox.UI.Panel>( "player-header-tools" );
+		var tools = header.AddChild<Sandbox.UI.Panel>( "player-header-tools ui-compact-actions" );
 		System.Action watch = () =>
 		{
 			if ( _head is not null && _head.Online && !_head.RankProtected && _head.SteamId != _data.SteamId() && _head.Actions.Contains( "spectate" ) )
@@ -372,14 +372,14 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 	{
 		_overviewPane = into.AddChild<Sandbox.UI.Panel>( "player-pane player-overview" );
 		_activeRestrictions = _overviewPane.AddChild<Sandbox.UI.Panel>( "player-active-box hidden" );
-		_kpis = _overviewPane.AddChild<Sandbox.UI.Panel>( "profile-kpi-row" );
+		_kpis = _overviewPane.AddChild<Sandbox.UI.Panel>( "profile-kpi-row ui-card" );
 		_moderation.BuildPreview( _overviewPane );
 		_recent = _overviewPane.AddChild( new SuperuserPlayerActivity( false ) );
 		var grid = _overviewPane.AddChild<Sandbox.UI.Panel>( "profile-graphs-row" );
-		_incidentCard = grid.AddChild<Sandbox.UI.Panel>( "profile-card" );
+		_incidentCard = grid.AddChild<Sandbox.UI.Panel>( "profile-card ui-card" );
 		var right = grid.AddChild<Sandbox.UI.Panel>( "profile-right-col" );
-		_overviewRisk = right.AddChild<Sandbox.UI.Panel>( "profile-card hidden" );
-		_activityCard = right.AddChild<Sandbox.UI.Panel>( "profile-card" );
+		_overviewRisk = right.AddChild<Sandbox.UI.Panel>( "profile-card ui-card hidden" );
+		_activityCard = right.AddChild<Sandbox.UI.Panel>( "profile-card ui-card" );
 	}
 
 	void BuildFlags( Sandbox.UI.Panel into )
@@ -387,7 +387,7 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 		_flagsPane = into.AddChild<Sandbox.UI.Panel>( "player-pane hidden" );
 		_detections = _flagsPane.AddChild( new SuperuserPlayerDetections() );
 		_clips = _flagsPane.AddChild( new SuperuserPlayerActivity( true ) );
-		_flagsChart = _flagsPane.AddChild<Sandbox.UI.Panel>( "profile-card hidden" );
+		_flagsChart = _flagsPane.AddChild<Sandbox.UI.Panel>( "profile-card ui-card hidden" );
 		_flags = _flagsPane.AddChild( new SuperuserPlayerList( FlagsList, SuperuserLocale.Text( "No flags." ) ) );
 		_flags.KeyPrefix = "player:";
 		// The pager is a sibling of the viewport: it never covers the last detection.
@@ -408,7 +408,7 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 	{
 		_linkedPane = into.AddChild<Sandbox.UI.Panel>( "player-pane hidden" );
 		_evasion = _linkedPane.AddChild<Sandbox.UI.Panel>( "player-pane hidden" );
-		_linkedRisk = _evasion.AddChild<Sandbox.UI.Panel>( "profile-card profile-risk hidden" );
+		_linkedRisk = _evasion.AddChild<Sandbox.UI.Panel>( "profile-card ui-card profile-risk hidden" );
 		_family = _evasion.AddChild<Sandbox.UI.Panel>( "player-family hidden" );
 		SuperuserSectionHeader.Add( _evasion, SuperuserLocale.Text( "Signals" ) );
 		_evidence = _evasion.AddChild( new SuperuserPlayerList( "evidence", SuperuserLocale.Text( "No signals recorded." ) ) );
@@ -423,7 +423,7 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 	void BuildConnection( Sandbox.UI.Panel into )
 	{
 		_connPane = into.AddChild<Sandbox.UI.Panel>( "player-pane hidden" );
-		_connFacts = _connPane.AddChild<Sandbox.UI.Panel>( "profile-card" );
+		_connFacts = _connPane.AddChild<Sandbox.UI.Panel>( "profile-card ui-card" );
 		SuperuserSectionHeader.Add( _connPane, SuperuserLocale.Text( "Network addresses" ) );
 		_addresses = _connPane.AddChild( new SuperuserPlayerList( "addresses", SuperuserLocale.Text( "No address known." ) ) );
 		System.Action<SuperuserMenuPage> addr = Addresses;
@@ -628,10 +628,12 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 		var editRank = SuperuserPlayerAssignment.Allowed( _data, _head, true );
 		var editPrefix = SuperuserPlayerAssignment.Allowed( _data, _head, false );
 		_rank.SetClass( "editable", editRank );
-		_rank.Tooltip = (editRank ? SuperuserLocale.Text( "Change rank" ) : _head.RankTitle) + (_head.RankEndsTicks > 0 ? "\n" + SuperuserPlayersText.RankTip( _head.RankEndsTicks ) : "");
+		var rankTip = editRank ? SuperuserLocale.Text( "Change rank" ) : "";
+		if ( _head.RankEndsTicks > 0 ) rankTip += (editRank ? "\n" : "") + SuperuserPlayersText.RankTip( _head.RankEndsTicks );
+		_rank.Tooltip = rankTip;
 		_prefix.SetClass( "editable", editPrefix );
 		_prefix.SetClass( "hidden", !editPrefix && _head.Prefix == "" );
-		_prefix.Tooltip = editPrefix ? SuperuserLocale.Text( "Change prefix" ) : _head.Prefix;
+		_prefix.Tooltip = editPrefix ? SuperuserLocale.Text( "Change prefix" ) : "";
 		var overview = _tab == "overview";
 		var checks = flagged && _tab == "anticheat";
 		var hasHist = _head.HistoryCount >= 0;
@@ -701,7 +703,7 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 		foreach ( var module in head.Badges.Keys )
 		{
 			var badge = SuperuserStatusBadge.Add( _badges, head.Badges[module], "muted" );
-			badge.Tooltip = module + ": " + head.Badges[module];
+			badge.Tooltip = module;
 		}
 		_moduleGrid.DeleteChildren( true );
 		SBPageActions.Profile( this, _data, head, _badges, _moduleGrid );

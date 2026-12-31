@@ -46,17 +46,18 @@ public sealed class SBRecordCollection : Sandbox.UI.Panel
 		_list = AddChild<Sandbox.UI.Panel>( "sb-stack" );
 		var bar = _list.AddChild<Sandbox.UI.Panel>( "record-toolbar" );
 		_search = SuperuserSearchInput.Plain( bar, SuperuserLocale.Text( "Search by name" ), "", 64 );
+		_search.AddClass( "ui-page-search" );
 		System.Action refresh = () => { Notice( "", false ); Reload(); };
 		var reload = bar.AddChild( new SuperuserIconButton( "reset", SuperuserLocale.Text( "Refresh" ), "", refresh ) );
 		System.Action create = Create;
 		_new = SuperuserIconButton.Plus( bar, create );
 		_new.RemoveClass( "hidden" );
 		_new.SetEnabled( false, "" );
-		_rows = _list.AddChild<Sandbox.UI.Panel>( "record-rows" );
+		_rows = _list.AddChild<Sandbox.UI.Panel>( "record-rows ui-scroll-column hidden" );
 		_empty = SuperuserEmptyState.Add( _list, preview ? SuperuserLocale.Text( "Nothing here yet" ) : "" );
 		_empty.Loading( !preview );
 		_pager = _list.AddChild( new SuperuserPager() );
-		System.Action<int> turn = page => { ShowPage( page ); Reveal( bar ); };
+		System.Action<int> turn = page => { ShowPage( page ); _rows.ScrollOffset = Vector2.Zero; };
 		_pager.Changed = turn;
 		if ( !preview ) return;
 		AddClass( "sb-passive" );
@@ -200,6 +201,7 @@ public sealed class SBRecordCollection : Sandbox.UI.Panel
 		_binding = "";
 		Tools.Clear();
 		_visible.Clear();
+		_rows.AddClass( "hidden" );
 		_rows.DeleteChildren( true );
 		_new.SetEnabled( false, "" );
 		_empty.RemoveClass( "hidden" );
@@ -237,6 +239,7 @@ public sealed class SBRecordCollection : Sandbox.UI.Panel
 		if ( page != _pager.Page ) { ShowPage( _pager.Page ); return; }
 		_new.SetEnabled( Rows.Count < SBRecordBook.MaxRows, SuperuserLocale.Text( "Collection is full." ) );
 		_empty.Loading( false );
+		_rows.SetClass( "hidden", matches == 0 );
 		_empty.SetClass( "hidden", matches != 0 );
 		if ( matches == 0 ) _empty.Text = SuperuserLocale.Text( query == "" ? "Nothing here yet" : "No matching entries" );
 	}
@@ -265,9 +268,9 @@ public sealed class SBRecordCollection : Sandbox.UI.Panel
 		Dialog( modal );
 		System.Action draw = () => { modal.Close(); Bounds( draft, false ); };
 		System.Action place = () => { modal.Close(); Bounds( draft, true ); };
-		var map = modal.Body.AddChild( new SuperuserButton( SuperuserLocale.Text( "Draw on Map" ), "secondary ui-action-row", draw ) );
+		var map = modal.Body.AddChild( new SuperuserButton( SuperuserLocale.Text( "Draw on Map" ), "secondary", draw ) );
 		map.LeadingIcon( "frame" );
-		var world = modal.Body.AddChild( new SuperuserButton( SuperuserLocale.Text( "Place In-World" ), "secondary ui-action-row", place ) );
+		var world = modal.Body.AddChild( new SuperuserButton( SuperuserLocale.Text( "Place In-World" ), "secondary", place ) );
 		world.LeadingIcon( "globe" );
 	}
 

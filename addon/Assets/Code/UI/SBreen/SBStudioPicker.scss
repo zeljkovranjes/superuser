@@ -38,7 +38,7 @@
 			width: $row;
 			height: $row;
 			flex-shrink: 0;
-			border-radius: $radius-sm;
+			border-radius: $radius-compact;
 			background-size: contain;
 			background-position: center;
 			background-repeat: no-repeat;
@@ -56,7 +56,6 @@
 		.picker-name { font-family: $font-ui; font-size: $fs-kbd; color: $text; }
 		.picker-description { font-family: $font-body; font-size: $fs-label; color: $text-2; }
 		.picker-name, .picker-description { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-		.superuser-button { align-items: center; justify-content: center; height: $row; padding: 0 $s-2; color: $accent; }
 	}
 	.superuser-pager { flex-shrink: 0; align-self: center; }
 }

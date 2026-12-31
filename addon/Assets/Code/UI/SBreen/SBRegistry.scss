@@ -27,12 +27,11 @@
 		flex-shrink: 0;
 		gap: $s-2;
 		padding: $s-2 $s-3;
-		border-radius: $radius-sm;
+		border-radius: $radius-compact;
 		background-color: rgba( $red-text, $status-fill );
 		.security-words { flex-direction: column; flex-grow: 1; flex-basis: 0; min-width: 0; gap: $s-1; }
 		.security-title, .security-reason { white-space: pre-wrap; word-break: break-word; font-size: $fs-label; color: $text; }
 		.security-title { font-weight: 600; color: $red-text; }
-		.superuser-button { height: $button-h; padding: 0 $s-2; font-size: $fs-label; }
 	}
 }
 
@@ -50,18 +49,14 @@
 	}
 	.registry-author.superuser-button.ghost.module-link
 	{
-		align-items: center;
-		justify-content: center;
 		min-width: 0;
 		flex-shrink: 1;
-		padding: 0 $s-1;
 		.button-label { text-align: center; }
 		.superuser-icon { color: $text-2; }
 		&:hover, &:focus { .button-label, .superuser-icon { color: $accent; } }
 	}
 	.registry-favorites.superuser-button
 	{
-		gap: $s-1;
 		.superuser-icon { color: $text-2; width: $fs-body; height: $fs-body; font-size: $fs-body; }
 		&.active .superuser-icon { color: $accent; }
 	}
@@ -125,7 +120,6 @@
  		.registry-words { flex-direction: column; gap: 2px; }
  		.registry-title .profile-name { font-weight: 600; }
  		.registry-title .status-badge, .registry-by .status-badge { flex-shrink: 0; }
- 		.registry-by .registry-author.superuser-button.ghost.module-link { padding: 0; height: 20px; }
  		.registry-glyph
  		{
  			width: 42px;
@@ -147,9 +141,6 @@
  		}
 		.module-header .registry-reaction.superuser-icon-button
 		{
-			width: $hit;
-			height: $hit;
-			padding: 0;
 			background-color: $bg-well;
 			&:hover, &:focus { background-color: $bg-selected; }
 			&.registry-favorite
@@ -162,10 +153,6 @@
 		}
  		.registry-reaction.superuser-button
  		{
- 			padding: 0 10px;
- 			gap: $s-1;
- 			font-size: $fs-label;
- 			.button-label { text-align: center; }
  			.superuser-icon { color: $text-soft; }
 			&.registry-subscribe.active
 			{
@@ -174,7 +161,6 @@
 			}
 			&.registry-subscribe
 			{
-				padding: 0 $s-3;
 				&:hover, &:focus { background-color: $bg-selected; }
 				&.active:hover, &.active:focus { background-color: rgba( $green, $tag-edge ); }
 			}
@@ -186,7 +172,7 @@
  			flex-basis: 0;
  			min-height: 0;
  			min-width: 0;
- 			gap: $s-4;
+ 			gap: $s-3;
  		}
  		.registry-main { flex-direction: column; gap: $s-3; }
  		.registry-main > .module-scroll
@@ -200,7 +186,7 @@
  			align-items: center;
  			flex-shrink: 0;
  			min-width: 0;
- 			gap: 6px;
+ 			gap: $s-2;
  			flex-wrap: wrap;
  			> .superuser-segmented
  			{
@@ -267,7 +253,7 @@
  				&.below { transform: translateY( 32px ); }
  				background-color: $bg-well;
  				border: 1px solid $control-edge;
- 				border-radius: $radius-sm;
+ 				border-radius: $radius-compact;
  				padding: $s-2;
  				font-size: $fs-kbd;
  				line-height: 16px;
@@ -344,17 +330,13 @@
  		{
  			flex-wrap: wrap;
  			gap: $s-1;
- 			.superuser-filter-chip, .review-write { padding: 1px $s-2 0; }
  		}
  		.review-sort.superuser-dropdown
  		{
  			width: 116px;
  			min-width: 116px;
- 			.field { height: 26px; padding: 0 $s-2; }
- 			.text { font-size: $fs-kbd; }
  		}
  		.review-write, .review-submit { margin-left: auto; }
- 		.review-write { height: 26px; font-size: $fs-kbd; border-radius: $radius-compact; }
  		.review-composer .review-input
  		{
  			width: 100%;
@@ -372,8 +354,6 @@
  			.review-helpful.superuser-button.ghost.module-link
  			{
  				align-self: flex-start;
- 				height: 24px;
- 				padding: 0;
  				&.active, &.active .superuser-icon { color: $accent; }
  			}
  		}
@@ -413,7 +393,7 @@
  				overflow: scroll;
  				padding: $s-2;
  				background-color: $bg-recessed;
- 				border-radius: $radius-sm;
+ 				border-radius: $radius-compact;
  				font-family: $font-ui;
  				font-size: $fs-kbd;
  				line-height: 19px;
@@ -427,13 +407,6 @@
  			.registry-columns { gap: $s-2; }
  			.registry-trust-column { width: 280px; }
  			.registry-actions { gap: $s-1; }
- 			.registry-reaction.superuser-button { padding: 0 $s-2; font-size: $fs-kbd; }
- 			.registry-main > .ui-nav .superuser-segmented.tabs
- 			{
- 				gap: 0;
- 				.cell { padding: 0 $s-1; }
- 				.cell-label { font-size: $fs-kbd; }
- 			}
  		}
  		&.registry-stack
  		{
@@ -461,7 +434,7 @@
 			background-color: $bg-recessed;
 			color: $text;
 			padding: $s-3;
-			border-radius: $radius-sm;
+			border-radius: $radius-compact;
 		}
 		.registry-footer
 		{

@@ -91,11 +91,11 @@ public sealed class SuperuserLogReplay : Sandbox.UI.Panel
 		StyleSheet.Load( "Code/UI/Logs/SuperuserLogReplay.scss" );
 		AddClass( "log-replay" );
 		_stage = AddChild<Sandbox.UI.Panel>( "replay-stage" );
-		_bar = AddChild<Sandbox.UI.Panel>( "replay-bar" );
+		_bar = AddChild<Sandbox.UI.Panel>( "replay-bar ui-card" );
 		_bar.AddClass( "hidden" );
-		var heading = AddChild<Sandbox.UI.Panel>( "replay-heading" );
+		var heading = AddChild<Sandbox.UI.Panel>( "replay-heading ui-card" );
 		_heading = heading;
-		heading.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "REPLAY" ), "replay-tag" ) );
+		SuperuserStatusBadge.Add( heading, SuperuserLocale.Text( "REPLAY" ), "error" );
 		_message = SuperuserStatusMark.Waiting( heading, "replay-name" );
 		_message.Clip();
 		_weapon = SuperuserText.Clip( heading.AddChild( new Sandbox.UI.Label( "" ) ) );
@@ -268,7 +268,6 @@ public sealed class SuperuserLogReplay : Sandbox.UI.Panel
 			if ( _clip.Incidents.Length > 1 ) tools.AddChild( new SuperuserIconButton( "chevron-left", SuperuserLocale.Text( "Previous incident" ), "", previous ) );
 			_jump = tools.AddChild( new SuperuserButton( "", "secondary", seekFlag ) );
 			_jump.AddClass( "replay-incident" );
-			_jump.Tooltip = SuperuserLocale.Text( "Jump to the recorded incident" );
 			if ( _clip.Incidents.Length > 1 ) tools.AddChild( new SuperuserIconButton( "chevron-right", SuperuserLocale.Text( "Next incident" ), "", next ) );
 			Incident();
 		}
@@ -367,7 +366,7 @@ public sealed class SuperuserLogReplay : Sandbox.UI.Panel
 		var gun = _subject.Weapon;
 		var standIn = gun.Visible && !person.Actor.WeaponRendered && (flags & 4) == 0;
 		_weapon.Text = (weapon == "" ? _unarmed : weapon) + (standIn ? "  /  " + SuperuserLocale.Text( "Outline" ) : "");
-		_weapon.Tooltip = gun.Visible ? gun.Source : weapon;
+		_weapon.Tooltip = gun.Visible && gun.Source != weapon ? gun.Source : "";
 		_pose.Text = (flags & 4) != 0 ? _dead : props.Visible ? SuperuserLocale.Text( props.Holding ? "Holding" : props.Frozen ? "Frozen" : "Released" )
 			: (flags & 8) != 0 ? _aiming : (flags & 1) != 0 ? _crouch : (flags & 2) == 0 ? _air : "";
 		if ( props.Visible && !person.Prop.ModelRendered ) _pose.Text += "  /  " + SuperuserLocale.Text( "Stand-in" );

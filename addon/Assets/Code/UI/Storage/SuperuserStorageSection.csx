@@ -49,7 +49,7 @@ public sealed class SuperuserStorageSection : SuperuserMenuSection
 		body.CanDragScroll = false;
 		_denied = SuperuserEmptyState.Add( body, SuperuserLocale.Text( "Only owners manage storage." ) );
 		_column = body.AddChild<Sandbox.UI.Panel>( "storage-column hidden" );
-		var banner = _column.AddChild<Sandbox.UI.Panel>( "storage-banner" );
+		var banner = _column.AddChild<Sandbox.UI.Panel>( "storage-banner ui-card" );
 		var words = banner.AddChild<Sandbox.UI.Panel>( "storage-summary" );
 		var title = words.AddChild<Sandbox.UI.Panel>( "storage-title" );
 		_where = SuperuserStorageParts.Text( title, "", "storage-name" );

@@ -10,7 +10,7 @@ public class SuperuserModalShell : Sandbox.UI.Panel
 	{
 		get
 		{
-			if ( ActionBar is null ) ActionBar = AddChild<Sandbox.UI.Panel>( "modal-footer" );
+			if ( ActionBar is null ) ActionBar = AddChild<Sandbox.UI.Panel>( "modal-footer ui-footer" );
 			return ActionBar;
 		}
 	}

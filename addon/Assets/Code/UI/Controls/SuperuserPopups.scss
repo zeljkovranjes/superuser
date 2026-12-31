@@ -41,7 +41,7 @@
 	padding: $s-3;
 	gap: $s-2;
 	background-color: $bg-raised;
-	border-radius: $radius;
+	border-radius: $radius-popover;
 	box-shadow: 0px 8px 24px 0px rgba( #000000, 0.46 );
 	color: $text;
 	pointer-events: all;
@@ -59,7 +59,6 @@
 		gap: 0px;
 		background-color: $bg-raised;
 		border: 1px solid $control-edge;
-		border-radius: $radius-compact;
 		box-shadow: 0 8px 32px rgba( #000000, 0.4 );
 		.option.highlight { background-color: $bg-well-hover; }
 	}
@@ -162,7 +161,7 @@
 		min-width: 0;
 		max-width: 100%;
 		flex-direction: row;
-		gap: $s-3;
+		gap: $s-1;
 		height: $row;
 		padding: 0 32px 0 $s-3;
 		align-items: center;
@@ -256,10 +255,10 @@
 		flex-shrink: 0;
 		flex-direction: row;
 		align-items: center;
-		gap: $s-3;
+		gap: $s-1;
 		height: $row;
 		padding: 0 $s-2;
-		border-radius: $radius-sm;
+		border-radius: $radius-compact;
 		cursor: pointer;
 		transition: background-color $t-hover $ease-out;
 
@@ -359,11 +358,6 @@
 	flex-shrink: 0;
 	min-width: 0;
 	align-items: center;
-	gap: $s-2;
-	padding: $s-2 $s-3;
-	background-color: $bg-raised;
-	border: 1px solid $control-edge;
-	border-radius: $radius-popover;
 	box-shadow: 0px 4px 16px 0px rgba( #000000, 0.42 );
 	font-family: $font-body;
 	font-size: $fs-body;
@@ -383,11 +377,6 @@
 	min-height: 48px;
 	z-index: 600;
 	align-items: center;
-	gap: $s-2;
-	padding: $s-3 $s-4;
-	background-color: $bg-raised;
-	border: 1px solid $control-edge;
-	border-radius: $radius-popover;
 	box-shadow: 0px 4px 16px 0px rgba( #000000, 0.42 );
 	overflow: hidden;
 	pointer-events: none;

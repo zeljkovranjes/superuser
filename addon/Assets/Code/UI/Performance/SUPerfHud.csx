@@ -15,7 +15,7 @@ public sealed class SUPerfHud : Sandbox.UI.Panel
 	public SUPerfHud()
 	{
 		StyleSheet.Load( "/Code/UI/Performance/SUPerf.scss" );
-		AddClass( "perf-hud" );
+		AddClass( "perf-hud ui-card" );
 		_top = AddChild<Sandbox.UI.Panel>( "perf-strip" );
 		_bottom = AddChild<Sandbox.UI.Panel>( "perf-strip" );
 		_chart = AddChild( new SUPerfChart { Mini = true } );

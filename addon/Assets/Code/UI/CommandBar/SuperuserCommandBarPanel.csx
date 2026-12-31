@@ -43,7 +43,7 @@ public sealed class SuperuserCommandBarPanel : Sandbox.UI.Panel
 	public SuperuserCommandBarPanel()
 	{
 		AddClass( "command-bar-layer" );
-		_box = AddChild<Sandbox.UI.Panel>( "command-bar" );
+		_box = AddChild<Sandbox.UI.Panel>( "command-bar ui-card" );
 		var box = _box;
 		_field = box.AddChild( new SuperuserSuggestField( SuperuserLocale.Text( "Type a command" ) ) );
 		_field.AddClass( "command-bar-field" );

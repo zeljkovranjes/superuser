@@ -210,7 +210,6 @@ public static class SuperuserLocaleFr
 		d["Search"] = "Rechercher";
 		d["Search sections, players, commands and settings"] = "Rechercher sections, joueurs, commandes et paramètres";
 		d["Go to a section, player, command or setting"] = "Aller vers une section, un joueur, une commande ou un paramètre";
-		d["In its own window: click to bring it to the front"] = "Dans sa propre fenêtre : cliquez pour la mettre au premier plan";
 		d["Bring it back here"] = "Ramener ici";
 		d["This section is already in its own window."] = "Cette section est déjà ouverte dans sa propre fenêtre.";
 		d["This section stopped working"] = "Cette section ne répond plus";

@@ -86,7 +86,7 @@ public sealed class SuperuserSlider : Sandbox.UI.Panel
 		_knob = _track.AddChild<Sandbox.UI.Panel>( "thumb-travel" ).AddChild<Sandbox.UI.Panel>( "knob" );
 		_number = AddChild( new SuperuserLiveNumber( 0f ) );
 		_number.AddClass( "number" );
-		_number.Tooltip = SuperuserLocale.Text( "Drag to adjust, click to type a value" );
+		_number.Tooltip = SuperuserLocale.Text( "Drag to adjust" );
 		_number.TooltipClass = "superuser-tooltip";
 		Set( Default, false );
 	}

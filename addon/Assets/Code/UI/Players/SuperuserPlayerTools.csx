@@ -11,7 +11,7 @@ public sealed class SuperuserPlayerTools
 	{
 		_view = view;
 		_section = section;
-		_strip = view.AddChild<Sandbox.UI.Panel>( "player-tools" );
+		_strip = view.AddChild<Sandbox.UI.Panel>( "player-tools ui-compact-actions" );
 	}
 
 	public void Bind( SuperuserMenuPlayer player, bool logs )
@@ -81,7 +81,7 @@ public sealed class SuperuserPlayerTools
 			if ( button.Text != "" ) SuperuserPlayerMenu.Copy( button, SuperuserLocale.Text( "Steam ID" ), button.Text );
 		};
 		button = new SuperuserButton( "", "ghost", copy );
-		button.AddClass( "roster-id" );
+		button.AddClass( "roster-id ui-compact" );
 		SuperuserIcons.Add( button, "copy" );
 		return button;
 	}

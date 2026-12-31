@@ -5,18 +5,15 @@
 {
 	flex-direction: column;
 	flex-shrink: 0;
-	margin-bottom: $s-4;
-
-	&:last-child { margin-bottom: 0px; }
 
 	.section-header
 	{
 		flex-direction: row;
 		align-items: center;
 		min-height: 36px;
-		gap: 8px;
+		gap: $s-2;
 		padding: 0 4px;
-		border-radius: $radius-sm;
+		border-radius: $radius-compact;
 		cursor: pointer;
 		transition: background-color $t-hover $ease-out;
 
@@ -29,10 +26,6 @@
 	{
 		flex-grow: 1;
 		min-width: 0;
-		font-family: $font-body;
-		font-size: $fs-title;
-		font-weight: 600;
-		color: $text;
 		white-space: nowrap;
 		text-overflow: ellipsis;
 		overflow: hidden;
@@ -64,10 +57,10 @@
 	flex-wrap: wrap;
 	align-items: center;
 	min-height: $row;
-	column-gap: 12px;
+	column-gap: $s-2;
 	row-gap: 2px;
 	padding: 2px 4px;
-	border-radius: $radius-sm;
+	border-radius: $radius-compact;
 	flex-shrink: 0;
 	transition: background-color $t-hover $ease-out;
 
@@ -95,7 +88,6 @@
 	{
 		order: 10;
 		width: 100%;
-		padding-bottom: 6px;
 		font-family: $font-body;
 		font-size: 13px;
 		line-height: 18px;
@@ -116,15 +108,14 @@
 	justify-content: center;
 	align-items: center;
 	flex-shrink: 0;
-	height: $row;
 
 	.numbers { flex-direction: row; align-items: center; gap: 2px; }
 
 	.number, .gap
 	{
-		min-width: 28px;
-		height: 28px;
-		border-radius: $radius-sm;
+		min-width: 26px;
+		height: 26px;
+		border-radius: $radius-compact;
 		justify-content: center;
 		align-items: center;
 		font-family: $font-ui;

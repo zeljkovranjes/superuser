@@ -5,33 +5,11 @@
 	flex-direction: column;
 	flex-shrink: 0;
 	min-width: 0;
-	gap: $s-2;
-	padding: $s-3;
-	background-color: $tone-subtle;
-	border: 1px solid $hairline;
-	border-radius: $radius-popover;
 
 	.hidden { display: none; }
 
-	.zm-head
-	{
-		flex-direction: row;
-		align-items: center;
-		justify-content: space-between;
-		gap: $s-2;
-		min-width: 0;
-	}
-	.zm-title { font-family: $font-body; font-size: $fs-label; font-weight: 600; color: $text-strong; }
 	.zm-filter { flex-direction: row; align-items: center; justify-content: space-between; gap: $s-2; min-width: 0; }
 	.zm-numbers { flex-direction: column; min-width: 0; }
-	.zm-numbers .metric-strip
-	{
-		background-color: transparent;
-		.metric-cell { flex-basis: 0; padding: $s-2; }
-		.ui-caption { font-size: $fs-kbd; color: $text-2; font-weight: 500; text-transform: none; letter-spacing: 0; }
-		.metric-value { font-size: 15px; }
-	}
-	.zm-strip .metric-strip { flex-wrap: wrap; .metric-cell { flex-basis: 118px; } }
 	.zm-status { flex-direction: column; gap: $s-1; }
 	.zm-status-line { flex-direction: row; align-items: center; gap: $s-2; min-width: 0; }
 	.zm-status-text { flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-width: 0; white-space: normal; font-size: $fs-label; color: $text-soft; }
@@ -50,7 +28,9 @@
 	{
 		flex-direction: row;
 		align-items: center;
-		gap: $s-4;
+		gap: $s-3;
+		flex-grow: 1;
+		min-height: 0;
 		min-width: 0;
 	}
 
@@ -65,7 +45,7 @@
 		padding: $s-2;
 		background-color: $bg-recessed;
 		border: 1px solid $hairline;
-		border-radius: $radius-sm;
+		border-radius: $radius-compact;
 	}
 
 	.zm-part
@@ -143,14 +123,5 @@
 		color: $text-strong;
 	}
 	.zm-detail { width: 88px; color: $text-2; }
-	.status-mark.ui-empty
-	{
-		flex-direction: column;
-		align-items: center;
-		gap: $s-2;
-		> label { white-space: normal; max-width: 100%; }
-	}
-	.zm-empty-icon { width: $row; height: $row; font-size: $row; color: $text-quiet; }
 	.zm-material-icon { font-family: "Material Icons"; font-weight: 400; text-align: center; }
-	.zm-empty-hint { font-size: $fs-label; color: $text-2; }
 }

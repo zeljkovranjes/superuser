@@ -27,14 +27,12 @@
 		align-items: center;
 		flex-shrink: 0;
 		flex-wrap: wrap;
-		gap: 6px;
-		.players-search { width: 276px; margin-right: 2px; font-size: $fs-kbd; }
-		.superuser-button.ghost { font-size: $fs-kbd; height: 26px; color: $text-2; }
+		gap: $s-2;
 	}
 	.players-search-hint { flex-shrink: 0; font-size: $fs-label; color: $text-2; }
 	.superuser-table.dense
 	{
-		.table-empty { padding: $s-5 $s-3 $s-3 $s-3; }
+		.roster-id .button-label { min-width: 125px; flex-shrink: 0; }
 		.roster-rank, .roster-states
 		{
 			align-items: center;
@@ -47,21 +45,6 @@
 				overflow: hidden;
 				.status-mark, label { min-width: 0; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; }
 			}
-		}
-		.roster-rank .status-badge { text-transform: none; font-size: $fs-kbd; }
-		.roster-id.superuser-button
-		{
-			justify-content: center;
-			gap: $s-1;
-			height: 26px;
-			border-radius: $radius-compact;
-			font-weight: 500;
-			padding: 0 $s-1;
-			// Reserve all 17 monospace digits even while the copy icon is transparent.
-			.button-label { min-width: 125px; flex-shrink: 0; color: $text-time; }
-			&:hover .button-label, &:focus .button-label { color: $text-strong; }
-			.superuser-icon { width: $fs-label; height: $fs-label; flex-shrink: 0; font-size: $fs-label; opacity: 0; pointer-events: none; }
-			&:hover .superuser-icon, &:focus .superuser-icon { opacity: 1; }
 		}
 		.table-row
 		{
@@ -79,7 +62,6 @@
 			align-items: center;
 			opacity: 0;
 			pointer-events: none;
-			.superuser-icon-button { width: 27px; height: 26px; border-radius: $radius-compact; }
 		}
 	}
 }
@@ -102,20 +84,16 @@
 
 .players.compact .players-list, .reports.compact .reports-list, .bans.compact .bans-list
 {
-	.players-bar .players-search { width: 218px; }
-	.players-bar .superuser-filter-chip { padding: 1px $s-2 0 $s-2; }
 	.superuser-table.dense
 	{
 		.header-cell, .table-cell { padding: 0 $s-1; }
 		.player-cell { gap: $s-1; }
-		.roster-states .status-badge { padding: 0 $s-1; }
 	}
 }
 
 .players.compact .players-list .superuser-table.dense
 {
 	.table-header, .table-row { padding-right: 124px; }
-	.player-tools .superuser-icon-button { width: $s-5; }
 	.grow:nth-child(5) { flex-basis: 68px; }
 }
 
@@ -135,7 +113,7 @@
 		min-width: 720px;
 		max-width: 100%;
 		flex-grow: 0;
-		padding: $s-4;
+		padding: $s-3;
 		background-color: $bg-dialog;
 		box-shadow: -8px 0px 24px 0px $bg-recessed;
 		transform: translateX( 0px );
@@ -149,7 +127,7 @@
 .reduce-motion .players-drawer > .player-profile:intro,
 .reduce-motion .players-drawer:outro > .player-profile { transform: none; transition: none; }
 
-.players.compact .players-drawer > .player-profile, .bans.compact .players-drawer > .player-profile { min-width: 0; width: 100%; padding: $s-3; }
+.players.compact .players-drawer > .player-profile, .bans.compact .players-drawer > .player-profile { min-width: 0; width: 100%; }
 .players.short { .player-profile, .player-body { gap: $s-2; } }
 
 // Keep the player's identity and the actions in view while the selected tab scrolls.
@@ -182,7 +160,6 @@
 	.player-restriction, .player-linked, .player-flag { gap: $s-2; }
 	.player-left, .player-flag-when { width: 80px; }
 	.player-linked-name { width: 120px; }
-	.profile-kpi-row { padding: $s-2; gap: $s-2; }
 	.profile-kpi-value { font-size: 16px; }
 	.profile-graphs-row { gap: $s-3; }
 }
@@ -243,7 +220,6 @@
 }
 
 .player-rank { font-weight: 600; color: $text; }
-.player-copy { width: 24px; height: 24px; }
 
 .player-family
 {
@@ -265,7 +241,7 @@
 	&:hover { background-color: $row-hover; }
 }
 
-.player-link { min-width: 0; flex-shrink: 1; padding: 2px $s-1; border-radius: $radius-sm; }
+.player-link { min-width: 0; flex-shrink: 1; padding: 2px $s-1; border-radius: $radius-compact; }
 .player-link-name { color: $text; font-size: $fs-body; }
 
 .player-refused-bar
@@ -277,7 +253,7 @@
 	gap: $s-2;
 	background-color: $tone-subtle;
 	border: 1px solid $hairline;
-	border-radius: $radius-sm;
+	border-radius: $radius-compact;
 	.superuser-icon { color: $text-time; font-size: $fs-label; }
 	.player-refused { flex-shrink: 1; min-width: 0; color: $text-soft; }
 }
@@ -336,10 +312,6 @@
 {
 	flex-direction: row;
 	flex-shrink: 0;
-	padding: $s-3 $s-4;
-	background-color: $bg-raised;
-	border-radius: $radius;
-	gap: $s-4;
 }
 
 .profile-kpi
@@ -383,7 +355,7 @@
 	flex-direction: row;
 	flex-wrap: wrap;
 	flex-shrink: 0;
-	gap: $s-5;
+	gap: $s-3;
 
 	> .profile-card, > .profile-right-col { flex-grow: 1; flex-basis: 256px; }
 }
@@ -392,7 +364,7 @@
 {
 	flex-direction: column;
 	min-width: 0;
-	gap: $s-4;
+	gap: $s-3;
 }
 
 .profile-card
@@ -400,8 +372,6 @@
 	flex-direction: column;
 	flex-shrink: 0;
 	min-width: 0;
-	gap: $s-2;
-	padding: $s-1 $s-2;
 }
 
 .profile-card-head
@@ -448,7 +418,7 @@
 	flex-basis: 0;
 	height: 100%;
 	justify-content: flex-end;
-	border-radius: $radius-sm;
+	border-radius: $radius-compact;
 
 	&:hover { background-color: $tone-hover; }
 	&:hover .profile-bar-fill { opacity: 1; }
@@ -481,7 +451,7 @@
 .profile-breakdown
 {
 	flex-direction: column;
-	gap: 6px;
+	gap: $s-2;
 	margin-top: $s-1;
 }
 
@@ -572,9 +542,7 @@
 	flex-direction: column;
 	gap: $s-2;
 
-	.superuser-segmented, .superuser-field, .superuser-dropdown { width: 100%; }
-	.player-length .cell { flex-basis: auto; padding: 0 $s-1; }
-	.player-length .cell .cell-label { font-size: $fs-kbd; }
+	.superuser-field, .superuser-dropdown { width: 100%; }
 	.hidden { display: none; }
 }
 
@@ -587,7 +555,6 @@
 	color: $text-2;
 }
 
-.player-custom-length { margin-top: 2px; }
 
 .player-modal-note
 {
@@ -627,14 +594,14 @@
 
 .player-restrictions, .player-list, .player-list-rows { flex-direction: column; flex-shrink: 0; gap: 4px; }
 
-.player-list > .superuser-pager { margin-top: 4px; }
+.player-list > .superuser-pager { margin-top: $s-2; }
 
 // State icons beside the rank in the header, and on a linked account's row
 .player-states
 {
 	flex-direction: row;
 	align-items: center;
-	gap: 6px;
+	gap: $s-2;
 
 	.state-icon { width: 14px; height: 14px; font-size: 14px; color: $text-2; }
 	.state-icon.hidden { display: none; }
@@ -689,7 +656,7 @@
 	flex-direction: row;
 	align-items: center;
 	flex-shrink: 0;
-	gap: 6px;
+	gap: $s-2;
 
 	.player-by-words { font-size: $fs-label; color: $text-2; }
 }
@@ -708,7 +675,6 @@
 
 .player-points
 {
-	margin-top: 2px;
 	font-size: $fs-body;
 	color: $text-2;
 

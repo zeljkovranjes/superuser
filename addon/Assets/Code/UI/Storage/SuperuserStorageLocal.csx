@@ -17,7 +17,7 @@ public sealed class SuperuserStorageLocal
 	public void Build( Sandbox.UI.Panel parent, SuperuserStorageSection section )
 	{
 		_section = section;
-		var scope = parent.AddChild<Sandbox.UI.Panel>( "storage-group" );
+		var scope = parent.AddChild<Sandbox.UI.Panel>( "storage-group ui-row-group" );
 		var header = SuperuserSectionHeader.Add( scope, SuperuserLocale.Text( "What syncs" ) );
 		_scope = SuperuserStorageParts.Text( header, "", "storage-meta" );
 		Domain( scope, "Ranks & Permissions", "Rank definitions, assignments and grants" );
@@ -27,7 +27,7 @@ public sealed class SuperuserStorageLocal
 		SuperuserStorageParts.Text( scope, "Eligible records sync together. Logs, screenshots, backups and private files stay on the server.", "storage-hint storage-note" );
 		_skipped = SuperuserStorageParts.Text( scope, "", "storage-message storage-note hidden" );
 
-		var local = parent.AddChild<Sandbox.UI.Panel>( "storage-group" );
+		var local = parent.AddChild<Sandbox.UI.Panel>( "storage-group ui-row-group" );
 		SuperuserSectionHeader.Add( local, SuperuserLocale.Text( "Local data" ) );
 		var row = local.AddChild<Sandbox.UI.Panel>( "superuser-row storage-maintenance" );
 		var words = row.AddChild<Sandbox.UI.Panel>( "row-label" );

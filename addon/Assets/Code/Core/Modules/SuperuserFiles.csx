@@ -1353,7 +1353,6 @@ ui/sbreen/sbworkbenchsession
 ui/sbreen/sbworldpen
 ui/sbreen/sbzonemap
 ui/screenshots/superuserscreenshotscreen
-ui/settings/superusersettingsbar
 ui/settings/superusersettingssection
 ui/settings/superusersharedstats
 ui/storage/superuserstoragelocal

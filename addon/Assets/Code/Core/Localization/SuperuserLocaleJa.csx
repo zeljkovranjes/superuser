@@ -210,7 +210,6 @@ public static class SuperuserLocaleJa
 		d["Search"] = "検索";
 		d["Search sections, players, commands and settings"] = "セクション・プレイヤー・コマンド・設定を検索";
 		d["Go to a section, player, command or setting"] = "セクション・プレイヤー・コマンド・設定へ移動";
-		d["In its own window: click to bring it to the front"] = "別ウィンドウで表示中：クリックで前面へ";
 		d["Bring it back here"] = "ここに戻す";
 		d["This section is already in its own window."] = "このセクションはすでに別ウィンドウで開いています。";
 		d["This section stopped working"] = "このセクションでエラーが発生しました";

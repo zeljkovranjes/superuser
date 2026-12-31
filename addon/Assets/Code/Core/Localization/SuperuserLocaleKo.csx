@@ -210,7 +210,6 @@ public static class SuperuserLocaleKo
 		d["Search"] = "검색";
 		d["Search sections, players, commands and settings"] = "섹션, 플레이어, 명령어, 설정 검색";
 		d["Go to a section, player, command or setting"] = "섹션, 플레이어, 명령어 또는 설정으로 이동";
-		d["In its own window: click to bring it to the front"] = "별도 창으로 열려 있음: 클릭하여 앞으로 가져오기";
 		d["Bring it back here"] = "여기로 되돌리기";
 		d["This section is already in its own window."] = "이 섹션은 이미 별도의 창에서 열려 있습니다.";
 		d["This section stopped working"] = "이 섹션이 작동하지 않습니다";

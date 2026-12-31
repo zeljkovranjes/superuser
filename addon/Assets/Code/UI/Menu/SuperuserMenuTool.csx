@@ -76,7 +76,7 @@ public sealed class SuperuserMenuTool
 
 	public string Hint()
 	{
-		if ( Slot.PoppedOut ) return SuperuserLocale.Text( "In its own window: click to bring it to the front" );
+		if ( Slot.PoppedOut ) return SuperuserLocale.Text( "This section is already in its own window." );
 		return SuperuserLocale.Text( Module != "" ? "Module" : Group != "" ? Group : "Section" );
 	}
 }

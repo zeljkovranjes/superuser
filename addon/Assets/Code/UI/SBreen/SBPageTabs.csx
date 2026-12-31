@@ -43,6 +43,7 @@ public sealed class SBPageTabs : Sandbox.UI.Panel
 			_order.Add( child.Id );
 			_labels.Add( child.Index < names.Length ? names[child.Index] : (child.Index + 1).ToString() );
 			var pane = AddChild<Sandbox.UI.Panel>( "sb-stack" );
+			if ( !preview ) pane.AddClass( "sb-workspace superuser-scroll" );
 			_panes.Add( pane );
 			_content.Add( child );
 		}

@@ -15,7 +15,7 @@ public static class SuperuserStorageParts
 
 	public static SuperuserButton Choice( Sandbox.UI.Panel parent, string icon, string title, string about, System.Action select )
 	{
-		var card = Button( parent, "", "storage-choice", select );
+		var card = Button( parent, "", "storage-choice ui-card", select );
 		var head = card.AddChild<Sandbox.UI.Panel>( "storage-choice-head" );
 		SuperuserIcons.Add( head, icon );
 		Text( head, title, "storage-name" );

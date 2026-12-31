@@ -43,7 +43,7 @@ public sealed class SuperuserStorageSetup : Sandbox.UI.Panel
 		System.Action copy = Copy;
 		_copy = SuperuserStorageParts.Button( reveal, "", "ghost", copy );
 		_copyIcon = SuperuserIcons.Add( _copy, "copy" );
-		var actions = AddChild<Sandbox.UI.Panel>( "storage-actions" );
+		var actions = AddChild<Sandbox.UI.Panel>( "storage-actions ui-footer" );
 		_hint = SuperuserStorageParts.Text( actions, "Hold the eye to reveal a new key.", "storage-hint" );
 		System.Action generate = Generate;
 		_generate = SuperuserStorageParts.Button( actions, "Generate Access Key", "secondary", generate );

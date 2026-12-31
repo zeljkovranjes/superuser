@@ -23,19 +23,20 @@ public sealed class SUNetInspect : Sandbox.UI.Panel
 		SuperuserText.Clip( head.AddChild( new Sandbox.UI.Label( server is null ? "" : server.Name, "net-drawer-title" ) ) );
 		SuperuserIconButton.Close( head, close );
 		_state = SUNetWords.Text( card, "", "net-hint" );
-		var strip = card.AddChild<Sandbox.UI.Panel>( "net-metrics" );
+		var strip = card.AddChild( new SuperuserMetricStrip() );
+		strip.AddClass( "metric-wrap" );
 		foreach ( var name in new string[] { "Players", "Gamemode", "Map", "Tickrate / Frame", "Uptime" } )
 		{
-			var cell = strip.AddChild<Sandbox.UI.Panel>( "net-metric" );
-			SUNetWords.Text( cell, name, "net-metric-name" );
-			_metrics[name] = SuperuserText.Clip( cell.AddChild( new Sandbox.UI.Label( "…", "net-metric-value" ) ) );
+			var value = new Sandbox.UI.Label( "…" );
+			strip.AddMetric( SuperuserLocale.Text( name ), value );
+			_metrics[name] = value;
 		}
 		var body = card.AddChild<Sandbox.UI.Panel>( "net-drawer-body superuser-scroll" );
 		SuperuserSectionHeader.Add( body, SuperuserLocale.Text( "Players" ) );
 		_players = body.AddChild<Sandbox.UI.Panel>( "net-drawer-list" );
 		SuperuserSectionHeader.Add( body, SuperuserLocale.Text( "Modules" ) );
 		_modules = body.AddChild<Sandbox.UI.Panel>( "net-drawer-pills" );
-		var foot = card.AddChild<Sandbox.UI.Panel>( "net-actions" );
+		var foot = card.AddChild<Sandbox.UI.Panel>( "net-actions ui-footer" );
 		System.Action manage = () => { _tab.Manage( _id ); };
 		SUNetWords.Button( foot, "Manage Full Panel", "primary", manage );
 		tab.Section.Network.Look = new SUNetLook( id );

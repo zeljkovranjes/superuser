@@ -25,7 +25,7 @@ public sealed class SUNetSetup : Sandbox.UI.Panel
 	{
 		_section = section;
 		AddClass( "net-setup superuser-scroll" );
-		var card = AddChild<Sandbox.UI.Panel>( "net-card" );
+		var card = AddChild<Sandbox.UI.Panel>( "net-card ui-card" );
 		SuperuserIcons.Add( card, "globe" ).AddClass( "net-card-icon" );
 		SUNetWords.Text( card, "Link your servers", "net-card-title" );
 		SUNetWords.Text( card, "Link your servers and manage bans and staff for all of them in one place.", "net-card-text" );
@@ -45,7 +45,7 @@ public sealed class SUNetSetup : Sandbox.UI.Panel
 		_wait = card.AddChild<Sandbox.UI.Panel>( "net-wait hidden" );
 		_waitText = SUNetWords.Text( _wait, "", "net-card-text" );
 		_code = SUNetWords.Text( _wait, "", "net-code" );
-		var actions = _wait.AddChild<Sandbox.UI.Panel>( "net-actions" );
+		var actions = _wait.AddChild<Sandbox.UI.Panel>( "net-actions ui-footer" );
 		System.Action cancel = () => { _section.Run( "network unlink", "Cancelled." ); };
 		SUNetWords.Button( actions, "Cancel", "secondary", cancel );
 		System.Action open = () => { SUNetClient.Show( _section.Network.JobUrl ); };

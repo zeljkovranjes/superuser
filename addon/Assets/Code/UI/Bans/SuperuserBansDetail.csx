@@ -56,7 +56,7 @@ public sealed class SuperuserBansDetail : Sandbox.UI.Panel
 		SuperuserIconButton.Close( header, close );
 
 		var body = AddChild<Sandbox.UI.Panel>( "ban-scroll superuser-scroll" );
-		var details = body.AddChild<Sandbox.UI.Panel>( "ban-card" );
+		var details = body.AddChild<Sandbox.UI.Panel>( "ban-card ui-card" );
 		var head = SuperuserSectionHeader.Add( details, SuperuserLocale.Text( record.Kind == "ban" ? "Ban details" : "Gag details" ) );
 		head.AddChild( new Sandbox.UI.Label( "ID " + record.ShortId, "ban-mono" ) );
 		_issuer = Fact( details, "Issued by", record.Issuer );
@@ -64,11 +64,11 @@ public sealed class SuperuserBansDetail : Sandbox.UI.Panel
 		Fact( details, "Started", SuperuserLogsTime.Exact( record.CreatedTicks ) );
 		_end = Fact( details, "Expires", "" );
 		_reason = details.AddChild( new Sandbox.UI.Label( "", "ban-text" ) );
-		_revoked = body.AddChild<Sandbox.UI.Panel>( "ban-card ban-revoked hidden" );
+		_revoked = body.AddChild<Sandbox.UI.Panel>( "ban-card ui-card hidden" );
 		SuperuserSectionHeader.Add( _revoked, SuperuserLocale.Text( record.Kind == "ban" ? "Unbanned" : "Ungagged" ) );
 		_by = _revoked.AddChild( new Sandbox.UI.Label( "", "ban-mono" ) );
 		_why = _revoked.AddChild( new Sandbox.UI.Label( "", "ban-text" ) );
-		_evidence = body.AddChild<Sandbox.UI.Panel>( "ban-card hidden" );
+		_evidence = body.AddChild<Sandbox.UI.Panel>( "ban-card ui-card hidden" );
 		_editor = body.AddChild<Sandbox.UI.Panel>( "ban-edit hidden" );
 		SuperuserSectionHeader.Add( _editor, SuperuserLocale.Text( "Quick edit" ) );
 		var bar = _editor.AddChild<Sandbox.UI.Panel>( "ban-edit-row" );
@@ -91,7 +91,7 @@ public sealed class SuperuserBansDetail : Sandbox.UI.Panel
 		_value.Keys = keys;
 		_error = _editor.AddChild( new Sandbox.UI.Label( "", "ban-error hidden" ) );
 		_history = body.AddChild<Sandbox.UI.Panel>( "ban-history hidden" );
-		_footer = AddChild<Sandbox.UI.Panel>( "ban-footer hidden" );
+		_footer = AddChild<Sandbox.UI.Panel>( "ban-footer ui-footer hidden" );
 		System.Action lift = () => { _section.Confirm( Record ); };
 		_lift = _footer.AddChild( new SuperuserButton( SuperuserLocale.Text( record.Kind == "ban" ? "Unban Player" : "Ungag Player" ), "secondary", lift ) );
 		SUNetGate.Over( _lift, _data, "unban" );

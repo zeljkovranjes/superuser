@@ -56,14 +56,14 @@ public sealed class SuperuserReportsSection : SuperuserMenuSection
 
 		var bar = list.AddChild<Sandbox.UI.Panel>( "players-bar" );
 		_search = SuperuserSearchInput.Plain( bar, SuperuserLocale.Text( "Target, reporter or reason" ), "", SuperuserMenuQuery.MostSearch );
-		_search.AddClass( "players-search" );
+		_search.AddClass( "ui-page-search" );
 		System.Func<string, bool> keys = Key;
 		_search.Keys = keys;
 		foreach ( var category in _categories ) AddChip( bar, category );
 		System.Action toggle = () => { _waiting = !_waiting; Apply(); };
 		_unclaimed = SuperuserFilterChip.Add( bar, SuperuserLocale.Text( "Unclaimed" ), "", toggle );
 		System.Action reset = Clear;
-		_clear = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Clear filters" ), "ghost", reset ) );
+		_clear = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Clear filters" ), "ghost ui-compact", reset ) );
 		_clear.AddClass( "hidden" );
 
 		_table = list.AddChild( new SuperuserTable() );
@@ -85,7 +85,7 @@ public sealed class SuperuserReportsSection : SuperuserMenuSection
 			if ( ticket is not null && !ticket.ReadOnlyStaff ) SBPageActions.Context( null, _body, "reports", id );
 		};
 		_table.RowMenu = context;
-		_emptyClear = SuperuserEmptyState.Action( _table.ScrollBody, SuperuserLocale.Text( "Clear filters" ), reset );
+		_emptyClear = SuperuserEmptyState.Action( _table.EmptyState, SuperuserLocale.Text( "Clear filters" ), reset );
 		_emptyClear.AddClass( "hidden" );
 		_pager = list.AddChild( new SuperuserPager() );
 		System.Action<int> turn = Turn;

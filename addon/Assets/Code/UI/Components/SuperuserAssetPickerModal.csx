@@ -107,7 +107,7 @@ public sealed class SuperuserAssetPickerModal : Sandbox.UI.Panel
 		_after = _grid.AddChild<Sandbox.UI.Panel>( "asset-spacer" );
 		_empty = SuperuserEmptyState.Add( this, "" );
 		System.Action retry = () => { Restart( true, true ); };
-		_retry = SuperuserEmptyState.Action( this, SuperuserLocale.Text( "Retry" ), retry );
+		_retry = SuperuserEmptyState.Action( _empty, SuperuserLocale.Text( "Retry" ), retry );
 		_retry.AddClass( "hidden" );
 		_tip = AddChild( new Sandbox.UI.Label( "", "asset-tooltip hidden" ) );
 		_tip.Tokenize = false;

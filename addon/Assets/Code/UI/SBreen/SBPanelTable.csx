@@ -18,6 +18,7 @@ public sealed class SBPanelTable : Sandbox.UI.Panel
 	const int LongText = 12;
 	SBQueryPace _pace = new SBQueryPace();
 	string _emptyText;
+	bool _inline;
 	float _emptyHeight = 116f;
 	string[] _labels;
 	List<float> _wide;
@@ -48,6 +49,8 @@ public sealed class SBPanelTable : Sandbox.UI.Panel
 		_source = source;
 		_node = node;
 		_preview = preview;
+		// Only embedded tables share their height with other controls in the same scrollable stack.
+		_inline = !Parent.HasClass( "sb-workspace" );
 		_bind = node.Arg( "bind", -1, "" );
 		_queryKey = node.Arg( "query", -1, "" );
 		_filterBind = node.Arg( "filter", -1, "" );
@@ -59,6 +62,7 @@ public sealed class SBPanelTable : Sandbox.UI.Panel
 		if ( node.Arg( "search", -1, "" ) == "true" )
 		{
 			_search = SuperuserSearchInput.Plain( this, SuperuserLocale.Text( "Search" ), "", 128 );
+			_search.AddClass( "ui-page-search" );
 			_search.ReadOnly = preview;
 		}
 		var scroll = AddChild<Sandbox.UI.Panel>( "sb-table-scroll" );
@@ -99,7 +103,7 @@ public sealed class SBPanelTable : Sandbox.UI.Panel
 		{
 			_table.Loading( !preview );
 			if ( preview ) _table.Empty = "Host data is available on the installed page.";
-			_table.Style.Height = Sandbox.UI.Length.Pixels( _emptyHeight );
+			if ( _inline ) _table.Style.Height = Sandbox.UI.Length.Pixels( _emptyHeight );
 			Fit( new List<SuperuserTableRow>() );
 			_pageNav = AddChild<Sandbox.UI.Panel>( "sb-row hidden" );
 			System.Action prev = () => TurnPage( -1 );
@@ -134,7 +138,7 @@ public sealed class SBPanelTable : Sandbox.UI.Panel
 		{
 			var rows = Rows( node.Arg( "rows", 1, "" ), count, keyed );
 			_table.SetRows( rows );
-			_table.Style.Height = Sandbox.UI.Length.Pixels( 84f + 32f * Math.Clamp( rows.Count, 1, 7 ) );
+			if ( _inline ) _table.Style.Height = Sandbox.UI.Length.Pixels( 84f + 32f * Math.Clamp( rows.Count, 1, 7 ) );
 		}
 		if ( node.Spec.Args.ContainsKey( "sort" ) ) _table.SortBy( (int)node.Number( "sort", -1, 0f, 0f, count - 1 ), node.Arg( "descending", -1, "" ) == "true" );
 		if ( keyed )
@@ -260,7 +264,7 @@ public sealed class SBPanelTable : Sandbox.UI.Panel
 		_table.Loading( false );
 		_table.SetRows( list );
 		Fit( list );
-		_table.Style.Height = Sandbox.UI.Length.Pixels( list.Count == 0 ? _emptyHeight : 84f + 32f * Math.Min( list.Count, 10 ) );
+		if ( _inline ) _table.Style.Height = Sandbox.UI.Length.Pixels( list.Count == 0 ? _emptyHeight : 84f + 32f * Math.Min( list.Count, 10 ) );
 		if ( _pageNav is not null )
 		{
 			var paged = _serverPage > 0 || _hasMore;
@@ -306,8 +310,6 @@ public sealed class SBPanelTable : Sandbox.UI.Panel
 				_wide.Add( wide );
 				_least.Add( least );
 				_wordy.Add( wordy );
-				_table.HeaderCell( c ).Tooltip = _labels[c];
-				_table.HeaderCell( c ).TooltipClass = "superuser-tooltip";
 				continue;
 			}
 			if ( _wide[c] == wide && _least[c] == least && _wordy[c] == wordy ) continue;

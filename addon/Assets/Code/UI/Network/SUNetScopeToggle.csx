@@ -8,7 +8,6 @@ public static class SUNetScopeToggle
 		if ( !network.IsLinked || network.State == SUNetSync.Revoked || action != "ban" && action != "banip" && action != "gag" && action != "warn" ) return null;
 		form.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Scope" ), "player-modal-label" ) );
 		var scope = form.AddChild( new SuperuserSegmented() );
-		scope.AddClass( "player-length net-scope" );
 		var everywhere = scope.Add( "all", SuperuserLocale.Text( "Whole Network" ), "globe", SuperuserLocale.Text( "Counts on every linked server" ) );
 		scope.Add( "here", data.Remote is null ? SuperuserLocale.Text( "This Server Only" ) : data.Remote.Name, "", "" );
 		var why = network.WhyNotEverywhere;

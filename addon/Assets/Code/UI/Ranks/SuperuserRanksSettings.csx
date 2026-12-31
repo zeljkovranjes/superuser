@@ -28,7 +28,7 @@ public sealed class SuperuserRanksSettings : Sandbox.UI.Panel
 	{
 		_context = context;
 		_owner = owner;
-		AddClass( "ranks-settings" );
+		AddClass( "ranks-settings ui-row-group" );
 		var identity = AddChild<Sandbox.UI.Panel>( "rank-property-pair" );
 		var name = identity.AddChild( new SuperuserPropertyRow( SuperuserLocale.Text( "Name" ), "rank-name" ) );
 		_name = name.AddChild( new SuperuserTextField() );

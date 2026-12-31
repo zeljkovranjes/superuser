@@ -3,7 +3,7 @@ public static class SuperuserModulesParts
 {
 	public static SuperuserButton Link( Sandbox.UI.Panel parent, string text, string icon, System.Action click )
 	{
-		var link = parent.AddChild( new SuperuserButton( text, "ghost module-link", click ) );
+		var link = parent.AddChild( new SuperuserButton( text, "ghost module-link ui-compact", click ) );
 		if ( icon != "" ) SuperuserIcons.Add( link, icon );
 		return link;
 	}

@@ -24,7 +24,7 @@
 		max-width: 92%;
 		padding: $s-1;
 		.suggest-list { max-height: 352px; }
-		.suggest-row { padding: 0 $s-3; height: 44px; gap: $s-3; }
+		.suggest-row { padding: 0 $s-3; height: $row; gap: $s-2; }
 		.suggest-name { color: $text; }
 		.suggest-sub { font-family: $font-body; font-size: 13px; }
 		.suggest-row.highlight .suggest-icon { color: $accent; opacity: 1; }
@@ -52,10 +52,6 @@
 	width: 640px;
 	max-width: 92%;
 	max-height: 40%;
-	gap: $s-2;
-	padding: $s-3;
-	background-color: $bg-window;
-	border-radius: $radius-lg;
 	box-shadow: 0px 12px 36px 0px rgba( #000000, 0.48 );
 	animation: superuser-rise $t-open $ease-out 1;
 
@@ -64,10 +60,10 @@
 		position: relative;
 		width: 100%;
 		min-width: 0;
-		height: 44px;
-		gap: $s-3;
+		height: $row;
+		gap: $s-2;
 		padding: 0 $s-3;
-		border-radius: $radius;
+		border-radius: $radius-compact;
 
 		.suggest-search-icon { width: $icon; height: $icon; font-size: $icon; }
 		&:focus-within .suggest-search-icon { color: $accent; opacity: 1; }
@@ -87,7 +83,7 @@
 	{
 		position: absolute;
 		// Match the field's left inset + search glyph + gap.
-		left: 40px;
+		left: 36px;
 		right: $s-3;
 		top: 0;
 		bottom: 0;

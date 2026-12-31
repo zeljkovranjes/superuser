@@ -117,6 +117,7 @@ public sealed class SBRegistryModeration : Sandbox.UI.Panel
 	void Search( string hint )
 	{
 		_search = SuperuserSearchInput.Plain( _tools, hint, "", 64 );
+		_search.AddClass( "ui-page-search" );
 		System.Func<string, bool> enter = key =>
 		{
 			if ( key != "enter" && key != "pad_enter" ) return false;

@@ -40,7 +40,7 @@ public sealed class SuperuserLogsFilters
 		_query.Kind = SuperuserUiMemory.Get( KindMemory, "all" );
 		var navigation = body.AddChild<Sandbox.UI.Panel>( "logs-nav ui-nav" );
 		_tabsHolder = navigation.AddChild<Sandbox.UI.Panel>( "ui-tabs hidden" );
-		var actions = navigation.AddChild<Sandbox.UI.Panel>( "logs-actions" );
+		var actions = navigation.AddChild<Sandbox.UI.Panel>( "logs-actions ui-compact-actions" );
 		System.Action toggle = () =>
 		{
 			var open = _advanced.HasClass( "hidden" );
@@ -59,7 +59,8 @@ public sealed class SuperuserLogsFilters
 
 		body.AddChild( new SBExtensionTabs( "logs", navigation ) );
 		_scopes = body.AddChild<Sandbox.UI.Panel>( "logs-scopes search-only" );
-		_search = Field( _scopes, "Search names, Steam IDs and details", "Search names, Steam IDs, actions and details (/ or Ctrl+F)" );
+		_search = SuperuserSearchInput.Plain( _scopes, SuperuserLocale.Text( "Search names, Steam IDs and details" ), SuperuserLocale.Text( "Search names, Steam IDs, actions and details (/ or Ctrl+F)" ), SuperuserMenuLogQuery.MostFilter );
+		_search.AddClass( "ui-page-search" );
 		_search.Keys = keys;
 		_anticheat = Chip( "anticheat", "Anticheat", "Flags and saved clips" );
 		_punishments = Chip( "punishments", "Punishments", "Moderation actions" );

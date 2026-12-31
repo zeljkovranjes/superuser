@@ -20,7 +20,7 @@ public sealed class SuperuserPager : Sandbox.UI.Panel
 
 	public SuperuserPager()
 	{
-		AddClass( "superuser-pager" );
+		AddClass( "superuser-pager ui-compact-actions" );
 		// Hidden until it is told of a second page (a table whose host pages it never shows its own)
 		AddClass( "single" );
 		System.Action back = () => Turn( Page - 1 );

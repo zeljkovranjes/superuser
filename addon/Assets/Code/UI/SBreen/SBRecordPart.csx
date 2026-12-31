@@ -22,7 +22,7 @@ public sealed class SBRecordPart : Sandbox.UI.Panel
 		AddClass( "sb-stack record-card" );
 		var bar = AddChild<Sandbox.UI.Panel>( "record-part-bar" );
 		System.Action fold = () => { Expand( !_open ); };
-		var head = bar.AddChild( new SuperuserButton( "", "ghost record-open", fold ) );
+		var head = bar.AddChild( new SuperuserButton( "", "ghost ui-content-row record-open", fold ) );
 		head.Tooltip = Variant.Description;
 		_chevron = SuperuserIcons.Add( head, "chevron-right" );
 		SuperuserIcons.Add( head, Icon( Variant ) ).AddClass( "record-icon" );

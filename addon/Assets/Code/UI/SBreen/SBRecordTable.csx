@@ -37,6 +37,16 @@ public sealed class SBRecordTable : Sandbox.UI.Panel
 	int Access() => _audited ? _root.Data.LogAccessVersion : _root.Data.ViewerVersion;
 
 	string Option( string key ) => _node.Arg( key, -1, "" );
+	// The meter contents are rebuilt on refresh; the page's source badge must survive it.
+	public Sandbox.UI.Panel SourceRow()
+	{
+		var row = AddChild<Sandbox.UI.Panel>( "live-tools sb-source-tools" );
+		SetChildIndex( row, 0 );
+		var tools = _browser is null ? _head : _head.Parent;
+		tools.Parent = row;
+		return row;
+	}
+
 	public SBRecordTable( SBViewWire source, SBViewWire node, bool preview, string subject )
 	{
 		_source = source;
@@ -64,17 +74,13 @@ public sealed class SBRecordTable : Sandbox.UI.Panel
 		var placeholder = Option( "placeholder" );
 		if ( inspector || _subject == "" && (!_summary && !_feed || placeholder != "") )
 		{
-			var search = (inspector ? _head : _bar).AddChild<Sandbox.UI.Panel>( "superuser-search-field live-search" );
+			_search = SuperuserSearchInput.Plain( inspector ? _head : _bar, placeholder == "" ? "Search" : placeholder, "", 128 );
+			_search.AddClass( "ui-page-search" );
 			if ( inspector )
 			{
-				AddClass( "live-browser" );
 				_head.AddClass( "file-tools" );
-				SuperuserIcons.Add( search, "search" );
 				_head = _head.AddChild<Sandbox.UI.Panel>( "live-tools file-usage" );
 			}
-			_search = SuperuserSearchInput.Plain( search, placeholder == "" ? "Search" : placeholder, "", 128 );
-			_search.RemoveClass( "superuser-field" );
-			_search.AddClass( "superuser-search" );
 		}
 		foreach ( var key in Option( "filters" ).Split( ',' ) )
 		{
@@ -86,7 +92,7 @@ public sealed class SBRecordTable : Sandbox.UI.Panel
 		}
 		if ( Option( "add" ) != "" || Option( "bulk" ) != "" ) _actions = _bar.AddChild<Sandbox.UI.Panel>( "live-actions" );
 		if ( inspector ) _browser = AddChild( new SBRecordBrowser( this, node, _subject ) );
-		else _rows = AddChild<Sandbox.UI.Panel>( "live-rows" );
+		else _rows = AddChild<Sandbox.UI.Panel>( "live-rows ui-scroll-column hidden" );
 		_empty = SuperuserEmptyState.Add( this, preview ? "Host data is available on the installed page." : "" );
 		var icon = Option( "emptyIcon" );
 		if ( SuperuserIcons.Glyph( icon ) != "" )
@@ -96,7 +102,7 @@ public sealed class SBRecordTable : Sandbox.UI.Panel
 			_empty.SetChildIndex( glyph, 0 );
 		}
 		var hint = Option( "emptyHint" );
-		if ( hint != "" ) _empty.AddChild( new Sandbox.UI.Label( hint, "live-empty-extra live-empty-hint" ) ).Tokenize = false;
+		if ( hint != "" ) _empty.AddChild( new Sandbox.UI.Label( hint, "live-empty-extra ui-empty-hint" ) ).Tokenize = false;
 		_empty.Loading( !preview );
 		var tab = Option( "emptyTab" ).Split( ':' );
 		if ( !preview && tab.Length == 2 )
@@ -107,7 +113,7 @@ public sealed class SBRecordTable : Sandbox.UI.Panel
 				for ( var panel = Parent; panel is not null; panel = panel.Parent )
 					if ( panel is SBPageTabs tabs ) { tabs.SelectTab( tab[1] ); return; }
 			};
-			_emptyAction = SuperuserEmptyState.Action( this, tab[0], open );
+			_emptyAction = SuperuserEmptyState.Action( _empty, tab[0], open );
 			_emptyAction.AddClass( "hidden" );
 		}
 		_pager = AddChild( new SuperuserPager() );
@@ -230,7 +236,7 @@ public sealed class SBRecordTable : Sandbox.UI.Panel
 				strip ??= _head.AddChild( new SuperuserMetricStrip() );
 				var value = new Sandbox.UI.Label( text );
 				value.Tokenize = false;
-				strip.AddMetric( pair.Key, value ).Tooltip = pair.Key + ": " + text;
+				strip.AddMetric( pair.Key, value );
 			}
 			else SuperuserStatusBadge.Add( _head, pair.Key + "  " + text, "muted" );
 		}
@@ -257,7 +263,6 @@ public sealed class SBRecordTable : Sandbox.UI.Panel
 	{
 		var label = SuperuserText.Clip( parent.AddChild( new Sandbox.UI.Label( text, style ) ) );
 		label.Tokenize = false;
-		label.Tooltip = text;
 		return label;
 	}
 
@@ -267,7 +272,6 @@ public sealed class SBRecordTable : Sandbox.UI.Panel
 		pill.AddClass( SBPageActions.Tone( tone ) );
 		pill.Tokenize = false;
 		pill.Text = text;
-		pill.Tooltip = text;
 	}
 
 	void CountGroups()
@@ -425,6 +429,7 @@ public sealed class SBRecordTable : Sandbox.UI.Panel
 			else visible.Add( row );
 		}
 		if ( page > 0 && count <= page * 10 ) { Show( 0 ); return; }
+		if ( _page != page && _rows is not null ) _rows.ScrollOffset = Vector2.Zero;
 		_page = page;
 		_browser?.ShowRows( visible );
 		_pager.Set( page, Math.Max( 1, (count + 9) / 10 ) );
@@ -485,7 +490,7 @@ public sealed class SBRecordTable : Sandbox.UI.Panel
 			if ( _expanded == id ) { _expanded = ""; _openRow = null; }
 			else Expand( entry, item );
 		};
-		var button = header.AddChild( new SuperuserButton( "", "ghost live-trigger", toggle ) );
+		var button = header.AddChild( new SuperuserButton( "", "ghost ui-content-row live-trigger", toggle ) );
 		SuperuserIcons.Add( button, "chevron-right" ).AddClass( "section-chevron" );
 		if ( item["at"] is not null )
 		{
@@ -505,8 +510,8 @@ public sealed class SBRecordTable : Sandbox.UI.Panel
 		if ( SBArchiveEntry.ValidId( clip ) && SuperuserLogActions.Playback( this, play ) is not null )
 		{
 			System.Action watch = () => { if ( Current() ) SuperuserLogActions.Play( this, play, clip ); };
-			var link = header.AddChild( new SuperuserButton( _node.Arg( "events", -1, "Watch" ), "ghost live-watch", watch ) );
-			link.SetChildIndex( link.AddChild( new Sandbox.UI.Label( "\uE037", "file-play-glyph" ) ), 0 );
+			var link = header.AddChild( new SuperuserButton( _node.Arg( "events", -1, "Watch" ), "ghost live-watch ui-compact", watch ) );
+			link.LeadingIcon( "play" );
 		}
 		if ( _expanded == id ) Expand( entry, item );
 	}
@@ -555,7 +560,6 @@ public sealed class SBRecordTable : Sandbox.UI.Panel
 		{
 			var text = SuperuserText.Clip( body.AddChild( new Sandbox.UI.Label( subtitle, "live-path" ) ) );
 			text.Tokenize = false;
-			text.Tooltip = subtitle;
 			System.Action copy = () => { SuperuserPlayerMenu.Copy( this, title, subtitle ); };
 			text.AddEventListener( "onclick", copy );
 		}

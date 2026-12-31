@@ -62,12 +62,12 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 
 		var bar = body.AddChild<Sandbox.UI.Panel>( "commands-bar" );
 		_search = SuperuserSearchInput.Plain( bar, SuperuserLocale.Text( "Search commands or type a command" ), "", 512 );
-		_search.AddClass( "commands-search" );
+		_search.AddClass( "ui-page-search" );
 		System.Func<string, bool> keys = SearchKey;
 		_search.Keys = keys;
 		_filters = bar.AddChild<Sandbox.UI.Panel>( "commands-filters superuser-scroll" );
 		System.Action clear = Clear;
-		_clear = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Clear filters" ), "ghost", clear ) );
+		_clear = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Clear filters" ), "ghost ui-compact", clear ) );
 		_clear.AddClass( "hidden" );
 
 		_table = body.AddChild( new SuperuserTable() );
@@ -84,7 +84,7 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 		System.Action<string> activate = key => { Activate( key, false ); };
 		_table.RowActivated = activate;
 		System.Action reset = Reset;
-		_reset = SuperuserEmptyState.Action( _table.ScrollBody, SuperuserLocale.Text( "Clear filters" ), reset );
+		_reset = SuperuserEmptyState.Action( _table.EmptyState, SuperuserLocale.Text( "Clear filters" ), reset );
 		_last = SuperuserUiMemory.Get( LastKey, "" );
 	}
 
@@ -117,7 +117,7 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 		var height = _table.ScrollBody.Box.RectInner.Height;
 		var row = _table.ViewAt( 0 ).Box.Rect.Height;
 		if ( row <= 0 || height < row ) return;
-		var count = Math.Min( SuperuserTable.PageSize, (int)(height / row) );
+		var count = (int)(height / row);
 		if ( count == _table.RowsPerPage ) return;
 		var first = _table.Pager.Page * _table.RowsPerPage;
 		_table.FitRows( count );

@@ -24,7 +24,7 @@ public sealed class SBSessionPanel : Sandbox.UI.Panel
 		_started = started;
 		_actions = actions == "" ? new string[0] : actions.Split( ',' );
 		StyleSheet.Load( "/Code/UI/SBreen/SBSessionPanel.scss" );
-		AddClass( "sb-session-panel" );
+		AddClass( "sb-session-panel ui-card" );
 		var head = AddChild<Sandbox.UI.Panel>( "session-header" );
 		SuperuserText.Clip( head.AddChild( new Sandbox.UI.Label( title, "session-title" ) ) );
 		_clock = head.AddChild( new Sandbox.UI.Label( "", "session-timer" ) );

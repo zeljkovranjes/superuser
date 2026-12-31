@@ -210,7 +210,6 @@ public static class SuperuserLocalePtBr
 		d["Search"] = "Buscar";
 		d["Search sections, players, commands and settings"] = "Buscar seções, jogadores, comandos e configurações";
 		d["Go to a section, player, command or setting"] = "Ir para uma seção, jogador, comando ou configuração";
-		d["In its own window: click to bring it to the front"] = "Em janela própria: clique para trazer à frente";
 		d["Bring it back here"] = "Trazer de volta para cá";
 		d["This section is already in its own window."] = "Esta seção já está em uma janela própria.";
 		d["This section stopped working"] = "Esta seção parou de funcionar";

@@ -37,7 +37,7 @@
 	height: 18px;
 	padding: 0 5px;
 	align-items: center;
-	border-radius: $radius-sm;
+	border-radius: $radius-compact;
 	font-family: $font-ui;
 	font-size: $fs-kbd;
 	letter-spacing: 0.5px;
@@ -125,7 +125,7 @@
 }
 
 // Keep native wheel, touchpad and keyboard scrolling without tracks, thumbs or a reserved gutter.
-.superuser-scroll, .superuser-table .table-body
+.superuser-scroll, .ui-scroll-column, .superuser-table .table-body
 {
 	overflow-y: scroll;
 	scrollbar-width: 0px;

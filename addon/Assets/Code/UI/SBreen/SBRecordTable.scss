@@ -26,23 +26,14 @@
 		gap: $s-2;
 		min-width: 0;
 	}
-	.live-actions { margin-left: auto; gap: $s-1; }
-	.live-tools .live-search
-	{
-		width: 312px;
-		max-width: 100%;
-		flex-shrink: 1;
-		.superuser-search { padding: 0; overflow: hidden; }
-		.placeholder { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
-	}
-	.live-rows { flex-direction: column; flex-shrink: 0; }
+	.sb-source-tools > .live-tools { flex-grow: 1; }
+	.live-actions { margin-left: auto; gap: $s-2; }
 	.live-line
 	{
 		border-bottom: 1px solid $hairline;
 		padding: $s-2 $s-1;
 		.status-badge { max-width: 180px; flex-shrink: 1; }
 		.superuser-avatar { width: 30px; height: 30px; flex-shrink: 0; }
-		.superuser-button { height: $bar-h; flex-shrink: 0; }
 	}
 	.live-caption { flex-direction: column; flex-grow: 1; flex-shrink: 1; min-width: 128px; flex-basis: 160px; }
 	.live-title { color: $text-strong; font-family: $font-body; font-size: $fs-body; font-weight: 600; }
@@ -53,23 +44,8 @@
 	.live-details { padding: $s-2; white-space: normal; word-break: break-all; flex-shrink: 0; }
 
 	.live-empty-extra { display: none; }
-	.status-mark.ui-empty.live-empty
-	{
-		flex-direction: column;
-		flex-grow: 1;
-		align-items: center;
-		justify-content: center;
-		padding: $s-5 $s-3;
-		gap: $s-2;
-		min-height: 152px;
-		font-size: $fs-body;
-		font-weight: 600;
-		color: $text-soft;
-		> label { text-align: center; white-space: normal; max-width: 100%; word-break: break-word; }
-		.live-empty-extra { display: flex; }
-		.superuser-icon { width: $row; height: $row; font-size: $row; color: $text-quiet; }
-		.live-empty-hint { font-size: $fs-label; font-weight: 400; color: $text-2; }
-	}
+	.live-empty .live-empty-extra { display: flex; }
+	.live-tools > .ui-compact { margin-left: auto; }
 
 	.live-level, .live-banner, .live-quick, .live-header
 	{
@@ -81,7 +57,6 @@
 	}
 	.live-quick, .live-banner
 	{
-		.superuser-button { font-size: $fs-label; padding: 0 $s-3; height: $row-nav; border-radius: $radius-sm; gap: $s-1; }
 		.destructive
 		{
 			margin-left: auto;
@@ -100,21 +75,6 @@
 		max-width: 100%;
 	}
 	.live-amount { color: $text-strong; }
-	.live-level, .live-pill
-	{
-		.status-badge
-		{
-			max-width: 100%;
-			height: 22px;
-			padding: 0 $s-2;
-			border-radius: $radius-compact;
-			align-items: center;
-			font-family: $font-ui;
-			font-size: $fs-kbd;
-			font-weight: 500;
-			text-transform: none;
-		}
-	}
 	.live-strip
 	{
 		flex-direction: column;
@@ -132,9 +92,7 @@
 			border: 0;
 			border-top: 1px solid $hairline;
 			border-radius: 0;
-			.metric-cell { flex-basis: 136px; padding: $s-2 $s-3; }
-			.ui-caption { font-size: $fs-kbd; color: $text-2; font-weight: 500; text-transform: none; letter-spacing: 0; }
-			.metric-value { font-size: $fs-label; }
+			.metric-cell { flex-basis: 136px; }
 		}
 	}
 	&.live-summary .live-rows { gap: $s-2; }
@@ -165,6 +123,7 @@
 	}
 	.live-entry
 	{
+		.live-watch { margin-left: auto; }
 		margin-bottom: 0;
 		min-width: 0;
 		border-bottom: 1px solid $log-divider;
@@ -176,32 +135,14 @@
 			flex-basis: 360px;
 			flex-grow: 1;
 			flex-shrink: 1;
-			min-width: 0;
 			min-height: $row-log;
-			height: auto;
-			padding: $s-1 $s-2;
-			gap: $s-2;
 			flex-wrap: wrap;
-			justify-content: flex-start;
-			> .button-label { display: none; }
 			&:hover { background-color: transparent; }
 		}
 		.live-time { width: 76px; font-weight: 400; color: $text-time; }
 		.live-pill { min-width: 0; flex-basis: 100px; flex-grow: 2; }
 		.live-amount { min-width: 48px; }
 		.live-result { flex-basis: 68px; flex-grow: 1; color: $text-2; font-weight: 500; font-size: $fs-label; }
-		.live-watch.superuser-button
-		{
-			margin: $s-1 $s-1 $s-1 auto;
-			padding: 0 $s-2 0 $s-1;
-			height: 26px;
-			gap: $s-1;
-			font-size: $fs-kbd;
-			color: $accent;
-			border-radius: $radius-compact;
-			background-color: rgba( $accent, $tag-fill );
-			&:hover, &:focus { background-color: rgba( $accent, $status-fill ); }
-		}
 		.section-rows { min-width: 0; padding: $s-2 $s-3; background-color: $bg-raised; }
 		.live-details { color: $text-soft; padding: 0; white-space: pre-wrap; word-break: break-word; }
 		.live-quick { gap: $s-1; }
@@ -210,8 +151,7 @@
 
 	.file-tools
 	{
-		gap: $s-3;
-		.live-search { width: auto; flex-basis: 240px; flex-grow: 1; }
+		gap: $s-2;
 		.file-usage { margin-left: auto; }
 	}
 	.file-capacity
@@ -227,9 +167,9 @@
 	.file-browser
 	{
 		flex-direction: row;
-		flex-shrink: 0;
-		flex-wrap: wrap;
-		align-items: flex-start;
+		flex-grow: 1;
+		flex-shrink: 1;
+		min-height: 0;
 		min-width: 0;
 		gap: $s-3;
 	}
@@ -238,23 +178,20 @@
 		min-width: 0;
 		flex-direction: column;
 		flex-shrink: 1;
+		min-height: 0;
 	}
 	.file-list
 	{
 		flex-basis: 328px;
 		flex-grow: 2;
-		max-height: 440px;
-		gap: $s-1;
+		gap: $s-2;
 	}
 	.file-row.superuser-button
 	{
-		height: 60px;
-		justify-content: flex-start;
-		border-radius: $radius-popover;
-		padding: $s-2;
+		min-height: 60px;
+		border-radius: $radius;
 		background-color: $tone-alt;
 		border: 1px solid $hairline;
-		gap: $s-2;
 		&:hover, &:focus { background-color: $bg-well-hover; }
 		&.selected
 		{
@@ -266,12 +203,7 @@
 		.superuser-avatar { width: $row; height: $row; }
 		.status-badge
 		{
-			height: 19px;
 			max-width: 100%;
-			padding: 1px $s-1;
-			font-family: $font-ui;
-			font-size: $fs-badge;
-			font-weight: 500;
 			text-transform: none;
 		}
 		&:hover .file-quick, &:focus-within .file-quick { opacity: 1; pointer-events: all; }
@@ -292,35 +224,19 @@
 		opacity: 0;
 		pointer-events: none;
 		transition: opacity $t-hover $ease-out;
-		.superuser-icon-button, .file-play { width: $row-nav; height: $row-nav; padding: 0; }
+		.file-play .superuser-icon { color: $accent; }
 		.file-delete:hover .superuser-icon { color: $red-text; }
 	}
-	.file-play .button-label, .file-play-glyph
-	{
-		font-family: "Material Icons";
-		font-size: 19px;
-		font-weight: 400;
-		pointer-events: none;
-	}
-	.file-play .button-label { color: $accent; }
 	.file-inspector
 	{
 		flex-basis: 284px;
 		flex-grow: 1;
-		background-color: $bg-raised;
-		border: 1px solid $control-edge;
-		border-radius: $radius;
-		padding: $s-3;
-		gap: $s-1;
-		.ui-heading { margin-top: $s-2; }
 	}
 	.file-actions
 	{
 		flex-wrap: wrap;
 		flex-shrink: 0;
-		gap: $s-1;
-		margin-bottom: $s-2;
-		.superuser-button { gap: $s-1; padding: 0 $s-2; }
+		gap: $s-2;
 		.primary { flex-grow: 1; }
 		.destructive .superuser-icon { color: $red-text; }
 		.superuser-icon-button { margin-left: auto; }
@@ -338,11 +254,11 @@
 		.file-key { max-width: 38%; flex-shrink: 0; color: $text-2; }
 		.file-value { min-width: 0; color: $text-strong; font-weight: 600; }
 	}
-	.file-events { max-height: 176px; }
+	.file-events { flex-grow: 1; flex-shrink: 0; }
 	.file-event, .file-event.superuser-button
 	{
 		min-width: 0;
-		height: $row-nav;
+		height: $row;
 		flex-shrink: 0;
 		align-items: center;
 		justify-content: flex-start;
@@ -360,9 +276,11 @@
 		.superuser-icon { color: $text-quiet; }
 		&:hover .superuser-icon, &:hover .live-time { color: $accent; }
 	}
-	.file-row > .button-label, .file-event > .button-label { display: none; }
-	&.live-browser .ui-empty-action { align-self: center; }
+	.file-event > .button-label { display: none; }
 }
 
-// A stacked summary takes its intrinsic height; the feed owns the remaining space.
-.sb-page .sb-page-content > .sb-live-table.live-summary { flex-grow: 0; }
+.compact .sb-live-table .file-browser
+{
+	flex-direction: column;
+	> .file-list, > .file-inspector { flex-basis: 0; flex-grow: 1; }
+}

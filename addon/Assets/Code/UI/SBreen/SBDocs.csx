@@ -20,7 +20,8 @@ public sealed class SBDocs : Sandbox.UI.Panel
 		StyleSheet.Load( "/Code/UI/SBreen/SBDocs.scss" );
 		var rail = AddChild<Sandbox.UI.Panel>( "doc-rail" );
 		_search = SuperuserSearchInput.Plain( rail, "Search docs", "", 96 );
-		_nav = rail.AddChild<Sandbox.UI.Panel>( "doc-links superuser-scroll" );
+		_search.AddClass( "ui-page-search" );
+		_nav = rail.AddChild<Sandbox.UI.Panel>( "doc-links superuser-scroll ui-rail-list" );
 		_scroll = AddChild<Sandbox.UI.Panel>( "doc-scroll superuser-scroll" );
 		_content = _scroll.AddChild<Sandbox.UI.Panel>( "doc-body" );
 		_pages = SBDocPage.All();
@@ -40,10 +41,9 @@ public sealed class SBDocs : Sandbox.UI.Panel
 
 	void AddLink( int index )
 	{
-		var row = _nav.AddChild<Sandbox.UI.Panel>( "doc-link" );
-		SuperuserText.Clip( SBRegistryRow.Plain( row, "", _pages[index].Title ) );
 		System.Action open = () => Select( index );
-		row.AddEventListener( "onclick", open );
+		var row = _nav.AddChild( new SuperuserButton( _pages[index].Title, "ghost doc-link", open ) );
+		row.Caption.Tokenize = false;
 		_links.Add( row );
 	}
 
@@ -89,9 +89,9 @@ public sealed class SBDocs : Sandbox.UI.Panel
 		_content.DeleteChildren( true );
 		if ( _selected < 0 )
 		{
-			SuperuserEmptyState.Add( _content, "No matching pages" );
+			var empty = SuperuserEmptyState.Add( _content, "No matching pages" );
 			System.Action clear = () => { _search.Text = ""; _search.Focus(); };
-			SuperuserEmptyState.Action( _content, "Clear search", clear );
+			SuperuserEmptyState.Action( empty, "Clear search", clear );
 			return;
 		}
 		var page = _pages[_selected];

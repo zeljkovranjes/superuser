@@ -2,22 +2,7 @@
 
 .sb-registry
 {
-	.registry-shield.superuser-button, .registry-mod-actions.superuser-button
-	{
-		border-radius: $radius-compact;
-		font-size: $fs-kbd;
-		gap: $s-1;
-		padding: 0 $s-2;
-		.button-label { text-align: center; }
-	}
-	.registry-shield.superuser-button { height: 26px; .superuser-icon { color: $text-2; } }
-	.registry-mod-actions.superuser-button
-	{
-		color: $red-text;
-		background-color: rgba( $red-text, $status-fill );
-		.superuser-icon { color: $red-text; }
-		&:hover, &:focus { background-color: rgba( $red-text, $tag-edge ); }
-	}
+	.registry-shield.superuser-button { .superuser-icon { color: $text-2; } }
 	.registry-report.superuser-icon-button:hover .superuser-icon { color: $amber; }
 	.registry-blocked
 	{
@@ -26,7 +11,7 @@
 		align-self: center;
 		max-width: 480px;
 		max-height: 100%;
-		padding: $s-5;
+		padding: $s-3;
 		gap: $s-3;
 		margin: auto 0;
 		> .superuser-icon { color: $red-text; width: $row; height: $row; font-size: $row; }
@@ -51,8 +36,6 @@
 	.mod-title { font-size: $fs-title; font-weight: 600; color: $text-strong; }
 	.mod-id { font-size: $fs-kbd; font-family: $font-ui; word-break: break-all; }
 	.mod-copy.mod-error { color: $red-text; }
-	.superuser-button, .superuser-icon-button { border-radius: $radius-compact; }
-	.button-label, .cell-label { text-align: center; }
 }
 
 .registry-moderation
@@ -64,7 +47,6 @@
 	min-width: 0;
 	min-height: 0;
 	gap: $s-2;
-	.ui-nav .ui-tabs .superuser-segmented.tabs .cell-label { font-size: $fs-label; }
 	.mod-line, .mod-tools, .mod-bulk
 	{
 		align-items: center;
@@ -73,28 +55,10 @@
 		flex-wrap: wrap;
 		gap: $s-2;
 	}
-	.superuser-button
-	{
-		height: 28px;
-		padding: 0 $s-2;
-		font-size: $fs-kbd;
-		gap: $s-1;
-	}
 	.mod-tools
 	{
-		gap: 6px;
+		gap: $s-2;
 		min-height: $row-nav;
-		.superuser-field { width: 240px; max-width: 100%; flex-grow: 1; min-width: 170px; font-size: $fs-kbd; }
-		.superuser-button.superuser-filter-chip
-		{
-			height: 26px;
-			&.active, &.active:hover, &.active:focus, &.active:active
-			{
-				background-color: $bg-selected;
-				color: $text-strong;
-				border-color: $control-edge;
-			}
-		}
 		.mod-add { margin-left: auto; }
 	}
 	.mod-column, .mod-split, .mod-inspector
@@ -108,7 +72,6 @@
 	}
 	.mod-column, .mod-inspector { flex-direction: column; }
 	.mod-scroll { overflow-x: hidden; }
-	.mod-scroll > .ui-heading { padding-top: $s-2; }
 	.mod-name { font-family: $font-body; font-size: $fs-label; font-weight: 600; color: $text-strong; }
 	.mod-sub { font-family: $font-body; font-size: $fs-kbd; color: $text-2; }
 	.mod-table.superuser-table.dense
@@ -137,7 +100,6 @@
 			width: 92px;
 			flex-shrink: 0;
 			padding: 0 $s-1;
-			.superuser-icon-button { width: 28px; height: 28px; }
 			.mod-delete:hover .superuser-icon, .mod-delete:focus .superuser-icon { color: $red-text; }
 		}
 		.mod-check
@@ -166,7 +128,7 @@
 		justify-content: center;
 		flex-shrink: 0;
 		padding: $s-1 $s-2 $s-1 $s-3;
-		border-radius: $radius-sm;
+		border-radius: $radius-compact;
 		background-color: $bg-raised;
 		box-shadow: 0px 4px 12px 0px $bg-recessed;
 		border: 1px solid $control-edge;
@@ -174,7 +136,7 @@
 	.mod-inspector
 	{
 		background-color: $bg-raised;
-		border-radius: $radius-sm;
+		border-radius: $radius-compact;
 		padding: $s-3;
 		.mod-reason { padding: $s-2; color: $text; background-color: $tone-subtle; border-radius: $radius-compact; }
 		.mod-tags
@@ -203,7 +165,7 @@
 		padding: $s-2;
 		gap: $s-2;
 		background-color: $bg-raised;
-		border-radius: $radius-sm;
+		border-radius: $radius-compact;
 		pointer-events: all;
 		.mod-reader
 		{
@@ -231,15 +193,13 @@
 		padding: $s-2 $s-3;
 		background-color: $tone-subtle;
 		border-radius: $radius-compact;
-		.mod-reverse { margin-left: auto; height: 24px; }
+		.mod-reverse { margin-left: auto; }
 		.mod-why { color: $text-strong; }
 		.mod-name { max-width: 100%; white-space: normal; word-break: break-word; }
 	}
 	&.mod-narrow
 	{
 		.mod-viewer { display: none; }
-		.ui-nav { gap: $s-1; }
-		.ui-nav .ui-tabs .superuser-segmented.tabs .cell { padding: 0 $s-1; .cell-label { font-size: $fs-kbd; } }
 		.mod-table.superuser-table.dense
 		{
 			.mod-version, .mod-date, .mod-account > .superuser-icon { display: none; }
@@ -248,27 +208,19 @@
 			.mod-author { flex-basis: 64px; }
 		}
 		.players-drawer > .player-profile.mod-inspector { width: 100%; min-width: 0; }
-		.mod-inspector { padding: $s-2; }
 	}
 }
 
 .superuser-modal.registry-confirm
 {
-	border-radius: $radius-sm;
 	.modal-body { gap: $s-2; }
-	.ui-heading { margin-top: $s-1; }
 	.superuser-field, .superuser-dropdown { width: 100%; min-width: 0; }
-	.superuser-segmented, .superuser-segmented .selection, .superuser-dropdown .field { border-radius: $radius-compact; }
-	.superuser-segmented .cell { padding: 0 $s-1; }
 	.mod-impact { flex-shrink: 0; max-height: 112px; align-items: center; }
-	.superuser-button { align-items: center; }
 	.mod-locked { pointer-events: none; }
 	.mod-cleanup.superuser-button
 	{
-		font-size: $fs-label;
 		min-height: $row;
 		height: auto;
-		padding: $s-1 $s-2;
 		align-self: flex-start;
 		.button-label { white-space: normal; }
 		&.checked { color: $red-text; .ui-check-box { background-color: $red; } }

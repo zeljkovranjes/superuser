@@ -24,8 +24,6 @@
 	.rank-permission-cards { flex-shrink: 0; }
 	.ranks-toolbar
 	{
-		.ranks-search { flex-grow: 1; flex-basis: 0; min-width: 128px; }
-		.ranks-scope { width: 164px; max-width: 100%; }
 		.cell { padding: 0 $s-1; }
 	}
 	.ui-empty.error { color: $red-text; }
@@ -41,16 +39,6 @@
 		flex-direction: column;
 		flex-shrink: 0;
 		min-width: 0;
-		background-color: rgba( $text, 0.02 );
-		border: 1px solid $hairline;
-		border-radius: $radius;
-		overflow: hidden;
-	}
-	.rank-permission-card .ui-heading
-	{
-		min-height: 26px;
-		padding: 0 $s-3;
-		color: $text-time;
 	}
 	.rank-permission-row
 	{
@@ -64,6 +52,7 @@
 	}
 	.permission-line
 	{
+		> .superuser-segmented { margin-left: auto; }
 		flex-direction: row;
 		flex-wrap: wrap;
 		align-items: center;
@@ -97,21 +86,6 @@
 		color: $text-2;
 	}
 	.permission-description { padding: 0 $s-1 $s-1 0; }
-	.permission-choice.superuser-jelly-radio
-	{
-		width: 212px;
-		max-width: 100%;
-		margin-left: auto;
-		flex-wrap: nowrap;
-		padding-top: $s-1;
-		padding-bottom: $s-1;
-		gap: $s-1;
-		.jelly-chip { flex-grow: 1; flex-basis: 0; }
-		.jelly-skin { width: 100%; padding: 0 $s-1; height: 22px; }
-		.jelly-label { font-size: $fs-kbd; text-align: center; transform: translateY( 1px ); }
-		&.disabled .jelly-chip.selected .jelly-skin { background-color: $bg-well; }
-		&.disabled .jelly-chip.selected .jelly-label { color: $text-2; }
-	}
 	.permission-origin
 	{
 		flex-direction: row;
@@ -119,8 +93,6 @@
 		flex-wrap: wrap;
 		column-gap: $s-2;
 		min-width: 0;
-		margin-top: 2px;
-		.status-badge { height: 18px; font-size: $fs-section; }
 		.permission-via { flex-shrink: 1; min-width: 0; font-size: $fs-kbd; color: $status-ok-soft; }
 		.permission-via.denied { color: $red-text; }
 	}
@@ -152,8 +124,6 @@
 		.row-label { width: 36%; }
 		.row-name { white-space: normal; font-size: $fs-label; font-weight: 600; color: $text-soft; }
 		> .superuser-field, > .superuser-slider, > .superuser-dropdown { min-width: 96px; }
-		.superuser-dropdown .field { padding: 0 $s-2; }
-		.superuser-dropdown .text { font-size: $fs-label; }
 		.superuser-slider { gap: $s-1; }
 		.superuser-slider .number, .superuser-slider .number-entry { width: 36px; }
 	}
@@ -168,9 +138,8 @@
 	}
 	.rank-colour
 	{
-		.superuser-swatch { width: $row; height: $row; border-radius: $radius-sm; }
-		.superuser-button { flex-shrink: 1; min-width: 0; padding: 0 $s-1; font-family: $font-ui; font-size: $fs-kbd; }
-		.superuser-icon-button { margin-left: auto; }
+		.superuser-swatch { width: $row; height: $row; }
+		.superuser-button { flex-shrink: 1; min-width: 0; font-family: $font-ui; }
 	}
 	.rank-inheritance, .ranks-parents { flex-wrap: wrap; }
 	.rank-inheritance .superuser-dropdown { flex-grow: 1; flex-basis: 64px; min-width: 64px; }
@@ -190,8 +159,7 @@
 		min-width: 0;
 		padding-left: $s-2;
 		background-color: $bg-well;
-		border-radius: $radius-sm;
+		border-radius: $radius-compact;
 		font-size: $fs-label;
-		.superuser-icon-button { width: $s-5; height: $row; }
 	}
 }

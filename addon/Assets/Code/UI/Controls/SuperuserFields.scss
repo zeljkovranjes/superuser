@@ -79,9 +79,6 @@ textentry { position: relative; }
 	color: #fafafa;
 	caret-color: $accent;
 
-	// Keep the ink and caret on the same optical baseline with or without a placeholder.
-	.content-label { position: relative; top: 1px; }
-	&.sb-chat-entry, &.sb-writing, &.review-input, &.code-entry { .content-label { top: 0; } }
 	// The engine draws a placeholder at 20% opacity: too faint on a well; secondary text says it instead
 	.placeholder { color: #a1a1aa; opacity: 1; }
 }
@@ -98,6 +95,12 @@ textentry { position: relative; }
 	&.invalid { outline: 1px solid $red; }
 }
 
+.superuser-dropdown.ui-compact, .ui-nav > .superuser-dropdown
+{
+	.field { height: 26px; padding: 0 $s-2; }
+	.text { font-size: $fs-kbd; }
+}
+
 .superuser-dropdown
 {
 	flex-shrink: 1;
@@ -110,7 +113,7 @@ textentry { position: relative; }
 		flex-direction: row;
 		border-radius: $radius-compact;
 		align-items: center;
-		gap: 6px;
+		gap: $s-1;
 		height: $row;
 		padding: 0 $s-3;
 		background-color: $bg-raised;
@@ -238,7 +241,7 @@ textentry { position: relative; }
 	{
 		width: 72px;
 		height: 28px;
-		border-radius: $radius-sm;
+		border-radius: $radius-compact;
 		flex-shrink: 0;
 		padding: 0 6px;
 		text-align: right;
@@ -285,7 +288,7 @@ textentry { position: relative; }
 		.fill { top: auto; right: 0; opacity: 1; }
 		.default-tick { left: 1px; top: auto; width: 10px; height: 1px; margin: 0; }
 		.thumb-travel { right: 0; }
-		.knob { left: 0; width: 12px; height: 12px; margin-left: 0; margin-top: -6px; border-radius: 6px; opacity: 1; transform-origin: center center; transform: none; }
+		.knob { left: 0; width: 12px; height: 12px; margin-left: 0; margin-top: -6px; border-radius: $radius-compact; opacity: 1; transform-origin: center center; transform: none; }
 		&:focus .knob, &.dragging .knob { transform: scale( 1.2 ); }
 		.ruler-tick, .number { display: none; }
 	}
@@ -367,26 +370,31 @@ textentry { position: relative; }
 	}
 }
 
+.superuser-segmented.command-presets
+{
+	.cell { padding: 0 $s-1; }
+	.cell-label { font-family: $font-ui; font-size: $fs-kbd; }
+}
+
 .superuser-segmented
 {
 	position: relative;
 	flex-shrink: 0;
 	flex-direction: row;
-	width: 100%;
+	max-width: 100%;
 	height: $row;
 	padding: 3px;
 	gap: 2px;
-	border-radius: $radius;
+	border-radius: $radius-compact;
 	background-color: $bg-well;
-	&:focus .selection { background-color: $row-selected-hover; }
 
 	.selection
 	{
 		position: absolute;
 		top: 3px;
 		bottom: 3px;
-		border-radius: $radius-sm;
-		background-color: $row-hover;
+		border-radius: $radius-compact;
+		background-color: $bg-selected;
 		box-shadow: 0 1px 3px $tone-press;
 		pointer-events: none;
 		opacity: 0;
@@ -396,10 +404,9 @@ textentry { position: relative; }
 	.cell
 	{
 		flex-grow: 1;
-		flex-basis: 0;
 		min-width: 0;
 		height: 100%;
-		border-radius: $radius-sm;
+		border-radius: $radius-compact;
 		padding: 0 $s-2;
 		.superuser-icon { opacity: 0.75; }
 		&:hover .cell-label { color: $text; }
@@ -440,7 +447,7 @@ textentry { position: relative; }
 	width: 24px;
 	height: 24px;
 	flex-shrink: 0;
-	border-radius: 6px;
+	border-radius: $radius-compact;
 	transition: transform $t-press $ease-out;
 	&.interactive { cursor: pointer; }
 	.swatch-fill
@@ -450,7 +457,7 @@ textentry { position: relative; }
 		left: 0;
 		right: 0;
 		bottom: 0;
-		border-radius: 6px;
+		border-radius: $radius-compact;
 		border: 1px solid rgba( #808080, 0.28 );
 		pointer-events: none;
 	}

@@ -48,9 +48,8 @@
 .pill-nav
 {
 	min-width: 0; flex-grow: 1; align-items: center;
-	.superuser-segmented { border: 1px solid $control-edge; border-radius: $radius-lg; height: $row-log; background-color: $bg-raised; }
-	.superuser-segmented .selection { border-radius: $radius-lg; background-color: $bg-selected; }
-	.superuser-segmented .cell { border-radius: $radius-lg; position: relative; }
+	.superuser-segmented { border: 1px solid $control-edge; border-radius: $radius-compact; height: $row-log; background-color: $bg-raised; }
+	.superuser-segmented .cell { border-radius: $radius-compact; position: relative; }
 	.pill-fill, .pill-alt { position: absolute; pointer-events: none; opacity: 0; transition: transform 320ms cubic-bezier(0.23,1,0.32,1), opacity 160ms $ease-out; }
 	.pill-fill { width: 120%; height: 180%; border-radius: 50%; background-color: $text; transform: translateY(92%) scale(0.6); }
 	.pill-alt { max-width: 94%; color: $on-light; font-size: $fs-label; font-weight: 600; text-align: center; transform: translateY(115%); }
@@ -89,7 +88,7 @@
 	.animated-item
 	{
 		flex-shrink: 0; height: $row-log; align-items: center; padding: 0 $s-2; gap: $s-2; min-width: 0;
-		background-color: $tone-subtle; border: 1px solid transparent; border-radius: $radius-sm; cursor: pointer;
+		background-color: $tone-subtle; border: 1px solid transparent; border-radius: $radius-compact; cursor: pointer;
 		opacity: 0; transform: scale(0.94) translateY(5px);
 		transition: opacity 140ms $ease-out, transform 270ms cubic-bezier(0.21,1.2,0.36,1), background-color $t-hover $ease-out;
 		&.in-view { opacity: 1; transform: scale(1) translateY(0px); }
@@ -142,11 +141,10 @@
 	.t6 { top: 7px; left: 0; transform: rotate(90deg); } .t7 { top: 2px; left: 1px; transform: rotate(135deg); }
 }
 // Chips own their text metrics and colour. Only standalone status rows get page alignment.
-.sb-page .status-mark:not(.badge-caption)
+.sb-page .status-mark:not(.badge-caption):not(.ui-empty)
 {
 	align-self: flex-start; min-height: 22px; max-width: 100%; font-size: $fs-label; color: $text;
 	&.lattice-busy { align-self: center; }
-	&.ui-empty { align-self: stretch; justify-content: center; }
 }
 .mention-deck { min-width: 0; gap: $s-1; flex-direction: column; }
 .mention-chips
@@ -212,8 +210,6 @@
 	&.status-mark { justify-content: center; }
 	&.ui-empty
 	{
-		align-self: stretch;
-		flex-grow: 1;
 		> .lattice-loader.lattice-inline
 		{
 			.lattice, .lattice-row { gap: 2px; }
@@ -279,7 +275,7 @@
 	.code-cell
 	{
 		width: $row; height: $row-log; min-width: 0; justify-content: center; align-items: center;
-		border-radius: $radius-sm; background-color: $bg-recessed; border: 1px solid $control-edge; pointer-events: none;
+		border-radius: $radius-compact; background-color: $bg-recessed; border: 1px solid $control-edge; pointer-events: none;
 		&.cursor { border-color: $accent; background-color: $bg-well; }
 		&.filled .code-digit { animation: digit-lift 300ms cubic-bezier(0.23,1.3,0.32,1) 1; }
 	}

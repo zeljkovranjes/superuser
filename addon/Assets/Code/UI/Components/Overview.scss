@@ -6,6 +6,13 @@
 	border-radius: $radius;
 	overflow: hidden;
 
+	&.metric-wrap
+	{
+		flex-wrap: wrap;
+		.metric-cell { flex-basis: 118px; }
+		.metric-value { font-size: $fs-body; }
+	}
+
 	.metric-cell
 	{
 		position: relative;
@@ -14,7 +21,7 @@
 		flex-direction: column;
 		min-width: 0;
 		gap: $s-1;
-		padding: 11px $s-4;
+		padding: $s-3;
 		border-right: 1px solid $hairline;
 		&:last-child { border-right: 0; }
 		&.interactive { cursor: pointer; &:hover { background-color: $tone-hover; } }
@@ -55,10 +62,11 @@
 	height: $row-log;
 	gap: $s-2;
 	padding: 0 $s-2;
-	border-bottom: 1px solid $log-divider;
+	// Draw the separator without taking a pixel out of the row's centred line box.
+	background-image: linear-gradient( to top, $log-divider 1px, transparent 1px );
 	&.alt { background-color: $tone-alt; }
 	&.interactive { cursor: pointer; }
-	&.interactive:hover { background-color: $row-hover; border-bottom-color: $log-divider-hover; }
+	&.interactive:hover { background-color: $row-hover; background-image: linear-gradient( to top, $log-divider-hover 1px, transparent 1px ); }
 	&.hidden, .hidden { display: none; }
 	.activity-time { flex-shrink: 0; color: $text-time; font-family: $font-ui; font-size: $fs-kbd; font-variant-numeric: tabular-nums; }
 	.activity-actor { width: 17%; font-size: $fs-label; color: $text-strong; }
@@ -88,6 +96,5 @@
 	&.danger { color: $red-text; background-color: rgba( $red-text, $status-fill ); border-color: rgba( $red-text, $status-edge ); }
 	&.hidden { display: none; }
 	.attention-message { flex-grow: 1; font-size: $fs-label; font-weight: 600; }
-	.superuser-button { flex-shrink: 0; font-size: $fs-kbd; height: $row-nav; gap: $s-1; }
 	.superuser-icon { width: 12px; height: 12px; font-size: $fs-kbd; }
 }

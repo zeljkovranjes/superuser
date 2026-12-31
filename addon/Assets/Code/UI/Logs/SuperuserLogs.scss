@@ -1,8 +1,10 @@
 @import "/Code/UI/Controls/_tokens.scss";
 
+.menu-section.logs { gap: $s-2; }
+
 .logs
 {
-	gap: $s-2;
+	$outcome-width: 98px;
 
 	.superuser-table .table-cell.logs-description
 	{
@@ -21,34 +23,26 @@
 		}
 	}
 
-	.logs-nav .ui-tabs .superuser-segmented.tabs.dense
-	{
-		gap: 0;
-		.cell { min-width: 0; padding: 0 $s-1; }
-		.cell-label { min-width: 0; flex-shrink: 1; }
-	}
-
 	.logs-actions
 	{
 		flex-shrink: 0;
 		align-items: center;
 		margin-left: auto;
 		gap: $s-1;
-		.superuser-icon-button { height: 28px; width: 28px; }
 	}
 
-	.logs-filters, .logs-scopes, .logs-footer, .logs-selection
+	.logs-filters, .logs-scopes, .logs-selection
 	{
 		flex-shrink: 0;
 		min-width: 0;
 		&.hidden { display: none; }
 	}
 
-	.logs-filters, .logs-scopes, .logs-footer, .logs-selection
+	.logs-filters, .logs-scopes, .logs-selection
 	{
 		flex-direction: row;
 		align-items: center;
-		gap: $s-1;
+		gap: $s-2;
 		flex-wrap: wrap;
 		.hidden { display: none; }
 	}
@@ -58,14 +52,9 @@
 	.logs-field { flex-grow: 1; flex-basis: 0; min-width: 112px; }
 	.logs-actions .superuser-button.logs-live
 	{
-		height: 26px;
-		gap: 6px;
-		padding: 0 10px;
-		border-radius: $radius-compact;
 		border: 1px solid rgba( $green, 0.25 );
 		background-color: rgba( $green, 0.09 );
 		color: $green;
-		font-size: $fs-kbd;
 		font-weight: 700;
 		letter-spacing: $track;
 		font-variant-numeric: tabular-nums;
@@ -79,23 +68,13 @@
 		}
 	}
 
-	.logs-tables .table-empty { padding: $s-5 $s-3 $s-3 $s-3; }
-
 	.logs-scopes
 	{
-		gap: 6px;
-		.logs-field
-		{
-			width: 276px;
-			flex-basis: auto;
-			flex-grow: 0;
-			font-size: $fs-kbd;
-			margin-right: 2px;
-		}
+		gap: $s-2;
 		&.search-only .superuser-filter-chip { display: none; }
 	}
 
-	.logs-footer { justify-content: center; }
+	.logs-footer { justify-content: center; flex-wrap: wrap; .hidden { display: none; } }
 	.logs-selection .superuser-button { color: $accent; }
 	.logs-tables
 	{
@@ -133,8 +112,21 @@
 		.grow:nth-child(3) { flex-basis: 108px; min-width: 108px; }
 		.grow:nth-child(4) { flex-basis: 160px; flex-shrink: 1; min-width: 112px; }
 		.grow:nth-child(5) { flex-basis: 300px; min-width: 0; flex-grow: 1; flex-shrink: 1; }
-		.grow:nth-child(6) { flex-basis: 56px; padding: 0; align-items: center; justify-content: flex-end; }
-		.grow:nth-child(7) { flex-basis: 98px; padding-right: $s-1; justify-content: flex-end; .header-title { text-align: right; } }
+		// The tools cover the end of Details on hover without changing where its text wraps.
+		.header-cell:nth-child(6) { display: none; }
+		.table-cell:nth-child(6)
+		{
+			position: absolute;
+			right: $outcome-width;
+			height: 100%;
+			padding: 0 $s-1;
+			align-items: center;
+			background-color: $row-hover;
+		}
+		&.no-outcomes .table-cell:nth-child(6) { right: 0; }
+		.table-row.selected .logs-tools { background-color: $bg-selected; }
+		.table-row.selected:hover .logs-tools, .table-row.logs-marked:hover .logs-tools { background-color: $row-selected-hover; }
+		.grow:nth-child(7) { flex-basis: $outcome-width; padding-right: $s-1; justify-content: flex-end; .header-title { text-align: right; } }
 		&.no-targets .grow:nth-child(4), &.no-outcomes .grow:nth-child(7) { display: none; }
 		.table-row
 		{
@@ -203,13 +195,10 @@
 
 	.superuser-button.logs-repeat
 	{
-		height: 22px;
 		padding: 0 $s-1;
 		flex-shrink: 0;
 		font-family: $font-ui;
-		font-size: $fs-badge;
 		color: $accent;
-		border-radius: $radius-compact;
 		&.expanded { background-color: rgba( $accent, 0.16 ); }
 		&.hidden { display: none; }
 	}
@@ -234,23 +223,16 @@
 		opacity: 0;
 		pointer-events: none;
 		transition: opacity $t-hover $ease-out;
-		.superuser-icon-button { width: 26px; height: 26px; border-radius: $radius-sm; }
 		.hidden { display: none; }
 	}
 
 	&.compact
 	{
 		.logs-actions { gap: 0; }
-		.logs-scopes .logs-field { width: 240px; }
 		.logs-command, .logs-outcome { width: 112px; }
 		.logs-field { min-width: 84px; }
 		.logs-tables .header-cell, .logs-tables .table-cell { padding: 0 $s-1; }
 		.logs-tables .player-cell { gap: $s-1; }
-		.logs-scopes .superuser-filter-chip
-		{
-			padding: 1px $s-2 0 $s-2;
-			&.removable { padding-right: $s-1; }
-		}
 
 		// Give Details a second line in a popout rather than compressing every column into initials.
 		.logs-tables .superuser-table.dense
@@ -261,18 +243,18 @@
 			.grow:nth-child(5) { position: absolute; left: 60px; right: 0; bottom: $s-1; }
 			.table-cell.logs-description .description-plain { white-space: nowrap; }
 			.header-cell:nth-child(5), .logs-grip { display: none; }
+			.table-cell:nth-child(6) { right: 90px; }
+			&.no-outcomes .table-cell:nth-child(6) { right: 0; }
 			.grow:nth-child(7) { flex-basis: 90px; }
 			.logs-rank { left: 32px; }
 			.logs-pick { height: $row-log; }
 			.logs-branch .branch-stem { bottom: -24px; }
 			.logs-branch.last .branch-stem { bottom: 50%; }
-			.tag-pill, .status-badge { padding: 0 $s-1; }
 		}
 	}
 
 	&.short
 	{
-		gap: $s-1;
 		.logs-detail { max-height: 88px; }
 	}
 
@@ -314,27 +296,8 @@
 		gap: $s-2;
 	}
 	.event-actions, .event-person { gap: $s-1; }
-	.event-actions .superuser-button, .event-staff .superuser-button
-	{
-		height: 26px;
-		padding: 2px $s-2 0 $s-2;
-		font-size: $fs-kbd;
-		border-radius: $radius-sm;
-	}
-	.event-actions .superuser-icon-button { height: 26px; width: 26px; }
 	.event-staff .superuser-button { margin-left: auto; }
-	.event-source
-	{
-		height: 28px;
-		max-width: 32%;
-		justify-content: center;
-		align-items: center;
-		padding: 2px $s-3 0 $s-3;
-		font-size: $fs-label;
-		border-radius: $radius-sm;
-		.button-label, &:active .button-label { text-align: center; transform: none; transition: none; }
-		&:hover, &:focus { background-color: $row-selected-hover; }
-	}
+	.event-source { max-width: 32%; }
 	.event-title, .event-name, .event-id, .event-text, .event-reviewer
 	{
 		min-width: 0;
@@ -356,12 +319,12 @@
 	.event-key, .event-time, .event-id, .event-reviewer { color: $text-2; font-size: $fs-kbd; }
 	.event-time, .event-id, .event-reviewer { font-family: $font-ui; }
 	.event-time, .event-record { margin-left: auto; }
-	.event-people { gap: $s-4; }
+	.event-people { gap: $s-3; }
 	.event-name { font-size: $fs-body; font-weight: 600; color: $text; }
 	.event-rank
 	{
 		padding: 1px 5px;
-		border-radius: $radius-sm;
+		border-radius: $radius-compact;
 		background-color: $tone-hover;
 		font-size: $fs-kbd;
 		font-weight: 600;
@@ -396,26 +359,13 @@
 {
 	flex-direction: column;
 	flex-shrink: 0;
-	gap: $s-4;
+	gap: $s-3;
 
 	.retention-section, .superuser-section, .section-rows { flex-direction: column; flex-shrink: 0; min-width: 0; }
 	.retention-section.saving { pointer-events: none; }
-	.superuser-section { margin-bottom: 0; }
-	.export-section { padding-top: $s-4; border-top: 1px solid $hairline; }
-	.section-header
-	{
-		height: 32px;
-		min-height: 32px;
-		margin: -4px -8px;
-		padding: 6px 8px;
-		align-items: center;
-		gap: 6px;
-		border-radius: $radius-compact;
-	}
+	.export-section { padding-top: $s-3; border-top: 1px solid $hairline; }
 	.section-chevron { order: 2; color: $text-2; }
 	.section-count { display: none; }
-	.section-reset { width: 20px; height: 20px; }
-	.section-title { color: $text-2; }
 	.superuser-section.open .section-title { color: $text-2; }
 	.superuser-section .section-header:hover .section-title { color: $text; }
 	.superuser-section.open .section-rows { animation: none; }
@@ -428,21 +378,12 @@
 		&:hover { background-color: transparent; }
 		.row-label { flex-grow: 1; flex-shrink: 1; min-width: 0; width: auto; }
 		.row-name { font-weight: 500; font-size: $fs-label; }
-		.superuser-dropdown, .superuser-segmented
+		.superuser-dropdown
 		{
 			flex-grow: 0;
 			flex-basis: auto;
 			width: 206px;
 			max-width: 62%;
-		}
-		.superuser-dropdown .field { background-color: $bg-well; }
-		.superuser-dropdown:hover .field, .superuser-dropdown.open .field { background-color: $bg-well-hover; }
-		.superuser-segmented
-		{
-			border-radius: $radius-compact;
-			.selection, .cell { border-radius: 3px; }
-			.cell { padding: 0 2px; }
-			.cell-label { font-family: $font-ui; font-size: $fs-kbd; }
 		}
 	}
 

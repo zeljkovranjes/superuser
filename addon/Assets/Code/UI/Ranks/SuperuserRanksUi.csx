@@ -5,7 +5,7 @@ public static class SuperuserRanksUi
 	public static SuperuserTextField Search( Sandbox.UI.Panel parent, string placeholder )
 	{
 		var field = SuperuserSearchInput.Plain( parent, placeholder, "", SuperuserMenuQuery.MostSearch );
-		field.AddClass( "ranks-search" );
+		field.AddClass( "ui-page-search" );
 		return field;
 	}
 

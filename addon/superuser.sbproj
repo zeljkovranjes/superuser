@@ -6,7 +6,7 @@
   "Ident": "superuser",
   "Schema": 1,
   "IncludeSourceFiles": false,
-  "Resources": "*.scss\nfonts/gothic-a1/*.ttf\nfonts/gothic-a1/OFL.txt\nfonts/roboto-mono/*.ttf\nfonts/roboto-mono/OFL.txt\nfonts/superuser-cjk/*.otf\nfonts/superuser-cjk/OFL.txt\nfonts/superuser-icons/*.ttf\nfonts/superuser-icons/LICENSES.md\nui/actions/*.svg\nui/actions/LICENSES.md\nui/branding/*.svg\nui/superuser/twemoji.png",
+  "Resources": "*.scss\nfonts/gothic-a1/*.ttf\nfonts/gothic-a1/OFL.txt\nfonts/roboto-mono/*.ttf\nfonts/roboto-mono/OFL.txt\nfonts/superuser-sans/*.ttf\nfonts/superuser-sans/OFL.txt\nfonts/superuser-mono/*.ttf\nfonts/superuser-mono/OFL.txt\nfonts/superuser-cjk/*.otf\nfonts/superuser-cjk/OFL.txt\nfonts/superuser-icons/*.ttf\nfonts/superuser-icons/LICENSES.md\nui/actions/*.svg\nui/actions/LICENSES.md\nui/branding/*.svg\nui/superuser/twemoji.png",
   "PublishUsedAssetsOnly": false,
   "PackageReferences": [],
   "EditorReferences": null,

@@ -48,16 +48,16 @@ public sealed class SBRecordInspector : Sandbox.UI.Panel
 		_tabs.AddClass( "tabs" );
 		_caption = _tabs.Add( "parts", schema.Parts, "", "" ).GetChild( 0, false ) as Sandbox.UI.Label;
 		_tabs.Add( "settings", SuperuserLocale.Text( "Settings" ), "", "" );
-		_body = AddChild<Sandbox.UI.Panel>( "sb-stack record-parts superuser-scroll" );
+		_body = AddChild<Sandbox.UI.Panel>( "sb-stack ui-scroll-column" );
 		_body.CanDragScroll = false;
 		if ( schema.Templates ) Presets();
 		_empty = SuperuserEmptyState.Add( _body, SuperuserLocale.Text( "No" ) + " " + schema.Parts.ToLowerInvariant() + " " + SuperuserLocale.Text( "added yet." ) );
 		_cards = _body.AddChild<Sandbox.UI.Panel>( "sb-stack" );
 		System.Action pick = () => { SBRecordPicker.Open( this ); };
-		_add = _body.AddChild( new SuperuserButton( AddLabel, "secondary record-add", pick ) );
+		_add = _body.AddChild( new SuperuserButton( AddLabel, "secondary", pick ) );
 		_add.LeadingIcon( "add" );
 		LoadParts();
-		_settings = AddChild<Sandbox.UI.Panel>( "sb-stack record-settings" );
+		_settings = AddChild<Sandbox.UI.Panel>( "sb-stack record-settings ui-scroll-column" );
 		Settings( color );
 		System.Action<string> change = tab => { _settings.SetClass( "hidden", tab != "settings" ); _body.SetClass( "hidden", tab == "settings" ); };
 		_tabs.Changed = change;
@@ -114,6 +114,7 @@ public sealed class SBRecordInspector : Sandbox.UI.Panel
 		_caption.Text = Owner.Schema.Parts + " (" + _parts.Count + ")";
 		_empty.SetClass( "hidden", _parts.Count != 0 );
 		_cards.SetClass( "hidden", _parts.Count == 0 );
+		_add.Parent = _parts.Count == 0 ? _empty : _body;
 		_add.SetClass( "ui-empty-action", _parts.Count == 0 );
 		_add.SetEnabled( _parts.Count < 48 && Owner.Schema.Variants.Count > 0, SuperuserLocale.Text( "No more items available." ) );
 		for ( int i = 0; i < _parts.Count; i++ ) Card( i ).PositionInList( i, _parts.Count );

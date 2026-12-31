@@ -10,6 +10,7 @@ public sealed class SUNetSwitcher : Sandbox.UI.Panel
 		_root = root;
 		AddClass( "net-switcher hidden" );
 		_pick = AddChild( new SuperuserDropdown() );
+		_pick.AddClass( "ui-compact" );
 		_pick.Badge( "globe", "" );
 		System.Action<string> pick = id => { Pick( id ); };
 		_pick.Changed = pick;

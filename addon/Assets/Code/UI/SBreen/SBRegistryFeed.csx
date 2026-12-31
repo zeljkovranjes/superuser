@@ -88,7 +88,7 @@ public sealed class SBRegistryFeed
 		Filter( bar, "up", "Recommended" );
 		Filter( bar, "down", "Not Recommended" );
 		var sort = bar.AddChild( new SuperuserDropdown() );
-		sort.AddClass( "review-sort" );
+		sort.AddClass( "review-sort ui-compact" );
 		sort.Add( "helpful", "Most Helpful" );
 		sort.Add( "newest", "Newest" );
 		sort.Set( _sort, false );
@@ -107,7 +107,7 @@ public sealed class SBRegistryFeed
 				_detail.Display();
 				if ( _input is not null ) _input.Focus();
 			};
-			var write = bar.AddChild( new SuperuserButton( _writing ? "Cancel" : own is null ? "Write a Review" : "Edit Review", "secondary review-write", compose ) );
+			var write = bar.AddChild( new SuperuserButton( _writing ? "Cancel" : own is null ? "Write a Review" : "Edit Review", "secondary review-write ui-compact", compose ) );
 			write.SetEnabled( _detail.Idle, "" );
 			if ( _writing ) Compose( parent, own );
 		}

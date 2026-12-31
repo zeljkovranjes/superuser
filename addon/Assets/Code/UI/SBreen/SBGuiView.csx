@@ -53,7 +53,7 @@ public sealed class SBGuiView : Sandbox.UI.Panel
 		StyleSheet.Parse( mount.App.Css );
 		Style.FlexDirection = FlexDirection.Column;
 		Style.FontColor = Color.White;
-		Style.FontFamily = "Gothic A1";
+		Style.FontFamily = "Superuser Sans";
 		Style.FontSize = Length.Pixels( 16 );
 		Style.ZIndex = spec.Order + 100;
 		Style.Width = spec.Width == 0 ? Length.Percent( 100 ) : Length.Pixels( spec.Width );

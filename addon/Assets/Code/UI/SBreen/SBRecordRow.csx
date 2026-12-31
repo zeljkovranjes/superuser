@@ -18,8 +18,7 @@ public sealed class SBRecordRow : Sandbox.UI.Panel
 		AddClass( "record-row" );
 		var name = row["name"].GetValue<string>();
 		System.Action inspect = () => { owner.Inspect( _row ); };
-		var main = AddChild( new SuperuserButton( "", "ghost record-open", inspect ) );
-		main.Tooltip = SuperuserLocale.Text( "Edit" ) + " " + name;
+		var main = AddChild( new SuperuserButton( "", "ghost ui-content-row record-open", inspect ) );
 		var color = main.AddChild<Sandbox.UI.Panel>( "record-color" );
 		color.Style.BackgroundColor = SuperuserColours.Parse( row["color"].GetValue<string>() ) ?? Color.White;
 		var text = main.AddChild<Sandbox.UI.Panel>( "record-caption" );
@@ -30,16 +29,26 @@ public sealed class SBRecordRow : Sandbox.UI.Panel
 		var parts = row["parts"] as JsonArray;
 		Sandbox.UI.Panel badges = null;
 		var active = 0;
+		List<string> hidden = null;
 		for ( int i = 0; i < parts.Count; i++ )
 		{
 			if ( !parts[i]["enabled"].GetValue<bool>() ) continue;
 			var variant = owner.Schema.Variant( parts[i]["type"].GetValue<string>() );
-			main.Tooltip += "\n" + variant.Title;
-			if ( ++active > 3 ) continue;
+			if ( ++active > 3 )
+			{
+				hidden ??= new List<string>();
+				hidden.Add( variant.Title );
+				continue;
+			}
 			badges ??= text.AddChild<Sandbox.UI.Panel>( "record-line record-badges" );
 			SuperuserStatusBadge.Add( badges, variant.Title, "info" );
 		}
-		if ( active > 3 ) SuperuserStatusBadge.Add( badges, "+" + (active - 3), "muted" );
+		if ( hidden is not null )
+		{
+			var more = SuperuserStatusBadge.Add( badges, "+" + hidden.Count, "muted" );
+			more.AddClass( "record-overflow" );
+			more.Tooltip = string.Join( "\n", hidden );
+		}
 		var controls = AddChild<Sandbox.UI.Panel>( "record-controls" );
 		if ( owner.Schema.Spatial )
 		{

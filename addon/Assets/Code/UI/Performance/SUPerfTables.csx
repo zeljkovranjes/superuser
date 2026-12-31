@@ -21,6 +21,7 @@ public sealed class SUPerfTables
 		var column = canvas.AddChild<Sandbox.UI.Panel>( "perf-main-column" );
 		var hint = tab == "modules" ? "Search modules and components" : tab == "entities" ? "Search players and models" : tab == "physics" ? "Search clusters and owners" : "Search connections and requests";
 		_search = SuperuserSearchInput.Plain( column, SuperuserLocale.Text( hint ), "", 64 );
+		_search.AddClass( "ui-page-search" );
 		if ( tab == "modules" )
 		{
 			_first = Table( column, "Module,Calls/s,ms/tick,Peak ms,Budget %", new float[] { 0, 84, 92, 92, 98 } );

@@ -5,8 +5,6 @@
 		flex-shrink: 0;
 		min-width: 0;
 		.metric-strip { flex-grow: 1; min-width: 0; }
-		.metric-cell { padding: $s-2; }
-		.metric-value { font-size: $fs-body; }
 	}
 
 	.player-flag.activity-row
@@ -21,6 +19,5 @@
 		.player-flag-check { flex-grow: 1; flex-shrink: 1; width: auto; color: $text-strong; font-weight: 600; }
 		.player-flag-when { width: auto; }
 		.player-flag-detail { flex-grow: 0; color: $text-soft; font-size: $fs-label; }
-		.player-watch { max-width: 26%; color: $accent; }
 	}
 }

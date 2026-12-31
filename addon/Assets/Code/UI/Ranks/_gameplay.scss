@@ -7,7 +7,6 @@
 	min-width: 0;
 	min-height: 0;
 	width: 100%;
-	max-width: 720px;
 	gap: $s-2;
 
 	.gameplay-scroll
@@ -23,10 +22,6 @@
 	.superuser-section .section-reset.shown { display: none; }
 	.section-rows > .superuser-row
 	{
-		column-gap: $s-2;
-		padding-top: $s-2;
-		padding-bottom: $s-2;
-		.row-label { flex-basis: 170px; }
 		.rule-heading
 		{
 			align-items: center;
@@ -35,14 +30,6 @@
 			row-gap: 2px;
 			.row-name { max-width: 100%; }
 			.tag-pill { font-size: $fs-badge; height: 20px; }
-		}
-		> .setting-keeper, > .superuser-slider, > .superuser-dropdown { flex-basis: 160px; max-width: 224px; }
-		> .setting-keeper.rule-radio
-		{
-			flex-basis: 296px;
-			max-width: 100%;
-			.superuser-jelly-radio { justify-content: flex-end; gap: $s-1; }
-			.jelly-skin { padding: 0 $s-2; height: 24px; }
 		}
 		.rule-list-value
 		{

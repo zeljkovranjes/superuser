@@ -3,8 +3,8 @@
 {
 	&.ok, &.warn, &.pending, &.error, &.muted, &.info
 	{
-		padding: 3px $s-2 1px $s-2;
-		border-radius: $radius-sm;
+		padding: 2px $s-2;
+		border-radius: $radius-compact;
 	}
 	&.ok { color: $green; background-color: rgba( $green, $status-fill ); border: 1px solid rgba( $green, $status-edge ); }
 	&.warn { color: $amber; background-color: rgba( $amber, $status-fill ); border: 1px solid rgba( $amber, $status-edge ); }
@@ -39,7 +39,7 @@
 }
 
 // SuperuserStatusBadge uses the same compact treatment for a chip and a pooled table label.
-.superuser-chip.status-badge, .superuser-table .outcome-cell .status-badge
+.superuser-chip.status-badge, .outcome-pill.status-badge, .superuser-table .outcome-cell .status-badge
 {
 	flex-direction: row;
 	align-items: center;

@@ -50,7 +50,7 @@ public sealed class SBPanelInput : Sandbox.UI.Panel
 		}
 		else if ( _kind == "ui.keyBind" )
 		{
-			_entry = SuperuserSearchInput.Plain( this, "Press a key", "Click, then press a key. Escape cancels.", 24 );
+			_entry = SuperuserSearchInput.Plain( this, "Press a key", SuperuserLocale.Text( "Click, then press a key. Escape cancels." ), 24 );
 			_entry.ReadOnly = true;
 			_entry.AddClass( "menu-key-field" );
 			if ( !preview && initial != "" && !SBBindClient.Available( initial ) ) initial = "";

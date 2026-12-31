@@ -29,19 +29,10 @@
 		min-width: 0;
 		gap: $s-2;
 		.superuser-user-picker, .superuser-dropdown, .superuser-field { flex-grow: 1; flex-basis: 0; min-width: 0; }
-		.superuser-field, .superuser-dropdown .field
-		{
-			background-color: $bg-recessed;
-			border: 1px solid $chip-edge;
-			&:hover { border-color: $control-edge; }
-			&:focus { border-color: $accent; }
-		}
 		.mono { font-family: $font-ui; }
 		&.duration { flex-wrap: wrap; }
 		&.duration .superuser-field { min-width: 88px; }
 		.command-presets { flex-grow: 1; flex-basis: 168px; min-width: 148px; }
-		.command-presets .cell { padding: 0 $s-1; }
-		.command-presets .cell-label { font-family: $font-ui; font-size: $fs-kbd; }
 		&.invalid .superuser-field, &.invalid .superuser-dropdown .field { border-color: $red; }
 	}
 	.command-error { color: $red-text; font-size: $fs-label; line-height: 18px; white-space: normal; }

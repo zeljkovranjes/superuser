@@ -26,6 +26,7 @@ public sealed class SUNetStaffTab : Sandbox.UI.Panel
 		_ask = AddChild<Sandbox.UI.Panel>( "net-ask hidden" );
 		var bar = AddChild<Sandbox.UI.Panel>( "net-bar" );
 		_search = SuperuserSearchInput.Plain( bar, SuperuserLocale.Text( "Name, Steam ID or rank" ), "", SuperuserMenuQuery.MostSearch );
+		_search.AddClass( "ui-page-search" );
 		_where = SUNetWords.Text( bar, "", "net-hint net-where" );
 		System.Action add = () => { Edit( null ); };
 		_add = SUNetWords.Button( bar, "Add Staff", "primary", add );

@@ -39,7 +39,7 @@ public sealed class SuperuserToolChoice : Sandbox.UI.Panel
 		_title.Text = tool.Title;
 		_popped.SetClass( "hidden", !tool.Slot.PoppedOut );
 		_group.Text = SuperuserLocale.Text( tool.Detail ? "Module details" : tool.Module != "" ? "Open tool" : tool.Group != "" ? tool.Group : "Section" );
-		Tooltip = tool.Slot.PoppedOut ? tool.Hint() : SuperuserLocale.Format( "Open {0}", tool.Title, null, null );
+		Tooltip = tool.Slot.PoppedOut ? tool.Hint() : "";
 		MarkFavorite();
 		_manage.SetClass( "unavailable", !manage );
 		Highlight( -1 );

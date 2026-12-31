@@ -30,14 +30,14 @@ public sealed class SuperuserLogsTools
 		System.Action expand = () => { _logs.Expand( _entry ); };
 		var repeat = left.AddChild<Sandbox.UI.Panel>( "logs-group" );
 		_group = repeat.AddChild( new SuperuserButton( "", "secondary", expand ) );
-		_group.AddClass( "logs-repeat" );
+		_group.AddClass( "logs-repeat ui-compact" );
 		_branch = repeat.AddChild<Sandbox.UI.Panel>( "logs-branch hidden" );
 		_branch.AddChild<Sandbox.UI.Panel>( "branch-stem" );
 		_branch.AddChild<Sandbox.UI.Panel>( "branch-arm" );
 		SuperuserIcons.Add( _branch, "chevron-right" );
 
 		var right = view.GetChild( SuperuserLogsRows.ToolsColumn, false );
-		right.AddClass( "logs-tools" );
+		right.AddClass( "logs-tools ui-compact-actions" );
 		System.Action copy = Copy;
 		right.AddChild( new SuperuserIconButton( "copy", SuperuserLocale.Text( "Copy this entry" ), "", copy ) );
 		System.Action more = More;

@@ -57,7 +57,7 @@ public sealed class SUNetOptions : Sandbox.UI.Panel
 		SUNetWords.Text( words, "Ask for the Steam confirmation page for each remote kick and message too, not only for restarts, maps, modules, settings and ranks.", "net-hint" );
 		System.Action<bool> all = on => { _edited = true; Estimate(); };
 		_confirmAll.Changed = all;
-		var actions = hosting.AddChild<Sandbox.UI.Panel>( "net-actions" );
+		var actions = hosting.AddChild<Sandbox.UI.Panel>( "net-actions ui-footer" );
 		_service = SUNetWords.Text( actions, "", "net-hint net-service" );
 		System.Action save = Save;
 		_save = SUNetWords.Button( actions, "Save for the Network", "primary", save );
@@ -67,7 +67,7 @@ public sealed class SUNetOptions : Sandbox.UI.Panel
 		Local( security, SUNetSettings.Remote, "Remote management", "Other linked servers can look at this one and send it commands. Off isolates it: only its name and whether it is online are shared. Bans and ranks still sync." );
 		Local( security, SUNetSettings.ConfirmLocal, "Confirm local actions with Steam", "Restarts, map changes and module switches on this server also need the page in the Steam overlay. For mistakes and misused staff accounts. It can't protect a server that is itself hacked." );
 		Local( security, SUNetSettings.Restarts, "My host starts this server again", "Superuser can only stop a server. Turn this on once you know that systemd, Docker or your game panel starts it again by itself. Restart is offered only then." );
-		var leave = security.AddChild<Sandbox.UI.Panel>( "net-actions" );
+		var leave = security.AddChild<Sandbox.UI.Panel>( "net-actions ui-footer" );
 		System.Action unlink = Unlink;
 		_unlink = SUNetWords.Button( leave, "Unlink This Server", "destructive", unlink );
 	}
@@ -75,7 +75,7 @@ public sealed class SUNetOptions : Sandbox.UI.Panel
 	Sandbox.UI.Panel Group( string title )
 	{
 		SuperuserSectionHeader.Add( this, SuperuserLocale.Text( title ) );
-		return AddChild<Sandbox.UI.Panel>( "net-group" );
+		return AddChild<Sandbox.UI.Panel>( "net-group ui-card" );
 	}
 
 	SuperuserTextField Field( Sandbox.UI.Panel parent, string label, int most )

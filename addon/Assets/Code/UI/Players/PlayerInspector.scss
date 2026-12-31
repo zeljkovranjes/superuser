@@ -30,22 +30,10 @@
 		flex-shrink: 0; align-items: center; gap: $s-1;
 		.superuser-icon-button
 		{
-			height: $row-nav; width: $row-log;
-			border: 1px solid $hairline; border-radius: $radius-compact; background-color: $tone-subtle;
-			&:hover { background-color: $tone-active; }
 			&.active { background-color: rgba( $accent, $status-fill ); border-color: rgba( $accent, $status-edge ); .superuser-icon { color: $accent; } }
 		}
 	}
-	.player-header .superuser-icon-button { width: 28px; height: 28px; border-radius: $radius-sm; }
-	.player-header .player-copy { width: 22px; height: 22px; }
 	.player-header .player-copy .superuser-icon { width: 14px; height: 14px; font-size: $fs-body; }
-	.player-watch
-	{
-		height: 26px;
-		padding: 0 $s-2;
-		font-size: $fs-kbd;
-		border-radius: $radius-sm;
-	}
 	.profile-name { font-size: 18px; color: $text-strong; }
 	.player-title .profile-name { flex-shrink: 1; min-width: 0; }
 	.player-title .status-badge
@@ -75,16 +63,11 @@
 	.player-state { flex-shrink: 1; min-width: 0; }
 	.player-states { flex-shrink: 0; gap: $s-1; }
 	.profile-kpi-value.quiet { color: $text-3; }
-	.player-tabs .cell .status-badge { height: 18px; padding: 0 $s-1; margin-left: $s-1; }
 	.player-pane > .ui-heading, .player-notes-preview { border-top: 1px solid $hairline; }
-	.player-pane > .ui-heading { padding-top: $s-2; flex-shrink: 0; }
 	.player-notes-preview
 	{
 		padding-top: $s-2;
-		.ui-heading { align-items: center; padding-right: $s-1; gap: $s-3; }
-		.ui-heading .superuser-button { padding: 0 $s-2; gap: $s-1; }
 	}
-	.ui-empty { padding: $s-3; }
 	.profile-risk
 	{
 		border: 1px solid rgba( $status-ok-soft, $status-edge ); background-color: rgba( $status-ok-soft, $tag-fill );
@@ -98,7 +81,7 @@
 		align-items: center;
 		gap: $s-2;
 		.player-id { height: 24px; padding: 0 $s-1; flex-shrink: 0; font-size: $fs-kbd; }
-		.player-linked-name { max-width: 22%; flex-shrink: 1; min-width: 0; font-size: $fs-label; font-weight: 600; margin-top: 1px; }
+		.player-linked-name { max-width: 22%; flex-shrink: 1; min-width: 0; font-size: $fs-label; font-weight: 600; }
 		.player-linked-why { min-width: 0; flex-grow: 1; }
 		.player-linked-why .status-badge, .status-mark, .status-mark > label
 		{
@@ -112,15 +95,12 @@
 	.profile-nav
 	{
 		min-width: 0;
-		gap: $s-1;
 		> .ui-tabs { min-width: 0; flex-shrink: 1; overflow: hidden; }
 		> .superuser-dropdown
 		{
 			width: 124px;
 			min-width: 0;
 			max-width: 24%;
-			> .field { height: 26px; padding: 0 $s-2; }
-			.text { font-size: $fs-kbd; }
 		}
 	}
 	.profile-nav .ui-tabs .player-tabs.tabs .cell
@@ -167,7 +147,6 @@
 		&:hover { background-color: $tone-hover; .superuser-icon { color: $text; } }
 	}
 	.player-active-box { padding: $s-1; }
-	.profile-kpi-row { padding: $s-2 $s-3; gap: $s-2; }
 	.profile-kpi { gap: 2px; }
 	.profile-kpi-label, .player-subheading, .profile-card-title
 	{
@@ -180,7 +159,6 @@
 	.profile-kpi-value { font-size: 16px; font-weight: 500; }
 	.profile-kpi-sub, .profile-card-meta { font-size: $fs-kbd; }
 	.profile-graphs-row, .profile-right-col { gap: $s-3; }
-	.profile-card { padding: $s-2; gap: $s-1; }
 	.profile-card-head { flex-wrap: wrap; row-gap: $s-1; }
 	.profile-bars { height: 72px; }
 	.profile-breakdown { gap: $s-1; }
@@ -221,29 +199,21 @@
 	flex-direction: column;
 	flex-shrink: 0;
 	min-width: 0;
-	.ui-heading { min-height: $row; padding-left: $s-2; }
 	.ui-caption { color: $text-2; }
-	.ui-empty { padding: $s-2; font-size: $fs-label; }
-	.superuser-button.ghost { font-size: $fs-kbd; gap: $s-1; }
-	.player-watch { max-width: 21%; color: $accent; }
 	.player-recordings { flex-wrap: wrap; gap: $s-2; padding: 0 $s-2 $s-1; }
 }
 
 .players.compact .player-profile, .player-profile.compact
 {
 	.player-header { gap: $s-1; }
-	.player-header .superuser-icon-button { width: 26px; height: 26px; }
 	.profile-portrait > .superuser-avatar.large { width: 40px; height: 40px; }
 	.player-header .avatar-glyph { width: 24px; height: 24px; font-size: 24px; }
 	.player-action-row { max-width: 146px; }
 	.profile-name { font-size: $fs-title; }
 	.player-line { gap: $s-1; }
-	.player-assignments .superuser-button { padding: 0 $s-1; }
 	.player-activity .activity-row .activity-actor { width: 15%; }
 	.player-activity .activity-row .tag-pill { max-width: 20%; }
-	.player-activity .player-watch { padding: 0 $s-1; }
 	.profile-graphs-row { gap: $s-2; }
 	.profile-graphs-row > .profile-card, .profile-graphs-row > .profile-right-col { flex-basis: 228px; }
-	.profile-card { padding: $s-1; }
 	.player-history .header-cell, .player-history .table-cell { padding: 0 $s-1; }
 }

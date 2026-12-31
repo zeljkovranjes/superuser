@@ -15,8 +15,8 @@
 	flex-shrink: 0;
 	height: 100px;
 	align-items: center;
-	padding: 0 $s-5;
-	gap: $s-4;
+	padding: $s-3;
+	gap: $s-3;
 	background-color: $bg-raised;
 	border: 1px solid $hairline;
 	border-radius: $radius;
@@ -47,12 +47,12 @@
 	.home-identity { flex-direction: column; gap: $s-2; flex-grow: 1; flex-basis: 0; min-width: 0; }
 	.home-line { align-items: center; gap: $s-2; min-width: 0; }
 	.home-name { font-size: 23px; font-weight: 700; max-width: 75%; color: $text-strong; }
-	.home-server { color: $text-2; font-size: $fs-kbd; padding-top: 4px; }
+	.home-server { color: $text-2; font-size: $fs-kbd; }
 	.home-location .superuser-icon { color: $accent; }
 	.home-map { font-size: $fs-label; color: $text; }
 	.home-map-id { max-width: 55%; gap: $s-1; }
 	.home-map-id .superuser-icon { width: 12px; height: 12px; font-size: $fs-kbd; }
-	.home-version.status-badge { background-color: $bg-dialog; color: $text-2; text-transform: none; }
+	.home-version.status-badge { text-transform: none; }
 }
 
 .home-population
@@ -65,7 +65,7 @@
 .home-columns
 {
 	flex-shrink: 0;
-	gap: $s-4;
+	gap: $s-3;
 	min-width: 0;
 	.home-utilities { width: 30%; }
 }
@@ -81,32 +81,7 @@
 
 .home-activity
 {
-	.ui-heading { min-height: $row; }
-	.ui-caption { color: $text-2; }
-	.superuser-button.ghost { font-size: $fs-kbd; gap: $s-1; }
 	.hidden { display: none; }
-}
-
-.home-heading
-{
-	align-items: center;
-	flex-shrink: 0;
-	min-height: 32px;
-	gap: $s-2;
-	margin-top: $s-3;
-	&:first-child { margin-top: 0; }
-
-	.home-heading-text
-	{
-		flex-grow: 1;
-		min-width: 0;
-		font-family: $font-body;
-		font-size: 16px;
-		font-weight: 600;
-		color: $text;
-	}
-	.home-more { flex-shrink: 0; }
-	.home-more.hidden { display: none; }
 }
 
 .home-activity, .home-reports, .home-reports-list
@@ -142,7 +117,7 @@
 	.home-problem-open { flex-shrink: 0; }
 }
 
-.home-reports.hidden { display: none; }
+.home-reports.hidden, .home-reports .hidden { display: none; }
 .home-reports-list .home-report
 {
 	&.staff-target { background-color: rgba( $tag-permissions, $status-fill ); }
@@ -159,12 +134,8 @@
 
 .home.compact, .home.short
 {
-	.home-scroll { gap: $s-2; }
-	.home-banner { height: 88px; padding: 0 $s-4; }
+	.home-banner { height: 88px; }
 	.home-name { font-size: 21px; }
-	.home-columns { gap: $s-3; }
-	.metric-cell { padding: $s-2; }
-	.metric-value { font-size: 16px; }
 }
 
 .home.compact

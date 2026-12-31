@@ -71,7 +71,7 @@ public sealed class SuperuserPlayerDetections : Sandbox.UI.Panel
 		var line = words.AddChild<Sandbox.UI.Panel>( "detection-line" );
 		var severity = Severity( flag, SuperuserMenuHostRows.Text( flag, "failed" ) != "" );
 		var badge = SuperuserStatusBadge.Add( line, severity, SuperuserMenuHostRows.Text( flag, "severityTone" ) );
-		badge.Tooltip = severity + "\n" + SuperuserLocale.Text( "Strikes" ) + ": " + SuperuserMenuHostRows.Float( flag, "strikes" );
+		badge.Tooltip = SuperuserLocale.Text( "Strikes" ) + ": " + SuperuserMenuHostRows.Float( flag, "strikes" );
 		var check = SuperuserLocale.Text( SuperuserMenuHostRows.Text( flag, "checkTitle" ) );
 		SuperuserText.Clip( line.AddChild( new Sandbox.UI.Label( check ) ) ).AddClass( "player-flag-check" );
 		var when = line.AddChild( new Sandbox.UI.Label( "" ) );
@@ -86,6 +86,6 @@ public sealed class SuperuserPlayerDetections : Sandbox.UI.Panel
 		var clip = SuperuserMenuHostRows.Text( flag, "clipId" );
 		if ( clip == "" || !SuperuserLogActions.CanWatch( this ) ) return;
 		System.Action watch = () => { SuperuserLogReplay.Watch( this, clip ); };
-		row.AddChild( new SuperuserButton( SuperuserLocale.Text( "Watch Clip" ), "secondary", watch ) ).AddClass( "player-watch" );
+		row.AddChild( new SuperuserButton( SuperuserLocale.Text( "Watch Clip" ), "secondary", watch ) ).AddClass( "ui-compact" );
 	}
 }

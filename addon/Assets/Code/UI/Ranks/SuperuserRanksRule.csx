@@ -7,7 +7,7 @@ public sealed class SuperuserRanksRule : Sandbox.UI.Panel
 	string _rank;
 	string _inherited;
 	int _version = -1;
-	SuperuserJellyRadio _radio;
+	SuperuserSegmented _segments;
 	SuperuserDropdown _choice;
 	SuperuserTextField _field;
 	SuperuserRanksList _list;
@@ -43,15 +43,8 @@ public sealed class SuperuserRanksRule : Sandbox.UI.Panel
 		AddChild( new Sandbox.UI.Label( source + ": " + SuperuserRanksGameplay.Display( inherited ), "ranks-note" ) );
 		if ( _inherited != "" )
 			AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Server" ) + ": " + SuperuserRanksGameplay.Display( setting.Value ), "ranks-note" ) );
-		if ( setting.Kind == "bool" )
-		{
-			_radio = AddChild( new SuperuserJellyRadio() );
-			var protection = setting.Key.StartsWith( "gameplay.protect_" );
-			_radio.Choices( new List<string> { "true", "false" }, new List<string> {
-				SuperuserLocale.Text( protection ? "On" : "Allow" ), SuperuserLocale.Text( protection ? "Off" : "Deny" ) }, value, false );
-		}
+		if ( setting.Kind == "bool" || ShortChoices( setting ) ) _segments = Segments( this, setting, value );
 		else if ( setting.Kind == "list" ) _list = AddChild( new SuperuserRanksList( setting, value ) );
-		else if ( ShortChoices( setting ) ) _radio = Radio( this, setting, value );
 		else if ( setting.Kind == "choice" )
 		{
 			_choice = AddChild( new SuperuserDropdown() );
@@ -109,7 +102,7 @@ public sealed class SuperuserRanksRule : Sandbox.UI.Panel
 	void Save()
 	{
 		if ( _list is not null && !_list.FinishEntry() ) return;
-		var value = _list is not null ? _list.Value : _radio is not null ? _radio.Value
+		var value = _list is not null ? _list.Value : _segments is not null ? _segments.Value
 			: _choice is not null ? _choice.Value : (_field.Text ?? "").Trim();
 		if ( value.Length > SuperuserTokenizer.MaximumTokenLength )
 		{
@@ -154,13 +147,18 @@ public sealed class SuperuserRanksRule : Sandbox.UI.Panel
 		return length <= 24;
 	}
 
-	public static SuperuserJellyRadio Radio( Sandbox.UI.Panel parent, SuperuserMenuSetting setting, string value )
+	public static SuperuserSegmented Segments( Sandbox.UI.Panel parent, SuperuserMenuSetting setting, string value )
 	{
-		var labels = new List<string>();
-		foreach ( var choice in setting.Choices ) labels.Add( SuperuserLocale.Text( choice ) );
-		var radio = parent.AddChild( new SuperuserJellyRadio() );
-		radio.Choices( setting.Choices, labels, value, false );
-		return radio;
+		var choices = parent.AddChild( new SuperuserSegmented() );
+		if ( setting.Kind == "bool" )
+		{
+			var protection = setting.Key.StartsWith( "gameplay.protect_" );
+			choices.Add( "true", SuperuserLocale.Text( protection ? "On" : "Allow" ), "", "" );
+			choices.Add( "false", SuperuserLocale.Text( protection ? "Off" : "Deny" ), "", "" );
+		}
+		else foreach ( var choice in setting.Choices ) choices.Add( choice, SuperuserLocale.Text( choice ), "", "" );
+		choices.Set( value, false );
+		return choices;
 	}
 }
 
@@ -178,7 +176,7 @@ public sealed class SuperuserRankRuleRow : Sandbox.UI.Panel
 	bool _unlimited;
 	SuperuserButton _source;
 	SuperuserStepper _stepper;
-	SuperuserJellyRadio _radio;
+	SuperuserSegmented _segments;
 	SuperuserTextField _field;
 	SuperuserButton _list;
 	float _movedAt = -1f;
@@ -202,7 +200,6 @@ public sealed class SuperuserRankRuleRow : Sandbox.UI.Panel
 		_item.Row = row;
 		_item.Setting = setting;
 		var label = row.GetChild( 0, false );
-		label.Tooltip = "";
 		var name = label.GetChild( 0, false );
 		var heading = label.AddChild<Sandbox.UI.Panel>( "rule-heading" );
 		name.Parent = heading;
@@ -223,11 +220,11 @@ public sealed class SuperuserRankRuleRow : Sandbox.UI.Panel
 		row.ResetWith = reset;
 		AddClass( "setting-keeper" );
 		SUNetGate.Over( row, context.Data, "set" );
-		if ( setting.Kind == "bool" )
+		if ( setting.Kind == "bool" || SuperuserRanksRule.ShortChoices( setting ) )
 		{
-			var toggle = row.AddToggle();
-			System.Action<bool> flip = on => { Send( on ? "true" : "false" ); };
-			toggle.Changed = flip;
+			_segments = SuperuserRanksRule.Segments( this, setting, setting.Value );
+			System.Action<string> choose = value => { _segments.Set( _value, false ); Send( value ); };
+			_segments.Changed = choose;
 		}
 		else if ( setting.Kind == "integer" )
 		{
@@ -246,13 +243,6 @@ public sealed class SuperuserRankRuleRow : Sandbox.UI.Panel
 			slider.Decimals = setting.Step > 0f && setting.Step < 0.01f ? 3 : 2;
 			System.Action<float> moved = number => { _movedAt = RealTime.Now; };
 			slider.Changed = moved;
-		}
-		else if ( SuperuserRanksRule.ShortChoices( setting ) )
-		{
-			AddClass( "rule-radio" );
-			_radio = SuperuserRanksRule.Radio( this, setting, setting.Value );
-			System.Action<string> choose = value => { Send( value ); };
-			_radio.Changed = choose;
 		}
 		else if ( setting.Kind == "choice" )
 		{
@@ -304,7 +294,6 @@ public sealed class SuperuserRankRuleRow : Sandbox.UI.Panel
 			+ value + " " + SuperuserRanksGameplay.Display( value )).ToLowerInvariant();
 		var fallback = SuperuserRanksGameplay.ValueAt( setting, _inherited );
 		var row = _item.Row;
-		if ( row.Toggle is not null ) row.Toggle.Default = fallback == "true";
 		if ( row.Dropdown is not null ) row.Dropdown.Default = fallback;
 		if ( _stepper is not null ) _stepper.Default = SuperuserArgumentParser.ReadInteger( fallback );
 		var movedDefault = false;
@@ -336,10 +325,9 @@ public sealed class SuperuserRankRuleRow : Sandbox.UI.Panel
 		_movedAt = -1f;
 		_updated = false;
 		var row = _item.Row;
-		if ( row.Toggle is not null ) row.Toggle.Set( _value == "true", false );
-		else if ( row.Slider is not null ) row.Slider.Set( (float)SuperuserArgumentParser.ReadNumber( _value ), false );
+		if ( row.Slider is not null ) row.Slider.Set( (float)SuperuserArgumentParser.ReadNumber( _value ), false );
 		else if ( row.Dropdown is not null ) row.Dropdown.Set( _value, false );
-		else if ( _radio is not null ) _radio.Set( _value, false );
+		else if ( _segments is not null ) _segments.Set( _value, false );
 		else if ( _stepper is not null ) _stepper.Set( SuperuserArgumentParser.ReadInteger( _value ), false );
 		else if ( _list is not null ) _list.Text = SuperuserRanksGameplay.Display( _value );
 		else _field.Text = _value;

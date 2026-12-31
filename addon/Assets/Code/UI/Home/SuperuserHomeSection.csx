@@ -122,7 +122,7 @@ public sealed class SuperuserHomeSection : SuperuserMenuSection
 		{
 			_map.Text = id == "" ? SuperuserLocale.Text( "Unknown" ) : TitleOf( id );
 			_mapId.Text = id;
-			_mapId.Tooltip = SuperuserLocale.Text( "Copy map ID" ) + ": " + id;
+			_mapId.Tooltip = SuperuserLocale.Text( "Copy map ID" );
 			_mapId.SetClass( "hidden", id == "" );
 		}
 		_version.Set( "Superuser " + (server.Version != "" ? server.Version : SuperuserLocale.Text( "Unknown" )), "muted" );

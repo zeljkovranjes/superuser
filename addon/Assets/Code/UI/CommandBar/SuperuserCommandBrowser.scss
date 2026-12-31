@@ -15,22 +15,16 @@
 	flex-grow: 1;
 	min-height: 0;
 	gap: $s-3;
-	.superuser-search-field { height: $bar-h; padding: 0 $s-3; }
-	.superuser-search { min-width: 0; flex-shrink: 1; background-color: transparent; outline: none; padding: 0; }
 	.directory-count { font-family: $font-ui; color: $text-2; font-size: $fs-label; flex-shrink: 0; }
 	.directory-content { flex-direction: row; flex-grow: 1; flex-basis: 0; min-height: 0; gap: $s-3; }
 	.directory-list, .directory-detail { flex-direction: column; min-width: 0; min-height: 0; }
 	.directory-list { width: 34%; flex-shrink: 0; gap: 2px; padding-right: $s-1; }
-	.directory-detail { flex-grow: 1; flex-basis: 0; padding: $s-4; border-radius: $radius; background-color: $bg-raised; gap: $s-3; }
+	.directory-detail { flex-grow: 1; flex-basis: 0; }
 	.directory-head, .directory-command, .directory-zone { flex-direction: row; align-items: center; flex-shrink: 0; gap: $s-2; }
 	.directory-command
 	{
-		height: $row;
-		padding: 0 $s-2;
-		border-radius: $radius-sm;
-		cursor: pointer;
 		.superuser-icon { opacity: 0; }
-		.directory-name { color: $text-2; }
+		.directory-name { text-align: left; color: $text-2; }
 		&:hover { background-color: $row-hover; }
 		&.selected { background-color: $bg-selected; .superuser-icon { color: $accent; } }
 		&.selected:hover { background-color: $row-selected-hover; }
@@ -43,10 +37,9 @@
 	.directory-argument { flex-direction: column; flex-shrink: 0; gap: $s-1; padding-top: $s-2; }
 	.directory-argument .directory-name { font-weight: 700; }
 	.directory-argument .directory-description { color: $text-2; }
-	.directory-empty { padding: $s-4 $s-2; color: $text-2; font-size: $fs-body; white-space: normal; }
 	.directory-zone { padding: $s-2 $s-2 $s-2 $s-3; border-radius: $radius; background-color: $tone-alt; }
 	.directory-zone:hover { background-color: $row-hover; }
 	.directory-words { flex-direction: column; flex-grow: 1; flex-shrink: 1; min-width: 0; gap: $s-1; }
-	.directory-color { width: $icon; height: $icon; border-radius: $radius-sm; margin-right: $s-1; flex-shrink: 0; }
+	.directory-color { width: $icon; height: $icon; border-radius: $radius-compact; margin-right: $s-1; flex-shrink: 0; }
 }
 .command-directory.areas .directory-list { width: 100%; gap: $s-1; }

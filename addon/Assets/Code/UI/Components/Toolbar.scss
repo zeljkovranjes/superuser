@@ -60,7 +60,7 @@
 			flex-basis: auto;
 			flex-grow: 0;
 			flex-shrink: 1;
-			padding: 0 10px;
+			padding: 0 $s-2;
 			border-radius: 0;
 			&, &:hover, &:active, &.active { background-color: transparent; }
 			.cell-label { font-weight: 500; color: $text-2; }
@@ -70,11 +70,22 @@
 	}
 }
 
-.compact .ui-tabs .superuser-segmented.tabs
+.compact .ui-tabs .superuser-segmented.tabs, .ui-tabs .superuser-segmented.tabs.dense
 {
 	gap: 0;
 	.cell { padding: 0 $s-1; }
 	.cell .cell-label { font-size: $fs-kbd; }
+}
+
+// Keep the leading search the same width even when a toolbar has no other actions.
+.superuser-field.ui-page-search
+{
+	width: 276px;
+	max-width: 100%;
+	min-width: 0;
+	flex-shrink: 1;
+	font-size: $fs-kbd;
+	.placeholder { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 }
 
 .superuser-search-field.superuser-compact-search
@@ -98,18 +109,13 @@
 
 .superuser-button.superuser-filter-chip
 {
-	height: 26px;
-	padding: 0 10px;
-	border-radius: $radius-compact;
 	background-color: $tone-subtle;
 	border: 1px solid $chip-edge;
 	color: $text-2;
-	font-size: $fs-kbd;
 	.button-label, &:active .button-label { transform: none; transition: none; }
 	&.removable
 	{
 		// The close glyph has a quarter-em of blank space on each side.
-		padding: 0 $s-1 0 $s-2;
 		gap: $s-1;
 		.superuser-icon { width: $icon; height: $icon; font-size: $icon; color: $accent; }
 	}
@@ -151,14 +157,10 @@
 		.superuser-field { font-family: $font-ui; font-size: $fs-kbd; }
 		.superuser-button
 		{
-			height: $row;
 			min-width: 116px;
 			max-width: 44%;
-			border-radius: $radius-compact;
-			font-size: $fs-label;
-			gap: $s-1;
 			&.hidden { display: none; }
-			.superuser-icon { color: $text-2; margin-bottom: 1px; }
+			.superuser-icon { color: $text-2; }
 			&:hover .superuser-icon, &:focus .superuser-icon { color: $text; }
 		}
 	}

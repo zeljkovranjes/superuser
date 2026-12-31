@@ -92,7 +92,7 @@ public sealed class SuperuserModulesSection : SuperuserMenuSection
 
 		var bar = list.AddChild<Sandbox.UI.Panel>( "players-bar" );
 		_search = SuperuserSearchInput.Plain( bar, SuperuserLocale.Text( "Module, author or command" ), "", SuperuserMenuQuery.MostSearch );
-		_search.AddClass( "players-search" );
+		_search.AddClass( "ui-page-search" );
 		System.Func<string, bool> enter = key =>
 		{
 			if ( key != "enter" && key != "pad_enter" ) return false;
@@ -111,7 +111,7 @@ public sealed class SuperuserModulesSection : SuperuserMenuSection
 		_external = SuperuserFilterChip.Add( bar, SuperuserLocale.Text( "Steam Workshop" ), SuperuserLocale.Text( SuperuserAddonMark.Explained ), external );
 		_configured = SuperuserFilterChip.Add( bar, SuperuserLocale.Text( "Has Settings" ), "", configured );
 		System.Action clear = Clear;
-		_clear = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Clear filters" ), "ghost module-link hidden", clear ) );
+		_clear = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Clear filters" ), "ghost ui-compact hidden", clear ) );
 
 		var table = list.AddChild<Sandbox.UI.Panel>( "superuser-table dense modules-table" );
 		var header = table.AddChild<Sandbox.UI.Panel>( "table-header" );
@@ -122,7 +122,7 @@ public sealed class SuperuserModulesSection : SuperuserMenuSection
 		Header( header, "On", "modules-switch" );
 		_rowsPanel = table.AddChild<Sandbox.UI.Panel>( "table-body superuser-scroll" );
 		_empty = SuperuserEmptyState.Add( _rowsPanel, "" );
-		_reset = SuperuserEmptyState.Action( _rowsPanel, SuperuserLocale.Text( "Clear filters" ), clear );
+		_reset = SuperuserEmptyState.Action( _empty, SuperuserLocale.Text( "Clear filters" ), clear );
 		_pager = table.AddChild( new SuperuserPager() );
 		System.Action<int> turn = Ask;
 		_pager.Changed = turn;

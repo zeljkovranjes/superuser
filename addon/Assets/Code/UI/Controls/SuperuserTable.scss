@@ -22,15 +22,14 @@ $table-grow-share: 160px;
 		height: $row;
 		overflow: hidden;
 		background-color: $bg-raised;
-		border-radius: $radius-sm;
-		margin-bottom: $s-1;
+		border-radius: $radius-compact;
 	}
 
 	.header-cell
 	{
 		flex-direction: row;
 		align-items: center;
-		gap: 4px;
+		gap: $s-1;
 		min-width: 0;
 		padding: 0 8px;
 		overflow: hidden;
@@ -66,15 +65,6 @@ $table-grow-share: 160px;
 
 	// Rows scroll under the header when the page doesn't fit; the pager stays below them
 	.table-body { flex-direction: column; flex-grow: 1; flex-shrink: 1; min-height: 0; overflow-y: scroll; }
-	// Empty captions can have extra top padding; a spinner belongs at the exact midpoint.
-	.table-body > .status-mark.ui-empty.lattice-busy { padding: 0; }
-	.table-body > .status-mark.ui-empty
-	{
-		flex-direction: column;
-		gap: $s-2;
-		.table-empty-icon { width: $row; height: $row; font-size: $row; color: $text-quiet; }
-		.table-empty-hint { font-size: $fs-label; font-weight: 400; color: $text-2; }
-	}
 
 	.table-row
 	{
@@ -83,7 +73,7 @@ $table-grow-share: 160px;
 		align-items: center;
 		flex-shrink: 0;
 		height: $row;
-		border-radius: $radius-sm;
+		border-radius: $radius-compact;
 		cursor: pointer;
 		transition: background-color $t-hover $ease-out;
 
@@ -141,7 +131,7 @@ $table-grow-share: 160px;
 	{
 		flex-direction: row;
 		align-items: center;
-		gap: 6px;
+		gap: $s-1;
 
 		.state-icon { width: 14px; height: 14px; font-size: 14px; color: $text-2; }
 		.state-icon.hidden { display: none; }
@@ -164,7 +154,7 @@ $table-grow-share: 160px;
 			.table-cell { font-variant-numeric: tabular-nums; }
 			.player-name { font-size: $fs-label; color: $text-strong; }
 		}
-		.player-cell { gap: 6px; }
+		.player-cell { gap: $s-1; }
 	}
 
 	// A shared track selector sizes headers and body cells alike. Only the text tracks give way.
@@ -174,8 +164,7 @@ $table-grow-share: 160px;
 		min-width: 0;
 		.grow { min-width: 0; }
 		.table-body { flex-basis: 0; }
-		&.host-page { padding-bottom: $s-2; }
 	}
 
-	> .superuser-pager { margin-top: 4px; }
+	> .superuser-pager { margin-top: $s-2; }
 }

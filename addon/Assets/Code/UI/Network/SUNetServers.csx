@@ -152,7 +152,7 @@ public sealed class SUNetServerRow : Sandbox.UI.Panel
 		_players = AddChild( new Sandbox.UI.Label( "", "net-cell net-players" ) );
 		_sync = AddChild( new Sandbox.UI.Label( "", "net-cell net-last-sync" ) );
 		_count = AddChild( new Sandbox.UI.Label( "", "net-cell net-punishments" ) );
-		var tools = AddChild<Sandbox.UI.Panel>( "net-cell net-tools" );
+		var tools = AddChild<Sandbox.UI.Panel>( "net-cell net-tools ui-compact-actions" );
 		System.Action look = () => { _tab.Look( _id ); };
 		_look = SUNetWords.Button( tools, "Inspect", "ghost", look );
 		System.Action manage = () => { _tab.Manage( _id ); };

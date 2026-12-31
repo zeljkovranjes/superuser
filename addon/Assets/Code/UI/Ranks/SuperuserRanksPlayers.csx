@@ -44,7 +44,7 @@ public sealed class SuperuserRanksPlayers : Sandbox.UI.Panel
 		_directory = AddChild<Sandbox.UI.Panel>( "ranks-directory" );
 		var bar = _directory.AddChild<Sandbox.UI.Panel>( "ranks-toolbar" );
 		_search = SuperuserSearchInput.Plain( bar, SuperuserLocale.Text( "Search saved players" ), "", 64 );
-		_search.AddClass( "ranks-member-search" );
+		_search.AddClass( "ui-page-search" );
 		_find = bar.AddChild( new SuperuserUserPicker( SuperuserLocale.Text( "Online player or Steam ID" ) ) );
 		_find.AddClass( "ranks-find" );
 		System.Action<string> asked = text => { if ( Allowed() ) _find.Show( text, Online( _context.Data, text ), "" ); };

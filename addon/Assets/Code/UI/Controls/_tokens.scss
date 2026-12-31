@@ -7,9 +7,9 @@
 //   SuperuserMetricStrip and SuperuserAttentionStrip share the compact dashboard layout. Never use decorative status dots.
 //   ui-nav > ui-tabs > SuperuserSegmented.tabs and SuperuserTable.dense share navigation and row rhythm.
 
-// Type: Gothic A1 for UI labels, headings and body text; Roboto Mono for the SUPERUSER wordmark, numbers, keys and code; Superuser CJK for CJK locales
-$font-ui: "Roboto Mono";
-$font-body: "Gothic A1"; // our copy draws "…" on the baseline: the original has it at half height, as in Korean text
+// Type: Superuser Sans for UI labels, headings and body text; Superuser Mono for the SUPERUSER wordmark, numbers, keys and code; Superuser CJK for CJK locales
+$font-ui: "Superuser Mono";
+$font-body: "Superuser Sans"; // Tools/SuperuserTextFont: Gothic A1 and Roboto Mono with their capitals in the middle of the line. Never nudge a label up or down.
 $font-cjk: "Superuser CJK";
 $font-icons: "Superuser Icons"; // our icon glyphs (SuperuserIcons): font-size is the icon's size
 $fs-section: 10px;

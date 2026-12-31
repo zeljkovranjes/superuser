@@ -16,22 +16,6 @@
 		color: $red-text;
 		background-color: rgba( $red, $status-fill );
 	}
-	.superuser-button.ghost.module-link
-	{
-		align-items: center;
-		justify-content: center;
-		gap: $s-1;
-		padding: 0 $s-1;
-		height: $row-nav;
-		font-size: $fs-kbd;
-		color: $text-2;
-		transition: color $t-hover $ease-out;
-		&, &:hover, &:focus, &:active { background-color: transparent; }
-		&:hover, &:focus { color: $text-strong; }
-		&:active { color: $accent; }
-		.button-label, &:active .button-label { transform: none; }
-		.superuser-icon { width: $fs-label; height: $fs-label; font-size: $fs-label; }
-	}
 	.modules-list .modules-table.dense
 	{
 		.table-header, .table-row { padding-right: 0; }
@@ -47,7 +31,6 @@
 			flex-basis: 172px;
 			align-self: stretch;
 			align-items: center;
-			padding-top: 2px;
 		}
 		.modules-origin { flex-grow: 1; flex-basis: 150px; }
 		.modules-added { width: 21%; min-width: 158px; max-width: 250px; flex-shrink: 0; }
@@ -65,14 +48,12 @@
 		.modules-author { font-family: $font-body; color: $text-time; }
 		.modules-footprint { font-family: $font-ui; color: $text-soft; font-variant-numeric: tabular-nums; }
 		.modules-origin .tag-pill { pointer-events: none; flex-shrink: 0; }
-		.ui-empty { padding: $s-5 $s-2 $s-2; }
 		.ui-empty.error { color: $red-text; }
 	}
 	&.modules-read-only .modules-table .modules-switch { display: none; }
 	&.compact
 	{
-		.players-drawer > .player-profile { min-width: 0; width: 100%; padding: $s-3; }
-		.modules-list .players-search { width: 216px; }
+		.players-drawer > .player-profile { min-width: 0; width: 100%; }
 		.modules-list .modules-table.dense
 		{
 			.modules-author { display: none; }

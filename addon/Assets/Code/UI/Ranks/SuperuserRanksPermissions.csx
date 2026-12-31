@@ -28,7 +28,6 @@ public sealed class SuperuserRanksPermissions : Sandbox.UI.Panel
 		_toolbar = _scroll.AddChild<Sandbox.UI.Panel>( "ranks-toolbar" );
 		_search = SuperuserRanksUi.Search( _toolbar, SuperuserLocale.Text( "Search permissions" ) );
 		_scope = _toolbar.AddChild( new SuperuserSegmented() );
-		_scope.AddClass( "ranks-scope" );
 		_scope.Add( "permissions", SuperuserLocale.Text( "All" ), "", "" );
 		_scope.Add( "granted", SuperuserLocale.Text( "Granted" ), "", "" );
 		_scope.Set( "permissions", false );
@@ -183,7 +182,7 @@ public sealed class SuperuserRanksPermissions : Sandbox.UI.Panel
 			{
 				if ( previous is null || previous.Module != permission.Module || previous.Category != permission.Category )
 				{
-					card = _cards.AddChild<Sandbox.UI.Panel>( "rank-permission-card" );
+					card = _cards.AddChild<Sandbox.UI.Panel>( "rank-permission-card ui-row-group" );
 					SuperuserSectionHeader.Add( card, Group( permission ) );
 				}
 				var row = card.AddChild( new SuperuserRanksPermissionRow( _context, _rank.Id, permission ) );
@@ -215,7 +214,7 @@ public sealed class SuperuserRanksPermissionRow : Sandbox.UI.Panel
 	string _direct = "";
 	string _source = "";
 	string _inherited = "";
-	SuperuserJellyRadio _choice;
+	SuperuserSegmented _choice;
 	Sandbox.UI.Panel _words;
 	Sandbox.UI.Panel _origin;
 	Sandbox.UI.Label _via;
@@ -244,10 +243,10 @@ public sealed class SuperuserRanksPermissionRow : Sandbox.UI.Panel
 			System.Action reveal = () => { details.SetClass( "hidden", !details.HasClass( "hidden" ) ); };
 			line.AddChild( new SuperuserIconButton( "help", SuperuserLocale.Text( "Description" ), "", reveal ) );
 		}
-		_choice = line.AddChild( new SuperuserJellyRadio() );
-		_choice.AddClass( "permission-choice" );
-		_choice.Choices( new List<string> { "allow", "deny", "unset" },
-			new List<string> { SuperuserLocale.Text( "Allow" ), SuperuserLocale.Text( "Deny" ), SuperuserLocale.Text( "Clear" ) }, "unset", false );
+		_choice = line.AddChild( new SuperuserSegmented() );
+		_choice.Add( "allow", SuperuserLocale.Text( "Allow" ), "", "" );
+		_choice.Add( "deny", SuperuserLocale.Text( "Deny" ), "", "" );
+		_choice.Add( "unset", SuperuserLocale.Text( "Clear" ), "", "" );
 		System.Action<string> change = how => { Set( how ); };
 		_choice.Changed = change;
 		SUNetGate.Over( _choice, context.Data, "group" );

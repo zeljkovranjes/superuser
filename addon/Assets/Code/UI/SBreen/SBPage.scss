@@ -21,7 +21,7 @@
 	.md-task .superuser-icon { font-size: $fs-kbd; color: $status-ok-soft; }
 	.md-quote { border-left: 2px solid $status-info; }
 	.md-fence, .md-table, .md-details, .md-picture { flex-direction: column; flex-shrink: 0; width: 100%; min-width: 0; }
-	.md-fence { background-color: $bg-recessed; border: 1px solid $hairline; border-radius: $radius-popover; padding: $s-2; }
+	.md-fence { background-color: $bg-recessed; border: 1px solid $hairline; border-radius: $radius; padding: $s-2; }
 	.md-language { font-family: $font-ui; font-size: $fs-kbd; color: $text-2; white-space: nowrap; text-overflow: ellipsis; }
 	.md-fence .sb-code { padding: 0; background-color: transparent; }
 	.md-summary { cursor: pointer; pointer-events: all; gap: $s-1; &:hover { background-color: $tone-hover; } }
@@ -32,7 +32,7 @@
 	.md-head { background-color: $tone-active; }
 	.md-cell { flex-basis: 0; flex-grow: 1; min-width: 76px; padding: $s-2; border-right: 1px solid $hairline; &:last-child { border-right: 0; } }
 	.md-image-action { max-width: 100%; white-space: normal; word-break: break-word; font-size: $fs-label; }
-	.md-picture-crop { position: relative; height: 220px; width: 100%; flex-shrink: 0; overflow: hidden; border-radius: $radius-popover; }
+	.md-picture-crop { position: relative; height: 220px; width: 100%; flex-shrink: 0; overflow: hidden; border-radius: $radius; }
 	.md-picture-crop.animated { width: 240px; max-width: 100%; height: auto; aspect-ratio: 1.333333; }
 	.md-picture-surface { width: 100%; height: 100%; background-size: contain; background-position: center; background-repeat: no-repeat; }
 	.md-picture-surface.atlas { position: absolute; left: 0; top: 0; width: 400%; height: 400%; background-size: 100% 100%; }
@@ -42,7 +42,7 @@
 	.sb-h1 .sb-word-gap { margin-left: 6px; }
 	.sb-h2 .sb-copy { font-size: 18px; }
 	.sb-h3 .sb-copy { font-size: $fs-title; }
-	.sb-note, .sb-site, .sb-tools { background-color: $tone-subtle; border: 1px solid $hairline; border-radius: $radius-popover; padding: $s-2; gap: $s-1; }
+	.sb-note, .sb-site, .sb-tools { background-color: $tone-subtle; border: 1px solid $hairline; border-radius: $radius; padding: $s-2; gap: $s-1; }
 	.sb-site { flex-direction: column; align-items: flex-start; gap: $s-2; }
 	.sb-site-actions { flex-wrap: wrap; align-items: center; gap: $s-2; }
 	.sb-site-link { color: $status-info; text-decoration: underline; }
@@ -71,7 +71,7 @@
 	flex-basis: 0;
 	padding: 0 $s-3 $s-3;
 	> .sb-page { flex-grow: 0; flex-shrink: 0; }
-	.sb-page-content { padding: 0; overflow: visible; }
+	.sb-page-content { overflow: visible; }
 	.sb-inline-window { width: 100%; max-width: 100%; flex-shrink: 0; }
 	.sb-inline-window .modal-body { overflow: visible; padding: $s-3; }
 	.sb-passive, .sb-passive *, .sb-inline-window .modal-close, .superuser-button { pointer-events: none; }
@@ -102,10 +102,9 @@
 		flex-shrink: 1;
 		min-height: 0;
 		gap: $s-3;
-		padding: $s-4;
+		> .ui-heading > .superuser-clip { flex-grow: 1; color: $text; }
 		> .ui-heading > .ui-caption { flex-grow: 0; color: $text-2; }
 	}
-	.sb-title { flex-grow: 1; font-size: $fs-title; font-weight: 600; color: $text-strong; }
 	.sb-layout-session
 	{
 		flex-direction: column;
@@ -130,10 +129,6 @@
 	}
 	.sb-card
 	{
-		padding: $s-3; gap: $s-3;
-		border-radius: $radius;
-		background-color: $bg-raised;
-		border: 1px solid $hairline;
 		> .ui-heading { color: $text-2; }
 		&.sb-rule { background-color: rgba( $accent, $tag-fill ); border-color: rgba( $accent, $tag-edge ); color: $accent; }
 		&.sb-ok { background-color: rgba( $green, $tag-fill ); border-color: rgba( $green, $tag-edge ); color: $green; }
@@ -141,7 +136,6 @@
 		&.sb-warn { background-color: rgba( $amber, $tag-fill ); border-color: rgba( $amber, $tag-edge ); color: $amber; }
 		&.sb-error { background-color: rgba( $red, $tag-fill ); border-color: rgba( $red, $tag-edge ); color: $red-text; }
 	}
-	.sb-callout { gap: $s-1; }
 	.sb-callout-title { font-size: $fs-label; font-weight: 700; }
 	.sb-copy { white-space: pre-line; font-size: $fs-body; color: $text-soft; line-height: 20px; }
 	.sb-divider { height: 1px; width: 100%; flex-shrink: 0; background-color: $hairline; }
@@ -158,6 +152,7 @@
 		flex-grow: 0;
 		flex-shrink: 0;
 		gap: $s-3;
+		> .ui-heading > .superuser-clip { flex-grow: 1; color: $text; }
 		> .ui-heading > .ui-caption { flex-grow: 0; color: $text-2; }
 	}
 	.sb-table-scroll { flex-direction: column; min-width: 0; flex-shrink: 0; overflow-x: scroll; }
@@ -169,8 +164,6 @@
 		.command-field { align-items: center; min-width: 0; gap: $s-2; flex-wrap: wrap; }
 		.command-field .superuser-user-picker, .command-field .superuser-field { flex-grow: 1; flex-basis: 90px; min-width: 0; }
 		.command-presets { flex-grow: 1; flex-basis: 168px; min-width: 148px; }
-		.command-presets .cell { padding: 0 $s-1; }
-		.command-presets .cell-label { font-size: $fs-kbd; }
 		.waiting { border-color: $accent; }
 	}
 	.sb-panel-error { color: $red-text; font-size: $fs-label; line-height: 18px; white-space: normal; }
@@ -208,19 +201,33 @@
 	.sb-ink-warn { background-color: $amber; }
 	.sb-ink-error { background-color: $red; }
 	.sb-ink-muted { background-color: $text-2; }
-	// Carry free vertical space through the tab and list wrappers to their loading state.
-	.sb-page-content > .sb-tabs, .sb-tabs > .sb-stack,
-	.sb-page-content > .sb-live-table, .sb-tabs > .sb-stack > .sb-live-table,
-	.sb-page-content > .sb-records, .sb-records > .sb-stack { flex-grow: 1; }
-	.sb-tabs > .ui-nav { min-width: 0; gap: $s-1; }
+	// A leading summary sizes to its content. The last list or tab set takes the rest,
+	// so it can scroll rows independently of its toolbar and pager.
+	.sb-workspace > .sb-workspace { flex-grow: 1; }
+	.sb-workspace > .sb-tab-host, .sb-workspace > .sb-tabs, .sb-tabs > .sb-workspace,
+	.sb-workspace > .sb-live-table:last-child, .sb-workspace > .sb-records, .sb-records > .sb-stack,
+	.sb-workspace > .sb-panel-table, .sb-workspace > .sb-panel-table > .sb-table-scroll,
+	.sb-workspace > .sb-panel-table > .sb-table-scroll > .sb-table,
+	.sb-workspace > .sb-zone-map:last-child
+	{
+		flex-grow: 1;
+		flex-shrink: 1;
+		flex-basis: 0;
+		min-height: 0;
+	}
+	// A short popout scrolls the page rather than squeezing a whole list out of view.
+.sb-workspace > .sb-tab-host, .sb-workspace > .sb-tabs, .sb-workspace > .sb-records,
+.sb-workspace > .sb-panel-table, .sb-workspace > .sb-live-table:last-child,
+.sb-workspace > .sb-zone-map:last-child { min-height: 200px; }
+.sb-tabs > .ui-nav { min-width: 0; }
+	.sb-source { margin-left: auto; max-width: 32%; overflow: hidden; }
 	.sb-tabs > .ui-nav .cell { min-width: 0; }
 	.sb-stack > .superuser-button, .sb-stack > .status-badge { align-self: flex-start; }
-	.superuser-button.tag-pill { gap: $s-1; }
 	.tag-pill .superuser-icon { width: 12px; height: 12px; font-size: $fs-kbd; }
 	.sb-colors { min-height: $row; }
 	.sb-token.superuser-button
 	{
-		width: 22px; height: 22px; padding: 0; border: 1px solid $control-edge; border-radius: $radius-sm;
+		width: 22px; height: 22px; padding: 0; border: 1px solid $control-edge; border-radius: $radius-compact;
 		&.sb-accent { color: $accent; background-color: $accent; }
 		&.sb-ok { color: $green; background-color: $green; }
 		&.sb-info { color: $status-info; background-color: $status-info; }
@@ -251,18 +258,14 @@
 	> .ui-nav
 	{
 		min-width: 0;
-		height: $row;
-		gap: $s-1;
 		> .ui-tabs { min-width: 0; flex-shrink: 1; overflow: hidden; }
 		> .superuser-dropdown
 		{
 			width: 152px;
 			min-width: 0;
 			max-width: 34%;
-			> .field { height: 26px; padding: 0 $s-2; }
-			.text { font-size: $fs-kbd; }
 		}
-		> .superuser-button { height: 26px; max-width: 28%; font-size: $fs-kbd; color: $text-2; }
+		> .superuser-button { max-width: 28%; }
 	}
 
 	// The page's own superuser-scroll moves; navigation and Close stay in reach.
@@ -287,9 +290,10 @@
 		padding: $s-3;
 		border-radius: $radius;
 		background-color: $bg-raised;
+		> .ui-heading > .superuser-clip { flex-grow: 1; color: $text; }
 		> .ui-heading > .ui-caption { flex-grow: 0; max-width: 40%; color: $text-2; }
 		> .sb-page { flex-grow: 0; flex-shrink: 0; }
-		> .sb-page > .sb-page-content { padding: 0; overflow: visible; }
+		> .sb-page > .sb-page-content { overflow: visible; }
 	}
 }
 

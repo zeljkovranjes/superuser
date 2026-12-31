@@ -69,7 +69,7 @@ public static class SBPageActions
 				{
 					var badge = SuperuserStatusBadge.Add( badges, text, Tone( view.Arg( "tone", 1, "" ) ) );
 					badge.SetChildIndex( SuperuserIcons.Add( badge, "module" ), 0 );
-					badge.Tooltip = view.Module + ": " + text;
+					badge.Tooltip = view.Module;
 				}
 			}
 			if ( !head.Online || view.Kind != "ui.playerAction" || !view.Targets.Contains( head.SteamId ) || Resolve( data, view ) is null ) continue;

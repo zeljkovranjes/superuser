@@ -28,9 +28,8 @@ public sealed class SuperuserHomeReports : Sandbox.UI.Panel
 		AddClass( "home-reports" );
 		AddClass( "hidden" );
 		_query.List = "reports";
-		var header = AddChild<Sandbox.UI.Panel>( "home-heading" );
-		_heading = header.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Open reports" ) ) );
-		_heading.AddClass( "home-heading-text" );
+		var header = SuperuserSectionHeader.Add( this, SuperuserLocale.Text( "Open reports" ) );
+		_heading = header.GetChild( 0, false ) as Sandbox.UI.Label;
 		_rows = AddChild<Sandbox.UI.Panel>( "home-reports-list superuser-scroll" );
 		_pager = AddChild( new SuperuserPager() );
 		System.Action<int> turned = Turn;
@@ -44,7 +43,7 @@ public sealed class SuperuserHomeReports : Sandbox.UI.Panel
 		_rows.RemoveClass( "superuser-scroll" );
 		System.Action open = () => { SuperuserMenuSections.Go( this, "reports", "" ); };
 		_all = _heading.Parent.AddChild( new SuperuserButton( SuperuserLocale.Text( "View all" ), "ghost", open ) );
-		_all.AddClass( "home-more" );
+		_all.AddClass( "ui-compact" );
 	}
 
 	/// <summary>Brings the queue back to page 1 and forces a redraw on the next refresh.</summary>
@@ -145,6 +144,7 @@ public sealed class SuperuserHomeReports : Sandbox.UI.Panel
 		if ( canView && (report.TargetSteamId ?? "") != "" )
 		{
 			avatar.AddClass( "clickable" );
+			avatar.Tooltip = SuperuserLocale.Text( "Open player profile" );
 			LinkClick( avatar, report.TargetSteamId );
 		}
 
@@ -212,8 +212,6 @@ public sealed class SuperuserHomeReports : Sandbox.UI.Panel
 	void LinkClick( Sandbox.UI.Panel panel, string steamId )
 	{
 		var target = steamId;
-		panel.TooltipClass = "superuser-tooltip";
-		panel.Tooltip = SuperuserLocale.Text( "Open player profile" );
 		System.Action open = () => { SuperuserMenuSections.PlayerWindow( this, target ); };
 		panel.AddEventListener( "onclick", open );
 	}

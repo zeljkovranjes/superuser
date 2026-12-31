@@ -63,7 +63,7 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 		_preferred = SuperuserUiMemory.Get( CategoryKey, Local );
 		var bar = body.AddChild<Sandbox.UI.Panel>( "settings-toolbar" );
 		_search = SuperuserSearchInput.Plain( bar, SuperuserLocale.Text( "Search settings, ConVars, or modules…" ), "", 128 );
-		_search.AddClass( "settings-search" );
+		_search.AddClass( "ui-page-search" );
 		System.Action modified = () => { Search( !_modified ); };
 		_modifiedOnly = SuperuserFilterChip.Add( bar, SuperuserLocale.Text( "Modified only" ), "", modified );
 		System.Action expand = () => { Fold( true ); };
@@ -72,7 +72,7 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 		_collapse = bar.AddChild( new SuperuserIconButton( "chevron-up", SuperuserLocale.Text( "Collapse all" ), "", collapse ) );
 
 		var panes = body.AddChild<Sandbox.UI.Panel>( "settings-panes" );
-		_rail = panes.AddChild<Sandbox.UI.Panel>( "settings-rail superuser-scroll" );
+		_rail = panes.AddChild<Sandbox.UI.Panel>( "settings-rail superuser-scroll ui-rail-list" );
 		_scroll = panes.AddChild<Sandbox.UI.Panel>( "settings-content superuser-scroll" );
 		_rail.CanDragScroll = false;
 		_scroll.CanDragScroll = false;
@@ -89,10 +89,10 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 		_toggle.Changed = flip;
 		SUNetGate.Over( _toggle, SuperuserMenuSections.Data( body ), "module" );
 		_empty = SuperuserEmptyState.Add( _column, SuperuserLocale.Text( "No matching settings" ) );
-		_empty.AddClass( "settings-empty hidden" );
+		_empty.AddClass( "hidden" );
 		System.Action clear = () => { Back(); };
-		_clear = SuperuserEmptyState.Action( _column, SuperuserLocale.Text( "Clear Search" ), clear );
-		_clear.AddClass( "settings-clear hidden" );
+		_clear = SuperuserEmptyState.Action( _empty, SuperuserLocale.Text( "Clear Search" ), clear );
+		_clear.AddClass( "hidden" );
 		BuildLocal();
 	}
 

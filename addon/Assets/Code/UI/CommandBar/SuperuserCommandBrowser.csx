@@ -110,7 +110,7 @@ public sealed class SuperuserCommandBrowser : Sandbox.UI.Panel
 		_count = Label( bar, "", "directory-count" );
 		var content = AddChild<Sandbox.UI.Panel>( "directory-content" );
 		_list = content.AddChild<Sandbox.UI.Panel>( "directory-list superuser-scroll" );
-		if ( !areas ) _detail = content.AddChild<Sandbox.UI.Panel>( "directory-detail superuser-scroll" );
+		if ( !areas ) _detail = content.AddChild<Sandbox.UI.Panel>( "directory-detail ui-card superuser-scroll" );
 		System.Action release = () => { _search.Blur(); };
 		modal.Layer.Closed = release;
 	}
@@ -166,7 +166,7 @@ public sealed class SuperuserCommandBrowser : Sandbox.UI.Panel
 		_selected = null;
 		_detail.DeleteChildren( true );
 		_use.SetEnabled( _matches.Count > 0, SuperuserLocale.Text( "Select a command" ) );
-		if ( _matches.Count == 0 ) Label( _list, SuperuserLocale.Text( "No matching commands." ), "directory-empty" );
+		if ( _matches.Count == 0 ) SuperuserEmptyState.Add( _list, SuperuserLocale.Text( "No matching commands." ) );
 		var first = page * PageSize;
 		for ( int i = first; i < _matches.Count && i < first + PageSize; i++ )
 			CommandRow( _matches[i], i == first || _matches[i].Answers( wanted ) );
@@ -174,11 +174,11 @@ public sealed class SuperuserCommandBrowser : Sandbox.UI.Panel
 
 	void CommandRow( SuperuserCommandDescriptor command, bool selected )
 	{
-		var row = _list.AddChild<Sandbox.UI.Panel>( "directory-command" );
-		Label( row, "/" + command.Name, "directory-name" );
-		SuperuserIcons.Add( row, "chevron-right" );
+		SuperuserButton row = null;
 		System.Action pick = () => { SelectCommand( row, command ); };
-		row.AddEventListener( "onclick", pick );
+		row = _list.AddChild( new SuperuserButton( "/" + command.Name, "ghost directory-command", pick ) );
+		row.Caption.AddClass( "directory-name" );
+		SuperuserIcons.Add( row, "chevron-right" );
 		if ( selected ) SelectCommand( row, command );
 	}
 
@@ -246,7 +246,7 @@ public sealed class SuperuserCommandBrowser : Sandbox.UI.Panel
 			shown++;
 		}
 		_count.Text = shown + " / " + _zones.Count;
-		if ( shown == 0 ) Label( _list, _zones.Count == 0 ? Word( _listing, "empty", "No zones saved on this map. Choose New zone to draw one." ) : Word( _listing, "nomatch", "No matching zones." ), "directory-empty" );
+		if ( shown == 0 ) SuperuserEmptyState.Add( _list, _zones.Count == 0 ? Word( _listing, "empty", "No zones saved on this map. Choose New zone to draw one." ) : Word( _listing, "nomatch", "No matching zones." ) );
 	}
 
 	void ZoneRow( JsonObject zone, string name )
@@ -264,7 +264,6 @@ public sealed class SuperuserCommandBrowser : Sandbox.UI.Panel
 		{
 			System.Action open = () => { OpenSection( name ); };
 			words.AddEventListener( "onclick", open );
-			words.Tooltip = SuperuserLocale.Text( "Open its window" );
 		}
 		var command = _command;
 		System.Action edit = () => { Prepare( command + " edit " + name ); };

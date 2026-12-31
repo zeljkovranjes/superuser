@@ -49,17 +49,13 @@ public sealed class SuperuserSpectateHud : PanelComponent
 		var chip = Panel.AddChild<Sandbox.UI.Panel>();
 		chip.Style.FlexDirection = FlexDirection.Row;
 		chip.Style.AlignItems = Align.Center;
-		chip.Style.BackgroundColor = new Color( 0.07f, 0.075f, 0.086f, 0.9f );
-		chip.Style.PaddingLeft = Length.Pixels( 12f );
-		chip.Style.PaddingRight = Length.Pixels( 12f );
-		chip.Style.PaddingTop = Length.Pixels( 6f );
-		chip.Style.PaddingBottom = Length.Pixels( 6f );
-		chip.Style.FontFamily = SuperuserLocale.NeedsCjkFont() ? "Superuser CJK" : "Gothic A1";
+		SuperuserUiRoot.HudCard( chip );
+		chip.Style.FontFamily = SuperuserLocale.NeedsCjkFont() ? "Superuser CJK" : "Superuser Sans";
 		chip.Style.FontSize = Length.Pixels( 15f );
 		var icon = SuperuserIcons.Add( chip, "eye" );
 		icon.Style.FontFamily = "Superuser Icons";
 		icon.Style.FontColor = new Color( 0.88f, 0.66f, 0.29f );
-		icon.Style.MarginRight = Length.Pixels( 6f );
+		icon.Style.MarginRight = Length.Pixels( 4f );
 		var name = chip.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Spectating" ) + " " + _name ) );
 		name.Style.Set( "white-space", "nowrap" );
 		name.Style.Set( "overflow", "hidden" );
@@ -67,7 +63,7 @@ public sealed class SuperuserSpectateHud : PanelComponent
 		name.Style.MaxWidth = Length.Pixels( 320f );
 		name.Style.FontColor = Color.White;
 		var hint = chip.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Jump or /unspectate to stop" ) ) );
-		hint.Style.MarginLeft = Length.Pixels( 16f );
+		hint.Style.MarginLeft = Length.Pixels( 8f );
 		hint.Style.FontColor = new Color( 0.75f, 0.76f, 0.79f );
 	}
 }

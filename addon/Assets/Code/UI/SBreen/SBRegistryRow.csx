@@ -30,7 +30,7 @@ public sealed class SBRegistryRow : Sandbox.UI.Panel
 
 	public static SuperuserButton Author( Sandbox.UI.Panel parent, System.Action profile )
 	{
-		var author = parent.AddChild( new SuperuserButton( "", "ghost module-link registry-author", profile ) );
+		var author = parent.AddChild( new SuperuserButton( "", "ghost module-link registry-author ui-compact", profile ) );
 		SetPlain( author.Caption, "" );
 		author.LeadingIcon( "person" );
 		return author;

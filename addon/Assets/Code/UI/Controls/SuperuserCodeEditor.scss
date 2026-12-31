@@ -1,7 +1,7 @@
 @import "/Code/UI/Controls/_tokens.scss";
 
 // SuperuserCodeEditor: fills its window's body. A toolbar on a tone, the find bar, the code in a well with its line
-// numbers in a gutter told apart by tone (no divider), the footer on a tone. Code 13px Roboto Mono on 20px lines
+// numbers in a gutter told apart by tone (no divider), the footer on a tone. Code 13px Superuser Mono on 20px lines
 // (Ctrl+= / Ctrl+- size it). Gutter and entry must retain matching line heights and top insets.
 
 .superuser-code-editor
@@ -57,7 +57,7 @@
 		flex-shrink: 1;
 		min-width: 64px;
 		height: $row;
-		border-radius: $radius-sm;
+		border-radius: $radius-compact;
 		caret-color: $accent;
 		padding: 0 8px;
 		align-items: center;
@@ -76,7 +76,7 @@
 		max-width: 22%;
 		flex-shrink: 1;
 		padding: 0 8px;
-		border-radius: $radius-sm;
+		border-radius: $radius-compact;
 		align-items: center;
 		font-family: $font-body;
 		font-weight: 600;
@@ -133,7 +133,7 @@
 		flex-grow: 1;
 		min-width: 0;
 		min-height: 0;
-		padding: 8px 12px 48px 10px;
+		padding: $s-2 $s-3 $s-2 10px;
 		align-items: flex-start;
 		justify-content: flex-start;
 		overflow: scroll;

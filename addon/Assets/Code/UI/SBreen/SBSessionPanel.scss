@@ -9,11 +9,6 @@
 	width: 336px;
 	max-width: 42%;
 	flex-direction: column;
-	gap: $s-2;
-	padding: $s-2 $s-3;
-	background-color: $bg-raised;
-	border: 1px solid $control-edge;
-	border-radius: $radius;
 	font-size: $fs-label;
 
 	&.folded { top: 2px; right: 184px; padding: 0 $s-2; width: 208px; }
@@ -24,7 +19,7 @@
 	.session-names { color: $text-2; }
 	.session-tools { flex-direction: column; gap: $s-2; }
 	.superuser-dropdown { width: 100%; }
-	.session-buttons { flex-wrap: wrap; gap: $s-1; }
+	.session-buttons { flex-wrap: wrap; gap: $s-2; }
 	.superuser-button { flex-grow: 1; max-width: 100%; }
 }
 

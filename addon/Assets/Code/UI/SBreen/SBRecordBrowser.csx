@@ -19,7 +19,7 @@ public sealed class SBRecordBrowser : Sandbox.UI.Panel
 		AddClass( "file-browser hidden" );
 		_list = AddChild<Sandbox.UI.Panel>( "file-list superuser-scroll" );
 		_list.CanDragScroll = false;
-		_inspector = AddChild<Sandbox.UI.Panel>( "file-inspector hidden" );
+		_inspector = AddChild<Sandbox.UI.Panel>( "file-inspector ui-card superuser-scroll hidden" );
 		Pairs( Option( "tones" ), _tones );
 		Pairs( Option( "icons" ), _icons );
 	}
@@ -53,14 +53,15 @@ public sealed class SBRecordBrowser : Sandbox.UI.Panel
 		var icon = _icons.ContainsKey( local ) ? _icons[local] : "";
 		if ( compact )
 		{
-			if ( icon == "play" ) parent.AddChild( new SuperuserButton( "\uE037", "ghost file-play", run ) ).Tooltip = label;
-			else if ( SuperuserIcons.Glyph( icon ) != "" ) parent.AddChild( new SuperuserIconButton( icon, label, "", run ) ).SetClass( "file-delete", icon == "delete" );
+			if ( SuperuserIcons.Glyph( icon ) == "" ) return;
+			var action = parent.AddChild( new SuperuserIconButton( icon, label, "", run ) );
+			if ( icon == "delete" ) action.AddClass( "file-delete" );
+			else if ( icon == "play" ) action.AddClass( "file-play" );
 			return;
 		}
 		var style = local == Option( "archive" ) ? "primary" : icon == "delete" ? "destructive" : "secondary";
 		var button = parent.AddChild( new SuperuserButton( label, style, run ) );
-		if ( icon == "play" ) button.SetChildIndex( button.AddChild( new Sandbox.UI.Label( "\uE037", "file-play-glyph" ) ), 0 );
-		else if ( SuperuserIcons.Glyph( icon ) != "" ) button.LeadingIcon( icon );
+		if ( SuperuserIcons.Glyph( icon ) != "" ) button.LeadingIcon( icon );
 	}
 
 	void ResetRows()
@@ -95,6 +96,7 @@ public sealed class SBRecordBrowser : Sandbox.UI.Panel
 	public void ShowRows( List<JsonObject> rows )
 	{
 		ResetRows();
+		_list.ScrollOffset = Vector2.Zero;
 		SetClass( "hidden", rows.Count == 0 );
 		foreach ( var row in rows )
 		{
@@ -117,7 +119,7 @@ public sealed class SBRecordBrowser : Sandbox.UI.Panel
 			if ( id == _selected ) Close();
 			else Inspect( button, row );
 		};
-		button = _list.AddChild( new SuperuserButton( "", "ghost file-row", pick ) );
+		button = _list.AddChild( new SuperuserButton( "", "ghost ui-content-row file-row", pick ) );
 		var user = Read( row, "avatar" );
 		if ( SuperuserSteamId.IsValid( user ) ) button.AddChild( new SuperuserAvatar() ).Show( user );
 		var caption = button.AddChild<Sandbox.UI.Panel>( "file-name" );
@@ -172,8 +174,7 @@ public sealed class SBRecordBrowser : Sandbox.UI.Panel
 		var heading = Option( "events" );
 		if ( heading == "" ) return;
 		SuperuserSectionHeader.Add( _inspector, heading );
-		var list = _inspector.AddChild<Sandbox.UI.Panel>( "file-events superuser-scroll" );
-		list.CanDragScroll = false;
+		var list = _inspector.AddChild<Sandbox.UI.Panel>( "file-events" );
 		Events( list, _selected );
 	}
 
@@ -189,9 +190,9 @@ public sealed class SBRecordBrowser : Sandbox.UI.Panel
 			var error = Read( reply, "error" );
 			if ( error != "" )
 			{
-				SuperuserEmptyState.Add( list, error );
+				var empty = SuperuserEmptyState.Add( list, error );
 				System.Action retry = () => { if ( _table.Current() ) { list.DeleteChildren( true ); Events( list, id ); } };
-				SuperuserEmptyState.Action( list, SuperuserLocale.Text( "Retry" ), retry );
+				SuperuserEmptyState.Action( empty, SuperuserLocale.Text( "Retry" ), retry );
 				return;
 			}
 			var items = reply["rows"] as JsonArray;

@@ -70,7 +70,7 @@ public sealed class SuperuserLogsSection : SuperuserMenuSection
 		SuperuserLogsRows.Columns( _table );
 		_filters.BindNames( _table );
 		System.Action clearFilters = _filters.Clear;
-		_emptyClear = SuperuserEmptyState.Action( _table.ScrollBody, SuperuserLocale.Text( "Clear Filters" ), clearFilters );
+		_emptyClear = SuperuserEmptyState.Action( _table.EmptyState, SuperuserLocale.Text( "Clear Filters" ), clearFilters );
 		_emptyClear.AddClass( "hidden" );
 		System.Action<string> selected = Selected;
 		_table.SelectionChanged = selected;
@@ -82,7 +82,7 @@ public sealed class SuperuserLogsSection : SuperuserMenuSection
 			if ( index >= 0 ) SBPageActions.Context( null, _body, "logs", _shown[index].Id );
 		};
 		_table.RowMenu = context;
-		var footer = body.AddChild<Sandbox.UI.Panel>( "logs-footer" );
+		var footer = body.AddChild<Sandbox.UI.Panel>( "logs-footer ui-footer" );
 		_pager = footer.AddChild( new SuperuserPager() );
 		System.Action<int> turned = Turn;
 		_pager.Changed = turned;

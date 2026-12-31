@@ -210,7 +210,6 @@ public static class SuperuserLocaleRu
 		d["Search"] = "Поиск";
 		d["Search sections, players, commands and settings"] = "Поиск разделов, игроков, команд и настроек";
 		d["Go to a section, player, command or setting"] = "Перейти к разделу, игроку, команде или настройке";
-		d["In its own window: click to bring it to the front"] = "В отдельном окне: нажмите, чтобы вынести вперёд";
 		d["Bring it back here"] = "Вернуть сюда";
 		d["This section is already in its own window."] = "Этот раздел уже открыт в отдельном окне.";
 		d["This section stopped working"] = "Этот раздел перестал работать";

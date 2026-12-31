@@ -22,7 +22,7 @@ public sealed class SuperuserRanksGameplay : Sandbox.UI.Panel
 		AddClass( "ranks-gameplay settings-workspace" );
 		var bar = AddChild<Sandbox.UI.Panel>( "settings-toolbar" );
 		_search = SuperuserSearchInput.Plain( bar, SuperuserLocale.Text( "Search tools, items, limits…" ), "", SuperuserMenuQuery.MostSearch );
-		_search.AddClass( "settings-search" );
+		_search.AddClass( "ui-page-search" );
 		System.Action filter = () => { Search( !_own ); };
 		_overrides = SuperuserFilterChip.Add( bar, SuperuserLocale.Text( "Overrides" ), "", filter );
 		_scroll = AddChild<Sandbox.UI.Panel>( "gameplay-scroll superuser-scroll" );
@@ -31,7 +31,7 @@ public sealed class SuperuserRanksGameplay : Sandbox.UI.Panel
 		_column = _scroll.AddChild<Sandbox.UI.Panel>( "settings-column" );
 		_empty = SuperuserEmptyState.Add( _scroll, "" );
 		System.Action clear = () => { Back(); };
-		_clear = SuperuserEmptyState.Action( _scroll, SuperuserLocale.Text( "Clear filters" ), clear );
+		_clear = SuperuserEmptyState.Action( _empty, SuperuserLocale.Text( "Clear filters" ), clear );
 	}
 
 	// Scripts resolve list settings against the original actor's rank, even after disconnect.

@@ -16,7 +16,7 @@ public sealed class SUNetBanner : Sandbox.UI.Panel
 	{
 		_root = root;
 		AddClass( "net-remote" );
-		var bar = AddChild<Sandbox.UI.Panel>( "net-remote-bar" );
+		var bar = AddChild<Sandbox.UI.Panel>( "net-remote-bar ui-compact-actions" );
 		SuperuserIcons.Add( bar, "globe" );
 		SUNetWords.Text( bar, "REMOTE CONTROL", "net-remote-badge" );
 		_name = SuperuserText.Clip( bar.AddChild( new Sandbox.UI.Label( root.Data.Remote.Name, "net-remote-name" ) ) );

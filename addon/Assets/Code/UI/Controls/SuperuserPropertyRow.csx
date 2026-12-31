@@ -48,8 +48,8 @@ public sealed class SuperuserPropertyRow : Sandbox.UI.Panel
 		_line = this;
 		_name = AddChild<Sandbox.UI.Panel>( "row-label" );
 		_name.AddChild( new Sandbox.UI.Label( title ) ).AddClass( "row-name" );
-		_name.Tooltip = title + "\n" + SuperuserLocale.Text( "Double-click to reset" );
 		_name.TooltipClass = "superuser-tooltip";
+		_name.Tooltip = SuperuserLocale.Text( "Double-click to reset" );
 		System.Action reset = Reset;
 		_name.AddEventListener( "ondoubleclick", reset );
 	}
@@ -72,7 +72,8 @@ public sealed class SuperuserPropertyRow : Sandbox.UI.Panel
 	/// <summary>Help for the property in its name's tooltip (no line under it): for pages that keep rows to one line.</summary>
 	public void SetTip( string tip )
 	{
-		_name.Tooltip = tip == "" ? Title + "\n" + SuperuserLocale.Text( "Double-click to reset" ) : Title + "\n" + tip + "\n" + SuperuserLocale.Text( "Double-click to reset" );
+		var reset = SuperuserLocale.Text( "Double-click to reset" );
+		_name.Tooltip = string.IsNullOrEmpty( tip ) || tip == Title ? reset : tip + "\n" + reset;
 		_searchText = (Title + " " + tip).ToLowerInvariant();
 	}
 

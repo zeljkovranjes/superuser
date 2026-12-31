@@ -12,11 +12,7 @@
 		gap: $s-2;
 	}
 
-	.storage-column { width: 100%; max-width: 732px; gap: $s-3; }
-	.ui-heading { color: $text-time; min-height: $s-4; }
-	.ui-heading .ui-caption { letter-spacing: $track-title; }
-	.superuser-button, .superuser-icon-button { border-radius: $radius-compact; }
-	.superuser-button { height: $row-nav; font-size: $fs-label; padding: 0 $s-2; }
+	.storage-column { width: 100%; gap: $s-3; }
 
 	.storage-banner, .storage-choices, .storage-title, .storage-choice-head, .storage-field, .storage-actions
 	{
@@ -28,10 +24,6 @@
 
 	.storage-banner
 	{
-		padding: $s-3 $s-4;
-		background-color: $bg-raised;
-		border: 1px solid $hairline;
-		border-radius: $radius-popover;
 		.superuser-button { min-width: 96px; }
 	}
 
@@ -79,11 +71,6 @@
 		height: auto;
 		align-items: stretch;
 		justify-content: flex-start;
-		gap: $s-1;
-		padding: $s-3;
-		border: 1px solid $hairline;
-		border-radius: $radius-popover;
-		background-color: $bg-raised;
 		white-space: normal;
 		> .button-label { display: none; }
 		.storage-choice-head, .storage-hint { pointer-events: none; }
@@ -101,16 +88,9 @@
 		}
 	}
 
-	.storage-group, .storage-remote
-	{
-		background-color: $bg-raised;
-		border-radius: $radius-sm;
-	}
-	.storage-remote { padding: $s-3; }
 	.storage-actions
 	{
 		flex-wrap: wrap;
-		justify-content: flex-end;
 		.storage-hint { flex-grow: 1; flex-basis: 160px; }
 	}
 	.storage-field
@@ -122,12 +102,10 @@
 			flex-basis: 0;
 			min-width: 0;
 			font-family: $font-ui;
-			background-color: $bg-well;
-			&:hover, &:focus { background-color: $bg-well-hover; }
 			.placeholder { font-family: $font-body; }
 		}
 	}
-	.storage-fold.ghost { align-self: flex-start; gap: $s-1; padding: 0 $s-1; color: $text-2; }
+	.storage-fold.ghost { align-self: flex-start; }
 	.storage-guide { padding: 0 $s-2 $s-1; .superuser-button { align-self: flex-start; } }
 	.storage-progress { gap: $s-1; }
 	.storage-progress-bar { height: $s-1; background-color: $bg-well; border-radius: $radius-compact; }
@@ -136,15 +114,9 @@
 	.storage-group
 	{
 		gap: 0;
-		.ui-heading { min-height: $row-nav; padding: 0 $s-3; }
 		.storage-note { padding: $s-2 $s-3; }
 		.superuser-row
 		{
-			padding: $s-2 $s-3;
-			gap: $s-2;
-			border-top: 1px solid $hairline;
-			border-radius: 0;
-			&:hover { background-color: $tone-subtle; }
 			.row-label
 			{
 				width: auto;
@@ -163,11 +135,7 @@
 
 	&.compact
 	{
-		.storage-banner, .storage-remote, .superuser-button.storage-choice { padding: $s-2; }
-		.storage-field { gap: $s-1; .storage-caption { width: 76px; } }
-		.storage-group .superuser-row { padding: $s-1 $s-2; }
-		.storage-group .storage-note { padding: $s-2; }
-		.storage-choices { gap: $s-1; }
+		.storage-field { .storage-caption { width: 76px; } }
 	}
 	.hidden { display: none; }
 }

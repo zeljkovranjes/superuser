@@ -24,7 +24,7 @@ public sealed class SuperuserHomeUtilities : Sandbox.UI.Panel
 		var heading = SuperuserSectionHeader.Add( _modules, SuperuserLocale.Text( "Modules" ) );
 		System.Action toggle = Toggle;
 		_more = heading.AddChild( new SuperuserButton( "", "ghost", toggle ) );
-		_more.AddClass( "home-modules-more" );
+		_more.AddClass( "home-modules-more ui-compact" );
 		_badges = _modules.AddChild<Sandbox.UI.Panel>( "home-module-links" );
 	}
 
@@ -88,8 +88,7 @@ public sealed class SuperuserHomeUtilities : Sandbox.UI.Panel
 			if ( slot.Id == "players" ) SuperuserMenuDiscovery.Open( slot, "" );
 		};
 		var text = SuperuserLocale.Text( caption );
-		var button = _grid.AddChild( new SuperuserButton( text, "ghost", open ) );
-		button.Tooltip = text;
+		var button = _grid.AddChild( new SuperuserButton( text, "secondary", open ) );
 		button.LeadingIcon( icon );
 		_actions[caption] = button;
 	}

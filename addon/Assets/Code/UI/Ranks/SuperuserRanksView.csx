@@ -25,11 +25,11 @@ public sealed class SuperuserRanksView : Sandbox.UI.Panel
 		var rail = AddChild<Sandbox.UI.Panel>( "ranks-side" );
 		System.Action create = () => SuperuserRanksNew.Open( this, _context, "" );
 		_create = rail.AddChild( new SuperuserButton( SuperuserLocale.Text( "New Rank" ), "secondary", create ) );
-		_create.AddClass( "rank-create hidden" );
+		_create.AddClass( "hidden" );
 		_create.LeadingIcon( "add" );
 		SUNetGate.Over( _create, context.Data, "group" );
 		_search = SuperuserSearchInput.Plain( rail, SuperuserLocale.Text( "Find rank by name or ID" ), "", SuperuserKey.MaximumLength );
-		_search.AddClass( "role-filter" );
+		_search.AddClass( "ui-page-search" );
 		var labels = rail.AddChild<Sandbox.UI.Panel>( "rank-column-labels" );
 		SuperuserSectionHeader.Add( labels, SuperuserLocale.Text( "Ranks" ) );
 		SuperuserSectionHeader.Add( labels, SuperuserLocale.Text( "Level" ) );
@@ -122,7 +122,7 @@ public sealed class SuperuserRanksView : Sandbox.UI.Panel
 	void AddRole( SuperuserMenuRank rank )
 	{
 		System.Action choose = () => Pick( rank.Id );
-		var button = _list.AddChild( new SuperuserButton( SuperuserRanksRules.Title( rank ), "role-entry", choose ) );
+		var button = _list.AddChild( new SuperuserButton( SuperuserRanksRules.Title( rank ), "ghost role-entry", choose ) );
 		button.GetChild( 0, false ).AddClass( "role-name superuser-clip" );
 		System.Action context = () => { SBPageActions.Context( null, this, "ranks", rank.Id ); };
 		button.AddEventListener( "onrightclick", context );

@@ -36,11 +36,6 @@
 		width: 960px;
 		max-width: 96%;
 		flex-direction: column;
-		padding: $s-3 $s-4;
-		gap: $s-2;
-		border-radius: $radius;
-		background-color: rgba( #101820, 0.96 );
-		box-shadow: 0 8px 32px rgba( #000000, 0.55 );
 		pointer-events: all;
 	}
 	.replay-tools, .replay-controls, .replay-legend
@@ -48,7 +43,7 @@
 		flex-direction: row;
 		align-items: center;
 		width: 100%;
-		gap: $s-3;
+		gap: $s-2;
 	}
 	.replay-id
 	{
@@ -57,7 +52,7 @@
 		max-width: 220px;
 		background-color: rgba( #08111a, 0.92 );
 		padding: 3px $s-2;
-		border-radius: 4px;
+		border-radius: $radius-compact;
 		font-family: $font-ui;
 		font-size: 12px;
 		font-weight: 600;
@@ -70,24 +65,8 @@
 		left: $s-5;
 		max-width: 76%;
 		align-items: center;
-		gap: $s-3;
-		padding: $s-2 $s-3;
-		background-color: rgba( #101820, 0.94 );
-		border-radius: $radius;
 	}
-	.replay-tag
-	{
-		font-family: $font-ui;
-		font-size: $fs-kbd;
-		font-weight: 700;
-		letter-spacing: $track-title;
-		color: #ff8588;
-		padding: $s-1 $s-2;
-		background-color: rgba( #ff595f, 0.14 );
-		border-radius: 4px;
-	}
-	.replay-close { position: absolute; top: $s-5; right: $s-5; background-color: rgba( #101820, 0.94 ); }
-	.replay-tools { gap: $s-1; }
+	.replay-close { position: absolute; top: $s-5; right: $s-5; background-color: $bg-raised; }
 	.replay-spacer { flex-grow: 1; }
 	.replay-tools .superuser-dropdown { width: 224px; max-width: 31%; }
 	.replay-tools .replay-incident
@@ -103,7 +82,6 @@
 	.replay-time { font-family: $font-ui; }
 	.replay-play { min-width: 76px; }
 	.replay-controls { flex-wrap: wrap; }
-	.superuser-segmented { width: 172px; }
 	.superuser-slider { flex-grow: 1; flex-basis: 170px; }
 	.superuser-slider .fill { background-color: $accent; }
 	.replay-legend { flex-wrap: wrap; font-size: $fs-label; font-weight: 600; }

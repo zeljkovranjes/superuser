@@ -129,19 +129,9 @@ $menu-ease: cubic-bezier(0.16,1,0.3,1);
 	.superuser-dropdown
 	{
 		min-width: 0;
-		.field
-		{
-			height: 26px;
-			padding: 0 $s-2;
-			gap: 6px;
-			background-color: rgba( #ffffff, 0.04 );
-			border: 1px solid $hairline;
-		}
 		.superuser-icon { width: 14px; height: 14px; font-size: 14px; color: $text-2; }
 		.text { font-family: $font-ui; font-size: 11px; font-weight: 600; }
 		.chevron { width: 12px; height: 12px; font-size: 12px; }
-		&:hover .field { background-color: $tone-active; }
-		&:focus .field, &.open .field { background-color: $bg-well-hover; }
 	}
 }
 
@@ -160,10 +150,9 @@ $menu-ease: cubic-bezier(0.16,1,0.3,1);
 	flex-grow: 1;
 	min-width: 0;
 	min-height: 0;
-	padding: $s-4;
+	// The main and popped-out windows use a flush body around the rail.
+	padding: $s-3;
 	gap: $s-3;
-
-	&.compact, &.short { padding: $s-3; gap: $s-2; }
 }
 
 .menu-note
@@ -208,7 +197,7 @@ $menu-ease: cubic-bezier(0.16,1,0.3,1);
 	justify-content: center;
 	align-items: center;
 	gap: $s-3;
-	padding: $s-5;
+	padding: $s-3;
 
 	.menu-away-text, .menu-state-title { font-family: $font-body; font-size: $fs-body; color: $text; }
 	.menu-state-text { font-family: $font-body; font-size: $fs-body; color: $text-2; max-width: 420px; text-align: center; }
@@ -231,7 +220,7 @@ $menu-ease: cubic-bezier(0.16,1,0.3,1);
 	gap: $s-2;
 	padding: $s-3;
 	background-color: $bg-raised;
-	border-radius: $radius-lg;
+	border-radius: $radius-popover;
 	box-shadow: 0 18px 48px rgba( #000000, 0.48 );
 	animation: superuser-rise $t-open $ease-out 1;
 

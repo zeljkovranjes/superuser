@@ -21,14 +21,14 @@ public sealed class SuperuserStorageRemote
 	public void Build( Sandbox.UI.Panel parent, SuperuserStorageSection section )
 	{
 		_section = section;
-		_card = parent.AddChild<Sandbox.UI.Panel>( "storage-remote hidden" );
+		_card = parent.AddChild<Sandbox.UI.Panel>( "storage-remote ui-card hidden" );
 		_summary = SuperuserStorageParts.Text( _card, "", "storage-meta" );
 		_line = SuperuserStorageParts.Text( _card, "", "storage-message" );
 		_progress = _card.AddChild<Sandbox.UI.Panel>( "storage-progress" );
 		_fill = _progress.AddChild<Sandbox.UI.Panel>( "storage-progress-bar" ).AddChild<Sandbox.UI.Panel>( "storage-progress-fill" );
 		_progressText = SuperuserStorageParts.Text( _progress, "", "storage-meta" );
 		_explain = SuperuserStorageParts.Text( _card, "", "storage-hint" );
-		_buttons = _card.AddChild<Sandbox.UI.Panel>( "storage-actions" );
+		_buttons = _card.AddChild<Sandbox.UI.Panel>( "storage-actions ui-footer" );
 		System.Action restore = AskRestore;
 		_restore = SuperuserStorageParts.Button( _buttons, "Restore onto This Server", "secondary", restore );
 		System.Action replace = AskReplace;

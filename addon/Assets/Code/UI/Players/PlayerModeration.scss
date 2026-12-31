@@ -2,9 +2,7 @@
 {
 	.player-moderation, .player-notes-preview
 	{
-		.ui-heading { min-height: $row-nav; padding-left: $s-2; }
-		.ui-caption { color: $text-2; }
-		.ui-empty, .player-quiet { font-size: $fs-label; padding: $s-1 $s-2; }
+		.player-quiet { font-size: $fs-label; padding: $s-1 $s-2; }
 		.player-list-rows { gap: 0; }
 	}
 
@@ -25,19 +23,13 @@
 	.player-action-grid
 	{
 		flex-wrap: wrap;
-		gap: $s-1;
+		gap: $s-2;
 		.superuser-button
 		{
-			width: 32.5%;
-			height: $row-nav;
-			padding: 0 $s-3;
+			flex-basis: 31%;
+			flex-grow: 1;
+			min-width: 0;
 			justify-content: flex-start;
-			gap: $s-2;
-			border-radius: $radius-sm;
-			font-size: $fs-label;
-			background-color: $tone-subtle;
-			.superuser-icon { width: $fs-body; height: $fs-body; font-size: $fs-body; color: $text-2; }
-			&:hover, &:focus { background-color: $bg-well-hover; }
 			&.active
 			{
 				color: $accent;
@@ -93,16 +85,10 @@
 		.player-note-text { font-size: $fs-label; }
 		.player-note-main { gap: 0; }
 	}
-	.player-restriction .superuser-button, .player-notes-preview .superuser-button
-	{
-		height: $row-nav;
-		font-size: $fs-kbd;
-		gap: $s-1;
-	}
 }
 
 .players.compact .player-profile, .player-profile.compact
 {
-	.player-action-grid .superuser-button { width: 49%; padding: 0 $s-2; }
+	.player-action-grid .superuser-button { flex-basis: 46%; }
 	.player-restriction { gap: $s-1; padding: 0 $s-1; }
 }

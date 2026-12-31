@@ -98,7 +98,7 @@
 	flex-wrap: wrap;
 	align-items: center;
 	gap: $s-2;
-	padding: 6px $s-4;
+	padding: 0;
 	.jelly-chip
 	{
 		min-width: 0;
@@ -109,15 +109,15 @@
 		&.selected { cursor: default; }
 		&:hover .jelly-skin { background-color: $bg-well-hover; }
 		&:active .jelly-skin { transform: scale( 0.97 ); }
-		&.selected .jelly-skin { background-color: $accent; }
-		&.selected .jelly-label { color: $on-light; }
+		&.selected .jelly-skin { background-color: $bg-selected; }
+		&.selected .jelly-label { color: $text-strong; }
 	}
 	.jelly-skin
 	{
 		min-width: 0;
 		max-width: 100%;
-		height: $row;
-		padding: 0 $s-3;
+		height: 26px;
+		padding: 0 $s-2;
 		align-items: center;
 		justify-content: center;
 		border-radius: $radius-compact;

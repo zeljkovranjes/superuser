@@ -74,7 +74,7 @@ public sealed class SuperuserColourPanel : Sandbox.UI.Panel
 		var old = before.AddChild( new SuperuserColourSwatch() );
 		old.AddClass( "compare-old" );
 		old.Show( _start );
-		old.Tooltip = SuperuserLocale.Text( "Before: click to go back to it" );
+		old.Tooltip = SuperuserLocale.Text( "Revert" );
 		System.Action back = Revert;
 		old.Clicked = back;
 		before.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Before" ) ) ).AddClass( "colour-caption" );

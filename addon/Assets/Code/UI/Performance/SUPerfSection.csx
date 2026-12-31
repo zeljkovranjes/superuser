@@ -149,7 +149,7 @@ public sealed class SUPerfSection : SuperuserMenuSection
 		_physics.Style.BackgroundColor = SUPerfChart.Ink( 3 );
 		bar.Style.BackgroundColor = SUPerfChart.Ink( 7 );
 		_budgetKeys = left.AddChild<Sandbox.UI.Panel>( "perf-strip" );
-		_aside = _canvas.AddChild<Sandbox.UI.Panel>( "perf-inspector" );
+		_aside = _canvas.AddChild<Sandbox.UI.Panel>( "perf-inspector ui-card" );
 		Inspect( _selected );
 	}
 
@@ -222,7 +222,6 @@ public sealed class SUPerfSection : SuperuserMenuSection
 		var minutes = (int)(Number( Snapshot, "uptime" ) / 60);
 		var map = summary["name"].ToString();
 		_map.Text = (string.IsNullOrWhiteSpace( map ) ? L( "Server" ) : map) + $"  ·  {minutes / 60}h {minutes % 60}m";
-		_map.Tooltip = _map.Text;
 		_export.SetClass( "perf-hidden", !Data.Has( SuperuserPermissions.PerformanceExport ) );
 		_emergency.SetClass( "perf-hidden", !Data.Has( SuperuserPermissions.PerformanceEmergency ) || !Snapshot["owned"].GetValue<bool>() );
 		var budget = Number( summary, "budgetMs" );
@@ -240,7 +239,7 @@ public sealed class SUPerfSection : SuperuserMenuSection
 		_details[2].Text = Value( row, "awake" ) + " / " + Value( row, "bodies" ) + " " + L( "awake" );
 		_values[3].Text = Value( row, "entities" );
 		_details[3].Text = Format( "{0} props · {1} NPCs · {2} ragdolls", Value( row, "props" ), Value( row, "npcs" ), Value( row, "ragdolls" ) );
-		_details[3].Tooltip = _details[3].Text + " · " + L( "Ragdolls estimated from ModelPhysics" );
+		_details[3].Tooltip = L( "Ragdolls estimated from ModelPhysics" );
 		_values[4].Text = client.Local is null ? "— FPS" : Math.Round( client.Local.At( 0, 1 ) ) + " FPS";
 		_details[4].Text = client.Local is null ? "—" : Math.Round( client.Local.At( 0, 2 ) ) + " ms " + L( "ping" );
 		var note = summary["limited"].GetValue<bool>() ? L( "Partial count: too many objects to scan at once." ) + " " : "";
@@ -253,7 +252,7 @@ public sealed class SUPerfSection : SuperuserMenuSection
 			_tab == "modules" ? L( "s&box doesn't let addons time C# components, so only their counts are shown." ) :
 			_tab == "physics" ? Format( "A cluster is {0} or more moving objects close together, or objects that are very fast or overlapping.", Value( summary, "clusterSize" ) ) :
 			_tab == "entities" ? L( "Physics share is each player's part of all moving objects." ) : L( "Click a red marker to see what was happening during that spike." ));
-		_notice.Tooltip = _notice.Text + "\n" + L( "Frame interval" ) + " " + Value( row, "intervalMs" ) + " ms";
+		_notice.Tooltip = L( "Frame interval" ) + " " + Value( row, "intervalMs" ) + " ms";
 		if ( _tables is not null ) { _tables.Refresh(); return; }
 		var physics = Math.Max( 0, Number( row, "physicsMs" ) );
 		var game = Math.Max( 0, avg - script - physics );
@@ -338,7 +337,7 @@ public sealed class SUPerfSection : SuperuserMenuSection
 			var line = Value( item, field ) + " · " + display;
 			if ( key == "clusters" ) line = Value( item, "awake" ) + " " + L( "awake" ) + (item["primary"] is null ? "" : " · " + item["primary"]) + " · " + Format( "at {0}", name );
 			var label = _inspector.AddChild( new Sandbox.UI.Label( line, "perf-copy" ) );
-			label.Tooltip = name;
+			if ( display != name ) label.Tooltip = name;
 			if ( key == "clusters" && Snapshot is not null && Snapshot["cells"]?[item["cell"].ToString()] is not null && Snapshot["travel"]?.GetValue<bool>() == true && Data.Has( SuperuserPermissions.PerformanceAct ) )
 			{
 				var cell = item["cell"].ToString();

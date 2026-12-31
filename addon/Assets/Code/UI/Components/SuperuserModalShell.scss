@@ -40,7 +40,7 @@
 		flex-direction: row;
 		align-items: center;
 		gap: $s-2;
-		padding: $s-3 $s-3 $s-3 18px;
+		padding: $s-3;
 		border-bottom: 1px solid $hairline;
 	}
 	.modal-titles { flex-grow: 1; flex-shrink: 1; min-width: 0; flex-direction: column; gap: 2px; overflow: hidden; }
@@ -54,25 +54,18 @@
 		flex-shrink: 1;
 		min-height: 0;
 		min-width: 0;
-		gap: $s-4;
-		padding: 18px;
+		gap: $s-3;
+		padding: $s-3;
 		overflow-x: hidden;
 	}
 	.modal-text { flex-shrink: 0; white-space: pre-line; font-size: $fs-body; line-height: 21px; color: $text; }
 	.modal-footer
 	{
-		flex-shrink: 0;
-		flex-direction: row;
-		justify-content: flex-end;
-		align-items: center;
 		flex-wrap: wrap;
-		gap: $s-2;
 		min-height: $footer-h;
-		padding: $s-3 18px;
+		padding: $s-3;
 		border-top: 1px solid $hairline;
 		background-color: $bg-recessed;
-		.superuser-button { border-radius: $radius-compact; font-size: $fs-label; }
-		.superuser-button.secondary { border: 1px solid rgba( #ffffff, 0.12 ); }
 	}
 }
 

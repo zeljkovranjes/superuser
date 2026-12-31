@@ -51,13 +51,11 @@ public sealed class SBPage : Sandbox.UI.Panel
 		else if ( SBViewWire.Extension( source.Kind ) ) Fill( content, source );
 		else if ( source.Kind == "ui.page" )
 		{
-			var module = _preview ? "" : SuperuserModulesRules.Title( SuperuserMenuSections.Data( this ), source.Module );
-			var heading = SuperuserSectionHeader.Add( content, module == source.Title ? "" : module );
-			SuperuserText.Clip( heading.AddChild( new Sandbox.UI.Label( source.Title, "sb-title" ) ) );
-			heading.SetChildIndex( heading.GetChild( 1, false ), 0 );
-			var addon = _preview ? null : SuperuserAddonMark.Of( SuperuserMenuSections.Data( this ), source.Module );
-			if ( addon is not null ) SuperuserAddonMark.Icon( heading, addon.Workshop );
+			// The main window and its pop-outs already name this page. Only the inline preview has no title bar.
+			if ( _preview ) SuperuserSectionHeader.Add( content, source.Title );
+			else content.AddClass( "sb-workspace" );
 			Fill( content, source );
+			if ( !_preview ) SourceLabel( content, source );
 			if ( source.Children.Count == 0 ) SuperuserEmptyState.Add( content, SuperuserLocale.Text( "Nothing here yet" ) );
 		}
 		else Render( content, source );
@@ -67,6 +65,33 @@ public sealed class SBPage : Sandbox.UI.Panel
 		else if ( source.Children is not null )
 			foreach ( var child in source.Children )
 				if ( child.Window && child.WindowKey == reopen ) Open( child );
+	}
+
+	void SourceLabel( Sandbox.UI.Panel content, SBViewWire source )
+	{
+		var data = SuperuserMenuSections.Data( this );
+		var module = SuperuserModulesRules.Title( data, source.Module );
+		var addon = SuperuserAddonMark.Of( data, source.Module );
+		if ( module == source.Title && addon is null ) return;
+		Sandbox.UI.Panel bar = null;
+		foreach ( var child in content.Descendants )
+		{
+			if ( child is SBRecordTable records )
+			{
+				bar = records.SourceRow();
+				break;
+			}
+			if ( !child.HasClass( "ui-nav" ) && !child.HasClass( "record-toolbar" ) ) continue;
+			bar = child;
+			break;
+		}
+		if ( bar is null )
+		{
+			bar = content.AddChild<Sandbox.UI.Panel>( "ui-heading" );
+			content.SetChildIndex( bar, 0 );
+		}
+		if ( module != source.Title ) SuperuserStatusBadge.Add( bar, module, "muted" ).AddClass( "sb-source" );
+		if ( addon is not null ) SuperuserAddonMark.Icon( bar, addon.Workshop );
 	}
 
 	void Fill( Sandbox.UI.Panel parent, SBViewWire group )
@@ -117,7 +142,12 @@ public sealed class SBPage : Sandbox.UI.Panel
 		else if ( SBPanelRules.Known( kind ) && kind != "ui.confirm" ) PanelControl( parent, node );
 		else if ( kind == "ui.richText" || kind == "ui.richTextEditor" || kind == "ui.html" || kind == "ui.webView" ) SBContent.Add( parent, node, _values, _preview );
 		else if ( kind == "ui.domainStatus" ) DomainStatus( parent, node );
-		else if ( kind == "ui.tabs" || kind == "ui.pillNav" ) parent.AddChild( new SBPageTabs( this, node, _preview ) );
+		else if ( kind == "ui.tabs" || kind == "ui.pillNav" )
+		{
+			// A condition around tabs must not grow to the height of a long settings pane.
+			if ( parent.HasClass( "sb-workspace" ) ) parent.AddClass( "sb-tab-host" );
+			parent.AddChild( new SBPageTabs( this, node, _preview ) );
+		}
 		else if ( kind == "ui.dock" ) Fill( parent.AddChild( new SuperuserDock() ), node );
 		else if ( kind == "ui.latticeLoader" )
 		{
@@ -135,9 +165,10 @@ public sealed class SBPage : Sandbox.UI.Panel
 		{
 			var row = kind == "ui.row";
 			var group = parent.AddChild<Sandbox.UI.Panel>( row ? "sb-row" : "sb-stack" );
+			if ( kind == "ui.stack" && parent.HasClass( "sb-workspace" ) ) group.AddClass( "sb-workspace" );
 			if ( row || kind == "ui.stack" )
 			{
-				var gap = (int)node.Number( "gap", 0, 8f, 0f, 24f );
+				var gap = (int)node.Number( "gap", 0, group.HasClass( "sb-workspace" ) ? 12f : 8f, 0f, 24f );
 				group.Style.Set( "gap", gap + "px" );
 				var align = node.Arg( "align", 1, "" );
 				if ( row && (align == "start" || align == "end" || align == "center" || align == "stretch") ) group.AddClass( "sb-" + align );
@@ -145,7 +176,7 @@ public sealed class SBPage : Sandbox.UI.Panel
 			if ( kind == "ui.scroll" ) group.AddClass( "sb-scroll superuser-scroll" );
 			if ( kind == "ui.card" )
 			{
-				group.AddClass( "sb-card" );
+				group.AddClass( "sb-card ui-card" );
 				var title = node.Arg( "title", 0, "" );
 				if ( title != "" ) SuperuserSectionHeader.Add( group, title );
 				var accent = node.Arg( "accent", 1, "" );
@@ -155,7 +186,7 @@ public sealed class SBPage : Sandbox.UI.Panel
 		}
 		else if ( kind == "ui.callout" )
 		{
-			var box = parent.AddChild<Sandbox.UI.Panel>( "sb-stack sb-card sb-callout" );
+			var box = parent.AddChild<Sandbox.UI.Panel>( "sb-stack ui-card sb-card sb-callout" );
 			var type = node.Arg( "type", 0, "info" );
 			Accent( box, type );
 			var title = node.Arg( "title", 1, "" );
@@ -414,7 +445,11 @@ public sealed class SBPage : Sandbox.UI.Panel
 			_conditions ??= new List<SBPanelCondition>();
 			_conditions.Add( control );
 			control.Build( this, node );
-			if ( kind == "ui.when" ) Fill( control, node );
+			if ( kind == "ui.when" )
+			{
+				if ( parent.HasClass( "sb-workspace" ) ) control.AddClass( "sb-workspace" );
+				Fill( control, node );
+			}
 		}
 		else if ( kind == "ui.accordion" )
 		{

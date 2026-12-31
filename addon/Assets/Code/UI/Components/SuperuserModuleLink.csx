@@ -33,7 +33,7 @@ public sealed class SuperuserModuleLink
 		var tone = state == "off" ? "warn" : SuperuserModulesRules.Tone( module );
 		var words = SuperuserModulesRules.StateWords( module );
 		_badge.Set( state == "failed" ? SuperuserLocale.Text( "Failed" ) : words, tone );
-		Button.Tooltip = name + ": " + words;
+		Button.Tooltip = state == "failed" ? words : "";
 	}
 
 	void Open()

@@ -35,12 +35,12 @@ public sealed class SuperuserLogDetail : Sandbox.UI.Panel
 		var head = AddChild<Sandbox.UI.Panel>( "event-head" );
 		System.Action open = Open;
 		_source = head.AddChild( new SuperuserButton( "", "secondary", open ) );
-		_source.AddClass( "event-source" );
+		_source.AddClass( "event-source ui-compact" );
 		_title = Label( head, "event-title" );
 		_result = SuperuserStatusBadge.Add( head, "", "" );
 		_time = Label( head, "event-time" );
 
-		var actions = head.AddChild<Sandbox.UI.Panel>( "event-actions" );
+		var actions = head.AddChild<Sandbox.UI.Panel>( "event-actions ui-compact-actions" );
 		System.Action watch = Watch;
 		_watch = actions.AddChild( new SuperuserButton( SuperuserLocale.Text( "Watch Clip" ), "secondary", watch ) );
 		System.Action replay = () => { if ( _entry is not null ) SuperuserLogActions.Play( this, _entry.ArchiveCommand, _entry.ArchiveId ); };
@@ -69,7 +69,7 @@ public sealed class SuperuserLogDetail : Sandbox.UI.Panel
 		_setting = AddChild( new SuperuserLogsDetails() );
 		_setting.AddClass( "event-setting hidden" );
 
-		_staff = AddChild<Sandbox.UI.Panel>( "event-staff" );
+		_staff = AddChild<Sandbox.UI.Panel>( "event-staff ui-compact-actions" );
 		_status = SuperuserStatusBadge.Add( _staff, "", "" );
 		_reviewer = Label( _staff, "event-reviewer" );
 		System.Action review = Review;
@@ -119,7 +119,7 @@ public sealed class SuperuserLogDetail : Sandbox.UI.Panel
 		var name = Source( entry );
 		_source.SetClass( "hidden", name == "" );
 		_source.Text = name;
-		_source.Tooltip = SuperuserLocale.Text( "Open settings" ) + ": " + name;
+		_source.Tooltip = SuperuserLocale.Text( "Open settings" );
 		_title.Text = SuperuserLogsRows.ActionTitle( entry.Kind, entry.Command );
 		_title.SetClass( "event-command", command );
 		_time.Text = SuperuserLogsTime.Exact( entry.AtTicks );

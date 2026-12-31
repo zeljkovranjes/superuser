@@ -1346,7 +1346,6 @@ path code/ui/sbreen/sbworkbenchsession.csx
 path code/ui/sbreen/sbworldpen.csx
 path code/ui/sbreen/sbzonemap.csx
 path code/ui/screenshots/superuserscreenshotscreen.csx
-path code/ui/settings/superusersettingsbar.csx
 path code/ui/settings/superusersettingssection.csx
 path code/ui/settings/superusersharedstats.csx
 path code/ui/storage/superuserstoragelocal.csx
@@ -2682,7 +2681,6 @@ class SuperuserSettingListEdit
 class SuperuserSettingRegistry
 class SuperuserSettingValues
 class SuperuserSettings
-class SuperuserSettingsBar
 class SuperuserSettingsFiles
 class SuperuserSettingsFormat
 class SuperuserSettingsGroup

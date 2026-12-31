@@ -171,7 +171,14 @@ public sealed class SuperuserTooltip : Sandbox.UI.Panel
 		var at = hovered;
 		for ( int level = 0; at is not null && at != Parent && level < SuperuserUiLimits.MostDepth; level++ )
 		{
-			if ( !string.IsNullOrWhiteSpace( at.Tooltip ) ) return at;
+			var tip = at.Tooltip;
+			if ( !string.IsNullOrWhiteSpace( tip ) )
+			{
+				// Clipped captions are recovered separately, even without an explicit tip.
+				if ( at is Sandbox.UI.Label label && label.Text == tip ) return null;
+				if ( at is SuperuserButton button && button.Caption?.Text == tip && !button.HasClass( "disabled" ) ) return null;
+				return at;
+			}
 			at = at.Parent;
 		}
 		return null;

@@ -21,7 +21,7 @@ public sealed class SBRecordFieldEditor : Sandbox.UI.Panel
 		var line = AddChild<Sandbox.UI.Panel>( "record-property" );
 		var label = field.Label;
 		if ( field.Kind == "number" ) label += " (" + SuperuserArgumentParser.Format( field.Min ) + " – " + SuperuserArgumentParser.Format( field.Max ) + ")";
-		SuperuserText.Clip( line.AddChild( new Sandbox.UI.Label( label, "record-key" ) ) ).Tooltip = label;
+		SuperuserText.Clip( line.AddChild( new Sandbox.UI.Label( label, "record-key" ) ) );
 		if ( field.Kind == "toggle" )
 		{
 			var toggle = line.AddChild( new SuperuserToggle() );

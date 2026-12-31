@@ -74,11 +74,10 @@ public sealed class SuperuserBansSection : SuperuserMenuSection
 
 		var bar = _list.AddChild<Sandbox.UI.Panel>( "players-bar" );
 		_search = SuperuserSearchInput.Plain( bar, SuperuserLocale.Text( "Name, Steam ID, reason or issuer" ), "", SuperuserMenuQuery.MostSearch );
-		_search.AddClass( "players-search" );
+		_search.AddClass( "ui-page-search" );
 		System.Func<string, bool> key = Key;
 		_search.Keys = key;
 		_kind = bar.AddChild( new SuperuserSegmented() );
-		_kind.AddClass( "bans-kind" );
 		_kind.Add( "", SuperuserLocale.Text( "All" ), "", "" );
 		_kind.Add( "ban", SuperuserLocale.Text( "Bans" ), "", "" );
 		_kind.Add( "gag", SuperuserLocale.Text( "Gags" ), "", "" );
@@ -90,7 +89,7 @@ public sealed class SuperuserBansSection : SuperuserMenuSection
 		_anticheat = Chip( bar, "Anticheat", "anticheat", false );
 		_evasion = Chip( bar, "Evasion", "evasion", false );
 		System.Action reset = Clear;
-		_clear = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Clear filters" ), "ghost hidden", reset ) );
+		_clear = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Clear filters" ), "ghost ui-compact hidden", reset ) );
 
 		_table = _list.AddChild( new SuperuserTable() );
 		_table.AddClass( "dense responsive host-page" );
@@ -111,7 +110,7 @@ public sealed class SuperuserBansSection : SuperuserMenuSection
 		_table.RowActivated = select;
 		System.Action<string> menu = OpenMenu;
 		_table.RowMenu = menu;
-		_emptyClear = SuperuserEmptyState.Action( _table.ScrollBody, SuperuserLocale.Text( "Clear filters" ), reset );
+		_emptyClear = SuperuserEmptyState.Action( _table.EmptyState, SuperuserLocale.Text( "Clear filters" ), reset );
 		_emptyClear.AddClass( "hidden" );
 		_pager = _list.AddChild( new SuperuserPager() );
 		_pager.AddClass( "bans-pager" );
@@ -483,7 +482,7 @@ public sealed class SuperuserBanTools
 		_view = view;
 		_section = section;
 		_remaining = view.GetChild( 3, false ) as Sandbox.UI.Label;
-		var bar = view.AddChild<Sandbox.UI.Panel>( "player-tools" );
+		var bar = view.AddChild<Sandbox.UI.Panel>( "player-tools ui-compact-actions" );
 		System.Action edit = () => { section.Inspect( view.Key, true ); };
 		System.Action lift = () => { section.Confirm( section.Find( view.Key ) ); };
 		System.Action profile = () =>

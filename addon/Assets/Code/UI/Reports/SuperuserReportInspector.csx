@@ -34,7 +34,7 @@ public sealed class SuperuserReportInspector : Sandbox.UI.Panel
 		_access = root.Data.LogAccessVersion;
 		_detail = SuperuserRanksRules.Query( "reports", "detail", ticket.Id, 0 );
 		AddClass( "player-profile report-inspector" );
-		var header = AddChild<Sandbox.UI.Panel>( "report-header" );
+		var header = AddChild<Sandbox.UI.Panel>( "report-header ui-compact-actions" );
 		header.AddChild( new Sandbox.UI.Label( SuperuserLocale.Format( "Report #{0}", ticket.ShortId, null, null ), "ticket-id" ) );
 		_status = SuperuserStatusBadge.Add( header, ticket.Status, ticket.Tone );
 		SuperuserStatusBadge.Add( header, SuperuserLocale.Text( ticket.Category ), ticket.Category == "Cheating" ? "error" : "muted" );
@@ -48,7 +48,7 @@ public sealed class SuperuserReportInspector : Sandbox.UI.Panel
 		var people = body.AddChild<Sandbox.UI.Panel>( "report-people" );
 		_target = new SuperuserReportPerson( people, root, "Target", ticket.TargetSteamId, ticket.Target );
 		_reporter = new SuperuserReportPerson( people, root, "Reporter", ticket.ReporterSteamId, ticket.Reporter );
-		var message = body.AddChild<Sandbox.UI.Panel>( "report-message" );
+		var message = body.AddChild<Sandbox.UI.Panel>( "report-message ui-card" );
 		var title = SuperuserSectionHeader.Add( message, SuperuserLocale.Text( "Report message" ) );
 		title.AddChild( new Sandbox.UI.Label( SuperuserLogsTime.Exact( ticket.CreatedTicks ), "report-time" ) );
 		message.AddChild( new Sandbox.UI.Label( ticket.Text, "report-text" ) );
@@ -199,7 +199,7 @@ public sealed class SuperuserReportPerson
 		_root = root;
 		_id = id;
 		_name = name;
-		var row = parent.AddChild<Sandbox.UI.Panel>( "report-person" );
+		var row = parent.AddChild<Sandbox.UI.Panel>( "report-person ui-compact-actions" );
 		row.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( role ), "report-role" ) );
 		var portrait = row.AddChild<Sandbox.UI.Panel>( "profile-portrait" );
 		portrait.AddChild( new SuperuserAvatar() ).Show( id );

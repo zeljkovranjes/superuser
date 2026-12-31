@@ -210,7 +210,6 @@ public static class SuperuserLocaleZhCn
 		d["Search"] = "搜索";
 		d["Search sections, players, commands and settings"] = "搜索页面、玩家、命令和设置";
 		d["Go to a section, player, command or setting"] = "跳转到页面、玩家、命令或设置";
-		d["In its own window: click to bring it to the front"] = "已在独立窗口打开：点击置顶";
 		d["Bring it back here"] = "移回主窗口";
 		d["This section is already in its own window."] = "此页面已在独立窗口中打开。";
 		d["This section stopped working"] = "此页面已停止工作";
